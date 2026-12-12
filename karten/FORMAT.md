@@ -7,6 +7,16 @@ Eine **Spielkarte** ist eine einzige Datei: vorne ein Bild, hinten ein ZIP mit d
 
 Bildprogramme lesen ein PNG von vorne, ZIP-Programme ein ZIP von hinten. Darum stört das eine das andere nicht.
 
+## Das Kartenbild
+
+Karten liegen beim Empfänger in der Galerie zwischen normalen Fotos. Darum sieht jede Karte gleich aus, egal welches Spiel drin steckt:
+
+- **Roter Rahmen mit Rillen** an beiden Seiten wie bei einem Spielmodul. Die Rillen bleiben auch im quadratischen Ausschnitt der Galerie sichtbar.
+- **Dunkles Schild unten** mit dem Spieltitel und dem großen Schriftzug **CoMsole**. Handys lesen Text in Bildern: Wer in der Galerie nach „CoMsole“ sucht, findet alle Karten.
+- **Schild „LIGHT“** bei Karten bis 15 MB.
+
+Den Rahmen setzt die Kartenpresse (`werkzeug/packe.py`) selbst. Man gibt ihr nur das Bild fürs Spiel (am besten 5 : 7, gern bewegt). Karte 1000 × 1400 Pixel, das Spielbild sitzt im Fenster 888 × 1024. Wer eine fertige Karte als Bild für einen Remix nimmt, bekommt keinen doppelten Rahmen.
+
 **Verschicken immer als Datei**, nie als Foto: Beim Senden als Foto rechnen Messenger das Bild neu, und das Spiel ist weg.
 
 ## Inhalt des ZIP
@@ -47,4 +57,10 @@ Die CoMsole liefert jede Datei der Karte unter `spiel/<id>/<pfad>` aus, als läg
 
 ## Größe
 
-Unter 30 MB lässt sich eine Karte bequem verschicken. Töne als Opus sparen am meisten (Sprache 14 kbit/s mono, Musik 28 kbit/s).
+| Größe | Art |
+|---|---|
+| bis 15 MB | **Light-Karte**, trägt das Schild „LIGHT“ |
+| bis 30 MB | volle Karte |
+| über 30 MB | nicht erlaubt: Die Presse presst sie nicht, die CoMsole nimmt sie nicht |
+
+Gezählt wird die ganze Datei, Bild und Spiel zusammen. Töne als Opus sparen am meisten (Sprache 14 kbit/s mono, Musik 28 kbit/s), siehe `werkzeug/kodiere.sh`.

@@ -71,7 +71,10 @@ function melde(text) {
   clearTimeout(melde.t); melde.t = setTimeout(() => (m.style.display = 'none'), 4500);
 }
 
+const MB = 1048576, GRENZE = 30 * MB; // bis 15 MB ist eine Karte „Light“, mehr als 30 MB nimmt die CoMsole nicht
+
 async function nimmKarte(datei) {
+  if (datei.size > GRENZE) throw new Error(`${datei.name} ist zu groß (${(datei.size / MB).toFixed(1)} MB). Karten dürfen höchstens 30 MB haben.`);
   const eintraege = await leseVerzeichnis(datei);
   if (!eintraege) throw new Error(datei.type === 'image/png'
     ? 'Nur ein Bild, kein Spiel drin. Bitte als Datei schicken, nicht als Foto.'

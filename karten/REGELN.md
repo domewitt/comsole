@@ -5,6 +5,8 @@ Diese Datei steckt in jeder Spielkarte. Gib sie deiner KI mit, wenn du die Karte
 ## Was eine Karte ist
 Eine Spielkarte ist ein Bild (PNG, auch bewegt), hinten hängt ein ZIP dran.
 Im ZIP liegen mindestens: `REGELN.md`, `spiel.json`, `index.html`, `cover.png`.
+Das Bild trägt immer den CoMsole-Rahmen mit dem Schriftzug „CoMsole“. Den setzt die Kartenpresse.
+Größe: bis 15 MB ist die Karte „Light“, höchstens 30 MB.
 
 ## Was die Kiste bietet
 - Bild 1920×1080, Spiel läuft im Vollbild-Browser
