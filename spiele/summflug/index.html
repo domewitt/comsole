@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Summflug</title>
+<script src="lcd.js"></script>
+</head>
+<body>
+<script>
+// Summflug: Eine Biene fliegt durch die Lücken in den Hecken. Jeder Druck auf A (oder Tippen) gibt Schwung nach oben.
+const B = 64, H = 96, BODEN = 88, BX = 16;
+const BREIT = 10, LUECKE = 30, ABSTAND = 38;
+
+let zustand = 'titel', y, vy, hecken, weg, punkte, warten, rekord = LCD.rekord(0), neuerRekord, wolken, schwung = 0;
+
+function neu() {
+  y = 40; vy = 0; punkte = 0; weg = 0; neuerRekord = false;
+  hecken = [{ x: B + 20, oben: luecke(), gezaehlt: false }];
+}
+const luecke = () => 10 + Math.floor(Math.random() * (BODEN - LUECKE - 20));
+const tempo = () => 0.6 + Math.min(0.35, punkte * 0.012);
+wolken = [{ x: 10, y: 14 }, { x: 44, y: 26 }, { x: 70, y: 8 }];
+neu();
+
+function flattern() { vy = -1.85; schwung = 8; LCD.ton(520, 0.06, { bis: 780, laut: 0.04 }); }
+
+function schritt(ein) {
+  const drueckt = ein.gedrueckt('a') || ein.gedrueckt('hoch') || ein.gedrueckt('start');
+  for (const w of wolken) { w.x -= zustand === 'spiel' ? 0.15 : 0.08; if (w.x < -12) { w.x = B + 4; w.y = 4 + Math.random() * 30; } }
+  if (schwung) schwung--;
+
+  if (zustand === 'titel') { if (drueckt) { neu(); zustand = 'spiel'; flattern(); } return; }
+  if (zustand === 'faellt' || zustand === 'aus') {
+    if (y < BODEN - 5) { vy = Math.min(vy + 0.15, 3); y = Math.min(y + vy, BODEN - 5); }
+    else if (zustand === 'faellt') { zustand = 'aus'; warten = 40; }
+    if (zustand === 'aus' && --warten <= 0 && drueckt) { neu(); zustand = 'spiel'; flattern(); }
+    return;
+  }
+
+  if (drueckt) flattern();
+  vy = Math.min(vy + 0.11, 2.6); y += vy;
+  if (y < -2) { y = -2; vy = 0; }
+  const v = tempo(); weg += v;
+  for (const h of hecken) {
+    h.x -= v;
+    if (!h.gezaehlt && h.x + BREIT < BX) { h.gezaehlt = true; punkte++; LCD.ton(880, 0.05, { laut: 0.04 }); LCD.ton(1320, 0.07, { nach: 0.05, laut: 0.04 }); }
+  }
+  if (hecken[0].x < -BREIT) hecken.shift();
+  const letzte = hecken[hecken.length - 1];
+  if (letzte.x < B - ABSTAND) {
+    // Neue Lücke nicht zu weit von der alten, damit es schaffbar bleibt
+    let o = luecke(); o = Math.max(letzte.oben - 28, Math.min(letzte.oben + 28, o));
+    hecken.push({ x: letzte.x + ABSTAND + BREIT, oben: o, gezaehlt: false });
+  }
+
+  // Zusammenstoß: Biene als kleines Kästchen 6×5
+  const bx = BX + 1, by = y + 1, bw = 5, bh = 4;
+  const trifft = y + 5 >= BODEN || hecken.some((h) => bx + bw > h.x && bx < h.x + BREIT && (by < h.oben || by + bh > h.oben + LUECKE));
+  if (trifft) {
+    zustand = 'faellt'; vy = -1;
+    neuerRekord = punkte > rekord; rekord = LCD.rekord(punkte);
+    LCD.ton(200, 0.35, { bis: 60, art: 'sawtooth', laut: 0.05 });
+  }
+}
+
+function biene(g, x, y, t, c = 2) {
+  x = Math.round(x); y = Math.round(y);
+  // Körper mit Streifen, Stachel, Auge
+  g.rechteck(x + 1, y + 2, 5, 3, c);
+  g.px(x + 3, y + 2, 0); g.px(x + 3, y + 3, 0); g.px(x + 3, y + 4, 0);
+  g.px(x, y + 3, c);
+  g.px(x + 6, y + 3, c); g.px(x + 5, y + 2, 0);
+  // Flügel schlagen
+  if (t % 8 < 4) { g.px(x + 2, y, 1); g.px(x + 3, y, 1); g.px(x + 2, y + 1, 1); g.px(x + 4, y + 1, 1); }
+  else { g.px(x + 2, y + 1, 1); g.px(x + 4, y + 1, 1); g.px(x + 1, y + 1, 1); g.px(x + 3, y + 1, 1); }
+}
+
+function hecke(g, x, oben) {
+  x = Math.round(x);
+  const teil = (y0, y1, kante) => {
+    if (y1 <= y0) return;
+    g.rechteck(x + 1, y0, BREIT - 2, y1 - y0, 1);
+    for (let j = y0; j < y1; j++) { g.px(x + 1, j); g.px(x + BREIT - 2, j); }
+    for (let j = y0; j < y1; j += 3) for (let i = 2 + (j % 2); i < BREIT - 2; i += 3) g.px(x + i, j, 0);
+    g.rechteck(x, kante, BREIT, 3); g.rechteck(x + 1, kante + 1, BREIT - 2, 1, 1);
+  };
+  teil(0, oben - 3, oben - 3);
+  teil(oben + LUECKE + 3, BODEN, oben + LUECKE);
+}
+
+function boden(g, verschub) {
+  g.rechteck(0, BODEN, B, 1);
+  for (let i = -4; i < B + 4; i += 4) { const x = Math.round(i - (verschub % 4)); g.px(x, BODEN + 2, 1); g.px(x + 1, BODEN + 3, 1); g.px(x + 2, BODEN + 4, 1); }
+  for (let i = 0; i < B; i += 6) g.px(Math.round(i - (verschub * 0.5) % 6) + 3, BODEN + 6, 1);
+}
+
+function wolke(g, x, y) {
+  x = Math.round(x); y = Math.round(y);
+  g.rechteck(x + 2, y, 5, 1, 1); g.rechteck(x, y + 1, 10, 1, 1); g.rechteck(x + 1, y + 2, 8, 1, 1);
+}
+
+function zeichne(g, t) {
+  for (const w of wolken) wolke(g, w.x, w.y);
+  if (zustand === 'titel') {
+    boden(g, t * 0.3);
+    g.textMitte('SUMM', 14, 2, 2); g.textMitte('FLUG', 26, 2, 2);
+    biene(g, 28, 48 + Math.sin(t / 12) * 3, t);
+    if (t % 60 < 40) g.textMitte('A: LOS', 66);
+    g.textMitte('REKORD ' + rekord, 76, 1);
+    return;
+  }
+  for (const h of hecken) hecke(g, h.x, h.oben);
+  boden(g, weg);
+  biene(g, BX, y, zustand === 'spiel' ? (schwung ? t * 2 : t) : 0);
+  const p = String(punkte);
+  g.rechteck(Math.round((B - g.textBreite(p, 2)) / 2) - 1, 3, g.textBreite(p, 2) + 2, 12, 0);
+  g.textMitte(p, 4, 2, 2);
+  if (zustand === 'aus') {
+    g.kasten(6, 30, 52, 32);
+    g.textMitte('AUTSCH!', 34);
+    g.textMitte(neuerRekord ? 'NEUER REKORD' : 'REKORD ' + rekord, 43, neuerRekord ? 2 : 1);
+    if (warten <= 0 && t % 60 < 40) g.textMitte('A: NOCHMAL', 53);
+  }
+}
+
+function titelbild(g) {
+  // 66 × 72 Pixel: Biene zwischen zwei Hecken, doppelt so groß
+  const k = bildspeicher2();
+  const s = 2;
+  for (let j = 0; j < 36; j++) for (let i = 0; i < 33; i++) { const c = k.p[j * 33 + i]; if (c) g.rechteck(i * s, j * s, s, s, c); }
+  g.rahmen(0, 0, 66, 72, 1);
+}
+function bildspeicher2() {
+  const k = LCD.bildspeicher(33, 36);
+  wolke(k, 3, 4); wolke(k, 22, 10);
+  // eigene kleine Szene
+  const H2 = 31;
+  const hk = (x, oben, l) => {
+    k.rechteck(x + 1, 0, 6, oben, 1); k.rechteck(x, oben - 2, 8, 2);
+    k.rechteck(x + 1, oben + l, 6, H2 - oben - l, 1); k.rechteck(x, oben + l, 8, 2);
+    for (let j = 0; j < H2; j++) if (j < oben - 2 || j > oben + l + 1) { k.px(x + 1, j); k.px(x + 6, j); }
+  };
+  hk(19, 9, 14);
+  hk(-4, 4, 14);
+  biene(k, 9, 13, 0);
+  k.rechteck(0, H2, 33, 1);
+  for (let i = 0; i < 33; i += 4) { k.px(i, H2 + 2, 1); k.px(i + 1, H2 + 3, 1); }
+  return k;
+}
+
+LCD.spiel({ breite: B, hoehe: H, touch: 'tipp', schritt, zeichne, titelbild });
+</script>
+</body>
+</html>
