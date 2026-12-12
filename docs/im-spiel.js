@@ -1,0 +1,93 @@
+// Läuft in jedem Spiel mit, bevor das Spiel startet (der Service Worker setzt es in die index.html der Karte).
+// Es sorgt dafür, dass
+//   1. jede Karte ihren eigenen Speicher hat (localStorage mit Vorsilbe „karte:<id>:“),
+//   2. die CoMsole das Spiel anhalten kann (Bildschleife, Töne, Eingaben),
+//   3. das Touch-Steuerkreuz der CoMsole als ganz normaler Controller ankommt,
+//   4. die Pause-Taste (Home, Pos1 oder Umschalt+Esc) immer der CoMsole gehört.
+// Das Spiel merkt davon nichts und braucht dafür keinen eigenen Code.
+(() => {
+  const teile = location.pathname.split('/spiel/');
+  const id = decodeURIComponent((teile[1] || '').split('/')[0] || 'unbekannt');
+  const konsole = (() => { try { return window.parent !== window && window.parent.CoMsole ? window.parent.CoMsole : null; } catch { return null; } })();
+
+  // 1. Eigener Speicher je Karte
+  const VOR = 'karte:' + id + ':';
+  const ZEIT = 'comsole:stand:' + id;
+  let echt = null;
+  try { echt = window.localStorage; } catch { /* kein Speicher erlaubt */ }
+  if (echt) {
+    const schluessel = () => { const l = []; for (let i = 0; i < echt.length; i++) { const k = echt.key(i); if (k && k.startsWith(VOR)) l.push(k.slice(VOR.length)); } return l; };
+    let gemerkt = 0;
+    const merkeZeit = () => { const t = Date.now(); if (t - gemerkt > 2000) { gemerkt = t; try { echt.setItem(ZEIT, String(t)); } catch { /* voll */ } } };
+    const speicher = {
+      getItem: (k) => echt.getItem(VOR + k),
+      setItem: (k, v) => { echt.setItem(VOR + k, String(v)); merkeZeit(); },
+      removeItem: (k) => { echt.removeItem(VOR + k); merkeZeit(); },
+      clear: () => { for (const k of schluessel()) echt.removeItem(VOR + k); merkeZeit(); },
+      key: (i) => schluessel()[i] ?? null,
+      get length() { return schluessel().length; },
+    };
+    const stellvertreter = new Proxy(speicher, {
+      get: (z, k) => (k in z ? z[k] : typeof k === 'string' ? z.getItem(k) ?? undefined : undefined),
+      set: (z, k, v) => { z.setItem(k, v); return true; },
+      deleteProperty: (z, k) => { z.removeItem(k); return true; },
+      has: (z, k) => k in z || z.getItem(k) !== null,
+      ownKeys: () => schluessel(),
+      getOwnPropertyDescriptor: (z, k) => (z.getItem(k) !== null ? { value: z.getItem(k), enumerable: true, configurable: true, writable: true } : undefined),
+    });
+    try { Object.defineProperty(window, 'localStorage', { configurable: true, get: () => stellvertreter }); } catch { /* alter Browser */ }
+  }
+
+  // 2. Anhalten: Bildschleife festhalten, Töne aus
+  let angehalten = false, stumm = new URLSearchParams(location.search).has('stumm');
+  const wartend = [];
+  const echtesRaf = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = (f) => (angehalten ? (wartend.push(f), -wartend.length) : echtesRaf(f));
+  const kontexte = new Set();
+  for (const name of ['AudioContext', 'webkitAudioContext']) {
+    const Alt = window[name];
+    if (!Alt) continue;
+    window[name] = class extends Alt { constructor(...a) { super(...a); kontexte.add(this); if (angehalten || stumm) this.suspend().catch(() => {}); } };
+  }
+  const medien = new Set();
+  const echtesPlay = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function (...a) {
+    medien.add(this);
+    if (stumm) { this.muted = true; this.dataset.comsoleStumm = ''; }
+    return echtesPlay.apply(this, a);
+  };
+  const toene = () => {
+    const leise = angehalten || stumm;
+    for (const k of kontexte) (leise ? k.suspend() : k.resume()).catch?.(() => {});
+    for (const m of medien) { if (stumm) { m.muted = true; m.dataset.comsoleStumm = ''; } else if (m.dataset.comsoleStumm !== undefined) { m.muted = false; delete m.dataset.comsoleStumm; } }
+    for (const m of document.querySelectorAll('audio,video')) { if (angehalten && !m.paused) { m.dataset.comsoleWeiter = ''; m.pause(); } else if (!angehalten && m.dataset.comsoleWeiter !== undefined) { delete m.dataset.comsoleWeiter; echtesPlay.call(m).catch(() => {}); } }
+  };
+
+  // 3. Controller: echte Controller plus das Touch-Steuerkreuz der CoMsole
+  const echteGamepads = navigator.getGamepads ? navigator.getGamepads.bind(navigator) : () => [];
+  const leer = (p) => p && ({ id: p.id, index: p.index, connected: p.connected, mapping: p.mapping, timestamp: p.timestamp,
+    axes: p.axes.map(() => 0), buttons: p.buttons.map(() => ({ pressed: false, touched: false, value: 0 })) });
+  navigator.getGamepads = () => {
+    const liste = [...echteGamepads()];
+    const v = konsole && konsole.virtuellesPad && konsole.virtuellesPad();
+    if (v) { let i = liste.findIndex((p) => !p); if (i < 0) i = liste.length; v.index = i; liste[i] = v; }
+    return angehalten ? liste.map((p) => leer(p)) : liste;
+  };
+
+  // 4. Pause-Taste gehört der CoMsole
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Home' || (e.key === 'Escape' && e.shiftKey)) { e.preventDefault(); e.stopImmediatePropagation(); konsole && konsole.pause(); return; }
+    if (angehalten) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+  addEventListener('keyup', (e) => { if (angehalten) e.stopImmediatePropagation(); }, true);
+
+  window.CoMsoleSpiel = {
+    id,
+    anhalten(an) {
+      angehalten = !!an;
+      toene();
+      if (!angehalten) { const l = wartend.splice(0); for (const f of l) echtesRaf(f); }
+    },
+    stumm(an) { stumm = !!an; toene(); },
+  };
+})();

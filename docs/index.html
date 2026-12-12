@@ -7,183 +7,677 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="symbole/symbol-192.png">
 <link rel="apple-touch-icon" href="symbole/apple-touch-icon.png">
-<meta name="theme-color" content="#0e2744">
+<meta name="theme-color" content="#d9d5ca">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="CoMsole">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600&display=swap">
 <style>
-:root { --navy: #163a63; --tief: #0e2744; --linie: #e9eef5; --rot: #ff5a3c; }
-* { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: var(--tief); color: var(--linie); font-family: 'Barlow Condensed', system-ui, sans-serif; }
-body { background-image: linear-gradient(#ffffff0a 1px, transparent 1px), linear-gradient(90deg, #ffffff0a 1px, transparent 1px); background-size: 24px 24px; }
-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px clamp(16px, 4vw, 48px); border-bottom: 2px solid #e9eef533; }
-h1 { margin: 0; font-weight: 500; font-size: 28px; letter-spacing: .18em; text-transform: uppercase; }
-.knopf { font: inherit; font-size: 20px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--linie); background: transparent; border: 2px solid var(--linie); border-radius: 2px; padding: 10px 18px; cursor: pointer; min-height: 44px; }
-.knopf:hover, .knopf:focus-visible { background: #e9eef51a; outline: none; }
-.regal { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 42vw), 1fr)); gap: clamp(14px, 3vw, 32px); padding: clamp(16px, 4vw, 48px); }
-.karte { position: relative; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 14px; transition: transform .15s; color: inherit; font: inherit; }
-.karte img { width: 100%; aspect-ratio: 5 / 7; object-fit: contain; display: block; border-radius: 14px; }
-.karte:hover, .karte:focus-visible { transform: translateY(-6px) scale(1.02); outline: 3px solid var(--linie); outline-offset: 4px; }
-.karte .weg { position: absolute; top: 6px; right: 6px; width: 36px; height: 36px; border-radius: 2px; border: 0; background: #0e2744cc; color: var(--linie); font-size: 20px; cursor: pointer; opacity: 0; }
-.karte:hover .weg, .karte:focus-within .weg { opacity: 1; }
-.leer { grid-column: 1 / -1; display: grid; place-items: center; gap: 18px; padding: 10vh 0; text-align: center; border: 2.5px dashed #e9eef566; border-radius: 16px; }
-.leer svg { opacity: .9; }
-.leer p { margin: 0; font-size: 24px; letter-spacing: .06em; }
-body.zieht .leer, body.zieht .regal { background: #e9eef50f; }
-#buehne { position: fixed; inset: 0; background: #000; display: none; z-index: 10; }
-#buehne.an { display: block; }
-#buehne iframe { width: 100%; height: 100%; border: 0; display: block; }
-#zurueck { position: fixed; top: 10px; left: 10px; z-index: 11; display: none; width: 44px; height: 44px; border-radius: 2px; border: 0; background: #0e274499; color: var(--linie); font-size: 22px; cursor: pointer; opacity: .35; }
-#zurueck:hover, #zurueck:focus-visible { opacity: 1; }
-#buehne.an + #zurueck { display: block; }
-#meldung { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--rot); color: #fff; padding: 10px 18px; border-radius: 2px; font-size: 20px; font-weight: 600; letter-spacing: .04em; display: none; z-index: 20; max-width: 90vw; }
-.lade { position: fixed; inset: 0; display: none; place-items: center; background: #0e2744dd; font-size: 26px; letter-spacing: .15em; text-transform: uppercase; z-index: 15; }
+/* Designsprache: altes Elektronikgerät aus hellem Plastik. Alles sind echte Tasten und Schalter,
+   alle Texte stehen auf grünen Taschenrechner-LCDs (gezeichnet mit der Pixelschrift, keine Webschrift nötig). */
+:root {
+  --plastik: #e4e0d6; --plastik2: #cfcabe; --naht: #a9a497; --tinte: #2b2a27;
+  --lcd1: #c3d1a5; --lcd2: #a5b586; --pixel: #1b2416;
+  --sicher-o: env(safe-area-inset-top, 0px); --sicher-u: env(safe-area-inset-bottom, 0px);
+  --sicher-l: env(safe-area-inset-left, 0px); --sicher-r: env(safe-area-inset-right, 0px);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: #23211f; color: var(--tinte); font-family: 'Arial Narrow', 'Roboto Condensed', system-ui, sans-serif; overflow: hidden; }
+button, label { font: inherit; }
+[hidden] { display: none !important; }
+
+/* Gerät */
+#geraet { position: fixed; inset: 0; display: flex; flex-direction: column; gap: clamp(10px, 2vh, 18px);
+  padding: calc(var(--sicher-o) + clamp(10px, 2vh, 22px)) calc(var(--sicher-r) + clamp(12px, 3vw, 34px)) calc(var(--sicher-u) + clamp(10px, 2vh, 22px)) calc(var(--sicher-l) + clamp(12px, 3vw, 34px));
+  background: radial-gradient(circle at 30% 40%, #0000000d .5px, transparent 1px) 0 0 / 3px 3px, linear-gradient(var(--plastik), var(--plastik2)); }
+.kopf { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.kopf-links { display: flex; align-items: center; gap: 12px; min-width: 0; }
+@media (max-width: 420px) { .schalter > span:first-child { display: none; } }
+.schraube { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: var(--naht); box-shadow: inset 0 1px 2px #0006; }
+.led { width: 9px; height: 9px; border-radius: 50%; background: #ff3d3d; box-shadow: 0 0 6px #ff3d3d, inset 0 -1px 1px #0004; }
+.lcd-rahmen { display: block; padding: 6px; border-radius: 10px; background: linear-gradient(#3a3a40, #2a2a2f); box-shadow: inset 0 1px 0 #ffffff26, 0 2px 0 #ffffff80; }
+.lcd-rahmen canvas { display: block; width: 100%; height: 100%; border-radius: 5px; box-shadow: inset 0 3px 6px #0006; }
+#logo-rahmen { height: clamp(30px, min(6vh, 9vw), 48px); padding: 4px; border-radius: 8px; }
+#logo { width: auto; height: 100%; aspect-ratio: 48 / 9; }
+#anzeige { height: clamp(88px, 15vh, 132px); flex: none; }
+
+/* Schiebeschalter */
+.schalter { display: flex; align-items: center; gap: 8px; flex: none; border: 0; background: none; padding: 4px; cursor: pointer; color: var(--tinte); font-weight: 700; font-size: 13px; letter-spacing: .12em; }
+.schalter .bahn { position: relative; width: 74px; height: 30px; border-radius: 15px; background: #8f8a7e; box-shadow: inset 0 2px 5px #0007; }
+.schalter .griff { position: absolute; left: 4px; top: 3px; width: 34px; height: 24px; border-radius: 12px; background: linear-gradient(#f3efe6, #d6d1c5); box-shadow: 0 2px 0 #8f8a7e, 0 3px 4px #0005, inset 0 1px 0 #fff; transition: transform .14s cubic-bezier(.5, 1.6, .5, 1); }
+.schalter .griff::after { content: ''; position: absolute; left: 50%; top: 6px; bottom: 6px; width: 8px; margin-left: -4px; background: repeating-linear-gradient(90deg, #0000002e 0 2px, transparent 2px 4px); }
+.schalter[aria-pressed=true] .griff { transform: translateX(32px); }
+
+/* Tasten: tiefer Hub, rasten beim Drücken sichtbar ein */
+.taste { --kante: #8f8a7e; position: relative; border: 0; cursor: pointer; color: var(--tinte); font-weight: 800; letter-spacing: .06em;
+  background: linear-gradient(#f5f1e8, #d6d1c5); border-radius: 12px; padding: 0 16px; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; user-select: none;
+  box-shadow: 0 0 0 2px #00000022, 0 6px 0 var(--kante), 0 9px 8px #00000059, inset 0 2px 0 #ffffff99, inset 0 -2px 0 #00000026;
+  transition: transform .04s ease-out, box-shadow .04s ease-out; margin-bottom: 6px; }
+.taste:active, .taste.unten { transform: translateY(5px); box-shadow: 0 0 0 2px #00000022, 0 1px 0 var(--kante), 0 1px 2px #00000066, inset 0 3px 6px #00000047; }
+.taste:focus-visible { outline: 3px solid #ff3d7f; outline-offset: 4px; }
+.taste.dunkel { --kante: #1a191c; color: #ecebe7; background: linear-gradient(#3e3d43, #29282d); box-shadow: 0 0 0 2px #00000022, 0 6px 0 var(--kante), 0 9px 8px #00000059, inset 0 2px 0 #ffffff33, inset 0 -2px 0 #00000040; }
+.taste.rund { width: 64px; height: 64px; min-height: 0; padding: 0; border-radius: 50%; font-size: 24px; }
+.taste.rot { --kante: #b3204f; color: #fff; background: linear-gradient(#ff5c92, #e8336f); }
+.taste.blau { --kante: #2386b3; color: #0b2a3a; background: linear-gradient(#6fd4ff, #35b7ef); }
+.taste .led-klein { width: 8px; height: 8px; border-radius: 50%; background: #5a3a3a; box-shadow: inset 0 1px 1px #0008; flex: none; }
+.taste[aria-pressed=true] .led-klein { background: #ff4040; box-shadow: 0 0 6px #ff4040; }
+.taste.klein { min-height: 40px; padding: 0 12px; font-size: 14px; border-radius: 10px; }
+.mit-schrift { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.mit-schrift small { font-size: 11px; font-weight: 800; letter-spacing: .14em; color: #5a564d; }
+
+/* Steckplätze */
+#schacht { position: relative; flex: 1; min-height: 170px; overflow: hidden; border-radius: 14px;
+  background: radial-gradient(ellipse at 50% 70%, #2a2c2e, #121314 75%); box-shadow: inset 0 4px 14px #000a, 0 2px 0 #ffffff80; }
+#szene, #schiene, .platz, .k3d { position: absolute; transform-style: preserve-3d; }
+#schiene { inset: 0; transition: transform .4s ease; }
+.platz { left: 0; top: 0; }
+.flaeche { position: absolute; backface-visibility: visible; }
+.k3d { left: 0; top: 0; transition: transform .45s ease; cursor: pointer; }
+.k3d img { width: 100%; height: 100%; display: block; object-fit: fill; pointer-events: none; }
+.k3d:focus-visible { outline: none; }
+#tastenfeld { position: absolute; inset: 0; padding: 16px; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 12px 14px;
+  background: radial-gradient(circle at 30% 40%, #0000000d .5px, transparent 1px) 0 0 / 3px 3px, linear-gradient(#dcd8cd, #c9c4b8); box-shadow: inset 0 4px 12px #0005; }
+#tastenfeld .reihe { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: center; width: 100%; }
+#tastenfeld .titel { font-weight: 800; font-size: 12px; letter-spacing: .16em; color: #5a564d; width: 100%; text-align: center; }
+
+.bedienung { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.gruppe { display: flex; gap: 14px; align-items: center; }
+
+/* Im Spiel */
+#spiel { position: fixed; inset: 0; background: #000; display: flex; flex-direction: column; }
+.leiste { flex: none; display: flex; align-items: center; gap: 10px; padding: calc(var(--sicher-o) + 6px) calc(var(--sicher-r) + 10px) 8px calc(var(--sicher-l) + 10px);
+  background: linear-gradient(var(--plastik), var(--plastik2)); box-shadow: 0 2px 6px #0008; z-index: 2; }
+.leiste .lcd-rahmen { flex: 1; height: 40px; padding: 4px; border-radius: 8px; }
+#buehne { flex: 1; position: relative; margin: 0 var(--sicher-r) 0 var(--sicher-l); }
+#buehne iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: #000; }
+#spiel .fuss { flex: none; height: var(--sicher-u); background: #000; }
+#schwebe { position: fixed; z-index: 3; top: calc(var(--sicher-o) + 10px); left: calc(var(--sicher-l) + 10px); opacity: .28; transition: opacity .2s; }
+#schwebe:hover, #schwebe:focus-visible { opacity: 1; }
+@media (hover: hover) and (pointer: fine) { .leiste { display: none; } }
+@media not ((hover: hover) and (pointer: fine)) { #schwebe { display: none; } }
+#hinweis { position: fixed; z-index: 4; left: 50%; top: calc(var(--sicher-o) + 14px); transform: translateX(-50%); width: min(440px, 86vw); height: 44px; transition: opacity .6s; pointer-events: none; }
+
+#pause { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; padding: calc(var(--sicher-o) + 12px) 12px calc(var(--sicher-u) + 12px); background: #000000a6; }
+.pult { width: min(520px, 100%); max-height: 100%; overflow: auto; padding: 20px; border-radius: 24px; display: flex; flex-direction: column; gap: 14px;
+  background: radial-gradient(circle at 30% 40%, #0000000d .5px, transparent 1px) 0 0 / 3px 3px, linear-gradient(var(--plastik), var(--plastik2)); box-shadow: 0 30px 60px #000a, inset 0 2px 0 #fffa; }
+.pult .lcd-rahmen { height: 104px; }
+.pult .liste { display: flex; flex-direction: column; gap: 6px; }
+.pult .taste { justify-content: space-between; width: 100%; min-height: 50px; font-size: 18px; }
+.pult .taste .wert { font-size: 14px; color: #5a564d; }
+.pult .taste.warn { color: #a3231f; }
+.pult .taste.dunkel .wert { color: #ff9cbd; }
+
+/* Touch-Steuerkreuz: kommt im Spiel als ganz normaler Controller an */
+#kreuz { position: fixed; z-index: 3; left: 0; right: 0; bottom: 0; height: 0; pointer-events: none; }
+#kreuz .feld { position: absolute; bottom: calc(var(--sicher-u) + 18px); pointer-events: auto; touch-action: none; opacity: .62; }
+#dpad { left: calc(var(--sicher-l) + 18px); width: 150px; height: 150px; }
+#dpad .arm { position: absolute; background: linear-gradient(#3e3d43, #29282d); box-shadow: 0 5px 0 #1a191c, inset 0 2px 0 #ffffff33; }
+#dpad .waag { left: 0; right: 0; top: 50px; height: 50px; border-radius: 10px; }
+#dpad .senk { top: 0; bottom: 0; left: 50px; width: 50px; border-radius: 10px; }
+#dpad .mitte { position: absolute; left: 62px; top: 62px; width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(#29282d, #1a191c); }
+#dpad[data-r] .waag, #dpad[data-l] .waag, #dpad[data-o] .senk, #dpad[data-u] .senk { filter: brightness(1.5); }
+#knoepfe { right: calc(var(--sicher-r) + 18px); width: 170px; height: 170px; }
+#knoepfe .taste { position: absolute; width: 58px; height: 58px; }
+#knoepfe [data-k="0"] { left: 56px; bottom: 6px; } #knoepfe [data-k="1"] { right: 0; top: 56px; }
+#knoepfe [data-k="2"] { left: 0; top: 56px; } #knoepfe [data-k="3"] { left: 56px; top: 0; }
+#knoepfe .grau { --kante: #8f8a7e; color: var(--tinte); background: linear-gradient(#f5f1e8, #d6d1c5); }
+#startknopf { left: 50%; transform: translateX(-50%); bottom: calc(var(--sicher-u) + 18px); }
+
+#meldung { position: fixed; left: 50%; bottom: calc(var(--sicher-u) + 20px); transform: translateX(-50%); z-index: 30; width: min(520px, 92vw); height: 52px; display: none; }
+.lade { position: fixed; inset: 0; z-index: 20; display: none; place-items: center; background: #000a; }
 .lade.an { display: grid; }
+.lade .lcd-rahmen { width: min(420px, 86vw); height: 56px; }
+body.zieht #schacht { box-shadow: inset 0 0 0 4px #ff3d7f, inset 0 4px 14px #000a; }
 </style>
 </head>
 <body>
-<header>
-  <h1>CoMsole</h1>
-  <label class="knopf" for="datei" tabindex="0">+ Karte</label>
+<div id="geraet">
+  <span class="schraube" style="left:8px;top:calc(var(--sicher-o) + 8px)"></span><span class="schraube" style="right:8px;top:calc(var(--sicher-o) + 8px)"></span>
+  <div class="kopf">
+    <div class="kopf-links">
+      <span class="lcd-rahmen" id="logo-rahmen"><canvas id="logo" role="img" aria-label="CoMsole"></canvas></span>
+      <span class="led" aria-hidden="true"></span>
+    </div>
+    <button class="schalter" id="schalter" aria-pressed="false" aria-label="Sortieren und filtern"><span>SORTIEREN</span><span class="bahn"><span class="griff"></span></span></button>
+  </div>
+  <div class="lcd-rahmen" id="anzeige"><canvas id="lcd" role="status" aria-live="polite"></canvas></div>
+  <div id="schacht">
+    <div id="szene"><div id="schiene"></div></div>
+    <div id="tastenfeld" hidden>
+      <div class="titel">SORTIEREN</div>
+      <div class="reihe" id="sorten"></div>
+      <div class="titel">FILTERN</div>
+      <div class="reihe" id="filter"></div>
+    </div>
+  </div>
+  <div class="bedienung">
+    <div class="gruppe">
+      <button class="taste rund dunkel" id="links" aria-label="Vorherige Karte">◀</button>
+      <button class="taste rund dunkel" id="rechts" aria-label="Nächste Karte">▶</button>
+    </div>
+    <div class="gruppe">
+      <label class="taste" for="datei" id="plus" tabindex="0">+ KARTE</label>
+      <button class="taste" id="raus" aria-label="Karte auswerfen">⏏ RAUS</button>
+    </div>
+    <div class="gruppe">
+      <span class="mit-schrift"><button class="taste rund blau" id="tasteB" aria-label="Zurück">B</button><small>ZURÜCK</small></span>
+      <span class="mit-schrift"><button class="taste rund rot" id="tasteA" aria-label="Spielen">A</button><small>SPIELEN</small></span>
+    </div>
+  </div>
   <input id="datei" type="file" accept=".png,.spiel,.zip,image/png" multiple hidden>
-</header>
-<main class="regal" id="regal"></main>
-<div id="buehne"></div>
-<button id="zurueck" aria-label="Zurück zum Regal">✕</button>
-<div class="lade" id="lade">Karte wird gelesen …</div>
-<div id="meldung" role="status"></div>
+</div>
+
+<div id="spiel" hidden>
+  <div class="leiste">
+    <button class="taste klein" id="zumRegal">◀ REGAL</button>
+    <span class="lcd-rahmen"><canvas id="spiel-lcd"></canvas></span>
+    <button class="taste klein dunkel" id="pauseKnopf" aria-label="Pause">❚❚</button>
+  </div>
+  <div id="buehne"></div>
+  <div class="fuss"></div>
+  <button class="taste klein dunkel" id="schwebe" aria-label="Pause">❚❚</button>
+  <span class="lcd-rahmen" id="hinweis"><canvas></canvas></span>
+  <div id="kreuz" hidden>
+    <div class="feld" id="dpad"><span class="arm waag"></span><span class="arm senk"></span><span class="mitte"></span></div>
+    <div class="feld" id="startknopf"><button class="taste klein" data-k="9" tabindex="-1">START</button></div>
+    <div class="feld" id="knoepfe">
+      <button class="taste rund grau" data-k="3" tabindex="-1">Y</button><button class="taste rund grau" data-k="2" tabindex="-1">X</button>
+      <button class="taste rund blau" data-k="1" tabindex="-1">B</button><button class="taste rund rot" data-k="0" tabindex="-1">A</button>
+    </div>
+  </div>
+  <div id="pause" hidden>
+    <div class="pult" role="dialog" aria-label="Pause">
+      <span class="lcd-rahmen"><canvas id="pause-lcd"></canvas></span>
+      <div class="liste" id="pauseListe">
+        <button class="taste dunkel" data-tun="weiter"><span>Weiterspielen</span><span class="wert" data-a></span></button>
+        <button class="taste" data-tun="sichern"><span>Spielstand sichern</span><span class="wert">als Datei</span></button>
+        <button class="taste" data-tun="laden"><span>Spielstand laden</span><span class="wert">aus Datei</span></button>
+        <button class="taste" data-tun="loeschen"><span>Spielstand löschen</span><span class="wert"></span></button>
+        <button class="taste" data-tun="ton"><span>Ton</span><span class="wert"></span></button>
+        <button class="taste" data-tun="kreuz"><span>Touch-Steuerkreuz</span><span class="wert"></span></button>
+        <button class="taste warn" data-tun="ende"><span>Spiel beenden, zurück zum Regal</span><span class="wert"></span></button>
+      </div>
+    </div>
+  </div>
+  <input id="stand-datei" type="file" accept=".json,application/json" hidden>
+</div>
+
+<span class="lcd-rahmen" id="meldung" role="status"><canvas></canvas></span>
+<div class="lade" id="lade"><span class="lcd-rahmen"><canvas></canvas></span></div>
 
 <script src="zip.js"></script>
+<script src="pixelschrift.js"></script>
 <script>
 const $ = (s) => document.querySelector(s);
 const anfrage = new URLSearchParams(location.search);
 const kamGeteilt = anfrage.has('eingang');
 anfrage.delete('eingang');
 const zusatz = anfrage.toString() ? '?' + anfrage : ''; // z. B. ?stumm wird ans Spiel weitergereicht
+const STUMM = anfrage.has('stumm');
 const bereit = 'serviceWorker' in navigator
   ? navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready)
   : Promise.reject(new Error('Dieser Browser kann keine Karten abspielen'));
+const MB = 1048576, GRENZE = 30 * MB, LIGHT = 15 * MB; // bis 15 MB ist eine Karte „Light“, mehr als 30 MB nimmt die CoMsole nicht
+
+// ---------- Einstellungen der CoMsole (eigene Schlüssel, nicht die der Spiele) ----------
+const einst = Object.assign({ sort: 'neu', mehr: false, light: false, klack: true, ton: true, kreuz: {} },
+  JSON.parse(localStorage.getItem('comsole:einstellungen') || '{}'));
+const merke = () => localStorage.setItem('comsole:einstellungen', JSON.stringify(einst));
+
+// ---------- LCD: Pixelschrift auf grünem Feld ----------
+function lcd(canvas, zeilenAnzahl, inhalt, optionen = {}) {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w || !h) return;
+  const dpr = Math.min(3, devicePixelRatio || 1);
+  canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+  const c = canvas.getContext('2d'); c.scale(dpr, dpr);
+  const p = Math.min(h / (zeilenAnzahl * 8 + 1), w / ((optionen.mindest || 1) * 6 + 1));
+  const spalten = Math.max(1, Math.floor((w / p - 1) / 6));
+  const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#c3d1a5'); g.addColorStop(1, '#a5b586');
+  c.fillStyle = g; c.fillRect(0, 0, w, h);
+  c.fillStyle = '#0000000c';
+  for (let x = 0; x < w; x += Math.max(2, p / 3)) c.fillRect(x, 0, 1, h);
+  for (let y = 0; y < h; y += Math.max(2, p / 3)) c.fillRect(0, y, w, 1);
+  let zeilen = inhalt(spalten);
+  if (!Array.isArray(zeilen)) zeilen = [zeilen];
+  const links = (w - (spalten * 6 - 1) * p) / 2, oben = (h - (zeilenAnzahl * 8 - 1) * p) / 2;
+  const s = p * .86;
+  for (let z = 0; z < zeilenAnzahl; z++) {
+    const text = String(zeilen[z] ?? '').padEnd(spalten).slice(0, spalten);
+    for (let n = 0; n < spalten; n++) {
+      const zeichen = optionen.klein ? text[n] : text[n].toUpperCase();
+      const glyphe = PIXELSCHRIFT[zeichen] || PIXELSCHRIFT[zeichen.toUpperCase()] || PIXELSCHRIFT['?'];
+      for (let gy = 0; gy < 7; gy++) for (let gx = 0; gx < 5; gx++) {
+        const x = links + (n * 6 + gx) * p, y = oben + (z * 8 + gy) * p;
+        if (glyphe[gy][gx] === '#') {
+          c.fillStyle = '#1b241630'; c.fillRect(x + p * .14, y + p * .14, s, s);
+          c.fillStyle = '#1b2416'; c.fillRect(x, y, s, s);
+        } else { c.fillStyle = '#1b24160f'; c.fillRect(x, y, s, s); }
+      }
+    }
+  }
+}
+const zeile = (l, r, n) => { l = String(l); r = String(r || ''); return l.length + r.length + 1 > n ? (r ? l.slice(0, Math.max(0, n - r.length - 1)) + ' ' + r : l.slice(0, n)) : l + ' '.repeat(n - l.length - r.length) + r; };
+const mitte = (t, n) => { t = String(t).slice(0, n); return ' '.repeat(Math.floor((n - t.length) / 2)) + t; };
 
 function melde(text) {
-  const m = $('#meldung'); m.textContent = text; m.style.display = 'block';
+  const m = $('#meldung'); m.style.display = 'block';
+  lcd(m.querySelector('canvas'), 1, (n) => text, { mindest: 26 });
   clearTimeout(melde.t); melde.t = setTimeout(() => (m.style.display = 'none'), 4500);
 }
 
+// ---------- Klack: kurzes Geräusch beim Tastendruck ----------
+let tonwerk = null;
+function klack(tief) {
+  if (STUMM || !einst.klack) return;
+  try {
+    tonwerk ||= new (window.AudioContext || window.webkitAudioContext)();
+    const t = tonwerk.currentTime, n = Math.floor(tonwerk.sampleRate * .03);
+    const puffer = tonwerk.createBuffer(1, n, tonwerk.sampleRate), d = puffer.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 6);
+    const q = tonwerk.createBufferSource(); q.buffer = puffer;
+    const f = tonwerk.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = tief ? 1300 : 2600; f.Q.value = 1.2;
+    const v = tonwerk.createGain(); v.gain.value = .5;
+    const o = tonwerk.createOscillator(); o.frequency.setValueAtTime(tief ? 140 : 190, t); o.frequency.exponentialRampToValueAtTime(60, t + .05);
+    const ov = tonwerk.createGain(); ov.gain.setValueAtTime(.25, t); ov.gain.exponentialRampToValueAtTime(.001, t + .06);
+    q.connect(f).connect(v).connect(tonwerk.destination); o.connect(ov).connect(tonwerk.destination);
+    q.start(t); o.start(t); o.stop(t + .07);
+  } catch { /* kein Ton möglich */ }
+}
+document.addEventListener('pointerdown', (e) => { const t = e.target.closest('.taste, .schalter'); if (t) klack(t.classList.contains('dunkel')); });
+
+// ---------- Welcher Controller? Beschriftung passend zu PlayStation, Xbox, Nintendo, Touch oder Tastatur ----------
+const SCHEMA = {
+  touch: { a: 'A', b: 'B', x: 'X', y: 'Y', pause: '❚❚ OBEN: PAUSE' },
+  tastatur: { a: 'ENTER', b: 'ESC', x: 'ENTF', y: 'S', pause: 'POS1 ODER UMSCHALT+ESC: PAUSE' },
+  xbox: { a: 'A', b: 'B', x: 'X', y: 'Y', pause: 'XBOX ODER VIEW+MENU: PAUSE' },
+  ps: { a: '✕', b: '○', x: '□', y: '△', pause: 'PS ODER SHARE+OPTIONS: PAUSE' },
+  nintendo: { a: 'B', b: 'A', x: 'Y', y: 'X', pause: 'HOME ODER −+: PAUSE' },
+};
+let schema = matchMedia('(pointer: coarse)').matches ? 'touch' : 'tastatur';
+function schemaVon(pad) {
+  const t = pad.id.toLowerCase();
+  if (/054c|playstation|dualsense|dualshock|sony/.test(t)) return 'ps';
+  if (/057e|nintendo|switch|joy-con/.test(t)) return 'nintendo';
+  return 'xbox';
+}
+function setzeSchema(neu) {
+  if (neu === schema) return;
+  schema = neu;
+  const s = SCHEMA[schema], tasten = schema === 'tastatur' || schema === 'touch' ? SCHEMA.touch : s;
+  $('#tasteA').textContent = tasten.a; $('#tasteB').textContent = tasten.b;
+  zeigeAnzeige(); if (pausiert) zeigePause();
+}
+addEventListener('keydown', () => setzeSchema('tastatur'), true);
+addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') setzeSchema('touch'); }, true);
+
+// ---------- Regal ----------
+let karten = [], liste = [], sel = 0, panel = false, frage = null;
+const SORT = { neu: ['NEUESTE', (a, b) => b.datum - a.datum], name: ['NAME', (a, b) => titel(a).localeCompare(titel(b), 'de')],
+  spieler: ['SPIELER', (a, b) => maxSp(b) - maxSp(a)], groesse: ['GRÖSSE', (a, b) => a.datei.size - b.datei.size] };
+const titel = (k) => k.info.titel || k.id;
+const spieler = (k) => { const s = k.info.spieler; return Array.isArray(s) ? s : [s || 1, s || 1]; };
+const maxSp = (k) => spieler(k).at(-1);
+const mbText = (b) => { const m = b / MB; return (m >= 10 ? Math.round(m) : m.toFixed(1).replace('.', ',')) + ' MB'; };
+function werte(k, n = 99) { // so viel, wie in die Zeile passt
+  const [a, b] = spieler(k), sp = a === b ? a : a + '–' + b, light = k.datei.size <= LIGHT ? 'LIGHT' : '';
+  for (const teile of [[sp + ' SPIELER', k.info.art, mbText(k.datei.size), light], [sp + ' SPIELER', k.info.art, mbText(k.datei.size)], [sp + ' SP.', k.info.art, mbText(k.datei.size)]]) {
+    const t = teile.filter(Boolean).join(' · '); if (t.length <= n) return t;
+  }
+  return sp + ' SP. · ' + mbText(k.datei.size);
+}
+
 async function nimmKarte(datei) {
+  if (datei.size > GRENZE) throw new Error(`Zu groß: ${mbText(datei.size)}. Höchstens 30 MB.`);
   const eintraege = await leseVerzeichnis(datei);
-  if (!eintraege) throw new Error(datei.type === 'image/png'
-    ? 'Nur ein Bild, kein Spiel drin. Bitte als Datei schicken, nicht als Foto.'
-    : 'Das ist keine Spielkarte.');
+  if (!eintraege) throw new Error(datei.type === 'image/png' ? 'Nur ein Bild. Als Datei schicken!' : 'Das ist keine Spielkarte.');
   const steck = eintraege.get('spiel.json');
   const info = steck ? JSON.parse(await (await leseDatei(datei, steck)).text()) : {};
   if (!eintraege.has('index.html')) throw new Error('Der Karte fehlt index.html.');
   const id = String(info.id || datei.name.replace(/\..*$/, '')).replace(/[^a-z0-9_-]/gi, '-').toLowerCase();
-  // Bild für das Regal: die Karte selbst, wenn sie ein Bild ist, sonst cover.png
   let bild = datei.type === 'image/png' || /\.png$/i.test(datei.name) ? datei : null;
   if (!bild && eintraege.has('cover.png')) bild = await leseDatei(datei, eintraege.get('cover.png'));
   await ablage('readwrite', (s) => s.put({ id, info, datei, bild, datum: Date.now() }, id));
-  navigator.serviceWorker.controller?.postMessage({ vergiss: id });
-  return info;
+  navigator.serviceWorker?.controller?.postMessage({ vergiss: id });
+  return { id, info };
 }
 
-async function zeigeRegal() {
-  const karten = (await ablage('readonly', (s) => s.getAll())) || [];
-  karten.sort((a, b) => b.datum - a.datum);
-  const regal = $('#regal'); regal.textContent = '';
-  if (!karten.length) {
-    regal.innerHTML = `<label class="leer" for="datei" tabindex="0">
-      <svg width="72" height="96" viewBox="0 0 72 96" fill="none" stroke="#e9eef5" stroke-width="3" aria-hidden="true"><rect x="3" y="3" width="66" height="90" rx="8"/><path d="M36 32v32M20 48h32"/></svg>
-      <p>Karte hierher ziehen oder antippen</p></label>`;
-    return;
+async function ladeRegal(waehleId) {
+  for (const k of karten) if (k.url) URL.revokeObjectURL(k.url);
+  karten = (await ablage('readonly', (s) => s.getAll())) || [];
+  for (const k of karten) k.url = k.bild ? URL.createObjectURL(k.bild) : '';
+  ordne(waehleId);
+}
+function ordne(waehleId) {
+  const vorher = waehleId || liste[sel]?.id;
+  liste = karten.filter((k) => (!einst.mehr || maxSp(k) > 1) && (!einst.light || k.datei.size <= LIGHT)).sort(SORT[einst.sort][1]);
+  sel = Math.max(0, liste.findIndex((k) => k.id === vorher));
+  baueRegal(); zeigeAnzeige(); zeigeTastenfeld();
+}
+
+function zeigeAnzeige() {
+  const s = SCHEMA[schema];
+  lcd($('#lcd'), 3, (n) => {
+    if (frage) return [frage.text, liste[sel] ? titel(liste[sel]) : '', zeile(`${s.a} JA`, `${s.b} NEIN`, n)];
+    if (panel) return ['SORTIEREN: ' + SORT[einst.sort][0],
+      'FILTER: ' + ([einst.mehr && 'MEHRSPIELER', einst.light && 'NUR LIGHT'].filter(Boolean).join(' + ') || 'KEINER'),
+      zeile(`ZAHL ${liste.length}/${karten.length}`, `${s.b} FERTIG`, n)];
+    if (!liste.length) return karten.length ? ['KEINE KARTE PASST', 'ZUM FILTER', zeile('', 'SCHALTER OBEN', n)]
+      : ['KEINE KARTE IM REGAL', '+ KARTE DRÜCKEN', 'ODER HIERHER ZIEHEN'];
+    const k = liste[sel];
+    return [titel(k), werte(k, n), zeile(`${sel + 1}/${liste.length}`, `${s.a} SPIELEN`, n)];
+  }, { mindest: 22 });
+}
+
+// 3D: eine gemeinsame Szene. Schmale Platine, Steckplätze hintereinander, Karten mit echter Dicke.
+// Die gewählte Karte fährt aus ihrem Slot und dreht sich zum Betrachter.
+const DREH_X = -20, DREH_Y = -55;
+let mass = null;
+function inSzene(t, u) { // Richtung „zum Betrachter“ (t) und „nach oben“ (u) im Koordinatensystem der Szene
+  const a = -DREH_X * Math.PI / 180, b = -DREH_Y * Math.PI / 180;
+  const um = ([x, y, z]) => { [y, z] = [y * Math.cos(a) - z * Math.sin(a), y * Math.sin(a) + z * Math.cos(a)]; return [x * Math.cos(b) + z * Math.sin(b), y, -x * Math.sin(b) + z * Math.cos(b)]; };
+  const v = um([0, 0, 1]), w = um([0, -1, 0]);
+  return v.map((_, i) => (t * v[i] + u * w[i]).toFixed(1) + 'px');
+}
+const flaeche = (stil, hg, inhalt = '') => `<div class="flaeche" style="${stil};background:${hg}">${inhalt}</div>`;
+function baueRegal() {
+  const schacht = $('#schacht'), sh = schacht.clientHeight, sw = schacht.clientWidth;
+  if (!sh) return;
+  const H = Math.round(Math.min(sh * .5, sw * .34 * 1.4)), W = Math.round(H / 1.4);
+  const d = Math.round(W * .55), T = Math.max(6, Math.round(W * .09)), e = Math.round(W * .08), sH = Math.round(H * .13), sd = T + Math.round(W * .08), pad = Math.round(W * .15);
+  mass = { W, H, d };
+  schacht.style.perspective = Math.round(W * 7.8) + 'px';
+  schacht.style.perspectiveOrigin = '50% 35%';
+  const szene = $('#szene');
+  Object.assign(szene.style, { left: `calc(50% - ${W / 2}px)`, top: Math.round(sh * .6 - H / 2) + 'px', width: W + 'px', height: H + 'px', transform: `rotateX(${DREH_X}deg) rotateY(${DREH_Y}deg)` });
+  const plaetze = Math.max(liste.length, 3);
+  const tiefe = (plaetze - 1) * d + 2 * pad, mz = -(plaetze - 1) * d / 2, pb = W + 2 * e + 2 * pad / 2;
+  const platine = 'radial-gradient(circle,#1a1a1a 0 3px,#c9a24a 3px 5px,transparent 5.5px) 6px 6px/calc(100% - 12px) calc(100% - 12px) no-repeat,repeating-linear-gradient(90deg,transparent 0 16px,#c9a24a66 16px 18px,transparent 18px 40px),linear-gradient(#2a6a44,#1f5535)';
+  let html = flaeche(`left:${-e - pad / 2}px;top:${H - tiefe / 2}px;width:${pb}px;height:${tiefe}px;transform:translateZ(${mz}px) rotateX(90deg);box-shadow:inset 0 0 0 3px #c9a24a99;border-radius:4px`, platine)
+    + flaeche(`left:${-e - pad / 2}px;top:${H}px;width:${pb}px;height:7px;transform:translateZ(${pad}px)`, 'linear-gradient(#1c4a2e,#12321f)')
+    + flaeche(`left:${W + e + pad / 2 - tiefe / 2}px;top:${H}px;width:${tiefe}px;height:7px;transform:translateZ(${mz}px) rotateY(90deg)`, 'linear-gradient(#1c4a2e,#12321f)');
+  const schlitz = `linear-gradient(transparent ${sd / 2 - T / 2 - 1.5}px,#050505 ${sd / 2 - T / 2 - 1.5}px ${sd / 2 + T / 2 + 1.5}px,transparent ${sd / 2 + T / 2 + 1.5}px),linear-gradient(90deg,#f2eee4 0 ${e}px,#26292a ${e}px calc(100% - ${e}px),#f2eee4 calc(100% - ${e}px))`;
+  const plastik = 'linear-gradient(#ffffff14,#00000026),#aaa69c';
+  for (let k = 0; k < plaetze; k++) {
+    const karte = liste[k];
+    const weit = Math.abs(k - sel) > 9;
+    html += `<div class="platz" data-k="${k}" style="width:${W}px;height:${H}px;transform:translateZ(${-k * d}px)${weit ? ';display:none' : ''}">`
+      + flaeche(`left:${-e}px;top:${H - sH - sd / 2}px;width:${W + 2 * e}px;height:${sd}px;transform:rotateX(90deg)`, schlitz)
+      + flaeche(`left:${-e}px;top:${H - sH}px;width:${W + 2 * e}px;height:${sH}px;transform:translateZ(${sd / 2}px)`, `linear-gradient(90deg,#d9d4c8 0 ${e}px,transparent ${e}px calc(100% - ${e}px),#d9d4c8 calc(100% - ${e}px)),repeating-linear-gradient(90deg,transparent 0 5px,#c9a24a55 5px 6px),linear-gradient(#2c302e,#141615)`)
+      + flaeche(`left:${W + e - sd / 2}px;top:${H - sH}px;width:${sd}px;height:${sH}px;transform:rotateY(90deg)`, 'linear-gradient(90deg,#c9c4b8,#f2eee4)');
+    if (karte) {
+      html += `<div class="k3d" role="button" tabindex="-1" aria-label="${titel(karte).replace(/"/g, '&quot;')}" data-k="${k}" style="width:${W}px;height:${H}px">`
+        + `<div class="flaeche" style="left:0;top:0;width:${W}px;height:${H}px;transform:translateZ(${T / 2}px)">${karte.url ? `<img src="${karte.url}" alt="">` : flaeche('inset:0', plastik)}</div>`
+        + flaeche(`left:0;top:0;width:${W}px;height:${H}px;transform:translateZ(${-T / 2}px) rotateY(180deg)`, plastik)
+        + flaeche(`left:${W - T / 2}px;top:0;width:${T}px;height:${H}px;transform:rotateY(90deg)`, 'repeating-linear-gradient(#00000026 0 2px,transparent 2px 6px),linear-gradient(90deg,#8d897f,#7c786f)')
+        + flaeche(`left:${-T / 2}px;top:0;width:${T}px;height:${H}px;transform:rotateY(-90deg)`, 'linear-gradient(90deg,#8a867c,#9b978d)')
+        + flaeche(`left:0;top:${-T / 2}px;width:${W}px;height:${T}px;transform:rotateX(90deg)`, 'linear-gradient(#c4c0b5,#b3afa5)')
+        + '</div>';
+    }
+    html += '</div>';
   }
-  for (const k of karten) {
-    const b = document.createElement('button');
-    b.className = 'karte'; b.setAttribute('aria-label', (k.info.titel || k.id) + ' spielen');
-    const img = document.createElement('img'); img.alt = '';
-    if (k.bild) img.src = URL.createObjectURL(k.bild);
-    const weg = document.createElement('span');
-    weg.className = 'weg'; weg.textContent = '✕'; weg.title = 'Aus dem Regal nehmen'; weg.setAttribute('role', 'button');
-    weg.onclick = async (e) => { e.stopPropagation(); await ablage('readwrite', (s) => s.delete(k.id)); zeigeRegal(); };
-    b.append(img, weg);
-    b.onclick = () => spiele(k.id);
-    regal.append(b);
+  $('#schiene').innerHTML = html;
+  stelleAuswahl();
+}
+function stelleAuswahl() {
+  if (!mass) return;
+  const { W, d } = mass;
+  $('#schiene').style.transform = `translateZ(${liste.length ? sel * d : d}px)`;
+  const [x, y, z] = inSzene(W * .5, W * .83);
+  for (const el of document.querySelectorAll('.k3d')) {
+    const k = +el.dataset.k;
+    el.style.transform = k === sel ? `translate3d(${x},${y},${z}) rotateY(${-DREH_Y}deg) rotateX(${-DREH_X}deg)` : 'none';
   }
+  for (const p of document.querySelectorAll('.platz')) p.style.display = Math.abs(+p.dataset.k - sel) > 9 ? 'none' : '';
+}
+function waehle(i) {
+  if (!liste.length) return;
+  sel = (i + liste.length) % liste.length;
+  stelleAuswahl(); zeigeAnzeige();
+}
+$('#schiene').addEventListener('click', (e) => {
+  const k = e.target.closest('.k3d'); if (!k) return;
+  klack(); +k.dataset.k === sel ? spiele(liste[sel].id) : waehle(+k.dataset.k);
+});
+
+// Sortieren und Filtern: der Schiebeschalter klappt ein Tastenfeld mit Leuchttasten auf
+function zeigeTastenfeld() {
+  $('#sorten').innerHTML = Object.entries(SORT).map(([k, [n]]) => `<button class="taste" data-sort="${k}" aria-pressed="${einst.sort === k}"><span class="led-klein"></span>${n}</button>`).join('');
+  $('#filter').innerHTML = [['mehr', 'MEHRSPIELER'], ['light', 'NUR LIGHT'], ['klack', 'TASTENTON']]
+    .map(([k, n]) => `<button class="taste" data-filter="${k}" aria-pressed="${!!einst[k]}"><span class="led-klein"></span>${n}</button>`).join('');
+}
+$('#tastenfeld').addEventListener('click', (e) => {
+  const t = e.target.closest('.taste'); if (!t) return;
+  if (t.dataset.sort) einst.sort = t.dataset.sort; else einst[t.dataset.filter] = !einst[t.dataset.filter];
+  merke(); const fokus = t.dataset.sort ? `[data-sort="${t.dataset.sort}"]` : `[data-filter="${t.dataset.filter}"]`;
+  ordne(); $('#tastenfeld ' + fokus)?.focus();
+});
+function schalte(an = !panel) {
+  panel = an; frage = null;
+  $('#schalter').setAttribute('aria-pressed', panel); $('#tastenfeld').hidden = !panel;
+  zeigeAnzeige(); if (panel) $('#tastenfeld .taste')?.focus();
+}
+$('#schalter').onclick = () => schalte();
+$('#links').onclick = () => { if (!panel) waehle(sel - 1); };
+$('#rechts').onclick = () => { if (!panel) waehle(sel + 1); };
+$('#tasteA').onclick = () => tasteA();
+$('#tasteB').onclick = () => tasteB();
+$('#raus').onclick = () => { if (liste[sel]) { frage = { text: 'KARTE AUSWERFEN?', ja: werfeAus }; zeigeAnzeige(); } };
+function tasteA() { if (frage) { const f = frage; frage = null; f.ja(); } else if (panel) document.activeElement?.closest('#tastenfeld') && document.activeElement.click(); else if (liste[sel]) spiele(liste[sel].id); else $('#datei').click(); }
+function tasteB() { if (frage) { frage = null; zeigeAnzeige(); } else if (panel) schalte(false); }
+async function werfeAus() { // Spielstände bleiben erhalten, falls die Karte wiederkommt
+  const k = liste[sel]; await ablage('readwrite', (s) => s.delete(k.id)); melde(titel(k) + ' ausgeworfen'); ladeRegal();
 }
 
-async function spiele(id) {
-  try { await bereit; } catch (e) { return melde(e.message); }
-  const f = document.createElement('iframe');
-  f.allow = 'gamepad; fullscreen; autoplay';
-  f.src = `spiel/${encodeURIComponent(id)}/index.html${zusatz}`;
-  $('#buehne').replaceChildren(f); $('#buehne').classList.add('an');
-  document.documentElement.requestFullscreen?.().catch(() => {});
-  f.addEventListener('load', () => f.focus(), { once: true });
-}
-
-function beende() {
-  $('#buehne').replaceChildren(); $('#buehne').classList.remove('an');
-  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  $('#regal .karte')?.focus();
-}
-$('#zurueck').onclick = beende;
-
-async function nimmDateien(liste) {
-  $('#lade').classList.add('an');
-  for (const d of liste) {
-    try { const info = await nimmKarte(d); melde((info.titel || 'Karte') + ' liegt im Regal'); }
-    catch (e) { melde(e.message); }
+async function nimmDateien(dateien) {
+  const lade = $('#lade'); lade.classList.add('an'); lcd(lade.querySelector('canvas'), 1, () => 'KARTE WIRD GELESEN …');
+  let zuletzt = null;
+  for (const d of dateien) {
+    try { const r = await nimmKarte(d); zuletzt = r.id; melde((r.info.titel || 'Karte') + ' steckt im Regal'); } catch (e) { melde(e.message); }
   }
-  $('#lade').classList.remove('an');
-  zeigeRegal();
+  lade.classList.remove('an');
+  await ladeRegal(zuletzt);
+  return zuletzt;
 }
 $('#datei').onchange = (e) => { nimmDateien([...e.target.files]); e.target.value = ''; };
 addEventListener('dragover', (e) => { e.preventDefault(); document.body.classList.add('zieht'); });
 addEventListener('dragleave', () => document.body.classList.remove('zieht'));
 addEventListener('drop', (e) => { e.preventDefault(); document.body.classList.remove('zieht'); nimmDateien([...e.dataTransfer.files]); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('label[for=datei]')) $('#datei').click(); });
 
-// Controller: im Regal Steuerkreuz/Stick + A, im Spiel Home-Taste (oder Select+Start) = zurück
+// ---------- Im Spiel ----------
+let spielId = null, pausiert = false;
+const rahmen = () => $('#buehne iframe');
+const spielFenster = () => { try { return rahmen()?.contentWindow; } catch { return null; } };
+async function spiele(id) {
+  try { await bereit; } catch (e) { return melde(e.message); }
+  spielId = id; pausiert = false;
+  const k = karten.find((x) => x.id === id);
+  const f = document.createElement('iframe');
+  f.allow = 'gamepad; fullscreen; autoplay';
+  f.src = `spiel/${encodeURIComponent(id)}/index.html${zusatz}`;
+  $('#buehne').replaceChildren(f);
+  $('#geraet').hidden = true; $('#spiel').hidden = false; $('#pause').hidden = true;
+  const kreuz = einst.kreuz[id] ?? (matchMedia('(pointer: coarse)').matches && !echtePads().length);
+  zeigeKreuz(kreuz);
+  lcd($('#spiel-lcd'), 1, () => titel(k));
+  document.documentElement.requestFullscreen?.().catch(() => {});
+  f.addEventListener('load', () => { f.focus(); spielFenster()?.CoMsoleSpiel?.stumm(STUMM || !einst.ton); }, { once: true });
+  if (schema !== 'touch') { const h = $('#hinweis'); h.style.opacity = 1; lcd(h.querySelector('canvas'), 1, (n) => mitte(SCHEMA[schema].pause, n)); setTimeout(() => (h.style.opacity = 0), 3500); }
+}
+function beende() {
+  $('#buehne').replaceChildren(); spielId = null; pausiert = false;
+  $('#spiel').hidden = true; $('#geraet').hidden = false; $('#hinweis').style.opacity = 0;
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  requestAnimationFrame(() => { baueRegal(); zeigeAnzeige(); $('#tasteA').focus(); });
+}
+$('#zumRegal').onclick = beende;
+$('#pauseKnopf').onclick = $('#schwebe').onclick = () => pause();
+
+// Spielstand: alles, was das Spiel unter „karte:<id>:“ gespeichert hat
+const VOR = (id) => 'karte:' + id + ':';
+function stand(id) {
+  const daten = {}; let groesse = 0;
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(VOR(id))) { const v = localStorage.getItem(k); daten[k.slice(VOR(id).length)] = v; groesse += (k.length + v.length) * 2; } }
+  return { daten, groesse, zeit: +localStorage.getItem('comsole:stand:' + id) || 0 };
+}
+function zeitText(t) {
+  if (!t) return '';
+  const d = new Date(t), heute = new Date();
+  const uhr = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  return d.toDateString() === heute.toDateString() ? 'HEUTE ' + uhr : d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + ' ' + uhr;
+}
+let loeschFrage = false;
+function zeigePause() {
+  const k = karten.find((x) => x.id === spielId), s = stand(spielId), sc = SCHEMA[schema];
+  lcd($('#pause-lcd'), 3, (n) => [zeile('PAUSE', '', n), k ? titel(k) : '',
+    Object.keys(s.daten).length ? `SPIELSTAND ${Math.max(1, Math.round(s.groesse / 1024))} KB${s.zeit ? ' · ' + zeitText(s.zeit) : ''}` : 'NOCH KEIN SPIELSTAND'], { mindest: 28 });
+  const w = (t) => $(`#pauseListe [data-tun="${t}"] .wert`);
+  $('#pauseListe [data-a]').textContent = sc.b === 'ESC' ? 'Esc' : sc.b;
+  w('ton').textContent = einst.ton && !STUMM ? 'AN' : 'AUS';
+  w('kreuz').textContent = $('#kreuz').hidden ? 'AUS' : 'AN';
+  w('loeschen').textContent = loeschFrage ? 'Nochmal drücken = weg' : '';
+  w('ende').textContent = '';
+}
+function pause(an = !pausiert) {
+  if (!spielId) return;
+  pausiert = an; loeschFrage = false;
+  spielFenster()?.CoMsoleSpiel?.anhalten(pausiert);
+  $('#pause').hidden = !pausiert;
+  if (pausiert) { zeigePause(); $('#pauseListe .taste').focus(); } else rahmen()?.focus();
+}
+function neuStarten() { const f = rahmen(); if (f) { f.src = f.src; f.addEventListener('load', () => f.focus(), { once: true }); } pause(false); }
+$('#pauseListe').addEventListener('click', (e) => {
+  const t = e.target.closest('[data-tun]'); if (!t) return;
+  const tun = t.dataset.tun;
+  if (tun !== 'loeschen') loeschFrage = false;
+  if (tun === 'weiter') pause(false);
+  if (tun === 'ende') beende();
+  if (tun === 'ton') { einst.ton = !einst.ton; merke(); spielFenster()?.CoMsoleSpiel?.stumm(STUMM || !einst.ton); zeigePause(); }
+  if (tun === 'kreuz') { zeigeKreuz($('#kreuz').hidden); einst.kreuz[spielId] = !$('#kreuz').hidden; merke(); zeigePause(); }
+  if (tun === 'sichern') {
+    const s = stand(spielId), k = karten.find((x) => x.id === spielId);
+    const blob = new Blob([JSON.stringify({ format: 'comsole-spielstand-1', id: spielId, version: k?.info.version || null, gesichert: new Date().toISOString(), daten: s.daten }, null, 1)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${spielId}.spielstand.json`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000); melde('Spielstand gesichert');
+  }
+  if (tun === 'laden') $('#stand-datei').click();
+  if (tun === 'loeschen') {
+    if (!loeschFrage) { loeschFrage = true; zeigePause(); return; }
+    for (const k of Object.keys(stand(spielId).daten)) localStorage.removeItem(VOR(spielId) + k);
+    localStorage.removeItem('comsole:stand:' + spielId); loeschFrage = false; melde('Spielstand gelöscht'); neuStarten();
+  }
+});
+$('#stand-datei').onchange = async (e) => {
+  const d = e.target.files[0]; e.target.value = ''; if (!d) return;
+  try {
+    const s = JSON.parse(await d.text());
+    if (s.format !== 'comsole-spielstand-1' || !s.daten) throw new Error('Das ist kein Spielstand.');
+    if (s.id !== spielId) throw new Error('Der Spielstand gehört zu einem anderen Spiel.');
+    for (const k of Object.keys(stand(spielId).daten)) localStorage.removeItem(VOR(spielId) + k);
+    for (const [k, v] of Object.entries(s.daten)) localStorage.setItem(VOR(spielId) + k, v);
+    localStorage.setItem('comsole:stand:' + spielId, String(Date.parse(s.gesichert) || Date.now()));
+    melde('Spielstand geladen'); neuStarten();
+  } catch (err) { melde(err.message); }
+};
+
+// ---------- Touch-Steuerkreuz als virtueller Controller ----------
+const knopf = new Array(17).fill(false); let achse = [0, 0];
+function zeigeKreuz(an) { $('#kreuz').hidden = !an; if (!an) { knopf.fill(false); achse = [0, 0]; } }
+const dpad = $('#dpad');
+function dpadSetze(e) {
+  const r = dpad.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1;
+  const l = Math.hypot(x, y) > .25;
+  achse = l ? [Math.max(-1, Math.min(1, x * 1.4)), Math.max(-1, Math.min(1, y * 1.4))] : [0, 0];
+  knopf[12] = l && y < -.38; knopf[13] = l && y > .38; knopf[14] = l && x < -.38; knopf[15] = l && x > .38;
+  for (const [k, n] of [['o', 12], ['u', 13], ['l', 14], ['r', 15]]) knopf[n] ? dpad.setAttribute('data-' + k, '') : dpad.removeAttribute('data-' + k);
+}
+dpad.addEventListener('pointerdown', (e) => { dpad.setPointerCapture(e.pointerId); dpadSetze(e); klack(true); });
+dpad.addEventListener('pointermove', (e) => { if (dpad.hasPointerCapture(e.pointerId)) dpadSetze(e); });
+for (const ende of ['pointerup', 'pointercancel']) dpad.addEventListener(ende, () => { achse = [0, 0]; for (const n of [12, 13, 14, 15]) knopf[n] = false; for (const k of 'oulr') dpad.removeAttribute('data-' + k); });
+for (const b of document.querySelectorAll('#kreuz [data-k]')) {
+  const n = +b.dataset.k;
+  b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); knopf[n] = true; b.classList.add('unten'); });
+  for (const ende of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ende, () => { knopf[n] = false; b.classList.remove('unten'); });
+}
+const virtuellesPad = () => $('#kreuz').hidden ? null : {
+  id: 'CoMsole Touch-Steuerkreuz (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: performance.now(),
+  axes: [achse[0], achse[1], 0, 0], buttons: knopf.map((p) => ({ pressed: p, touched: p, value: p ? 1 : 0 })),
+};
+window.CoMsole = { pause: () => pause(), virtuellesPad };
+
+// ---------- Controller und Tastatur ----------
+const echtePads = () => { try { return [...(navigator.getGamepads?.() || [])].filter(Boolean); } catch { return []; } };
 let vorher = {};
-function pads(win) { try { return [...(win.navigator.getGamepads?.() || [])].filter(Boolean); } catch { return []; } }
 function schleife() {
-  const spielt = $('#buehne').classList.contains('an');
-  const f = $('#buehne iframe');
-  const liste = spielt && f ? pads(f.contentWindow).concat(pads(window)) : pads(window);
-  const jetzt = {};
-  for (const p of liste) p.buttons.forEach((t, i) => { if (t.pressed) jetzt[i] = true; });
-  if (p_ax(liste, 0) < -0.6) jetzt.l = true; if (p_ax(liste, 0) > 0.6) jetzt.r = true;
-  if (p_ax(liste, 1) < -0.6) jetzt.o = true; if (p_ax(liste, 1) > 0.6) jetzt.u = true;
+  const pads = echtePads(), jetzt = {};
+  for (const p of pads) {
+    p.buttons.forEach((t, i) => { if (t.pressed) { jetzt[i] = true; if (!vorher[i]) setzeSchema(schemaVon(p)); } });
+    const [x = 0, y = 0] = p.axes;
+    if (x < -.6) jetzt.l = true; if (x > .6) jetzt.r = true; if (y < -.6) jetzt.o = true; if (y > .6) jetzt.u = true;
+  }
   const neu = (k) => jetzt[k] && !vorher[k];
-  if (spielt) {
-    if (neu(16) || (jetzt[8] && jetzt[9] && !(vorher[8] && vorher[9]))) beende();
+  const home = neu(16) || (jetzt[8] && jetzt[9] && !(vorher[8] && vorher[9]));
+  if (spielId) {
+    if (home) pause();
+    else if (pausiert) {
+      if (neu(12) || neu('o')) fokusLauf('#pauseListe', -1);
+      if (neu(13) || neu('u')) fokusLauf('#pauseListe', 1);
+      if (neu(0)) document.activeElement?.closest('#pauseListe') && document.activeElement.click();
+      if (neu(1)) pause(false);
+    }
   } else {
-    const ks = [...document.querySelectorAll('#regal .karte, #regal .leer')];
-    let i = ks.indexOf(document.activeElement);
-    const spalten = Math.max(1, Math.round($('#regal').clientWidth / (ks[0]?.offsetWidth || 1)));
-    const geh = (d) => { i = i < 0 ? 0 : Math.min(ks.length - 1, Math.max(0, i + d)); ks[i]?.focus(); };
-    if (neu(15) || neu('r')) geh(1); if (neu(14) || neu('l')) geh(-1);
-    if (neu(13) || neu('u')) geh(spalten); if (neu(12) || neu('o')) geh(-spalten);
-    if (neu(0) && ks[i]) ks[i].click();
+    if (panel) {
+      if (neu(15) || neu('r') || neu(13) || neu('u')) fokusLauf('#tastenfeld', 1);
+      if (neu(14) || neu('l') || neu(12) || neu('o')) fokusLauf('#tastenfeld', -1);
+    } else {
+      if (neu(15) || neu('r')) waehle(sel + 1);
+      if (neu(14) || neu('l')) waehle(sel - 1);
+      if (neu(2)) $('#raus').click();
+    }
+    if (neu(0)) { klack(); tasteA(); }
+    if (neu(1)) { klack(); tasteB(); }
+    if (neu(3) || (neu(8) && !jetzt[9])) schalte();
   }
   vorher = jetzt;
   requestAnimationFrame(schleife);
 }
-const p_ax = (l, a) => l.reduce((m, p) => Math.abs(p.axes[a] || 0) > Math.abs(m) ? p.axes[a] : m, 0);
+function fokusLauf(wo, schritt) {
+  const l = [...document.querySelectorAll(wo + ' .taste')];
+  const i = l.indexOf(document.activeElement);
+  l[(i + schritt + l.length) % l.length]?.focus();
+}
 requestAnimationFrame(schleife);
+addEventListener('keydown', (e) => {
+  if (e.target.matches('input')) return;
+  if (spielId) {
+    if (e.key === 'Home' || (e.key === 'Escape' && (e.shiftKey || pausiert))) { e.preventDefault(); pause(); }
+    else if (pausiert && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); fokusLauf('#pauseListe', e.key === 'ArrowDown' ? 1 : -1); }
+    return;
+  }
+  if (frage || !panel) {
+    if (e.key === 'ArrowRight') { e.preventDefault(); waehle(sel + 1); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); waehle(sel - 1); }
+    if (e.key === 'Enter' && !e.target.closest('button,label')) { e.preventDefault(); tasteA(); }
+    if (e.key === 'Delete') $('#raus').click();
+  } else if (e.key.startsWith('Arrow')) { e.preventDefault(); fokusLauf('#tastenfeld', e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1); }
+  if (e.key === 'Escape' || e.key === 'Backspace') { e.preventDefault(); tasteB(); }
+  if (e.key === 's' || e.key === 'S') schalte();
+  if (e.key === 'Enter' && e.target.matches('label[for=datei]')) $('#datei').click();
+});
+
+// ---------- Größe, Start, Teilen ----------
+let warte = 0;
+addEventListener('resize', () => { cancelAnimationFrame(warte); warte = requestAnimationFrame(() => { baueRegal(); zeigeAnzeige(); lcd($('#logo'), 1, () => 'CoMsole', { klein: true }); if (spielId) { const k = karten.find((x) => x.id === spielId); lcd($('#spiel-lcd'), 1, () => k ? titel(k) : ''); if (pausiert) zeigePause(); } }); });
 
 // Doppelklick auf eine Karte am Computer (installierte CoMsole, Chrome/Edge)
 if ('launchQueue' in window) {
   launchQueue.setConsumer(async (start) => {
     if (!start.files || !start.files.length) return;
     const dateien = await Promise.all(start.files.map((h) => h.getFile()));
-    await nimmDateien(dateien);
-    const erste = (await ablage('readonly', (s) => s.getAll())).sort((a, b) => b.datum - a.datum)[0];
-    if (erste && dateien.length === 1) spiele(erste.id);
+    const id = await nimmDateien(dateien);
+    if (id && dateien.length === 1) spiele(id);
   });
 }
-
 // Über „Teilen → CoMsole“ (Android) angekommene Karten aus dem Eingang holen
 async function holeEingang() {
   if (!('caches' in window)) return;
@@ -200,7 +694,9 @@ async function holeEingang() {
 }
 if (kamGeteilt) history.replaceState(null, '', location.pathname + zusatz);
 
-zeigeRegal();
+lcd($('#logo'), 1, () => 'CoMsole', { klein: true });
+zeigeTastenfeld();
+ladeRegal().then(() => $('#tasteA').focus({ preventScroll: true }));
 holeEingang();
 </script>
 </body>

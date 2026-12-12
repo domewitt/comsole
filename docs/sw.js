@@ -4,8 +4,8 @@
 // 3. nimmt Karten an, die auf Android über „Teilen → CoMsole“ kommen (POST an ./teilen).
 importScripts('zip.js');
 
-const VERSION = 'comsole-1';
-const HUELLE = ['./', 'index.html', 'zip.js', 'manifest.webmanifest',
+const VERSION = 'comsole-3';
+const HUELLE = ['./', 'index.html', 'zip.js', 'pixelschrift.js', 'im-spiel.js', 'manifest.webmanifest',
   'symbole/symbol-192.png', 'symbole/symbol-512.png', 'symbole/symbol-maskable-512.png', 'symbole/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
@@ -40,7 +40,7 @@ self.addEventListener('fetch', (e) => {
   // Hülle: erst Netz (frisch), bei keinem Netz aus dem Speicher
   e.respondWith((async () => {
     try {
-      const antwort = await fetch(e.request);
+      const antwort = await fetch(e.request, { cache: 'no-cache' }); // immer beim Server nachfragen, sonst bleibt Altes hängen
       if (antwort.ok && HUELLE.some((h) => new URL(h, self.registration.scope).pathname === pfad)) {
         const kopie = antwort.clone();
         caches.open(VERSION).then((c) => c.put(e.request, kopie));
@@ -62,9 +62,20 @@ async function liefere(rest) {
   if (!karte || !karte.eintraege) return new Response('Karte nicht gefunden', { status: 404 });
   const eintrag = karte.eintraege.get(pfad);
   if (!eintrag) return new Response('', { status: 404 });
-  return new Response(await leseDatei(karte.blob, eintrag), {
+  let inhalt = await leseDatei(karte.blob, eintrag);
+  if (/\.html?$/i.test(pfad)) inhalt = mitKonsole(await inhalt.text());
+  return new Response(inhalt, {
     headers: { 'Content-Type': dateityp(pfad), 'Cache-Control': 'no-store' },
   });
+}
+
+// Vor allen Skripten des Spiels läuft im-spiel.js: eigener Speicher je Karte, Pause, Touch-Steuerkreuz
+function mitKonsole(html) {
+  const tag = `<script src="${new URL('im-spiel.js', self.registration.scope).pathname}?${VERSION}"></script>`;
+  const kopf = html.match(/<head[^>]*>/i);
+  if (kopf) return html.replace(kopf[0], kopf[0] + tag);
+  const start = html.match(/<html[^>]*>/i);
+  return start ? html.replace(start[0], start[0] + tag) : tag + html;
 }
 
 // Geteilte Dateien in den Eingang legen, die Seite holt sie beim Öffnen ab
