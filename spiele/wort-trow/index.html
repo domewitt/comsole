@@ -268,11 +268,16 @@ function schneide(d, rate) {
   let hoch = 0;
   for (let i = rand; i < n - rand; i++) hoch = Math.max(hoch, e[i]);
   if (hoch < 0.004) return null;
-  const schwelle = Math.max(0.003, hoch * 0.1);
+  // Grundrauschen des Raums: das leiseste Zehntel der Aufnahme. Alles deutlich darüber gilt als Sprache,
+  // auch leise Wortenden wie „-en“, „f“ oder „sch“.
+  const sortiert = Array.from(e.subarray(rand, n - rand)).sort((p, q) => p - q);
+  const rauschen = sortiert[Math.floor(sortiert.length * 0.1)];
+  const schwelle = Math.max(0.0015, Math.min(hoch * 0.1, Math.max(rauschen * 2.5, hoch * 0.025)));
   let von = rand, bis = n - 1 - rand;
   while (von < bis && e[von] < schwelle) von++;
   while (bis > von && e[bis] < schwelle) bis--;
-  von = Math.max(0, von - 7); bis = Math.min(n - 1, bis + 10);
+  // Vorn 0,16 s und hinten 0,4 s Luft lassen, damit nichts vom Wort fehlt
+  von = Math.max(0, von - 8); bis = Math.min(n - 1, bis + 20);
   const start = von * f, m = (bis - von + 1) * f;
   if (m < rate * 0.25) return null;
   const laut = Math.min(40, 0.22 / hoch), blende = Math.round(rate * 0.012);
