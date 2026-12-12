@@ -78,6 +78,12 @@ def einzelbild(bild, oben, schon_gerahmt):
 # Ort: COM SOLE nach Buchstaben im Alphabet. C3 O15 M13 → 31,513° N, S19 O15 L12 E5 → 19,15125° O.
 # Der Punkt liegt im Mittelmeer (Große Syrte), alle Karten sammeln sich dort auf der Weltkarte.
 BREITE, LAENGE = 31.513, 19.15125
+ORT_ERKLAERUNG = ('Der Ort 31,513° N, 19,15125° O ist kein echter Aufnahmeort, sondern ein Easter Egg: '
+                  'COM SOLE nach Buchstaben im Alphabet (C3 O15 M13 / S19 O15 L12 E5). '
+                  'So sammeln sich alle CoMsole-Karten an einem Punkt im Mittelmeer.')
+ORT_ASCII = ('Location 31.513 N, 19.15125 E is not a real place of capture but an easter egg: '
+             'COM SOLE as letters of the alphabet (C3 O15 M13 / S19 O15 L12 E5). '
+             'All CoMsole cards gather at one point in the Mediterranean Sea.')
 
 def grad(wert):
   g = int(wert); m = int((wert - g) * 60); s = round(((wert - g) * 60 - m) * 60, 2)
@@ -89,6 +95,7 @@ def exif_daten(titel):
   e[0x010F] = 'CoMsole'                         # Hersteller
   e[0x0110] = 'Spielkarte'                      # Modell
   e[0x0131] = 'CoMsole Kartenpresse'            # Software
+  e.get_ifd(0x8769)[0x9286] = b'ASCII\x00\x00\x00' + ORT_ASCII.encode('ascii')  # Benutzerkommentar
   gps = e.get_ifd(0x8825)
   gps.update({0: b'\x02\x03\x00\x00', 1: 'N', 2: grad(BREITE), 3: 'E', 4: grad(LAENGE)})
   return e.tobytes()
@@ -99,6 +106,7 @@ def xmp_daten(titel):
 <rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:exif="http://ns.adobe.com/exif/1.0/">
 <dc:title><rdf:Alt><rdf:li xml:lang="x-default">{t} – CoMsole</rdf:li></rdf:Alt></dc:title>
 <dc:description><rdf:Alt><rdf:li xml:lang="x-default">CoMsole Spielkarte: {t}. Als Datei verschicken, nicht als Foto.</rdf:li></rdf:Alt></dc:description>
+<exif:UserComment><rdf:Alt><rdf:li xml:lang="x-default">{ORT_ERKLAERUNG}</rdf:li></rdf:Alt></exif:UserComment>
 <dc:subject><rdf:Bag><rdf:li>CoMsole</rdf:li><rdf:li>Spielkarte</rdf:li></rdf:Bag></dc:subject>
 <exif:GPSLatitude>31,30.78N</exif:GPSLatitude><exif:GPSLongitude>19,9.075E</exif:GPSLongitude>
 </rdf:Description></rdf:RDF></x:xmpmeta>'''
@@ -111,6 +119,7 @@ def kartenbild(pfad, titel, light):
   info.add_text('CoMsole', MARKE)
   info.add_text('Title', f'{titel} – CoMsole Spielkarte')
   info.add_text('Description', f'CoMsole Spielkarte: {titel}. Als Datei verschicken, nicht als Foto.')
+  info.add_itxt('Comment', ORT_ERKLAERUNG)
   info.add_itxt('XML:com.adobe.xmp', xmp_daten(titel))
   exif = exif_daten(titel)
   aus = io.BytesIO()

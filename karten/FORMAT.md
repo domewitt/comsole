@@ -31,6 +31,8 @@ Die Kartenpresse schreibt in jede Karte feste Angaben, damit Fotoalben die Karte
 | Schlagwörter | CoMsole, Spielkarte | Suche |
 | Aufnahmedatum | **keins** | Ohne Datum gilt der Tag des Speicherns, die Karte steht in der Galerie vorne. |
 
+Jede Karte erklärt den Ort selbst: im Bildkommentar (deutsch) und im EXIF-Benutzerkommentar (englisch). Wer in den Bildinfos nachsieht, liest dort, dass der Ort kein echter Aufnahmeort ist.
+
 Alle anderen Angaben aus dem Ausgangsbild (z. B. ein echter Aufnahmeort) fallen beim Pressen weg.
 
 ## Inhalt des ZIP
