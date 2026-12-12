@@ -1,6 +1,7 @@
 # Presst eine Spielkarte: Bild vorne (als CoMsole-Kassette), Spielordner als ZIP hinten dran.
 # Aufruf: python3 packe.py spielbild.png spiel-ordner/ meinspiel.spiel.png
-# Braucht Pillow (pip install pillow). Das Spielbild darf bewegt sein (APNG oder GIF).
+# Braucht Pillow und cryptography (pip install pillow cryptography). Das Spielbild darf bewegt sein (APNG oder GIF).
+# Pressen kann nur eine offizielle Presse: Ohne Schlüssel in ~/.comsole bricht die Presse ab (siehe siegel.py).
 #
 # Jede Karte sieht aus wie dieselbe Spielkassette (gezeichnet in kassette.py), damit man sie
 # in der Galerie sofort erkennt und über die Bildersuche nach „CoMsole“ findet. Siehe karten/FORMAT.md.
@@ -8,7 +9,7 @@ import io, json, os, sys, zipfile
 from PIL import Image, ImageSequence
 from PIL.PngImagePlugin import PngInfo
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import kassette
+import kassette, siegel
 
 MB = 1048576
 LIGHT, GRENZE = 15 * MB, 30 * MB
@@ -91,15 +92,20 @@ def kartenbild(pfad, info, light, mb, sparsam=False):
     spielbild(quelle).save(aus, 'PNG', pnginfo=meta, exif=exif, optimize=True)
   return aus.getvalue()
 
-def packe_zip(ordner, ziel):
-  z = zipfile.ZipFile(ziel, 'a')
+def spieldateien(ordner):
   for r, ds, fs in os.walk(ordner):
     ds.sort()
     for f in sorted(fs):
-      if f == '.DS_Store': continue
       p = os.path.join(r, f); a = os.path.relpath(p, ordner).replace(os.sep, '/')
-      c = zipfile.ZIP_STORED if f.endswith(('.opus', '.png')) else zipfile.ZIP_DEFLATED
-      z.write(p, a, compress_type=c, compresslevel=9)
+      if f == '.DS_Store' or a == siegel.DATEI: continue  # ein altes Siegel aus einer entpackten Karte fliegt raus
+      yield p, a
+
+def packe_zip(ordner, ziel, siegel_text=None):
+  z = zipfile.ZipFile(ziel, 'a')
+  for p, a in spieldateien(ordner):
+    c = zipfile.ZIP_STORED if a.endswith(('.opus', '.png')) else zipfile.ZIP_DEFLATED
+    z.write(p, a, compress_type=c, compresslevel=9)
+  z.writestr(siegel.DATEI, siegel_text or ' ' * 2000, compress_type=zipfile.ZIP_DEFLATED)
   z.close()
 
 def main():
@@ -107,6 +113,7 @@ def main():
   bild, ordner, ziel = sys.argv[1:4]
   fehlt = [p for p in PFLICHT if not os.path.isfile(os.path.join(ordner, p))]
   if fehlt: sys.exit('Im Spielordner fehlt: ' + ', '.join(fehlt))
+  schluessel = siegel.lade_schluessel()  # vor der Arbeit: ohne Schlüssel kein Pressen
   info = json.load(open(os.path.join(ordner, 'spiel.json'), encoding='utf-8'))
   probe = io.BytesIO(); packe_zip(ordner, probe); spiel = len(probe.getvalue())
   # Zweimal zeichnen: erst schätzen, dann mit der echten Größe in der Wertezeile.
@@ -127,7 +134,8 @@ def main():
   if gesamt > GRENZE:
     sys.exit(f'Zu groß: {gesamt / MB:.1f} MB, erlaubt sind 30 MB. Töne mit werkzeug/kodiere.sh verkleinern.')
   open(ziel, 'wb').write(vorne)
-  packe_zip(ordner, ziel)
+  dateien = [(a, open(p, 'rb').read()) for p, a in spieldateien(ordner)]
+  packe_zip(ordner, ziel, siegel.siegel(schluessel, vorne, dateien))
   print(f'{os.path.getsize(ziel) / MB:.1f} MB', '– Light-Karte' if light else '– volle Karte', '(Bild sparsam, 256 Farben)' if sparsam else '')
 
 main()
