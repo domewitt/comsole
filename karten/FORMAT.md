@@ -68,6 +68,7 @@ Alle anderen Angaben aus dem Ausgangsbild (z. B. ein echter Aufnahmeort) fallen 
 
 - `id`: kleine Buchstaben, Ziffern, `-`. Gleiche id = gleiches Spiel, die neuere Karte ersetzt die ältere.
 - `spieler`: [wenigste, meiste]. `art`: kurz, z. B. Kampf, Rennen, Puzzle. Beides steht auf der Kassette.
+- `touch`: `true`, wenn das Spiel eine eigene Touch-Steuerung mitbringt. Dann blendet die CoMsole ihr Steuerkreuz nicht ein.
 - `abgeleitet_von`: bei Remixen die Vorlage, z. B. `"roboter-kampf-arena@1.4"`. Daraus entsteht der Stammbaum.
 
 ## So spielt die CoMsole eine Karte ab
