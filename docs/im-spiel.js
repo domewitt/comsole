@@ -74,6 +74,9 @@
     return angehalten ? liste.map((p) => leer(p)) : liste;
   };
 
+  // Kein Doppeltipp-Zoom im Spiel
+  document.documentElement.style.touchAction = 'manipulation';
+
   // 4. Pause-Taste gehört der CoMsole
   addEventListener('keydown', (e) => {
     if (e.key === 'Home' || (e.key === 'Escape' && e.shiftKey)) { e.preventDefault(); e.stopImmediatePropagation(); konsole && konsole.pause(); return; }
