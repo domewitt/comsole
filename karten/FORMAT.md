@@ -19,6 +19,20 @@ Den Rahmen setzt die Kartenpresse (`werkzeug/packe.py`) selbst. Man gibt ihr nur
 
 **Verschicken immer als Datei**, nie als Foto: Beim Senden als Foto rechnen Messenger das Bild neu, und das Spiel ist weg.
 
+### Angaben fürs Fotoalbum
+
+Die Kartenpresse schreibt in jede Karte feste Angaben, damit Fotoalben die Karten sammeln:
+
+| Angabe | Wert | Wozu |
+|---|---|---|
+| Ort | 31,513° N, 19,15125° O | Alle Karten liegen auf der Weltkarte der Galerie an einem Punkt im Mittelmeer. Easter Egg: **COM** = C3 O15 M13, **SOLE** = S19 O15 L12 E5. |
+| Hersteller / Modell | CoMsole / Spielkarte | Intelligentes Album „Kamera ist CoMsole“ (z. B. Fotos auf dem Mac) |
+| Titel, Beschreibung | Spieltitel mit „CoMsole“ | Anzeige und Suche |
+| Schlagwörter | CoMsole, Spielkarte | Suche |
+| Aufnahmedatum | **keins** | Ohne Datum gilt der Tag des Speicherns, die Karte steht in der Galerie vorne. |
+
+Alle anderen Angaben aus dem Ausgangsbild (z. B. ein echter Aufnahmeort) fallen beim Pressen weg.
+
 ## Inhalt des ZIP
 
 | Datei | Pflicht | Wozu |

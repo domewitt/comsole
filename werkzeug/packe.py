@@ -73,6 +73,36 @@ def einzelbild(bild, oben, schon_gerahmt):
   karte.alpha_composite(oben)
   return karte.convert('RGB')
 
+# Angaben fürs Fotoalbum. Kein Aufnahmedatum: Dann gilt der Tag, an dem jemand die Karte speichert,
+# und sie steht in der Galerie vorne. Alte Angaben aus dem Ausgangsbild (z. B. ein echter Ort) fallen weg.
+# Ort: COM SOLE nach Buchstaben im Alphabet. C3 O15 M13 → 31,513° N, S19 O15 L12 E5 → 19,15125° O.
+# Der Punkt liegt im Mittelmeer (Große Syrte), alle Karten sammeln sich dort auf der Weltkarte.
+BREITE, LAENGE = 31.513, 19.15125
+
+def grad(wert):
+  g = int(wert); m = int((wert - g) * 60); s = round(((wert - g) * 60 - m) * 60, 2)
+  return (g, m, s)
+
+def exif_daten(titel):
+  e = Image.Exif()
+  e[0x010E] = f'CoMsole Spielkarte: {titel}'  # Bildbeschreibung
+  e[0x010F] = 'CoMsole'                         # Hersteller
+  e[0x0110] = 'Spielkarte'                      # Modell
+  e[0x0131] = 'CoMsole Kartenpresse'            # Software
+  gps = e.get_ifd(0x8825)
+  gps.update({0: b'\x02\x03\x00\x00', 1: 'N', 2: grad(BREITE), 3: 'E', 4: grad(LAENGE)})
+  return e.tobytes()
+
+def xmp_daten(titel):
+  t = titel.replace('&', '&amp;').replace('<', '&lt;')
+  return f'''<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+<rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:exif="http://ns.adobe.com/exif/1.0/">
+<dc:title><rdf:Alt><rdf:li xml:lang="x-default">{t} – CoMsole</rdf:li></rdf:Alt></dc:title>
+<dc:description><rdf:Alt><rdf:li xml:lang="x-default">CoMsole Spielkarte: {t}. Als Datei verschicken, nicht als Foto.</rdf:li></rdf:Alt></dc:description>
+<dc:subject><rdf:Bag><rdf:li>CoMsole</rdf:li><rdf:li>Spielkarte</rdf:li></rdf:Bag></dc:subject>
+<exif:GPSLatitude>31,30.78N</exif:GPSLatitude><exif:GPSLongitude>19,9.075E</exif:GPSLongitude>
+</rdf:Description></rdf:RDF></x:xmpmeta>'''
+
 def kartenbild(pfad, titel, light):
   quelle = Image.open(pfad)
   gerahmt = quelle.info.get('CoMsole') == MARKE
@@ -81,15 +111,17 @@ def kartenbild(pfad, titel, light):
   info.add_text('CoMsole', MARKE)
   info.add_text('Title', f'{titel} – CoMsole Spielkarte')
   info.add_text('Description', f'CoMsole Spielkarte: {titel}. Als Datei verschicken, nicht als Foto.')
+  info.add_itxt('XML:com.adobe.xmp', xmp_daten(titel))
+  exif = exif_daten(titel)
   aus = io.BytesIO()
   if getattr(quelle, 'is_animated', False):
     bilder, dauer = [], []
     for b in ImageSequence.Iterator(quelle):
       bilder.append(einzelbild(b, oben, gerahmt)); dauer.append(b.info.get('duration', 100))
     bilder[0].save(aus, 'PNG', save_all=True, append_images=bilder[1:], duration=dauer,
-                   loop=quelle.info.get('loop', 0), pnginfo=info, optimize=True)
+                   loop=quelle.info.get('loop', 0), pnginfo=info, exif=exif, optimize=True)
   else:
-    einzelbild(quelle, oben, gerahmt).save(aus, 'PNG', pnginfo=info, optimize=True)
+    einzelbild(quelle, oben, gerahmt).save(aus, 'PNG', pnginfo=info, exif=exif, optimize=True)
   return aus.getvalue()
 
 def packe_zip(ordner, ziel):
