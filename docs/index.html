@@ -22,7 +22,7 @@
   --sicher-l: env(safe-area-inset-left, 0px); --sicher-r: env(safe-area-inset-right, 0px);
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; background: #23211f; color: var(--tinte); font-family: 'Arial Narrow', 'Roboto Condensed', system-ui, sans-serif; overflow: hidden; }
+html, body { margin: 0; height: 100%; touch-action: manipulation; -webkit-tap-highlight-color: transparent; background: #23211f; color: var(--tinte); font-family: 'Arial Narrow', 'Roboto Condensed', system-ui, sans-serif; overflow: hidden; }
 button, label { font: inherit; }
 [hidden] { display: none !important; }
 
@@ -73,6 +73,8 @@ button, label { font: inherit; }
 .platz { left: 0; top: 0; }
 .flaeche { position: absolute; backface-visibility: visible; }
 .k3d { left: 0; top: 0; transition: transform .45s ease; cursor: pointer; }
+/* Steckende Karten enden an der Slot-Oberkante: Safari sortiert sich schneidende 3D-Flächen falsch, sonst blitzt der Kartenfuß durch den Slot */
+.k3d > .flaeche:not(.deckel) { clip-path: inset(0 0 var(--steckt, 0px) 0); transition: clip-path .45s ease; }
 .k3d img { width: 100%; height: 100%; display: block; object-fit: fill; pointer-events: none; }
 .k3d:focus-visible { outline: none; }
 #tastenfeld { position: absolute; inset: 0; padding: 16px; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 12px 14px;
@@ -95,7 +97,7 @@ button, label { font: inherit; }
 #schwebe:hover, #schwebe:focus-visible { opacity: 1; }
 @media (hover: hover) and (pointer: fine) { .leiste { display: none; } }
 @media not ((hover: hover) and (pointer: fine)) { #schwebe { display: none; } }
-#hinweis { position: fixed; z-index: 4; left: 50%; top: calc(var(--sicher-o) + 14px); transform: translateX(-50%); width: min(440px, 86vw); height: 44px; transition: opacity .6s; pointer-events: none; }
+#hinweis { position: fixed; z-index: 4; left: 50%; top: calc(var(--sicher-o) + 14px); transform: translateX(-50%); width: min(440px, 86vw); height: 44px; opacity: 0; transition: opacity .6s; pointer-events: none; }
 
 #pause { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; padding: calc(var(--sicher-o) + 12px) 12px calc(var(--sicher-u) + 12px); background: #000000a6; }
 .pult { width: min(520px, 100%); max-height: 100%; overflow: auto; padding: 20px; border-radius: 24px; display: flex; flex-direction: column; gap: 14px;
@@ -109,7 +111,7 @@ button, label { font: inherit; }
 
 /* Touch-Steuerkreuz: kommt im Spiel als ganz normaler Controller an */
 #kreuz { position: fixed; z-index: 3; left: 0; right: 0; bottom: 0; height: 0; pointer-events: none; }
-#kreuz .feld { position: absolute; bottom: calc(var(--sicher-u) + 18px); pointer-events: auto; touch-action: none; opacity: .62; }
+#kreuz .feld { position: absolute; bottom: calc(var(--sicher-u) + 18px); pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; opacity: .62; }
 #dpad { left: calc(var(--sicher-l) + 18px); width: 150px; height: 150px; }
 #dpad .arm { position: absolute; background: linear-gradient(#3e3d43, #29282d); box-shadow: 0 5px 0 #1a191c, inset 0 2px 0 #ffffff33; }
 #dpad .waag { left: 0; right: 0; top: 50px; height: 50px; border-radius: 10px; }
@@ -420,12 +422,12 @@ function baueRegal() {
       + flaeche(`left:${-e}px;top:${H - sH}px;width:${W + 2 * e}px;height:${sH}px;transform:translateZ(${sd / 2}px)`, `linear-gradient(90deg,#d9d4c8 0 ${e}px,transparent ${e}px calc(100% - ${e}px),#d9d4c8 calc(100% - ${e}px)),repeating-linear-gradient(90deg,transparent 0 5px,#c9a24a55 5px 6px),linear-gradient(#2c302e,#141615)`)
       + flaeche(`left:${W + e - sd / 2}px;top:${H - sH}px;width:${sd}px;height:${sH}px;transform:rotateY(90deg)`, 'linear-gradient(90deg,#c9c4b8,#f2eee4)');
     if (karte) {
-      html += `<div class="k3d" role="button" tabindex="-1" aria-label="${titel(karte).replace(/"/g, '&quot;')}" data-k="${k}" style="width:${W}px;height:${H}px">`
+      html += `<div class="k3d" role="button" tabindex="-1" aria-label="${titel(karte).replace(/"/g, '&quot;')}" data-k="${k}" style="width:${W}px;height:${H}px;--slot:${sH}px">`
         + `<div class="flaeche" style="left:0;top:0;width:${W}px;height:${H}px;transform:translateZ(${T / 2}px)">${karte.url ? `<img src="${karte.url}" alt="">` : flaeche('inset:0', plastik)}</div>`
         + flaeche(`left:0;top:0;width:${W}px;height:${H}px;transform:translateZ(${-T / 2}px) rotateY(180deg)`, plastik)
         + flaeche(`left:${W - T / 2}px;top:0;width:${T}px;height:${H}px;transform:rotateY(90deg)`, 'repeating-linear-gradient(#00000026 0 2px,transparent 2px 6px),linear-gradient(90deg,#8d897f,#7c786f)')
         + flaeche(`left:${-T / 2}px;top:0;width:${T}px;height:${H}px;transform:rotateY(-90deg)`, 'linear-gradient(90deg,#8a867c,#9b978d)')
-        + flaeche(`left:0;top:${-T / 2}px;width:${W}px;height:${T}px;transform:rotateX(90deg)`, 'linear-gradient(#c4c0b5,#b3afa5)')
+        + flaeche(`left:0;top:${-T / 2}px;width:${W}px;height:${T}px;transform:rotateX(90deg)`, 'linear-gradient(#c4c0b5,#b3afa5)').replace('class="flaeche"', 'class="flaeche deckel"')
         + '</div>';
     }
     html += '</div>';
@@ -441,6 +443,7 @@ function stelleAuswahl() {
   for (const el of document.querySelectorAll('.k3d')) {
     const k = +el.dataset.k;
     el.style.transform = k === sel ? `translate3d(${x},${y},${z}) rotateY(${-DREH_Y}deg) rotateX(${-DREH_X}deg)` : 'none';
+    el.style.setProperty('--steckt', k === sel ? '0px' : 'var(--slot)');
   }
   for (const p of document.querySelectorAll('.platz')) p.style.display = Math.abs(+p.dataset.k - sel) > 9 ? 'none' : '';
 }
@@ -615,6 +618,8 @@ for (const b of document.querySelectorAll('#kreuz [data-k]')) {
   b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); knopf[n] = true; b.classList.add('unten'); });
   for (const ende of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ende, () => { knopf[n] = false; b.classList.remove('unten'); });
 }
+// Kein Doppeltipp-Zoom auf dem Steuerkreuz (iOS-Safari zoomt sonst trotz touch-action)
+for (const f of document.querySelectorAll('#kreuz .feld')) f.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
 const virtuellesPad = () => $('#kreuz').hidden ? null : {
   id: 'CoMsole Touch-Steuerkreuz (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: performance.now(),
   axes: [achse[0], achse[1], 0, 0], buttons: knopf.map((p) => ({ pressed: p, touched: p, value: p ? 1 : 0 })),
