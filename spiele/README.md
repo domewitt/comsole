@@ -15,7 +15,7 @@ Auf dem Computer gehen auch Pfeiltasten (oder WASD), Leertaste = A, X = B. Jedes
 
 - `<spiel>/index.html` und `<spiel>/spiel.json`: das Spiel selbst
 - `gemeinsam/lcd.js`: gemeinsame Grundlage (Pixel-Display, Controller/Tastatur/Touch, Töne, Rekord)
-- `presse.sh`: legt `lcd.js` und `karten/REGELN.md` dazu, macht mit Chrome das Spielbild (`index.html?bild`) und presst die Karten
+- `presse.sh`: legt `lcd.js` und `karten/REGELN.md` dazu, macht mit Chrome das Spielbild (`index.html?bild`) und presst die Karten. Jede Karte landet zusätzlich im Downloads-Ordner
 
 Neu pressen nach einer Änderung (Version in `spiel.json` hochzählen):
 

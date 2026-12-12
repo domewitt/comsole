@@ -2,6 +2,7 @@
 # Presst die Minispiele zu Karten in spiele/karten/.
 # Legt lcd.js und REGELN.md dazu, macht mit Chrome ohne Fenster das Spielbild (index.html?bild)
 # und ruft die Kartenpresse auf. Braucht Chrome (oder CHROME=/pfad/zu/chrome) und Pillow.
+# Jede gepresste Karte landet zusätzlich im Downloads-Ordner, von dort lässt sie sich gleich verschicken.
 # Aufruf: sh spiele/presse.sh [spiel ...]   ohne Angabe: alle
 set -e
 hier=$(cd "$(dirname "$0")" && pwd)
@@ -18,5 +19,6 @@ for s in $spiele; do
     --window-size=788,860 --screenshot="$tmp/cover.png" "file://$tmp/index.html?bild" >/dev/null 2>&1
   printf '%s: ' "$s"
   python3 "$wurzel/werkzeug/packe.py" "$tmp/cover.png" "$tmp" "$hier/karten/$s.spiel.png"
+  if [ -d "$HOME/Downloads" ]; then cp "$hier/karten/$s.spiel.png" "$HOME/Downloads/"; fi
   rm -rf "$tmp"
 done
