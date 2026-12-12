@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>CoMsole</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="symbole/symbol-192.png">
@@ -22,7 +22,7 @@
   --sicher-l: env(safe-area-inset-left, 0px); --sicher-r: env(safe-area-inset-right, 0px);
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; touch-action: manipulation; -webkit-tap-highlight-color: transparent; background: #23211f; color: var(--tinte); font-family: 'Arial Narrow', 'Roboto Condensed', system-ui, sans-serif; overflow: hidden; }
+html, body { margin: 0; height: 100%; touch-action: pan-x pan-y; -webkit-tap-highlight-color: transparent; background: #23211f; color: var(--tinte); font-family: 'Arial Narrow', 'Roboto Condensed', system-ui, sans-serif; overflow: hidden; }
 button, label { font: inherit; }
 [hidden] { display: none !important; }
 
@@ -125,6 +125,8 @@ button, label { font: inherit; }
 #knoepfe .grau { --kante: #8f8a7e; color: var(--tinte); background: linear-gradient(#f5f1e8, #d6d1c5); }
 #startknopf { left: 50%; transform: translateX(-50%); bottom: calc(var(--sicher-u) + 18px); }
 
+/* Notausgang, falls das Handy doch hineingezoomt hat: sitzt immer oben rechts im sichtbaren Ausschnitt */
+#allesZeigen { position: fixed; left: 0; top: 0; z-index: 40; transform-origin: 0 0; padding: 10px 14px; font-weight: 800; font-size: 13px; letter-spacing: .08em; border: 0; border-radius: 10px; background: var(--tinte); color: #fff; box-shadow: 0 4px 14px #0008; }
 #meldung { position: fixed; left: 50%; bottom: calc(var(--sicher-u) + 20px); transform: translateX(-50%); z-index: 30; width: min(520px, 92vw); height: 52px; display: none; }
 .lade { position: fixed; inset: 0; z-index: 20; display: none; place-items: center; background: #000a; }
 .lade.an { display: grid; }
@@ -166,6 +168,7 @@ body.zieht #schacht { box-shadow: inset 0 0 0 4px #ff3d7f, inset 0 4px 14px #000
       <span class="mit-schrift"><button class="taste rund rot" id="tasteA" aria-label="Spielen">A</button><small>SPIELEN</small></span>
     </div>
   </div>
+  <button id="allesZeigen" hidden aria-label="Zoom zurücksetzen, alles zeigen">⤢ ALLES ZEIGEN</button>
   <input id="datei" type="file" accept=".png,.spiel,.zip,image/png" multiple hidden>
 </div>
 
@@ -618,6 +621,28 @@ for (const b of document.querySelectorAll('#kreuz [data-k]')) {
   b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); knopf[n] = true; b.classList.add('unten'); });
   for (const ende of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ende, () => { knopf[n] = false; b.classList.remove('unten'); });
 }
+// ---------- Kein Zoom auf dem Handy ----------
+// Die CoMsole füllt immer genau den Bildschirm, Zoomen bringt nichts – und aus festen Flächen kommt man schwer wieder heraus.
+// iOS-Safari übergeht maximum-scale und touch-action beim Zwei-Finger-Zoom, deshalb zusätzlich die Gesten abfangen.
+for (const g of ['gesturestart', 'gesturechange']) document.addEventListener(g, (e) => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+// Notausgang: Ist doch hineingezoomt (Bedienungshilfen, alter Browser), erscheint „Alles zeigen“ und setzt den Zoom zurück.
+const zoomMeta = document.querySelector('meta[name=viewport]');
+function zoomZurueck() {
+  const inhalt = zoomMeta.content;
+  zoomMeta.content = 'width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover';
+  setTimeout(() => { zoomMeta.content = inhalt; window.scrollTo(0, 0); pruefeZoom(); }, 300);
+}
+function pruefeZoom() {
+  const v = window.visualViewport, k = $('#allesZeigen');
+  if (!v) return;
+  const zu = v.scale > 1.05;
+  k.hidden = !zu;
+  if (zu) { const f = 1 / v.scale; k.style.transform = `translate(${v.offsetLeft + v.width - (k.offsetWidth + 12) * f}px, ${v.offsetTop + 12 * f}px) scale(${f})`; }
+}
+if (window.visualViewport) { visualViewport.addEventListener('resize', pruefeZoom); visualViewport.addEventListener('scroll', pruefeZoom); }
+$('#allesZeigen').addEventListener('click', zoomZurueck);
+
 // Kein Doppeltipp-Zoom auf dem Steuerkreuz (iOS-Safari zoomt sonst trotz touch-action)
 for (const f of document.querySelectorAll('#kreuz .feld')) f.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
 const virtuellesPad = () => $('#kreuz').hidden ? null : {
