@@ -1,12 +1,13 @@
 # Minispiele
 
-Drei kleine Spiele im grünen LCD-Look der CoMsole, fertig gepresst in `karten/`:
+Vier kleine Spiele im grünen LCD-Look der CoMsole, fertig gepresst in `karten/`:
 
 | Karte | Spiel | Steuerung |
 |---|---|---|
 | `schlange.spiel.png` | Schlange fressen lassen und wachsen, nicht gegen Wand oder sich selbst | Steuerkreuz lenkt, Handy: wischen |
 | `blockfall.spiel.png` | Fallende Steine zu vollen Reihen stapeln | links/rechts schieben, runter schneller, hoch fallen lassen, A/B drehen. Handy: ziehen, nach oben wischen, tippen |
 | `summflug.spiel.png` | Biene durch die Lücken in den Hecken fliegen | A, hoch oder tippen gibt Schwung |
+| `wort-trow.spiel.png` | Zu zweit: Einer spricht ein Wort ein, der andere hört es rückwärts, spricht es nach und rät aus seinem umgedrehten Versuch das Wort. Braucht Mikrofon und Ton | hoch/runter wählt, A bestätigt. Handy: wischen und tippen |
 
 Auf dem Computer gehen auch Pfeiltasten (oder WASD), Leertaste = A, X = B. Jedes Spiel merkt sich seinen Rekord.
 

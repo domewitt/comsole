@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "id": "wort-trow",
+  "titel": "Wort-Trow",
+  "version": "1.0",
+  "von": "CoMsole",
+  "serie": "Minispiele",
+  "nummer": 4,
+  "spieler": [2, 2],
+  "art": "Party",
+  "controller": true,
+  "farbe": "#1b2416",
+  "abgeleitet_von": null,
+  "datum": "2026-12-12"
+}
