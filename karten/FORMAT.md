@@ -12,7 +12,7 @@ Bildprogramme lesen ein PNG von vorne, ZIP-Programme ein ZIP von hinten. Darum s
 Karten liegen beim Empfänger in der Galerie zwischen normalen Fotos. Darum sieht jede Karte aus wie dieselbe **Spielkassette**, egal welches Spiel drin steckt:
 
 - **Graues Plastikgehäuse** mit schräger Ecke oben links, Griffrillen und Einsteckpfeil.
-- **Holo-Glitzerrahmen** um das Spielbild, unten im Bild der Spieltitel. Dieser Teil liegt genau im quadratischen Ausschnitt, den die iPhone-Galerie zeigt.
+- **Holo-Glitzerrahmen** um das Spielbild, außen herum ein fast so dicker **schwarzer Rahmen** (links und rechts bleibt nur ein dünner Plastikstreifen), unten im Bild der Spieltitel. Dieser Teil liegt genau im quadratischen Ausschnitt, den die iPhone-Galerie zeigt.
 - Unten der Schriftzug **CoMsole** als grünes Taschenrechner-Display, in glatter, fetter Schrift statt in Pixelpunkten, denn nur so liest ihn die Texterkennung der Fotos-App sicher: Wer in der Galerie nach „CoMsole“ sucht, findet die Karten. (Neue Bilder durchsucht das iPhone erst nach einer Weile, meist beim Laden.)
 - Unten die Werte: Spieler, Art und Größe, bei Karten bis 15 MB das Schild **LIGHT / UNTER 15 MB**.
 

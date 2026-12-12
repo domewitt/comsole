@@ -3,6 +3,7 @@
 #
 # Maße in Pixeln, Karte 1000 × 1400 (5 : 7). 1 em im Entwurf = 40 px.
 #   - Plastikgehäuse mit schräger Ecke oben links, Griffrillen und Einsteckpfeil
+#   - Schwarzer Rahmen um den Holo-Glitzerrahmen (links und rechts bleibt nur ein dünner Plastikstreifen)
 #   - Holo-Glitzerrahmen, darin das Spielbild (FENSTER) mit Titelschild
 #   - Unten der Schriftzug als grünes LCD
 #   - Unten die Werte (Spieler · Art · MB) und bei Light-Karten das Schild „LIGHT / UNTER 15 MB“
@@ -10,8 +11,10 @@ import colorsys, json, os, random
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 B, H = 1000, 1400
-FENSTER = (106, 270, 894, 1130)          # hier sitzt das Spielbild
-GLITZER = (56, 220, 944, 1180)           # Holo-Rahmen um das Spielbild
+FENSTER = (106, 260, 894, 1110)          # hier sitzt das Spielbild
+GLITZER = (56, 210, 944, 1160)           # Holo-Rahmen um das Spielbild
+SCHWARZ = (12, 166, 988, 1204)           # schwarzer Rahmen um den Holo-Rahmen, fast so dick wie er
+LOGO_Y = 1216                            # Oberkante des LCD-Schriftzugs
 QUADRAT = (0, 200, 1000, 1200)           # Ausschnitt, den die iPhone-Galerie quadratisch zeigt
 PLASTIK = (170, 166, 156)                # #aaa69c, die eine Plastikfarbe
 DUNKEL = (31, 30, 27)                    # #1f1e1b, Schrift auf dem Plastik
@@ -186,6 +189,11 @@ def kassette(titel='', werte='', light=False, mit_text=True):
   pfeil = [(886, 84), (938, 84), (912, 124)]
   d.polygon([(x, y + 3) for x, y in pfeil], fill=(255, 255, 255, 70)); d.polygon(pfeil, fill=(125, 121, 112, 255))
   hinten.alpha_composite(ebene)
+  # Schwarzer Rahmen, eingelassen: macht die Karte im Regal und in der Galerie auffällig
+  sm = maske(('rr', SCHWARZ, 40))
+  hinten.paste(Image.new('RGBA', (B, H), (14, 14, 16, 255)), (0, 0), sm)
+  hinten.alpha_composite(farbe_mit(staerke(kante(sm, 8, 8, 3), .5), (0, 0, 0)))
+  hinten.alpha_composite(farbe_mit(staerke(kante(sm, -5, -6, 3), .3), (255, 255, 255)))
   # Holo-Rahmen, eingelassen
   rm = maske(('rr', GLITZER, 28))
   x0, y0, x1, y1 = GLITZER
@@ -199,12 +207,12 @@ def kassette(titel='', werte='', light=False, mit_text=True):
   hinten.alpha_composite(farbe_mit(ImageChops.multiply(staerke(kante(gm, -10, -14, 6), .5), gm), (0, 0, 0)))
   if mit_text:
     logo = lcd('CoMsole', 11, klar=True)  # glatt, damit die Fotos-Suche „CoMsole“ findet
-    hinten.alpha_composite(farbe_mit(staerke(logo.getchannel('A'), .35), (255, 255, 255)), (68, 1206))
-    hinten.alpha_composite(logo, (68, 1204))
-    if light: hinten.alpha_composite(light_schild(), (B - 68 - 176, 1204 + (logo.height - 104) // 2))
+    hinten.alpha_composite(farbe_mit(staerke(logo.getchannel('A'), .35), (255, 255, 255)), (68, LOGO_Y + 2))
+    hinten.alpha_composite(logo, (68, LOGO_Y))
+    if light: hinten.alpha_composite(light_schild(), (B - 68 - 176, LOGO_Y + (logo.height - 104) // 2))
     zeile = werte.upper()
     f = passend(zeile, 30, B - 136)
-    yb = 1204 + logo.height + 16
+    yb = LOGO_Y + logo.height + 12
     for dy, farbe in ((2, (255, 255, 255, 77)), (0, DUNKEL + (255,))):
       ebene = Image.new('RGBA', (B, H), (0, 0, 0, 0))
       ImageDraw.Draw(ebene).text((68, yb + dy), zeile, font=f, fill=farbe)
