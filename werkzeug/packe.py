@@ -13,8 +13,8 @@ import kassette
 MB = 1048576
 LIGHT, GRENZE = 15 * MB, 30 * MB
 PFLICHT = ['index.html', 'spiel.json', 'REGELN.md']
-MARKE = 'kassette-1'
-ALTE_FENSTER = {'kassette-1': kassette.FENSTER, 'rahmen-1': (56, 56, 944, 1080)}  # für Remixe fertiger Karten
+MARKE = 'kassette-2'  # kassette-2: mit schwarzem Rahmen, Fenster etwas höher
+ALTE_FENSTER = {'kassette-2': kassette.FENSTER, 'kassette-1': (106, 270, 894, 1130), 'rahmen-1': (56, 56, 944, 1080)}  # für Remixe fertiger Karten
 
 # Angaben fürs Fotoalbum. Kein Aufnahmedatum: Dann gilt der Tag, an dem jemand die Karte speichert,
 # und sie steht in der Galerie vorne. Alte Angaben aus dem Ausgangsbild (z. B. ein echter Ort) fallen weg.
