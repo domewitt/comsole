@@ -1,26 +1,37 @@
-# CoMsole – Regeln, Format 1 (Muster)
+# CoMsole – Regeln, Format 1
 
 Diese Datei steckt in jeder Spielkarte. Gib sie deiner KI mit, wenn du die Karte ändern oder eine neue bauen willst.
 
 ## Was eine Karte ist
 Eine Spielkarte ist ein Bild (PNG, auch bewegt), hinten hängt ein ZIP dran.
-Im ZIP liegen mindestens: `REGELN.md`, `spiel.json`, `index.html`, `cover.png`.
-Das Bild trägt immer den CoMsole-Rahmen mit dem Schriftzug „CoMsole“. Den setzt die Kartenpresse.
+Im ZIP liegen mindestens: `REGELN.md`, `spiel.json`, `index.html`. Empfohlen: `cover.png`.
+Das Bild sieht immer aus wie eine CoMsole-Spielkassette mit dem Schriftzug „CoMsole“. Das zeichnet die Kartenpresse.
 Größe: bis 15 MB ist die Karte „Light“, höchstens 30 MB.
 
-## Was die Kiste bietet
-- Bild 1920×1080, Spiel läuft im Vollbild-Browser
-- Bis zu 4 Controller über die Gamepad-API, A = bestätigen, B = zurück
-- Die Home-Taste gehört der Kiste (Pause-Menü), nicht dem Spiel
-- Speicherstand: localStorage, pro Karten-id getrennt
+## Was die CoMsole bietet
+- Das Spiel läuft im ganzen Fenster: Computer, Fernseher, Handy hoch und quer. Bitte jede Bildgröße mitmachen.
+- Steuerung über die Gamepad-API (Standard-Belegung): Taste 0 = bestätigen, Taste 1 = zurück.
+  PlayStation-, Xbox- und Nintendo-Controller kommen gleich belegt an.
+- Touch ist Pflicht und schon erledigt: Auf Handys blendet die CoMsole ein Steuerkreuz mit A, B, X, Y und START ein.
+  Es kommt im Spiel als ganz normaler Controller an. Wer will, baut zusätzlich eine eigene Touch-Steuerung.
+- Pause gehört der CoMsole, nicht dem Spiel: Home-Taste, Select+Start, Pos1 oder Umschalt+Esc.
+  Während der Pause hält die CoMsole das Spiel an (Bildschleife über requestAnimationFrame, Töne, Eingaben).
+- Speicherstand: `localStorage` ist pro Karten-id getrennt, das macht die CoMsole selbst.
+  Spieler können den Stand im Pause-Menü als Datei sichern, laden und löschen.
+  IndexedDB und Cookies werden noch nicht getrennt, darum bitte `localStorage` benutzen.
+- Ton aus: Die CoMsole schaltet Web Audio und `<audio>`/`<video>` stumm. `?stumm` in der Adresse schaltet ebenfalls ab.
 
 ## Was verboten ist
 - Internet: alles muss in der Karte liegen
 - Tastatur oder Maus als Pflicht
 - Code verschleiern: lesbar lassen, damit andere remixen können
 
+## spiel.json
+`id`, `titel`, `version`, `von`, `spieler` ([min, max]) und gern `art` (z. B. „Kampf“, „Rennen“, „Puzzle“).
+Spieler, Art und Größe stehen unten auf der Kassette und in der Anzeige der CoMsole.
+
 ## Karte ändern
 1. Änderung machen
 2. In `spiel.json` die `version` hochzählen
 3. Bei fremden Karten `abgeleitet_von` eintragen und `von` auf deinen Namen setzen
-4. Mit der Kartenpresse neu pressen
+4. Mit der Kartenpresse neu pressen: `python3 werkzeug/packe.py spielbild.png spiel-ordner/ meinspiel.spiel.png`

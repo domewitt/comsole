@@ -29,11 +29,11 @@ Nach dem ersten Öffnen läuft alles auch ohne Internet. Karten bleiben im Gerä
 
 ## Eine Karte bauen
 
-1. Spiel als Ordner mit `index.html`, `spiel.json`, `cover.png` und `REGELN.md` (siehe [karten/FORMAT.md](karten/FORMAT.md)).
+1. Spiel als Ordner mit `index.html`, `spiel.json` und `REGELN.md`, gern auch `cover.png` (siehe [karten/FORMAT.md](karten/FORMAT.md)).
 2. Optional Töne verkleinern: `werkzeug/kodiere.sh` (braucht ffmpeg).
 3. Pressen: `python3 werkzeug/packe.py kartenbild.png spiel-ordner/ meinspiel.spiel.png`
 
-Fertig ist eine Datei, die überall als Bild angezeigt wird und in der CoMsole spielt. Die Presse setzt den CoMsole-Rahmen ums Bild, damit man Karten in der Galerie sofort erkennt und per Suche nach „CoMsole“ findet. Bis 15 MB ist es eine Light-Karte, mehr als 30 MB geht nicht. Die Presse braucht Pillow (`pip install pillow`).
+Fertig ist eine Datei, die überall als Bild angezeigt wird und in der CoMsole spielt. Die Presse macht aus dem Bild eine CoMsole-Spielkassette, damit man Karten in der Galerie sofort erkennt und per Suche nach „CoMsole“ findet. Bis 15 MB ist es eine Light-Karte, mehr als 30 MB geht nicht. Die Presse braucht Pillow (`pip install pillow`).
 
 ## Mitmachen
 

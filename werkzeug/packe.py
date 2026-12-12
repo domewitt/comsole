@@ -1,77 +1,20 @@
-# Presst eine Spielkarte: Bild vorne (mit CoMsole-Rahmen), Spielordner als ZIP hinten dran.
-# Aufruf: python3 packe.py kartenbild.png spiel-ordner/ meinspiel.spiel.png
-# Braucht Pillow (pip install pillow). Das Kartenbild darf bewegt sein (APNG).
+# Presst eine Spielkarte: Bild vorne (als CoMsole-Kassette), Spielordner als ZIP hinten dran.
+# Aufruf: python3 packe.py spielbild.png spiel-ordner/ meinspiel.spiel.png
+# Braucht Pillow (pip install pillow). Das Spielbild darf bewegt sein (APNG oder GIF).
 #
-# Jede Karte bekommt denselben Rahmen, damit man sie in der Galerie sofort erkennt
-# und über die Bildersuche nach „CoMsole“ findet. Siehe karten/FORMAT.md.
+# Jede Karte sieht aus wie dieselbe Spielkassette (gezeichnet in kassette.py), damit man sie
+# in der Galerie sofort erkennt und über die Bildersuche nach „CoMsole“ findet. Siehe karten/FORMAT.md.
 import io, json, os, sys, zipfile
-from PIL import Image, ImageDraw, ImageFont, ImageSequence
+from PIL import Image, ImageSequence
 from PIL.PngImagePlugin import PngInfo
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import kassette
 
 MB = 1048576
 LIGHT, GRENZE = 15 * MB, 30 * MB
 PFLICHT = ['index.html', 'spiel.json', 'REGELN.md']
-
-# Rahmen, Format 1. Maße in Pixeln, Karte 1000 × 1400 (5 : 7)
-B, H = 1000, 1400
-RAND = 56                       # Breite des roten Rahmens
-FENSTER = (RAND, RAND, B - RAND, 1080)  # hier sitzt das Kartenbild
-ROT, NAVY, HELL = '#ff5a3c', '#0e2744', '#e9eef5'
-MARKE = 'rahmen-1'
-
-SCHRIFTEN = [  # fett und gut lesbar, damit die Bildersuche den Schriftzug sicher erkennt
-  '/System/Library/Fonts/Supplemental/Arial Black.ttf', '/System/Library/Fonts/Supplemental/Arial Bold.ttf',
-  'C:/Windows/Fonts/ariblk.ttf', 'C:/Windows/Fonts/arialbd.ttf',
-  '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', '/usr/share/fonts/TTF/DejaVuSans-Bold.ttf',
-]
-def schrift(groesse):
-  for s in SCHRIFTEN:
-    if os.path.exists(s): return ImageFont.truetype(s, groesse)
-  return ImageFont.load_default(groesse)
-
-def passend(text, groesse, breite):
-  while groesse > 20 and schrift(groesse).getlength(text) > breite: groesse -= 2
-  return schrift(groesse)
-
-def rahmen(titel, light):
-  """Alles außer dem Kartenbild: einmal zeichnen, dann über jedes Einzelbild legen."""
-  r = Image.new('RGBA', (B, H), ROT)
-  d = ImageDraw.Draw(r)
-  x0, y0, x1, y1 = FENSTER
-  d.rectangle(FENSTER, fill=(0, 0, 0, 0))
-  # Rillen an beiden Seiten wie bei einem Spielmodul – auch im quadratischen Galerie-Ausschnitt sichtbar
-  for y in range(y0 + 60, y1 - 40, 30):
-    d.rectangle((14, y, RAND - 14, y + 10), fill=NAVY)
-    d.rectangle((B - RAND + 14, y, B - 14, y + 10), fill=NAVY)
-  # Schild unten: Titel und der Schriftzug CoMsole
-  d.rounded_rectangle((x0, y1 + 24, x1, H - RAND), 18, fill=NAVY)
-  t = passend(titel, 54, x1 - x0 - (220 if light else 60))
-  d.text((x0 + 30, y1 + 52), titel, font=t, fill=HELL)
-  if light:
-    lt = schrift(34)
-    w = lt.getlength('LIGHT')
-    d.rounded_rectangle((x1 - 30 - w - 28, y1 + 50, x1 - 30, y1 + 104), 8, fill=HELL)
-    d.text((x1 - 30 - w - 14, y1 + 77), 'LIGHT', font=lt, fill=NAVY, anchor='lm')
-  logo = schrift(140)
-  teile = [('Co', HELL), ('M', ROT), ('sole', HELL)]
-  breite = sum(logo.getlength(s) for s, _ in teile)
-  x, y = (B - breite) / 2, H - RAND - 26
-  for s, farbe in teile:
-    d.text((x, y), s, font=logo, fill=farbe, anchor='ls')
-    x += logo.getlength(s)
-  return r
-
-def einzelbild(bild, oben, schon_gerahmt):
-  bild = bild.convert('RGBA')
-  if schon_gerahmt and bild.size == (B, H): bild = bild.crop(FENSTER)  # Remix einer fertigen Karte
-  x0, y0, x1, y1 = FENSTER
-  w, h = x1 - x0, y1 - y0
-  f = min(w / bild.width, h / bild.height)
-  klein = bild.resize((round(bild.width * f), round(bild.height * f)), Image.LANCZOS)
-  karte = Image.new('RGBA', (B, H), NAVY)
-  karte.alpha_composite(klein, (x0 + (w - klein.width) // 2, y0 + (h - klein.height) // 2))
-  karte.alpha_composite(oben)
-  return karte.convert('RGB')
+MARKE = 'kassette-1'
+ALTE_FENSTER = {'kassette-1': kassette.FENSTER, 'rahmen-1': (56, 56, 944, 1080)}  # für Remixe fertiger Karten
 
 # Angaben fürs Fotoalbum. Kein Aufnahmedatum: Dann gilt der Tag, an dem jemand die Karte speichert,
 # und sie steht in der Galerie vorne. Alte Angaben aus dem Ausgangsbild (z. B. ein echter Ort) fallen weg.
@@ -111,26 +54,41 @@ def xmp_daten(titel):
 <exif:GPSLatitude>31,30.78N</exif:GPSLatitude><exif:GPSLongitude>19,9.075E</exif:GPSLongitude>
 </rdf:Description></rdf:RDF></x:xmpmeta>'''
 
-def kartenbild(pfad, titel, light):
+def werte_zeile(info, mb):
+  sp = info.get('spieler') or [1, 1]
+  sp = [sp, sp] if isinstance(sp, int) else sp
+  teile = [(f'{sp[0]}' if sp[0] == sp[-1] else f'{sp[0]}–{sp[-1]}') + ' Spieler']
+  if info.get('art'): teile.append(str(info['art']))
+  teile.append(f'{mb:.0f} MB' if mb >= 10 else f'{mb:.1f} MB'.replace('.', ','))
+  return ' · '.join(teile)
+
+def kartenbild(pfad, info, light, mb, sparsam=False):
+  titel = info.get('titel') or 'Spielkarte'
   quelle = Image.open(pfad)
-  gerahmt = quelle.info.get('CoMsole') == MARKE
-  oben = rahmen(titel, light)
-  info = PngInfo()
-  info.add_text('CoMsole', MARKE)
-  info.add_text('Title', f'{titel} – CoMsole Spielkarte')
-  info.add_text('Description', f'CoMsole Spielkarte: {titel}. Als Datei verschicken, nicht als Foto.')
-  info.add_itxt('Comment', ORT_ERKLAERUNG)
-  info.add_itxt('XML:com.adobe.xmp', xmp_daten(titel))
+  alt = quelle.info.get('CoMsole')
+  hinten, vorne, fm = kassette.kassette(titel, werte_zeile(info, mb), light)
+  def spielbild(b):
+    b = b.convert('RGBA')
+    if alt in ALTE_FENSTER and b.size == (kassette.B, kassette.H): b = b.crop(ALTE_FENSTER[alt])
+    k = kassette.zusammen(hinten, vorne, fm, b)
+    # Sparsam: 256 Farben statt Millionen, macht das Bild etwa dreimal kleiner (für Light-Karten)
+    return k.quantize(256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.FLOYDSTEINBERG) if sparsam else k
+  meta = PngInfo()
+  meta.add_text('CoMsole', MARKE)
+  meta.add_text('Title', f'{titel} – CoMsole Spielkarte')
+  meta.add_text('Description', f'CoMsole Spielkarte: {titel}. Als Datei verschicken, nicht als Foto.')
+  meta.add_itxt('Comment', ORT_ERKLAERUNG)
+  meta.add_itxt('XML:com.adobe.xmp', xmp_daten(titel))
   exif = exif_daten(titel)
   aus = io.BytesIO()
   if getattr(quelle, 'is_animated', False):
     bilder, dauer = [], []
     for b in ImageSequence.Iterator(quelle):
-      bilder.append(einzelbild(b, oben, gerahmt)); dauer.append(b.info.get('duration', 100))
+      bilder.append(spielbild(b)); dauer.append(b.info.get('duration', 100))
     bilder[0].save(aus, 'PNG', save_all=True, append_images=bilder[1:], duration=dauer,
-                   loop=quelle.info.get('loop', 0), pnginfo=info, exif=exif, optimize=True)
+                   loop=quelle.info.get('loop', 0), pnginfo=meta, exif=exif, optimize=True)
   else:
-    einzelbild(quelle, oben, gerahmt).save(aus, 'PNG', pnginfo=info, exif=exif, optimize=True)
+    spielbild(quelle).save(aus, 'PNG', pnginfo=meta, exif=exif, optimize=True)
   return aus.getvalue()
 
 def packe_zip(ordner, ziel):
@@ -145,21 +103,31 @@ def packe_zip(ordner, ziel):
   z.close()
 
 def main():
-  if len(sys.argv) != 4: sys.exit('Aufruf: python3 packe.py kartenbild.png spiel-ordner/ meinspiel.spiel.png')
+  if len(sys.argv) != 4: sys.exit('Aufruf: python3 packe.py spielbild.png spiel-ordner/ meinspiel.spiel.png')
   bild, ordner, ziel = sys.argv[1:4]
   fehlt = [p for p in PFLICHT if not os.path.isfile(os.path.join(ordner, p))]
   if fehlt: sys.exit('Im Spielordner fehlt: ' + ', '.join(fehlt))
-  titel = json.load(open(os.path.join(ordner, 'spiel.json'), encoding='utf-8')).get('titel') or 'Spielkarte'
+  info = json.load(open(os.path.join(ordner, 'spiel.json'), encoding='utf-8'))
   probe = io.BytesIO(); packe_zip(ordner, probe); spiel = len(probe.getvalue())
-  # Erst mit LIGHT-Schild probieren; passt das Ganze nicht unter 15 MB, ohne Schild pressen
-  vorne = kartenbild(bild, titel, light=True)
-  light = len(vorne) + spiel <= LIGHT
-  if not light: vorne = kartenbild(bild, titel, light=False)
-  gesamt = len(vorne) + spiel
+  # Zweimal zeichnen: erst schätzen, dann mit der echten Größe in der Wertezeile.
+  # Passt die Karte nur mit sparsamem Bild unter 15 MB (oder 30 MB), wird das Bild sparsam gepresst.
+  def versuch(light, sparsam):
+    v = kartenbild(bild, info, light, (spiel + 1.5 * MB) / MB, sparsam)
+    v = kartenbild(bild, info, light, (len(v) + spiel) / MB, sparsam)
+    return v, len(v) + spiel
+  sparsam = False
+  vorne, gesamt = versuch(True, False)
+  light = gesamt <= LIGHT
+  if not light:
+    vorne, gesamt = versuch(True, True); sparsam = True
+    light = gesamt <= LIGHT
+    if not light:
+      vorne, gesamt = versuch(False, False); sparsam = False
+      if gesamt > GRENZE: vorne, gesamt = versuch(False, True); sparsam = True
   if gesamt > GRENZE:
     sys.exit(f'Zu groß: {gesamt / MB:.1f} MB, erlaubt sind 30 MB. Töne mit werkzeug/kodiere.sh verkleinern.')
   open(ziel, 'wb').write(vorne)
   packe_zip(ordner, ziel)
-  print(f'{os.path.getsize(ziel) / MB:.1f} MB', '– Light-Karte' if light else '– volle Karte')
+  print(f'{os.path.getsize(ziel) / MB:.1f} MB', '– Light-Karte' if light else '– volle Karte', '(Bild sparsam, 256 Farben)' if sparsam else '')
 
 main()

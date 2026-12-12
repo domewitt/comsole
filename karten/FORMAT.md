@@ -9,13 +9,14 @@ Bildprogramme lesen ein PNG von vorne, ZIP-Programme ein ZIP von hinten. Darum s
 
 ## Das Kartenbild
 
-Karten liegen beim Empfänger in der Galerie zwischen normalen Fotos. Darum sieht jede Karte gleich aus, egal welches Spiel drin steckt:
+Karten liegen beim Empfänger in der Galerie zwischen normalen Fotos. Darum sieht jede Karte aus wie dieselbe **Spielkassette**, egal welches Spiel drin steckt:
 
-- **Roter Rahmen mit Rillen** an beiden Seiten wie bei einem Spielmodul. Die Rillen bleiben auch im quadratischen Ausschnitt der Galerie sichtbar.
-- **Dunkles Schild unten** mit dem Spieltitel und dem großen Schriftzug **CoMsole**. Handys lesen Text in Bildern: Wer in der Galerie nach „CoMsole“ sucht, findet alle Karten.
-- **Schild „LIGHT“** bei Karten bis 15 MB.
+- **Graues Plastikgehäuse** mit schräger Ecke oben links, Griffrillen und Einsteckpfeil.
+- **Holo-Glitzerrahmen** um das Spielbild, unten im Bild der Spieltitel. Dieser Teil liegt genau im quadratischen Ausschnitt, den die iPhone-Galerie zeigt.
+- **Schwarzes Eckband** oben rechts und unten der Schriftzug **CoMsole** als grünes Taschenrechner-Display. Wer in der Galerie nach „CoMsole“ sucht, findet die Karten.
+- Unten die Werte: Spieler, Art und Größe, bei Karten bis 15 MB das Schild **LIGHT / UNTER 15 MB**.
 
-Den Rahmen setzt die Kartenpresse (`werkzeug/packe.py`) selbst. Man gibt ihr nur das Bild fürs Spiel (am besten 5 : 7, gern bewegt). Karte 1000 × 1400 Pixel, das Spielbild sitzt im Fenster 888 × 1024. Wer eine fertige Karte als Bild für einen Remix nimmt, bekommt keinen doppelten Rahmen.
+Die Kassette zeichnet die Kartenpresse (`werkzeug/packe.py`, Zeichnung in `werkzeug/kassette.py`) selbst. Man gibt ihr nur das Spielbild (gern bewegt, am besten etwa 0,92 : 1). Karte 1000 × 1400 Pixel, das Spielbild füllt das Fenster 788 × 860 randlos. Wer eine fertige Karte als Bild für einen Remix nimmt, bekommt keine doppelte Kassette. Passt eine Karte nur knapp nicht unter 15 MB, presst die Presse das Bild sparsam mit 256 Farben.
 
 **Verschicken immer als Datei**, nie als Foto: Beim Senden als Foto rechnen Messenger das Bild neu, und das Spiel ist weg.
 
@@ -57,6 +58,7 @@ Alle anderen Angaben aus dem Ausgangsbild (z. B. ein echter Aufnahmeort) fallen 
   "serie": "Werkstatt",
   "nummer": 1,
   "spieler": [1, 2],
+  "art": "Kampf",
   "controller": true,
   "farbe": "#ff5a3c",
   "abgeleitet_von": null,
@@ -65,11 +67,14 @@ Alle anderen Angaben aus dem Ausgangsbild (z. B. ein echter Aufnahmeort) fallen 
 ```
 
 - `id`: kleine Buchstaben, Ziffern, `-`. Gleiche id = gleiches Spiel, die neuere Karte ersetzt die ältere.
+- `spieler`: [wenigste, meiste]. `art`: kurz, z. B. Kampf, Rennen, Puzzle. Beides steht auf der Kassette.
 - `abgeleitet_von`: bei Remixen die Vorlage, z. B. `"roboter-kampf-arena@1.4"`. Daraus entsteht der Stammbaum.
 
 ## So spielt die CoMsole eine Karte ab
 
 Die CoMsole liefert jede Datei der Karte unter `spiel/<id>/<pfad>` aus, als läge sie auf einem Server. `fetch`, Module, Bilder und Töne funktionieren also wie gewohnt, nur relativ zu `index.html`.
+
+In jede HTML-Datei der Karte setzt die CoMsole vorne `im-spiel.js`. Das trennt `localStorage` je Karte (Vorsilbe `karte:<id>:`), hält das Spiel in der Pause an und bringt das Touch-Steuerkreuz als Gamepad ins Spiel. Das Spiel braucht dafür keinen eigenen Code.
 
 ## Größe
 
