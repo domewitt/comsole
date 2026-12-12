@@ -4,7 +4,7 @@
 # Maße in Pixeln, Karte 1000 × 1400 (5 : 7). 1 em im Entwurf = 40 px.
 #   - Plastikgehäuse mit schräger Ecke oben links, Griffrillen und Einsteckpfeil
 #   - Holo-Glitzerrahmen, darin das Spielbild (FENSTER) mit Titelschild
-#   - Schwarzes Eckband oben rechts und unten der Schriftzug als grünes LCD
+#   - Unten der Schriftzug als grünes LCD
 #   - Unten die Werte (Spieler · Art · MB) und bei Light-Karten das Schild „LIGHT / UNTER 15 MB“
 import colorsys, json, os, random
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
@@ -151,22 +151,6 @@ def lcd(text, punkt, rand=None, geister=True):
   bild.paste(feld, (int(rand), int(rand)), fm)
   return bild
 
-def eckband():
-  """Schwarzes Band quer über die Ecke oben rechts, darin der Schriftzug als LCD."""
-  w, h = 640, 108
-  band = Image.new('RGBA', (w, h), (17, 17, 17, 255))
-  d = ImageDraw.Draw(band)
-  d.rectangle((0, 0, w, 5), fill=(255, 255, 255, 255)); d.rectangle((0, h - 6, w, h), fill=(255, 255, 255, 255))
-  logo = lcd('CoMsole', 8)
-  band.alpha_composite(logo, ((w - logo.width) // 2, (h - logo.height) // 2))
-  gedreht = band.rotate(-45, resample=Image.BICUBIC, expand=True)
-  lage = Image.new('RGBA', (B, H), (0, 0, 0, 0))
-  lage.paste(gedreht, (736 - gedreht.width // 2, 146 - gedreht.height // 2), gedreht)
-  schatten = lage.getchannel('A').filter(ImageFilter.GaussianBlur(8))
-  unten = Image.new('RGBA', (B, H), (0, 0, 0, 0))
-  unten.paste(farbe_mit(staerke(schatten, .5), (0, 0, 0)), (4, 8))
-  return Image.alpha_composite(unten, lage)
-
 def light_schild():
   w, h = 176, 104
   s = Image.new('RGBA', (w, h), (0, 0, 0, 0)); d = ImageDraw.Draw(s)
@@ -217,7 +201,7 @@ def kassette(titel='', werte='', light=False, mit_text=True):
       ebene = Image.new('RGBA', (B, H), (0, 0, 0, 0))
       ImageDraw.Draw(ebene).text((68, yb + dy), zeile, font=f, fill=farbe)
       hinten.alpha_composite(ebene)
-  # Vorne: Glanz und Leuchten im Fenster, Titelschild, Eckband
+  # Vorne: Glanz und Leuchten im Fenster, Titelschild
   fm = maske(('rr', FENSTER, 14))
   vorne = Image.new('RGBA', (B, H), (0, 0, 0, 0))
   fx0, fy0, fx1, fy1 = FENSTER
@@ -236,9 +220,6 @@ def kassette(titel='', werte='', light=False, mit_text=True):
     d = ImageDraw.Draw(vorne)
     d.text((fx0 + 28, fy1 - 30 + 3), titel, font=f, fill=(0, 0, 0, 160), anchor='ls')
     d.text((fx0 + 28, fy1 - 30), titel, font=f, fill=(255, 255, 255, 255), anchor='ls')
-  band = eckband()
-  band.putalpha(ImageChops.multiply(band.getchannel('A'), gm))
-  vorne.alpha_composite(band)
   return hinten, vorne, fm
 
 def setze_bild(bild, groesse):
