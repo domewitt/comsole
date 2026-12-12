@@ -7,7 +7,34 @@ Eine **Spielkarte** ist eine einzige Datei: vorne ein Bild, hinten ein ZIP mit d
 
 Bildprogramme lesen ein PNG von vorne, ZIP-Programme ein ZIP von hinten. Darum stört das eine das andere nicht.
 
+## Das Kartenbild
+
+Karten liegen beim Empfänger in der Galerie zwischen normalen Fotos. Darum sieht jede Karte aus wie dieselbe **Spielkassette**, egal welches Spiel drin steckt:
+
+- **Graues Plastikgehäuse** mit schräger Ecke oben links, Griffrillen und Einsteckpfeil.
+- **Holo-Glitzerrahmen** um das Spielbild, unten im Bild der Spieltitel. Dieser Teil liegt genau im quadratischen Ausschnitt, den die iPhone-Galerie zeigt.
+- **Schwarzes Eckband** oben rechts und unten der Schriftzug **CoMsole** als grünes Taschenrechner-Display. Wer in der Galerie nach „CoMsole“ sucht, findet die Karten.
+- Unten die Werte: Spieler, Art und Größe, bei Karten bis 15 MB das Schild **LIGHT / UNTER 15 MB**.
+
+Die Kassette zeichnet die Kartenpresse (`werkzeug/packe.py`, Zeichnung in `werkzeug/kassette.py`) selbst. Man gibt ihr nur das Spielbild (gern bewegt, am besten etwa 0,92 : 1). Karte 1000 × 1400 Pixel, das Spielbild füllt das Fenster 788 × 860 randlos. Wer eine fertige Karte als Bild für einen Remix nimmt, bekommt keine doppelte Kassette. Passt eine Karte nur knapp nicht unter 15 MB, presst die Presse das Bild sparsam mit 256 Farben.
+
 **Verschicken immer als Datei**, nie als Foto: Beim Senden als Foto rechnen Messenger das Bild neu, und das Spiel ist weg.
+
+### Angaben fürs Fotoalbum
+
+Die Kartenpresse schreibt in jede Karte feste Angaben, damit Fotoalben die Karten sammeln:
+
+| Angabe | Wert | Wozu |
+|---|---|---|
+| Ort | 31,513° N, 19,15125° O | Alle Karten liegen auf der Weltkarte der Galerie an einem Punkt im Mittelmeer. Easter Egg: **COM** = C3 O15 M13, **SOLE** = S19 O15 L12 E5. |
+| Hersteller / Modell | CoMsole / Spielkarte | Intelligentes Album „Kamera ist CoMsole“ (z. B. Fotos auf dem Mac) |
+| Titel, Beschreibung | Spieltitel mit „CoMsole“ | Anzeige und Suche |
+| Schlagwörter | CoMsole, Spielkarte | Suche |
+| Aufnahmedatum | **keins** | Ohne Datum gilt der Tag des Speicherns, die Karte steht in der Galerie vorne. |
+
+Jede Karte erklärt den Ort selbst: im Bildkommentar (deutsch) und im EXIF-Benutzerkommentar (englisch). Wer in den Bildinfos nachsieht, liest dort, dass der Ort kein echter Aufnahmeort ist.
+
+Alle anderen Angaben aus dem Ausgangsbild (z. B. ein echter Aufnahmeort) fallen beim Pressen weg.
 
 ## Inhalt des ZIP
 
@@ -31,6 +58,7 @@ Bildprogramme lesen ein PNG von vorne, ZIP-Programme ein ZIP von hinten. Darum s
   "serie": "Werkstatt",
   "nummer": 1,
   "spieler": [1, 2],
+  "art": "Kampf",
   "controller": true,
   "farbe": "#ff5a3c",
   "abgeleitet_von": null,
@@ -39,12 +67,21 @@ Bildprogramme lesen ein PNG von vorne, ZIP-Programme ein ZIP von hinten. Darum s
 ```
 
 - `id`: kleine Buchstaben, Ziffern, `-`. Gleiche id = gleiches Spiel, die neuere Karte ersetzt die ältere.
+- `spieler`: [wenigste, meiste]. `art`: kurz, z. B. Kampf, Rennen, Puzzle. Beides steht auf der Kassette.
 - `abgeleitet_von`: bei Remixen die Vorlage, z. B. `"roboter-kampf-arena@1.4"`. Daraus entsteht der Stammbaum.
 
 ## So spielt die CoMsole eine Karte ab
 
 Die CoMsole liefert jede Datei der Karte unter `spiel/<id>/<pfad>` aus, als läge sie auf einem Server. `fetch`, Module, Bilder und Töne funktionieren also wie gewohnt, nur relativ zu `index.html`.
 
+In jede HTML-Datei der Karte setzt die CoMsole vorne `im-spiel.js`. Das trennt `localStorage` je Karte (Vorsilbe `karte:<id>:`), hält das Spiel in der Pause an und bringt das Touch-Steuerkreuz als Gamepad ins Spiel. Das Spiel braucht dafür keinen eigenen Code.
+
 ## Größe
 
-Unter 30 MB lässt sich eine Karte bequem verschicken. Töne als Opus sparen am meisten (Sprache 14 kbit/s mono, Musik 28 kbit/s).
+| Größe | Art |
+|---|---|
+| bis 15 MB | **Light-Karte**, trägt das Schild „LIGHT“ |
+| bis 30 MB | volle Karte |
+| über 30 MB | nicht erlaubt: Die Presse presst sie nicht, die CoMsole nimmt sie nicht |
+
+Gezählt wird die ganze Datei, Bild und Spiel zusammen. Töne als Opus sparen am meisten (Sprache 14 kbit/s mono, Musik 28 kbit/s), siehe `werkzeug/kodiere.sh`.
