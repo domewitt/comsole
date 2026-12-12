@@ -109,13 +109,17 @@ def holo(w, h, saat=3):
     fd.ellipse((x, y, x + s, y + s), fill=r.choice(farben) + (r.randint(120, 255),))
   return Image.alpha_composite(bild, funken)
 
-def lcd(text, punkt, rand=None, geister=True):
-  """Grünes LCD-Feld mit dunkler Pixelschrift und Gehäuserahmen. Gibt ein RGBA-Bild zurück."""
+def lcd(text, punkt, rand=None, geister=True, klar=False):
+  """Grünes LCD-Feld mit dunkler Pixelschrift und Gehäuserahmen. Gibt ein RGBA-Bild zurück.
+  klar=True: statt 5×7-Punkten eine fette, glatte Schrift, die Texterkennung (Fotos-Suche) sicher liest."""
   zeichen = pixelschrift()
   spalten = len(text) * 6 - 1
   pad_x, pad_y = punkt * 1.3, punkt * 1.1
   rand = punkt * .9 if rand is None else rand
   fw, fh = spalten * punkt + 2 * pad_x, 7 * punkt + 2 * pad_y
+  if klar:
+    f = schrift(int(punkt * 9))
+    fw = f.getlength(text) + 2 * pad_x
   w, h = int(round(fw + 2 * rand)), int(round(fh + 2 * rand))
   bild = Image.new('RGBA', (w, h), (0, 0, 0, 0))
   d = ImageDraw.Draw(bild, 'RGBA')
@@ -134,7 +138,11 @@ def lcd(text, punkt, rand=None, geister=True):
   while y < fh:
     fd.line((0, y, fw, y), fill=(0, 0, 0, 12)); y += raster
   gross = punkt * .86
-  for n, ch in enumerate(text):
+  if klar:
+    mitte = (fw / 2, fh / 2)
+    fd.text((mitte[0] + punkt * .15, mitte[1] + punkt * .15), text, font=f, fill=LCD_PUNKT + (40,), anchor='mm')
+    fd.text(mitte, text, font=f, fill=LCD_PUNKT + (255,), anchor='mm')
+  for n, ch in enumerate('' if klar else text):
     g = zeichen.get(ch) or zeichen.get(ch.upper()) or zeichen['?']
     for zy, zeile in enumerate(g):
       for zx, an in enumerate(zeile):
@@ -206,7 +214,7 @@ def kassette(titel='', werte='', light=False, mit_text=True):
   hinten.alpha_composite(farbe_mit(ImageChops.multiply(staerke(kante(gm, 9, 9, 5), .42), gm), (255, 255, 255)))
   hinten.alpha_composite(farbe_mit(ImageChops.multiply(staerke(kante(gm, -10, -14, 6), .5), gm), (0, 0, 0)))
   if mit_text:
-    logo = lcd('CoMsole', 11)
+    logo = lcd('CoMsole', 11, klar=True)  # glatt, damit die Fotos-Suche „CoMsole“ findet
     hinten.alpha_composite(farbe_mit(staerke(logo.getchannel('A'), .35), (255, 255, 255)), (68, 1206))
     hinten.alpha_composite(logo, (68, 1204))
     if light: hinten.alpha_composite(light_schild(), (B - 68 - 176, 1204 + (logo.height - 104) // 2))
