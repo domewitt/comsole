@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "id": "sortierbecher",
+  "titel": "Sortierbecher",
+  "version": "1.0",
+  "von": "CoMsole",
+  "serie": "Minispiele",
+  "nummer": 8,
+  "spieler": [1, 1],
+  "art": "Puzzle",
+  "controller": true,
+  "touch": true,
+  "farbe": "#7b3fe4",
+  "abgeleitet_von": null,
+  "datum": "2026-12-12"
+}

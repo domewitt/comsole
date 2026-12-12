@@ -1,0 +1,1327 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ruinenlauf</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #2a1f4f; }
+  body {
+    touch-action: none; user-select: none; -webkit-user-select: none;
+    -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+  }
+  canvas { display: block; position: fixed; left: 0; top: 0; touch-action: none; }
+  /* Unsichtbarer Messkasten für die sicheren Ränder (Notch, Home-Leiste) */
+  #sicher {
+    position: fixed; inset: 0; visibility: hidden; pointer-events: none;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+</style>
+</head>
+<body>
+<div id="sicher"></div>
+<canvas id="leinwand"></canvas>
+<script>
+'use strict';
+// Ruinenlauf: Eine kleine Entdeckerin rennt auf einem schwebenden Steinpfad durch Himmelsruinen.
+// Wischen = Spur wechseln, springen, rutschen. Tippen = Tag/Nacht tauschen:
+// Steinblöcke sind nur am Tag fest, Geisterbarrieren nur in der Nacht.
+// Die 3D-Wirkung ist selbst projiziert (Canvas 2D, Maler-Verfahren von hinten nach vorn).
+
+const leinwand = document.getElementById('leinwand');
+const g = leinwand.getContext('2d');
+const ADRESSE = new URLSearchParams(location.search);
+const BILD = ADRESSE.has('bild');
+const TEST = ADRESSE.has('test');
+const STUMM = ADRESSE.has('stumm');
+
+// ---------- Welt-Maße (Meter) ----------
+const SPUR = 1.35;        // Abstand der drei Spuren
+const PFAD_HALB = 2.45;   // halbe Pfadbreite
+const SICHT = 78;         // so weit reicht der Blick
+const SEG = 1.5;          // Länge einer Pfadplatte
+const SCHWERKRAFT = 24, SPRUNG = 7.8;
+
+// ---------- Bildschirm und Kamera ----------
+let W = 0, H = 0, DPR = 1;
+const sicher = { o: 0, u: 0, l: 0, r: 0 };
+const kam = { f: 300, h: 2.5, hy: 300, mx: 0, fussY: 0, abstand: 4 };
+
+function groesse() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2); // höher bringt kaum Schärfe, kostet aber viel
+  W = Math.max(1, window.innerWidth); H = Math.max(1, window.innerHeight);
+  leinwand.width = Math.round(W * DPR); leinwand.height = Math.round(H * DPR);
+  leinwand.style.width = W + 'px'; leinwand.style.height = H + 'px';
+  const cs = getComputedStyle(document.getElementById('sicher'));
+  sicher.o = parseFloat(cs.paddingTop) || 0; sicher.u = parseFloat(cs.paddingBottom) || 0;
+  sicher.l = parseFloat(cs.paddingLeft) || 0; sicher.r = parseFloat(cs.paddingRight) || 0;
+  // Kamera so wählen, dass der Pfad im Hochformat gut die Breite füllt und im Querformat nicht zu riesig wird
+  kam.abstand = BILD ? 3.1 : 4;
+  const breite = PFAD_HALB * 2;
+  kam.h = Math.max(BILD ? 2.2 : 3, Math.min(4.6, 0.36 * H * breite / (0.86 * W)));
+  kam.f = Math.min(0.86 * W * kam.abstand / breite, 0.36 * H * kam.abstand / kam.h);
+  kam.mx = W / 2;
+  kam.fussY = H - sicher.u - Math.max(H * 0.16, 64);
+  if (BILD) kam.fussY = H * 0.86;
+  kam.hy = kam.fussY - kam.h * kam.f / kam.abstand;
+}
+
+// ---------- Farben: jede Farbe als [Tag, Nacht] ----------
+function hex(h) { return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }
+const PALETTE = {
+  himmelOben:  ['#3f8fe0', '#120a33'],
+  himmelMitte: ['#8cc6f0', '#3b2275'],
+  horizont:    ['#ffd98c', '#36b8b4'],
+  nebel:       ['#ffe2a6', '#4b3c94'],
+  wolkenmeer:  ['#fff1d6', '#7a64c4'],
+  wolkenTief:  ['#f7b778', '#2b1d63'],
+  wolke:       ['#fffaf0', '#9d8be0'],
+  wolkeSchatten: ['#f3cf9c', '#6b58b8'],
+  sonne:       ['#fff3b0', '#e8fbff'],
+  pfadA:       ['#efc07a', '#6a63b8'],
+  pfadB:       ['#e2ab62', '#5c56a8'],
+  fuge:        ['#a86a38', '#2c2566'],
+  kante:       ['#fbe3a5', '#7fe6dc'],
+  pfadSeite:   ['#b9763f', '#3a3080'],
+  saeule:      ['#f6e2bd', '#a49ae6'],
+  saeuleSchatten: ['#d5a873', '#5f56b0'],
+  fels:        ['#c08559', '#4c3f92'],
+  felsDunkel:  ['#8f5a3a', '#2e2670'],
+  gras:        ['#86d05c', '#2fc9ae'],
+  grasDunkel:  ['#5fae48', '#1f9a8c'],
+  baum:        ['#59b858', '#2bb3c4'],
+  ruine:       ['#cdb08e', '#7a74c2'],
+  ruineSchatten: ['#a3815f', '#4d4799'],
+  stein:       ['#d9874a', '#d9874a'],
+  steinHell:   ['#f0a866', '#f0a866'],
+  steinDunkel: ['#a95e2d', '#a95e2d'],
+};
+for (const k in PALETTE) PALETTE[k] = PALETTE[k].map(hex);
+const F = {}; // aktuelle Farben, je nach Tag/Nacht gemischt
+
+function mischen(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+function css(c, a) {
+  const r = Math.max(0, Math.min(255, c[0] | 0)), gr = Math.max(0, Math.min(255, c[1] | 0)), b = Math.max(0, Math.min(255, c[2] | 0));
+  return a === undefined ? 'rgb(' + r + ',' + gr + ',' + b + ')' : 'rgba(' + r + ',' + gr + ',' + b + ',' + a + ')';
+}
+function hell(c, k) { return [c[0] * k, c[1] * k, c[2] * k]; }
+function nebelt(c, z) { return mischen(c, F.nebel, Math.min(1, Math.pow(Math.max(0, z) / SICHT, 1.7))); }
+function paletteMischen() {
+  const t = nWelt * nWelt * (3 - 2 * nWelt);
+  for (const k in PALETTE) F[k] = mischen(PALETTE[k][0], PALETTE[k][1], t);
+}
+
+// ---------- Zufall, der für jede Stelle der Welt gleich bleibt ----------
+function hash(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+const zufall = (a, b) => a + Math.random() * (b - a);
+const wahl = (liste) => liste[Math.floor(Math.random() * liste.length)];
+
+// ---------- Pfadverlauf: Kurven und Höhenwellen ----------
+function kurveX(s) { return 7 * Math.sin(s * 0.018) + 3.5 * Math.sin(s * 0.041 + 2.1); }
+function kurveXd(s) { return 7 * 0.018 * Math.cos(s * 0.018) + 3.5 * 0.041 * Math.cos(s * 0.041 + 2.1); }
+function kurveY(s) { return 1.6 * Math.sin(s * 0.027 + 0.7) + 0.7 * Math.sin(s * 0.063 + 1.3); }
+function kurveYd(s) { return 1.6 * 0.027 * Math.cos(s * 0.027 + 0.7) + 0.7 * 0.063 * Math.cos(s * 0.063 + 1.3); }
+
+// Die Kamera schaut immer entlang des Pfads: Abweichung relativ zur Tangente an der Kamera
+let sKam = 0, bx0 = 0, bx1 = 0, by0 = 0, by1 = 0, kamX = 0, kamY = 0;
+function pfadX(z) { return kurveX(sKam + z) - bx0 - z * bx1; }
+function pfadY(z) { return kurveY(sKam + z) - by0 - z * by1; }
+
+// Punkt projizieren: z vor der Kamera, x/y relativ zur Pfadmitte an dieser Stelle
+function proj(z, x, y) {
+  const sc = kam.f / z;
+  return [kam.mx + (pfadX(z) + x - kamX) * sc, kam.hy - (pfadY(z) + y - kamY) * sc, sc];
+}
+
+// ---------- Zustand des Spiels ----------
+let zustand = 'titel';       // titel, spiel, sturz, ende, bild
+let zeit = 0, spielZeit = 0, zustandZeit = 0;
+let s = 0, startS = 0, tempo = 8;
+let spur = 0, xPos = 0, hoehe = 0, vy = 0, amBoden = true, rutschZeit = 0, rutschPuffer = false, sprungPuffer = 0;
+let nacht = false, nWelt = 0, nObj = 0, wechselSperre = 0, wechselBlitz = 0;
+let kristalle = 0, kristallKette = 0, kristallKetteZeit = 0;
+let hindernisse = [], kristallListe = [], naechsteReihe = 0, lehrSchritt = 0;
+let partikel = [];
+let wackeln = 0, neigung = 0, sturzDreh = 0, sturzY = 0;
+let rekord = 0, neuerRekord = false, laeufe = 0, endPunkte = 0;
+let hinweis = null, gezeigteHinweise = {};
+let eingabeArt = 'touch';
+let titelWechselZeit = 0;
+let laufPhase = 0;
+
+try { rekord = parseInt(localStorage.getItem('ruinenlauf.rekord'), 10) || 0; } catch (e) { rekord = 0; }
+try { laeufe = parseInt(localStorage.getItem('ruinenlauf.laeufe'), 10) || 0; } catch (e) { laeufe = 0; }
+
+const punkte = () => Math.max(0, Math.floor(s - startS)) + kristalle * 20;
+
+// ---------- Ton (Web Audio, startet beim ersten Tippen) ----------
+let ak = null, hauptLaut = null, rauschPuffer = null;
+function tonStart() {
+  if (BILD) return;
+  if (ak) { if (ak.state === 'suspended') ak.resume().catch(() => {}); return; }
+  try {
+    ak = new (window.AudioContext || window.webkitAudioContext)();
+    hauptLaut = ak.createGain(); hauptLaut.gain.value = STUMM ? 0 : 0.55; hauptLaut.connect(ak.destination);
+    rauschPuffer = ak.createBuffer(1, ak.sampleRate * 0.6, ak.sampleRate);
+    const d = rauschPuffer.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  } catch (e) { ak = null; }
+}
+function ton(freq, dauer, o = {}) {
+  if (!ak) return;
+  try {
+    const t0 = (o.wann || ak.currentTime) + (o.nach || 0);
+    const osz = ak.createOscillator(), v = ak.createGain();
+    osz.type = o.art || 'sine';
+    osz.frequency.setValueAtTime(freq, t0);
+    if (o.bis) osz.frequency.exponentialRampToValueAtTime(o.bis, t0 + dauer);
+    const laut = o.laut || 0.08;
+    v.gain.setValueAtTime(0.0001, t0);
+    v.gain.exponentialRampToValueAtTime(laut, t0 + Math.min(0.015, dauer / 4));
+    v.gain.exponentialRampToValueAtTime(0.0001, t0 + dauer);
+    osz.connect(v); v.connect(hauptLaut);
+    osz.start(t0); osz.stop(t0 + dauer + 0.02);
+  } catch (e) { /* Ton ist Nebensache */ }
+}
+function rauschen(dauer, o = {}) {
+  if (!ak || !rauschPuffer) return;
+  try {
+    const t0 = ak.currentTime + (o.nach || 0);
+    const q = ak.createBufferSource(); q.buffer = rauschPuffer;
+    const fl = ak.createBiquadFilter(); fl.type = o.typ || 'bandpass';
+    fl.frequency.setValueAtTime(o.frequenz || 1200, t0);
+    if (o.bis) fl.frequency.exponentialRampToValueAtTime(o.bis, t0 + dauer);
+    fl.Q.value = o.q || 1;
+    const v = ak.createGain();
+    v.gain.setValueAtTime(o.laut || 0.08, t0);
+    v.gain.exponentialRampToValueAtTime(0.0001, t0 + dauer);
+    q.connect(fl); fl.connect(v); v.connect(hauptLaut);
+    q.start(t0); q.stop(t0 + dauer + 0.02);
+  } catch (e) { /* egal */ }
+}
+const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
+
+// Kleine Musik: Arpeggio und Bass, am Tag in Dur, nachts in Moll. Geplant aus der Bildschleife,
+// damit sie in der Pause der CoMsole von selbst stehen bleibt.
+const ACHTEL = 60 / 108 / 2;
+const AKKORDE_TAG = [[60, 64, 67, 72], [57, 60, 64, 69], [53, 57, 60, 65], [55, 59, 62, 67]];
+const AKKORDE_NACHT = [[57, 60, 64, 69], [53, 57, 60, 65], [50, 53, 57, 62], [52, 56, 59, 64]];
+const MUSTER = [0, 1, 2, 3, 2, 1, 2, 3];
+let musikZeit = 0, musikSchritt = 0;
+function musik() {
+  if (!ak || ak.state !== 'running') return;
+  if (zustand !== 'spiel' && zustand !== 'titel') { musikZeit = 0; return; }
+  if (musikZeit < ak.currentTime) musikZeit = ak.currentTime + 0.05;
+  while (musikZeit < ak.currentTime + 0.18) {
+    const takt = Math.floor(musikSchritt / 8) % 4, i = musikSchritt % 8;
+    const akk = (nacht ? AKKORDE_NACHT : AKKORDE_TAG)[takt];
+    const leise = zustand === 'titel' ? 0.6 : 1;
+    ton(midi(akk[MUSTER[i]] + 12), ACHTEL * 0.9, { wann: musikZeit, art: nacht ? 'sine' : 'triangle', laut: 0.022 * leise });
+    if (i === 0 || i === 4) ton(midi(akk[0] - 12), ACHTEL * 3, { wann: musikZeit, art: 'sine', laut: 0.05 * leise });
+    if (nacht && i === 6) ton(midi(akk[3] + 24), ACHTEL * 2, { wann: musikZeit, art: 'sine', laut: 0.01 * leise });
+    musikSchritt++; musikZeit += ACHTEL;
+  }
+}
+
+// ---------- Eingabe: Touch, Tastatur, Gamepad ----------
+const zeiger = new Map();
+function wischSchwelle() { return Math.max(18, Math.min(W, H) * 0.045); }
+leinwand.addEventListener('pointerdown', (e) => {
+  e.preventDefault(); tonStart(); eingabeArt = 'touch';
+  zeiger.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now(), gewischt: false });
+});
+leinwand.addEventListener('pointermove', (e) => {
+  const z = zeiger.get(e.pointerId); if (!z || z.gewischt) return;
+  const dx = e.clientX - z.x, dy = e.clientY - z.y;
+  if (Math.hypot(dx, dy) < wischSchwelle()) return;
+  z.gewischt = true;
+  if (Math.abs(dx) > Math.abs(dy)) aktion(dx < 0 ? 'links' : 'rechts');
+  else aktion(dy < 0 ? 'hoch' : 'runter');
+});
+function zeigerEnde(e) {
+  const z = zeiger.get(e.pointerId); zeiger.delete(e.pointerId);
+  if (!z || z.gewischt || e.type === 'pointercancel') return;
+  if (performance.now() - z.t < 450) aktion('tipp');
+}
+leinwand.addEventListener('pointerup', zeigerEnde);
+leinwand.addEventListener('pointercancel', zeigerEnde);
+document.addEventListener('contextmenu', (e) => e.preventDefault());
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+document.addEventListener('dblclick', (e) => e.preventDefault());
+
+const TASTEN = {
+  ArrowLeft: 'links', KeyA: 'links', ArrowRight: 'rechts', KeyD: 'rechts',
+  ArrowUp: 'hoch', KeyW: 'hoch', ArrowDown: 'runter', KeyS: 'runter',
+  Space: 'a', Enter: 'a', NumpadEnter: 'a', KeyX: 'b',
+};
+window.addEventListener('keydown', (e) => {
+  const a = TASTEN[e.code]; if (!a) return; // Escape, Pos1 & Co. bleiben bei der CoMsole
+  e.preventDefault(); tonStart(); eingabeArt = 'taste';
+  if (!e.repeat) aktion(a);
+});
+
+// Gamepad: Flanken erkennen (nur beim Drücken auslösen)
+const padVorher = {};
+function gamepadsAbfragen() {
+  let pads = [];
+  try { pads = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { pads = []; }
+  for (const p of pads) {
+    if (!p) continue;
+    const knopf = (i) => !!(p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > 0.5));
+    const ax = p.axes[0] || 0, ay = p.axes[1] || 0;
+    const jetzt = {
+      a: knopf(0), b: knopf(1), start: knopf(9),
+      hoch: knopf(12) || ay < -0.6, runter: knopf(13) || ay > 0.6,
+      links: knopf(14) || ax < -0.6, rechts: knopf(15) || ax > 0.6,
+    };
+    const vorher = padVorher[p.index] || {};
+    for (const k in jetzt) if (jetzt[k] && !vorher[k]) { tonStart(); eingabeArt = 'pad'; aktion(k); }
+    padVorher[p.index] = jetzt;
+  }
+}
+
+function aktion(a) {
+  if (zustand === 'titel') {
+    if (a === 'tipp' || a === 'a' || a === 'start') spielStarten();
+    return;
+  }
+  if (zustand === 'ende') {
+    if (zustandZeit < 0.7) return;
+    if (a === 'tipp' || a === 'a' || a === 'start') spielStarten();
+    else if (a === 'b') { zustand = 'titel'; zustandZeit = 0; }
+    return;
+  }
+  if (zustand !== 'spiel') return;
+  if (a === 'links' || a === 'rechts') {
+    const neu = Math.max(-1, Math.min(1, spur + (a === 'links' ? -1 : 1)));
+    if (neu === spur) { wackeln = Math.max(wackeln, 0.12); ton(140, 0.06, { art: 'square', laut: 0.025 }); return; }
+    spur = neu;
+    rauschen(0.12, { frequenz: 2400, bis: 900, laut: 0.035, q: 0.7 });
+    staub(5, a === 'links' ? 1 : -1);
+  } else if (a === 'hoch') {
+    if (amBoden) springen(); else sprungPuffer = 0.16;
+  } else if (a === 'runter') {
+    if (!amBoden) { vy = Math.min(vy, -14); rutschPuffer = true; }
+    else rutschen();
+  } else if (a === 'tipp' || a === 'a') {
+    tagNachtWechsel();
+  }
+}
+
+function springen() {
+  amBoden = false; vy = SPRUNG; rutschZeit = 0; sprungPuffer = 0;
+  ton(330, 0.18, { bis: 720, art: 'triangle', laut: 0.06 });
+  staub(6, 0);
+}
+function rutschen() {
+  rutschZeit = 0.62; rutschPuffer = false;
+  rauschen(0.35, { frequenz: 700, bis: 250, laut: 0.06, typ: 'lowpass' });
+  staub(8, 0);
+}
+function tagNachtWechsel() {
+  if (wechselSperre > 0) return;
+  nacht = !nacht; wechselSperre = 0.12; wechselBlitz = 1;
+  if (nacht) { ton(880, 0.3, { bis: 440, laut: 0.05 }); ton(1320, 0.4, { nach: 0.05, bis: 660, laut: 0.03 }); }
+  else { ton(523, 0.2, { bis: 784, art: 'triangle', laut: 0.05 }); ton(784, 0.3, { nach: 0.06, bis: 1046, art: 'triangle', laut: 0.04 }); }
+  // Funkenring um die Figur
+  const p = figurBildschirm();
+  for (let i = 0; i < 22; i++) {
+    const w = i / 22 * Math.PI * 2, v = zufall(120, 260) * p.sc / 60;
+    partikel.push({ x: p.x, y: p.y - 0.7 * p.sc, vx: Math.cos(w) * v, vy: Math.sin(w) * v * 0.7, leben: 0.6, max: 0.6,
+      farbe: nacht ? '#9ff8ff' : '#ffe27a', gr: 0.07 * p.sc, schwer: 0, art: 'funke' });
+  }
+}
+
+// ---------- Spielablauf ----------
+function spielStarten() {
+  zustand = 'spiel'; zustandZeit = 0; spielZeit = 0;
+  startS = s; tempo = 11;
+  spur = 0; hoehe = 0; vy = 0; amBoden = true; rutschZeit = 0; rutschPuffer = false; sprungPuffer = 0;
+  nacht = false; kristalle = 0; kristallKette = 0; neuerRekord = false;
+  hindernisse = []; kristallListe = []; partikel = []; sturzDreh = 0; sturzY = 0;
+  naechsteReihe = s + 42; lehrSchritt = 0;
+  hinweis = null; gezeigteHinweise = {};
+  ton(523, 0.12, { art: 'triangle', laut: 0.05 }); ton(659, 0.12, { nach: 0.1, art: 'triangle', laut: 0.05 }); ton(784, 0.25, { nach: 0.2, art: 'triangle', laut: 0.05 });
+}
+
+function stolpern() {
+  zustand = 'sturz'; zustandZeit = 0; wackeln = 1; tempo = -4; rutschZeit = 0;
+  ton(120, 0.45, { bis: 45, art: 'sawtooth', laut: 0.07 });
+  rauschen(0.5, { frequenz: 500, bis: 120, laut: 0.12, typ: 'lowpass' });
+  const p = figurBildschirm();
+  for (let i = 0; i < 26; i++) {
+    partikel.push({ x: p.x + zufall(-0.4, 0.4) * p.sc, y: p.y - zufall(0.2, 1.2) * p.sc,
+      vx: zufall(-1, 1) * 4 * p.sc, vy: zufall(-6, -1) * p.sc, leben: zufall(0.5, 1), max: 1,
+      farbe: wahl(['#ff5d5d', '#ffd166', '#e2ab62', '#ffffff']), gr: zufall(0.05, 0.12) * p.sc, schwer: 14 * p.sc, art: 'stueck' });
+  }
+}
+
+function spielEnde() {
+  zustand = 'ende'; zustandZeit = 0;
+  endPunkte = punkte();
+  neuerRekord = endPunkte > rekord;
+  if (neuerRekord) rekord = endPunkte;
+  laeufe++;
+  try { localStorage.setItem('ruinenlauf.rekord', String(rekord)); localStorage.setItem('ruinenlauf.laeufe', String(laeufe)); } catch (e) { /* ohne Speicher geht es auch */ }
+  if (neuerRekord) { [784, 988, 1175, 1568].forEach((f, i) => ton(f, 0.25, { nach: i * 0.1, art: 'triangle', laut: 0.05 })); }
+}
+
+// ---------- Hindernisse erzeugen (fair: immer ein Weg frei, rechtzeitig sichtbar) ----------
+// Arten: 'niedrig' (springen), 'bogen' (rutschen), 'stein' (nur am Tag fest), 'geist' (nur nachts fest)
+const TIEFE = { niedrig: 0.55, bogen: 0.7, stein: 0.9, geist: 0.3 };
+function teil(sPos, art, spuren, hinweisArt) {
+  hindernisse.push({ s: sPos, art, spuren, tiefe: TIEFE[art], hinweis: hinweisArt || null });
+}
+function andereSpuren(l) { return [-1, 0, 1].filter((x) => x !== l); }
+
+function reiheErzeugen() {
+  const r0 = naechsteReihe;
+  const d = Math.min(1, (r0 - startS) / 2600);       // Schwierigkeit 0..1
+  const t = Math.min(24, tempo + 2);                   // Tempo, wenn die Reihe erreicht wird (grob)
+  let abstand = t * (1.05 - 0.3 * d) + Math.random() * t * 0.45 + 3;
+  let freieSpur = wahl([-1, 0, 1]);
+
+  // Die ersten Reihen bringen alles der Reihe nach bei
+  const LEHRE = [
+    () => { teil(r0, 'stein', [0], 'ausweichen'); freieSpur = wahl([-1, 1]); },
+    () => { teil(r0, 'niedrig', [-1, 0, 1], 'springen'); freieSpur = 0; },
+    () => { teil(r0, 'bogen', [-1, 0, 1], 'rutschen'); freieSpur = 0; },
+    () => { teil(r0, 'stein', [-1], null); teil(r0, 'stein', [0], null); teil(r0, 'stein', [1], 'nacht'); abstand += 4; },
+    () => { teil(r0, 'geist', [-1, 0, 1], 'tag'); abstand += 4; },
+    () => { teil(r0, 'stein', [-1], null); teil(r0, 'geist', [1], 'gemischt'); freieSpur = 0; },
+  ];
+  if (lehrSchritt < LEHRE.length) {
+    LEHRE[lehrSchritt++]();
+    abstand = Math.max(abstand, 20);
+  } else {
+    const r = Math.random();
+    if (r < 0.16) {                                    // ein Block in einer Spur
+      const l = wahl([-1, 0, 1]); teil(r0, wahl(['stein', 'geist']), [l]); freieSpur = wahl(andereSpuren(l));
+    } else if (r < 0.32) {                             // zwei Blöcke, eine Spur frei
+      const art = wahl(['stein', 'geist']);
+      for (const l of andereSpuren(freieSpur)) teil(r0, art, [l]);
+    } else if (r < 0.46) {                             // gemischt: Stein, Geist und Mauer oder frei
+      const reihe = [-1, 0, 1].sort(() => Math.random() - 0.5);
+      teil(r0, 'stein', [reihe[0]]); teil(r0, 'geist', [reihe[1]]);
+      if (Math.random() < 0.5 + d * 0.3) teil(r0, 'niedrig', [reihe[2]]);
+      freieSpur = reihe[2];
+    } else if (r < 0.6) {                              // niedrige Mauer, evtl. eine Spur mit Block
+      if (Math.random() < 0.4 + d * 0.3) {
+        const l = wahl([-1, 0, 1]);
+        teil(r0, 'niedrig', andereSpuren(l)); teil(r0, wahl(['stein', 'geist']), [l]);
+        freieSpur = andereSpuren(l)[0];
+      } else teil(r0, 'niedrig', [-1, 0, 1]);
+    } else if (r < 0.72) {                             // Bogen: rutschen
+      teil(r0, 'bogen', [-1, 0, 1]);
+    } else if (r < 0.9 || d < 0.3) {                   // ganze Wand: nur mit Tag/Nacht-Wechsel
+      const art = wahl(['stein', 'geist']);
+      for (const l of [-1, 0, 1]) teil(r0, art, [l]);
+      abstand += 3;
+    } else {                                           // Doppelwand: zweimal schnell wechseln
+      const art = wahl(['stein', 'geist']), andere = art === 'stein' ? 'geist' : 'stein';
+      for (const l of [-1, 0, 1]) teil(r0, art, [l]);
+      const r1 = r0 + Math.max(9, t * 0.62);
+      for (const l of [-1, 0, 1]) teil(r1, andere, [l]);
+      abstand += r1 - r0 + 2;
+    }
+  }
+
+  // Kristalle: eine Reihe in der freien Spur vor dem Hindernis, manchmal ein Bogen über eine Mauer
+  const vorher = r0 - abstandVorher;
+  if (Math.random() < 0.7) {
+    const anzahl = Math.min(7, Math.floor((r0 - vorher - 6) / 1.8));
+    for (let i = 0; i < anzahl; i++) kristallListe.push({ s: r0 - 4 - i * 1.8, spur: freieSpur, y: 0.55, weg: false });
+  }
+  const mauer = hindernisse.find((h) => h.s === r0 && h.art === 'niedrig' && h.spuren.length === 3);
+  if (mauer && Math.random() < 0.6) {
+    const l = wahl([-1, 0, 1]);
+    for (let i = -2; i <= 2; i++) {
+      const dz = i * 1.3;
+      kristallListe.push({ s: r0 + 0.25 + dz, spur: l, y: 0.55 + Math.max(0, 1.1 - 0.12 * dz * dz), weg: false });
+    }
+  }
+  abstandVorher = abstand;
+  naechsteReihe = r0 + abstand;
+}
+let abstandVorher = 16;
+
+// ---------- Ein Spielschritt ----------
+function schritt(dt) {
+  zeit += dt; zustandZeit += dt;
+  if (wechselSperre > 0) wechselSperre -= dt;
+  wechselBlitz = Math.max(0, wechselBlitz - dt * 3);
+  // Welt färbt sich sanft um, Hindernisse schneller (damit man sofort sieht, was fest ist)
+  const ziel = nacht ? 1 : 0;
+  nWelt += Math.sign(ziel - nWelt) * Math.min(Math.abs(ziel - nWelt), dt * 1.4);
+  nObj += Math.sign(ziel - nObj) * Math.min(Math.abs(ziel - nObj), dt * 7);
+  wackeln = Math.max(0, wackeln - dt * 2.2);
+
+  if (zustand === 'titel') {
+    tempo = 7; s += tempo * dt; laufPhase += tempo * dt * 1.6;
+    xPos += (0 - xPos) * (1 - Math.exp(-dt * 6));
+    titelWechselZeit += dt;
+    if (titelWechselZeit > 4.5) { titelWechselZeit = 0; nacht = !nacht; }
+    hindernisse = []; kristallListe = [];
+  } else if (zustand === 'spiel') {
+    spielZeit += dt;
+    tempo = 11 + 13 * (1 - Math.exp(-spielZeit / 120));
+    const weg = tempo * dt, n = Math.max(1, Math.ceil(weg / 0.2)), h = dt / n;
+    for (let i = 0; i < n && zustand === 'spiel'; i++) {
+      s += tempo * h; laufPhase += tempo * h * 1.6;
+      bewegen(h);
+      if (trifft()) stolpern();
+    }
+    kristalleSammeln();
+    while (naechsteReihe < s + SICHT + 25) reiheErzeugen();
+    hindernisse = hindernisse.filter((x) => x.s > s - 8);
+    kristallListe = kristallListe.filter((x) => x.s > s - 8);
+    hinweiseSetzen();
+    if (kristallKetteZeit > 0) kristallKetteZeit -= dt; else kristallKette = 0;
+  } else if (zustand === 'sturz') {
+    // Rückstoß: kurz zurückprallen, dann liegen bleiben (das Hindernis bleibt im Blick)
+    tempo *= Math.exp(-dt * 5); s += tempo * dt;
+    if (!amBoden) { vy -= SCHWERKRAFT * dt; hoehe = Math.max(0, hoehe + vy * dt); if (hoehe === 0) amBoden = true; }
+    sturzDreh = -Math.min(1.25, zustandZeit * 4);
+    sturzY = Math.max(0, Math.sin(Math.min(1, zustandZeit / 0.45) * Math.PI) * 0.35);
+    if (zustandZeit > 1.1) spielEnde();
+  }
+
+  // Neigung beim Spurwechsel
+  neigung += ((spur * SPUR - xPos) * 0.16 - neigung) * (1 - Math.exp(-dt * 10));
+  if (hinweis) { hinweis.zeit -= dt; if (hinweis.zeit <= 0) hinweis = null; }
+
+  // Partikel
+  for (const p of partikel) {
+    p.leben -= dt; p.vy += (p.schwer || 0) * dt;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    if (p.art === 'staub') { p.vx *= 0.94; p.vy *= 0.94; }
+  }
+  partikel = partikel.filter((p) => p.leben > 0);
+  if (partikel.length > 300) partikel.splice(0, partikel.length - 300);
+}
+
+function bewegen(h) {
+  xPos += (spur * SPUR - xPos) * (1 - Math.exp(-h * 17));
+  if (sprungPuffer > 0) sprungPuffer -= h;
+  if (!amBoden) {
+    vy -= SCHWERKRAFT * h; hoehe += vy * h;
+    if (hoehe <= 0) {
+      hoehe = 0; vy = 0; amBoden = true;
+      ton(160, 0.07, { bis: 90, laut: 0.04 });
+      staub(6, 0);
+      if (sprungPuffer > 0) springen();
+      else if (rutschPuffer) rutschen();
+    }
+  }
+  if (rutschZeit > 0) { rutschZeit -= h; if (rutschZeit <= 0) rutschPuffer = false; }
+}
+
+// Zusammenstoß prüfen. Figur ist ca. 0,5 m tief, 0,4 m breit, 1,45 m hoch (gerutscht 0,7 m)
+function trifft() {
+  for (const hd of hindernisse) {
+    if (!(hd.s < s + 0.25 && hd.s + hd.tiefe > s - 0.25)) continue;
+    const inSpur = hd.spuren.some((l) => Math.abs(xPos - l * SPUR) < 0.74);
+    if (hd.art === 'niedrig') { if (inSpur && hoehe < 0.6) return true; }
+    else if (hd.art === 'bogen') { const kopf = hoehe + (rutschZeit > 0 ? 0.7 : 1.45); if (kopf > 1.05) return true; }
+    else if (hd.art === 'stein') { if (inSpur && !nacht) return true; }
+    else if (hd.art === 'geist') { if (inSpur && nacht) return true; }
+  }
+  return false;
+}
+
+function kristalleSammeln() {
+  const kopf = hoehe + (rutschZeit > 0 ? 0.6 : 1.3);
+  for (const k of kristallListe) {
+    if (k.weg || Math.abs(k.s - s) > 0.7) continue;
+    if (Math.abs(xPos - k.spur * SPUR) > 0.75) continue;
+    if (k.y < hoehe - 0.3 || k.y > kopf + 0.4) continue;
+    k.weg = true; kristalle++;
+    kristallKette = Math.min(kristallKette + 1, 12); kristallKetteZeit = 0.8;
+    ton(midi(84 + [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28][kristallKette]), 0.14, { art: 'triangle', laut: 0.05 });
+    const p = proj(kam.abstand, xPos, hoehe + 0.9);
+    for (let i = 0; i < 9; i++) {
+      const w = Math.random() * Math.PI * 2, v = zufall(1, 3) * p[2];
+      partikel.push({ x: p[0], y: p[1], vx: Math.cos(w) * v, vy: Math.sin(w) * v - p[2], leben: 0.45, max: 0.45,
+        farbe: wahl(['#ff6fb5', '#ffd1ea', '#ffffff', '#c58bff']), gr: 0.06 * p[2], schwer: 4 * p[2], art: 'funke' });
+    }
+  }
+}
+
+// Erklärungen beim ersten Auftauchen (nur in den ersten Läufen)
+function hinweiseSetzen() {
+  if (laeufe >= 3) return;
+  for (const hd of hindernisse) {
+    if (!hd.hinweis || gezeigteHinweise[hd.hinweis]) continue;
+    if (hd.s - s > tempo * 2.2) continue;
+    gezeigteHinweise[hd.hinweis] = true;
+    const taste = eingabeArt === 'taste', pad = eingabeArt === 'pad';
+    const wechsel = taste ? 'Leertaste' : pad ? 'A' : 'Tippen';
+    const texte = {
+      ausweichen: taste ? '← → Spur wechseln' : pad ? 'Steuerkreuz ← →: ausweichen' : 'Zur Seite wischen: ausweichen',
+      springen: taste ? '↑ springen' : pad ? 'Hoch: springen' : 'Nach oben wischen: springen',
+      rutschen: taste ? '↓ rutschen' : pad ? 'Runter: rutschen' : 'Nach unten wischen: rutschen',
+      nacht: wechsel + ': Nacht! Steine werden zu Nebel',
+      tag: wechsel + ': Tag! Geister verblassen',
+      gemischt: 'Sonne = am Tag fest · Mond = nachts fest',
+    };
+    hinweis = { text: texte[hd.hinweis], zeit: 2.6 };
+  }
+}
+
+// ---------- Partikel-Helfer ----------
+function figurBildschirm() {
+  const p = proj(kam.abstand, xPos, hoehe);
+  return { x: p[0], y: p[1], sc: p[2] };
+}
+function staub(n, richtung) {
+  const p = proj(kam.abstand, xPos, 0);
+  for (let i = 0; i < n; i++) {
+    partikel.push({ x: p[0] + zufall(-0.25, 0.25) * p[2], y: p[1] - zufall(0, 0.1) * p[2],
+      vx: (zufall(-1, 1) + richtung * 1.5) * p[2], vy: zufall(-1.2, -0.2) * p[2], leben: zufall(0.3, 0.55), max: 0.55,
+      farbe: css(hell(F.pfadA || [230, 180, 110], 1.12)), gr: zufall(0.06, 0.13) * p[2], schwer: 2 * p[2], art: 'staub' });
+  }
+}
+
+// ---------- Zeichnen: Grundformen ----------
+function vieleck(pkte, farbe, nurSichtbar) {
+  if (nurSichtbar) { // Rückseiten weglassen (Eckpunkte von außen gesehen gegen den Uhrzeigersinn)
+    let fl = 0;
+    for (let i = 0; i < pkte.length; i++) { const a = pkte[i], b = pkte[(i + 1) % pkte.length]; fl += a[0] * b[1] - b[0] * a[1]; }
+    if (fl >= 0) return false;
+  }
+  g.beginPath(); g.moveTo(pkte[0][0], pkte[0][1]);
+  for (let i = 1; i < pkte.length; i++) g.lineTo(pkte[i][0], pkte[i][1]);
+  g.closePath(); g.fillStyle = farbe; g.fill();
+  return true;
+}
+
+// Quader zwischen z0..z1 (vor der Kamera), x und y relativ zur Pfadmitte. Flach beleuchtet: oben hell, vorn mittel, Seite dunkel.
+function quader(z0, z1, xa, xb, ya, yb, farbe, z, alpha) {
+  if (z0 < 0.9) return null;
+  const A = (zz, x, y) => proj(zz, x, y);
+  const v = [A(z0, xa, ya), A(z0, xb, ya), A(z0, xb, yb), A(z0, xa, yb)];
+  const h = [A(z1, xa, ya), A(z1, xb, ya), A(z1, xb, yb), A(z1, xa, yb)];
+  const c = nebelt(farbe, z);
+  const a = alpha === undefined ? undefined : alpha;
+  vieleck([h[3], h[0], v[0], v[3]], css(hell(c, 0.72), a), true);   // linke Seite
+  vieleck([v[1], h[1], h[2], v[2]], css(hell(c, 0.72), a), true);   // rechte Seite
+  vieleck([v[3], v[2], h[2], h[3]], css(hell(c, 1.14), a), true);   // oben
+  vieleck([v[0], v[1], v[2], v[3]], css(c, a), true);               // vorn
+  return v;
+}
+
+// ---------- Himmel, Sterne, ferne Inseln, Wolkenmeer ----------
+const STERNE = [];
+for (let i = 0; i < 110; i++) STERNE.push({ x: hash(i * 3.1), y: hash(i * 7.7 + 1), g: 0.5 + hash(i * 1.3 + 2) * 1.3, p: hash(i + 9) * 6 });
+const FERNE_INSELN = [];
+for (let i = 0; i < 9; i++) FERNE_INSELN.push({ w: -2.6 + i * 0.62 + hash(i + 40) * 0.3, h: 0.02 + hash(i + 50) * 0.13, gr: 0.05 + hash(i + 60) * 0.09, art: hash(i + 70) });
+
+function zeichneHimmel() {
+  const kurs = Math.atan(kurveXd(sKam)), steig = Math.atan(kurveYd(sKam));
+  const hyH = kam.hy + steig * kam.f * 0.8;
+  // Himmel
+  const v = g.createLinearGradient(0, 0, 0, Math.max(1, hyH));
+  v.addColorStop(0, css(F.himmelOben)); v.addColorStop(0.62, css(F.himmelMitte)); v.addColorStop(1, css(F.horizont));
+  g.fillStyle = v; g.fillRect(-W, -H, W * 3, hyH + H);
+  // Unten: Wolkenmeer in der Tiefe
+  const u = g.createLinearGradient(0, hyH, 0, H);
+  u.addColorStop(0, css(F.horizont)); u.addColorStop(0.18, css(F.wolkenmeer)); u.addColorStop(1, css(F.wolkenTief));
+  g.fillStyle = u; g.fillRect(-W, hyH, W * 3, H * 2);
+
+  // Sterne (nachts)
+  const nt = nWelt * nWelt;
+  if (nt > 0.01) {
+    for (const st of STERNE) {
+      const x = ((st.x * W * 1.6 - kurs * kam.f * 0.6) % (W * 1.6) + W * 1.6) % (W * 1.6) - W * 0.3;
+      const y = st.y * hyH * 0.95;
+      const fl = 0.6 + 0.4 * Math.sin(zeit * 2 + st.p);
+      g.fillStyle = 'rgba(255,255,255,' + (nt * fl * (0.4 + 0.6 * (1 - st.y))).toFixed(3) + ')';
+      g.fillRect(x, y, st.g, st.g);
+    }
+  }
+  // Sonne bzw. Mond
+  const sx = kam.mx + (0.42 - kurs) * kam.f, sy = hyH - Math.min(H * 0.24, kam.f * 0.42);
+  const sr = Math.max(14, kam.f * 0.07);
+  const glanz = g.createRadialGradient(sx, sy, sr * 0.5, sx, sy, sr * 4);
+  glanz.addColorStop(0, css(F.sonne, 0.55)); glanz.addColorStop(1, css(F.sonne, 0));
+  g.fillStyle = glanz; g.beginPath(); g.arc(sx, sy, sr * 4, 0, Math.PI * 2); g.fill();
+  g.fillStyle = css(F.sonne); g.beginPath(); g.arc(sx, sy, sr, 0, Math.PI * 2); g.fill();
+  if (nWelt > 0.02) { // Mondsichel: Scheibe mit Himmelsfarbe anknabbern
+    g.fillStyle = css(F.himmelMitte, Math.min(1, nWelt * 1.2));
+    g.beginPath(); g.arc(sx + sr * 0.45 * nWelt, sy - sr * 0.3 * nWelt, sr * 0.88, 0, Math.PI * 2); g.fill();
+  }
+
+  // Ferne Inseln mit kleinen Ruinen, im Dunst
+  for (const fi of FERNE_INSELN) {
+    let x = kam.mx + (fi.w - kurs) * kam.f * 0.9;
+    const spanne = 5.6 * kam.f * 0.9;
+    x = ((x + spanne * 0.5) % spanne + spanne) % spanne - spanne * 0.5 + kam.mx * 0.0;
+    const y = hyH - fi.h * kam.f, r = fi.gr * kam.f;
+    const fels = mischen(F.fels, F.horizont, 0.55), gras = mischen(F.gras, F.horizont, 0.5);
+    g.fillStyle = css(fels);
+    g.beginPath(); g.moveTo(x - r, y); g.lineTo(x + r, y); g.lineTo(x + r * 0.3, y + r * 0.7); g.lineTo(x, y + r * 1.3); g.lineTo(x - r * 0.4, y + r * 0.6); g.closePath(); g.fill();
+    g.fillStyle = css(gras); g.beginPath(); g.ellipse(x, y, r, r * 0.18, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = css(mischen(F.saeule, F.horizont, 0.5));
+    if (fi.art < 0.5) { for (let k = -1; k <= 1; k++) g.fillRect(x + k * r * 0.4 - r * 0.07, y - r * (0.5 + 0.2 * Math.abs(k)), r * 0.14, r * (0.5 + 0.2 * Math.abs(k))); }
+    else { g.beginPath(); g.arc(x, y, r * 0.38, Math.PI, 0); g.lineTo(x + r * 0.25, y); g.arc(x, y, r * 0.25, 0, Math.PI, true); g.closePath(); g.fill(); }
+  }
+
+  // Wolkenschichten unter dem Horizont (ziehen mit der Kurve mit)
+  for (let schicht = 0; schicht < 4; schicht++) {
+    const tiefe = 0.035 + schicht * schicht * 0.05;
+    const y = hyH + tiefe * kam.f * 1.2;
+    const gr = kam.f * (0.05 + schicht * 0.05);
+    const abst = gr * 2.6;
+    const versatz = -kurs * kam.f * (1 + schicht * 0.6) + zeit * (6 + schicht * 4);
+    const farbe = mischen(F.wolkenmeer, F.wolke, schicht / 3);
+    const sch = mischen(F.wolkeSchatten, F.wolkenmeer, 0.3);
+    for (let x = -abst * 2 + (((versatz % abst) + abst) % abst); x < W + abst * 2; x += abst) {
+      const k = Math.floor((x - versatz) / abst + 1000);
+      const rr = gr * (0.7 + hash(k + schicht * 50) * 0.6);
+      g.fillStyle = css(sch); g.beginPath(); g.ellipse(x, y + rr * 0.15, rr * 1.3, rr * 0.5, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = css(farbe); g.beginPath(); g.ellipse(x, y, rr * 1.2, rr * 0.45, 0, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.ellipse(x - rr * 0.4, y - rr * 0.2, rr * 0.55, rr * 0.4, 0, 0, Math.PI * 2); g.fill();
+    }
+  }
+  return hyH;
+}
+
+// ---------- Kulisse am Rand: Säulen, Inseln, Wolken, große Bögen ----------
+const KULISSE_ABSTAND = 7;
+function kulisseSammeln(liste) {
+  const i0 = Math.floor(sKam / KULISSE_ABSTAND), i1 = Math.floor((sKam + SICHT) / KULISSE_ABSTAND);
+  for (let i = i0; i <= i1; i++) {
+    for (const seite of [-1, 1]) {
+      const n = i * 2 + (seite > 0 ? 1 : 0);
+      const h = hash(n), sPos = i * KULISSE_ABSTAND + hash(n + 0.3) * 4;
+      const z = sPos - sKam; if (z < 1.2 || z > SICHT) continue;
+      if (h < 0.34) liste.push({ z, mal: () => saeule(z, seite * (PFAD_HALB + 0.9 + hash(n + 0.5) * 2.2), -0.4 - hash(n + 0.6) * 1.6, 2.4 + hash(n + 0.7) * 4, hash(n + 0.8) < 0.4) });
+      else if (h < 0.56) liste.push({ z, mal: () => insel(z, seite * (7 + hash(n + 0.5) * 9), -1.5 + hash(n + 0.6) * 4.5, 1.6 + hash(n + 0.7) * 2.2, hash(n + 0.8)) });
+      else if (h < 0.84) liste.push({ z, mal: () => wolke(z, seite * (4.5 + hash(n + 0.5) * 9), -2.5 - hash(n + 0.6) * 4, 1.3 + hash(n + 0.7) * 1.6, n) });
+    }
+    if (hash(i + 777) < 0.09) {
+      const z = i * KULISSE_ABSTAND + 2 - sKam;
+      if (z > 1.5 && z < SICHT) liste.push({ z, mal: () => grosserBogen(z) });
+    }
+  }
+}
+
+function felsUnten(z, x, y, br, tiefe) {
+  // Hängender Felsbrocken unter einer schwebenden Insel
+  const a = proj(z, x - br, y), b = proj(z, x + br, y), m = proj(z, x + br * 0.15, y - tiefe), l = proj(z, x - br * 0.5, y - tiefe * 0.55), r = proj(z, x + br * 0.6, y - tiefe * 0.5);
+  const c = nebelt(F.fels, z), d = nebelt(F.felsDunkel, z);
+  vieleck([a, l, m, [m[0], a[1]]], css(c));
+  vieleck([[m[0], a[1]], m, r, b], css(d));
+}
+
+function saeule(z, x, fussY, hoch, kaputt) {
+  const br = 0.36;
+  felsUnten(z + 0.4, x, fussY, 0.9, 1.4);
+  quader(z, z + 1.6, x - 0.85, x + 0.85, fussY - 0.25, fussY, F.fels, z);       // Felsplatte
+  quader(z + 0.2, z + 1.4, x - 0.62, x + 0.62, fussY, fussY + 0.28, F.saeuleSchatten, z); // Sockel
+  const top = fussY + 0.28 + hoch;
+  quader(z + 0.4, z + 1.2, x - br, x + br, fussY + 0.28, top, F.saeule, z);
+  // Rillen auf der Vorderseite
+  const c = css(nebelt(F.saeuleSchatten, z), 0.6);
+  for (const dx of [-0.18, 0, 0.18]) {
+    const p1 = proj(z + 0.4, x + dx, fussY + 0.35), p2 = proj(z + 0.4, x + dx, top - 0.05);
+    g.strokeStyle = c; g.lineWidth = Math.max(1, 0.05 * p1[2]); g.beginPath(); g.moveTo(p1[0], p1[1]); g.lineTo(p2[0], p2[1]); g.stroke();
+  }
+  if (kaputt) { // abgebrochene Spitze
+    const p1 = proj(z + 0.4, x - br, top), p2 = proj(z + 0.4, x + br, top), p3 = proj(z + 0.4, x + br * 0.2, top + 0.45), p4 = proj(z + 0.4, x - br * 0.4, top + 0.2);
+    vieleck([p1, p2, p3, p4], css(nebelt(F.saeule, z)));
+  } else {
+    quader(z + 0.25, z + 1.35, x - 0.6, x + 0.6, top, top + 0.32, F.saeuleSchatten, z);
+    quader(z + 0.2, z + 1.4, x - 0.7, x + 0.7, top + 0.32, top + 0.5, F.saeule, z);
+  }
+}
+
+function insel(z, x, y, gr, art) {
+  felsUnten(z + gr * 0.5, x, y, gr * 1.1, gr * 1.8);
+  quader(z, z + gr * 1.5, x - gr, x + gr, y - 0.5, y, F.fels, z);
+  quader(z, z + gr * 1.5, x - gr, x + gr, y, y + 0.18, F.gras, z);
+  if (art < 0.55) { // Baum
+    const st = proj(z + gr * 0.7, x, y + 0.18), kr = proj(z + gr * 0.7, x, y + 2.2);
+    g.fillStyle = css(nebelt(F.felsDunkel, z)); g.fillRect(st[0] - 0.12 * st[2], kr[1], 0.24 * st[2], st[1] - kr[1]);
+    const c = nebelt(F.baum, z), cd = nebelt(hell(F.baum, 0.78), z);
+    const r = 0.85 * kr[2];
+    g.fillStyle = css(cd); g.beginPath(); g.arc(kr[0] + r * 0.35, kr[1] + r * 0.2, r * 0.8, 0, Math.PI * 2); g.fill();
+    g.fillStyle = css(c); g.beginPath(); g.arc(kr[0] - r * 0.25, kr[1], r * 0.85, 0, Math.PI * 2); g.arc(kr[0] + r * 0.2, kr[1] - r * 0.45, r * 0.7, 0, Math.PI * 2); g.fill();
+  } else { // kleine Ruine: zwei Säulenstümpfe mit Balken
+    quader(z + 0.4, z + 0.9, x - gr * 0.6, x - gr * 0.6 + 0.4, y + 0.18, y + 1.8, F.ruine, z);
+    quader(z + 0.4, z + 0.9, x + gr * 0.6 - 0.4, x + gr * 0.6, y + 0.18, y + 1.4, F.ruine, z);
+    quader(z + 0.35, z + 0.95, x - gr * 0.7, x + gr * 0.2, y + 1.8, y + 2.15, F.ruineSchatten, z);
+  }
+}
+
+function wolke(z, x, y, gr, n) {
+  const p = proj(z, x, y); const r = gr * p[2];
+  if (r < 0.5) return;
+  const a = Math.min(1, (SICHT - z) / 15) * 0.95;
+  const c = nebelt(F.wolke, z * 0.7), cs = nebelt(F.wolkeSchatten, z * 0.7);
+  g.fillStyle = css(cs, a);
+  g.beginPath(); g.ellipse(p[0], p[1] + r * 0.25, r * 1.5, r * 0.45, 0, 0, Math.PI * 2); g.fill();
+  g.fillStyle = css(c, a);
+  g.beginPath();
+  g.ellipse(p[0], p[1], r * 1.4, r * 0.45, 0, 0, Math.PI * 2);
+  g.ellipse(p[0] - r * 0.5, p[1] - r * 0.25, r * 0.6, r * 0.5, 0, 0, Math.PI * 2);
+  g.ellipse(p[0] + r * 0.35, p[1] - r * 0.35, r * 0.7, r * 0.6, 0, 0, Math.PI * 2);
+  g.fill();
+}
+
+function grosserBogen(z) {
+  const xa = PFAD_HALB + 0.5, br = 0.55;
+  for (const seite of [-1, 1]) {
+    const x = seite * (xa + br / 2);
+    felsUnten(z + 0.5, x, -0.3, 0.9, 1.6);
+    quader(z, z + 1.1, x - br, x + br, -0.3, 5.2, F.saeule, z);
+  }
+  quader(z - 0.05, z + 1.15, -xa - br * 2, xa + br * 2, 5.2, 5.9, F.saeuleSchatten, z);
+  quader(z - 0.1, z + 1.2, -xa - br * 2.3, xa + br * 2.3, 5.9, 6.25, F.saeule, z);
+  // Ranken
+  const c = css(nebelt(F.grasDunkel, z));
+  for (let k = -3; k <= 3; k++) {
+    const p1 = proj(z - 0.06, k * 0.9 + 0.3, 5.2), lang = 0.4 + hash(k + Math.floor(sKam + z)) * 0.9;
+    const p2 = proj(z - 0.06, k * 0.9 + 0.3, 5.2 - lang);
+    g.strokeStyle = c; g.lineWidth = Math.max(1, 0.09 * p1[2]); g.lineCap = 'round';
+    g.beginPath(); g.moveTo(p1[0], p1[1]); g.lineTo(p2[0], p2[1]); g.stroke();
+  }
+}
+
+// ---------- Hindernisse zeichnen ----------
+function sonnenZeichen(x, y, r, farbe) {
+  g.strokeStyle = farbe; g.fillStyle = farbe; g.lineWidth = Math.max(1, r * 0.22); g.lineCap = 'round';
+  g.beginPath(); g.arc(x, y, r * 0.45, 0, Math.PI * 2); g.fill();
+  for (let i = 0; i < 8; i++) {
+    const w = i / 8 * Math.PI * 2;
+    g.beginPath(); g.moveTo(x + Math.cos(w) * r * 0.7, y + Math.sin(w) * r * 0.7); g.lineTo(x + Math.cos(w) * r, y + Math.sin(w) * r); g.stroke();
+  }
+}
+function mondZeichen(x, y, r, farbe) {
+  g.fillStyle = farbe; g.beginPath();
+  g.arc(x, y, r, Math.PI * 0.3, Math.PI * 1.7, false);
+  g.arc(x + r * 0.45, y - r * 0.05, r * 0.78, Math.PI * 1.62, Math.PI * 0.38, true);
+  g.closePath(); g.fill();
+}
+
+// Fern sanft auftauchen, hinter der Figur ausblenden (damit nichts riesig vor die Kamera klappt)
+function einblenden(z) { return Math.max(0, Math.min(1, (SICHT - z) / 14, (z - kam.abstand + 1.2) / 1.0)); }
+
+function zeichneStein(z, l) {
+  const fest = 1 - nObj;                    // am Tag fest, nachts nur ein Hauch
+  const a = (0.16 + 0.84 * fest) * einblenden(z);
+  const x = l * SPUR;
+  const v = quader(z, z + TIEFE.stein, x - 0.58, x + 0.58, 0, 1.9, F.stein, z, a);
+  if (!v) return;
+  const mx = (v[0][0] + v[1][0]) / 2, my = (v[0][1] + v[2][1]) / 2, r = (v[1][0] - v[0][0]) * 0.28;
+  // Kanten hell, Sonne in die Front graviert
+  g.strokeStyle = css(nebelt(F.steinHell, z), a); g.lineWidth = Math.max(1, r * 0.12);
+  g.strokeRect(v[3][0] + r * 0.12, v[3][1] + r * 0.12, v[1][0] - v[0][0] - r * 0.24, v[0][1] - v[3][1] - r * 0.24);
+  sonnenZeichen(mx, my, r, css(nebelt([255, 226, 122], z), a));
+  if (fest < 0.5) { // durchlässig: gestrichelter Umriss, damit man ihn trotzdem sieht
+    g.setLineDash([r * 0.3, r * 0.25]); g.strokeStyle = 'rgba(255,230,180,' + (0.55 * einblenden(z)).toFixed(3) + ')';
+    g.lineWidth = Math.max(1, r * 0.08);
+    g.strokeRect(v[3][0], v[3][1], v[1][0] - v[0][0], v[0][1] - v[3][1]); g.setLineDash([]);
+  }
+}
+
+function zeichneGeist(z, l) {
+  const fest = nObj;
+  const a = (0.14 + 0.86 * fest) * einblenden(z);
+  const x = l * SPUR;
+  const v0 = proj(z, x - 0.6, 0), v1 = proj(z, x + 0.6, 0), v2 = proj(z, x + 0.6, 1.9), v3 = proj(z, x - 0.6, 1.9);
+  if (z < 0.9) return;
+  const sc = v0[2];
+  const breite = v1[0] - v0[0], hoch = v0[1] - v3[1];
+  const flimmern = 0.85 + 0.15 * Math.sin(zeit * 9 + l * 2 + z);
+  // Leuchten
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  const glow = g.createRadialGradient((v0[0] + v1[0]) / 2, (v0[1] + v3[1]) / 2, 1, (v0[0] + v1[0]) / 2, (v0[1] + v3[1]) / 2, hoch * 0.9);
+  glow.addColorStop(0, 'rgba(120,240,255,' + (0.35 * a * flimmern).toFixed(3) + ')'); glow.addColorStop(1, 'rgba(160,80,255,0)');
+  g.fillStyle = glow; g.fillRect(v0[0] - breite, v3[1] - hoch * 0.4, breite * 3, hoch * 1.8);
+  g.restore();
+  // Vorhang aus Licht
+  const verlauf = g.createLinearGradient(0, v3[1], 0, v0[1]);
+  verlauf.addColorStop(0, 'rgba(180,110,255,' + (0.85 * a).toFixed(3) + ')');
+  verlauf.addColorStop(1, 'rgba(90,240,255,' + (0.85 * a).toFixed(3) + ')');
+  g.fillStyle = verlauf;
+  g.beginPath(); g.moveTo(v0[0], v0[1]); g.lineTo(v1[0], v1[1]);
+  // welliger oberer Rand
+  for (let i = 6; i >= 0; i--) {
+    const t = i / 6;
+    g.lineTo(v3[0] + (v2[0] - v3[0]) * t, v3[1] + (v2[1] - v3[1]) * t + Math.sin(zeit * 6 + i * 1.3 + l) * 0.08 * sc);
+  }
+  g.closePath(); g.fill();
+  // senkrechte Lichtstreifen
+  g.strokeStyle = 'rgba(230,255,255,' + (0.7 * a * flimmern).toFixed(3) + ')'; g.lineWidth = Math.max(1, 0.05 * sc);
+  for (let i = 1; i < 5; i++) {
+    const xx = v0[0] + breite * i / 5;
+    const ph = (zeit * 1.5 + i * 0.37) % 1;
+    g.beginPath(); g.moveTo(xx, v0[1] - hoch * 0.05); g.lineTo(xx, v0[1] - hoch * (0.2 + 0.7 * ph)); g.stroke();
+  }
+  // Rahmen-Pfosten
+  g.fillStyle = 'rgba(70,40,140,' + (0.9 * a).toFixed(3) + ')';
+  g.fillRect(v0[0] - 0.08 * sc, v3[1], 0.12 * sc, hoch); g.fillRect(v1[0] - 0.04 * sc, v3[1], 0.12 * sc, hoch);
+  mondZeichen((v0[0] + v1[0]) / 2, v0[1] - hoch * 0.55, breite * 0.2, 'rgba(255,255,255,' + (0.9 * a).toFixed(3) + ')');
+  if (fest < 0.5) {
+    g.setLineDash([breite * 0.08, breite * 0.07]); g.strokeStyle = 'rgba(150,250,255,' + (0.6 * einblenden(z)).toFixed(3) + ')';
+    g.lineWidth = Math.max(1, 0.05 * sc); g.strokeRect(v3[0], v3[1], breite, hoch); g.setLineDash([]);
+  }
+}
+
+function zeichneNiedrig(z, spuren) {
+  const a = einblenden(z);
+  // zusammenhängende Spuren zu einem Mauerstück verbinden
+  const sortiert = spuren.slice().sort((p, q) => p - q);
+  let start = sortiert[0], ende = sortiert[0];
+  const stuecke = [];
+  for (let i = 1; i <= sortiert.length; i++) {
+    if (i < sortiert.length && sortiert[i] === ende + 1) { ende = sortiert[i]; continue; }
+    stuecke.push([start, ende]); if (i < sortiert.length) { start = ende = sortiert[i]; }
+  }
+  for (const [l0, l1] of stuecke) {
+    const xa = l0 === -1 ? -PFAD_HALB + 0.1 : l0 * SPUR - SPUR / 2 + 0.05;
+    const xb = l1 === 1 ? PFAD_HALB - 0.1 : l1 * SPUR + SPUR / 2 - 0.05;
+    const v = quader(z, z + TIEFE.niedrig, xa, xb, 0, 0.62, F.ruine, z, a);
+    if (!v) continue;
+    // Ziegelfugen
+    g.strokeStyle = css(nebelt(F.ruineSchatten, z), a); g.lineWidth = Math.max(1, 0.035 * kam.f / z);
+    const mitte = (v[0][1] + v[3][1]) / 2;
+    g.beginPath(); g.moveTo(v[0][0], mitte); g.lineTo(v[1][0], mitte);
+    const n = Math.max(2, Math.round((xb - xa) / 0.7));
+    for (let i = 1; i < n; i++) {
+      const xx = v[0][0] + (v[1][0] - v[0][0]) * (i / n);
+      const vers = (i % 2) * (v[1][0] - v[0][0]) / n * 0.5;
+      g.moveTo(xx, v[3][1]); g.lineTo(xx, mitte); g.moveTo(xx - vers, mitte); g.lineTo(xx - vers, v[0][1]);
+    }
+    g.stroke();
+    // bröckelige Steine obenauf
+    for (let i = 0; i < n; i += 2) {
+      const xx = xa + (xb - xa) * (i + 0.5) / n;
+      quader(z + 0.1, z + 0.4, xx - 0.2, xx + 0.15, 0.62, 0.8, F.ruineSchatten, z, a);
+    }
+  }
+}
+
+function zeichneBogen(z) {
+  const a = einblenden(z);
+  const xa = PFAD_HALB + 0.1;
+  for (const seite of [-1, 1]) {
+    const x = seite * (xa + 0.3);
+    quader(z, z + TIEFE.bogen, x - 0.38, x + 0.38, -0.4, 2.6, F.saeule, z, a);
+  }
+  const v = quader(z, z + TIEFE.bogen, -xa - 0.7, xa + 0.7, 1.08, 1.75, F.ruine, z, a);
+  quader(z - 0.05, z + TIEFE.bogen + 0.05, -xa - 0.85, xa + 0.85, 1.75, 2.0, F.saeule, z, a);
+  if (v) { // Warnstreifen unten am Balken
+    g.fillStyle = css(nebelt(F.ruineSchatten, z), a);
+    const h = (v[0][1] - v[3][1]) * 0.25;
+    g.fillRect(v[0][0], v[0][1] - h, v[1][0] - v[0][0], h);
+    // Ranken
+    g.strokeStyle = css(nebelt(F.grasDunkel, z), a); g.lineWidth = Math.max(1, 0.07 * kam.f / z); g.lineCap = 'round';
+    for (let k = 0; k < 6; k++) {
+      const xx = v[0][0] + (v[1][0] - v[0][0]) * (0.1 + k * 0.16);
+      g.beginPath(); g.moveTo(xx, v[0][1]); g.lineTo(xx, v[0][1] + (0.1 + hash(k + z * 0) * 0.15) * kam.f / z); g.stroke();
+    }
+  }
+}
+
+function zeichneKristall(z, k) {
+  const wipp = Math.sin(zeit * 4 + k.s) * 0.08;
+  const p = proj(z, k.spur * SPUR, k.y + wipp + 0.2);
+  const r = 0.26 * p[2];
+  const a = einblenden(z);
+  if (r < 0.4) return;
+  // Leuchten
+  g.fillStyle = 'rgba(255,120,200,' + (0.25 * a * (0.6 + nWelt * 0.8)).toFixed(3) + ')';
+  g.beginPath(); g.arc(p[0], p[1], r * 1.6, 0, Math.PI * 2); g.fill();
+  const dreh = Math.cos(zeit * 3 + k.s * 0.7);
+  const br = r * (0.35 + 0.65 * Math.abs(dreh));
+  const oben = [p[0], p[1] - r * 1.25], unten = [p[0], p[1] + r * 1.1], li = [p[0] - br, p[1] - r * 0.1], re = [p[0] + br, p[1] - r * 0.1];
+  const mitte = [p[0] + br * 0.25 * dreh, p[1] - r * 0.1];
+  vieleck([oben, li, mitte], css([255, 140, 205], a));
+  vieleck([oben, mitte, re], css([255, 205, 235], a));
+  vieleck([li, unten, mitte], css([214, 60, 150], a));
+  vieleck([mitte, unten, re], css([240, 95, 180], a));
+  g.fillStyle = 'rgba(255,255,255,' + (0.9 * a).toFixed(3) + ')';
+  g.beginPath(); g.arc(p[0] - br * 0.3, p[1] - r * 0.55, r * 0.12, 0, Math.PI * 2); g.fill();
+}
+
+// ---------- Die Figur: Entdeckerin mit Hut, Rucksack und wehendem Schal (von hinten) ----------
+function zeichneFigur() {
+  const boden = proj(kam.abstand, xPos, 0);
+  const p = proj(kam.abstand, xPos, hoehe + sturzY);
+  const sc = p[2];
+  // Schatten
+  const schattenGr = Math.max(0.3, 1 - hoehe * 0.35);
+  g.fillStyle = 'rgba(40,20,60,' + (0.28 * schattenGr).toFixed(3) + ')';
+  g.beginPath(); g.ellipse(boden[0], boden[1], 0.42 * sc * schattenGr, 0.12 * sc * schattenGr, 0, 0, Math.PI * 2); g.fill();
+
+  const rutsch = rutschZeit > 0 ? Math.min(1, Math.min(rutschZeit, 0.62 - rutschZeit + 0.08) / 0.08) : 0;
+  const imSprung = !amBoden;
+  const ph = laufPhase;
+
+  g.save();
+  g.translate(p[0], p[1]);
+  g.scale(sc, sc);
+  g.rotate(neigung * 0.6);
+  const liegt = zustand === 'sturz' || zustand === 'ende';
+  if (liegt) { g.translate(0, -0.35); g.rotate(sturzDreh); g.translate(0, 0.35); }
+  if (rutsch > 0) g.scale(1 + 0.12 * rutsch, 1 - 0.48 * rutsch);
+  const wipp = amBoden && rutsch === 0 && (zustand === 'spiel' || zustand === 'titel') ? Math.abs(Math.sin(ph)) * 0.05 : 0;
+  g.translate(0, -wipp);
+
+  const UMRISS = '#2b1d3a';
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  g.strokeStyle = UMRISS; g.lineWidth = 0.045;
+  const form = (farbe, f) => { g.fillStyle = farbe; g.beginPath(); f(); g.fill(); g.stroke(); };
+  const rund = (x, y, w, h, r) => { g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+
+  // Beine
+  let hubL = Math.max(0, Math.sin(ph)) * 0.2, hubR = Math.max(0, -Math.sin(ph)) * 0.2;
+  if (imSprung) { hubL = 0.22; hubR = 0.12; }
+  if (zustand === 'sturz' || zustand === 'ende') { hubL = 0.1; hubR = 0.18; }
+  form('#3d5a80', () => rund(-0.2, -0.55, 0.17, 0.55 - hubL, 0.07));
+  form('#3d5a80', () => rund(0.03, -0.55, 0.17, 0.55 - hubR, 0.07));
+  form('#5b3a29', () => rund(-0.22, -0.12 - hubL, 0.21, 0.13, 0.05));
+  form('#5b3a29', () => rund(0.01, -0.12 - hubR, 0.21, 0.13, 0.05));
+  // Arme (schwingen gegengleich)
+  const armL = imSprung ? -0.35 : Math.sin(ph) * 0.14, armR = imSprung ? -0.35 : -Math.sin(ph) * 0.14;
+  g.lineWidth = 0.13; g.strokeStyle = UMRISS;
+  g.beginPath(); g.moveTo(-0.27, -0.95); g.lineTo(-0.4, -0.62 + armL); g.stroke();
+  g.beginPath(); g.moveTo(0.27, -0.95); g.lineTo(0.4, -0.62 + armR); g.stroke();
+  g.lineWidth = 0.075; g.strokeStyle = '#2a9d8f';
+  g.beginPath(); g.moveTo(-0.27, -0.95); g.lineTo(-0.4, -0.62 + armL); g.stroke();
+  g.beginPath(); g.moveTo(0.27, -0.95); g.lineTo(0.4, -0.62 + armR); g.stroke();
+  g.fillStyle = '#f4c095'; g.strokeStyle = UMRISS; g.lineWidth = 0.035;
+  g.beginPath(); g.arc(-0.4, -0.6 + armL, 0.06, 0, Math.PI * 2); g.fill(); g.stroke();
+  g.beginPath(); g.arc(0.4, -0.6 + armR, 0.06, 0, Math.PI * 2); g.fill(); g.stroke();
+  g.lineWidth = 0.045;
+  // Rumpf
+  form('#2a9d8f', () => rund(-0.3, -1.05, 0.6, 0.55, 0.16));
+  // Rucksack mit Schlafrolle
+  form('#a0603a', () => rund(-0.22, -1.0, 0.44, 0.42, 0.1));
+  form('#7b4429', () => rund(-0.22, -1.0, 0.44, 0.14, 0.07));
+  g.fillStyle = '#ffd166'; g.beginPath(); g.arc(0, -0.86, 0.035, 0, Math.PI * 2); g.fill();
+  form('#e9d8a6', () => rund(-0.27, -1.11, 0.54, 0.13, 0.065));
+  // Schal weht nach hinten-seitlich
+  const wind = zustand === 'spiel' ? 1 : 0.6;
+  g.strokeStyle = UMRISS; g.lineWidth = 0.14;
+  const schal = [];
+  for (let i = 0; i <= 8; i++) {
+    const t = i / 8;
+    schal.push([0.08 + t * 0.55 * wind - neigung * t * 0.8, -1.1 + t * 0.12 + Math.sin(zeit * 13 - t * 4) * 0.07 * t]);
+  }
+  g.beginPath(); schal.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.stroke();
+  g.strokeStyle = '#ef476f'; g.lineWidth = 0.075;
+  g.beginPath(); schal.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.stroke();
+  g.lineWidth = 0.045; g.strokeStyle = UMRISS;
+  form('#ef476f', () => rund(-0.2, -1.17, 0.4, 0.1, 0.05));
+  // Kopf von hinten: Haare, Ohren, Zopf
+  g.fillStyle = '#f4c095'; g.beginPath(); g.arc(-0.24, -1.3, 0.055, 0, Math.PI * 2); g.arc(0.24, -1.3, 0.055, 0, Math.PI * 2); g.fill();
+  form('#6b3e26', () => g.arc(0, -1.33, 0.24, 0, Math.PI * 2));
+  const zopf = Math.sin(zeit * 11) * 0.05;
+  form('#6b3e26', () => g.ellipse(0.02 + zopf, -1.13, 0.07, 0.11, zopf, 0, Math.PI * 2));
+  // Entdeckerhut
+  form('#e9b949', () => g.ellipse(0, -1.43, 0.38, 0.1, 0, 0, Math.PI * 2));
+  form('#e9b949', () => { g.moveTo(-0.22, -1.44); g.quadraticCurveTo(-0.22, -1.72, 0, -1.72); g.quadraticCurveTo(0.22, -1.72, 0.22, -1.44); g.closePath(); });
+  g.fillStyle = '#b5651d'; g.fillRect(-0.215, -1.53, 0.43, 0.07);
+  g.restore();
+  if (liegt) { // kreisende Sternchen: ein bisschen benommen
+    for (let i = 0; i < 3; i++) {
+      const w = zeit * 4 + i * 2.1;
+      const x = p[0] - 0.75 * sc + Math.cos(w) * 0.35 * sc, y = p[1] - 0.55 * sc + Math.sin(w) * 0.1 * sc;
+      g.fillStyle = '#ffe27a'; g.beginPath();
+      for (let k = 0; k < 10; k++) {
+        const r = (k % 2 ? 0.04 : 0.1) * sc, a = k / 10 * Math.PI * 2 - Math.PI / 2;
+        g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+      }
+      g.closePath(); g.fill();
+    }
+  }
+}
+
+// ---------- Pfad und Welt in der richtigen Reihenfolge zeichnen ----------
+function zeichneWelt() {
+  const objekte = [];
+  kulisseSammeln(objekte);
+  for (const hd of hindernisse) {
+    const z = hd.s - sKam; if (z < kam.abstand - 1.2 || z > SICHT) continue;
+    if (hd.art === 'stein') for (const l of hd.spuren) objekte.push({ z, mal: () => zeichneStein(z, l) });
+    else if (hd.art === 'geist') for (const l of hd.spuren) objekte.push({ z, mal: () => zeichneGeist(z, l) });
+    else if (hd.art === 'niedrig') objekte.push({ z, mal: () => zeichneNiedrig(z, hd.spuren) });
+    else if (hd.art === 'bogen') objekte.push({ z, mal: () => zeichneBogen(z) });
+  }
+  for (const k of kristallListe) {
+    const z = k.s - sKam; if (k.weg || z < 1 || z > SICHT) continue;
+    objekte.push({ z: z + 0.01, mal: () => zeichneKristall(z, k) });
+  }
+  objekte.push({ z: kam.abstand + 0.3, mal: zeichneFigur });
+  objekte.sort((a, b) => b.z - a.z);
+
+  // Plattengrenzen von hinten nach vorn
+  const grenzen = [];
+  const erste = Math.ceil((sKam + 0.7) / SEG) * SEG;
+  grenzen.push(0.7);
+  for (let ss = erste; ss < sKam + SICHT; ss += SEG) grenzen.push(ss - sKam);
+  const P = grenzen.map((z) => {
+    const sc = kam.f / z;
+    return { z, sc, bx: kam.mx + (pfadX(z) - kamX) * sc, by: kam.hy - (pfadY(z) - kamY) * sc };
+  });
+  const pt = (B, x, y) => [B.bx + x * B.sc, B.by - y * B.sc];
+  let oi = 0;
+  for (let i = P.length - 2; i >= 0; i--) {
+    const N = P[i], Fe = P[i + 1];
+    while (oi < objekte.length && objekte[oi].z >= Fe.z) objekte[oi++].mal();
+    const zm = (N.z + Fe.z) / 2;
+    const idx = Math.round((sKam + Fe.z) / SEG);
+    // Seitenwände (nur sichtbar, wenn der Pfad sich wegdreht)
+    const seite = css(nebelt(F.pfadSeite, zm));
+    vieleck([pt(Fe, -PFAD_HALB, -0.9), pt(N, -PFAD_HALB, -0.9), pt(N, -PFAD_HALB, 0), pt(Fe, -PFAD_HALB, 0)], seite, true);
+    vieleck([pt(N, PFAD_HALB, -0.9), pt(Fe, PFAD_HALB, -0.9), pt(Fe, PFAD_HALB, 0), pt(N, PFAD_HALB, 0)], seite, true);
+    // Fugen-Grund
+    vieleck([pt(N, -PFAD_HALB, 0), pt(N, PFAD_HALB, 0), pt(Fe, PFAD_HALB, 0), pt(Fe, -PFAD_HALB, 0)], css(nebelt(F.fuge, zm)));
+    // Platten je Spur, leicht unterschiedlich getönt
+    const luecke = 0.07;
+    const zn = N.z + luecke, zf = Fe.z;
+    const scn = kam.f / zn;
+    const Nn = { sc: scn, bx: kam.mx + (pfadX(zn) - kamX) * scn, by: kam.hy - (pfadY(zn) - kamY) * scn };
+    for (let l = -1; l <= 1; l++) {
+      const basis = (idx + l) % 2 === 0 ? F.pfadA : F.pfadB;
+      const ton2 = 0.94 + hash(idx * 3 + l) * 0.1;
+      const xa = l * SPUR - SPUR / 2 + 0.04, xb = l * SPUR + SPUR / 2 - 0.04;
+      vieleck([pt(Nn, xa, 0), pt(Nn, xb, 0), pt(Fe, xb, 0), pt(Fe, xa, 0)], css(nebelt(hell(basis, ton2), zm)));
+    }
+    // Goldene Randsteine
+    const kante = css(nebelt(F.kante, zm));
+    vieleck([pt(N, -PFAD_HALB, 0), pt(N, -SPUR * 1.5 + 0.02, 0), pt(Fe, -SPUR * 1.5 + 0.02, 0), pt(Fe, -PFAD_HALB, 0)], kante);
+    vieleck([pt(N, SPUR * 1.5 - 0.02, 0), pt(N, PFAD_HALB, 0), pt(Fe, PFAD_HALB, 0), pt(Fe, SPUR * 1.5 - 0.02, 0)], kante);
+  }
+  while (oi < objekte.length) objekte[oi++].mal();
+}
+
+// ---------- Anzeigen ----------
+const SCHRIFT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+function text(t, x, y, groesse, farbe, o = {}) {
+  g.font = (o.dicke || 800) + ' ' + Math.round(groesse) + 'px ' + SCHRIFT;
+  g.textAlign = o.ausrichtung || 'center'; g.textBaseline = 'middle';
+  if (o.umriss) { g.lineJoin = 'round'; g.lineWidth = groesse * 0.16; g.strokeStyle = o.umriss; g.strokeText(t, x, y); }
+  g.fillStyle = farbe; g.fillText(t, x, y);
+}
+function kasten(x, y, w, h, r, farbe) {
+  g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); g.fillStyle = farbe; g.fill();
+}
+function kristallSymbol(x, y, r) {
+  vieleck([[x, y - r], [x - r * 0.7, y], [x, y + r]], '#ff5fb0');
+  vieleck([[x, y - r], [x + r * 0.7, y], [x, y + r]], '#ffc2e2');
+}
+
+function zeichneAnzeige() {
+  const rand = 14, oben = sicher.o + rand;
+  const gr = Math.max(16, Math.min(W, H) * 0.055);
+  const dunkel = 'rgba(40,20,70,0.55)';
+  if (zustand === 'spiel' || zustand === 'sturz') {
+    text(String(punkte()), W / 2, oben + gr * 0.75, gr * 1.35, '#fff', { umriss: dunkel });
+    // Kristalle links
+    const kx = sicher.l + rand + gr * 0.5;
+    kristallSymbol(kx, oben + gr * 0.75, gr * 0.5);
+    text(String(kristalle), kx + gr * 0.55, oben + gr * 0.78, gr * 0.85, '#fff', { umriss: dunkel, ausrichtung: 'left' });
+    // Tag/Nacht rechts
+    const sx = W - sicher.r - rand - gr * 0.75, sy = oben + gr * 0.75;
+    kasten(sx - gr * 0.75, sy - gr * 0.75, gr * 1.5, gr * 1.5, gr * 0.5, nacht ? 'rgba(50,30,110,0.6)' : 'rgba(255,240,200,0.55)');
+    if (nacht) mondZeichen(sx - gr * 0.08, sy, gr * 0.42, '#c9fbff'); else sonnenZeichen(sx, sy, gr * 0.5, '#ffb300');
+    // Hinweis
+    if (hinweis) {
+      const a = Math.min(1, hinweis.zeit * 3, (2.6 - hinweis.zeit) * 6);
+      const hy = Math.max(oben + gr * 2.6, kam.hy - gr * 1.4);
+      g.globalAlpha = Math.max(0, a);
+      g.font = '700 ' + Math.round(gr * 0.72) + 'px ' + SCHRIFT;
+      const b = Math.min(W - 20, g.measureText(hinweis.text).width + gr * 1.2);
+      kasten(W / 2 - b / 2, hy - gr * 0.65, b, gr * 1.3, gr * 0.65, 'rgba(40,20,70,0.72)');
+      text(hinweis.text, W / 2, hy + 1, gr * 0.72, '#fff', { dicke: 700 });
+      g.globalAlpha = 1;
+    }
+  }
+  if (zustand === 'titel') zeichneTitel(gr);
+  if (zustand === 'ende') zeichneEnde(gr);
+}
+
+function bedienText() {
+  if (eingabeArt === 'taste') return ['← → Spur · ↑ springen · ↓ rutschen', 'Leertaste: Tag ↔ Nacht', 'Leertaste zum Starten'];
+  if (eingabeArt === 'pad') return ['Steuerkreuz: Spur, springen, rutschen', 'A: Tag ↔ Nacht', 'A zum Starten'];
+  return ['Wischen: Spur, springen, rutschen', 'Kurz tippen: Tag ↔ Nacht', 'Tippen zum Starten'];
+}
+
+function zeichneTitel(gr) {
+  const oben = sicher.o + Math.max(20, H * 0.07);
+  const tg = Math.min(W * 0.14, H * 0.1, 96);
+  // Titel mit warmem Verlauf
+  g.save();
+  g.font = '900 ' + Math.round(tg) + 'px ' + SCHRIFT; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const y = oben + tg * 0.6;
+  g.lineJoin = 'round'; g.lineWidth = tg * 0.2; g.strokeStyle = 'rgba(45,20,80,0.8)'; g.strokeText('Ruinenlauf', W / 2, y + tg * 0.06);
+  const v = g.createLinearGradient(0, y - tg / 2, 0, y + tg / 2);
+  v.addColorStop(0, '#fff6c8'); v.addColorStop(0.5, '#ffc857'); v.addColorStop(1, '#ff7a59');
+  g.fillStyle = v; g.fillText('Ruinenlauf', W / 2, y);
+  g.restore();
+  const zeilen = bedienText();
+  const zg = Math.max(14, Math.min(W * 0.045, H * 0.03, 26));
+  const by = y + tg * 0.95;
+  g.font = '700 ' + Math.round(zg) + 'px ' + SCHRIFT;
+  const b = Math.min(W - 24, Math.max(g.measureText(zeilen[0]).width, g.measureText(zeilen[1]).width) + zg * 2.2);
+  kasten(W / 2 - b / 2, by, b, zg * 4.6, zg * 0.9, 'rgba(40,20,70,0.55)');
+  text(zeilen[0], W / 2, by + zg * 1.1, zg, '#fff', { dicke: 700 });
+  text(zeilen[1], W / 2, by + zg * 2.3, zg, '#ffe27a', { dicke: 700 });
+  text('Sonne = am Tag fest · Mond = nachts fest', W / 2, by + zg * 3.5, zg * 0.82, '#c9fbff', { dicke: 600 });
+  if (rekord > 0) text('Rekord ' + rekord, W / 2, by + zg * 5.6, zg * 1.05, '#fff', { umriss: 'rgba(40,20,70,0.6)' });
+  if (zeit % 1.2 < 0.85) {
+    const ty = Math.min(kam.fussY - kam.f / kam.abstand * 2.1, H * 0.62);
+    text(zeilen[2], W / 2, Math.max(by + zg * 7.2, ty), zg * 1.25, '#fff', { umriss: 'rgba(40,20,70,0.7)' });
+  }
+}
+
+function zeichneEnde(gr) {
+  const zg = Math.max(15, Math.min(W * 0.05, H * 0.034, 30));
+  const b = Math.min(W - 32, zg * 16), h = zg * 11.5;
+  const x = W / 2 - b / 2, y = Math.max(sicher.o + 16, H * 0.42 - h / 2);
+  const ein = Math.min(1, zustandZeit * 4);
+  g.globalAlpha = ein;
+  kasten(x, y, b, h, zg, 'rgba(40,20,75,0.82)');
+  text('Gestolpert!', W / 2, y + zg * 1.6, zg * 1.5, '#ffc857');
+  text(String(endPunkte), W / 2, y + zg * 4, zg * 2.6, '#fff');
+  const strecke = Math.floor(s - startS);
+  text(strecke + ' m  ·  ' + kristalle + ' Kristalle', W / 2, y + zg * 6.1, zg * 0.85, '#c9fbff', { dicke: 600 });
+  text(neuerRekord ? 'Neuer Rekord!' : 'Rekord ' + rekord, W / 2, y + zg * 7.8, zg * 1.05, neuerRekord ? '#ffe27a' : '#fff');
+  if (zustandZeit > 0.7 && zeit % 1.2 < 0.85) {
+    const t = eingabeArt === 'taste' ? 'Leertaste: nochmal' : eingabeArt === 'pad' ? 'A: nochmal' : 'Tippen: nochmal';
+    text(t, W / 2, y + zg * 9.9, zg * 0.95, '#fff', { dicke: 700 });
+  }
+  g.globalAlpha = 1;
+}
+
+function zeichnePartikel() {
+  for (const p of partikel) {
+    const a = Math.max(0, Math.min(1, p.leben / p.max));
+    g.globalAlpha = a;
+    g.fillStyle = p.farbe;
+    if (p.art === 'funke') { g.beginPath(); g.arc(p.x, p.y, Math.max(0.8, p.gr * (0.5 + a * 0.5)), 0, Math.PI * 2); g.fill(); }
+    else if (p.art === 'stueck') { g.fillRect(p.x - p.gr / 2, p.y - p.gr / 2, p.gr, p.gr); }
+    else { g.beginPath(); g.arc(p.x, p.y, p.gr * (1.4 - a * 0.6), 0, Math.PI * 2); g.fill(); }
+  }
+  g.globalAlpha = 1;
+}
+
+// ---------- Ein ganzes Bild ----------
+function zeichne() {
+  paletteMischen();
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  sKam = s - kam.abstand;
+  bx0 = kurveX(sKam); bx1 = kurveXd(sKam); by0 = kurveY(sKam); by1 = kurveYd(sKam);
+  kamX = xPos * 0.55 + pfadX(kam.abstand) * 0.5;
+  kamY = kam.h + hoehe * 0.25 + pfadY(kam.abstand) * 0.5;
+
+  g.save();
+  // Kamerawackeln und leichte Schräglage
+  if (wackeln > 0) g.translate((Math.random() - 0.5) * wackeln * 18, (Math.random() - 0.5) * wackeln * 14);
+  g.translate(kam.mx, kam.fussY); g.rotate(-neigung * 0.05); g.translate(-kam.mx, -kam.fussY);
+  zeichneHimmel();
+  zeichneWelt();
+  zeichnePartikel();
+  g.restore();
+
+  // Blitz beim Wechsel
+  if (wechselBlitz > 0) {
+    g.fillStyle = nacht ? 'rgba(120,230,255,' + (wechselBlitz * 0.22).toFixed(3) + ')' : 'rgba(255,235,170,' + (wechselBlitz * 0.3).toFixed(3) + ')';
+    g.fillRect(0, 0, W, H);
+  }
+  // Rand leicht abdunkeln (Vignette)
+  const vg = g.createRadialGradient(W / 2, H * 0.55, Math.min(W, H) * 0.35, W / 2, H * 0.55, Math.max(W, H) * 0.8);
+  vg.addColorStop(0, 'rgba(30,10,50,0)'); vg.addColorStop(1, 'rgba(30,10,50,' + (0.18 + nWelt * 0.12).toFixed(3) + ')');
+  g.fillStyle = vg; g.fillRect(0, 0, W, H);
+
+  if (zustand !== 'bild') zeichneAnzeige();
+}
+
+// ---------- Bildschleife ----------
+let letzteZeit = 0;
+function bildschleife(t) {
+  requestAnimationFrame(bildschleife);
+  let dt = letzteZeit ? (t - letzteZeit) / 1000 : 1 / 60;
+  letzteZeit = t;
+  dt = Math.max(0, Math.min(dt, 1 / 30));  // nach der Pause nichts springen lassen
+  gamepadsAbfragen();
+  if (BOT) botSteuern();
+  schritt(dt);
+  musik();
+  zeichne();
+}
+
+// ---------- Standbild für die Karte (?bild): sofort und ohne Schrift ----------
+function bildSzene() {
+  zustand = 'bild';
+  s = 330; startS = 0; xPos = 0; spur = 0; hoehe = 0.5; amBoden = false; vy = 2;
+  laufPhase = 1.2; zeit = 1.3; nacht = true; nWelt = 0.85; nObj = 1;
+  hindernisse = [];
+  teil(s + 2.6, 'geist', [1]);
+  teil(s + 17, 'stein', [-1]);
+  teil(s + 24, 'bogen', [-1, 0, 1]);
+  teil(s + 34, 'geist', [-1]); teil(s + 34, 'geist', [0]);
+  kristallListe = [];
+  for (let i = 0; i < 7; i++) kristallListe.push({ s: s + 2.5 + i * 1.8, spur: -1, y: 0.55, weg: false });
+  neigung = 0;
+}
+
+// ---------- Testhilfe: ?test startet sofort, ?bot spielt selbst, ?sim=20 rechnet 20 Sekunden vor ----------
+const BOT = ADRESSE.has('bot');
+let botStuerze = 0;
+function botSteuern() {
+  if (zustand !== 'spiel') return;
+  // nächste Reihe vor der Figur
+  const vorne = hindernisse.filter((h) => h.s + h.tiefe > s - 0.2 && h.s - s < tempo * 0.75);
+  if (!vorne.length) return;
+  const sNah = Math.min(...vorne.map((h) => h.s));
+  const reihe = vorne.filter((h) => h.s < sNah + 0.5);
+  const d = sNah - s;
+  const bedarf = (l, n) => { // was braucht Spur l im Zustand n? null = gesperrt
+    let b = 'frei';
+    for (const h of reihe) {
+      if (!h.spuren.includes(l)) continue;
+      if (h.art === 'stein' && !n) return null;
+      if (h.art === 'geist' && n) return null;
+      if (h.art === 'niedrig') b = 'springen';
+    }
+    if (reihe.some((h) => h.art === 'bogen')) b = b === 'springen' ? null : 'rutschen';
+    return b;
+  };
+  let b = bedarf(spur, nacht);
+  if (b === null && bedarf(spur, !nacht) !== null) { aktion('a'); return; }
+  if (b === null) {
+    const ziele = [-1, 0, 1].filter((l) => bedarf(l, nacht) !== null).sort((p, q) => Math.abs(p - spur) - Math.abs(q - spur));
+    if (ziele.length) aktion(ziele[0] < spur ? 'links' : 'rechts');
+    return;
+  }
+  if (b === 'springen' && amBoden && d < tempo * 0.12) aktion('hoch');
+  if (b === 'rutschen' && rutschZeit <= 0 && d < tempo * 0.2) aktion('runter');
+}
+
+window.addEventListener('resize', () => { groesse(); if (BILD) zeichne(); });
+groesse();
+if (BILD) {
+  bildSzene();
+  zeichne();
+} else {
+  paletteMischen();
+  if (TEST || BOT) spielStarten();
+  const sim = parseFloat(ADRESSE.get('sim')) || 0;
+  for (let i = 0; i < sim * 60; i++) {
+    if (BOT) botSteuern();
+    schritt(1 / 60);
+    if (zustand === 'ende' && BOT) { botStuerze++; console.log('Sturz bei ' + Math.floor(s - startS) + ' m'); spielStarten(); }
+  }
+  if (sim) console.log('Simuliert: ' + sim + ' s, Stürze: ' + botStuerze + ', Strecke jetzt ' + Math.floor(s - startS) + ' m, Tempo ' + tempo.toFixed(1));
+  requestAnimationFrame(bildschleife);
+}
+</script>
+</body>
+</html>
