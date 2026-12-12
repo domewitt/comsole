@@ -13,7 +13,7 @@ Karten liegen beim Empfänger in der Galerie zwischen normalen Fotos. Darum sieh
 
 - **Graues Plastikgehäuse** mit schräger Ecke oben links, Griffrillen und Einsteckpfeil.
 - **Holo-Glitzerrahmen** um das Spielbild, unten im Bild der Spieltitel. Dieser Teil liegt genau im quadratischen Ausschnitt, den die iPhone-Galerie zeigt.
-- **Schwarzes Eckband** oben rechts und unten der Schriftzug **CoMsole** als grünes Taschenrechner-Display. Wer in der Galerie nach „CoMsole“ sucht, findet die Karten.
+- Unten der Schriftzug **CoMsole** als grünes Taschenrechner-Display. Wer in der Galerie nach „CoMsole“ sucht, findet die Karten.
 - Unten die Werte: Spieler, Art und Größe, bei Karten bis 15 MB das Schild **LIGHT / UNTER 15 MB**.
 
 Die Kassette zeichnet die Kartenpresse (`werkzeug/packe.py`, Zeichnung in `werkzeug/kassette.py`) selbst. Man gibt ihr nur das Spielbild (gern bewegt, am besten etwa 0,92 : 1). Karte 1000 × 1400 Pixel, das Spielbild füllt das Fenster 788 × 860 randlos. Wer eine fertige Karte als Bild für einen Remix nimmt, bekommt keine doppelte Kassette. Passt eine Karte nur knapp nicht unter 15 MB, presst die Presse das Bild sparsam mit 256 Farben.

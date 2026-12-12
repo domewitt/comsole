@@ -41,4 +41,6 @@ Fehler gefunden oder eine Idee? Einfach ein Issue aufmachen oder eine Änderung 
 
 ## Lizenz
 
-MIT – frei für alle, auch zum Verändern und Weitergeben. Siehe [LICENSE](LICENSE).
+[PolyForm Noncommercial 1.0.0](LICENSE): Nutzen, Verändern und Weitergeben ist frei, aber nur nicht-kommerziell. Wer mit der CoMsole Geld verdienen will, braucht eine eigene Erlaubnis.
+
+Stände bis einschließlich Commit `a54f62d` wurden unter MIT veröffentlicht.
