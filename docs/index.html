@@ -66,7 +66,7 @@ button, label { font: inherit; }
 .mit-schrift small { font-size: 11px; font-weight: 800; letter-spacing: .14em; color: #5a564d; }
 
 /* Steckplätze */
-#schacht { position: relative; flex: 1; min-height: 170px; overflow: hidden; border-radius: 14px;
+#schacht { position: relative; touch-action: pan-y; flex: 1; min-height: 170px; overflow: hidden; border-radius: 14px;
   background: radial-gradient(ellipse at 50% 70%, #2a2c2e, #121314 75%); box-shadow: inset 0 4px 14px #000a, 0 2px 0 #ffffff80; }
 #szene, #schiene, .platz, .k3d { position: absolute; transform-style: preserve-3d; }
 #schiene { inset: 0; transition: transform .4s ease; }
@@ -285,25 +285,35 @@ function melde(text) {
   melde.t = setTimeout(() => (m.style.display = 'none'), 4500);
 }
 
-// ---------- Klack: kurzes Geräusch beim Tastendruck ----------
+// ---------- Töne: weiche, kurze Klänge beim Tippen und beim Blättern durchs Regal ----------
 let tonwerk = null;
-function klack(tief) {
+const LEITER = [523.25, 587.33, 659.25, 783.99, 880]; // C D E G A – jede Karte bekommt beim Blättern ihren eigenen Ton
+function zupf(hz, ab = 0, dauer = .12, laut = .2) { // ein gezupfter, runder Ton wie von einer Kalimba
+  const t = tonwerk.currentTime + ab;
+  const v = tonwerk.createGain(); v.gain.setValueAtTime(.0001, t); v.gain.exponentialRampToValueAtTime(laut, t + .004); v.gain.exponentialRampToValueAtTime(.0001, t + dauer);
+  const f = tonwerk.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 3200;
+  f.connect(v).connect(tonwerk.destination);
+  for (const [mal, teil, form] of [[1, 1, 'sine'], [2, .22, 'triangle']]) {
+    const o = tonwerk.createOscillator(), g = tonwerk.createGain(); o.type = form; g.gain.value = teil;
+    o.frequency.setValueAtTime(hz * mal * 1.12, t); o.frequency.exponentialRampToValueAtTime(hz * mal, t + .025); // kleiner „Plopp“ am Anfang
+    o.connect(g).connect(f); o.start(t); o.stop(t + dauer + .02);
+  }
+}
+function ton(art, i = 0) {
   if (STUMM || !einst.klack) return;
   try {
     tonwerk ||= new (window.AudioContext || window.webkitAudioContext)();
-    const t = tonwerk.currentTime, n = Math.floor(tonwerk.sampleRate * .03);
-    const puffer = tonwerk.createBuffer(1, n, tonwerk.sampleRate), d = puffer.getChannelData(0);
-    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 6);
-    const q = tonwerk.createBufferSource(); q.buffer = puffer;
-    const f = tonwerk.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = tief ? 1300 : 2600; f.Q.value = 1.2;
-    const v = tonwerk.createGain(); v.gain.value = .5;
-    const o = tonwerk.createOscillator(); o.frequency.setValueAtTime(tief ? 140 : 190, t); o.frequency.exponentialRampToValueAtTime(60, t + .05);
-    const ov = tonwerk.createGain(); ov.gain.setValueAtTime(.25, t); ov.gain.exponentialRampToValueAtTime(.001, t + .06);
-    q.connect(f).connect(v).connect(tonwerk.destination); o.connect(ov).connect(tonwerk.destination);
-    q.start(t); o.start(t); o.stop(t + .07);
+    if (tonwerk.state === 'suspended') tonwerk.resume();
+    if (art === 'tipp') zupf(880, 0, .09, .16);
+    else if (art === 'tief') zupf(440, 0, .1, .2);
+    else if (art === 'wahl') zupf(LEITER[((i % 5) + 5) % 5], 0, .14, .18);
+    else if (art === 'start') [523.25, 659.25, 783.99, 1046.5].forEach((hz, n) => zupf(hz, n * .07, n === 3 ? .35 : .16, .17));
+    else if (art === 'zurueck') [783.99, 523.25].forEach((hz, n) => zupf(hz, n * .09, .2, .16));
   } catch { /* kein Ton möglich */ }
 }
-document.addEventListener('pointerdown', (e) => { const t = e.target.closest('.taste, .schalter'); if (t) klack(t.classList.contains('dunkel')); });
+const klack = (tief) => ton(tief ? 'tief' : 'tipp');
+// Die Pfeiltasten klingen erst beim Blättern (siehe waehle), sonst gäbe es zwei Töne auf einmal
+document.addEventListener('pointerdown', (e) => { const t = e.target.closest('.taste, .schalter'); if (t && !t.matches('#links, #rechts')) klack(t.classList.contains('dunkel')); });
 
 // ---------- Welcher Controller? Beschriftung passend zu PlayStation, Xbox, Nintendo, Touch oder Tastatur ----------
 const SCHEMA = {
@@ -451,23 +461,37 @@ function stelleAuswahl() {
   if (!mass) return;
   const { W, d } = mass;
   $('#schiene').style.transform = `translateZ(${liste.length ? sel * d : d}px)`;
-  const [x, y, z] = inSzene(W * .5, W * .83);
+  // Die gezogene Karte kommt so weit nach vorn, dass sie ganz vor der Karte im Slot davor steht – sonst sticht deren Ecke durch.
+  // Das Verkleinern gleicht aus, dass sie durch die Nähe größer wirken würde.
+  const [x, y, z] = inSzene(W * 1.05, W * .83);
   for (const el of document.querySelectorAll('.k3d')) {
     const k = +el.dataset.k;
-    el.style.transform = k === sel ? `translate3d(${x},${y},${z}) rotateY(${-DREH_Y}deg) rotateX(${-DREH_X}deg)` : 'none';
+    el.style.transform = k === sel ? `translate3d(${x},${y},${z}) rotateY(${-DREH_Y}deg) rotateX(${-DREH_X}deg) scale3d(.92,.92,.92)` : 'none';
     el.style.setProperty('--steckt', k === sel ? '0px' : 'var(--slot)');
   }
   for (const p of document.querySelectorAll('.platz')) p.style.display = Math.abs(+p.dataset.k - sel) > 9 ? 'none' : '';
 }
 function waehle(i) {
   if (!liste.length) return;
-  sel = (i + liste.length) % liste.length;
+  const vor = sel;
+  sel = ((i % liste.length) + liste.length) % liste.length;
+  if (sel !== vor) ton('wahl', sel);
   stelleAuswahl(); zeigeAnzeige();
 }
 $('#schiene').addEventListener('click', (e) => {
-  const k = e.target.closest('.k3d'); if (!k) return;
-  klack(); +k.dataset.k === sel ? spiele(liste[sel].id) : waehle(+k.dataset.k);
+  const k = e.target.closest('.k3d'); if (!k || gewischt) return;
+  +k.dataset.k === sel ? spiele(liste[sel].id) : waehle(+k.dataset.k);
 });
+// Wischen über den Schacht blättert durchs Regal: nach links zur nächsten Karte, je Karte ein Ton
+let wisch = null, gewischt = false;
+$('#schacht').addEventListener('pointerdown', (e) => { gewischt = false; if (!panel && e.isPrimary && !e.target.closest('#tastenfeld')) wisch = { id: e.pointerId, x: e.clientX, sel }; });
+addEventListener('pointermove', (e) => {
+  if (!wisch || e.pointerId !== wisch.id) return;
+  const dx = e.clientX - wisch.x;
+  if (Math.abs(dx) > 12) gewischt = true;
+  if (gewischt) waehle(wisch.sel - Math.round(dx / 56));
+});
+for (const ende of ['pointerup', 'pointercancel']) addEventListener(ende, (e) => { if (wisch && e.pointerId === wisch.id) wisch = null; });
 
 // Sortieren und Filtern: der Schiebeschalter klappt ein Tastenfeld mit Leuchttasten auf
 function zeigeTastenfeld() {
@@ -520,7 +544,7 @@ const rahmen = () => $('#buehne iframe');
 const spielFenster = () => { try { return rahmen()?.contentWindow; } catch { return null; } };
 async function spiele(id) {
   try { await bereit; } catch (e) { return melde(e.message); }
-  spielId = id; pausiert = false;
+  spielId = id; pausiert = false; ton('start');
   const k = karten.find((x) => x.id === id);
   const f = document.createElement('iframe');
   f.allow = 'gamepad; fullscreen; autoplay; microphone';
@@ -536,6 +560,7 @@ async function spiele(id) {
   if (schema !== 'touch') { const h = $('#hinweis'); h.style.opacity = 1; lcd(h.querySelector('canvas'), 1, (n) => mitte(SCHEMA[schema].pause, n)); setTimeout(() => (h.style.opacity = 0), 3500); }
 }
 function beende() {
+  ton('zurueck');
   $('#buehne').replaceChildren(); spielId = null; pausiert = false;
   $('#spiel').hidden = true; $('#geraet').hidden = false; $('#hinweis').style.opacity = 0;
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -699,7 +724,7 @@ function schleife() {
 function fokusLauf(wo, schritt) {
   const l = [...document.querySelectorAll(wo + ' .taste')];
   const i = l.indexOf(document.activeElement);
-  l[(i + schritt + l.length) % l.length]?.focus();
+  l[(i + schritt + l.length) % l.length]?.focus(); ton('tipp');
 }
 requestAnimationFrame(schleife);
 addEventListener('keydown', (e) => {
