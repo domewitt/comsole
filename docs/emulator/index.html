@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="de"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CoMsole Emulator</title>
+<meta name="claude:search" content="Klickbarer Emulator einer selbstgebauten Spielkonsole auf Raspberry-Pi-Basis: ein Fernseher mit der Konsolen-Oberfläche, darunter die Konsole und daneben ein Handy mit einer Spielmappe im Wallet-Stil. Man wählt ein Spiel auf dem Handy, legt es kurz auf die Konsole, das Spiel wird übertragen und startet. Steuerbar mit Tastatur, Maus oder echtem Gamepad. Unten eine Einkaufsliste für die Hardware mit Preisen zum Abhaken.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#121b22;--ink:#e9eef0;--mut:#93a4ad;--acc:#ff5a3c;--sup:#3fd1b5;--yel:#f5c84b;--deep:#0b1a22;--pan:#1a2730}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'Barlow Condensed',Barlow,sans-serif;line-height:1.05;margin:0}
+.band{padding-block:clamp(24px,3.5vw,52px);padding-inline:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header h1{font-size:clamp(34px,5vw,52px)}
+header h1 span{color:var(--acc)}
+header p{margin:6px 0 0;color:var(--mut);max-width:70ch}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:28px;align-items:start}
+@media(max-width:900px){.stage{grid-template-columns:minmax(0,1fr)}}
+.tv{background:#05080a;padding:clamp(6px,1.1vw,14px);border-radius:12px;box-shadow:0 30px 60px #0009;outline:none}
+.tv:focus-visible{box-shadow:0 0 0 3px var(--sup),0 30px 60px #0009}
+.board{height:14px;background:#6e523a;border-radius:3px;box-shadow:0 10px 20px #0007}
+.kiste{display:block;width:min(420px,70%);margin:18px auto -4px}
+.note{color:var(--mut);font-size:14px;margin:14px 0 0}
+/* Bildschirm: alles in em, skaliert mit der Breite wie ein echter Fernseher */
+.screen{position:relative;aspect-ratio:16/9;background:radial-gradient(120% 90% at 15% 0%,#1d3a47,var(--deep) 62%);border-radius:4px;overflow:hidden;container-type:inline-size;font-size:clamp(6px,1.2vw,18px);font-size:1.55cqw;color:#e9eef0;user-select:none}
+#scr{position:absolute;inset:0;padding:2.4em 3.4em;display:flex;flex-direction:column}
+.top{display:flex;justify-content:space-between;align-items:center}
+.logo{font:700 2em/1 'Barlow Condensed',sans-serif}
+.logo span{color:var(--acc)}
+.st{display:flex;gap:1em;align-items:center;font:600 1.15em 'Barlow Condensed',sans-serif}
+.pad{display:flex;align-items:center;gap:.25em}
+.pi{width:1.7em}.wi{width:1.3em}
+.hero{display:flex;align-items:center;gap:2.4em;margin:2.2em 0 1.4em}
+.hero svg{width:7.5em;flex:none}
+.hero h2{font-size:3.6em}
+.hero p{margin:.3em 0 0;font-size:1.3em;color:#a9bcc4}
+.empty .hero{margin:auto;padding-bottom:3em}
+.empty .hero svg{width:10em}
+.empty .hero h2{font-size:4.6em}
+.lbl{font:600 1.2em 'Barlow Condensed',sans-serif;color:#a9bcc4;margin:0}
+.shelf{position:relative;display:flex;gap:1.3em;overflow:hidden;padding:1.1em .8em 1.2em;margin:0 -.8em}
+.tile{flex:none;width:8.5em;aspect-ratio:3/4;border:0;border-radius:.6em;background:linear-gradient(160deg,var(--c),color-mix(in srgb,var(--c) 50%,#000));padding:0;position:relative;cursor:pointer;transition:transform .15s;box-shadow:0 .6em 1.2em #0007;color:#0b1a22;font:inherit}
+.tile svg{width:100%;height:100%;display:block}
+.tn{position:absolute;left:.5em;right:.5em;bottom:.35em;font:700 1.15em/1.1 'Barlow Condensed',sans-serif;text-align:left}
+.tile.on{transform:scale(1.1);outline:.22em solid #fff;outline-offset:.2em}
+.tile.big{width:15em;cursor:default}
+.menu{display:flex;gap:1.1em;margin-top:auto;flex-wrap:wrap}
+.menu button,.wide,.row,.slot{border:0;color:inherit;cursor:pointer;background:#ffffff12;transition:background .12s}
+.menu button{display:flex;align-items:center;gap:.5em;border-radius:2em;padding:.55em 1.2em .55em .7em;font:600 1.15em 'Barlow Condensed',sans-serif}
+.menu svg{width:1.6em;height:1.6em}
+.menu .on,.wide.on,.row.on,.slot.on{background:#fff;color:#0b1a22}
+.hints{position:absolute;right:3.4em;bottom:2.4em;display:flex;gap:1.4em;font:500 1.1em Barlow,sans-serif;color:#c5d2d8}
+.k{display:inline-grid;place-items:center;width:1.5em;height:1.5em;border-radius:50%;font:700 .9em/1 Barlow,sans-serif;margin-right:.35em;color:#0b1a22;font-style:normal;vertical-align:-.15em}
+.kA{background:var(--sup)}.kB{background:var(--acc)}.kY{background:var(--yel)}
+.two{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3em;align-items:center;flex:1}
+.two h2{font-size:3.4em;margin-bottom:.15em}
+.meta{margin:0;color:#a9bcc4;font-size:1.25em}
+.bar{height:.55em;background:#ffffff22;border-radius:.3em;overflow:hidden;margin:1.2em 0 .5em}
+.bar i{display:block;height:100%;width:0;background:var(--sup);transition:width .08s linear}
+.h{font-size:3em;margin:.7em 0 .5em}
+.boot{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:1.2em;background:var(--deep)}
+.boot .logo{font-size:5.5em}
+.boot .bar{width:14em}
+.boot .bar i{animation:ld 1.2s ease-out forwards}
+@keyframes ld{to{width:100%}}
+.dark{background:#000;color:#4a555b;font:500 1.3em Barlow,sans-serif;cursor:pointer}
+.slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.2em;margin-bottom:1.4em}
+.slot{border-radius:.6em;padding:1.2em .8em;display:grid;justify-items:center;gap:.2em;font:500 1.15em Barlow,sans-serif}
+.slot b{font:700 1.2em 'Barlow Condensed',sans-serif}
+.slot.free{opacity:.4;cursor:default}
+.slot svg{width:5.5em}
+.wide{display:block;width:100%;border-radius:.5em;padding:.75em 1em;font:600 1.35em 'Barlow Condensed',sans-serif;text-align:left;margin-top:.6em}
+.rows{display:grid;gap:.6em}
+.row{display:grid;grid-template-columns:13em minmax(0,1fr);align-items:center;border-radius:.5em;padding:.8em 1.2em;font:500 1.3em Barlow,sans-serif;text-align:left}
+.row b{font:700 1.15em 'Barlow Condensed',sans-serif;justify-self:end}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ghud{position:absolute;left:2.4em;right:2.4em;top:1.6em;display:flex;justify-content:space-between;font:600 1.3em 'Barlow Condensed',sans-serif}
+.ghud small{display:block;font:400 .75em Barlow,sans-serif;color:#a9bcc4}
+.pause{position:absolute;inset:0;background:#0b1a22e0;display:flex;flex-direction:column;justify-content:center;padding:0 32%}
+.pause h2{font-size:3.4em;margin-bottom:.3em}
+#toast{position:absolute;left:50%;top:6.5em;transform:translate(-50%,-.6em);opacity:0;transition:opacity .25s,transform .25s;background:#fff;color:#0b1a22;border-radius:2em;padding:.6em 1.4em;font:700 1.35em 'Barlow Condensed',sans-serif;white-space:nowrap;pointer-events:none;box-shadow:0 .5em 1.4em #0008}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+/* Seitenleiste: Handy und Simulation */
+.sim{background:var(--pan);border-radius:4px;padding:18px}
+.sim h3{font-size:20px;margin:16px 0 6px}
+.sim h3:first-child{margin-top:0}
+.sim button,.file,.sim select{display:flex;align-items:center;width:100%;min-height:44px;margin:6px 0;background:#26363f;border:0;border-radius:4px;color:var(--ink);font:600 17px 'Barlow Condensed',sans-serif;padding:0 14px;cursor:pointer;text-align:left}
+.sim button:hover,.file:hover{background:#30434d}
+.sim button:focus-visible,.file:focus-within,.cards button:focus-visible{outline:3px solid var(--sup);outline-offset:2px}
+.sim .pri{background:var(--acc);color:#14090a;font-size:19px}
+.sim .pri:hover{background:#ff7459}
+.sim .pri:disabled{opacity:.5;cursor:default}
+.file{position:relative}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.help{font-size:14px;color:var(--mut);margin:12px 0 0}
+.phone{width:220px;max-width:100%;margin:0 auto 10px;aspect-ratio:9/18.5;background:#05080a;border-radius:30px;padding:9px;box-shadow:0 16px 30px #0008}
+.pscr{height:100%;background:#f2f4f5;border-radius:22px;overflow:hidden;display:flex;flex-direction:column;color:#0b1a22;padding:14px 10px 10px}
+.pscr b{font:700 22px 'Barlow Condensed',sans-serif;padding:0 4px 8px}
+.cards{flex:1;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden}
+.cards button{display:block;width:100%;border:0;border-radius:10px;padding:8px 10px;text-align:left;cursor:pointer;color:#0b1a22;background:linear-gradient(160deg,var(--c),color-mix(in srgb,var(--c) 60%,#000));font:700 16px 'Barlow Condensed',sans-serif;height:46px;margin-top:-12px;box-shadow:0 -4px 10px #0002;position:relative}
+.cards button:first-child{margin-top:0}
+.cards .sel{height:auto;margin-top:-6px;padding-bottom:10px}
+.cards .sel svg{display:block;width:58%;margin:2px auto 0}
+.cards small{display:block;font:500 12px Barlow,sans-serif}
+.pmsg{font:500 13px Barlow,sans-serif;color:#51626b;min-height:18px;padding:6px 4px 0;margin:0}
+/* So geht's */
+.how{background:#16232c}
+.how h2,.liste h2{font-size:clamp(30px,4vw,44px);margin-bottom:18px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px}
+.steps div{background:var(--pan);border-radius:4px;padding:18px}
+.steps h3{font-size:24px;margin-bottom:6px}
+.steps h3 span{color:var(--acc);margin-right:8px}
+.steps p{margin:0;color:#c2d0d6}
+/* Einkaufsliste */
+.sums{display:flex;flex-wrap:wrap;gap:12px 44px;margin-bottom:22px}
+.sums div{font:600 17px 'Barlow Condensed',sans-serif;color:var(--mut)}
+.sums b{display:block;font-size:46px;line-height:1;color:var(--ink)}
+.sums .hi b{color:var(--acc)}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font:600 15px Barlow,sans-serif;color:var(--mut);padding:8px 10px;border-bottom:1px solid #2c3d47}
+td{padding:10px;border-bottom:1px solid #22323b;vertical-align:top}
+td.p{text-align:right;white-space:nowrap;font-weight:600}
+th.p{text-align:right}
+tr.g td{font:700 21px 'Barlow Condensed',sans-serif;padding-top:22px;border-bottom:2px solid #2c3d47}
+tr.done td:not(.c){color:#6b7d86;text-decoration:line-through}
+td.c{width:44px}
+td.c input{width:22px;height:22px;accent-color:var(--sup);margin:0}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}
+.tools button{min-height:44px;padding:0 18px;border:0;border-radius:4px;background:#26363f;color:var(--ink);font:600 17px 'Barlow Condensed',sans-serif;cursor:pointer}
+.tools span{color:var(--mut);font-size:14px}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.stack tr.g td{padding-inline-start:0}.stack tr.g td::before{display:none}td.p{text-align:start}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>Spiel<span>kiste</span></h1>
+<p>Emulator der Konsolen-Oberfläche. Spiel auf dem Handy wählen, Handy auflegen, spielen. Steuern mit Pfeiltasten, Enter und Esc, mit der Maus oder einem echten Controller. „CoMsole“ ist ein Arbeitstitel.</p>
+</div></header>
+
+<section class="band" style="padding-top:0"><div class="wrap stage">
+<div>
+<div class="tv" id="tv" tabindex="0" aria-label="Fernseher mit Konsolen-Oberfläche"><div class="screen" id="screen"><div id="scr"></div><div id="toast"></div></div></div>
+<svg class="kiste" viewBox="0 -14 360 128" aria-label="Die Konsole mit Auflegestelle für das Handy">
+<ellipse cx="180" cy="110" rx="150" ry="6" fill="#0007"/>
+<path d="M66 40h228l16 18H50z" fill="#f2f5f6"/>
+<rect x="50" y="58" width="260" height="48" rx="8" fill="#cfd6d9"/>
+<rect x="50" y="58" width="260" height="3" fill="#fff9"/>
+<text x="68" y="89" font-family="Barlow Condensed,sans-serif" font-weight="700" font-size="17" fill="#5d6d75">CoMsole</text>
+<rect x="232" y="78" width="9" height="5" rx="1" fill="#5d6d75"/><rect x="246" y="78" width="9" height="5" rx="1" fill="#5d6d75"/>
+<circle cx="290" cy="81" r="3.2" fill="#3fd1b5" id="led"/>
+<g id="spot"><rect x="148" y="43" width="64" height="12" rx="4" fill="none" stroke="#9fb0b8" stroke-width="1.6" stroke-dasharray="3 2"/>
+<path d="M174 49a4 4 0 0 1 0 0M171 46a6 6 0 0 1 0 6M176 44a9 9 0 0 1 0 10M181 42a12 12 0 0 1 0 14" stroke="#9fb0b8" stroke-width="1.4" fill="none" stroke-linecap="round"/></g>
+<g id="ph" style="display:none"><path d="M150 46l6-9h56l-6 9z" fill="#0b1216"/><path d="M150 46h56v3h-56z" fill="#26363f"/><rect x="160" y="38" width="44" height="4" rx="1" fill="#3fd1b5" opacity=".7"/></g>
+</svg>
+<div class="board"></div>
+<p class="note">Murmelturm, Leuchtkäfer, Kartoffelrennen und Turmbau sind Beispielspiele, die Spiele selbst sind Platzhalter.</p>
+</div>
+
+<aside class="sim">
+<h3>Handy</h3>
+<div class="phone"><div class="pscr"><b>Spielmappe</b><div class="cards" id="cards"></div><p class="pmsg" id="pmsg"></p></div></div>
+<button class="pri" id="tap">Handy auflegen</button>
+<button id="wa">Spiel per WhatsApp bekommen</button>
+<label class="file">Eigene Datei in die Mappe<input id="file" type="file" accept=".spiel,.zip,.html"></label>
+<h3>Controller</h3>
+<button id="cps">PS5-Controller verbinden</button>
+<button id="cxb">Xbox-Controller verbinden</button>
+<button id="cno">Alle trennen</button>
+<p class="help">Tastatur: Pfeile, Enter = A, Esc = B, H = Home. Ein Controller am Rechner geht auch.</p>
+<button id="reset">Alles zurücksetzen</button>
+</aside>
+</div></section>
+
+<section class="band how"><div class="wrap">
+<h2>So kommt das Spiel auf die Kiste</h2>
+<div class="steps">
+<div><h3><span>1</span>Spiel bekommen</h3><p>Jemand schickt dir eine Datei wie <b>murmelturm.spiel</b> per WhatsApp. Du öffnest sie, sie landet als Karte in der Spielmappe, einer Web-App auf dem Handy.</p></div>
+<div><h3><span>2</span>Kurz auflegen</h3><p>In der Kiste klebt ein NFC-Aufkleber. Das Handy liest ihn, weiß damit, welche Kiste das ist, und schickt die gewählte Karte über WLAN hin.</p></div>
+<div><h3><span>3</span>Handy kann weg</h3><p>Nach ein paar Sekunden ist das Spiel auf der Kiste und startet. Es bleibt dort, bis die Kiste ausgeschaltet wird. In den Einstellungen kann man es auch dauerhaft behalten.</p></div>
+</div>
+</div></section>
+
+<section class="band liste" id="liste"><div class="wrap">
+<h2>Einkaufsliste</h2>
+<div class="sums" id="sums"></div>
+<div class="scroll"><table class="stack" id="tab"><thead><tr><th>Gekauft</th><th>Teil</th><th>Wofür</th><th class="p">ca. Preis</th></tr></thead><tbody></tbody></table></div>
+<div class="tools"><button id="copy">Liste kopieren</button><span id="copied">Preise grob geschätzt, nicht tagesaktuell geprüft. Controller hast du schon. WLAN, Bluetooth und ein Einschaltknopf sind im Pi 5 eingebaut.</span></div>
+</div></section>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const scr=$('#scr'),tv=$('#tv');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clone=o=>JSON.parse(JSON.stringify(o));
+
+/* ---------- Daten ---------- */
+const CARDS0=[
+{id:'botschmiede',n:'Botschmiede',pl:'1–2',mb:38,c:'#ff5a3c',art:'bot'},
+{id:'murmelturm',n:'Murmelturm',pl:'1–4',mb:6,c:'#3fd1b5',art:'murmel'},
+{id:'leuchtkaefer',n:'Leuchtkäfer',pl:'1',mb:3,c:'#f5c84b',art:'kaefer'}];
+const POOL=[
+{id:'kartoffelrennen',n:'Kartoffelrennen',pl:'2–4',mb:9,c:'#5aa7ff',art:'kart'},
+{id:'turmbau',n:'Turmbau',pl:'1–2',mb:2,c:'#ff8fb1',art:'turm'}];
+const PADS=[{n:'DualSense',t:'ps'},{n:'Xbox Wireless Controller',t:'xb'},{n:'8BitDo Pro 2',t:'xb'}];
+const SETS=[['out','Bild',['HDMI','Kabellos (Test)']],['gfx','Grafik',['Sparsam','Normal','Schön']],['hot','Eigenes WLAN',['An','Aus']],['keep','Spiele behalten',['Bis zum Ausschalten','Immer']]];
+const PC=['#3fd1b5','#ff5a3c','#f5c84b','#5aa7ff'];
+const KEY='comsole-v2';
+const D={cards:clone(CARDS0),pick:0,pads:[clone(PADS[0])],set:{out:'HDMI',gfx:'Normal',hot:'An',keep:'Bis zum Ausschalten'},games:[]};
+let S=clone(D);
+try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.cards){S=Object.assign(S,d);S.set=Object.assign(clone(D.set),d.set);if(S.set.keep!=='Immer')S.games=[]}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({...S,pads:S.pads.filter(p=>!p.r),games:S.set.keep==='Immer'?S.games:[]}))}catch(e){}};
+
+let screen='boot',fk={},busy=false,raf=0,paused=false,gs=null,cur=null,pairing=false,held={},ax={x:0,y:0},tt=0,afterBoot=null;
+
+/* ---------- Bilder ---------- */
+const ARTS={
+bot:'<ellipse cx="60" cy="126" rx="52" ry="13" fill="#0005"/><path d="M12 120 50 96h48v24z" fill="#1d2b33"/><path d="M12 120 50 96h9l-37 24z" fill="#fff4"/><circle cx="40" cy="122" r="9" fill="#0b1216"/><circle cx="86" cy="122" r="9" fill="#0b1216"/><rect x="72" y="74" width="6" height="24" fill="#1d2b33"/><rect x="56" y="68" width="38" height="8" rx="3" fill="#e9eef0"/>',
+murmel:'<path d="M14 58h62M44 88h62M14 118h62" stroke="#0b1a22" stroke-width="6" stroke-linecap="round"/><circle cx="32" cy="47" r="9" fill="#fff"/><circle cx="92" cy="77" r="9" fill="#0b1a22"/><circle cx="54" cy="107" r="9" fill="#fff9"/>',
+kaefer:[[30,40],[82,58],[50,92],[94,118],[26,128]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="15" fill="#fff5"/><circle cx="${x}" cy="${y}" r="5" fill="#fff"/>`).join(''),
+kart:'<ellipse cx="60" cy="88" rx="38" ry="26" fill="#c8a15a"/><ellipse cx="48" cy="79" rx="14" ry="6" fill="#fff5"/><circle cx="34" cy="116" r="10" fill="#0b1a22"/><circle cx="86" cy="116" r="10" fill="#0b1a22"/>',
+turm:[0,1,2,3].map(i=>`<rect x="${28+(i%2)*8}" y="${116-i*24}" width="56" height="20" rx="3" fill="${i%2?'#fff':'#0b1a22'}"/>`).join('')};
+const art=g=>`<svg viewBox="0 0 120 160" aria-hidden="true">${ARTS[g.art]||`<text x="60" y="100" text-anchor="middle" font-size="70" font-weight="700" fill="#0b1a22" font-family="Barlow Condensed,sans-serif">${esc((g.n[0]||'?').toUpperCase())}</text>`}</svg>`;
+const padSvg=(c,w)=>`<svg viewBox="0 0 48 32" ${w?`class="${w}"`:''} aria-hidden="true"><path d="M12 3h24a10 10 0 0 1 10 11l-2 10a5 5 0 0 1-8.5 2.5L31 22H17l-4.5 4.5A5 5 0 0 1 4 24L2 14A10 10 0 0 1 12 3z" fill="${c}"/><circle cx="34" cy="11" r="2.2" fill="#0b1a22"/><circle cx="38.5" cy="15.5" r="2.2" fill="#0b1a22"/><path d="M13 9v9M8.5 13.5h9" stroke="#0b1a22" stroke-width="2.6"/></svg>`;
+const ICO={
+pads:padSvg('currentColor'),
+settings:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+off:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M6.6 6.8a8 8 0 1 0 10.8 0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>'};
+const phoneArt='<svg viewBox="0 0 80 90" aria-hidden="true"><path d="M30 40a10 10 0 0 1 0 14M24 34a18 18 0 0 1 0 26M18 28a26 26 0 0 1 0 38" stroke="#3fd1b5" stroke-width="3" fill="none" stroke-linecap="round" transform="rotate(180 30 47)"/><rect x="40" y="10" width="34" height="70" rx="7" fill="#e9eef0"/><rect x="44" y="18" width="26" height="50" rx="3" fill="#ff5a3c"/><rect x="47" y="22" width="20" height="8" rx="2" fill="#0b1a22" opacity=".35"/></svg>';
+
+/* ---------- Bausteine ---------- */
+const GL={A:['A','✕'],B:['B','○'],Y:['Y','△']};
+const k=b=>`<i class="k k${b}">${GL[b][S.pads[0]&&S.pads[0].t==='ps'?1:0]}</i>`;
+const hints=a=>`<div class="hints">${a.map(([b,t])=>`<span>${k(b)}${t}</span>`).join('')}</div>`;
+const clock=()=>new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+const meta=g=>`${esc(g.pl)} Spieler · ${g.mb} MB`;
+const top=()=>`<div class="top"><b class="logo">Spiel<span>kiste</span></b><div class="st">${S.pads.map((p,i)=>`<span class="pad">${padSvg(PC[i],'pi')}${i+1}</span>`).join('')}${S.set.hot==='An'?'<svg viewBox="0 0 24 18" class="wi" aria-label="WLAN"><path d="M2 6a15 15 0 0 1 20 0M5.5 9.5a10 10 0 0 1 13 0M9 13a5 5 0 0 1 6 0" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="12" cy="16" r="1.6" fill="currentColor"/></svg>':''}<span class="clk">${clock()}</span></div></div>`;
+const menu=()=>`<div class="menu">${[['pads','Controller'],['settings','Einstellungen'],['off','Ausschalten']].map(([a,t])=>`<button data-f="m${a}" data-a="${a}">${ICO[a]}<span>${t}</span></button>`).join('')}</div>`;
+
+/* ---------- Bildschirme ---------- */
+const V={
+boot:()=>`<div class="boot"><b class="logo">Spiel<span>kiste</span></b><div class="bar"><i></i></div></div>`,
+off:()=>`<div class="boot dark" data-a="wake">Taste drücken oder Handy auflegen</div>`,
+home:()=>{const has=S.games.length;
+ if(!has)scr.classList.add('empty');
+ return `${top()}<div class="hero">${phoneArt}<div><h2>Handy auflegen</h2><p>Spiel in der Spielmappe wählen und das Handy kurz auf die Kiste legen.</p></div></div>${has?`<p class="lbl">${S.set.keep==='Immer'?'Auf der Kiste':'Bis zum Ausschalten auf der Kiste'}</p><div class="shelf" id="shelf">${S.games.map((g,i)=>`<button class="tile" data-f="g${i}" data-a="open" data-i="${i}" style="--c:${g.c}">${art(g)}<span class="tn">${esc(g.n)}</span></button>`).join('')}</div>`:''}${menu()}${hints(has?[['A','Starten']]:[['A','Auswählen']])}`},
+recv:()=>`${top()}<div class="two"><div class="tile big" style="--c:${cur.c}">${art(cur)}</div><div><p class="meta">Kommt vom Handy</p><h2>${esc(cur.n)}</h2><p class="meta">${meta(cur)}</p><div class="bar"><i id="upb"></i></div><p class="meta" id="upt">Verbinde …</p></div></div>`,
+pads:()=>`${top()}<h2 class="h">Controller</h2><div class="slots">${[0,1,2,3].map(i=>{const p=S.pads[i];return `<div class="slot${p?'':' free'}" ${p?`data-f="s${i}" data-a="drop" data-i="${i}"`:''}>${padSvg(p?PC[i]:'#ffffff55')}<b>Spieler ${i+1}</b><span>${p?esc(p.n):'frei'}</span></div>`}).join('')}</div><button class="wide" data-f="pair" data-a="pair">${pairing?'Suche … Controller in den Kopplungsmodus bringen':'Neuen Controller koppeln'}</button>${hints([['A',S.pads.length?'Koppeln / Trennen':'Koppeln'],['B','Zurück']])}`,
+settings:()=>`${top()}<h2 class="h">Einstellungen</h2><div class="rows">${SETS.map(([key,t])=>`<button class="row" data-f="r${key}" data-a="cyc" data-k="${key}"><span>${t}</span><b>${esc(S.set[key])}</b></button>`).join('')}</div>${hints([['A','Ändern'],['B','Zurück']])}`,
+play:()=>`<canvas id="cv"></canvas><div class="ghud"><span>${esc(cur.n)}<small>Platzhalter: hier läuft das echte Spiel aus dem .spiel-Paket</small></span><span>${k('B')}Pause</span></div>${paused?`<div class="pause"><h2>Pause</h2><button class="wide" data-f="p1" data-a="resume">Weiterspielen</button><button class="wide" data-f="p2" data-a="quit">Zurück zur Kiste</button></div>`:''}`
+};
+
+function go(s){
+ screen=s;cancelAnimationFrame(raf);scr.classList.remove('empty');
+ $('#led').setAttribute('fill',s==='off'?'#ff5a3c':'#3fd1b5');
+ scr.innerHTML=V[s]();
+ const key=fk[s];
+ const el=(key&&scr.querySelector(`[data-f="${key}"]`))||scr.querySelector('[data-f]');
+ if(el)foc(el);
+ if(s==='play')startGame();
+}
+function foc(el){
+ scr.querySelectorAll('.on').forEach(e=>e.classList.remove('on'));
+ el.classList.add('on');fk[screen]=el.dataset.f;
+ const sh=$('#shelf');
+ if(sh&&el.parentNode===sh)sh.scrollTo({left:el.offsetLeft-sh.clientWidth/2+el.offsetWidth/2,behavior:'smooth'});
+}
+function move(d){
+ const els=[...scr.querySelectorAll('[data-f]')];if(!els.length)return;
+ const c=scr.querySelector('.on')||els[0];
+ if(!c.classList.contains('on')){foc(c);return}
+ const r=c.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+ let best=null,bd=1e9;
+ for(const e of els){if(e===c)continue;const q=e.getBoundingClientRect(),x=q.left+q.width/2-cx,y=q.top+q.height/2-cy;
+  const m={l:-x,r:x,u:-y,d:y}[d],side=(d==='l'||d==='r')?Math.abs(y):Math.abs(x);
+  if(m<=4)continue;const v=m+side*2;if(v<bd){bd=v;best=e}}
+ if(best)foc(best);
+}
+function toast(t,ms=2400){const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('show'),ms)}
+function boot(then){afterBoot=then||null;go('boot');setTimeout(()=>{go('home');const f=afterBoot;afterBoot=null;if(f)f()},1300)}
+function launch(g){cur=g;gs=null;paused=false;go('play')}
+function back(){
+ if(screen==='play'){paused=!paused;go('play');return}
+ if(['pads','settings'].includes(screen))go('home');
+}
+
+const ACT={
+ open:el=>launch(S.games[+el.dataset.i]),
+ pads:()=>go('pads'),settings:()=>go('settings'),
+ off:()=>{if(S.set.keep!=='Immer')S.games=[];fk={};save();go('off');kiste()},
+ wake:()=>boot(),
+ pair:()=>{if(pairing)return;if(S.pads.length>=4){toast('Alle vier Plätze belegt');return}pairing=true;go('pads');
+  setTimeout(()=>{pairing=false;const p=clone(PADS[S.pads.length%PADS.length]);S.pads.push(p);save();if(screen==='pads')go('pads');toast(`${p.n} verbunden`)},1800)},
+ drop:el=>{const p=S.pads.splice(+el.dataset.i,1)[0];save();go('pads');toast(`${p.n} getrennt`)},
+ cyc:el=>{const key=el.dataset.k,o=SETS.find(s=>s[0]===key)[2];S.set[key]=o[(o.indexOf(S.set[key])+1)%o.length];save();go('settings')},
+ resume:()=>{paused=false;go('play')},
+ quit:()=>{paused=false;gs=null;go('home')}
+};
+const act=el=>{const f=ACT[el.dataset.a];if(f)f(el)};
+
+function input(m){
+ if(screen==='boot'||screen==='recv')return;
+ if(screen==='off'){boot();return}
+ if(m==='H'){if(screen==='play'){paused=true;go('play')}else go('home');return}
+ if('lrud'.includes(m)){move(m);return}
+ const el=scr.querySelector('.on');
+ if(m==='A'&&el)act(el);
+ if(m==='B')back();
+}
+
+/* ---------- Handy: Spielmappe ---------- */
+function cards(){
+ const box=$('#cards'),sel=S.cards[S.pick];
+ const order=S.cards.map((c,i)=>i).filter(i=>i!==S.pick).concat(sel?[S.pick]:[]);
+ box.innerHTML=order.map(i=>{const c=S.cards[i],s=i===S.pick;return `<button data-i="${i}" class="${s?'sel':''}" style="--c:${c.c}" aria-pressed="${s}">${esc(c.n)}${s?`<small>${meta(c)} · zum Spielen auflegen</small>${art(c)}`:''}</button>`}).join('');
+ $('#tap').disabled=!sel;
+}
+$('#cards').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.pick=+b.dataset.i;save();cards()});
+const pmsg=t=>{$('#pmsg').textContent=t};
+function addCard(c,from){let i=S.cards.findIndex(x=>x.id===c.id);if(i<0){S.cards.push(c);i=S.cards.length-1}S.pick=i;save();cards();pmsg(`${from}: ${c.n} ist in der Mappe`)}
+$('#wa').onclick=()=>{const c=POOL.find(p=>!S.cards.some(x=>x.id===p.id));
+ if(c)addCard(clone(c),'WhatsApp');else{const n=S.cards.length+1;addCard({id:'neu'+n,n:'Spiel '+n,pl:'1–2',mb:4,c:PC[n%4],art:''},'WhatsApp')}};
+$('#file').onchange=e=>{const f=e.target.files[0];if(!f)return;const n=f.name.replace(/\.[^.]+$/,'').slice(0,22)||'Spiel';
+ let h=0;for(const ch of n)h=(h*31+ch.charCodeAt(0))>>>0;
+ addCard({id:'f'+h,n,pl:'?',mb:Math.max(1,Math.round(f.size/1e6)),c:PC[h%4],art:''},'Datei');e.target.value=''};
+
+function kiste(phone){
+ $('#ph').style.display=phone?'':'none';
+ $('#spot').style.opacity=phone?.3:1;
+ $('#led').setAttribute('fill',screen==='off'?'#ff5a3c':'#3fd1b5');
+}
+function tap(){
+ const c=S.cards[S.pick];if(!c||busy)return;
+ if(screen==='off'||screen==='boot'){if(screen==='off')boot(tap);return}
+ busy=true;cur=clone(c);kiste(true);pmsg('Aufgelegt …');tv.focus({preventScroll:true});
+ const known=S.games.find(g=>g.id===c.id);
+ go('recv');
+ const total=known?500:Math.min(2600,700+c.mb*50);let t0=performance.now();
+ const step=()=>{const p=Math.min(1,(performance.now()-t0)/total);
+  const b=$('#upb'),t=$('#upt');
+  if(b)b.style.width=(p*100)+'%';
+  if(t)t.textContent=known?'Ist schon auf der Kiste':`Übertrage über WLAN … ${Math.round(p*100)} %`;
+  if(p<1){requestAnimationFrame(step);return}
+  if(!known)S.games.push(cur);
+  save();busy=false;kiste(false);pmsg('Fertig. Das Handy kann weg.');
+  fk.home='g'+S.games.findIndex(g=>g.id===cur.id);
+  launch(S.games.find(g=>g.id===cur.id));toast('Handy kann weg');
+ };
+ setTimeout(()=>requestAnimationFrame(step),350);
+}
+$('#tap').onclick=tap;
+
+/* ---------- Controller ---------- */
+function addPad(p){if(S.pads.length>=4){toast('Alle vier Plätze belegt');return}S.pads.push(p);save();if(screen!=='play'&&screen!=='recv'&&screen!=='boot'&&screen!=='off')go(screen);toast(`${p.n} verbunden`)}
+$('#cps').onclick=()=>addPad(clone(PADS[0]));
+$('#cxb').onclick=()=>addPad(clone(PADS[1]));
+$('#cno').onclick=()=>{S.pads=[];save();if(!['play','recv','boot','off'].includes(screen))go(screen);toast('Alle Controller getrennt')};
+$('#reset').onclick=()=>{S=clone(D);save();fk={};cards();pmsg('');boot()};
+
+/* Eingaben */
+scr.addEventListener('click',e=>{const el=e.target.closest('[data-f],[data-a]');if(!el)return;if(el.dataset.f)foc(el);act(el)});
+addEventListener('keydown',e=>{
+ if(e.target!==document.body&&!tv.contains(e.target))return;
+ const r=tv.getBoundingClientRect();if(r.bottom<0||r.top>innerHeight)return;
+ if(screen==='play'&&!paused&&e.key.startsWith('Arrow')){held[e.key]=1;e.preventDefault();return}
+ const m={ArrowLeft:'l',ArrowRight:'r',ArrowUp:'u',ArrowDown:'d',Enter:'A',' ':'A',Escape:'B',Backspace:'B',h:'H',H:'H'}[e.key];
+ if(!m)return;e.preventDefault();input(m);
+});
+addEventListener('keyup',e=>{held[e.key]=0});
+addEventListener('gamepadconnected',e=>{const id=e.gamepad.id;addPad({n:id.replace(/\(.*$/,'').trim().slice(0,26)||'Controller',t:/054c|dualsense|playstation|sony/i.test(id)?'ps':'xb',r:1})});
+const prev={},rep={};
+function poll(){
+ const gps=navigator.getGamepads?[...navigator.getGamepads()].filter(Boolean):[];
+ const now=performance.now();ax={x:0,y:0};
+ gps.forEach((gp,n)=>{
+  const b=i=>!!(gp.buttons[i]&&gp.buttons[i].pressed),a=gp.axes;
+  const st={A:b(0),B:b(1),H:b(16)||b(9),l:b(14)||a[0]<-.5,r:b(15)||a[0]>.5,u:b(12)||a[1]<-.5,d:b(13)||a[1]>.5};
+  if(n===0){ax.x=Math.abs(a[0])>.2?a[0]:(b(15)-b(14));ax.y=Math.abs(a[1])>.2?a[1]:(b(13)-b(12))}
+  const pv=prev[gp.index]||{},inGame=screen==='play'&&!paused;
+  for(const key in st){const dir='lrud'.includes(key);
+   if(st[key]&&!pv[key]){rep[gp.index+key]=now+380;if(!(inGame&&dir))input(key)}
+   else if(st[key]&&dir&&!inGame&&now>rep[gp.index+key]){rep[gp.index+key]=now+130;input(key)}}
+  prev[gp.index]=st;
+ });
+ requestAnimationFrame(poll);
+}
+requestAnimationFrame(poll);
+setInterval(()=>{const c=scr.querySelector('.clk');if(c)c.textContent=clock()},15000);
+
+/* ---------- Platzhalter-Spiel ---------- */
+function startGame(){
+ const cv=$('#cv');if(!cv)return;const ctx=cv.getContext('2d');
+ if(!gs)gs={a:{x:.3,y:.55,r:0},b:{x:.72,y:.55,r:Math.PI},sp:[]};
+ const d=devicePixelRatio||1;cv.width=cv.clientWidth*d;cv.height=cv.clientHeight*d;
+ const fr=()=>{
+  if(screen!=='play')return;
+  const W=cv.width,H=cv.height,u=H,a=gs.a,b=gs.b;
+  if(!paused){
+   const dx=(held.ArrowRight?1:0)-(held.ArrowLeft?1:0)+ax.x,dy=(held.ArrowDown?1:0)-(held.ArrowUp?1:0)+ax.y;
+   a.x+=dx*.005;a.y+=dy*.008;if(Math.abs(dx)+Math.abs(dy)>.1)a.r=Math.atan2(dy*H/W*1.6,dx);
+   const vx=a.x-b.x,vy=a.y-b.y,dd=Math.hypot(vx,vy)||1;b.r=Math.atan2(vy*1.6,vx);b.x+=vx/dd*.0028;b.y+=vy/dd*.0028;
+   if(dd<.1){const px=vx/dd*.018,py=vy/dd*.018;a.x+=px;a.y+=py;b.x-=px;b.y-=py;for(let i=0;i<8;i++)gs.sp.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2,vx:Math.random()-.5,vy:Math.random()-.5,l:1})}
+   for(const o of [a,b]){o.x=Math.min(.92,Math.max(.08,o.x));o.y=Math.min(.86,Math.max(.22,o.y))}
+   gs.sp=gs.sp.filter(p=>(p.x+=p.vx*.012,p.y+=p.vy*.02,p.l-=.035)>0);
+  }
+  ctx.fillStyle='#0b1a22';ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle='#ffffff14';ctx.lineWidth=1*d;
+  for(let x=W*.04;x<W*.96;x+=W*.06){ctx.beginPath();ctx.moveTo(x,H*.16);ctx.lineTo(x,H*.92);ctx.stroke()}
+  ctx.strokeStyle=cur.c;ctx.lineWidth=u*.008;ctx.strokeRect(W*.04,H*.16,W*.92,H*.76);
+  const bot=(o,c)=>{ctx.save();ctx.translate(o.x*W,o.y*H);ctx.rotate(o.r);ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(u*.075,0);ctx.lineTo(-u*.05,-u*.055);ctx.lineTo(-u*.05,u*.055);ctx.closePath();ctx.fill();ctx.restore()};
+  bot(b,'#e9eef0');bot(a,cur.c);
+  ctx.fillStyle='#f5c84b';for(const p of gs.sp){ctx.globalAlpha=p.l;ctx.fillRect(p.x*W,p.y*H,u*.008,u*.008)}ctx.globalAlpha=1;
+  raf=requestAnimationFrame(fr);
+ };
+ fr();
+}
+
+/* ---------- Einkaufsliste ---------- */
+const L=[
+['Grundgerät','Raspberry Pi 5, 4 GB','Rechnet und zeigt die Spiele (4 GB reichen, gemessen: ca. 1,5 GB)',106],
+['Grundgerät','Offizielles 27-W-Netzteil, USB-C','Genug Strom, auch für Controller am Kabel',13],
+['Grundgerät','Active Cooler für den Pi 5','Kühlt unter Grafiklast, sonst bremst der Pi',6],
+['Grundgerät','Gehäuse, in das der Active Cooler passt','Bis dein eigenes Gehäuse fertig ist',12],
+['Grundgerät','microSD 64 GB, Klasse A2','System und Spiele',12],
+['Grundgerät','Micro-HDMI-auf-HDMI-Kabel, 1,5 m','Bild und Ton zum Fernseher',8],
+['Grundgerät','NFC-Aufkleber NTAG215, 10 Stück','Einer kommt unter die Auflegestelle, das Handy liest ihn',6],
+['Empfohlen','M.2 HAT+ und NVMe-SSD 256 GB','Startet und lädt viel schneller als microSD',45],
+['Empfohlen','USB-A-auf-USB-C-Kabel, 2 m, 2 Stück','Controller laden und mit Kabel spielen',12],
+['Später, wenn nötig','NFC-Leser USB (ACR122U)','Nur falls Android-Handys selbst als Karte funken sollen',35],
+['Später, wenn nötig','Mini-PC mit Intel N100, 16 GB','Statt Pi, falls der Leistungstest zu langsam ist',170]];
+let got={};try{got=JSON.parse(localStorage.getItem('comsole-liste'))||{}}catch(e){}
+const sum=g=>L.filter(x=>g.includes(x[0])).reduce((s,x)=>s+x[3],0);
+$('#sums').innerHTML=[['Grundgerät',sum(['Grundgerät']),1],['Mit Empfehlungen',sum(['Grundgerät','Empfohlen'])]].map(([t,v,h])=>`<div class="${h?'hi':''}"><b>ca. ${v} €</b>${t}</div>`).join('')+`<div><b id="left">–</b>Noch zu kaufen (Grundgerät + Empfohlen)</div>`;
+function liste(){
+ let g='',h='';
+ L.forEach(([grp,n,w,p],i)=>{if(grp!==g){g=grp;h+=`<tr class="g"><td colspan="4">${esc(grp)}</td></tr>`}
+  h+=`<tr class="${got[i]?'done':''}"><td class="c"><input type="checkbox" id="k-${i}" data-i="${i}" ${got[i]?'checked':''} aria-label="${esc(n)} gekauft"></td><td><label for="k-${i}">${esc(n)}</label></td><td>${esc(w)}</td><td class="p">${p} €</td></tr>`});
+ $('#tab tbody').innerHTML=h;
+ $('#left').textContent='ca. '+L.reduce((s,x,i)=>s+(x[0]!=='Später, wenn nötig'&&!got[i]?x[3]:0),0)+' €';
+}
+$('#tab').addEventListener('change',e=>{const i=e.target.dataset.i;if(i==null)return;got[i]=e.target.checked;try{localStorage.setItem('comsole-liste',JSON.stringify(got))}catch(x){}liste()});
+$('#copy').onclick=async()=>{let g='',t='Einkaufsliste CoMsole\n';L.forEach(([grp,n,w,p])=>{if(grp!==g){g=grp;t+=`\n${grp}\n`}t+=`- ${n} (ca. ${p} €): ${w}\n`});
+ try{await navigator.clipboard.writeText(t);$('#copy').textContent='Kopiert'}catch(e){$('#copy').textContent='Kopieren nicht erlaubt'}setTimeout(()=>{$('#copy').textContent='Liste kopieren'},1800)};
+
+liste();cards();boot();kiste(false);
+}
+</script>
+</body>
+</html>
