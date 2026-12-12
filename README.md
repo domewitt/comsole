@@ -26,6 +26,8 @@ Nach dem ersten Öffnen läuft alles auch ohne Internet. Karten bleiben im Gerä
 | `karten/` | Das Kartenformat und die `REGELN.md`, die in jede Karte gehört |
 | `werkzeug/` | Karte pressen und Töne verkleinern |
 | `hardware/` | Was man für die CoMsole zum Anfassen kauft |
+| `spiele/` | Drei Minispiele als fertige Karten: Schlange, Blockfall, Summflug |
+| `KARTEN.md` | Liste aller gepressten Karten |
 
 ## Eine Karte bauen
 
