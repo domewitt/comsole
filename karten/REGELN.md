@@ -21,6 +21,7 @@ Jede Karte trägt ein Siegel (`siegel.json`) ihrer Presse. Pressen können nur o
 - Speicherstand: `localStorage` ist pro Karten-id getrennt, das macht die CoMsole selbst.
   Spieler können den Stand im Pause-Menü als Datei sichern, laden und löschen.
   IndexedDB und Cookies werden noch nicht getrennt, darum bitte `localStorage` benutzen.
+- Mikrofon: Spiele dürfen es benutzen (`getUserMedia`). Der Browser fragt die Spieler beim ersten Mal um Erlaubnis.
 - Ton aus: Die CoMsole schaltet Web Audio und `<audio>`/`<video>` stumm. `?stumm` in der Adresse schaltet ebenfalls ab.
 
 ## Was verboten ist

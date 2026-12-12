@@ -187,15 +187,29 @@ let mitschnittDa = false;
 
 async function nimmAuf(fertig) {
   stoppTon(); hinweis = '';
-  if (!navigator.mediaDevices?.getUserMedia || !audio()) { hinweis = 'Hier gibt es kein Mikrofon.'; zeige(); return; }
+  if (!navigator.mediaDevices?.getUserMedia || !audio()) {
+    hinweis = window.isSecureContext === false ? 'Das Mikrofon geht nur über eine sichere Adresse (https).' : 'Dieser Browser gibt kein Mikrofon frei.';
+    zeige(); return;
+  }
   const a = aufn = { status: 'bitte', teile: [], n: 0, vorlauf: 0, pegel: [], hoch: 0, hochN: 0, laut: 0, fertig };
   zeige();
-  if (!await tonLaeuft()) { aufn = null; hinweis = TON_AUS; zeige(); return; }
+  // Das Mikrofon sofort beim Antippen anfragen, ohne vorher zu warten. Manche Browser lehnen eine Anfrage ab,
+  // die nicht mehr zum Antippen gehört.
   try {
     a.strom = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } });
-  } catch {
-    aufn = null; hinweis = 'Das Mikrofon ist nicht erlaubt.'; zeige(); return;
+  } catch (e) {
+    // Dem Spieler sagen, woran es liegt, damit er es selbst beheben kann
+    const grund = {
+      NotAllowedError: 'Das Mikrofon ist für die CoMsole gesperrt. Erlaube es in den Einstellungen des Browsers oder Geräts und starte das Spiel neu.',
+      SecurityError: 'Das Mikrofon ist für die CoMsole gesperrt. Erlaube es in den Einstellungen des Browsers oder Geräts und starte das Spiel neu.',
+      NotFoundError: 'An diesem Gerät ist kein Mikrofon zu finden.',
+      NotReadableError: 'Das Mikrofon ist gerade von einem anderen Programm belegt.',
+    }[e && e.name] || 'Das Mikrofon lässt sich nicht öffnen (' + ((e && e.name) || 'unbekannt') + ').';
+    if (aufn === a) { aufn = null; hinweis = grund; zeige(); }
+    return;
   }
+  if (aufn !== a) { aus(a); return; }
+  if (!await tonLaeuft()) { aus(a); aufn = null; hinweis = TON_AUS; zeige(); return; }
   const rate = ac.sampleRate;
   const nimm = (k) => {
     if (aufn !== a || a.status === 'rechnet') return;
