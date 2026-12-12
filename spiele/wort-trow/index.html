@@ -4,24 +4,117 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Wort-Trow</title>
-<script src="lcd.js"></script>
+<style>
+:root {
+  --grund: #100e1c; --karte: #1a1730; --rand: #312c52; --tinte: #f5f2ff; --leise: #a59fc6;
+  --s0: #ff7a59; --s1: #3fe0bd; --akzent: #9a86ff; --warn: #ffd166;
+  font-size: clamp(15px, 1.2vmin + 10px, 26px);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--grund);
+  background: radial-gradient(120% 70% at 50% -10%, color-mix(in srgb, var(--akzent) 26%, transparent), transparent 62%), var(--grund);
+  color: var(--tinte);
+  font: 1rem/1.4 ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+  transition: background .4s;
+  overflow: auto;
+}
+body[data-wer="0"] { --akzent: var(--s0); }
+body[data-wer="1"] { --akzent: var(--s1); }
+#app {
+  min-height: 100%; max-width: 34rem; margin: 0 auto; display: flex; flex-direction: column; gap: 1rem;
+  padding: calc(1rem + env(safe-area-inset-top)) calc(1rem + env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom)) calc(1rem + env(safe-area-inset-left));
+}
+.stand { display: flex; gap: .6rem; }
+.chip {
+  flex: 1; display: flex; justify-content: space-between; align-items: center; padding: .5rem .9rem; border-radius: 99px;
+  background: rgba(255, 255, 255, .05); border: 1px solid var(--rand); color: var(--leise); font-weight: 600; font-size: .9rem;
+}
+.chip b { font-size: 1.15rem; color: var(--tinte); font-variant-numeric: tabular-nums; }
+.chip::before { content: ""; width: .6rem; height: .6rem; border-radius: 50%; background: var(--c); margin-right: .5rem; }
+.chip span { flex: 1; }
+.chip.dran { border-color: var(--c); color: var(--tinte); background: color-mix(in srgb, var(--c) 14%, transparent); }
+.c0 { --c: var(--s0); } .c1 { --c: var(--s1); }
+
+.blatt { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 1rem; text-align: center; }
+.dran-zeile { margin: 0; color: var(--akzent); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; font-size: .8rem; }
+h1 { margin: 0; font-size: 1.9rem; line-height: 1.15; font-weight: 800; letter-spacing: -.01em; text-wrap: balance; }
+.text { margin: 0; color: var(--leise); font-size: 1.05rem; text-wrap: pretty; }
+.text b { color: var(--tinte); }
+
+.wellenfeld {
+  position: relative; height: 7rem; border-radius: 1.2rem; background: #141127; border: 1px solid var(--rand); padding: .9rem 1rem 1.6rem;
+}
+.wellenfeld canvas { width: 100%; height: 100%; display: block; }
+.wellenfeld small { position: absolute; left: 0; right: 0; bottom: .45rem; color: var(--leise); font-size: .75rem; font-weight: 600; }
+.wellenfeld.dreh { animation: dreh .5s cubic-bezier(.3, 1.3, .5, 1); }
+@keyframes dreh { from { transform: rotateY(180deg); } to { transform: none; } }
+
+.ring {
+  --p: 0; width: 9rem; height: 9rem; margin: 0 auto; border-radius: 50%; position: relative; display: grid; place-items: center;
+  border: 2px solid var(--rand);
+}
+.ring i { position: absolute; inset: .5rem; border-radius: 50%; background: var(--akzent); opacity: .9; transform: scale(calc(.45 + var(--p) * .55)); transition: transform .08s linear; }
+.ring span { position: relative; font-size: 1.6rem; font-weight: 800; color: #14101f; font-variant-numeric: tabular-nums; }
+.ring.warm i { background: var(--rand); animation: puls 1s ease-in-out infinite; }
+.ring.warm span { color: var(--leise); font-size: 1rem; }
+@keyframes puls { 50% { transform: scale(.6); } }
+
+.knoepfe { display: grid; gap: .6rem; }
+.knoepfe.zwei { grid-template-columns: 1fr 1fr; }
+button {
+  font: inherit; font-weight: 700; font-size: 1.05rem; min-height: 3.3rem; padding: .5rem 1rem; border-radius: 1rem; cursor: pointer;
+  border: 1px solid var(--rand); background: rgba(255, 255, 255, .07); color: var(--tinte); touch-action: manipulation;
+  transition: transform .08s, background .2s;
+}
+button.haupt { background: var(--akzent); border-color: transparent; color: #14101f; }
+button:active { transform: scale(.97); }
+button:disabled { opacity: .4; }
+button:focus { outline: none; }
+body.pad button.fokus { outline: 3px solid #fff; outline-offset: 3px; }
+.hinweis { margin: 0; min-height: 1.4em; color: var(--warn); font-weight: 600; font-size: .95rem; }
+.punkte { font-size: 4rem; font-weight: 900; color: var(--akzent); line-height: 1; }
+
+/* Titel: das Wort und sein Spiegelbild */
+.logo { display: flex; justify-content: center; align-items: baseline; gap: .12em; font-size: min(4.2rem, 17vw); font-weight: 900; letter-spacing: -.03em; line-height: 1; }
+.logo span:first-child { background: linear-gradient(90deg, var(--s0), #ffb36b); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.logo .spiegel { transform: scaleX(-1); background: linear-gradient(90deg, var(--s1), #7fb6ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.logo::before { content: ""; order: 1; align-self: stretch; width: 3px; border-radius: 3px; background: var(--rand); }
+.logo .spiegel { order: 2; }
+.schritte { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; text-align: left; }
+.schritte li { display: flex; gap: .8rem; align-items: center; padding: .7rem .9rem; border-radius: 1rem; background: rgba(255, 255, 255, .05); border: 1px solid var(--rand); color: var(--leise); }
+.schritte li b { color: var(--tinte); }
+.schritte li::before { content: ""; flex: none; width: .7rem; height: .7rem; border-radius: 50%; background: var(--c); }
+
+/* Kartenbild für die Presse: index.html?bild */
+body.bild #app { max-width: none; padding: 0; justify-content: center; align-items: center; gap: 5vh; }
+body.bild .logo { flex-direction: column; align-items: center; font-size: 30vw; gap: .04em; }
+body.bild .logo::before { width: 70vw; height: 1vw; align-self: center; }
+body.bild canvas { width: 76vw; height: 14vh; }
+
+@media (prefers-reduced-motion: reduce) { .wellenfeld.dreh, .ring.warm i { animation: none; } }
+</style>
 </head>
 <body>
+<div id="app"></div>
 <script>
-// Wort-Trow: Spieler 1 spricht ein Wort ins Mikro. Spieler 2 hört es rückwärts, spricht dieses Kauderwelsch nach,
+// Wort-Trow: Spieler 1 spricht ein Wort ins Mikrofon. Spieler 2 hört es rückwärts, spricht dieses Kauderwelsch nach,
 // und die CoMsole dreht seinen Versuch wieder um. Daraus muss er das Wort erraten.
-// Gesteuert wird mit hoch/runter und A (Handy: wischen und tippen). Braucht ein Mikrofon und Ton.
-const B = 80, H = 104;
-const MAX = 4;          // längste Aufnahme in Sekunden
-const SAEULEN = 68;     // Breite der Wellen-Anzeige
+// Bedienung: antippen, oder mit Steuerkreuz/Pfeiltasten wählen und mit A bestätigen. Braucht Mikrofon und Ton.
+const MAXS = 10;        // längste Aufnahme in Sekunden
+const BALKEN = 48;      // Balken in der Wellen-Anzeige
+const FARBE = ['#ff7a59', '#3fe0bd'];
+const app = document.getElementById('app');
 
-let szene = 'titel', t = 0, wahl = 0, menue = [], zeilen = [], kopf = '';
-let geber = 0, punkte = [0, 0], versuche = 0, gewinn = 0;
-let wort = null, versuch = null;   // Aufnahmen: { vor, rueck, wellen }
-let anzeige = null;                // Wellen, die gerade im Fenster stehen
-let aufn = null, spielt = null, meldung = null;
+let szene = 'titel', geber = 0, punkte = [0, 0], versuche = 0, gewinn = 0;
+let wort = null, versuch = null;     // Aufnahmen: { vor, rueck, wellen, wellenRueck, dauer }
+let aufn = null, spielt = null, hinweis = '';
+let welle = null;                    // was im Wellenfeld steht: { wellen, farbe, name }
+let knoepfe = [], fokus = 0;
 const rater = () => 1 - geber;
-const name = (i) => 'SPIELER ' + (i + 1);
+const N = (i) => `<b style="color:${FARBE[i]}">Spieler ${i + 1}</b>`;
 
 // ---------- Ton ----------
 let ac = null;
@@ -35,15 +128,24 @@ function audio() {
 }
 addEventListener('keydown', audio);
 addEventListener('pointerdown', audio);
+const TON_AUS = 'Der Ton ist aus. Bitte im Pause-Menü einschalten.';
+async function tonLaeuft() {
+  if (!audio()) return false;
+  for (let i = 0; i < 10 && ac.state !== 'running'; i++) await new Promise((r) => setTimeout(r, 50));
+  return ac.state === 'running';
+}
 
-function spiele(buf, wellen) {
-  if (!audio() || ac.state !== 'running') { meldung = ['TON IST AUS.', 'BITTE IM PAUSE-MENÜ', 'EINSCHALTEN.']; return; }
+async function spiele(id, buf, w) {
+  const lief = spielt && spielt.id === id;
+  stoppTon();
+  if (lief) return;
+  if (!await tonLaeuft()) { hinweis = TON_AUS; zeige(); return; }
   const q = ac.createBufferSource();
   q.buffer = buf; q.connect(ac.destination);
-  const s = { q, start: ac.currentTime + 0.05, dauer: buf.duration };
+  const s = { id, q, start: ac.currentTime + 0.05, dauer: buf.duration };
   q.onended = () => { if (spielt === s) spielt = null; };
   q.start(s.start);
-  spielt = s; anzeige = wellen;
+  spielt = s; welle = w;
 }
 function stoppTon() {
   if (!spielt) return;
@@ -51,253 +153,329 @@ function stoppTon() {
   try { spielt.q.stop(); } catch { /* schon aus */ }
   spielt = null;
 }
+function piep(f, dauer, nach = 0) {
+  if (!ac || ac.state !== 'running') return;
+  const t = ac.currentTime + nach, o = ac.createOscillator(), g = ac.createGain();
+  o.type = 'triangle'; o.frequency.value = f;
+  g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dauer + 0.02);
+}
 
 // ---------- Aufnahme ----------
+// Das Mikrofon wird direkt mitgeschnitten (rohe Tonwerte), nichts wird gepackt und wieder ausgepackt.
+const MITSCHNITT = `registerProcessor('mitschnitt', class extends AudioWorkletProcessor {
+  process(ein) { const k = ein[0][0]; if (k) this.port.postMessage(k.slice(0)); return true; }
+});`;
+let mitschnittDa = false;
+
 async function nimmAuf(fertig) {
-  audio();
-  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder || !ac) { meldung = ['HIER GIBT ES', 'KEIN MIKROFON.']; return; }
-  const a = aufn = { status: 'bitte', bilder: 0, pegel: [], fertig };
+  stoppTon(); hinweis = '';
+  if (!navigator.mediaDevices?.getUserMedia || !audio()) { hinweis = 'Hier gibt es kein Mikrofon.'; zeige(); return; }
+  const a = aufn = { status: 'bitte', teile: [], n: 0, vorlauf: 0, pegel: [], hoch: 0, hochN: 0, laut: 0, fertig };
+  zeige();
+  if (!await tonLaeuft()) { aufn = null; hinweis = TON_AUS; zeige(); return; }
   try {
-    a.strom = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true } });
+    a.strom = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } });
   } catch {
-    if (aufn === a) { aufn = null; meldung = ['MIKROFON', 'NICHT ERLAUBT.']; }
-    return;
+    aufn = null; hinweis = 'Das Mikrofon ist nicht erlaubt.'; zeige(); return;
   }
-  if (aufn !== a) { a.strom.getTracks().forEach((s) => s.stop()); return; }
-  const teile = [];
-  a.rec = new MediaRecorder(a.strom);
-  a.rec.ondataavailable = (e) => { if (e.data.size) teile.push(e.data); };
-  a.rec.onstop = async () => {
-    aus(a);
-    let clip = null;
-    try {
-      const roh = await new Blob(teile, { type: a.rec.mimeType }).arrayBuffer();
-      clip = schneide(await new Promise((ok, nein) => ac.decodeAudioData(roh, ok, nein)));
-    } catch { /* nicht lesbar */ }
-    if (aufn !== a) return;
-    aufn = null;
-    if (clip) a.fertig(clip); else meldung = ['NICHTS GEHÖRT.', 'BITTE NOCHMAL', 'UND LAUTER.'];
+  const rate = ac.sampleRate;
+  const nimm = (k) => {
+    if (aufn !== a || a.status === 'rechnet') return;
+    // Die ersten Zehntelsekunden liefert das Mikrofon oft noch nichts Brauchbares
+    if (a.status === 'bitte') { a.vorlauf += k.length; if (a.vorlauf < rate * 0.25) return; a.status = 'laeuft'; zeige(); }
+    a.teile.push(k); a.n += k.length;
+    for (let i = 0; i < k.length; i++) { const w = Math.abs(k[i]); if (w > a.hoch) a.hoch = w; }
+    a.hochN += k.length;
+    if (a.hochN >= rate / 16) { a.laut = Math.min(1, a.hoch * 3); a.pegel.push(a.laut); a.hoch = 0; a.hochN = 0; }
+    if (a.n >= MAXS * rate) stoppe();
   };
-  // Pegel nur zum Anzeigen, nichts geht an den Lautsprecher
+  a.quelle = ac.createMediaStreamSource(a.strom);
+  a.still = ac.createGain(); a.still.gain.value = 0; a.still.connect(ac.destination);
   try {
-    a.quelle = ac.createMediaStreamSource(a.strom);
-    a.mess = ac.createAnalyser(); a.mess.fftSize = 512;
-    a.quelle.connect(a.mess);
-    a.puffer = new Uint8Array(a.mess.fftSize);
-  } catch { /* ohne Pegel */ }
-  a.rec.start();
-  a.status = 'laeuft';
+    if (!ac.audioWorklet) throw new Error('alt');
+    if (!mitschnittDa) { await ac.audioWorklet.addModule(URL.createObjectURL(new Blob([MITSCHNITT], { type: 'text/javascript' }))); mitschnittDa = true; }
+    a.knoten = new AudioWorkletNode(ac, 'mitschnitt', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: 'explicit' });
+    a.knoten.port.onmessage = (e) => nimm(e.data);
+  } catch {
+    // Ältere Browser
+    a.knoten = ac.createScriptProcessor(2048, 1, 1);
+    a.knoten.onaudioprocess = (e) => nimm(new Float32Array(e.inputBuffer.getChannelData(0)));
+  }
+  if (aufn !== a) { aus(a); return; }
+  a.quelle.connect(a.knoten); a.knoten.connect(a.still);
 }
 function aus(a) {
-  // Mikro sofort freigeben, sonst spielt das iPhone danach leise über den Hörer
-  try { a.quelle?.disconnect(); } catch { /* egal */ }
+  // Mikrofon sofort freigeben, sonst spielt das iPhone danach leise über den Hörer
+  try { a.quelle?.disconnect(); a.knoten?.disconnect(); a.still?.disconnect(); } catch { /* egal */ }
+  if (a.knoten?.port) a.knoten.port.onmessage = null;
   a.strom?.getTracks().forEach((s) => s.stop());
 }
 function stoppe() {
   const a = aufn;
   if (!a || a.status !== 'laeuft') return;
   a.status = 'rechnet';
-  try { a.rec.stop(); } catch { aus(a); aufn = null; }
+  aus(a);
+  const d = new Float32Array(a.n);
+  let o = 0;
+  for (const k of a.teile) { d.set(k, o); o += k.length; }
+  const clip = schneide(d, ac.sampleRate);
+  aufn = null;
+  if (clip) a.fertig(clip);
+  else { hinweis = 'Ich habe nichts gehört. Bitte nochmal und etwas lauter.'; zeige(); }
 }
+function brichAb() { if (aufn) { aus(aufn); aufn = null; zeige(); } }
 
-// Stille vorn und hinten abschneiden, laut machen, umdrehen
-function schneide(roh) {
-  const n = roh.length, rate = roh.sampleRate, k = roh.numberOfChannels;
-  const d = new Float32Array(n);
-  for (let c = 0; c < k; c++) { const q = roh.getChannelData(c); for (let i = 0; i < n; i++) d[i] += q[i] / k; }
-  let spitze = 0;
-  for (let i = 0; i < n; i++) spitze = Math.max(spitze, Math.abs(d[i]));
-  if (spitze < 0.02) return null;
-  const schwelle = Math.max(0.015, spitze * 0.08), rand = Math.round(rate * 0.06);
-  let von = 0, bis = n - 1;
-  while (von < n && Math.abs(d[von]) < schwelle) von++;
-  while (bis > von && Math.abs(d[bis]) < schwelle) bis--;
-  von = Math.max(0, von - rand); bis = Math.min(n - 1, bis + rand);
-  const m = bis - von + 1;
-  if (m < rate * 0.2) return null;
-  const laut = Math.min(10, 0.9 / spitze), blende = Math.round(rate * 0.01);
+// Stille vorn und hinten abschneiden, gleich laut machen, umdrehen.
+// Gemessen wird die Lautstärke in Stücken von 20 ms, damit ein Tastenklick nicht als Sprache zählt.
+function schneide(d, rate) {
+  const f = Math.round(rate * 0.02), n = Math.floor(d.length / f);
+  if (n < 12) return null;
+  const e = new Float32Array(n);
+  for (let i = 0; i < n; i++) { let s = 0; for (let j = i * f, z = j + f; j < z; j++) s += d[j] * d[j]; e[i] = Math.sqrt(s / f); }
+  const rand = n > 50 ? 4 : 0;   // das Antippen am Anfang und Ende zählt nicht mit
+  let hoch = 0;
+  for (let i = rand; i < n - rand; i++) hoch = Math.max(hoch, e[i]);
+  if (hoch < 0.004) return null;
+  const schwelle = Math.max(0.003, hoch * 0.1);
+  let von = rand, bis = n - 1 - rand;
+  while (von < bis && e[von] < schwelle) von++;
+  while (bis > von && e[bis] < schwelle) bis--;
+  von = Math.max(0, von - 7); bis = Math.min(n - 1, bis + 10);
+  const start = von * f, m = (bis - von + 1) * f;
+  if (m < rate * 0.25) return null;
+  const laut = Math.min(40, 0.22 / hoch), blende = Math.round(rate * 0.012);
   const vor = ac.createBuffer(1, m, rate), rueck = ac.createBuffer(1, m, rate);
   const v = vor.getChannelData(0), r = rueck.getChannelData(0);
   for (let i = 0; i < m; i++) {
     const kante = Math.min(1, i / blende, (m - 1 - i) / blende);
-    v[i] = d[von + i] * laut * kante;
+    v[i] = Math.tanh(d[start + i] * laut) * kante;
     r[m - 1 - i] = v[i];
   }
   const wellen = [];
-  for (let s = 0; s < SAEULEN; s++) {
-    let hoch = 0;
-    for (let i = Math.floor(s * m / SAEULEN), e = Math.floor((s + 1) * m / SAEULEN); i < e; i++) hoch = Math.max(hoch, Math.abs(v[i]));
-    wellen.push(Math.min(1, hoch));
+  for (let s = 0; s < BALKEN; s++) {
+    let h = 0;
+    for (let i = von + Math.floor(s * (bis - von + 1) / BALKEN), z = von + Math.floor((s + 1) * (bis - von + 1) / BALKEN); i <= z && i <= bis; i++) h = Math.max(h, e[i]);
+    wellen.push(Math.min(1, h / hoch));
   }
-  return { vor, rueck, wellen, wellenRueck: [...wellen].reverse() };
+  return { vor, rueck, wellen, wellenRueck: [...wellen].reverse(), dauer: m / rate };
 }
 
 // ---------- Ablauf ----------
-function geh(neu) {
-  szene = neu; wahl = 0;
-  const g = name(geber), r = name(rater());
-  if (neu === 'wort') {
-    kopf = g;
-    if (!wort) {
-      anzeige = null;
-      zeilen = ['DENK DIR EIN WORT', 'AUS UND SPRICH ES', 'INS MIKROFON.', '', r + ':', 'OHREN ZU!'];
-      menue = [['AUFNEHMEN', aufnahmeWort]];
-    } else {
-      anzeige = wort.wellen;
-      zeilen = ['GUT ZU VERSTEHEN?'];
-      menue = [['ANHÖREN', () => spiele(wort.vor, wort.wellen)], ['NEU AUFNEHMEN', aufnahmeWort], ['WEITER', () => geh('gib')]];
-    }
-  } else if (neu === 'gib') {
-    kopf = g; anzeige = null;
-    zeilen = ['FERTIG!', '', 'JETZT IST ' + r, 'DRAN. OHREN WIEDER', 'AUF!'];
-    menue = [['ICH BIN ' + r, () => geh('rater')]];
-  } else if (neu === 'rater') {
-    kopf = r + (versuche ? '  VERSUCH ' + versuche : '');
-    anzeige = versuch ? versuch.wellenRueck : wort.wellenRueck;
-    zeilen = versuch ? ['DEIN VERSUCH WIEDER', 'UMGEDREHT.'] : ['HÖR ZU UND SPRICH', 'ES GENAU SO NACH!'];
-    menue = [['RÜCKWÄRTS HÖREN', () => spiele(wort.rueck, wort.wellenRueck)], ['NACHSPRECHEN', aufnahmeVersuch]];
-    if (versuch) {
-      menue.push(['MEIN VERSUCH', () => spiele(versuch.rueck, versuch.wellenRueck)], ['ICH RATE!', () => geh('raten')]);
-      wahl = 2;
-    }
-  } else if (neu === 'raten') {
-    kopf = r; anzeige = null;
-    zeilen = ['SAG LAUT WELCHES', 'WORT ES WAR!', '', 'DANACH LÖST DIE', 'COMSOLE AUF.'];
-    menue = [['AUFLÖSEN', () => { geh('urteil'); spiele(wort.vor, wort.wellen); }], ['ZURÜCK', () => geh('rater')]];
-  } else if (neu === 'urteil') {
-    kopf = 'AUFLÖSUNG'; anzeige = wort.wellen;
-    zeilen = ['HAT ' + r, 'RICHTIG GERATEN?'];
-    menue = [['JA', () => urteil(true)], ['NEIN', () => urteil(false)], ['NOCHMAL HÖREN', () => spiele(wort.vor, wort.wellen)]];
-  } else if (neu === 'ergebnis') {
-    kopf = gewinn ? 'RICHTIG!' : 'LEIDER NEIN'; anzeige = null;
-    zeilen = [gewinn ? r + ': +' + gewinn : 'KEIN PUNKT', '', name(0) + ':  ' + punkte[0], name(1) + ':  ' + punkte[1]];
-    menue = [['NÄCHSTE RUNDE', naechste]];
-  }
-}
+const sek = (s) => s.toFixed(1).replace('.', ',') + ' s';
+const W = {
+  wort: () => ({ wellen: wort.wellen, farbe: FARBE[geber], name: 'Das Wort · ' + sek(wort.dauer) }),
+  wortRueck: () => ({ wellen: wort.wellenRueck, farbe: FARBE[geber], name: 'Das Wort, rückwärts' }),
+  versuch: () => ({ wellen: versuch.wellenRueck, farbe: FARBE[rater()], name: 'Dein Versuch, wieder umgedreht' }),
+};
+
+function geh(neu) { szene = neu; hinweis = ''; fokus = 0; zeige(); }
 function aufnahmeWort() { nimmAuf((clip) => { wort = clip; geh('wort'); }); }
 function aufnahmeVersuch() {
-  nimmAuf((clip) => { versuch = clip; versuche++; geh('rater'); spiele(clip.rueck, clip.wellenRueck); });
+  nimmAuf((clip) => { versuch = clip; versuche++; geh('rater'); spiele('versuch', clip.rueck, W.versuch()); });
 }
 function urteil(richtig) {
   stoppTon();
   // Je weniger Versuche, desto mehr Punkte
   gewinn = richtig ? Math.max(1, 4 - versuche) : 0;
   punkte[rater()] += gewinn;
-  if (gewinn) { LCD.ton(660, 0.08); LCD.ton(880, 0.08, { nach: 0.09 }); LCD.ton(1320, 0.14, { nach: 0.18 }); }
-  else LCD.ton(220, 0.3, { bis: 110, art: 'sawtooth' });
+  if (gewinn) { piep(660, 0.1); piep(880, 0.1, 0.1); piep(1320, 0.25, 0.2); } else { piep(220, 0.25); piep(165, 0.4, 0.2); }
   geh('ergebnis');
 }
 function naechste() { geber = rater(); wort = versuch = null; versuche = 0; geh('wort'); }
 
-function schritt(ein) {
-  t++;
-  const a = ein.gedrueckt('a') || ein.gedrueckt('start'), b = ein.gedrueckt('b');
-  if (meldung) { if (a || b) meldung = null; return; }
+// Baut die Seite für die aktuelle Szene. k: Knöpfe als [Text, Funktion, 'haupt'?]
+function zeige() {
+  const g = geber, r = rater();
+  let wer = null, dran = '', kopf = '', text = '', mitte = '', k = [], zwei = false;
+  welle = null;
+
   if (aufn) {
-    if (aufn.status !== 'laeuft') return;
-    aufn.bilder++;
-    if (aufn.mess && aufn.bilder % 3 === 0) {
-      aufn.mess.getByteTimeDomainData(aufn.puffer);
-      let hoch = 0;
-      for (const w of aufn.puffer) hoch = Math.max(hoch, Math.abs(w - 128) / 128);
-      aufn.pegel.push(Math.min(1, hoch * 2.5));
+    wer = szene === 'wort' ? g : r;
+    dran = `Spieler ${wer + 1} spricht`;
+    const warm = aufn.status === 'bitte';
+    kopf = warm ? 'Mikrofon startet …' : 'Sprich jetzt!';
+    mitte = `<div class="ring ${warm ? 'warm' : ''}" id="ring"><i></i><span id="uhr">${warm ? 'gleich' : '0,0'}</span></div>
+      <div class="wellenfeld"><canvas id="bild"></canvas><small>höchstens ${MAXS} Sekunden</small></div>`;
+    k = [['Fertig', stoppe, 'haupt'], ['Abbrechen', brichAb]];
+    zwei = true;
+  } else if (szene === 'titel') {
+    mitte = `<div class="logo"><span>Wort</span><span class="spiegel" aria-hidden="true">Wort</span></div>
+      <p class="text">Das Ratespiel zum Rückwärtssprechen.</p>
+      <ul class="schritte">
+        <li class="c0"><span><b>Spieler 1</b> spricht ein Wort ein.</span></li>
+        <li class="c1"><span><b>Spieler 2</b> hört es rückwärts und spricht es nach.</span></li>
+        <li class="c1"><span>Sein Versuch wird umgedreht. <b>Welches Wort war es?</b></span></li>
+      </ul>`;
+    k = [['Los geht’s', () => { audio(); geh('wort'); }, 'haupt']];
+  } else if (szene === 'wort') {
+    wer = g; dran = `Spieler ${g + 1} ist dran`;
+    if (!wort) {
+      kopf = 'Denk dir ein Wort aus';
+      text = `Sprich es deutlich ins Mikrofon. ${N(r)} hält sich solange die Ohren zu.`;
+      k = [['Aufnehmen', aufnahmeWort, 'haupt']];
+    } else {
+      kopf = 'Gut zu verstehen?';
+      welle = W.wort();
+      k = [['Anhören', () => spiele('wort', wort.vor, W.wort())], ['Neu aufnehmen', aufnahmeWort], ['Passt, weiter', () => geh('gib'), 'haupt']];
+      if (!fokus) fokus = 2;
     }
-    if ((a && aufn.bilder > 20) || aufn.bilder >= MAX * 60) stoppe();
-    return;
+  } else if (szene === 'gib') {
+    wer = r; dran = 'Wechsel';
+    kopf = `Jetzt ist Spieler ${r + 1} dran`;
+    text = 'Ohren wieder auf! Gleich hörst du ein Wort, aber rückwärts.';
+    k = [[`Ich bin Spieler ${r + 1}`, () => geh('rater'), 'haupt']];
+  } else if (szene === 'rater') {
+    wer = r; dran = `Spieler ${r + 1}` + (versuche ? ` · Versuch ${versuche}` : '');
+    if (!versuch) {
+      kopf = 'Hör zu und sprich es genau so nach';
+      welle = W.wortRueck();
+      k = [['Rückwärts anhören', () => spiele('rueck', wort.rueck, W.wortRueck()), 'haupt'], ['Nachsprechen', aufnahmeVersuch]];
+    } else {
+      kopf = 'Erkennst du das Wort?';
+      welle = W.versuch();
+      k = [['Rückwärts anhören', () => spiele('rueck', wort.rueck, W.wortRueck())], ['Nochmal nachsprechen', aufnahmeVersuch],
+        ['Meinen Versuch hören', () => spiele('versuch', versuch.rueck, W.versuch())], ['Ich rate!', () => geh('raten'), 'haupt']];
+    }
+  } else if (szene === 'raten') {
+    wer = r; dran = `Spieler ${r + 1} rät`;
+    kopf = 'Sag laut, welches Wort es war';
+    text = 'Danach löst die CoMsole auf.';
+    k = [['Auflösen', () => { geh('urteil'); spiele('wort', wort.vor, W.wort()); }, 'haupt'], ['Zurück', () => geh('rater')]];
+  } else if (szene === 'urteil') {
+    wer = g; dran = 'Auflösung';
+    kopf = 'Das war das Wort';
+    text = `Hat ${N(r)} richtig geraten?`;
+    welle = W.wort();
+    k = [['Ja', () => urteil(true), 'haupt'], ['Nein', () => urteil(false)], ['Nochmal hören', () => spiele('wort', wort.vor, W.wort())]];
+  } else if (szene === 'ergebnis') {
+    wer = r; dran = gewinn ? 'Richtig!' : 'Leider nein';
+    mitte = `<div class="punkte">${gewinn ? '+' + gewinn : '0'}</div>`;
+    text = gewinn ? `${gewinn === 1 ? 'Punkt' : 'Punkte'} für ${N(r)}` + (versuche > 1 ? ` nach ${versuche} Versuchen.` : ' im ersten Versuch.') : `Kein Punkt für ${N(r)}.`;
+    k = [['Nächste Runde', naechste, 'haupt']];
   }
-  if (spielt) { if (a || b) stoppTon(); return; }
-  if (szene === 'titel') { if (a) { audio(); geh('wort'); } return; }
-  if (ein.gedrueckt('hoch')) { wahl = (wahl + menue.length - 1) % menue.length; LCD.ton(990, 0.03, { laut: 0.03 }); }
-  if (ein.gedrueckt('runter')) { wahl = (wahl + 1) % menue.length; LCD.ton(990, 0.03, { laut: 0.03 }); }
-  if (a) menue[wahl][1]();
+
+  document.body.dataset.wer = wer ?? '';
+  const stand = szene === 'titel' ? '' : `<div class="stand">${[0, 1].map((i) =>
+    `<div class="chip c${i} ${i === wer ? 'dran' : ''}"><span>Spieler ${i + 1}</span><b>${punkte[i]}</b></div>`).join('')}</div>`;
+  app.innerHTML = `${stand}<div class="blatt">
+    ${dran ? `<p class="dran-zeile">${dran}</p>` : ''}
+    ${kopf ? `<h1>${kopf}</h1>` : ''}
+    ${mitte}
+    ${text ? `<p class="text">${text}</p>` : ''}
+    ${welle ? `<div class="wellenfeld" id="feld"><canvas id="bild"></canvas><small id="marke"></small></div>` : ''}
+    <p class="hinweis">${hinweis}</p>
+    <div class="knoepfe ${zwei ? 'zwei' : ''}">${k.map(([t, , art]) => `<button class="${art || ''}">${t}</button>`).join('')}</div>
+  </div>`;
+  knoepfe = [...app.querySelectorAll('button')];
+  knoepfe.forEach((b, i) => { b.onclick = () => { hinweis = ''; k[i][1](); }; });
+  if (fokus >= knoepfe.length) fokus = 0;
+  setzeFokus(fokus);
+  marke = null;
+}
+
+// ---------- Eingabe: Steuerkreuz, Tastatur ----------
+function setzeFokus(i) {
+  if (!knoepfe.length) return;
+  fokus = (i + knoepfe.length) % knoepfe.length;
+  knoepfe.forEach((b, j) => b.classList.toggle('fokus', j === fokus));
+}
+function eingabe(n) {
+  document.body.classList.add('pad');
+  if (n === 'hoch' || n === 'links') setzeFokus(fokus - 1);
+  else if (n === 'runter' || n === 'rechts') setzeFokus(fokus + 1);
+  else if (n === 'a') knoepfe[fokus]?.click();
+  else if (n === 'b') { if (aufn) brichAb(); else stoppTon(); }
+}
+const TASTEN = {
+  ArrowUp: 'hoch', w: 'hoch', ArrowDown: 'runter', s: 'runter', ArrowLeft: 'links', a: 'links', ArrowRight: 'rechts', d: 'rechts',
+  ' ': 'a', Enter: 'a', k: 'a', x: 'b', j: 'b', Backspace: 'b',
+};
+addEventListener('keydown', (e) => {
+  const n = TASTEN[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+  if (!n) return;
+  e.preventDefault();
+  if (!e.repeat) eingabe(n);
+});
+addEventListener('pointerdown', () => document.body.classList.remove('pad'));
+
+let padVorher = new Set();
+function leseController() {
+  const n = new Set();
+  let pads = [];
+  try { pads = [...(navigator.getGamepads?.() || [])]; } catch { /* keine */ }
+  for (const p of pads) {
+    if (!p) continue;
+    const k = (i) => !!(p.buttons[i] && p.buttons[i].pressed);
+    const ax = p.axes[0] || 0, ay = p.axes[1] || 0;
+    if (k(12) || ay < -0.5) n.add('hoch');
+    if (k(13) || ay > 0.5) n.add('runter');
+    if (k(14) || ax < -0.5) n.add('links');
+    if (k(15) || ax > 0.5) n.add('rechts');
+    if (k(0) || k(9)) n.add('a');
+    if (k(1)) n.add('b');
+  }
+  for (const x of n) if (!padVorher.has(x)) eingabe(x);
+  padVorher = n;
 }
 
 // ---------- Bild ----------
-function spiegelText(g, s, y, c, gr) {
-  const w = g.textBreite(s, gr), k = LCD.bildspeicher(w, 5 * gr), x0 = Math.round((g.b - w) / 2);
-  k.text(s, 0, 0, 2, gr);
-  for (let j = 0; j < 5 * gr; j++) for (let i = 0; i < w; i++) if (k.p[j * w + i]) g.px(x0 + w - 1 - i, y + j, c);
+function balken(c, werte, farbe, anteil) {
+  const dpr = window.devicePixelRatio || 1, b = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr);
+  if (!b || !h) return;
+  if (c.width !== b || c.height !== h) { c.width = b; c.height = h; }
+  const x = c.getContext('2d'), n = werte.length, schritt = b / n, dick = Math.max(2, schritt * 0.55);
+  x.clearRect(0, 0, b, h);
+  x.lineCap = 'round'; x.lineWidth = dick;
+  for (let i = 0; i < n; i++) {
+    const hoehe = Math.max(0.03, werte[i]) * (h - dick) / 2, mx = (i + 0.5) * schritt;
+    x.strokeStyle = farbe;
+    x.globalAlpha = anteil === null || (i + 0.5) / n <= anteil ? 1 : 0.3;
+    x.beginPath(); x.moveTo(mx, h / 2 - hoehe); x.lineTo(mx, h / 2 + hoehe); x.stroke();
+  }
+  x.globalAlpha = 1;
 }
 
-// Fenster mit den Wellen der Aufnahme. anteil: wie weit der Ton schon gespielt ist (0 bis 1), sonst null
-function wellenbild(g, x, y, wellen, anteil) {
-  const hoehe = 26, mitte = y + hoehe / 2;
-  g.rahmen(x, y, SAEULEN + 4, hoehe + 2, 2);
-  for (let i = 0; i < SAEULEN; i++) {
-    const h = Math.max(1, Math.round((wellen[i] || 0) * 11));
-    const gespielt = anteil === null || i / SAEULEN < anteil;
-    g.rechteck(x + 2 + i, Math.round(mitte + 1 - h), 1, h * 2, gespielt ? 2 : 1);
-  }
-  if (anteil !== null) g.rechteck(x + 2 + Math.min(SAEULEN - 1, Math.floor(anteil * SAEULEN)), y + 1, 1, hoehe, 2);
-}
-
-function zeichne(g) {
-  if (szene === 'titel') {
-    g.textMitte('WORT', 12, 2, 4);
-    spiegelText(g, 'WORT', 36, 1, 4);
-    g.rechteck(8, 33, 64, 1, 1);
-    g.textMitte('SPRICH RÜCKWÄRTS!', 64);
-    g.textMitte('2 SPIELER + MIKRO', 73, 1);
-    if (t % 60 < 40) g.textMitte('A: LOS', 88);
-    return;
-  }
-  g.rechteck(0, 0, B, 10, 2);
-  g.textMitte(kopf, 3, 0);
-
+let marke = null;
+function bild() {
+  leseController();
+  const c = document.getElementById('bild');
   if (aufn) {
-    if (aufn.status === 'bitte') { g.textMitte('MIKROFON', 40); g.textMitte('ERLAUBEN ...', 48); return; }
-    const p = aufn.pegel.slice(-SAEULEN);
-    wellenbild(g, 4, 14, [...Array(SAEULEN - p.length).fill(0), ...p], null);
-    if (aufn.status === 'rechnet') { g.textMitte('MOMENT ...', 52); return; }
-    if (t % 40 < 26) g.rechteck(22, 51, 5, 5, 2);
-    g.text('AUFNAHME', 30, 51);
-    // Restzeit als Balken
-    g.rahmen(8, 62, 64, 5, 2);
-    g.rechteck(10, 64, Math.round(60 * (1 - aufn.bilder / (MAX * 60))), 1, 2);
-    g.textMitte('SPRICH JETZT!', 74);
-    g.textMitte('A: FERTIG', 90, 1);
-    return;
-  }
-
-  let y = 16;
-  if (anzeige) {
+    const ring = document.getElementById('ring'), uhr = document.getElementById('uhr');
+    if (aufn.status === 'laeuft' && ring) {
+      ring.style.setProperty('--p', aufn.laut.toFixed(2));
+      uhr.textContent = (aufn.n / ac.sampleRate).toFixed(1).replace('.', ',');
+    }
+    const p = aufn.pegel.slice(-BALKEN);
+    if (c) balken(c, [...Array(BALKEN - p.length).fill(0), ...p], FARBE[szene === 'wort' ? geber : rater()], null);
+  } else if (c && welle) {
+    if (marke !== welle.name) {
+      const feld = document.getElementById('feld');
+      document.getElementById('marke').textContent = welle.name;
+      if (marke !== null) { feld.classList.remove('dreh'); void feld.offsetWidth; feld.classList.add('dreh'); }
+      marke = welle.name;
+    }
     const anteil = spielt ? Math.max(0, Math.min(1, (ac.currentTime - spielt.start) / spielt.dauer)) : null;
-    wellenbild(g, 4, 14, anzeige, anteil);
-    y = 46;
+    balken(c, welle.wellen, welle.farbe, anteil);
   }
-  for (const z of zeilen) { g.textMitte(z, y); y += 8; }
-
-  if (spielt) { g.textMitte('A: STOPP', 93, 1); }
-  else {
-    let my = H - 3 - menue.length * 9;
-    menue.forEach(([text], i) => {
-      if (i === wahl) { g.rechteck(3, my, B - 6, 8, 2); g.textMitte(text, my + 2, 0); }
-      else g.textMitte(text, my + 2, 2);
-      my += 9;
-    });
-  }
-
-  if (meldung) {
-    const h = meldung.length * 8 + 18;
-    g.kasten(4, 30, B - 8, h);
-    meldung.forEach((z, i) => g.textMitte(z, 35 + i * 8));
-    g.textMitte('A: OK', 30 + h - 9, 1);
-  }
+  requestAnimationFrame(bild);
 }
 
-function titelbild(g) {
-  // 66 × 72 Pixel: das Wort, sein Spiegelbild und eine Tonwelle
-  g.textMitte('WORT', 6, 2, 4);
-  g.rechteck(4, 28, 58, 1, 1);
-  spiegelText(g, 'WORT', 31, 1, 4);
-  for (let i = 0; i < 58; i++) {
-    const h = Math.max(1, Math.round((0.5 + 0.5 * Math.sin(i * 0.9)) * (0.3 + 0.7 * Math.sin(i * 3.1416 / 58)) * 7));
-    g.rechteck(4 + i, 62 - h, 1, h * 2, i % 2 ? 2 : 1);
-  }
-  g.rahmen(0, 0, 66, 72, 1);
+if (new URLSearchParams(location.search).has('bild')) {
+  // Kartenbild für die Presse: das Wort, sein Spiegelbild und eine Tonwelle
+  document.body.classList.add('bild');
+  app.innerHTML = `<div class="logo"><span>Wort</span><span class="spiegel">Wort</span></div><canvas id="bild"></canvas>`;
+  const werte = Array.from({ length: 40 }, (_, i) => (0.35 + 0.65 * Math.abs(Math.sin(i * 0.8))) * (0.25 + 0.75 * Math.sin(i * Math.PI / 39)));
+  const c = document.getElementById('bild'), halb = () => {
+    balken(c, werte, FARBE[0], null);
+    const x = c.getContext('2d');   // rechte Hälfte in der Farbe von Spieler 2
+    x.globalCompositeOperation = 'source-atop'; x.fillStyle = FARBE[1]; x.fillRect(c.width / 2, 0, c.width / 2, c.height); x.globalCompositeOperation = 'source-over';
+  };
+  halb(); addEventListener('resize', halb);
+} else {
+  zeige();
+  requestAnimationFrame(bild);
 }
-
-LCD.spiel({ breite: B, hoehe: H, touch: 'wisch', schritt, zeichne, titelbild });
 </script>
 </body>
 </html>
