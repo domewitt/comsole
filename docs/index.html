@@ -260,10 +260,23 @@ function lcd(canvas, zeilenAnzahl, inhalt, optionen = {}) {
 const zeile = (l, r, n) => { l = String(l); r = String(r || ''); return l.length + r.length + 1 > n ? (r ? l.slice(0, Math.max(0, n - r.length - 1)) + ' ' + r : l.slice(0, n)) : l + ' '.repeat(n - l.length - r.length) + r; };
 const mitte = (t, n) => { t = String(t).slice(0, n); return ' '.repeat(Math.floor((n - t.length) / 2)) + t; };
 
+// Meldungen im Regal erscheinen oben im Display, im Spiel als Band unten
+let meldung = null;
+const umbrechen = (t, n) => String(t).split(/\s+/).reduce((z, w) => {
+  const l = z.length - 1;
+  if (l >= 0 && z[l].length + 1 + w.length <= n) z[l] += ' ' + w; else z.push(w);
+  return z;
+}, []);
 function melde(text) {
+  clearTimeout(melde.t);
+  if (!$('#geraet').hidden) {
+    meldung = text; zeigeAnzeige();
+    melde.t = setTimeout(() => { meldung = null; zeigeAnzeige(); }, 3500);
+    return;
+  }
   const m = $('#meldung'); m.style.display = 'block';
   lcd(m.querySelector('canvas'), 1, (n) => text, { mindest: 26 });
-  clearTimeout(melde.t); melde.t = setTimeout(() => (m.style.display = 'none'), 4500);
+  melde.t = setTimeout(() => (m.style.display = 'none'), 4500);
 }
 
 // ---------- Klack: kurzes Geräusch beim Tastendruck ----------
@@ -358,6 +371,7 @@ function ordne(waehleId) {
 function zeigeAnzeige() {
   const s = SCHEMA[schema];
   lcd($('#lcd'), 3, (n) => {
+    if (meldung) { const z = umbrechen(meldung, n).slice(0, 3); return (z.length === 1 ? ['', z[0]] : z).map((t) => mitte(t, n)); }
     if (frage) return [frage.text, liste[sel] ? titel(liste[sel]) : '', zeile(`${s.a} JA`, `${s.b} NEIN`, n)];
     if (panel) return ['SORTIEREN: ' + SORT[einst.sort][0],
       'FILTER: ' + ([einst.mehr && 'MEHRSPIELER', einst.light && 'NUR LIGHT'].filter(Boolean).join(' + ') || 'KEINER'),
@@ -457,6 +471,7 @@ function schalte(an = !panel) {
   $('#schalter').setAttribute('aria-pressed', panel); $('#tastenfeld').hidden = !panel;
   zeigeAnzeige(); if (panel) $('#tastenfeld .taste')?.focus();
 }
+$('#geraet').addEventListener('pointerdown', () => { if (meldung) { meldung = null; clearTimeout(melde.t); zeigeAnzeige(); } }, true);
 $('#schalter').onclick = () => schalte();
 $('#links').onclick = () => { if (!panel) waehle(sel - 1); };
 $('#rechts').onclick = () => { if (!panel) waehle(sel + 1); };
