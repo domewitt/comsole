@@ -1,0 +1,25 @@
+# Minispiele
+
+Drei kleine Spiele im grünen LCD-Look der CoMsole, fertig gepresst in `karten/`:
+
+| Karte | Spiel | Steuerung |
+|---|---|---|
+| `schlange.spiel.png` | Schlange fressen lassen und wachsen, nicht gegen Wand oder sich selbst | Steuerkreuz lenkt, Handy: wischen |
+| `blockfall.spiel.png` | Fallende Steine zu vollen Reihen stapeln | links/rechts schieben, runter schneller, hoch fallen lassen, A/B drehen. Handy: ziehen, nach oben wischen, tippen |
+| `summflug.spiel.png` | Biene durch die Lücken in den Hecken fliegen | A, hoch oder tippen gibt Schwung |
+
+Auf dem Computer gehen auch Pfeiltasten (oder WASD), Leertaste = A, X = B. Jedes Spiel merkt sich seinen Rekord.
+
+## Aufbau
+
+- `<spiel>/index.html` und `<spiel>/spiel.json`: das Spiel selbst
+- `gemeinsam/lcd.js`: gemeinsame Grundlage (Pixel-Display, Controller/Tastatur/Touch, Töne, Rekord)
+- `presse.sh`: legt `lcd.js` und `karten/REGELN.md` dazu, macht mit Chrome das Spielbild (`index.html?bild`) und presst die Karten
+
+Neu pressen nach einer Änderung (Version in `spiel.json` hochzählen):
+
+```bash
+sh spiele/presse.sh
+```
+
+Danach die Version in der [Kartenliste](../KARTEN.md) nachtragen.
