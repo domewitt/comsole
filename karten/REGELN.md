@@ -13,7 +13,8 @@ Größe: bis 15 MB ist die Karte „Light“, höchstens 30 MB.
 - Steuerung über die Gamepad-API (Standard-Belegung): Taste 0 = bestätigen, Taste 1 = zurück.
   PlayStation-, Xbox- und Nintendo-Controller kommen gleich belegt an.
 - Touch ist Pflicht und schon erledigt: Auf Handys blendet die CoMsole ein Steuerkreuz mit A, B, X, Y und START ein.
-  Es kommt im Spiel als ganz normaler Controller an. Wer will, baut zusätzlich eine eigene Touch-Steuerung.
+  Es kommt im Spiel als ganz normaler Controller an. Wer eine eigene Touch-Steuerung baut, schreibt `"touch": true` in die `spiel.json`,
+  dann bleibt das Steuerkreuz aus (im Pause-Menü lässt es sich trotzdem einschalten).
 - Pause gehört der CoMsole, nicht dem Spiel: Home-Taste, Select+Start, Pos1 oder Umschalt+Esc.
   Während der Pause hält die CoMsole das Spiel an (Bildschleife über requestAnimationFrame, Töne, Eingaben).
 - Speicherstand: `localStorage` ist pro Karten-id getrennt, das macht die CoMsole selbst.
@@ -27,7 +28,7 @@ Größe: bis 15 MB ist die Karte „Light“, höchstens 30 MB.
 - Code verschleiern: lesbar lassen, damit andere remixen können
 
 ## spiel.json
-`id`, `titel`, `version`, `von`, `spieler` ([min, max]) und gern `art` (z. B. „Kampf“, „Rennen“, „Puzzle“).
+`id`, `titel`, `version`, `von`, `spieler` ([min, max]), gern `art` (z. B. „Kampf“, „Rennen“, „Puzzle“) und `touch: true`, wenn das Spiel eine eigene Touch-Steuerung hat.
 Spieler, Art und Größe stehen unten auf der Kassette und in der Anzeige der CoMsole.
 
 ## Karte ändern
