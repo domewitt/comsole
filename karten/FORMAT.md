@@ -13,7 +13,7 @@ Karten liegen beim Empfänger in der Galerie zwischen normalen Fotos. Darum sieh
 
 - **Graues Plastikgehäuse** mit schräger Ecke oben links, Griffrillen und Einsteckpfeil.
 - **Holo-Glitzerrahmen** um das Spielbild, unten im Bild der Spieltitel. Dieser Teil liegt genau im quadratischen Ausschnitt, den die iPhone-Galerie zeigt.
-- **Schwarzes Eckband** oben rechts und unten der Schriftzug **CoMsole** als grünes Taschenrechner-Display. Unten steht er in glatter, fetter Schrift statt in Pixelpunkten, denn nur so liest ihn die Texterkennung der Fotos-App sicher: Wer in der Galerie nach „CoMsole“ sucht, findet die Karten. (Neue Bilder durchsucht das iPhone erst nach einer Weile, meist beim Laden.)
+- Unten der Schriftzug **CoMsole** als grünes Taschenrechner-Display, in glatter, fetter Schrift statt in Pixelpunkten, denn nur so liest ihn die Texterkennung der Fotos-App sicher: Wer in der Galerie nach „CoMsole“ sucht, findet die Karten. (Neue Bilder durchsucht das iPhone erst nach einer Weile, meist beim Laden.)
 - Unten die Werte: Spieler, Art und Größe, bei Karten bis 15 MB das Schild **LIGHT / UNTER 15 MB**.
 
 Die Kassette zeichnet die Kartenpresse (`werkzeug/packe.py`, Zeichnung in `werkzeug/kassette.py`) selbst. Man gibt ihr nur das Spielbild (gern bewegt, am besten etwa 0,92 : 1). Karte 1000 × 1400 Pixel, das Spielbild füllt das Fenster 788 × 860 randlos. Wer eine fertige Karte als Bild für einen Remix nimmt, bekommt keine doppelte Kassette. Passt eine Karte nur knapp nicht unter 15 MB, presst die Presse das Bild sparsam mit 256 Farben.
@@ -68,6 +68,7 @@ Alle anderen Angaben aus dem Ausgangsbild (z. B. ein echter Aufnahmeort) fallen 
 
 - `id`: kleine Buchstaben, Ziffern, `-`. Gleiche id = gleiches Spiel, die neuere Karte ersetzt die ältere.
 - `spieler`: [wenigste, meiste]. `art`: kurz, z. B. Kampf, Rennen, Puzzle. Beides steht auf der Kassette.
+- `touch`: `true`, wenn das Spiel eine eigene Touch-Steuerung mitbringt. Dann blendet die CoMsole ihr Steuerkreuz nicht ein.
 - `abgeleitet_von`: bei Remixen die Vorlage, z. B. `"roboter-kampf-arena@1.4"`. Daraus entsteht der Stammbaum.
 
 ## So spielt die CoMsole eine Karte ab

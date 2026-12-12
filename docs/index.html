@@ -497,7 +497,8 @@ async function spiele(id) {
   f.src = `spiel/${encodeURIComponent(id)}/index.html${zusatz}`;
   $('#buehne').replaceChildren(f);
   $('#geraet').hidden = true; $('#spiel').hidden = false; $('#pause').hidden = true;
-  const kreuz = einst.kreuz[id] ?? (matchMedia('(pointer: coarse)').matches && !echtePads().length);
+  // Bringt das Spiel eine eigene Touch-Steuerung mit (spiel.json "touch": true), bleibt das Steuerkreuz aus
+  const kreuz = einst.kreuz[id] ?? (!k?.info?.touch && matchMedia('(pointer: coarse)').matches && !echtePads().length);
   zeigeKreuz(kreuz);
   lcd($('#spiel-lcd'), 1, () => titel(k));
   document.documentElement.requestFullscreen?.().catch(() => {});
