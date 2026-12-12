@@ -211,6 +211,7 @@ body.zieht #schacht { box-shadow: inset 0 0 0 4px #ff3d7f, inset 0 4px 14px #000
 <div class="lade" id="lade"><span class="lcd-rahmen"><canvas></canvas></span></div>
 
 <script src="zip.js"></script>
+<script src="siegel.js"></script>
 <script src="pixelschrift.js"></script>
 <script>
 const $ = (s) => document.querySelector(s);
@@ -352,10 +353,11 @@ async function nimmKarte(datei) {
   const steck = eintraege.get('spiel.json');
   const info = steck ? JSON.parse(await (await leseDatei(datei, steck)).text()) : {};
   if (!eintraege.has('index.html')) throw new Error('Der Karte fehlt index.html.');
+  const presse = await pruefeSiegel(datei, eintraege); // nur Karten aus einer offiziellen Presse
   const id = String(info.id || datei.name.replace(/\..*$/, '')).replace(/[^a-z0-9_-]/gi, '-').toLowerCase();
   let bild = datei.type === 'image/png' || /\.png$/i.test(datei.name) ? datei : null;
   if (!bild && eintraege.has('cover.png')) bild = await leseDatei(datei, eintraege.get('cover.png'));
-  await ablage('readwrite', (s) => s.put({ id, info, datei, bild, datum: Date.now() }, id));
+  await ablage('readwrite', (s) => s.put({ id, info, datei, bild, presse, datum: Date.now() }, id));
   navigator.serviceWorker?.controller?.postMessage({ vergiss: id });
   return { id, info };
 }
@@ -363,6 +365,13 @@ async function nimmKarte(datei) {
 async function ladeRegal(waehleId) {
   for (const k of karten) if (k.url) URL.revokeObjectURL(k.url);
   karten = (await ablage('readonly', (s) => s.getAll())) || [];
+  // Karten von vor dem Siegel einmal prüfen; ohne Siegel fliegen sie aus dem Regal (Spielstände bleiben)
+  const raus = [];
+  for (const k of karten.filter((x) => !x.presse)) {
+    try { k.presse = await pruefeSiegel(k.datei, await leseVerzeichnis(k.datei)); await ablage('readwrite', (s) => s.put(k, k.id)); }
+    catch (e) { if (/Browser zu alt/.test(e.message)) { melde(e.message); continue; } raus.push(k); await ablage('readwrite', (s) => s.delete(k.id)); }
+  }
+  if (raus.length) { karten = karten.filter((k) => !raus.includes(k)); melde(raus.map(titel).join(', ') + ': kein CoMsole-Siegel, ausgeworfen'); }
   for (const k of karten) k.url = k.bild ? URL.createObjectURL(k.bild) : '';
   ordne(waehleId);
 }
