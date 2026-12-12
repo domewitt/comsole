@@ -461,10 +461,12 @@ function stelleAuswahl() {
   if (!mass) return;
   const { W, d } = mass;
   $('#schiene').style.transform = `translateZ(${liste.length ? sel * d : d}px)`;
-  const [x, y, z] = inSzene(W * .5, W * .83);
+  // Die gezogene Karte kommt so weit nach vorn, dass sie ganz vor der Karte im Slot davor steht – sonst sticht deren Ecke durch.
+  // Das Verkleinern gleicht aus, dass sie durch die Nähe größer wirken würde.
+  const [x, y, z] = inSzene(W * 1.05, W * .83);
   for (const el of document.querySelectorAll('.k3d')) {
     const k = +el.dataset.k;
-    el.style.transform = k === sel ? `translate3d(${x},${y},${z}) rotateY(${-DREH_Y}deg) rotateX(${-DREH_X}deg)` : 'none';
+    el.style.transform = k === sel ? `translate3d(${x},${y},${z}) rotateY(${-DREH_Y}deg) rotateX(${-DREH_X}deg) scale3d(.92,.92,.92)` : 'none';
     el.style.setProperty('--steckt', k === sel ? '0px' : 'var(--slot)');
   }
   for (const p of document.querySelectorAll('.platz')) p.style.display = Math.abs(+p.dataset.k - sel) > 9 ? 'none' : '';
