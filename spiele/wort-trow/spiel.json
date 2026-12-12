@@ -2,7 +2,7 @@
   "format": 1,
   "id": "wort-trow",
   "titel": "Wort-Trow",
-  "version": "1.1",
+  "version": "1.2",
   "von": "CoMsole",
   "serie": "Minispiele",
   "nummer": 4,
@@ -10,7 +10,7 @@
   "art": "Party",
   "controller": true,
   "touch": true,
-  "farbe": "#100e1c",
+  "farbe": "#f3ecdc",
   "abgeleitet_von": null,
   "datum": "2026-12-12"
 }

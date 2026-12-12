@@ -5,116 +5,133 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Wort-Trow</title>
 <style>
+/* Optik: ein Siebdruck-Plakat. Papier, zwei Druckfarben (Pink für Spieler 1, Blau für Spieler 2), Gelb und Schwarz,
+   harte Schatten wie bei verrutschten Druckplatten. In der Mitte ein Gesicht, das spricht. */
 :root {
-  --grund: #100e1c; --karte: #1a1730; --rand: #312c52; --tinte: #f5f2ff; --leise: #a59fc6;
-  --s0: #ff7a59; --s1: #3fe0bd; --akzent: #9a86ff; --warn: #ffd166;
+  --papier: #f3ecdc; --schwarz: #171512; --pink: #ff4d8d; --blau: #2b50ff; --gelb: #ffd400; --weiss: #fffdf6;
+  --tinte: var(--pink); --auf: var(--schwarz);
+  --plakat: "Avenir Next Condensed", "Roboto Condensed", "sans-serif-condensed", Impact, "Arial Narrow", sans-serif;
   font-size: clamp(15px, 1.2vmin + 10px, 26px);
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 body {
-  background: var(--grund);
-  background: radial-gradient(120% 70% at 50% -10%, color-mix(in srgb, var(--akzent) 26%, transparent), transparent 62%), var(--grund);
-  color: var(--tinte);
-  font: 1rem/1.4 ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--papier); color: var(--schwarz);
+  font: 500 1rem/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
-  transition: background .4s;
-  overflow: auto;
+  overflow: hidden auto;
 }
-body[data-wer="0"] { --akzent: var(--s0); }
-body[data-wer="1"] { --akzent: var(--s1); }
+body[data-wer="1"] { --tinte: var(--blau); --auf: var(--weiss); }
+/* Rasterpunkte: gelbe Sonne oben rechts, ein Fleck in der Farbe des Spielers unten links */
+body::before, body::after { content: ""; position: fixed; border-radius: 50%; pointer-events: none; }
+body::before {
+  width: 78vmin; height: 78vmin; right: -22vmin; top: -20vmin;
+  background: radial-gradient(circle, var(--gelb) 0 34%, transparent 38%) 0 0 / 1.1rem 1.1rem;
+}
+body::after {
+  width: 60vmin; height: 60vmin; left: -24vmin; bottom: -22vmin; opacity: .55;
+  background: radial-gradient(circle, var(--tinte) 0 30%, transparent 34%) 0 0 / .8rem .8rem;
+}
+/* Papierkorn */
+#korn {
+  position: fixed; inset: 0; pointer-events: none; z-index: 3; mix-blend-mode: multiply; opacity: .5;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .1  0 0 0 0 .09  0 0 0 0 .07  0 0 0 .55 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+}
 #app {
-  min-height: 100%; max-width: 34rem; margin: 0 auto; display: flex; flex-direction: column; gap: 1rem;
-  padding: calc(1rem + env(safe-area-inset-top)) calc(1rem + env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom)) calc(1rem + env(safe-area-inset-left));
+  position: relative; z-index: 1; min-height: 100%; max-width: 34rem; margin: 0 auto; display: flex; flex-direction: column; gap: .8rem;
+  padding: calc(1rem + env(safe-area-inset-top)) calc(1.1rem + env(safe-area-inset-right)) calc(1.2rem + env(safe-area-inset-bottom)) calc(1.1rem + env(safe-area-inset-left));
 }
-.stand { display: flex; gap: .6rem; }
-.chip {
-  flex: 1; display: flex; justify-content: space-between; align-items: center; padding: .5rem .9rem; border-radius: 99px;
-  background: rgba(255, 255, 255, .05); border: 1px solid var(--rand); color: var(--leise); font-weight: 600; font-size: .9rem;
+
+/* Punktestand: zwei Abreißzettel */
+.stand { display: flex; gap: .8rem; }
+.zettel {
+  flex: 1; display: flex; justify-content: space-between; align-items: center; padding: .25rem .8rem;
+  border: 3px solid var(--schwarz); background: var(--papier); font: 800 1.05rem/1 var(--plakat); text-transform: uppercase; letter-spacing: .04em;
+  transform: rotate(-1.2deg);
 }
-.chip b { font-size: 1.15rem; color: var(--tinte); font-variant-numeric: tabular-nums; }
-.chip::before { content: ""; width: .6rem; height: .6rem; border-radius: 50%; background: var(--c); margin-right: .5rem; }
-.chip span { flex: 1; }
-.chip.dran { border-color: var(--c); color: var(--tinte); background: color-mix(in srgb, var(--c) 14%, transparent); }
-.c0 { --c: var(--s0); } .c1 { --c: var(--s1); }
+.zettel + .zettel { transform: rotate(1.4deg); }
+.zettel b { font-size: 1.9rem; font-weight: 900; }
+.zettel.dran { background: var(--c); color: var(--t); box-shadow: .25rem .25rem 0 var(--schwarz); }
+.c0 { --c: var(--pink); --t: var(--schwarz); } .c1 { --c: var(--blau); --t: var(--weiss); }
 
-.blatt { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 1rem; text-align: center; }
-.dran-zeile { margin: 0; color: var(--akzent); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; font-size: .8rem; }
-h1 { margin: 0; font-size: 1.9rem; line-height: 1.15; font-weight: 800; letter-spacing: -.01em; text-wrap: balance; }
-.text { margin: 0; color: var(--leise); font-size: 1.05rem; text-wrap: pretty; }
-.text b { color: var(--tinte); }
-
-.wellenfeld {
-  position: relative; height: 7rem; border-radius: 1.2rem; background: #141127; border: 1px solid var(--rand); padding: .9rem 1rem 1.6rem;
+.blatt { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: .8rem; text-align: center; min-height: 0; }
+.dran-zeile {
+  margin: 0; align-self: center; background: var(--schwarz); color: var(--papier); padding: .2rem .7rem;
+  font: 800 .95rem/1.2 var(--plakat); letter-spacing: .12em; text-transform: uppercase; transform: rotate(-2deg);
 }
-.wellenfeld canvas { width: 100%; height: 100%; display: block; }
-.wellenfeld small { position: absolute; left: 0; right: 0; bottom: .45rem; color: var(--leise); font-size: .75rem; font-weight: 600; }
-.wellenfeld.dreh { animation: dreh .5s cubic-bezier(.3, 1.3, .5, 1); }
-@keyframes dreh { from { transform: rotateY(180deg); } to { transform: none; } }
-
-.ring {
-  --p: 0; width: 9rem; height: 9rem; margin: 0 auto; border-radius: 50%; position: relative; display: grid; place-items: center;
-  border: 2px solid var(--rand);
+h1 {
+  margin: 0; font: 900 2.7rem/.92 var(--plakat); text-transform: uppercase; letter-spacing: -.005em; text-wrap: balance;
+  text-shadow: .055em .055em 0 var(--tinte);
 }
-.ring i { position: absolute; inset: .5rem; border-radius: 50%; background: var(--akzent); opacity: .9; transform: scale(calc(.45 + var(--p) * .55)); transition: transform .08s linear; }
-.ring span { position: relative; font-size: 1.6rem; font-weight: 800; color: #14101f; font-variant-numeric: tabular-nums; }
-.ring.warm i { background: var(--rand); animation: puls 1s ease-in-out infinite; }
-.ring.warm span { color: var(--leise); font-size: 1rem; }
-@keyframes puls { 50% { transform: scale(.6); } }
+.text { margin: 0; font-size: 1.05rem; text-wrap: pretty; }
+.text b { background: var(--c, var(--gelb)); color: var(--t, var(--schwarz)); padding: 0 .3em; font-weight: 700; white-space: nowrap; }
 
-.knoepfe { display: grid; gap: .6rem; }
+#kopf { flex: 1 1 9rem; min-height: 7rem; max-height: 15rem; width: 100%; display: block; }
+.uhr {
+  align-self: center; margin-top: -.6rem; background: var(--gelb); border: 3px solid var(--schwarz); box-shadow: .2rem .2rem 0 var(--schwarz);
+  padding: .1rem .7rem; font: 900 1.7rem/1.1 var(--plakat); font-variant-numeric: tabular-nums; transform: rotate(2deg);
+}
+
+.streifen { position: relative; border: 3px solid var(--schwarz); background: var(--weiss); box-shadow: .25rem .25rem 0 var(--schwarz); padding: .5rem .7rem 1.3rem; height: 5.2rem; }
+.streifen canvas { width: 100%; height: 100%; display: block; }
+.streifen small { position: absolute; left: 0; right: 0; bottom: .25rem; font: 700 .75rem/1 var(--plakat); letter-spacing: .1em; text-transform: uppercase; }
+
+.knoepfe { display: grid; gap: .75rem; padding-right: .3rem; }
 .knoepfe.zwei { grid-template-columns: 1fr 1fr; }
+.knoepfe.zwei .breit { grid-column: 1 / -1; }
 button {
-  font: inherit; font-weight: 700; font-size: 1.05rem; min-height: 3.3rem; padding: .5rem 1rem; border-radius: 1rem; cursor: pointer;
-  border: 1px solid var(--rand); background: rgba(255, 255, 255, .07); color: var(--tinte); touch-action: manipulation;
-  transition: transform .08s, background .2s;
+  font: 800 1.15rem/1.05 var(--plakat); text-transform: uppercase; letter-spacing: .04em; min-height: 3.1rem; padding: .4rem .8rem; cursor: pointer;
+  border: 3px solid var(--schwarz); border-radius: 0; background: var(--papier); color: var(--schwarz);
+  box-shadow: .3rem .3rem 0 var(--schwarz); touch-action: manipulation; transition: transform .06s, box-shadow .06s;
 }
-button.haupt { background: var(--akzent); border-color: transparent; color: #14101f; }
-button:active { transform: scale(.97); }
+button.haupt { background: var(--tinte); color: var(--auf); font-size: 1.5rem; font-weight: 900; min-height: 3.6rem; }
+button:active { transform: translate(.3rem, .3rem); box-shadow: 0 0 0 var(--schwarz); }
 button:disabled { opacity: .4; }
 button:focus { outline: none; }
-body.pad button.fokus { outline: 3px solid #fff; outline-offset: 3px; }
-.hinweis { margin: 0; min-height: 1.4em; color: var(--warn); font-weight: 600; font-size: .95rem; }
-.punkte { font-size: 4rem; font-weight: 900; color: var(--akzent); line-height: 1; }
+body.pad button.fokus { background: var(--gelb); color: var(--schwarz); transform: translate(-.15rem, -.15rem) rotate(-1.5deg); box-shadow: .5rem .5rem 0 var(--schwarz); }
+.hinweis { margin: 0; align-self: center; font-weight: 700; font-size: .95rem; }
+.hinweis:not(:empty) { background: var(--gelb); border: 3px solid var(--schwarz); padding: .3rem .6rem; }
+.punkte { font: 900 6rem/.8 var(--plakat); color: var(--tinte); text-shadow: .05em .05em 0 var(--schwarz); }
 
-/* Titel: das Wort und sein Spiegelbild */
-.logo { display: flex; justify-content: center; align-items: baseline; gap: .12em; font-size: min(4.2rem, 17vw); font-weight: 900; letter-spacing: -.03em; line-height: 1; }
-.logo span:first-child { background: linear-gradient(90deg, var(--s0), #ffb36b); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.logo .spiegel { transform: scaleX(-1); background: linear-gradient(90deg, var(--s1), #7fb6ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.logo::before { content: ""; order: 1; align-self: stretch; width: 3px; border-radius: 3px; background: var(--rand); }
-.logo .spiegel { order: 2; }
-.schritte { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; text-align: left; }
-.schritte li { display: flex; gap: .8rem; align-items: center; padding: .7rem .9rem; border-radius: 1rem; background: rgba(255, 255, 255, .05); border: 1px solid var(--rand); color: var(--leise); }
-.schritte li b { color: var(--tinte); }
-.schritte li::before { content: ""; flex: none; width: .7rem; height: .7rem; border-radius: 50%; background: var(--c); }
+/* Titel: das Wort in Pink, sein Spiegelbild in Blau darübergedruckt */
+.logo { font: 900 min(6.6rem, 29vw)/.8 var(--plakat); text-transform: uppercase; transform: rotate(-4deg); margin: .3rem 0; }
+.logo span { display: block; mix-blend-mode: multiply; color: var(--pink); }
+.logo .spiegel { color: var(--blau); transform: scaleX(-1); margin-top: -.13em; }
+.schritte { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; text-align: left; counter-reset: s; font-size: .98rem; }
+.schritte li { display: flex; gap: .6rem; align-items: center; counter-increment: s; }
+.schritte li::before {
+  content: counter(s); flex: none; width: 1.7rem; height: 1.7rem; display: grid; place-items: center;
+  background: var(--schwarz); color: var(--papier); font: 900 1.1rem/1 var(--plakat);
+}
 
 /* Kartenbild für die Presse: index.html?bild */
-body.bild #app { max-width: none; padding: 0; justify-content: center; align-items: center; gap: 5vh; }
-body.bild .logo { flex-direction: column; align-items: center; font-size: 30vw; gap: .04em; }
-body.bild .logo::before { width: 70vw; height: 1vw; align-self: center; }
-body.bild canvas { width: 76vw; height: 14vh; }
+body.bild #app { max-width: none; padding: 3vh 6vw 13vh; justify-content: center; gap: 0; }
+body.bild .logo { font-size: 33vw; text-align: center; margin: 0; }
+body.bild #kopf { flex: 1; max-height: none; }
 
-@media (prefers-reduced-motion: reduce) { .wellenfeld.dreh, .ring.warm i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { button { transition: none; } }
 </style>
 </head>
 <body>
 <div id="app"></div>
+<div id="korn"></div>
 <script>
 // Wort-Trow: Spieler 1 spricht ein Wort ins Mikrofon. Spieler 2 hört es rückwärts, spricht dieses Kauderwelsch nach,
 // und die CoMsole dreht seinen Versuch wieder um. Daraus muss er das Wort erraten.
 // Bedienung: antippen, oder mit Steuerkreuz/Pfeiltasten wählen und mit A bestätigen. Braucht Mikrofon und Ton.
 const MAXS = 10;        // längste Aufnahme in Sekunden
 const BALKEN = 48;      // Balken in der Wellen-Anzeige
-const FARBE = ['#ff7a59', '#3fe0bd'];
+const FARBE = ['#ff4d8d', '#2b50ff'];   // Druckfarbe je Spieler
+const SCHWARZ = '#171512', GELB = '#ffd400', WEISS = '#fffdf6';
 const app = document.getElementById('app');
 
 let szene = 'titel', geber = 0, punkte = [0, 0], versuche = 0, gewinn = 0;
 let wort = null, versuch = null;     // Aufnahmen: { vor, rueck, wellen, wellenRueck, dauer }
 let aufn = null, spielt = null, hinweis = '';
 let welle = null;                    // was im Wellenfeld steht: { wellen, farbe, name }
-let knoepfe = [], fokus = 0;
+let knoepfe = [], fokus = 0, wer = null;   // wer: welcher Spieler gerade dran ist
 const rater = () => 1 - geber;
-const N = (i) => `<b style="color:${FARBE[i]}">Spieler ${i + 1}</b>`;
+const N = (i) => `<b class="c${i}">Spieler ${i + 1}</b>`;
 
 // ---------- Ton ----------
 let ac = null;
@@ -265,7 +282,7 @@ function schneide(d, rate) {
 const sek = (s) => s.toFixed(1).replace('.', ',') + ' s';
 const W = {
   wort: () => ({ wellen: wort.wellen, farbe: FARBE[geber], name: 'Das Wort · ' + sek(wort.dauer) }),
-  wortRueck: () => ({ wellen: wort.wellenRueck, farbe: FARBE[geber], name: 'Das Wort, rückwärts' }),
+  wortRueck: () => ({ wellen: wort.wellenRueck, farbe: FARBE[geber], name: 'Das Wort, rückwärts', rueck: true }),
   versuch: () => ({ wellen: versuch.wellenRueck, farbe: FARBE[rater()], name: 'Dein Versuch, wieder umgedreht' }),
 };
 
@@ -287,26 +304,24 @@ function naechste() { geber = rater(); wort = versuch = null; versuche = 0; geh(
 // Baut die Seite für die aktuelle Szene. k: Knöpfe als [Text, Funktion, 'haupt'?]
 function zeige() {
   const g = geber, r = rater();
-  let wer = null, dran = '', kopf = '', text = '', mitte = '', k = [], zwei = false;
-  welle = null;
+  let dran = '', kopf = '', text = '', oben = '', unten = '', k = [];
+  wer = null; welle = null;
 
   if (aufn) {
     wer = szene === 'wort' ? g : r;
     dran = `Spieler ${wer + 1} spricht`;
     const warm = aufn.status === 'bitte';
     kopf = warm ? 'Mikrofon startet …' : 'Sprich jetzt!';
-    mitte = `<div class="ring ${warm ? 'warm' : ''}" id="ring"><i></i><span id="uhr">${warm ? 'gleich' : '0,0'}</span></div>
-      <div class="wellenfeld"><canvas id="bild"></canvas><small>höchstens ${MAXS} Sekunden</small></div>`;
+    unten = `<div class="uhr" id="uhr">${warm ? '…' : '0,0 s'}</div>
+      <div class="streifen"><canvas id="bild"></canvas><small>höchstens ${MAXS} Sekunden</small></div>`;
     k = [['Fertig', stoppe, 'haupt'], ['Abbrechen', brichAb]];
-    zwei = true;
   } else if (szene === 'titel') {
-    mitte = `<div class="logo"><span>Wort</span><span class="spiegel" aria-hidden="true">Wort</span></div>
-      <p class="text">Das Ratespiel zum Rückwärtssprechen.</p>
-      <ul class="schritte">
-        <li class="c0"><span><b>Spieler 1</b> spricht ein Wort ein.</span></li>
-        <li class="c1"><span><b>Spieler 2</b> hört es rückwärts und spricht es nach.</span></li>
-        <li class="c1"><span>Sein Versuch wird umgedreht. <b>Welches Wort war es?</b></span></li>
-      </ul>`;
+    oben = `<div class="logo"><span>Wort</span><span class="spiegel" aria-hidden="true">Wort</span></div>`;
+    unten = `<ol class="schritte">
+        <li><span>Spieler 1 spricht ein Wort ein.</span></li>
+        <li><span>Spieler 2 hört es rückwärts und spricht es nach.</span></li>
+        <li><span>Sein Versuch wird umgedreht. Welches Wort war es?</span></li>
+      </ol>`;
     k = [['Los geht’s', () => { audio(); geh('wort'); }, 'haupt']];
   } else if (szene === 'wort') {
     wer = g; dran = `Spieler ${g + 1} ist dran`;
@@ -328,14 +343,14 @@ function zeige() {
   } else if (szene === 'rater') {
     wer = r; dran = `Spieler ${r + 1}` + (versuche ? ` · Versuch ${versuche}` : '');
     if (!versuch) {
-      kopf = 'Hör zu und sprich es genau so nach';
+      kopf = 'Hör zu und sprich es nach';
       welle = W.wortRueck();
       k = [['Rückwärts anhören', () => spiele('rueck', wort.rueck, W.wortRueck()), 'haupt'], ['Nachsprechen', aufnahmeVersuch]];
     } else {
       kopf = 'Erkennst du das Wort?';
       welle = W.versuch();
-      k = [['Rückwärts anhören', () => spiele('rueck', wort.rueck, W.wortRueck())], ['Nochmal nachsprechen', aufnahmeVersuch],
-        ['Meinen Versuch hören', () => spiele('versuch', versuch.rueck, W.versuch())], ['Ich rate!', () => geh('raten'), 'haupt']];
+      k = [['Original rückwärts', () => spiele('rueck', wort.rueck, W.wortRueck())], ['Mein Versuch', () => spiele('versuch', versuch.rueck, W.versuch())],
+        ['Nochmal nachsprechen', aufnahmeVersuch, 'breit'], ['Ich rate!', () => geh('raten'), 'haupt']];
     }
   } else if (szene === 'raten') {
     wer = r; dran = `Spieler ${r + 1} rät`;
@@ -347,25 +362,28 @@ function zeige() {
     kopf = 'Das war das Wort';
     text = `Hat ${N(r)} richtig geraten?`;
     welle = W.wort();
-    k = [['Ja', () => urteil(true), 'haupt'], ['Nein', () => urteil(false)], ['Nochmal hören', () => spiele('wort', wort.vor, W.wort())]];
+    k = [['Ja', () => urteil(true), 'haupt'], ['Nein', () => urteil(false), 'haupt'], ['Nochmal hören', () => spiele('wort', wort.vor, W.wort()), 'breit']];
   } else if (szene === 'ergebnis') {
     wer = r; dran = gewinn ? 'Richtig!' : 'Leider nein';
-    mitte = `<div class="punkte">${gewinn ? '+' + gewinn : '0'}</div>`;
+    oben = `<div class="punkte">${gewinn ? '+' + gewinn : '0'}</div>`;
     text = gewinn ? `${gewinn === 1 ? 'Punkt' : 'Punkte'} für ${N(r)}` + (versuche > 1 ? ` nach ${versuche} Versuchen.` : ' im ersten Versuch.') : `Kein Punkt für ${N(r)}.`;
     k = [['Nächste Runde', naechste, 'haupt']];
   }
 
   document.body.dataset.wer = wer ?? '';
+  const zwei = aufn || k.some(([, , art]) => art === 'breit');
   const stand = szene === 'titel' ? '' : `<div class="stand">${[0, 1].map((i) =>
-    `<div class="chip c${i} ${i === wer ? 'dran' : ''}"><span>Spieler ${i + 1}</span><b>${punkte[i]}</b></div>`).join('')}</div>`;
+    `<div class="zettel c${i} ${i === wer ? 'dran' : ''}"><span>Spieler ${i + 1}</span><b>${punkte[i]}</b></div>`).join('')}</div>`;
   app.innerHTML = `${stand}<div class="blatt">
     ${dran ? `<p class="dran-zeile">${dran}</p>` : ''}
     ${kopf ? `<h1>${kopf}</h1>` : ''}
-    ${mitte}
+    ${oben}
+    <canvas id="kopf"></canvas>
+    ${unten}
+    ${welle ? `<div class="streifen"><canvas id="bild"></canvas><small id="marke"></small></div>` : ''}
     ${text ? `<p class="text">${text}</p>` : ''}
-    ${welle ? `<div class="wellenfeld" id="feld"><canvas id="bild"></canvas><small id="marke"></small></div>` : ''}
     <p class="hinweis">${hinweis}</p>
-    <div class="knoepfe ${zwei ? 'zwei' : ''}">${k.map(([t, , art]) => `<button class="${art || ''}">${t}</button>`).join('')}</div>
+    <div class="knoepfe ${zwei ? 'zwei' : ''}">${k.map(([t, , art]) => `<button class="${art === 'haupt' && zwei && !aufn && szene !== 'urteil' ? 'haupt breit' : art || ''}">${t}</button>`).join('')}</div>
   </div>`;
   knoepfe = [...app.querySelectorAll('button')];
   knoepfe.forEach((b, i) => { b.onclick = () => { hinweis = ''; k[i][1](); }; });
@@ -420,58 +438,100 @@ function leseController() {
 }
 
 // ---------- Bild ----------
-function balken(c, werte, farbe, anteil) {
+function leinwand(c) {
   const dpr = window.devicePixelRatio || 1, b = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr);
-  if (!b || !h) return;
+  if (!b || !h) return null;
   if (c.width !== b || c.height !== h) { c.width = b; c.height = h; }
-  const x = c.getContext('2d'), n = werte.length, schritt = b / n, dick = Math.max(2, schritt * 0.55);
-  x.clearRect(0, 0, b, h);
-  x.lineCap = 'round'; x.lineWidth = dick;
+  const x = c.getContext('2d');
+  x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, b, h);
+  return { x, b, h };
+}
+
+// Tonstreifen: ein Balken je Stück der Aufnahme. anteil: wie weit der Ton schon gespielt ist (0 bis 1), sonst null
+function balken(c, werte, farbe, anteil) {
+  const l = leinwand(c); if (!l) return;
+  const { x, b, h } = l, n = werte.length, schritt = b / n, dick = Math.max(2, schritt * 0.6);
   for (let i = 0; i < n; i++) {
-    const hoehe = Math.max(0.03, werte[i]) * (h - dick) / 2, mx = (i + 0.5) * schritt;
-    x.strokeStyle = farbe;
-    x.globalAlpha = anteil === null || (i + 0.5) / n <= anteil ? 1 : 0.3;
-    x.beginPath(); x.moveTo(mx, h / 2 - hoehe); x.lineTo(mx, h / 2 + hoehe); x.stroke();
+    const hoehe = Math.max(0.04, werte[i]) * h / 2, mx = (i + 0.5) * schritt;
+    x.fillStyle = anteil !== null && (i + 0.5) / n <= anteil ? farbe : SCHWARZ;
+    x.globalAlpha = anteil === null || (i + 0.5) / n <= anteil ? 1 : 0.28;
+    x.fillRect(mx - dick / 2, h / 2 - hoehe, dick, hoehe * 2);
   }
   x.globalAlpha = 1;
 }
 
-let marke = null;
-function bild() {
+// Das Gesicht: zwei Augen und ein Mund in der Farbe des Spielers. auf: wie weit der Mund offen ist (0 bis 1),
+// winkel: Drehung (bei rückwärts steht es kopf), blick: wohin die Augen schauen, zu: Augen geschlossen
+function gesicht(c, o) {
+  const l = leinwand(c); if (!l) return;
+  const { x, b, h } = l, s = Math.min(b / 330, h / 252);
+  x.translate(b / 2, h / 2); x.rotate(o.winkel); x.scale(s, s);
+  const ry = 13 + o.auf * 58, rx = 112 - o.auf * 18, my = 46, ay = -66;
+  const ell = (cx, cy, a, bb) => { x.beginPath(); x.ellipse(cx, cy, a, bb, 0, 0, Math.PI * 2); };
+  // Harter Schatten, immer nach rechts unten, auch wenn das Gesicht kopfsteht
+  const sx = 7 * Math.cos(-o.winkel) - 8 * Math.sin(-o.winkel), sy = 7 * Math.sin(-o.winkel) + 8 * Math.cos(-o.winkel);
+  x.fillStyle = SCHWARZ;
+  for (const ex of [-56, 56]) { ell(ex + sx, ay + sy, 34, 34); x.fill(); }
+  ell(sx, my + sy, rx + 18, ry + 18); x.fill();
+  x.lineWidth = 6; x.strokeStyle = SCHWARZ;
+  // Augen
+  for (const ex of [-56, 56]) {
+    ell(ex, ay, 31, 31); x.fillStyle = o.zu ? o.farbe : WEISS; x.fill(); x.stroke();
+    if (o.zu) { x.beginPath(); x.moveTo(ex - 22, ay + 4); x.quadraticCurveTo(ex, ay + 16, ex + 22, ay + 4); x.stroke(); }
+    else { ell(ex + o.blick[0] * 13, ay + o.blick[1] * 13, 14, 14); x.fillStyle = SCHWARZ; x.fill(); }
+  }
+  // Lippen, Mundhöhle, Zunge, Zähne
+  ell(0, my, rx + 15, ry + 15); x.fillStyle = o.farbe; x.fill(); x.stroke();
+  ell(0, my, rx, ry); x.fillStyle = SCHWARZ; x.fill();
+  x.save(); x.clip();
+  ell(0, my + ry + 6, rx * 0.62, ry * 0.75); x.fillStyle = GELB; x.fill();
+  const zh = Math.min(26, ry * 0.6), zb = (rx * 2 - 16) / 6;
+  x.fillStyle = WEISS;
+  for (let i = 0; i < 6; i++) { x.beginPath(); x.rect(-rx + 8 + i * zb + 2.5, my - ry - 4, zb - 5, zh + 4); x.fill(); }
+  x.restore();
+}
+
+let marke = null, mAuf = 0, mWinkel = 0;
+function bild(t) {
   leseController();
   const c = document.getElementById('bild');
+  const anteil = spielt ? Math.max(0, Math.min(1, (ac.currentTime - spielt.start) / spielt.dauer)) : null;
+  // Was das Gesicht gerade tut
+  let auf = 0, blick = [0, 0.15], farbe = FARBE[wer ?? 0], kopfsteht = false;
   if (aufn) {
-    const ring = document.getElementById('ring'), uhr = document.getElementById('uhr');
-    if (aufn.status === 'laeuft' && ring) {
-      ring.style.setProperty('--p', aufn.laut.toFixed(2));
-      uhr.textContent = (aufn.n / ac.sampleRate).toFixed(1).replace('.', ',');
+    if (aufn.status === 'laeuft') {
+      auf = aufn.laut;
+      const uhr = document.getElementById('uhr'); if (uhr) uhr.textContent = sek(aufn.n / ac.sampleRate);
     }
     const p = aufn.pegel.slice(-BALKEN);
-    if (c) balken(c, [...Array(BALKEN - p.length).fill(0), ...p], FARBE[szene === 'wort' ? geber : rater()], null);
-  } else if (c && welle) {
-    if (marke !== welle.name) {
-      const feld = document.getElementById('feld');
-      document.getElementById('marke').textContent = welle.name;
-      if (marke !== null) { feld.classList.remove('dreh'); void feld.offsetWidth; feld.classList.add('dreh'); }
-      marke = welle.name;
+    if (c) balken(c, [...Array(BALKEN - p.length).fill(0), ...p], SCHWARZ, null);
+  } else {
+    if (welle) {
+      farbe = welle.farbe; kopfsteht = !!welle.rueck;
+      if (c) {
+        if (marke !== welle.name) { document.getElementById('marke').textContent = welle.name; marke = welle.name; }
+        balken(c, welle.wellen, welle.farbe, anteil);
+      }
+      if (anteil !== null) { auf = welle.wellen[Math.min(BALKEN - 1, Math.floor(anteil * BALKEN))]; blick = [Math.sin(t / 140) * 0.7, Math.cos(t / 190) * 0.4]; }
     }
-    const anteil = spielt ? Math.max(0, Math.min(1, (ac.currentTime - spielt.start) / spielt.dauer)) : null;
-    balken(c, welle.wellen, welle.farbe, anteil);
+    if (szene === 'titel') { auf = Math.max(0, Math.sin(t / 230)) * Math.max(0, Math.sin(t / 1900)) * 0.8; blick = [Math.sin(t / 900) * 0.8, 0.2]; }
+    if (szene === 'gib' || (szene === 'wort' && !wort)) blick = [Math.sin(t / 700) * 0.9, -0.2];
+    if (szene === 'raten') blick = [0.5, -0.8];
+    if (szene === 'ergebnis') { auf = gewinn ? 0.55 + 0.4 * Math.sin(t / 80) : 0; blick = gewinn ? [0, -0.5] : [0, 0.9]; }
   }
+  mAuf += (auf - mAuf) * 0.4;
+  mWinkel += ((kopfsteht ? Math.PI : 0) - mWinkel) * 0.14;
+  const k = document.getElementById('kopf');
+  if (k) gesicht(k, { auf: mAuf, farbe, winkel: mWinkel, blick, zu: t % 3600 < 140 || (szene === 'ergebnis' && !!gewinn) });
   requestAnimationFrame(bild);
 }
 
 if (new URLSearchParams(location.search).has('bild')) {
-  // Kartenbild für die Presse: das Wort, sein Spiegelbild und eine Tonwelle
+  // Kartenbild für die Presse: das Wort, sein Spiegelbild und das Gesicht
   document.body.classList.add('bild');
-  app.innerHTML = `<div class="logo"><span>Wort</span><span class="spiegel">Wort</span></div><canvas id="bild"></canvas>`;
-  const werte = Array.from({ length: 40 }, (_, i) => (0.35 + 0.65 * Math.abs(Math.sin(i * 0.8))) * (0.25 + 0.75 * Math.sin(i * Math.PI / 39)));
-  const c = document.getElementById('bild'), halb = () => {
-    balken(c, werte, FARBE[0], null);
-    const x = c.getContext('2d');   // rechte Hälfte in der Farbe von Spieler 2
-    x.globalCompositeOperation = 'source-atop'; x.fillStyle = FARBE[1]; x.fillRect(c.width / 2, 0, c.width / 2, c.height); x.globalCompositeOperation = 'source-over';
-  };
-  halb(); addEventListener('resize', halb);
+  app.innerHTML = `<div class="logo"><span>Wort</span><span class="spiegel">Wort</span></div><canvas id="kopf"></canvas>`;
+  const mal = () => gesicht(document.getElementById('kopf'), { auf: 0.75, farbe: FARBE[0], winkel: 0, blick: [0.4, -0.3], zu: false });
+  mal(); addEventListener('resize', mal);
 } else {
   zeige();
   requestAnimationFrame(bild);
