@@ -2,7 +2,7 @@
 
 **Die Community-Konsole.** Spiele sind Sammelkarten: eine Bilddatei, in der das ganze Spiel steckt. Man verschickt sie per WhatsApp, legt sie in die CoMsole und spielt – mit Controller, am Fernseher, Computer oder Handy.
 
-Jeder kann Karten bauen, zum Beispiel mit Claude oder einer anderen KI. In jeder Karte liegen die Regeln, nach denen sie gebaut ist.
+Spiele bauen kann jeder, zum Beispiel mit Claude oder einer anderen KI. In jeder Karte liegen die Regeln, nach denen sie gebaut ist. **Gepresst werden Karten aber nur in offiziellen Pressen:** Jede Karte trägt ein Siegel, und die CoMsole spielt nur Karten mit echtem Siegel.
 
 **Spielen:** https://domewitt.github.io/comsole/
 
@@ -33,9 +33,19 @@ Nach dem ersten Öffnen läuft alles auch ohne Internet. Karten bleiben im Gerä
 
 1. Spiel als Ordner mit `index.html`, `spiel.json` und `REGELN.md`, gern auch `cover.png` (siehe [karten/FORMAT.md](karten/FORMAT.md)).
 2. Optional Töne verkleinern: `werkzeug/kodiere.sh` (braucht ffmpeg).
-3. Pressen: `python3 werkzeug/packe.py kartenbild.png spiel-ordner/ meinspiel.spiel.png`
+3. Pressen lassen: Das geht nur in einer offiziellen Presse (siehe unten).
 
-Fertig ist eine Datei, die überall als Bild angezeigt wird und in der CoMsole spielt. Die Presse macht aus dem Bild eine CoMsole-Spielkassette, damit man Karten in der Galerie sofort erkennt und per Suche nach „CoMsole“ findet. Bis 15 MB ist es eine Light-Karte, mehr als 30 MB geht nicht. Die Presse braucht Pillow (`pip install pillow`).
+Fertig ist eine Datei, die überall als Bild angezeigt wird und in der CoMsole spielt. Die Presse macht aus dem Bild eine CoMsole-Spielkassette, damit man Karten in der Galerie sofort erkennt und per Suche nach „CoMsole“ findet. Bis 15 MB ist es eine Light-Karte, mehr als 30 MB geht nicht.
+
+### Offizielle Pressen
+
+Die Presse unterschreibt jede Karte mit ihrem geheimen Schlüssel. Die CoMsole prüft das Siegel und nimmt nur Karten, die unverändert aus einer offiziellen Presse kommen. Wie das Siegel funktioniert, steht in [karten/FORMAT.md](karten/FORMAT.md#siegel).
+
+- **Stammpresse (CoMsole):** `python3 werkzeug/packe.py kartenbild.png spiel-ordner/ meinspiel.spiel.png`. Der Schlüssel liegt in `~/.comsole/presse.key`, nie im Repo.
+- **Weitere Pressen** brauchen eine Freigabe der Stammpresse: `python3 werkzeug/schluessel.py neu` legt einen eigenen Schlüssel an. Den angezeigten öffentlichen Schlüssel schickst du an CoMsole und bekommst eine Freigabe zurück, die nach `~/.comsole/presse.json` kommt.
+- Karten prüfen: `python3 werkzeug/schluessel.py pruefe meinspiel.spiel.png`
+
+Die Presse braucht Pillow und cryptography (`pip install pillow cryptography`).
 
 ## Mitmachen
 

@@ -7,6 +7,7 @@ Eine Spielkarte ist ein Bild (PNG, auch bewegt), hinten hängt ein ZIP dran.
 Im ZIP liegen mindestens: `REGELN.md`, `spiel.json`, `index.html`. Empfohlen: `cover.png`.
 Das Bild sieht immer aus wie eine CoMsole-Spielkassette mit dem Schriftzug „CoMsole“. Das zeichnet die Kartenpresse.
 Größe: bis 15 MB ist die Karte „Light“, höchstens 30 MB.
+Jede Karte trägt ein Siegel (`siegel.json`) ihrer Presse. Pressen können nur offizielle Pressen, die CoMsole spielt nur Karten mit echtem Siegel.
 
 ## Was die CoMsole bietet
 - Das Spiel läuft im ganzen Fenster: Computer, Fernseher, Handy hoch und quer. Bitte jede Bildgröße mitmachen.
@@ -35,4 +36,4 @@ Spieler, Art und Größe stehen unten auf der Kassette und in der Anzeige der Co
 1. Änderung machen
 2. In `spiel.json` die `version` hochzählen
 3. Bei fremden Karten `abgeleitet_von` eintragen und `von` auf deinen Namen setzen
-4. Mit der Kartenpresse neu pressen: `python3 werkzeug/packe.py spielbild.png spiel-ordner/ meinspiel.spiel.png`
+4. In einer offiziellen Presse neu pressen lassen. Nur Karten mit echtem Siegel spielen in der CoMsole, und jede Änderung an einer gepressten Karte macht das Siegel ungültig.

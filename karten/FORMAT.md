@@ -44,6 +44,7 @@ Alle anderen Angaben aus dem Ausgangsbild (z. B. ein echter Aufnahmeort) fallen 
 | `spiel.json` | ja | Steckbrief (unten) |
 | `REGELN.md` | ja | Die Regeln der CoMsole, für Menschen und KIs |
 | `cover.png` | empfohlen | Bild fürs Regal, wenn die Karte kein Bild ist |
+| `siegel.json` | ja | Das Siegel der Presse, schreibt die Presse selbst (unten) |
 | alles andere | – | Code, Töne, Bilder, Modelle – in beliebigen Unterordnern |
 
 ## spiel.json
@@ -70,6 +71,28 @@ Alle anderen Angaben aus dem Ausgangsbild (z. B. ein echter Aufnahmeort) fallen 
 - `spieler`: [wenigste, meiste]. `art`: kurz, z. B. Kampf, Rennen, Puzzle. Beides steht auf der Kassette.
 - `touch`: `true`, wenn das Spiel eine eigene Touch-Steuerung mitbringt. Dann blendet die CoMsole ihr Steuerkreuz nicht ein.
 - `abgeleitet_von`: bei Remixen die Vorlage, z. B. `"roboter-kampf-arena@1.4"`. Daraus entsteht der Stammbaum.
+
+## Siegel
+
+Die CoMsole spielt nur Karten aus einer **offiziellen Presse**. Jede Presse hat einen geheimen Ed25519-Schlüssel (`~/.comsole/presse.key`) und legt beim Pressen eine `siegel.json` in die Karte:
+
+```json
+{
+ "format": 1,
+ "presse": { "name": "CoMsole", "schluessel": "<öffentlicher Schlüssel>" },
+ "bild": "<SHA-256 des Kartenbilds>",
+ "dateien": [["index.html", "<SHA-256>"], ["spiel.json", "<SHA-256>"]],
+ "signatur": "<Ed25519-Unterschrift>"
+}
+```
+
+- **Unterschrieben** wird dieser Text (Zeilen mit `\n`, auch am Ende): `CoMsole-Siegel 1`, `presse <schlüssel>`, `bild <prüfsumme oder ->`, dann je Datei `datei <prüfsumme> <pfad>` in der Reihenfolge von `dateien`.
+- **Die CoMsole prüft:** Die Unterschrift ist echt, jede Datei im ZIP steht in `dateien` (keine mehr, keine weniger) und hat die richtige Prüfsumme, und das Kartenbild vor dem ZIP ist unverändert. Eine `.spiel` ohne Bild ist erlaubt. Karten ohne gültiges Siegel nimmt die CoMsole nicht an, ältere Karten ohne Siegel wirft sie aus dem Regal (die Spielstände bleiben).
+- **Stammpresse:** Ihr öffentlicher Schlüssel steht in `docs/siegel.js` (`STAMM`). Sie unterschreibt direkt.
+- **Freigegebene Pressen** tragen in `presse` zusätzlich ein `zertifikat`: die Unterschrift der Stammpresse über `CoMsole-Presse 1`, `name <name>`, `schluessel <schlüssel>`. Ausstellen: `python3 werkzeug/schluessel.py freigeben NAME SCHLÜSSEL`. Die CoMsole braucht dafür kein Update.
+- **Sperren:** Den Schlüssel einer Presse in `GESPERRT` in `docs/siegel.js` eintragen und veröffentlichen. Dann spielen alle Karten dieser Presse nicht mehr.
+
+Wer eine fertige Karte entpackt und neu presst, bekommt ein neues Siegel. Ein altes `siegel.json` im Spielordner lässt die Presse weg.
 
 ## So spielt die CoMsole eine Karte ab
 

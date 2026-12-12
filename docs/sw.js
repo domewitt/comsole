@@ -2,10 +2,10 @@
 // 1. hält die CoMsole selbst offline vor (Hülle),
 // 2. liefert dem Spiel seine Dateien direkt aus der Karte (spiel/<karten-id>/<pfad>),
 // 3. nimmt Karten an, die auf Android über „Teilen → CoMsole“ kommen (POST an ./teilen).
-importScripts('zip.js');
+importScripts('zip.js', 'siegel.js');
 
-const VERSION = 'comsole-3';
-const HUELLE = ['./', 'index.html', 'zip.js', 'pixelschrift.js', 'im-spiel.js', 'manifest.webmanifest',
+const VERSION = 'comsole-4';
+const HUELLE = ['./', 'index.html', 'zip.js', 'siegel.js', 'pixelschrift.js', 'im-spiel.js', 'manifest.webmanifest',
   'symbole/symbol-192.png', 'symbole/symbol-512.png', 'symbole/symbol-maskable-512.png', 'symbole/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
@@ -24,6 +24,8 @@ async function holeKarte(id) {
   const satz = await ablage('readonly', (s) => s.get(id));
   if (!satz) return null;
   const karte = { blob: satz.datei, eintraege: await leseVerzeichnis(satz.datei) };
+  // Nur Karten mit Siegel bekommen ihre Dateien ausgeliefert
+  try { await pruefeSiegel(karte.blob, karte.eintraege); } catch (e) { karte.fehlt = e.message; }
   offen.set(id, karte);
   return karte;
 }
@@ -60,6 +62,7 @@ async function liefere(rest) {
   if (pfad === '' || pfad.endsWith('/')) pfad += 'index.html';
   const karte = await holeKarte(id);
   if (!karte || !karte.eintraege) return new Response('Karte nicht gefunden', { status: 404 });
+  if (karte.fehlt) return new Response(karte.fehlt, { status: 403, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
   const eintrag = karte.eintraege.get(pfad);
   if (!eintrag) return new Response('', { status: 404 });
   let inhalt = await leseDatei(karte.blob, eintrag);

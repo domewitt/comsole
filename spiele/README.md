@@ -22,4 +22,6 @@ Neu pressen nach einer Änderung (Version in `spiel.json` hochzählen):
 sh spiele/presse.sh
 ```
 
+Das geht nur mit dem Schlüssel der Stammpresse in `~/.comsole/presse.key` (siehe [Offizielle Pressen](../README.md#offizielle-pressen)).
+
 Danach die Version in der [Kartenliste](../KARTEN.md) nachtragen.
