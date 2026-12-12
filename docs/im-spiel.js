@@ -76,6 +76,9 @@
 
   // Kein Doppeltipp-Zoom im Spiel
   document.documentElement.style.touchAction = 'manipulation';
+  // Kein Zwei-Finger-Zoom im Spiel (iOS zoomt sonst die ganze CoMsole, aus der man dann nicht mehr herauskommt)
+  for (const g of ['gesturestart', 'gesturechange']) document.addEventListener(g, (e) => e.preventDefault(), { passive: false });
+  document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 
   // 4. Pause-Taste gehört der CoMsole
   addEventListener('keydown', (e) => {
