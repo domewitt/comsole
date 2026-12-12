@@ -19,6 +19,7 @@ for s in $spiele; do
     --window-size=788,860 --screenshot="$tmp/cover.png" "file://$tmp/index.html?bild" >/dev/null 2>&1
   printf '%s: ' "$s"
   python3 "$wurzel/werkzeug/packe.py" "$tmp/cover.png" "$tmp" "$hier/karten/$s.spiel.png"
-  if [ -d "$HOME/Downloads" ]; then cp "$hier/karten/$s.spiel.png" "$HOME/Downloads/"; fi
+  # Erst löschen, dann kopieren: Nur so zeigt der Finder die Karte als neu hinzugefügt an
+  if [ -d "$HOME/Downloads" ]; then rm -f "$HOME/Downloads/$s.spiel.png"; cp "$hier/karten/$s.spiel.png" "$HOME/Downloads/"; fi
   rm -rf "$tmp"
 done
