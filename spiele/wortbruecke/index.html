@@ -26,8 +26,10 @@ body {
   height: 100%; max-width: 62rem; margin: 0 auto; display: flex; flex-direction: column; gap: .7rem;
   padding: calc(.8rem + env(safe-area-inset-top)) calc(1rem + env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom)) calc(1rem + env(safe-area-inset-left));
 }
-.kopf { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; font: 700 .85rem/1 var(--plakat); letter-spacing: .14em; text-transform: uppercase; color: var(--blass); }
+.kopf { display: flex; justify-content: space-between; align-items: center; gap: 1rem; font: 700 .85rem/1 var(--plakat); letter-spacing: .14em; text-transform: uppercase; color: var(--blass); }
 .kopf b { color: var(--linie); font-size: 1.3rem; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.neu { padding: .35rem .7rem; border: 1.5px solid var(--blass); border-radius: .3rem; background: transparent; color: var(--blass); font: inherit; letter-spacing: .1em; text-transform: uppercase; }
+.neu.frage { border-color: var(--rot); background: var(--rot); color: var(--tief); }
 .ansage { margin: 0; min-height: 2.7em; font-size: 1rem; text-wrap: balance; }
 .ansage strong { color: var(--gelb); font-weight: 700; }
 h1 { margin: 0; font: 900 clamp(2.6rem, 13vmin, 6rem)/.9 var(--plakat); text-transform: uppercase; letter-spacing: .01em; }
@@ -86,7 +88,7 @@ body.bild h1 { font-size: 7.2rem; }
 // Zwölf Wörter liegen aus. Wer den Tipp gibt, sieht als Einziger, welche davon gesucht sind, und sagt laut EIN Wort,
 // das sie verbindet. Die anderen tippen die Wörter an, die gemeint sein könnten. Jeder Treffer zählt einen Punkt,
 // wer alle findet, bekommt einen dazu. Ein falsches Wort beendet die Runde. Acht Runden, die Brücken werden länger.
-// Gesprochen wird am Tisch, das Spiel braucht weder Tastatur noch Mikrofon.
+// Gesprochen wird am Tisch, das Spiel braucht weder Tastatur noch Mikrofon. Oben in der Mitte: Neu starten (zweimal tippen).
 const WOERTER = `Bank Schloss Birne Kiefer Strauß Ball Blatt Hahn Decke Schlange Maus Flügel Nagel Stern Leiter Tor Ton Schimmel
 Bremse Mutter Pony Krone Kater Läufer Bart Karte Netz Zug Bahn Gericht Absatz Fliege Mars Rock Schale Stift Strom Tau Schild
 Steuer Kette Pflaster Feder Riegel Atlas Bogen Boxer Mandel Linse Erde Golf Hering Kapelle Kiwi Kohle Laster Mine Note Pass
@@ -145,7 +147,18 @@ function el(tag, attribute = {}, ...kinder) {
   return e;
 }
 const taste = (text, klick, leise) => el('button', { class: 'taste' + (leise ? ' leise' : ''), klick }, text);
-const kopf = () => el('div', { class: 'kopf' }, el('span', {}, 'Runde ', el('b', {}, (runde + 1) + '/' + RUNDEN.length)), el('span', {}, 'Punkte ', el('b', {}, String(punkte))));
+const kopf = () => el('div', { class: 'kopf' }, el('span', {}, 'Runde ', el('b', {}, (runde + 1) + '/' + RUNDEN.length)),
+  el('button', { class: 'neu' + (frage ? ' frage' : ''), klick: neustart }, frage ? 'Wirklich neu?' : 'Neu starten'),
+  el('span', {}, 'Punkte ', el('b', {}, String(punkte))));
+
+// Neu starten braucht zwei Tipper, damit mitten im Spiel nichts aus Versehen verloren geht
+let frage = false, frageUhr = 0;
+function neustart() {
+  clearTimeout(frageUhr);
+  if (frage) { frage = false; start(); return; }
+  frage = true; zeige();
+  frageUhr = setTimeout(() => { frage = false; zeige(); }, 3000);
+}
 
 function brueckenbild(links, mitte, rechts) {
   // Zwei Wörter als Pfeiler, der Tipp als Bogen darüber
@@ -216,11 +229,11 @@ function zeige() {
       el('div', { class: 'leiste' }, taste('Noch einmal', start), taste('Zum Titel', () => geh('titel'), true))));
   }
   // Mit Controller oder Tastatur liegt der Zeiger gleich auf der wichtigsten Taste
-  if (document.body.classList.contains('tasten')) (app.querySelector('.taste:not(.leise):not(:disabled)') || app.querySelector('button:not(:disabled)'))?.focus();
+  if (document.body.classList.contains('tasten')) ((frage && app.querySelector('.neu')) || app.querySelector('.taste:not(.leise):not(:disabled)') || app.querySelector('button:not(:disabled)'))?.focus();
 }
 
 function geh(wohin) { seite = wohin; ton(440, 0.06); zeige(); }
-function start() { runde = 0; punkte = 0; stapel = []; gemischt = false; neueAuslage(); geh('uebergabe'); }
+function start() { clearTimeout(frageUhr); frage = false; runde = 0; punkte = 0; stapel = []; gemischt = false; neueAuslage(); geh('uebergabe'); }
 
 function tippe(i) {
   if (seite !== 'raten' || ergebnis || getippt.has(i)) return;
