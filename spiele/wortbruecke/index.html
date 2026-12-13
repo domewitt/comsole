@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Wortbrücke</title>
+<style>
+/* Optik: eine Blaupause. Tiefblaues Zeichenpapier mit Raster, weiße Linien, die Zielwörter in Markergelb.
+   Aufbau: Kopfzeile, Ansage, Wortraster (3 Spalten hoch, 4 Spalten quer), unten die Taste. Eine Welt, kein Hell/Dunkel. */
+:root {
+  color-scheme: dark;
+  --blau: #17377a; --tief: #0f2658; --linie: #e9f1ff; --blass: #9db6ea; --gelb: #ffd23f; --gruen: #5fe0a0; --rot: #ff7a6b;
+  --plakat: "Avenir Next Condensed", "Roboto Condensed", "sans-serif-condensed", "Arial Narrow", Impact, sans-serif;
+  --text: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: clamp(15px, 1.3vmin + 10px, 28px);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--blau); color: var(--linie); font: 500 1rem/1.35 var(--text); overflow: hidden;
+  background-image: linear-gradient(rgba(233,241,255,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(233,241,255,.07) 1px, transparent 1px);
+  background-size: 1.5rem 1.5rem;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+}
+#app {
+  height: 100%; max-width: 62rem; margin: 0 auto; display: flex; flex-direction: column; gap: .7rem;
+  padding: calc(.8rem + env(safe-area-inset-top)) calc(1rem + env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom)) calc(1rem + env(safe-area-inset-left));
+}
+.kopf { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; font: 700 .85rem/1 var(--plakat); letter-spacing: .14em; text-transform: uppercase; color: var(--blass); }
+.kopf b { color: var(--linie); font-size: 1.3rem; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.ansage { margin: 0; min-height: 2.7em; font-size: 1rem; text-wrap: balance; }
+.ansage strong { color: var(--gelb); font-weight: 700; }
+h1 { margin: 0; font: 900 clamp(2.6rem, 13vmin, 6rem)/.9 var(--plakat); text-transform: uppercase; letter-spacing: .01em; }
+h2 { margin: 0; font: 800 1.9rem/1 var(--plakat); text-transform: uppercase; letter-spacing: .03em; text-wrap: balance; }
+
+.raster { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 1fr; gap: .5rem; }
+@media (orientation: landscape) { .raster { grid-template-columns: repeat(4, 1fr); } }
+button { font: inherit; color: inherit; cursor: pointer; }
+.wort {
+  min-width: 0; padding: .2rem; border: 2px solid var(--linie); border-radius: .3rem; background: var(--tief);
+  font: 800 clamp(.8rem, 4vw, 1.6rem)/1.05 var(--plakat); letter-spacing: .03em; text-transform: uppercase; overflow-wrap: anywhere;
+  position: relative;
+}
+.wort.ziel { background: var(--gelb); border-color: var(--gelb); color: var(--tief); }
+.wort.richtig { background: var(--gruen); border-color: var(--gruen); color: var(--tief); }
+.wort.falsch { background: var(--rot); border-color: var(--rot); color: var(--tief); }
+.wort.verpasst { border: 3px dashed var(--gelb); color: var(--gelb); }
+.wort.richtig::after, .wort.falsch::after { position: absolute; top: .15rem; right: .3rem; font: 900 .9rem/1 var(--text); }
+.wort.richtig::after { content: "✓"; } .wort.falsch::after { content: "✕"; }
+.wort:disabled { cursor: default; opacity: 1; }
+.raster.zu .wort:not(.richtig):not(.falsch):not(.verpasst) { opacity: .45; }
+
+.leiste { display: flex; gap: .6rem; }
+.taste {
+  flex: 1; padding: .75rem 1rem; border: 2px solid var(--gelb); border-radius: .3rem; background: var(--gelb); color: var(--tief);
+  font: 800 1.15rem/1 var(--plakat); letter-spacing: .08em; text-transform: uppercase;
+}
+.taste.leise { flex: 0 1 auto; background: transparent; color: var(--linie); border-color: var(--blass); }
+.taste:disabled { opacity: .35; cursor: default; }
+body.tasten button:focus { outline: 4px solid #fff; outline-offset: 3px; }
+button:focus:not(:focus-visible) { outline: none; }
+
+/* Seiten ohne Raster: Titel, Übergabe, Ende */
+.seite { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 1.1rem; max-width: 30rem; width: 100%; margin: 0 auto; }
+.seite p { margin: 0; max-width: 34em; }
+.regeln { margin: 0; padding: 0; list-style: none; display: grid; gap: .45rem; counter-reset: r; font-size: .95rem; }
+.regeln li { counter-increment: r; display: grid; grid-template-columns: 1.6rem 1fr; }
+.regeln li::before { content: counter(r); font: 800 1rem/1.35 var(--plakat); color: var(--gelb); }
+.gross { font: 900 clamp(3rem, 18vmin, 7rem)/.9 var(--plakat); color: var(--gelb); font-variant-numeric: tabular-nums; }
+.gross small { font-size: .35em; color: var(--blass); letter-spacing: .06em; }
+.klein { color: var(--blass); font-size: .9rem; }
+svg.bruecke { width: 100%; height: auto; display: block; }
+@media (max-height: 520px) { .regeln { display: none; } .seite { gap: .6rem; } }
+@media (prefers-reduced-motion: no-preference) { .wort.richtig, .wort.falsch { animation: plopp .18s ease-out; } }
+@keyframes plopp { from { transform: scale(.9); } to { transform: none; } }
+
+/* ?bild: nur das Kartenbild für die Presse */
+body.bild #app { justify-content: center; gap: 1.5rem; padding: 2.2rem; font-size: 1.5rem; }
+body.bild h1 { font-size: 7.2rem; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+// Wortbrücke: ein Wortspiel für zwei oder mehr an einem Gerät, alle spielen zusammen.
+// Zwölf Wörter liegen aus. Wer den Tipp gibt, sieht als Einziger, welche davon gesucht sind, und sagt laut EIN Wort,
+// das sie verbindet. Die anderen tippen die Wörter an, die gemeint sein könnten. Jeder Treffer zählt einen Punkt,
+// wer alle findet, bekommt einen dazu. Ein falsches Wort beendet die Runde. Acht Runden, die Brücken werden länger.
+// Gesprochen wird am Tisch, das Spiel braucht weder Tastatur noch Mikrofon.
+const WOERTER = `Bank Schloss Birne Kiefer Strauß Ball Blatt Hahn Decke Schlange Maus Flügel Nagel Stern Leiter Tor Ton Schimmel
+Bremse Mutter Pony Krone Kater Läufer Bart Karte Netz Zug Bahn Gericht Absatz Fliege Mars Rock Schale Stift Strom Tau Schild
+Steuer Kette Pflaster Feder Riegel Atlas Bogen Boxer Mandel Linse Erde Golf Hering Kapelle Kiwi Kohle Laster Mine Note Pass
+Platte Quelle Rolle Scheibe Schirm Sohle Spiegel Wurzel Zelle Zylinder Angel Anker Apfel Arzt Auge Bär Bauer Becher Berg Bett
+Biene Blitz Boot Brot Buch Burg Dach Dieb Dose Drache Eis Engel Ente Esel Fahne Falle Fass Feuer Film Fisch Flasche Fluss
+Frosch Fuchs Gabel Garten Geist Geld Glas Glocke Gold Gras Gurke Hafen Hammer Hand Hase Haus Herz Hexe Himmel Honig Horn
+Hose Hund Hut Insel Jäger Kaffee Käfer Kamm Kanne Kasse Katze Kerze Kino Kirche Kissen Klavier Knopf Koch Koffer König Korb
+Kran Kreis Kreuz Krimi Kuchen Kugel Kuh Lampe Löwe Löffel Luft Markt Maske Mauer Meer Messer Milch Mond Motor Mühle Müll
+Nadel Nase Nebel Nest Nuss Ofen Ohr Oper Papier Park Perle Pferd Pilz Pirat Post Pumpe Puppe Rad Rakete Regen Ring Ritter
+Rose Sack Salz Sand Sattel Schaf Schatten Schatz Schere Schiff Schnee Schuh Schule Schwert See Seife Seil Sonne Spinne Stadt
+Stein Stuhl Sturm Tafel Tanz Tasche Tasse Teppich Tiger Tinte Tisch Topf Traum Treppe Turm Uhr Vogel Wald Wal Wand Wasser
+Welle Wiese Wind Wolf Wolke Wurst Wüste Zahn Zaun Zelt Zirkus Zitrone Zucker Zwerg Brille Pinsel Trommel Geige Zange Säge`.split(/\s+/);
+
+const RUNDEN = [2, 2, 2, 3, 3, 3, 4, 4];          // gesuchte Wörter je Runde
+const HOECHSTENS = RUNDEN.reduce((s, n) => s + n + 1, 0);
+const AUSLAGE = 12;
+const app = document.getElementById('app');
+const bildModus = new URLSearchParams(location.search).has('bild');
+
+let seite = 'titel', runde = 0, punkte = 0, stapel = [], auslage = [], ziele = new Set(), getippt = new Map(), gemischt = false, ergebnis = null;
+let rekord = 0;
+try { rekord = +localStorage.getItem('rekord') || 0; } catch { /* kein Speicher */ }
+
+function mische(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function neueAuslage() {
+  if (stapel.length < AUSLAGE) stapel = mische([...WOERTER]);
+  auslage = stapel.splice(0, AUSLAGE);
+  ziele = new Set(mische([...auslage.keys()]).slice(0, RUNDEN[runde]));
+  getippt = new Map(); ergebnis = null;
+}
+const geber = () => 'Spieler ' + (runde % 2 + 1);
+const zahlwort = (n) => ['null', 'ein', 'zwei', 'drei', 'vier'][n];
+
+// ---------- Töne ----------
+let ac = null;
+const stumm = new URLSearchParams(location.search).has('stumm');
+function ton(f, dauer = 0.1, nach = 0, art = 'triangle') {
+  if (stumm) return;
+  try {
+    if (!ac) { const K = window.AudioContext || window.webkitAudioContext; if (!K) return; ac = new K(); }
+    if (ac.state === 'suspended') ac.resume().catch(() => {});
+    const t = ac.currentTime + nach, o = ac.createOscillator(), l = ac.createGain();
+    o.type = art; o.frequency.setValueAtTime(f, t);
+    l.gain.setValueAtTime(0.09, t); l.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
+    o.connect(l).connect(ac.destination); o.start(t); o.stop(t + dauer + 0.02);
+  } catch { /* kein Ton */ }
+}
+
+// ---------- Bauen ----------
+function el(tag, attribute = {}, ...kinder) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attribute)) {
+    if (k === 'klick') e.addEventListener('click', v); else if (k === 'html') e.innerHTML = v; else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
+  }
+  e.append(...kinder.filter((k) => k != null));
+  return e;
+}
+const taste = (text, klick, leise) => el('button', { class: 'taste' + (leise ? ' leise' : ''), klick }, text);
+const kopf = () => el('div', { class: 'kopf' }, el('span', {}, 'Runde ', el('b', {}, (runde + 1) + '/' + RUNDEN.length)), el('span', {}, 'Punkte ', el('b', {}, String(punkte))));
+
+function brueckenbild(links, mitte, rechts) {
+  // Zwei Wörter als Pfeiler, der Tipp als Bogen darüber
+  return el('div', { html: `<svg class="bruecke" viewBox="0 0 320 150" role="img" aria-label="Der Tipp ${mitte} verbindet ${links} und ${rechts}">
+    <path d="M52 112 Q160 -22 268 112" fill="none" stroke="#ffd23f" stroke-width="4"/>
+    <g stroke="#ffd23f" stroke-width="1.5">${[80, 106, 133, 160, 187, 214, 240].map((x) => { const t = (x - 52) / 216; return `<line x1="${x}" y1="${112 - 268 * t * (1 - t)}" x2="${x}" y2="112"/>`; }).join('')}</g>
+    <line x1="8" y1="112" x2="312" y2="112" stroke="#e9f1ff" stroke-width="3"/>
+    <text x="160" y="34" text-anchor="middle" fill="#ffd23f" font-family="Avenir Next Condensed,Roboto Condensed,Arial Narrow,sans-serif" font-weight="900" font-size="24" letter-spacing="2">${mitte}</text>
+    <g font-family="Avenir Next Condensed,Roboto Condensed,Arial Narrow,sans-serif" font-weight="800" font-size="17" letter-spacing="1" text-anchor="middle">
+      <rect x="6" y="116" width="92" height="30" rx="3" fill="#0f2658" stroke="#e9f1ff" stroke-width="2"/><text x="52" y="137" fill="#e9f1ff">${links}</text>
+      <rect x="222" y="116" width="92" height="30" rx="3" fill="#0f2658" stroke="#e9f1ff" stroke-width="2"/><text x="268" y="137" fill="#e9f1ff">${rechts}</text>
+    </g></svg>` });
+}
+
+function raster(art) {
+  // art: 'geheim' zeigt die Ziele, 'raten' lässt tippen, 'fertig' deckt alles auf
+  const r = el('div', { class: 'raster' + (art === 'fertig' ? ' zu' : '') });
+  auslage.forEach((w, i) => {
+    let klasse = 'wort', aus = art !== 'raten';
+    if (art === 'geheim' && ziele.has(i)) klasse += ' ziel';
+    if (getippt.has(i)) { klasse += getippt.get(i) ? ' richtig' : ' falsch'; aus = true; }
+    else if (art === 'fertig' && ziele.has(i)) klasse += ' verpasst';
+    r.append(el('button', { class: klasse, disabled: aus, klick: () => tippe(i) }, w));
+  });
+  return r;
+}
+
+function zeige() {
+  const n = RUNDEN[runde];
+  app.replaceChildren();
+  if (seite === 'titel') {
+    app.append(el('div', { class: 'seite' },
+      el('h1', {}, 'Wort', el('br'), 'brücke'),
+      brueckenbild('BANK', 'UFER', 'FLUSS'),
+      el('ol', { class: 'regeln' },
+        el('li', {}, 'Einer sieht die gesuchten Wörter und sagt laut ein einziges Wort, das sie verbindet.'),
+        el('li', {}, 'Die anderen tippen an, was gemeint sein könnte. Ein falsches Wort beendet die Runde.'),
+        el('li', {}, 'Jeder Treffer zählt einen Punkt, eine ganze Brücke einen dazu. Ihr spielt zusammen.')),
+      el('div', { class: 'leiste' }, taste('Spiel starten', start)),
+      el('p', { class: 'klein' }, rekord ? `Rekord: ${rekord} von ${HOECHSTENS} Punkten` : `Acht Runden, höchstens ${HOECHSTENS} Punkte`)));
+  } else if (seite === 'uebergabe') {
+    app.append(kopf(), el('div', { class: 'seite' },
+      el('h2', {}, geber() + ' gibt den Tipp'),
+      el('p', {}, `Nur ${geber()} schaut jetzt aufs Bild, alle anderen sehen weg. Gesucht ist eine Brücke über ${zahlwort(n)} Wörter.`),
+      el('div', { class: 'leiste' }, taste('Wörter zeigen', () => geh('geheim')))));
+  } else if (seite === 'geheim') {
+    app.append(kopf(),
+      el('p', { class: 'ansage', html: `Sag <strong>ein Wort</strong>, das die ${zahlwort(n)} gelben Wörter verbindet. Kein Wort aus der Auslage und keinen Teil davon. Danach verdecken.` }),
+      raster('geheim'),
+      el('div', { class: 'leiste' },
+        el('button', { class: 'taste leise', disabled: gemischt, klick: () => { gemischt = true; neueAuslage(); ton(330, 0.08); zeige(); } }, 'Andere Wörter'),
+        taste('Verdecken', () => geh('raten'))));
+  } else if (seite === 'raten') {
+    const fertig = !!ergebnis, treffer = [...getippt.values()].filter(Boolean).length;
+    const text = !fertig ? `Jetzt raten alle anderen: Welche <strong>${zahlwort(n)} Wörter</strong> meint der Tipp? Noch ${n - treffer}.`
+      : ergebnis === 'ganz' ? `<strong>Die Brücke steht.</strong> ${n} Treffer und ein Punkt dazu.`
+      : `<strong>Daneben.</strong> ${treffer ? treffer + (treffer === 1 ? ' Treffer zählt' : ' Treffer zählen') : 'Diesmal kein Punkt'}. Gestrichelt: was noch gemeint war.`;
+    app.append(kopf(), el('p', { class: 'ansage', html: text }), raster(fertig ? 'fertig' : 'raten'),
+      el('div', { class: 'leiste' }, el('button', { class: 'taste', disabled: !fertig, klick: weiter }, runde + 1 < RUNDEN.length ? 'Nächste Runde' : 'Zur Abrechnung')));
+  } else if (seite === 'ende') {
+    const urteil = punkte >= HOECHSTENS ? 'Gedankenleser. Mehr geht nicht.' : punkte >= 25 ? 'Goldene Brücke. Ihr denkt fast gleich.'
+      : punkte >= 18 ? 'Stahlbrücke. Trägt ordentlich.' : punkte >= 10 ? 'Hängebrücke. Wackelt, hält aber.' : 'Holzweg. Die nächste Runde wird besser.';
+    app.append(el('div', { class: 'seite' },
+      el('h2', {}, 'Abrechnung'),
+      el('div', { class: 'gross' }, String(punkte), el('small', {}, ' von ' + HOECHSTENS)),
+      el('p', {}, urteil),
+      el('p', { class: 'klein' }, ergebnis === 'rekord' ? 'Das ist euer neuer Rekord.' : `Rekord: ${rekord} Punkte`),
+      el('div', { class: 'leiste' }, taste('Noch einmal', start), taste('Zum Titel', () => geh('titel'), true))));
+  }
+  // Mit Controller oder Tastatur liegt der Zeiger gleich auf der wichtigsten Taste
+  if (document.body.classList.contains('tasten')) (app.querySelector('.taste:not(.leise):not(:disabled)') || app.querySelector('button:not(:disabled)'))?.focus();
+}
+
+function geh(wohin) { seite = wohin; ton(440, 0.06); zeige(); }
+function start() { runde = 0; punkte = 0; stapel = []; gemischt = false; neueAuslage(); geh('uebergabe'); }
+
+function tippe(i) {
+  if (seite !== 'raten' || ergebnis || getippt.has(i)) return;
+  const richtig = ziele.has(i);
+  getippt.set(i, richtig);
+  if (richtig) {
+    punkte++; ton(660, 0.09); ton(880, 0.12, 0.08);
+    if ([...ziele].every((z) => getippt.get(z))) { ergebnis = 'ganz'; punkte++; [784, 988, 1175].forEach((f, k) => ton(f, 0.14, 0.2 + k * 0.1)); }
+  } else { ergebnis = 'falsch'; ton(196, 0.3, 0, 'sawtooth'); }
+  zeige();
+}
+
+function weiter() {
+  if (++runde < RUNDEN.length) { gemischt = false; neueAuslage(); geh('uebergabe'); return; }
+  runde = RUNDEN.length - 1;
+  ergebnis = punkte > rekord ? 'rekord' : null;
+  if (punkte > rekord) { rekord = punkte; try { localStorage.setItem('rekord', String(rekord)); } catch { /* voll */ } }
+  geh('ende');
+}
+
+// ---------- Controller und Tastatur: Steuerkreuz wandert über die Tasten, A drückt ----------
+function wandere(dx, dy) {
+  document.body.classList.add('tasten');
+  const alle = [...app.querySelectorAll('button:not(:disabled)')], von = document.activeElement;
+  if (!alle.includes(von)) { alle[0]?.focus(); return; }
+  const r = von.getBoundingClientRect(), ax = r.left + r.width / 2, ay = r.top + r.height / 2;
+  let ziel = null, bester = Infinity;
+  for (const b of alle) {
+    if (b === von) continue;
+    const q = b.getBoundingClientRect(), x = q.left + q.width / 2 - ax, y = q.top + q.height / 2 - ay;
+    const vor = dx ? x * dx : y * dy, quer = dx ? Math.abs(y) : Math.abs(x);
+    if (vor <= 4) continue;
+    const weit = vor + quer * 2.5;
+    if (weit < bester) { bester = weit; ziel = b; }
+  }
+  ziel?.focus();
+}
+addEventListener('keydown', (e) => {
+  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (d) { e.preventDefault(); wandere(...d); }
+});
+addEventListener('pointerdown', () => document.body.classList.remove('tasten'));
+let vorher = new Set();
+function controller() {
+  const jetzt = new Set();
+  let pads = [];
+  try { pads = [...(navigator.getGamepads?.() || [])]; } catch { /* keine */ }
+  for (const p of pads) {
+    if (!p) continue;
+    const k = (i) => !!(p.buttons[i] && p.buttons[i].pressed), ax = p.axes[0] || 0, ay = p.axes[1] || 0;
+    if (k(12) || ay < -0.6) jetzt.add('hoch'); if (k(13) || ay > 0.6) jetzt.add('runter');
+    if (k(14) || ax < -0.6) jetzt.add('links'); if (k(15) || ax > 0.6) jetzt.add('rechts');
+    if (k(0)) jetzt.add('a');
+  }
+  const neu = (n) => jetzt.has(n) && !vorher.has(n);
+  if (neu('links')) wandere(-1, 0); if (neu('rechts')) wandere(1, 0); if (neu('hoch')) wandere(0, -1); if (neu('runter')) wandere(0, 1);
+  if (neu('a')) { document.body.classList.add('tasten'); const b = document.activeElement; if (b && b.tagName === 'BUTTON' && app.contains(b)) b.click(); else wandere(0, 1); }
+  vorher = jetzt;
+  requestAnimationFrame(controller);
+}
+
+if (bildModus) {
+  document.body.classList.add('bild');
+  app.append(el('h1', {}, 'Wort', el('br'), 'brücke'), brueckenbild('BANK', 'UFER', 'FLUSS'), el('p', { class: 'klein' }, 'Ein Wort, das mehrere verbindet. Für zwei und mehr.'));
+} else { zeige(); requestAnimationFrame(controller); }
+</script>
+</body>
+</html>
