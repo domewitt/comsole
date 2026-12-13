@@ -15,6 +15,8 @@ Spiele bauen kann jeder, zum Beispiel mit Claude oder einer anderen KI. In jeder
 | Computer | Link in Chrome oder Edge öffnen → Installieren-Symbol in der Adresszeile. Karten ins Fenster ziehen oder doppelklicken |
 | CoMsole-Hardware | Handy auflegen, fertig (in Arbeit) |
 
+**Karten weitergeben:** Karte im Regal wählen → **↗ Teilen**. Die CoMsole schickt die Originaldatei ins Teilen-Menü. In WhatsApp, Signal & Co. immer als **Datei/Dokument** senden, nie als Foto: Als Foto rechnet der Messenger das Bild neu, und das Spiel darin ist weg.
+
 Nach dem ersten Öffnen läuft alles auch ohne Internet. Karten bleiben im Gerät gespeichert, nichts wird hochgeladen.
 
 ## Was in diesem Projekt liegt

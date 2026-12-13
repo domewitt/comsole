@@ -161,6 +161,7 @@ body.zieht #schacht { box-shadow: inset 0 0 0 4px #ff3d7f, inset 0 4px 14px #000
     </div>
     <div class="gruppe">
       <label class="taste" for="datei" id="plus" tabindex="0">+ KARTE</label>
+      <button class="taste" id="teilen" aria-label="Karte als Datei teilen">↗ TEILEN</button>
       <button class="taste" id="raus" aria-label="Karte auswerfen">⏏ RAUS</button>
     </div>
     <div class="gruppe">
@@ -516,9 +517,27 @@ $('#links').onclick = () => { if (!panel) waehle(sel - 1); };
 $('#rechts').onclick = () => { if (!panel) waehle(sel + 1); };
 $('#tasteA').onclick = () => tasteA();
 $('#tasteB').onclick = () => tasteB();
+$('#teilen').onclick = () => teile();
 $('#raus').onclick = () => { if (liste[sel]) { frage = { text: 'KARTE AUSWERFEN?', ja: werfeAus }; zeigeAnzeige(); } };
 function tasteA() { if (frage) { const f = frage; frage = null; f.ja(); } else if (panel) document.activeElement?.closest('#tastenfeld') && document.activeElement.click(); else if (liste[sel]) spiele(liste[sel].id); else $('#datei').click(); }
 function tasteB() { if (frage) { frage = null; zeigeAnzeige(); } else if (panel) schalte(false); }
+// Teilen: immer die Originaldatei der Karte, Byte für Byte. Als Foto verschickt, rechnet der Messenger das Bild neu
+// und das Spiel darin ist weg. Deshalb geht die Karte als Datei raus, ohne Text dazu (sonst trennt WhatsApp beides).
+async function teile() {
+  const k = liste[sel]; if (!k) return melde('Keine Karte zum Teilen');
+  const name = (k.datei.name && /\.(png|spiel|zip)$/i.test(k.datei.name)) ? k.datei.name : k.id + '.spiel.png';
+  const datei = new File([k.datei], name, { type: k.datei.type || 'image/png' });
+  if (navigator.canShare?.({ files: [datei] })) {
+    melde('Als Datei bzw. Dokument senden, nicht als Foto!');
+    try { await navigator.share({ files: [datei], title: titel(k) }); }
+    catch (e) { if (e.name !== 'AbortError') melde('Teilen ging nicht: ' + e.message); }
+    return;
+  }
+  // Kein Teilen-Menü (z. B. Firefox am Computer): Karte herunterladen, dann als Datei anhängen
+  const a = document.createElement('a'); a.href = URL.createObjectURL(datei); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  melde(name + ' gespeichert. Als Datei verschicken, nicht als Foto!');
+}
 async function werfeAus() { // Spielstände bleiben erhalten, falls die Karte wiederkommt
   const k = liste[sel]; await ablage('readwrite', (s) => s.delete(k.id)); melde(titel(k) + ' ausgeworfen'); ladeRegal();
 }
@@ -739,6 +758,7 @@ addEventListener('keydown', (e) => {
     if (e.key === 'ArrowLeft') { e.preventDefault(); waehle(sel - 1); }
     if (e.key === 'Enter' && !e.target.closest('button,label')) { e.preventDefault(); tasteA(); }
     if (e.key === 'Delete') $('#raus').click();
+    if (e.key === 't' || e.key === 'T') teile();
   } else if (e.key.startsWith('Arrow')) { e.preventDefault(); fokusLauf('#tastenfeld', e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1); }
   if (e.key === 'Escape' || e.key === 'Backspace') { e.preventDefault(); tasteB(); }
   if (e.key === 's' || e.key === 'S') schalte();

@@ -4,7 +4,7 @@
 // 3. nimmt Karten an, die auf Android über „Teilen → CoMsole“ kommen (POST an ./teilen).
 importScripts('zip.js', 'siegel.js');
 
-const VERSION = 'comsole-5';
+const VERSION = 'comsole-6';
 const HUELLE = ['./', 'index.html', 'zip.js', 'siegel.js', 'pixelschrift.js', 'im-spiel.js', 'manifest.webmanifest',
   'symbole/symbol-192.png', 'symbole/symbol-512.png', 'symbole/symbol-maskable-512.png', 'symbole/apple-touch-icon.png'];
 
