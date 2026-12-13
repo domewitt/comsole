@@ -161,7 +161,7 @@ body.zieht #schacht { box-shadow: inset 0 0 0 4px #ff3d7f, inset 0 4px 14px #000
     </div>
     <div class="gruppe">
       <label class="taste" for="datei" id="plus" tabindex="0">+ KARTE</label>
-      <button class="taste" id="teilen" aria-label="Karte als Datei teilen">↗ TEILEN</button>
+      <button class="taste" id="teilen" aria-label="Karte teilen">↗ TEILEN</button>
       <button class="taste" id="raus" aria-label="Karte auswerfen">⏏ RAUS</button>
     </div>
     <div class="gruppe">
@@ -170,7 +170,7 @@ body.zieht #schacht { box-shadow: inset 0 0 0 4px #ff3d7f, inset 0 4px 14px #000
     </div>
   </div>
   <button id="allesZeigen" hidden aria-label="Zoom zurücksetzen, alles zeigen">⤢ ALLES ZEIGEN</button>
-  <input id="datei" type="file" accept=".png,.spiel,.zip,image/png" multiple hidden>
+  <input id="datei" type="file" accept=".png,.spiel,.zip,.pdf,image/png,application/pdf" multiple hidden>
 </div>
 
 <div id="spiel" hidden>
@@ -357,7 +357,16 @@ function werte(k, n = 99) { // so viel, wie in die Zeile passt
   return sp + ' SP. · ' + mbText(k.datei.size);
 }
 
+// Eine Karte kann auf drei Arten ankommen: als Bild (.spiel.png), roh als Dokument (.spiel) oder
+// in einem PDF-Begleitblatt (.spiel.pdf, siehe alsPdf). Drin stecken immer dieselben Bytes.
+async function packeAus(datei) {
+  const kopf = new TextDecoder('latin1').decode(await datei.slice(0, 200).arrayBuffer());
+  const m = kopf.startsWith('%PDF') && kopf.match(/%CoMsole-Karte (\d+) (\d+)/);
+  return m ? new File([datei.slice(+m[1], +m[1] + +m[2])], datei.name.replace(/\.pdf$/i, '')) : datei;
+}
 async function nimmKarte(datei) {
+  const alsBild = datei.type === 'image/png' || /\.png$/i.test(datei.name);
+  datei = await packeAus(datei);
   if (datei.size > GRENZE) throw new Error(`Zu groß: ${mbText(datei.size)}. Höchstens 30 MB.`);
   const eintraege = await leseVerzeichnis(datei);
   if (!eintraege) throw new Error(datei.type === 'image/png' ? 'Nur ein Bild. Als Datei schicken!' : 'Das ist keine Spielkarte.');
@@ -366,11 +375,14 @@ async function nimmKarte(datei) {
   if (!eintraege.has('index.html')) throw new Error('Der Karte fehlt index.html.');
   const presse = await pruefeSiegel(datei, eintraege); // nur Karten aus einer offiziellen Presse
   const id = String(info.id || datei.name.replace(/\..*$/, '')).replace(/[^a-z0-9_-]/gi, '-').toLowerCase();
-  let bild = datei.type === 'image/png' || /\.png$/i.test(datei.name) ? datei : null;
+  const kopf = new Uint8Array(await datei.slice(0, 4).arrayBuffer());
+  const istPng = kopf[0] === 0x89 && kopf[1] === 0x50 && kopf[2] === 0x4e && kopf[3] === 0x47;
+  if (istPng) datei = new File([datei], id + '.spiel.png', { type: 'image/png' }); // egal wie sie gereist ist
+  let bild = istPng ? datei : null;
   if (!bild && eintraege.has('cover.png')) bild = await leseDatei(datei, eintraege.get('cover.png'));
   await ablage('readwrite', (s) => s.put({ id, info, datei, bild, presse, datum: Date.now() }, id));
   navigator.serviceWorker?.controller?.postMessage({ vergiss: id });
-  return { id, info };
+  return { id, info, alsDokument: istPng && !alsBild };
 }
 
 async function ladeRegal(waehleId) {
@@ -521,22 +533,82 @@ $('#teilen').onclick = () => teile();
 $('#raus').onclick = () => { if (liste[sel]) { frage = { text: 'KARTE AUSWERFEN?', ja: werfeAus }; zeigeAnzeige(); } };
 function tasteA() { if (frage) { const f = frage; frage = null; f.ja(); } else if (panel) document.activeElement?.closest('#tastenfeld') && document.activeElement.click(); else if (liste[sel]) spiele(liste[sel].id); else $('#datei').click(); }
 function tasteB() { if (frage) { frage = null; zeigeAnzeige(); } else if (panel) schalte(false); }
-// Teilen: immer die Originaldatei der Karte, Byte für Byte. Als Foto verschickt, rechnet der Messenger das Bild neu
-// und das Spiel darin ist weg. Deshalb geht die Karte als Datei raus, ohne Text dazu (sonst trennt WhatsApp beides).
+// Teilen: Die Karte ist ein Bild, und Bilder schicken Messenger aus dem Teilen-Menü immer als Foto: neu gerechnet,
+// das Spiel darin ist weg. Deshalb reist die Karte als Dokument, daran rechnet kein Messenger herum.
+// Safari gibt jede Datei ins Teilen-Menü: Die Karte geht roh als .spiel raus. Chrome lässt nur bekannte Dateiarten
+// durch: Die Karte steckt dann unverändert in einem PDF-Begleitblatt. Der Empfänger kann sie als Foto sichern.
 async function teile() {
   const k = liste[sel]; if (!k) return melde('Keine Karte zum Teilen');
-  const name = (k.datei.name && /\.(png|spiel|zip)$/i.test(k.datei.name)) ? k.datei.name : k.id + '.spiel.png';
-  const datei = new File([k.datei], name, { type: k.datei.type || 'image/png' });
-  if (navigator.canShare?.({ files: [datei] })) {
-    melde('Als Datei bzw. Dokument senden, nicht als Foto!');
-    try { await navigator.share({ files: [datei], title: titel(k) }); }
+  const geht = (d) => { try { return !!navigator.canShare?.({ files: [d] }); } catch { return false; } };
+  let datei = new File([k.datei], k.id + '.spiel', { type: 'application/octet-stream' });
+  if (!geht(datei)) datei = new File([await alsPdf(k)], k.id + '.spiel.pdf', { type: 'application/pdf' });
+  if (geht(datei)) {
+    try { await navigator.share({ files: [datei] }); }
     catch (e) { if (e.name !== 'AbortError') melde('Teilen ging nicht: ' + e.message); }
     return;
   }
-  // Kein Teilen-Menü (z. B. Firefox am Computer): Karte herunterladen, dann als Datei anhängen
-  const a = document.createElement('a'); a.href = URL.createObjectURL(datei); a.download = name; a.click();
+  // Kein Teilen-Menü (z. B. Firefox am Computer): herunterladen, dann anhängen
+  ladeHerunter(datei); melde(datei.name + ' gespeichert, einfach anhängen');
+}
+function ladeHerunter(datei) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(datei); a.download = datei.name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  melde(name + ' gespeichert. Als Datei verschicken, nicht als Foto!');
+}
+// Karte ins Fotoalbum: am iPhone über das Teilen-Menü („Bild sichern“), sonst als Download (Android zeigt den im Album)
+async function sichereFoto(k) {
+  const bild = new File([k.datei], k.id + '.spiel.png', { type: 'image/png' });
+  const apfel = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  if (apfel && navigator.canShare?.({ files: [bild] })) {
+    melde('Jetzt „Bild sichern“ wählen');
+    try { await navigator.share({ files: [bild] }); } catch (e) { if (e.name !== 'AbortError') melde('Sichern ging nicht: ' + e.message); }
+    return;
+  }
+  ladeHerunter(bild); melde('Karte liegt jetzt bei den Downloads');
+}
+// PDF-Begleitblatt: eine Seite mit Kartenbild und Hinweis, die Karte selbst hängt Byte für Byte als Anhang darin.
+// Die Zeile „%CoMsole-Karte <Anfang> <Länge>“ am Dateianfang sagt packeAus, wo sie liegt.
+const latin = (t) => Uint8Array.from(t, (c) => (c.charCodeAt(0) < 256 ? c.charCodeAt(0) : 63));
+async function kartenJpeg(k) {
+  try {
+    const b = await createImageBitmap(k.bild || k.datei), c = document.createElement('canvas');
+    c.width = 500; c.height = Math.round(500 * b.height / b.width);
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(b, 0, 0, c.width, c.height);
+    const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85));
+    return { daten: new Uint8Array(await blob.arrayBuffer()), b: c.width, h: c.height };
+  } catch { return null; }
+}
+async function alsPdf(k) {
+  const karte = new Uint8Array(await k.datei.arrayBuffer()), jpg = await kartenJpeg(k);
+  const txt = (t) => t.replace(/[\\()]/g, '\\$&');
+  const hoch = jpg ? Math.round(400 * jpg.h / jpg.b) : 0;
+  const inhalt = latin((jpg ? `q 400 0 0 ${hoch} 50 140 cm /Im Do Q ` : '') +
+    `BT /F1 20 Tf 50 100 Td (${txt(titel(k))}) Tj /F1 12 Tf 0 -28 Td (Spielkarte für die CoMsole. Diese Datei in der CoMsole öffnen:) Tj ` +
+    `0 -18 Td (${txt(location.href.split(/[?#]/)[0])}) Tj ET`);
+  const objekte = [
+    '<< /Type /Catalog /Pages 2 0 R /Names << /EmbeddedFiles << /Names [(karte) 7 0 R] >> >> >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 500 ${hoch + 190}] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >>${jpg ? ' /XObject << /Im 6 0 R >>' : ''} >> >>`,
+    [`<< /Length ${inhalt.length} >>`, inhalt],
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+    jpg ? [`<< /Type /XObject /Subtype /Image /Width ${jpg.b} /Height ${jpg.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.daten.length} >>`, jpg.daten] : '<< >>',
+    `<< /Type /Filespec /F (${txt(k.id)}.spiel.png) /EF << /F 8 0 R >> >>`,
+    [`<< /Type /EmbeddedFile /Length ${karte.length} >>`, karte],
+  ];
+  const marke = (ab, lang) => latin(`%CoMsole-Karte ${String(ab).padStart(10, '0')} ${String(lang).padStart(10, '0')}\n`);
+  const stuecke = [latin('%PDF-1.4\n%\xe2\xe3\xcf\xd3\n'), marke(0, 0)], orte = [];
+  let pos = stuecke[0].length + stuecke[1].length, karteAb = 0;
+  const dazu = (x) => { const u = typeof x === 'string' ? latin(x) : x; stuecke.push(u); pos += u.length; };
+  objekte.forEach((o, i) => {
+    orte.push(pos); dazu(`${i + 1} 0 obj\n`);
+    if (typeof o === 'string') dazu(o + '\n');
+    else { dazu(o[0] + '\nstream\n'); if (o[1] === karte) karteAb = pos; dazu(o[1]); dazu('\nendstream\n'); }
+    dazu('endobj\n');
+  });
+  const xref = pos;
+  dazu(`xref\n0 ${objekte.length + 1}\n0000000000 65535 f \n` + orte.map((o) => String(o).padStart(10, '0') + ' 00000 n \n').join('') +
+    `trailer\n<< /Size ${objekte.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  stuecke[1] = marke(karteAb, karte.length);
+  return new Blob(stuecke, { type: 'application/pdf' });
 }
 async function werfeAus() { // Spielstände bleiben erhalten, falls die Karte wiederkommt
   const k = liste[sel]; await ablage('readwrite', (s) => s.delete(k.id)); melde(titel(k) + ' ausgeworfen'); ladeRegal();
@@ -544,12 +616,15 @@ async function werfeAus() { // Spielstände bleiben erhalten, falls die Karte wi
 
 async function nimmDateien(dateien) {
   const lade = $('#lade'); lade.classList.add('an'); lcd(lade.querySelector('canvas'), 1, () => 'KARTE WIRD GELESEN …');
-  let zuletzt = null;
+  let zuletzt = null, dokument = false;
   for (const d of dateien) {
-    try { const r = await nimmKarte(d); zuletzt = r.id; melde((r.info.titel || 'Karte') + ' steckt im Regal'); } catch (e) { melde(e.message); }
+    try { const r = await nimmKarte(d); zuletzt = r.id; dokument = r.alsDokument; melde((r.info.titel || 'Karte') + ' steckt im Regal'); } catch (e) { melde(e.message); }
   }
   lade.classList.remove('an');
   await ladeRegal(zuletzt);
+  // Kam die Karte als Dokument, liegt sie noch nicht bei den Fotos: anbieten, sie dort abzulegen
+  const k = dokument && karten.find((x) => x.id === zuletzt);
+  if (k) { frage = { text: 'ALS FOTO SICHERN?', ja: () => sichereFoto(k) }; zeigeAnzeige(); }
   return zuletzt;
 }
 $('#datei').onchange = (e) => { nimmDateien([...e.target.files]); e.target.value = ''; };
@@ -775,7 +850,7 @@ if ('launchQueue' in window) {
     if (!start.files || !start.files.length) return;
     const dateien = await Promise.all(start.files.map((h) => h.getFile()));
     const id = await nimmDateien(dateien);
-    if (id && dateien.length === 1) spiele(id);
+    if (id && dateien.length === 1) { frage = null; spiele(id); }
   });
 }
 // Über „Teilen → CoMsole“ (Android) angekommene Karten aus dem Eingang holen

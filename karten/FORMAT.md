@@ -18,7 +18,7 @@ Karten liegen beim Empfänger in der Galerie zwischen normalen Fotos. Darum sieh
 
 Die Kassette zeichnet die Kartenpresse (`werkzeug/packe.py`, Zeichnung in `werkzeug/kassette.py`) selbst. Man gibt ihr nur das Spielbild (gern bewegt, am besten etwa 0,92 : 1). Karte 1000 × 1400 Pixel, das Spielbild füllt das Fenster 788 × 860 randlos. Wer eine fertige Karte als Bild für einen Remix nimmt, bekommt keine doppelte Kassette. Passt eine Karte nur knapp nicht unter 15 MB, presst die Presse das Bild sparsam mit 256 Farben.
 
-**Verschicken immer als Datei**, nie als Foto: Beim Senden als Foto rechnen Messenger das Bild neu, und das Spiel ist weg.
+**Verschicken immer als Datei**, nie als Foto: Beim Senden als Foto rechnen Messenger das Bild neu, und das Spiel ist weg. Die **↗ Teilen**-Taste der CoMsole nimmt einem das ab und verschickt die Karte als Dokument: roh als `meinspiel.spiel` (iPhone) oder in einem PDF-Begleitblatt `meinspiel.spiel.pdf` (Android, Computer). Das Begleitblatt ist ein gültiges PDF mit Kartenbild; die Karte hängt Byte für Byte als Anhang darin, die Zeile `%CoMsole-Karte <Anfang> <Länge>` am Dateianfang sagt, wo. Die CoMsole nimmt alle drei Formen an, legt die Karte wieder als `.spiel.png` ab und bietet an, sie als Foto zu sichern.
 
 ### Angaben fürs Fotoalbum
 
