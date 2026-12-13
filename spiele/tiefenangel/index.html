@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tiefenangel</title>
+<script src="lcd.js"></script>
+</head>
+<body>
+<script>
+// Tiefenangel: Der Haken sinkt in die Tiefe. Auf dem Weg nach unten allem ausweichen, denn die erste Berührung
+// beendet das Sinken. Auf dem Weg nach oben so viele Fische einsammeln wie möglich. Quallen meiden: Beim Sinken
+// stoppen sie den Haken ohne Fang, beim Aufholen kosten sie den letzten Fisch. Ganz unten liegt eine Perle.
+// Drei Würfe, jeder tiefer als der letzte. Links/rechts lenkt, am Handy die linke oder rechte Bildhälfte halten.
+const B = 64, H = 96, OBEN = -18, BOOT_X = 24, SPITZE_X = BOOT_X + 8, SPITZE_Y = -11;
+const WURF_TIEFE = [420, 620, 820];
+const WERT = { klein: 1, mittel: 3, gross: 8, perle: 10 };
+const TEMPO = { klein: [0.25, 0.55], mittel: [0.2, 0.45], gross: [0.15, 0.3], qualle: [0.06, 0.14], perle: [0, 0] };
+
+// Bilder: . = leer, 0 = Loch (Auge), 1 = halb, 2 = voll. Fische schauen nach rechts.
+const BILD = {
+  klein: ['2.222.', '222202', '2.222.'],
+  mittel: ['2...222..', '22.22222.', '222222202', '22.22222.', '2...222..'],
+  gross: ['2....22222...', '22..2222222..', '222221222202.', '2222212222222', '222221222222.', '22..2222222..', '2....22222...'],
+  qualle: ['.22222.', '2222222', '2022202', '2222222', '1.1.1.1', '.1.1.1.', '1.1.1.1'],
+  qualle2: ['.22222.', '2222222', '2022202', '2222222', '.1.1.1.', '1.1.1.1', '.1.1.1.'],
+  perle: ['..222..', '.20002.', '2201022', '2222222'],
+};
+
+let zustand = 'titel', wurf = 0, gesamt = 0, hx = 32, tiefe = 2, maxT = WURF_TIEFE[0], tiere = [], fang = [], punkte = 0;
+let meldung = null, warten = 0, rekord = LCD.rekord(0), neuerRekord = false;
+
+// Eigene Touch-Steuerung: linke Bildhälfte halten lenkt nach links, rechte nach rechts
+const zeiger = new Map();
+addEventListener('pointerdown', (e) => zeiger.set(e.pointerId, e.clientX));
+addEventListener('pointermove', (e) => { if (zeiger.has(e.pointerId)) zeiger.set(e.pointerId, e.clientX); });
+for (const ende of ['pointerup', 'pointercancel']) addEventListener(ende, (e) => zeiger.delete(e.pointerId));
+addEventListener('blur', () => zeiger.clear());
+function lenkung(ein) {
+  let d = (ein.halten('rechts') ? 1 : 0) - (ein.halten('links') ? 1 : 0);
+  if (!d && zeiger.size) d = [...zeiger.values()].pop() < innerWidth / 2 ? -1 : 1;
+  return d;
+}
+
+const zufall = (a, b) => a + Math.random() * (b - a);
+
+function tier(typ, y) {
+  const bild = BILD[typ], b = bild[0].length, h = bild.length;
+  const v = zufall(...TEMPO[typ]) * (Math.random() < 0.5 ? -1 : 1);
+  return { typ, x: zufall(0, B - b), y, v, b, h, lebt: true };
+}
+
+function neuerWurf() {
+  maxT = WURF_TIEFE[wurf]; hx = 32; tiefe = 4; fang = []; punkte = 0; meldung = null; tiere = [];
+  // Je tiefer, desto dichter und wertvoller
+  for (let d = 50; d < maxT - 16; d += 17 - Math.min(6, d / 130) + zufall(0, 4)) {
+    const r = Math.random();
+    const typ = d > 150 && r < 0.18 ? 'qualle' : d > 450 && r < 0.5 ? 'gross' : d > 200 && r < 0.62 ? 'mittel' : 'klein';
+    tiere.push(tier(typ, d));
+  }
+  tiere.push(tier('perle', maxT));
+  zustand = 'sinkt';
+  LCD.ton(300, 0.12, { bis: 120, art: 'sine', laut: 0.08 });
+}
+
+function treffer() {
+  for (const f of tiere) if (f.lebt && hx + 2 > f.x && hx - 1 < f.x + f.b && tiefe + 4 > f.y && tiefe < f.y + f.h) return f;
+  return null;
+}
+
+function fange(f) {
+  f.lebt = false; fang.push(f.typ); punkte += WERT[f.typ];
+  meldung = { text: '+' + WERT[f.typ], zeit: 45 };
+  LCD.ton(520 + WERT[f.typ] * 60, 0.06, { laut: 0.05 }); LCD.ton(780 + WERT[f.typ] * 90, 0.09, { nach: 0.06, laut: 0.05 });
+}
+function zapp() { LCD.ton(180, 0.25, { bis: 70, art: 'sawtooth', laut: 0.05 }); }
+
+function schritt(ein) {
+  const los = ein.gedrueckt('a') || ein.gedrueckt('start');
+  if (meldung && --meldung.zeit <= 0) meldung = null;
+  if (zustand === 'titel') { if (los) { wurf = 0; gesamt = 0; neuerWurf(); } return; }
+  if (zustand === 'bilanz') {
+    if (--warten <= 0 && los) {
+      if (++wurf < WURF_TIEFE.length) neuerWurf();
+      else {
+        zustand = 'ende'; warten = 40; neuerRekord = gesamt > rekord; rekord = LCD.rekord(gesamt);
+        [523, 659, 784, 1047].forEach((f, i) => LCD.ton(f, 0.12, { nach: i * 0.11, laut: 0.05 }));
+      }
+    }
+    return;
+  }
+  if (zustand === 'ende') { if (--warten <= 0 && los) zustand = 'titel'; return; }
+
+  for (const f of tiere) {
+    if (!f.lebt) continue;
+    f.x += f.v;
+    if (f.x < 0) { f.x = 0; f.v = -f.v; }
+    if (f.x + f.b > B) { f.x = B - f.b; f.v = -f.v; }
+  }
+  hx = Math.max(2, Math.min(B - 3, hx + lenkung(ein) * 1.1));
+
+  if (zustand === 'sinkt') {
+    tiefe = Math.min(maxT, tiefe + 0.75 + tiefe / 1600);
+    const f = treffer();
+    if (f) {
+      if (f.typ === 'qualle') { f.lebt = false; meldung = { text: 'ZAPP!', zeit: 45 }; zapp(); } else fange(f);
+      zustand = 'steigt';
+    } else if (tiefe >= maxT) zustand = 'steigt';
+    return;
+  }
+
+  // steigt
+  tiefe -= 0.8;
+  const f = treffer();
+  if (f) {
+    if (f.typ === 'qualle') {
+      f.lebt = false; zapp();
+      if (fang.length) { const weg = WERT[fang.pop()]; punkte -= weg; meldung = { text: '-' + weg, zeit: 45 }; }
+      else meldung = { text: 'ZAPP!', zeit: 45 };
+    } else fange(f);
+  }
+  if (tiefe <= 2) {
+    tiefe = 2; gesamt += punkte; zustand = 'bilanz'; warten = 30; meldung = null;
+    LCD.ton(660, 0.08, { laut: 0.05 }); LCD.ton(990, 0.12, { nach: 0.09, laut: 0.05 });
+  }
+}
+
+// ---------- Zeichnen ----------
+function male(g, name, x, y, gespiegelt) {
+  const bild = BILD[name]; x = Math.round(x); y = Math.round(y);
+  for (let j = 0; j < bild.length; j++) {
+    const z = bild[j], n = z.length;
+    for (let i = 0; i < n; i++) { const c = z[gespiegelt ? n - 1 - i : i]; if (c !== '.') g.px(x + i, y + j, +c); }
+  }
+}
+function maleTier(g, f, y, t) {
+  const name = f.typ === 'qualle' && t % 40 < 20 ? 'qualle2' : f.typ;
+  male(g, name, f.x, y, f.v < 0);
+}
+
+function boot(g, x, y) {
+  g.rechteck(x - 8, y - 3, 17, 2); g.rechteck(x - 6, y - 1, 13, 1);
+  g.rechteck(x - 5, y - 7, 5, 4); g.px(x - 3, y - 6, 0); g.px(x - 2, y - 6, 0);
+  for (let i = 0; i <= 8; i++) g.px(x + i, y - 6 - Math.round(i * 0.6));   // Angel, Spitze bei (x+8, y-11)
+}
+function wellen(g, y, t) { for (let x = 0; x < g.b; x++) g.px(x, y + ((x + (t >> 4)) % 8 < 4 ? 0 : 1)); }
+function haken(g, x, y) { g.px(x + 1, y); g.px(x + 1, y + 1); g.px(x + 1, y + 2); g.rechteck(x - 1, y + 3, 3, 1); g.px(x - 1, y + 2); }
+function schnur(g, x0, y0, x1, y1) {
+  for (let y = Math.max(0, y0); y < Math.min(g.h, y1); y++) g.px(x0 + (x1 - x0) * (y - y0) / Math.max(1, y1 - y0), y, 1);
+}
+function grund(g, y) {
+  if (y >= g.h) return;
+  g.rechteck(0, y, g.b, g.h - y, 1); g.rechteck(0, y, g.b, 1);
+  for (let x = 3; x < g.b; x += 9) { g.px(x, y - 1); g.px(x + (x % 2 ? 1 : -1), y - 2); g.px(x, y - 3, 1); }
+  for (let x = 1; x < g.b; x += 5) g.px(x, y + 3 + (x % 3), 0);
+}
+
+function zeichne(g, t) {
+  if (zustand === 'titel') {
+    g.textMitte('TIEFEN', 6, 2, 2); g.textMitte('ANGEL', 19, 2, 2);
+    wellen(g, 46, t); boot(g, BOOT_X, 46);
+    schnur(g, SPITZE_X, 35, SPITZE_X, 60); haken(g, SPITZE_X - 1, 60);
+    male(g, 'mittel', 6 + Math.sin(t / 40) * 4, 56, false); male(g, 'klein', 48, 52 + Math.sin(t / 25) * 2, true);
+    if (t % 60 < 40) g.textMitte('A: LOS', 74);
+    g.textMitte('REKORD ' + rekord, 85, 1);
+    return;
+  }
+  const kam = Math.round(Math.max(OBEN, tiefe - 40));
+  // Schwebeteilchen, damit man die Fahrt spürt
+  for (let j = 9; j < H; j++) { const wy = kam + j; if (wy > 6 && (wy * 37) % 29 === 0) g.px((wy * 53) % B, j, 1); }
+  if (-kam > -2 && -kam < H) { wellen(g, -kam, t); boot(g, BOOT_X, -kam); }
+  grund(g, maxT + 5 - kam);
+  for (const f of tiere) if (f.lebt && f.y - kam > -8 && f.y - kam < H) maleTier(g, f, f.y - kam, t);
+
+  const hy = Math.round(tiefe) - kam, x = Math.round(hx);
+  schnur(g, SPITZE_X, SPITZE_Y - kam, x + 1, hy);
+  haken(g, x, hy);
+  for (let i = 0; i < Math.min(6, fang.length); i++) g.rechteck(x - 1, hy + 5 + i * 3, 3, 2);   // der Fang baumelt am Haken
+  if (meldung) g.text(meldung.text, Math.max(1, Math.min(B - g.textBreite(meldung.text) - 1, x + 5)), Math.max(10, hy - 7));
+
+  // Anzeige oben: Punkte, Wurf, Tiefe
+  g.rechteck(0, 0, B, 8, 0); g.rechteck(0, 8, B, 1, 1);
+  g.text(zustand === 'ende' ? gesamt : punkte, 1, 1);
+  g.textMitte(Math.min(wurf + 1, WURF_TIEFE.length) + '/' + WURF_TIEFE.length, 1, 1);
+  const m = Math.floor(tiefe / 10) + 'M'; g.text(m, B - 1 - g.textBreite(m), 1);
+
+  if (zustand === 'bilanz') {
+    g.kasten(6, 34, 52, 42);
+    g.textMitte('WURF ' + (wurf + 1) + '/' + WURF_TIEFE.length, 38);
+    g.textMitte('FANG ' + punkte, 47);
+    g.textMitte('GESAMT ' + gesamt, 56, 1);
+    if (warten <= 0 && t % 60 < 40) g.textMitte('A: WEITER', 67);
+  }
+  if (zustand === 'ende') {
+    g.kasten(4, 30, 56, 50);
+    g.textMitte('FEIERABEND', 34);
+    g.textMitte(gesamt, 44, 2, 2);
+    g.textMitte(neuerRekord ? 'NEUER REKORD' : 'REKORD ' + rekord, 58, neuerRekord ? 2 : 1);
+    if (warten <= 0 && t % 60 < 40) g.textMitte('A: NOCHMAL', 70);
+  }
+}
+
+function titelbild(g) {
+  // 66 × 72 Pixel: Boot oben, Haken zwischen Fischen, unten der Grund mit Perle
+  wellen(g, 14, 0); boot(g, 26, 14);
+  schnur(g, 34, 3, 34, 40); haken(g, 33, 40);
+  male(g, 'gross', 6, 30, false); male(g, 'mittel', 46, 24, true);
+  male(g, 'klein', 14, 52, false); male(g, 'klein', 40, 50, true); male(g, 'qualle', 52, 42, false);
+  for (const [x, y] of [[8, 22], [58, 34], [26, 46], [4, 44], [44, 60]]) g.px(x, y, 1);
+  grund(g, 65); male(g, 'perle', 28, 61, false);
+  g.rahmen(0, 0, 66, 72, 1);
+}
+
+LCD.spiel({ breite: B, hoehe: H, touch: 'wisch', schritt, zeichne, titelbild });
+</script>
+</body>
+</html>
