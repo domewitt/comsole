@@ -20,7 +20,7 @@
     "action": "./teilen",
     "method": "POST",
     "enctype": "multipart/form-data",
-    "params": { "files": [{ "name": "karten", "accept": ["image/png", ".png", ".spiel", ".zip", "application/zip"] }] }
+    "params": { "files": [{ "name": "karten", "accept": ["image/png", ".png", ".spiel", ".zip", "application/zip", "application/pdf", ".pdf", "application/octet-stream"] }] }
   },
   "file_handlers": [
     { "action": "./", "accept": { "image/png": [".png"], "application/zip": [".spiel", ".zip"] } }

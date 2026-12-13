@@ -10,12 +10,12 @@ Spiele bauen kann jeder, zum Beispiel mit Claude oder einer anderen KI. In jeder
 
 | Gerät | So geht's |
 |---|---|
-| iPhone | Link in Safari öffnen → Teilen → **Zum Home-Bildschirm**. Karten aus WhatsApp: Teilen → **In Dateien sichern** → in der CoMsole **+ Karte** |
+| iPhone | Link in Safari öffnen → Teilen → **Zum Home-Bildschirm**. Karten aus WhatsApp: Dokument antippen → Teilen → **In Dateien sichern** → in der CoMsole **+ Karte** |
 | Android | Link in Chrome öffnen → **App installieren**. Karten aus WhatsApp: Teilen → **CoMsole** |
 | Computer | Link in Chrome oder Edge öffnen → Installieren-Symbol in der Adresszeile. Karten ins Fenster ziehen oder doppelklicken |
 | CoMsole-Hardware | Handy auflegen, fertig (in Arbeit) |
 
-**Karten weitergeben:** Karte im Regal wählen → **↗ Teilen**. Die CoMsole schickt die Originaldatei ins Teilen-Menü. In WhatsApp, Signal & Co. immer als **Datei/Dokument** senden, nie als Foto: Als Foto rechnet der Messenger das Bild neu, und das Spiel darin ist weg.
+**Karten weitergeben:** Karte im Regal wählen → **↗ Teilen** → Messenger wählen, fertig. Die CoMsole verschickt die Karte als Dokument, nicht als Bild: Bilder rechnen WhatsApp, Signal & Co. beim Senden neu, und das Spiel darin wäre weg. Vom iPhone reist die Karte als `.spiel`, von Android und vom Computer in einem PDF-Begleitblatt (`.spiel.pdf`) mit Kartenbild; drin steckt in beiden Fällen die unveränderte Karte. Beim Empfänger fragt die CoMsole **Als Foto sichern?** – mit Ja liegt die Karte auch im Fotoalbum.
 
 Nach dem ersten Öffnen läuft alles auch ohne Internet. Karten bleiben im Gerät gespeichert, nichts wird hochgeladen.
 
