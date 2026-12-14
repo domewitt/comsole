@@ -28,7 +28,8 @@ const Runde = (() => {
   let nummer = null;         // beim Gastgeber: { zahl, schluessel, einladung } der Runde beim Vermittler
   let rolle = null;          // null | 'gastgeber' | 'gast'
   let ich = 0, drin = false; // mein Platz; als Gast: hat mich der Gastgeber schon begrüßt?
-  let stand = null;          // { plaetze: [{ p, da }], laeuft }   da = Karten-id, die dieser Platz gerade in der Runde spielt
+  let stand = null;          // { plaetze: [{ p, da }], laeuft, pause }   da = Karten-id, die dieser Platz gerade in der Runde spielt,
+                             // pause = Platz, der das Spiel der Runde für alle angehalten hat (sonst null)
   const gaeste = new Map();  // beim Gastgeber: Platz -> Verbindung
   let offen = null;          // beim Gastgeber: die Verbindung, deren Einladung gerade gezeigt wird
   let leitung = null;        // beim Gast: die Verbindung zum Gastgeber
@@ -217,6 +218,7 @@ const Runde = (() => {
   function steuerungVomGast(v, k) {
     const platz = stand.plaetze.find((x) => x.p === v.platz);
     if (k.k === 'da') { platz.da = stand.laeuft && k.id === stand.laeuft ? k.id : null; verkuende(); }
+    else if (k.k === 'pause') pausiere(!!k.an, v.platz);
     else if (k.k === 'tschuess') gastWeg(v);
     else if (anlauf && k.id === anlauf.id) {
       if (k.k === 'brauche') sendeKarte(v, anlauf);
@@ -236,7 +238,7 @@ const Runde = (() => {
     if (anlauf.fehlt.size) return bei.fortschritt(`WARTE AUF ${anlauf.fehlt.size} MITSPIELER`);
     const { id } = anlauf; anlauf = null;
     bei.fortschritt(null);
-    stand.laeuft = id; stand.plaetze[0].da = id;
+    stand.laeuft = id; stand.plaetze[0].da = id; stand.pause = null;
     for (const v of gaeste.values()) steuere(v, { k: 'los', id });
     bei.aenderung(); bei.starte(id);
   }
@@ -391,13 +393,22 @@ const Runde = (() => {
     else steuere(leitung, { k: 'tschuess' });
     raeumeAuf(); bei.aenderung();
   }
+  // Gemeinsame Pause: Hält einer das Spiel der Runde an, steht es für alle still. Weiter geht es, wenn irgendwer
+  // weiterspielt (sonst säßen alle fest, wenn der, der angehalten hat, weg ist). Der Gastgeber führt die Pause im
+  // Stand, alle CoMsolen richten sich danach (index.html bei aenderung).
+  function pausiere(an, von = ich) {
+    if (!drin || !stand || !stand.laeuft) return;
+    if (rolle === 'gast') { stand.pause = an ? ich : null; return steuere(leitung, { k: 'pause', an }); }
+    stand.pause = an ? von : null;
+    verkuende();
+  }
   // Diese CoMsole spielt jetzt die Karte id in der Runde (oder keine mehr: id = null)
   function da(id) {
     if (!drin || !stand) return;
     if (rolle === 'gastgeber') {
       if (stand.plaetze[0].da === id) return;
       stand.plaetze[0].da = id;
-      if (!id && stand.laeuft) { stand.laeuft = null; for (const x of stand.plaetze) x.da = null; for (const v of gaeste.values()) steuere(v, { k: 'ende' }); }
+      if (!id && stand.laeuft) { stand.laeuft = null; stand.pause = null; for (const x of stand.plaetze) x.da = null; for (const v of gaeste.values()) steuere(v, { k: 'ende' }); }
       verkuende();
     } else steuere(leitung, { k: 'da', id });
   }
@@ -452,7 +463,7 @@ const Runde = (() => {
   }
 
   return {
-    bei, eroeffne, einladung, nimmAntwort, tritBei, verlasse, starteFuerAlle, brichAb, da, sende, maleQr, scanne, antwortPasst,
+    bei, eroeffne, einladung, nimmAntwort, tritBei, verlasse, starteFuerAlle, brichAb, da, pausiere, sende, maleQr, scanne, antwortPasst,
     zahlcode, holeAntwort, tritBeiMitZahl, lassZahl: () => { zahlLauf++; }, mitZahl: () => !!VERMITTLER, zahl: () => (nummer ? nummer.zahl : null),
     geht: () => typeof RTCPeerConnection === 'function',
     rolle: () => rolle, ich: () => ich, drin: () => drin, stand: () => (drin ? stand : null),

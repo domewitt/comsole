@@ -784,7 +784,7 @@ let loeschFrage = false;
 function zeigePause() {
   const k = karten.find((x) => x.id === spielId), s = stand(spielId), sc = SCHEMA[schema];
   lcd($('#pause-lcd'), 3, (n) => [zeile('PAUSE', '', n), k ? titel(k) : '',
-    imRundenspiel() ? 'RUNDE: DIE ANDEREN SPIELEN WEITER' : Object.keys(s.daten).length ? `SPIELSTAND ${Math.max(1, Math.round(s.groesse / 1024))} KB${s.zeit ? ' · ' + zeitText(s.zeit) : ''}` : 'NOCH KEIN SPIELSTAND'], { mindest: 28 });
+    imRundenspiel() ? (Runde.stand().pause == null || Runde.stand().pause === Runde.ich() ? 'RUNDE: PAUSE FÜR ALLE' : `RUNDE: PAUSE VON PLATZ ${Runde.stand().pause + 1}`) : Object.keys(s.daten).length ? `SPIELSTAND ${Math.max(1, Math.round(s.groesse / 1024))} KB${s.zeit ? ' · ' + zeitText(s.zeit) : ''}` : 'NOCH KEIN SPIELSTAND'], { mindest: 28 });
   const w = (t) => $(`#pauseListe [data-tun="${t}"] .wert`);
   $('#pauseListe [data-a]').textContent = sc.b === 'ESC' ? 'Esc' : sc.b;
   w('ton').textContent = einst.ton && !STUMM ? 'AN' : 'AUS';
@@ -792,8 +792,13 @@ function zeigePause() {
   w('loeschen').textContent = loeschFrage ? 'Nochmal drücken = weg' : '';
   w('ende').textContent = imRundenspiel() && Runde.rolle() === 'gastgeber' ? 'für alle' : '';
 }
+// Pause. Im Spiel der Runde gilt sie für alle: Wer anhält oder weiterspielt, tut das für alle (siehe Runde.pausiere).
 function pause(an = !pausiert) {
   if (!spielId) return;
+  if (imRundenspiel()) Runde.pausiere(an);
+  haltAn(an);
+}
+function haltAn(an) {
   pausiert = an; loeschFrage = false;
   spielFenster()?.CoMsoleSpiel?.anhalten(pausiert);
   $('#pause').hidden = !pausiert;
@@ -872,6 +877,8 @@ Object.assign(Runde.bei, {
     else if (treff) zeigeTreff();
     if (!$('#geraet').hidden) zeigeAnzeige();
     if (spielId) spielFenster()?.CoMsoleSpiel?.rundeStand?.(rundenStand());
+    // Gemeinsame Pause: Hat jemand anderes angehalten oder weitergespielt, hier genauso
+    if (imRundenspiel() && (Runde.stand().pause != null) !== pausiert) haltAn(Runde.stand().pause != null);
   },
   melde: (text) => melde(text),
   fortschritt: (text) => zeigeLade(text && (Runde.verteilt() ? text + ' · B BRICHT AB' : text)),
