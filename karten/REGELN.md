@@ -21,8 +21,11 @@ Jede Karte trägt ein Siegel (`siegel.json`) ihrer Presse. Pressen können nur o
 - Speicherstand: `localStorage` ist pro Karten-id getrennt, das macht die CoMsole selbst.
   Spieler können den Stand im Pause-Menü als Datei sichern, laden und löschen.
   IndexedDB und Cookies werden noch nicht getrennt, darum bitte `localStorage` benutzen.
+  Für große Daten, die dort nicht hineinpassen (z. B. ein Foto), geht IndexedDB mit einer Datenbank namens `comsole-<id>`.
+  Was dort liegt, gehört nicht zum gesicherten Spielstand und bleibt beim Löschen des Stands liegen.
 - Mikrofon: Spiele dürfen es benutzen (`getUserMedia`). Der Browser fragt die Spieler beim ersten Mal um Erlaubnis.
 - Runde: Mehrere CoMsolen im selben WLAN spielen zusammen, jeder auf seinem eigenen Gerät (siehe unten).
+- Internet: erlaubt (siehe unten).
 - Ton aus: Die CoMsole schaltet Web Audio und `<audio>`/`<video>` stumm. `?stumm` in der Adresse schaltet ebenfalls ab.
 
 ## Runde: jeder auf seinem Gerät
@@ -47,13 +50,19 @@ runde.beiSpielern = (spieler) => { };   // jemand ist dazugekommen oder gegangen
 - Die Pause hält nur das eigene Gerät an, die anderen spielen weiter.
 - Ein Beispiel ist die Karte „Flitzer“ (`spiele/flitzer`).
 
+## Internet
+Ein Spiel darf das Internet benutzen, z. B. für Videos, Musik, Songtexte oder Bestenlisten.
+- Braucht das Spiel das Netz zum Spielen, steht `"internet": true` in der `spiel.json`.
+- Alles, was ohne Netz geht, liegt weiter in der Karte. Ohne Netz startet das Spiel trotzdem und sagt, was fehlt.
+- Nichts von den Spielern verschicken, ohne dass sie es wissen: keine Aufnahmen, Fotos oder Spielstände.
+- Eine Runde braucht kein Internet, sie läuft direkt von Gerät zu Gerät.
+
 ## Was verboten ist
-- Internet: alles muss in der Karte liegen (eine Runde läuft ohne Internet, direkt von Gerät zu Gerät)
 - Tastatur oder Maus als Pflicht
 - Code verschleiern: lesbar lassen, damit andere remixen können
 
 ## spiel.json
-`id`, `titel`, `version`, `von`, `spieler` ([min, max]), gern `art` (z. B. „Kampf“, „Rennen“, „Puzzle“), `touch: true`, wenn das Spiel eine eigene Touch-Steuerung hat, und `runde: true`, wenn es für Runden gebaut ist.
+`id`, `titel`, `version`, `von`, `spieler` ([min, max]), gern `art` (z. B. „Kampf“, „Rennen“, „Puzzle“), `touch: true`, wenn das Spiel eine eigene Touch-Steuerung hat, `runde: true`, wenn es für Runden gebaut ist, und `internet: true`, wenn es ohne Netz nicht spielbar ist.
 Spieler, Art und Größe stehen unten auf der Kassette und in der Anzeige der CoMsole.
 
 ## Karte ändern

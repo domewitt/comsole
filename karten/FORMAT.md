@@ -71,6 +71,7 @@ Alle anderen Angaben aus dem Ausgangsbild (z. B. ein echter Aufnahmeort) fallen 
 - `spieler`: [wenigste, meiste]. `art`: kurz, z. B. Kampf, Rennen, Puzzle. Beides steht auf der Kassette.
 - `touch`: `true`, wenn das Spiel eine eigene Touch-Steuerung mitbringt. Dann blendet die CoMsole ihr Steuerkreuz nicht ein.
 - `runde`: `true`, wenn das Spiel für Runden gebaut ist: mehrere CoMsolen, jeder auf seinem Gerät (unten, „Runde“). Der Gastgeber einer Runde startet solche Karten für alle.
+- `internet`: `true`, wenn das Spiel ohne Internet nicht spielbar ist. Internet ist erlaubt (siehe `REGELN.md`), was ohne Netz geht, liegt trotzdem in der Karte.
 - `abgeleitet_von`: bei Remixen die Vorlage, z. B. `"roboter-kampf-arena@1.4"`. Daraus entsteht der Stammbaum.
 
 ## Siegel
