@@ -13,9 +13,9 @@ Jede Karte trägt ein Siegel (`siegel.json`) ihrer Presse. Pressen können nur o
 - Das Spiel läuft im ganzen Fenster: Computer, Fernseher, Handy hoch und quer. Bitte jede Bildgröße mitmachen.
 - Steuerung über die Gamepad-API (Standard-Belegung): Taste 0 = bestätigen, Taste 1 = zurück.
   PlayStation-, Xbox- und Nintendo-Controller kommen gleich belegt an.
-- Touch ist Pflicht und schon erledigt: Auf Handys blendet die CoMsole ein Steuerkreuz mit A, B, X, Y und START ein.
-  Es kommt im Spiel als ganz normaler Controller an. Wer eine eigene Touch-Steuerung baut, schreibt `"touch": true` in die `spiel.json`,
-  dann bleibt das Steuerkreuz aus (im Pause-Menü lässt es sich trotzdem einschalten).
+- Touch ist Pflicht und schon erledigt: Auf Handys blendet die CoMsole einen Stick mit A, B, X, Y und START ein. Der Stick kommt als linker Stick und als Steuerkreuz an.
+  Alles zusammen kommt im Spiel als ganz normaler Controller an. Wer eine eigene Touch-Steuerung baut, schreibt `"touch": true` in die `spiel.json`,
+  dann bleibt die Touch-Steuerung aus (im Pause-Menü lässt sie sich trotzdem einschalten).
 - Pause gehört der CoMsole, nicht dem Spiel: Home-Taste, Select+Start, Pos1 oder Umschalt+Esc.
   Während der Pause hält die CoMsole das Spiel an (Bildschleife über requestAnimationFrame, Töne, Eingaben).
 - Speicherstand: `localStorage` ist pro Karten-id getrennt, das macht die CoMsole selbst.
