@@ -10,12 +10,16 @@ Spiele bauen kann jeder, zum Beispiel mit Claude oder einer anderen KI. In jeder
 
 | Gerät | So geht's |
 |---|---|
-| iPhone | Link in Safari öffnen → Teilen → **Zum Home-Bildschirm**. Karten aus WhatsApp: Teilen → **In Dateien sichern** → in der CoMsole **+ Karte** |
+| iPhone | Link in Safari öffnen → Teilen → **Zum Home-Bildschirm**. Karten aus WhatsApp: Dokument antippen → Teilen → **In Dateien sichern** → in der CoMsole **+ Karte** |
 | Android | Link in Chrome öffnen → **App installieren**. Karten aus WhatsApp: Teilen → **CoMsole** |
 | Computer | Link in Chrome oder Edge öffnen → Installieren-Symbol in der Adresszeile. Karten ins Fenster ziehen oder doppelklicken |
 | CoMsole-Hardware | Handy auflegen, fertig (in Arbeit) |
 
-Nach dem ersten Öffnen läuft alles auch ohne Internet. Karten bleiben im Gerät gespeichert, nichts wird hochgeladen.
+**Karten weitergeben:** Karte im Regal wählen → **↗ Teilen** → Messenger wählen, fertig. Die CoMsole verschickt die Karte als Dokument, nicht als Bild: Bilder rechnen WhatsApp, Signal & Co. beim Senden neu, und das Spiel darin wäre weg. Vom iPhone reist die Karte als `.spiel`, von Android und vom Computer in einem PDF-Begleitblatt (`.spiel.pdf`) mit Kartenbild; drin steckt in beiden Fällen die unveränderte Karte. Beim Empfänger fragt die CoMsole **Als Foto sichern?** – mit Ja liegt die Karte auch im Fotoalbum.
+
+**Gemeinsam spielen, jeder auf seinem Gerät:** Alle gehen ins selbe WLAN (oder in den Hotspot eines Handys). Einer drückt im Regal **⇄ RUNDE → Runde eröffnen** und zeigt den QR-Code. Die anderen drücken **⇄ RUNDE → Runde beitreten**, scannen ihn und zeigen ihren Antwort-Code, den der Gastgeber scannt. Danach wählt der Gastgeber eine Karte für Runden (zum Beispiel das Rennen „Flitzer“) und startet sie mit A für alle. Wer die Karte noch nicht hat, bekommt sie dabei geschickt. Internet braucht es dafür nicht. Geräte ohne Kamera (Computer) treten stattdessen mit dem vierstelligen **Zahlencode** bei, den der Gastgeber anzeigt. Das braucht beim Koppeln Internet und einen eingerichteten Vermittler ([werkzeug/vermittler](werkzeug/vermittler)).
+
+Nach dem ersten Öffnen läuft alles auch ohne Internet, außer Karten, die es ausdrücklich brauchen (`"internet": true`, z. B. Handshake). Karten bleiben im Gerät gespeichert, nichts wird hochgeladen.
 
 ## Was in diesem Projekt liegt
 
@@ -24,9 +28,9 @@ Nach dem ersten Öffnen läuft alles auch ohne Internet. Karten bleiben im Gerä
 | `docs/` | Die virtuelle CoMsole: liest Karten und spielt sie ab. GitHub zeigt diesen Ordner als Webseite |
 | `docs/emulator/` | Entwurf der Oberfläche der Hardware-CoMsole, mit Einkaufsliste |
 | `karten/` | Das Kartenformat und die `REGELN.md`, die in jede Karte gehört |
-| `werkzeug/` | Karte pressen und Töne verkleinern |
+| `werkzeug/` | Karte pressen und Töne verkleinern, dazu der Vermittler für den Zahlencode |
 | `hardware/` | Was man für die CoMsole zum Anfassen kauft |
-| `spiele/` | Drei Minispiele als fertige Karten: Schlange, Blockfall, Summflug |
+| `spiele/` | Minispiele: Schlange, Blockfall, Summflug, Wort-Trow als fertige Karten, dazu das Rennen Flitzer für Runden |
 | `KARTEN.md` | Liste aller gepressten Karten |
 
 ## Eine Karte bauen
@@ -43,9 +47,21 @@ Die Presse unterschreibt jede Karte mit ihrem geheimen Schlüssel. Die CoMsole p
 
 - **Stammpresse (CoMsole):** `python3 werkzeug/packe.py kartenbild.png spiel-ordner/ meinspiel.spiel.png`. Der Schlüssel liegt in `~/.comsole/presse.key`, nie im Repo.
 - **Weitere Pressen** brauchen eine Freigabe der Stammpresse: `python3 werkzeug/schluessel.py neu` legt einen eigenen Schlüssel an. Den angezeigten öffentlichen Schlüssel schickst du an CoMsole und bekommst eine Freigabe zurück, die nach `~/.comsole/presse.json` kommt.
+- **Handy-Presse:** In der CoMsole unter **SORTIEREN → ✎ PRESSE** (oder direkt `presse.html`). Das Handy legt einen eigenen Schlüssel an, der das Gerät nie verlässt, und zeigt den Befehl für die Freigabe. Den am Rechner der Stammpresse ausführen, die `freigabe-….json` per AirDrop aufs Handy, in der Presse laden, fertig. Danach presst das Handy selbst: eine HTML-Datei (z. B. ein Spiel aus Claude), einen Spielordner als ZIP oder eine fertige Karte zum Neupressen. Das Kartenbild nimmt es aus dem Spiel (`?bild`), die Kassette sieht aus wie vom Rechner. Braucht iOS 17 oder einen aktuellen Browser.
 - Karten prüfen: `python3 werkzeug/schluessel.py pruefe meinspiel.spiel.png`
 
 Die Presse braucht Pillow und cryptography (`pip install pillow cryptography`).
+
+### Updates
+
+Karten sind Sammelkarten: Eine neue Karte bekommt man nur von jemandem geschickt, die CoMsole lädt nie eine Karte, die man nicht hat. Nur wer eine Karte schon im Regal hat, bekommt mit Netz ihre neue Version:
+
+1. Version in der `spiel.json` hochzählen und neu pressen.
+2. `python3 werkzeug/katalog.py` schreibt `docs/katalog.json` aus den gepressten Karten in `spiele/karten/` neu (`spiele/presse.sh` macht das selbst). Darin steht je Karte die neueste Version und wo die Karte liegt.
+3. Mit dem Deploy nach `main` sind Katalog und Karte online. Die CoMsole liest den Katalog beim Start, klebt „UPDATE“ auf betroffene Karten im Regal und fragt vor dem Spielen, ob sie die neue Version laden soll. Die neue Karte ersetzt die alte, der Spielstand bleibt. Auch die geladene Karte braucht ein echtes Siegel.
+4. Danach bietet die CoMsole an, die neue Karte aufs Gerät zu sichern, damit dort wieder die aktuelle Sammelkarte liegt.
+
+Ohne Netz läuft alles wie bisher.
 
 ## Mitmachen
 

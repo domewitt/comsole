@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fotopuzzle</title>
+<style>
+  :root {
+    --schrift: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif;
+    --tinte: #2a2118; --karton: #f6ecd6; --karton-tief: #a8946b; --glut: #f2542d; --glut-tief: #a8321a; --gelb: #ffc857;
+    --so: env(safe-area-inset-top, 0px); --su: env(safe-area-inset-bottom, 0px);
+    --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px);
+  }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  /* Der Puzzletisch: grüner Filz, von oben scheint eine warme Lampe */
+  body {
+    font-family: var(--schrift); color: var(--karton);
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+    background:
+      radial-gradient(120% 70% at 50% 12%, rgba(255, 224, 150, .26), transparent 62%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.4'/%3E%3C/svg%3E"),
+      radial-gradient(140% 110% at 50% 28%, #2b6c5a, #184136 55%, #0a1f1b);
+  }
+  #sicher { position: fixed; inset: 0; pointer-events: none; visibility: hidden; padding: var(--so) var(--sr) var(--su) var(--sl); }
+  #tisch { position: fixed; left: 0; top: 0; display: block; touch-action: none; }
+  [hidden] { display: none !important; }
+
+  /* Tasten wie an einem alten Kassettenrekorder: tiefer Hub, die gewählte bleibt unten eingerastet */
+  .taste {
+    font: 800 15px/1 var(--schrift); color: var(--tinte); letter-spacing: .02em;
+    background: linear-gradient(#fffaf0, #eadcbe); border: 0; border-radius: 13px; padding: 13px 14px; margin: 0 0 6px;
+    box-shadow: 0 6px 0 var(--karton-tief), 0 10px 16px rgba(0, 0, 0, .4), inset 0 1px 0 #fff;
+    transition: transform .07s, box-shadow .07s; cursor: pointer; touch-action: manipulation;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .taste:active, .taste.unten { transform: translateY(5px); box-shadow: 0 1px 0 var(--karton-tief), 0 2px 5px rgba(0, 0, 0, .45), inset 0 1px 0 #fff; }
+  .taste.an { transform: translateY(4px); background: linear-gradient(#ffdd95, #ffb840); box-shadow: 0 2px 0 #b3741c, 0 3px 6px rgba(0, 0, 0, .45), inset 0 2px 4px rgba(120, 60, 0, .35); }
+  .taste.haupt { color: #fff; font-size: 19px; padding: 17px 18px; letter-spacing: .08em; background: linear-gradient(#ff8a5c, var(--glut)); box-shadow: 0 7px 0 var(--glut-tief), 0 12px 20px rgba(0, 0, 0, .45), inset 0 1px 0 #ffc2a8; text-shadow: 0 1px 0 rgba(0, 0, 0, .25); }
+  .taste.haupt:active, .taste.haupt.unten { box-shadow: 0 1px 0 var(--glut-tief), 0 2px 5px rgba(0, 0, 0, .45); transform: translateY(6px); }
+  .taste.fokus { outline: 3px solid #fff; outline-offset: 3px; }
+  .taste svg { width: 20px; height: 20px; flex: none; }
+
+  /* ---------- Startseite: die Puzzleschachtel ---------- */
+  .schirm { position: fixed; inset: 0; }
+  #menue { display: flex; flex-direction: column; align-items: center; overflow-y: auto; touch-action: pan-y;
+    padding: calc(var(--so) + 14px) calc(var(--sr) + 18px) calc(var(--su) + 18px) calc(var(--sl) + 18px); box-sizing: border-box; }
+  h1 { margin: 2px 0 10px; font: 800 22px/1 var(--schrift); letter-spacing: .32em; text-indent: .32em; color: var(--karton); text-shadow: 0 2px 0 rgba(0, 0, 0, .35); }
+  h1 b { color: var(--gelb); }
+  .spalten { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; width: 100%; max-width: 440px; flex: 1; }
+  .links, .rechts { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%; }
+  #schachtel { background: #fbf4e4; padding: 9px 9px 0; border-radius: 5px; transform: rotate(-2deg); max-width: 78%;
+    box-shadow: 0 2px 0 #e2d4b3, 0 4px 0 #d3c39c, 0 6px 0 #c4b287, 0 8px 0 #b5a276, 0 30px 44px rgba(0, 0, 0, .55); }
+  #deckel { display: block; max-width: 100%; max-height: 34vh; width: auto; height: auto; border-radius: 2px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .2); }
+  #band { display: flex; align-items: baseline; gap: 7px; padding: 7px 3px 8px; color: var(--tinte); }
+  #band b { font: 800 30px/1 var(--schrift); color: var(--glut); }
+  #band span { font: 800 12px/1 var(--schrift); letter-spacing: .2em; }
+  #band i { margin-left: auto; font: 700 11px/1 var(--schrift); letter-spacing: .12em; text-transform: uppercase; opacity: .6; font-style: normal; }
+  .motive { display: flex; gap: 10px; align-items: center; justify-content: center; }
+  .motive .taste { padding: 5px; border-radius: 12px; }
+  .motive canvas { width: 46px; height: 46px; border-radius: 8px; display: block; }
+  .motive #fotoTaste { padding: 13px 14px; }
+  .motive #fotoTaste.mitBild { padding: 5px 12px 5px 5px; }
+  .gruppe { width: 100%; }
+  .gruppe label { display: block; font: 800 11px/1 var(--schrift); letter-spacing: .24em; opacity: .7; margin: 0 0 9px 3px; }
+  .reihe { display: flex; gap: 8px; }
+  .reihe .taste { flex: 1; padding: 13px 4px; min-width: 0; }
+  #schnitte .taste { flex-direction: column; gap: 5px; font-size: 12px; padding: 8px 4px 9px; }
+  #schnitte canvas { width: 40px; height: 40px; }
+  .rechts > .taste { width: 100%; box-sizing: border-box; }
+  #warnung { font: 700 12px/1.35 var(--schrift); opacity: .8; text-align: center; margin: -4px 0 0; min-height: 16px; }
+  @media (orientation: landscape) and (min-width: 640px) {
+    .spalten { flex-direction: row; max-width: 880px; gap: 44px; }
+    .links, .rechts { flex: 1; }
+    #deckel { max-height: 52vh; }
+  }
+
+  /* ---------- Im Spiel ---------- */
+  #hud { position: fixed; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 9px; pointer-events: none;
+    padding: calc(var(--so) + 8px) calc(var(--sr) + 10px) 0 calc(var(--sl) + 10px); }
+  #hud .taste { pointer-events: auto; padding: 10px; border-radius: 11px; margin-bottom: 5px; box-shadow: 0 5px 0 var(--karton-tief), 0 8px 12px rgba(0, 0, 0, .4), inset 0 1px 0 #fff; }
+  #hud .taste:active, #hud .taste.unten { box-shadow: 0 1px 0 var(--karton-tief), 0 2px 4px rgba(0, 0, 0, .45); transform: translateY(4px); }
+  #hud .taste.an { box-shadow: 0 2px 0 #b3741c, 0 3px 6px rgba(0, 0, 0, .45), inset 0 2px 4px rgba(120, 60, 0, .35); }
+  #stand { flex: 1; min-width: 0; background: rgba(6, 22, 19, .62); border-radius: 11px; padding: 8px 11px 9px; box-shadow: inset 0 2px 5px rgba(0, 0, 0, .5), 0 1px 0 rgba(255, 255, 255, .08); }
+  #standZeile { display: flex; justify-content: space-between; font: 800 13px/1 var(--schrift); letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+  #uhr { opacity: .75; }
+  #balken { height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .13); margin-top: 7px; overflow: hidden; }
+  #balken i { display: block; height: 100%; width: 0; border-radius: 3px; background: linear-gradient(90deg, var(--gelb), #ff8a5c); transition: width .3s; }
+  #werkzeug { position: fixed; left: 0; right: 0; display: flex; align-items: flex-end; gap: 8px; pointer-events: none;
+    padding: 0 calc(var(--sr) + 10px) 0 calc(var(--sl) + 10px); }
+  #werkzeug .taste { pointer-events: auto; font-size: 12px; padding: 9px 12px; border-radius: 10px 10px 0 0; margin: 0;
+    box-shadow: 0 -1px 0 #fff inset, 0 -4px 10px rgba(0, 0, 0, .3); background: linear-gradient(#e7cfa0, #cfae76); }
+  #werkzeug .taste:active { transform: translateY(2px); }
+  #werkzeug .taste.an { transform: none; background: linear-gradient(#ffdd95, #ffb840); padding-top: 13px; }
+  #rest { margin-left: auto; font: 800 11px/1 var(--schrift); letter-spacing: .1em; padding: 0 2px 9px; opacity: .8; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
+
+  .schleier { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; padding: 24px; }
+  #stanze { font: 800 15px/1.4 var(--schrift); letter-spacing: .12em; }
+  #stanzBalken { width: min(260px, 70vw); height: 10px; border-radius: 5px; background: rgba(0, 0, 0, .4); overflow: hidden; box-shadow: inset 0 2px 4px rgba(0, 0, 0, .5); }
+  #stanzBalken i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--gelb), #ff8a5c); }
+  #sieg { pointer-events: none; justify-content: flex-end; padding-bottom: calc(var(--su) + 28px); }
+  #siegKarte { pointer-events: auto; background: #fbf4e4; color: var(--tinte); border-radius: 16px; padding: 18px 20px 14px; width: min(340px, 86vw);
+    box-shadow: 0 5px 0 #c4b287, 0 24px 40px rgba(0, 0, 0, .55); animation: hoch .5s cubic-bezier(.2, 1.3, .4, 1); }
+  #siegKarte h2 { margin: 0 0 4px; font: 800 26px/1 var(--schrift); color: var(--glut); letter-spacing: .04em; }
+  #siegKarte p { margin: 0 0 14px; font: 700 14px/1.4 var(--schrift); }
+  #siegKarte .reihe .taste { font-size: 14px; }
+  @keyframes hoch { from { transform: translateY(60px); opacity: 0; } }
+  #hinweis { position: fixed; left: 50%; top: calc(var(--so) + 70px); transform: translateX(-50%); background: rgba(6, 22, 19, .88); padding: 10px 15px; border-radius: 11px;
+    font: 700 13px/1.35 var(--schrift); max-width: 80vw; text-align: center; pointer-events: none; opacity: 0; transition: opacity .25s; }
+  #hinweis.da { opacity: 1; }
+</style>
+</head>
+<body>
+<div id="sicher"></div>
+<canvas id="tisch"></canvas>
+
+<div id="menue" class="schirm">
+  <h1>FOTO<b>PUZZLE</b></h1>
+  <div class="spalten">
+    <div class="links">
+      <div id="schachtel">
+        <canvas id="deckel" width="10" height="10"></canvas>
+        <div id="band"><b id="bandZahl">50</b><span>TEILE</span><i id="bandSchnitt">klassisch</i></div>
+      </div>
+      <div class="motive" id="motive">
+        <button class="taste" id="fotoTaste"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5h3.2L8 6h8l1.8 2.5H21V19H3z"/><circle cx="12" cy="13.2" r="3.4"/></svg><span>Foto</span></button>
+      </div>
+    </div>
+    <div class="rechts">
+      <div class="gruppe"><label>TEILE</label><div class="reihe" id="zahlen"></div></div>
+      <div class="gruppe"><label>SCHNITT</label><div class="reihe" id="schnitte"></div></div>
+      <button class="taste" id="weiter" hidden></button>
+      <button class="taste haupt" id="los">PUZZELN</button>
+      <p id="warnung"></p>
+    </div>
+  </div>
+  <input type="file" accept="image/*" id="datei" hidden>
+</div>
+
+<div id="hud" hidden>
+  <button class="taste" id="zurueck" aria-label="Zur Schachtel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5l-7 7 7 7"/></svg></button>
+  <div id="stand"><div id="standZeile"><span id="standText">0 / 0</span><span id="uhr">0:00</span></div><div id="balken"><i></i></div></div>
+  <button class="taste" id="passen" aria-label="Ganzes Puzzle zeigen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <button class="taste" id="auge" aria-label="Vorlage: tippen blendet sie blass ein, halten zeigt das ganze Bild"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg></button>
+</div>
+<div id="werkzeug" hidden>
+  <button class="taste" id="randTaste">Nur Rand</button>
+  <button class="taste" id="farbTaste">Nach Farbe</button>
+  <span id="rest"></span>
+</div>
+<div id="stanze" class="schleier" hidden><div>TEILE WERDEN GESTANZT</div><div id="stanzBalken"><i></i></div></div>
+<div id="sieg" class="schleier" hidden>
+  <div id="siegKarte"><h2>Fertig!</h2><p id="siegText"></p>
+    <div class="reihe"><button class="taste" id="nochmal">Nochmal mischen</button><button class="taste haupt" id="neues" style="font-size:14px;padding:13px 8px">NEUES PUZZLE</button></div>
+  </div>
+</div>
+<div id="hinweis"></div>
+
+<script>
+'use strict';
+// Fotopuzzle: Aus einem eigenen Foto (oder einem der drei mitgelieferten Bilder) wird ein Puzzle gestanzt.
+// 25 bis 1000 Teile, drei Schnitte. Oben der Tisch zum Zoomen und Schieben, unten die Schachtel mit den losen Teilen.
+// Der Spielstand liegt in localStorage, das eigene Foto in IndexedDB (es ist für localStorage zu groß).
+
+const ADR = new URLSearchParams(location.search);
+const BILD_MODUS = ADR.has('bild');   // Standbild für die Karte
+const TEST = ADR.has('test');         // ?test=250&schnitt=1&motiv=berge startet gleich ein Puzzle
+const $ = (s) => document.querySelector(s);
+const klemme = (v, a, b) => Math.max(a, Math.min(b, v));
+
+const ZAHLEN = [25, 50, 250, 500, 1000];
+const SCHNITTE = ['klassisch', 'eckig', 'wellig'];
+const NASE = 0.38;          // so weit ragt eine Nase höchstens über ihr Feld hinaus (in Feldbreiten)
+const NACHBARN = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+
+// Zufallsgenerator mit Startwert: Aus derselben Saat entsteht immer derselbe Schnitt.
+function zufall(saat) {
+  let a = saat >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// ---------- Der Schnitt ----------
+// Wie viele Spalten und Reihen ergeben bei diesem Bildformat ungefähr n möglichst quadratische Teile?
+function raster(n, format) {
+  const cols = Math.max(2, Math.round(Math.sqrt(n * format)));
+  return { cols, rows: Math.max(2, Math.round(n / cols)) };
+}
+const feldGroesse = (cols, rows) => klemme(Math.floor(2048 / Math.max(cols, rows)), 24, 240);
+
+// Jede Kante zwischen zwei Teilen wird genau einmal erzeugt, beide Nachbarn benutzen dieselbe Linie.
+// Eine Kante ist eine Folge von Bézierkurven: [x0,y0, c1x,c1y,c2x,c2y,x,y, ...] in Feldbreiten.
+// H[r*cols+c] läuft von links nach rechts über Teil (r,c), V[r*(cols+1)+c] von oben nach unten links von Teil (r,c).
+function baueKanten(cols, rows, typ, saat) {
+  const r = zufall(saat);
+  const j = (a) => (r() * 2 - 1) * a;
+  // Ecken: beim welligen Schnitt sind die inneren Ecken leicht verschoben
+  const E = [];
+  for (let y = 0; y <= rows; y++) for (let x = 0; x <= cols; x++) {
+    const v = typ === 2 && x > 0 && x < cols && y > 0 && y < rows ? 0.09 : 0;
+    E.push(x + j(v), y + j(v));
+  }
+  const ecke = (y, x) => [E[(y * (cols + 1) + x) * 2], E[(y * (cols + 1) + x) * 2 + 1]];
+  const linien = (p) => { // Streckenzug als Bézierkurven schreiben
+    const o = [p[0], p[1]];
+    for (let i = 2; i < p.length; i += 2) {
+      const ax = p[i - 2], ay = p[i - 1], bx = p[i], by = p[i + 1];
+      o.push(ax + (bx - ax) / 3, ay + (by - ay) / 3, ax + (bx - ax) * 2 / 3, ay + (by - ay) * 2 / 3, bx, by);
+    }
+    return o;
+  };
+  // Die Form in einem Einheitsfeld: erste Zahl entlang der Kante (0 bis 1), zweite quer dazu
+  const form = () => {
+    const s = r() < 0.5 ? -1 : 1; // Nase zeigt nach der einen oder der anderen Seite
+    if (typ === 0) { // klassisch: runde Nase mit schmalem Hals
+      const t = 0.1, a = j(0.04), b = j(0.04), c = j(0.04), d = j(0.04), e = j(0.04);
+      return [0, 0, 0.2, s * a, 0.5 + b + d, s * (-t + c), 0.5 - t + b, s * (t + c),
+        0.5 - 2 * t + b - d, s * (3 * t + c), 0.5 + 2 * t + b - d, s * (3 * t + c), 0.5 + t + b, s * (t + c),
+        0.5 + b + d, s * (-t + c), 0.8, s * e, 1, 0];
+    }
+    if (typ === 1) { // eckig: schmaler Hals, darauf ein breiter rechteckiger Kopf
+      const b = j(0.08), hals = 0.065 + r() * 0.02, kopf = 0.14 + r() * 0.03, h1 = s * (0.08 + r() * 0.02), h = s * (0.22 + r() * 0.05), m = 0.5 + b;
+      return linien([0, 0, m - hals, 0, m - hals, h1, m - kopf, h1, m - kopf, h, m + kopf, h, m + kopf, h1, m + hals, h1, m + hals, 0, 1, 0]);
+    }
+    // wellig: eine Welle hin, eine zurück. An den Ecken läuft die Linie gerade aus, sonst entstehen dort Spitzen.
+    const b = j(0.07), A = 0.3 + r() * 0.1;
+    return [0, 0, 0.15, 0, 0.3 + b, s * A, 0.5 + b, 0, 0.7 + b, -s * A, 0.85, 0, 1, 0];
+  };
+  const kante = (A, B, gerade) => {
+    const f = gerade ? [0, 0, 1 / 3, 0, 2 / 3, 0, 1, 0] : form();
+    const ux = B[0] - A[0], uy = B[1] - A[1], o = new Float32Array(f.length);
+    for (let i = 0; i < f.length; i += 2) { o[i] = A[0] + ux * f[i] - uy * f[i + 1]; o[i + 1] = A[1] + uy * f[i] + ux * f[i + 1]; }
+    return o;
+  };
+  const H = [], V = [];
+  for (let y = 0; y <= rows; y++) for (let x = 0; x < cols; x++) H.push(kante(ecke(y, x), ecke(y, x + 1), y === 0 || y === rows));
+  for (let y = 0; y < rows; y++) for (let x = 0; x <= cols; x++) V.push(kante(ecke(y, x), ecke(y + 1, x), x === 0 || x === cols));
+  return { cols, rows, H, V };
+}
+
+// Umriss von Teil (r,c). Der Nullpunkt ist die linke obere Ecke seines Feldes, g die Feldbreite in Pixeln.
+function teilPfad(K, r, c, g) {
+  const p = new Path2D(), cols = K.cols;
+  const X = (v) => (v - c) * g, Y = (v) => (v - r) * g;
+  const vor = (a) => { for (let i = 2; i < a.length; i += 6) p.bezierCurveTo(X(a[i]), Y(a[i + 1]), X(a[i + 2]), Y(a[i + 3]), X(a[i + 4]), Y(a[i + 5])); };
+  const rueck = (a) => { for (let i = a.length - 8; i >= 0; i -= 6) p.bezierCurveTo(X(a[i + 4]), Y(a[i + 5]), X(a[i + 2]), Y(a[i + 3]), X(a[i]), Y(a[i + 1])); };
+  const oben = K.H[r * cols + c];
+  p.moveTo(X(oben[0]), Y(oben[1]));
+  vor(oben); vor(K.V[r * (cols + 1) + c + 1]); rueck(K.H[(r + 1) * cols + c]); rueck(K.V[r * (cols + 1) + c]);
+  p.closePath();
+  return p;
+}
+
+// Alle Schnittlinien auf einmal (für den Schachteldeckel)
+function zeichneSchnitt(c, K, g) {
+  const { cols, rows } = K;
+  c.beginPath();
+  const zug = (a) => { c.moveTo(a[0] * g, a[1] * g); for (let i = 2; i < a.length; i += 6) c.bezierCurveTo(a[i] * g, a[i + 1] * g, a[i + 2] * g, a[i + 3] * g, a[i + 4] * g, a[i + 5] * g); };
+  for (let y = 1; y < rows; y++) for (let x = 0; x < cols; x++) zug(K.H[y * cols + x]);
+  for (let y = 0; y < rows; y++) for (let x = 1; x < cols; x++) zug(K.V[y * (cols + 1) + x]);
+  c.stroke();
+}
+
+// ---------- Die mitgelieferten Bilder (gemalt, damit die Karte klein bleibt) ----------
+const leinwand = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const MOTIVE = {
+  ballons(c, w, h) {
+    const r = zufall(7);
+    let g = c.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#1f6fd6'); g.addColorStop(0.55, '#8fd0ff'); g.addColorStop(0.86, '#ffe7bf'); g.addColorStop(1, '#ffd0a0');
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    g = c.createRadialGradient(w * 0.78, h * 0.2, 0, w * 0.78, h * 0.2, w * 0.5);
+    g.addColorStop(0, 'rgba(255,250,210,.95)'); g.addColorStop(0.12, 'rgba(255,240,170,.55)'); g.addColorStop(1, 'rgba(255,240,170,0)');
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    const wolke = (x, y, s) => { c.fillStyle = 'rgba(255,255,255,.92)'; for (let i = 0; i < 7; i++) { c.beginPath(); c.arc(x + (i - 3) * s * 0.42, y - Math.sin(i * 1.1) * s * 0.22, s * (0.38 + (i % 3) * 0.09), 0, 7); c.fill(); } };
+    for (let i = 0; i < 7; i++) wolke(r() * w, h * (0.1 + r() * 0.62), w * (0.07 + r() * 0.07));
+    const farben = [['#ff4f5e', '#ffd23f'], ['#7b4bff', '#ff8ad8'], ['#00b894', '#fff3b0'], ['#ff8a1f', '#fff'], ['#2f6bff', '#ffd23f'], ['#e63973', '#7be0ff'], ['#16a34a', '#ffb020']];
+    const ballon = (x, y, s, f) => {
+      c.strokeStyle = 'rgba(60,40,20,.7)'; c.lineWidth = s * 0.02;
+      c.beginPath(); c.moveTo(x - s * 0.52, y + s * 0.62); c.lineTo(x - s * 0.14, y + s * 1.42); c.moveTo(x + s * 0.52, y + s * 0.62); c.lineTo(x + s * 0.14, y + s * 1.42); c.stroke();
+      c.save(); c.beginPath();
+      c.moveTo(x, y - s); c.bezierCurveTo(x + s * 1.15, y - s, x + s * 1.05, y + s * 0.35, x + s * 0.22, y + s * 1.08);
+      c.lineTo(x - s * 0.22, y + s * 1.08); c.bezierCurveTo(x - s * 1.05, y + s * 0.35, x - s * 1.15, y - s, x, y - s);
+      c.clip();
+      for (let i = 0; i < 7; i++) { c.fillStyle = f[i % 2]; c.beginPath(); c.ellipse(x, y, s * (1 - i * 0.155), s * 1.2, 0, 0, 7); c.fill(); }
+      const l = c.createRadialGradient(x - s * 0.35, y - s * 0.4, 0, x, y, s * 1.3);
+      l.addColorStop(0, 'rgba(255,255,255,.45)'); l.addColorStop(0.5, 'rgba(255,255,255,0)'); l.addColorStop(1, 'rgba(0,0,40,.3)');
+      c.fillStyle = l; c.fillRect(x - s * 1.2, y - s * 1.2, s * 2.4, s * 2.6);
+      c.restore();
+      c.fillStyle = '#8a5a2b'; c.fillRect(x - s * 0.17, y + s * 1.4, s * 0.34, s * 0.26);
+      c.fillStyle = '#5e3b18'; c.fillRect(x - s * 0.17, y + s * 1.4, s * 0.34, s * 0.06);
+    };
+    const orte = [[0.28, 0.3, 0.19], [0.7, 0.52, 0.15], [0.16, 0.62, 0.1], [0.52, 0.15, 0.085], [0.86, 0.3, 0.07], [0.44, 0.66, 0.065], [0.84, 0.72, 0.05]];
+    orte.sort((a, b) => a[2] - b[2]).forEach((o, i) => ballon(w * o[0], h * o[1], w * o[2], farben[i]));
+    const huegel = ['#7ccf6b', '#4fb35a', '#2f8f4d', '#1f6f44'];
+    huegel.forEach((f, i) => {
+      c.fillStyle = f; c.beginPath(); c.moveTo(0, h);
+      for (let x = 0; x <= w; x += w / 40) c.lineTo(x, h * (0.87 + i * 0.03) + Math.sin(x / w * (5 + i * 2.3) + i * 2) * h * 0.022);
+      c.lineTo(w, h); c.fill();
+    });
+  },
+  berge(c, w, h) {
+    const r = zufall(21);
+    let g = c.createLinearGradient(0, 0, 0, h * 0.78);
+    g.addColorStop(0, '#150f3d'); g.addColorStop(0.38, '#5a2a78'); g.addColorStop(0.68, '#f0605a'); g.addColorStop(1, '#ffd27a');
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 160; i++) { c.fillStyle = `rgba(255,255,255,${0.3 + r() * 0.7})`; const s = w * (0.0012 + r() * 0.0022); c.beginPath(); c.arc(r() * w, r() * r() * h * 0.42, s, 0, 7); c.fill(); }
+    g = c.createRadialGradient(w * 0.36, h * 0.52, 0, w * 0.36, h * 0.52, w * 0.55);
+    g.addColorStop(0, 'rgba(255,245,200,1)'); g.addColorStop(0.16, 'rgba(255,236,170,1)'); g.addColorStop(0.17, 'rgba(255,210,130,.5)'); g.addColorStop(1, 'rgba(255,170,110,0)');
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    const lagen = ['#b65a8a', '#8a3f84', '#5e2c74', '#3b1f5c', '#241446', '#120a2a'];
+    lagen.forEach((f, i) => {
+      const y0 = h * (0.5 + i * 0.085);
+      let y = y0; const pkt = [];
+      for (let x = 0; x <= 60; x++) { y += (r() - 0.5) * h * (0.034 - i * 0.003); y += (y0 - y) * 0.12; pkt.push(y - Math.abs(Math.sin(x * 0.21 + i * 1.7)) * h * (0.11 - i * 0.012)); }
+      c.fillStyle = f; c.beginPath(); c.moveTo(0, h);
+      pkt.forEach((p, x) => c.lineTo(x / 60 * w, p)); c.lineTo(w, h); c.fill();
+      if (i >= 4) for (let k = 0; k < 26; k++) { // Tannen auf den vorderen Kämmen
+        const x = r() * w, p = pkt[Math.round(x / w * 60)], s = w * (0.018 + r() * 0.022) * (i - 3);
+        c.beginPath(); c.moveTo(x, p - s * 3); c.lineTo(x + s * 0.8, p + s * 0.4); c.lineTo(x - s * 0.8, p + s * 0.4); c.fill();
+      }
+    });
+  },
+  kacheln(c, w, h) {
+    const r = zufall(4), n = 6, m = 8, a = w / n, b = h / m;
+    const pal = ['#f2542d', '#ffc857', '#1d4b40', '#2f6bff', '#fbf4e4', '#ff8ad8', '#16a34a', '#2a2118', '#7b4bff', '#7be0ff'];
+    const f = () => pal[Math.floor(r() * pal.length)];
+    for (let y = 0; y < m; y++) for (let x = 0; x < n; x++) {
+      c.save(); c.beginPath(); c.rect(x * a, y * b, a + 1, b + 1); c.clip(); c.translate(x * a, y * b);
+      const g1 = f(); let g2 = f(); while (g2 === g1) g2 = f(); let g3 = f(); while (g3 === g1 || g3 === g2) g3 = f();
+      c.fillStyle = g1; c.fillRect(0, 0, a + 1, b + 1); c.fillStyle = g2;
+      const art = Math.floor(r() * 7), ex = r() < 0.5 ? 0 : a, ey = r() < 0.5 ? 0 : b;
+      if (art === 0) { c.beginPath(); c.arc(a / 2, b / 2, a * 0.36, 0, 7); c.fill(); c.fillStyle = g3; c.beginPath(); c.arc(a / 2, b / 2, a * 0.15, 0, 7); c.fill(); }
+      else if (art === 1) { c.beginPath(); c.arc(ex, ey, a * 0.95, 0, 7); c.fill(); c.fillStyle = g3; c.beginPath(); c.arc(ex, ey, a * 0.5, 0, 7); c.fill(); }
+      else if (art === 2) { c.beginPath(); c.moveTo(ex, ey); c.lineTo(a - ex, ey); c.lineTo(ex, b - ey); c.fill(); }
+      else if (art === 3) { for (let i = 0; i < 5; i += 2) c.fillRect(0, i * b / 5, a + 1, b / 5); }
+      else if (art === 4) { c.beginPath(); c.arc(0, b / 2, a / 2, 0, 7); c.arc(a, b / 2, a / 2, 0, 7); c.fill(); }
+      else if (art === 5) { c.beginPath(); c.moveTo(a / 2, b * 0.1); c.lineTo(a * 0.9, b / 2); c.lineTo(a / 2, b * 0.9); c.lineTo(a * 0.1, b / 2); c.fill(); c.fillStyle = g3; c.beginPath(); c.arc(a / 2, b / 2, a * 0.12, 0, 7); c.fill(); }
+      else { for (let i = 0; i < 9; i++) { c.beginPath(); c.arc(a * (0.2 + (i % 3) * 0.3), b * (0.2 + Math.floor(i / 3) * 0.3), a * 0.09, 0, 7); c.fill(); } }
+      c.restore();
+    }
+  },
+};
+const quellen = {}; // gewähltes Bild je Name: Leinwand in voller Größe
+function quelle(name) {
+  if (!quellen[name] && MOTIVE[name]) { const l = leinwand(1200, 1600); MOTIVE[name](l.getContext('2d'), 1200, 1600); quellen[name] = l; }
+  return quellen[name];
+}
+
+// ---------- Speicher ----------
+const lies = (k, sonst) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : sonst; } catch (e) { return sonst; } };
+const schreib = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* voll oder gesperrt */ } };
+// Das eigene Foto: ein eigener, eindeutig benannter Datenbank-Topf, damit es anderen Karten nicht in die Quere kommt
+function fotoTopf(schreiben) {
+  return new Promise((ok, nein) => {
+    const a = indexedDB.open('comsole-fotopuzzle', 1);
+    a.onupgradeneeded = () => a.result.createObjectStore('bild');
+    a.onerror = () => nein(a.error);
+    a.onsuccess = () => ok(a.result.transaction('bild', schreiben ? 'readwrite' : 'readonly').objectStore('bild'));
+  });
+}
+async function fotoSichern(l) {
+  const blob = await new Promise((ok) => l.toBlob(ok, 'image/jpeg', 0.9));
+  const daten = await blob.arrayBuffer();
+  const topf = await fotoTopf(true);
+  return new Promise((ok, nein) => { const a = topf.put(daten, 'foto'); a.onsuccess = ok; a.onerror = () => nein(a.error); });
+}
+async function fotoLaden() {
+  const topf = await fotoTopf(false);
+  const daten = await new Promise((ok, nein) => { const a = topf.get('foto'); a.onsuccess = () => ok(a.result); a.onerror = () => nein(a.error); });
+  return daten ? bildZuLeinwand(new Blob([daten], { type: 'image/jpeg' })) : null;
+}
+async function bildZuLeinwand(blob) {
+  const adresse = URL.createObjectURL(blob);
+  try {
+    const b = new Image(); b.src = adresse; await b.decode();
+    const k = Math.min(1, 2048 / Math.max(b.naturalWidth, b.naturalHeight));
+    const l = leinwand(Math.round(b.naturalWidth * k), Math.round(b.naturalHeight * k));
+    l.getContext('2d').drawImage(b, 0, 0, l.width, l.height);
+    return l;
+  } finally { URL.revokeObjectURL(adresse); }
+}
+
+// ---------- Töne ----------
+let ac = null;
+function tonAn() { if (ac || ADR.has('stumm')) return; try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { /* kein Ton */ } }
+function piep(f, dauer, art = 'sine', laut = 0.2, wann = 0, f2 = f) {
+  if (!ac) return;
+  const t = ac.currentTime + wann, o = ac.createOscillator(), g = ac.createGain();
+  o.type = art; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f2, t + dauer);
+  g.gain.setValueAtTime(laut, t); g.gain.exponentialRampToValueAtTime(0.001, t + dauer);
+  o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + dauer + 0.02);
+}
+const TON = {
+  taste() { piep(150, 0.06, 'sine', 0.3, 0, 90); piep(1900, 0.015, 'square', 0.04); },
+  nimm() { piep(520, 0.05, 'sine', 0.12, 0, 700); },
+  leg() { piep(200, 0.06, 'sine', 0.2, 0, 120); },
+  klick() { piep(1500, 0.05, 'triangle', 0.26, 0, 800); piep(2600, 0.02, 'square', 0.05); piep(170, 0.08, 'sine', 0.25, 0, 90); try { if (ac && navigator.vibrate) navigator.vibrate(12); } catch (e) { /* egal */ } },
+  zurueck() { piep(330, 0.08, 'sine', 0.14, 0, 200); },
+  sieg() { [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => piep(f, 0.3, 'triangle', 0.18, i * 0.11)); },
+};
+
+// ---------- Bühne ----------
+const cv = $('#tisch'), ctx = cv.getContext('2d');
+const mess = leinwand(1, 1).getContext('2d'); // nur zum Prüfen, ob ein Punkt in einem Teil liegt
+let W = 0, H = 0, dpr = 1, sicherO = 0, sicherU = 0;
+let hudH = 60, schH = 0, tz = 46, fach = 70, zeilen = 1; // Schachtel unten: Höhe, Teilgröße, Fachbreite, Zeilen
+let neu = true;                 // muss neu gezeichnet werden?
+let schirm = 'menue';           // 'menue' | 'spiel'
+let S = null;                   // das laufende Puzzle
+const V = { z: 1, x: 0, y: 0 }; // Sicht auf den Tisch: Bildschirm = Welt * z + (x, y)
+let zFit = 1, sichtZiel = null;
+let geist = false, vollbild = false, nurRand = false, nachFarbe = false;
+let SX = 0, schwung = 0, listeAlt = null; // Schachtel: Rollweite, Schwung, gemerkte Liste
+const FEST = { x: 0, y: 0, teile: [], fest: true }; // alle Teile, die schon richtig auf der Matte liegen
+
+// Weicher Schatten, der unter jedes lose Teil gelegt wird
+const SCHATTEN = (() => {
+  const l = leinwand(96, 96), c = l.getContext('2d');
+  c.shadowColor = 'rgba(0,0,0,.9)'; c.shadowBlur = 14; c.shadowOffsetX = 200; c.fillStyle = '#000';
+  c.beginPath(); c.roundRect ? c.roundRect(-176, 24, 48, 48, 9) : c.rect(-176, 24, 48, 48); c.fill();
+  return l;
+})();
+
+function masse() {
+  const s = getComputedStyle($('#sicher'));
+  sicherO = parseFloat(s.paddingTop) || 0; sicherU = parseFloat(s.paddingBottom) || 0;
+  W = innerWidth; H = innerHeight; dpr = Math.min(2, devicePixelRatio || 1);
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  hudH = sicherO + 62;
+  // Große Puzzles: mehr Zeilen und kleinere Teile, damit man in der Schachtel mehr auf einmal sieht
+  const viele = S && S.n > 300 && H > 640;
+  tz = viele ? (W < 520 ? 40 : 50) : W < 520 ? 46 : 58; fach = Math.round(tz * 1.52);
+  zeilen = viele ? 3 : S && S.n > 60 && H > 540 ? 2 : 1;
+  schH = S && S.schale.length ? zeilen * fach + 18 + sicherU : 0;
+  $('#werkzeug').style.bottom = schH + 'px';
+  $('#werkzeug').hidden = schirm !== 'spiel' || !schH;
+  neu = true;
+}
+addEventListener('resize', () => { if (BILD_MODUS) return void kartenbild(); masse(); if (S && schirm === 'spiel') { const z = zFit; passe(true, true); if (Math.abs(V.z - z) > 1e-6 && sichtZiel === null) neu = true; } if (schirm === 'menue') zeichneDeckel(); });
+
+const welt = (x, y) => ({ x: (x - V.x) / V.z, y: (y - V.y) / V.z });
+
+// Sicht so einstellen, dass die ganze Matte auf den Tisch passt
+function passe(sofort, nurWert) {
+  const bw = S.cols * S.cs, bh = S.rows * S.cs, hoehe = H - schH - hudH - (schH ? 44 : 10);
+  const z = Math.min((W - 30) / bw, (hoehe - 20) / bh) * 0.94;
+  zFit = z;
+  if (nurWert) return;
+  const ziel = { z, x: (W - bw * z) / 2, y: hudH + (hoehe - bh * z) / 2 };
+  if (sofort) { Object.assign(V, ziel); sichtZiel = null; } else sichtZiel = ziel;
+  neu = true;
+}
+const zMin = () => zFit * 0.45, zMax = () => Math.max(zFit * 2.2, 120 / S.cs);
+function begrenzeSicht() {
+  const bw = S.cols * S.cs, bh = S.rows * S.cs;
+  V.x = klemme(V.x, W / 2 - bw * 2.2 * V.z, W / 2 + bw * 1.2 * V.z);
+  V.y = klemme(V.y, H / 2 - bh * 2.2 * V.z, H / 2 + bh * 1.2 * V.z);
+}
+function zoome(faktor, x, y) {
+  const z = klemme(V.z * faktor, zMin(), zMax()), w = welt(x, y);
+  V.z = z; V.x = x - w.x * z; V.y = y - w.y * z; begrenzeSicht(); sichtZiel = null; neu = true;
+}
+
+// ---------- Puzzle aufbauen ----------
+// Bild auf das Raster zuschneiden: Die Textur ist genau cols*cs mal rows*cs Pixel groß.
+function macheTextur(q, cols, rows, cs) {
+  const t = leinwand(cols * cs, rows * cs), f = cols / rows;
+  let sw = q.width, sh = q.height;
+  if (sw / sh > f) sw = sh * f; else sh = sw / f;
+  const c = t.getContext('2d'); c.imageSmoothingQuality = 'high';
+  c.drawImage(q, (q.width - sw) / 2, (q.height - sh) / 2, sw, sh, 0, 0, t.width, t.height);
+  return t;
+}
+
+// Jedes Teil wird einmal mit Bild, Lichtkante und Rand auf einen Bogen gestanzt. Danach ist Zeichnen nur noch Kopieren.
+async function stanze(P, fortschritt) {
+  const { cs, cols, n, tex } = P;
+  const pad = Math.ceil(cs * NASE), sp = cs + 2 * pad, schritt = sp + 2;
+  const pro = Math.max(1, Math.floor(2048 / schritt)), proSeite = pro * pro;
+  Object.assign(P, { pad, sp, schritt, pro, proSeite, seiten: [], pfade: [] });
+  const kante = Math.max(1.2, cs * 0.024);
+  let c = null, letzte = performance.now();
+  for (let id = 0; id < n; id++) {
+    const s = id % proSeite, r = (id / cols) | 0, k = id % cols;
+    if (s === 0) {
+      const rest = Math.min(proSeite, n - id);
+      const l = leinwand(Math.min(pro, rest) * schritt, Math.ceil(rest / pro) * schritt);
+      P.seiten.push(l); c = l.getContext('2d');
+    }
+    const pfad = P.pfade[id] = teilPfad(P.K, r, k, cs);
+    c.save(); c.translate((s % pro) * schritt + pad, ((s / pro) | 0) * schritt + pad);
+    c.save(); c.clip(pfad);
+    const sx = k * cs - pad, sy = r * cs - pad;
+    const ax = Math.max(0, sx), ay = Math.max(0, sy), bx = Math.min(tex.width, sx + sp), by = Math.min(tex.height, sy + sp);
+    c.drawImage(tex, ax, ay, bx - ax, by - ay, ax - sx - pad, ay - sy - pad, bx - ax, by - ay);
+    // Geprägte Pappe: oben links fällt Licht auf die Kante, unten rechts liegt sie im Schatten
+    c.lineWidth = kante * 2;
+    c.strokeStyle = 'rgba(255,255,255,.42)'; c.translate(kante, kante); c.stroke(pfad);
+    c.strokeStyle = 'rgba(0,0,0,.42)'; c.translate(-2 * kante, -2 * kante); c.stroke(pfad);
+    c.restore();
+    c.lineWidth = Math.max(1, cs * 0.014); c.strokeStyle = 'rgba(24,14,4,.6)'; c.stroke(pfad);
+    c.restore();
+    if (fortschritt && performance.now() - letzte > 40) { fortschritt(id / n); await new Promise((ok) => setTimeout(ok)); letzte = performance.now(); }
+  }
+}
+
+// Teil auf eine Leinwand kopieren. (x, y) ist die linke obere Ecke seines Feldes, g die Feldbreite am Ziel.
+function stempel(c, id, x, y, g) {
+  const s = id % S.proSeite, k = g / S.cs;
+  c.drawImage(S.seiten[(id / S.proSeite) | 0], (s % S.pro) * S.schritt, ((s / S.pro) | 0) * S.schritt, S.sp, S.sp, x - S.pad * k, y - S.pad * k, S.sp * k, S.sp * k);
+}
+
+// Mittlere Farbe je Teil, als Sortierwert: erst nach Farbton, darin nach Helligkeit, Graues ans Ende
+function farbwerte(P) {
+  const l = leinwand(P.cols, P.rows), c = l.getContext('2d');
+  c.drawImage(P.tex, 0, 0, P.cols, P.rows);
+  const d = c.getImageData(0, 0, P.cols, P.rows).data, w = [];
+  for (let i = 0; i < P.n; i++) {
+    const r = d[i * 4] / 255, g = d[i * 4 + 1] / 255, b = d[i * 4 + 2] / 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), hell = (max + min) / 2, weite = max - min;
+    let ton = 0;
+    if (weite > 0.0001) ton = max === r ? ((g - b) / weite + 6) % 6 : max === g ? (b - r) / weite + 2 : (r - g) / weite + 4;
+    w.push(weite < 0.12 ? 100 + hell : Math.floor(ton * 2) + hell);
+  }
+  return w;
+}
+
+function neueListe() { listeAlt = null; neu = true; }
+// Was die Schachtel gerade zeigt (Filter „Nur Rand“, Reihenfolge „Nach Farbe“)
+function liste() {
+  if (listeAlt) return listeAlt;
+  const { cols, rows } = S;
+  let l = S.schale;
+  if (nurRand) l = l.filter((id) => { const r = (id / cols) | 0, c = id % cols; return r === 0 || c === 0 || r === rows - 1 || c === cols - 1; });
+  if (nachFarbe) l = l.slice().sort((a, b) => S.farbe[a] - S.farbe[b]);
+  return (listeAlt = l);
+}
+
+// Puzzle starten: neu (stand fehlt) oder aus dem Spielstand
+async function starte(o, stand) {
+  const q = quelle(o.bild);
+  if (!q) return false;
+  const P = { wahl: o.n, typ: o.typ, saat: o.saat, bild: o.bild, cols: o.cols, rows: o.rows };
+  P.n = P.cols * P.rows; P.cs = feldGroesse(P.cols, P.rows);
+  $('#menue').hidden = true; $('#stanze').hidden = false; $('#stanzBalken i').style.width = '0';
+  await new Promise((ok) => setTimeout(ok, 30));
+  P.tex = macheTextur(q, P.cols, P.rows, P.cs);
+  P.K = baueKanten(P.cols, P.rows, P.typ, P.saat);
+  await stanze(P, BILD_MODUS ? null : (f) => { $('#stanzBalken i').style.width = Math.round(f * 100) + '%'; });
+  P.farbe = farbwerte(P);
+  P.fertig = leinwand(P.tex.width, P.tex.height); P.fctx = P.fertig.getContext('2d');
+  P.gruppen = []; P.gruppeVon = new Array(P.n).fill(null); P.festZahl = 0; P.zeit = 0; P.blitze = [];
+  S = P;
+  if (stand) {
+    S.zeit = stand.zeit || 0;
+    for (let id = 0; id < S.n; id++) if (stand.f[id] === '1') { S.gruppeVon[id] = FEST; S.festZahl++; stempel(S.fctx, id, (id % S.cols) * S.cs, ((id / S.cols) | 0) * S.cs, S.cs); }
+    for (const a of stand.g) { const g = { x: a[0], y: a[1], teile: a.slice(2) }; S.gruppen.push(g); for (const id of g.teile) S.gruppeVon[id] = g; }
+    S.schale = stand.s.slice();
+    nurRand = !!stand.rand; nachFarbe = !!stand.farbe; geist = !!stand.geist;
+  } else {
+    const r = zufall(o.saat ^ 0x9e3779b9);
+    S.schale = Array.from({ length: S.n }, (_, i) => i);
+    for (let i = S.n - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [S.schale[i], S.schale[j]] = [S.schale[j], S.schale[i]]; }
+    nurRand = false; nachFarbe = false; geist = false;
+  }
+  SX = 0; schwung = 0; neueListe(); zug = null; modus = null; finger.clear();
+  schirm = 'spiel';
+  $('#stanze').hidden = true; $('#hud').hidden = false; $('#sieg').hidden = true;
+  for (const [t, an] of [['#randTaste', nurRand], ['#farbTaste', nachFarbe], ['#auge', geist]]) $(t).classList.toggle('an', an);
+  masse(); passe(true); zeigeStand(); sichere();
+  return true;
+}
+
+function zeigeStand() {
+  let verbunden = S.festZahl;
+  for (const g of S.gruppen) if (g.teile.length > 1) verbunden += g.teile.length;
+  $('#standText').textContent = verbunden + ' / ' + S.n;
+  $('#balken i').style.width = (verbunden / S.n * 100) + '%';
+  const offen = S.schale.length;
+  $('#rest').textContent = offen ? offen + ' IN DER SCHACHTEL' : '';
+  zeigeUhr();
+}
+const uhrText = (s) => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, sek = String(s % 60).padStart(2, '0'); return h ? h + ':' + String(m).padStart(2, '0') + ':' + sek : m + ':' + sek; };
+let uhrAlt = '';
+function zeigeUhr() { const t = uhrText(S.zeit); if (t !== uhrAlt) { uhrAlt = t; $('#uhr').textContent = t; } }
+
+// ---------- Spielstand ----------
+let sicherZeit = 0;
+function sichere() {
+  if (!S || S.sieg || BILD_MODUS) return;
+  let f = '';
+  for (let id = 0; id < S.n; id++) f += S.gruppeVon[id] === FEST ? '1' : '0';
+  schreib('stand', { v: 1, n: S.wahl, cols: S.cols, rows: S.rows, typ: S.typ, saat: S.saat, bild: S.bild, zeit: Math.round(S.zeit), f,
+    g: S.gruppen.map((g) => [Math.round(g.x), Math.round(g.y), ...g.teile]), s: S.schale, rand: nurRand, farbe: nachFarbe, geist });
+  sicherZeit = 0;
+}
+function sichereBald() { sicherZeit = 0.8; }
+addEventListener('pagehide', sichere);
+document.addEventListener('visibilitychange', () => { if (document.hidden) sichere(); });
+
+// ---------- Anlegen ----------
+// Jede Gruppe merkt sich, wo die linke obere Ecke des ganzen Puzzles läge. Zwei Nachbarn passen genau dann, wenn diese Ecken übereinanderliegen.
+function verbinde(g, h) {
+  const i = S.gruppen.indexOf(g);
+  if (i >= 0) S.gruppen.splice(i, 1);
+  for (const id of g.teile) {
+    S.gruppeVon[id] = h;
+    if (h === FEST) { S.festZahl++; stempel(S.fctx, id, (id % S.cols) * S.cs, ((id / S.cols) | 0) * S.cs, S.cs); }
+    else h.teile.push(id);
+  }
+  if (h !== FEST) { S.gruppen.splice(S.gruppen.indexOf(h), 1); S.gruppen.push(h); }
+  S.blitze.push({ g: h, teile: g.teile.slice(), t: 0 });
+  return h;
+}
+function pruefeAnlegen(g) {
+  const { cols, rows, cs } = S;
+  const nah = Math.min(cs * 0.45, Math.max(cs * 0.24, 14 / V.z)); // bei kleinen Teilen großzügiger
+  let gemacht = false, wieder = true;
+  while (wieder && g !== FEST) {
+    wieder = false;
+    if (Math.abs(g.x) < nah && Math.abs(g.y) < nah) { g = verbinde(g, FEST); gemacht = true; break; }
+    suche: for (const id of g.teile) {
+      const r = (id / cols) | 0, c = id % cols;
+      for (const [dr, dc] of NACHBARN) {
+        const rr = r + dr, cc = c + dc;
+        if (rr < 0 || cc < 0 || rr >= rows || cc >= cols) continue;
+        const h = S.gruppeVon[rr * cols + cc];
+        if (!h || h === g) continue;
+        if (Math.abs(h.x - g.x) < nah && Math.abs(h.y - g.y) < nah) { g = verbinde(g, h); gemacht = wieder = true; break suche; }
+      }
+    }
+  }
+  if (g !== FEST && g.teile.length === S.n) { verbinde(g, FEST); gemacht = true; } // neben der Matte fertig gebaut
+  if (gemacht) { TON.klick(); zeigeStand(); if (S.festZahl === S.n) gewonnen(); }
+  return gemacht;
+}
+
+function gewonnen() {
+  S.sieg = { t: 0, gezeigt: false, konfetti: [] };
+  const r = Math.random;
+  for (let i = 0; i < 70; i++) S.sieg.konfetti.push({ id: Math.floor(r() * S.n), x: r() * W, y: -40 - r() * H * 0.9, vx: (r() - 0.5) * 70, vy: 170 + r() * 220, w: r() * 6, vw: (r() - 0.5) * 7, g: 26 + r() * 22 });
+  try { localStorage.removeItem('stand'); } catch (e) { /* egal */ }
+  const rek = lies('rekord', {}), k = S.wahl + '-' + S.typ, alt = rek[k];
+  const zeit = Math.round(S.zeit);
+  if (!alt || zeit < alt) { rek[k] = zeit; schreib('rekord', rek); }
+  $('#siegText').textContent = S.n + ' Teile in ' + uhrText(zeit) + (alt && zeit < alt ? ' – neue Bestzeit!' : alt ? ' (Bestzeit ' + uhrText(alt) + ')' : '');
+  zug = null; modus = null; finger.clear(); vollbild = false;
+  schH = 0; $('#werkzeug').hidden = true;
+  passe(false); TON.sieg();
+}
+
+// ---------- Eingabe: Finger, Maus und der Zeiger des Controllers laufen über dieselben drei Funktionen ----------
+const finger = new Map();
+let modus = null;   // 'zug' (Teil ziehen) | 'schieben' (Tisch) | 'zoom' | 'schale' (Schachtel rollen)
+let zug = null;     // { g, pid, dx, dy, heben, t0, ausSchale }
+let schub = null, kneif = null, griff = null, letzterTipp = { t: 0, x: 0, y: 0 };
+
+// Welches lose Teil liegt unter diesem Punkt? Oberste Gruppe zuerst.
+function treffer(wx, wy) {
+  const { cs, cols, pad } = S;
+  let best = -1, weit = Infinity;
+  for (let i = S.gruppen.length - 1; i >= 0; i--) {
+    const g = S.gruppen[i];
+    for (const id of g.teile) {
+      const lx = wx - g.x - (id % cols) * cs, ly = wy - g.y - ((id / cols) | 0) * cs;
+      if (lx < -pad || ly < -pad || lx > cs + pad || ly > cs + pad) continue;
+      if (mess.isPointInPath(S.pfade[id], lx, ly)) return id;
+      const d = Math.hypot(lx - cs / 2, ly - cs / 2);
+      if (d < weit) { weit = d; best = id; }
+    }
+  }
+  return weit < Math.max(cs * 0.5, 20 / V.z) ? best : -1; // knapp daneben zählt, wenn die Teile klein sind
+}
+
+function schaleIndex(x, y) {
+  const reihe = Math.floor((y - (H - schH) - 10) / fach), spalte = Math.floor((x + SX - 10) / fach);
+  if (reihe < 0 || reihe >= zeilen || spalte < 0) return -1;
+  const i = spalte * zeilen + reihe;
+  return i < liste().length ? i : -1;
+}
+const schaleMax = () => Math.max(0, Math.ceil(liste().length / zeilen) * fach + 20 - W);
+
+// Wie weit das gezogene Teil über dem Finger schwebt, damit der Finger es nicht verdeckt.
+// Über der Schachtel sinkt es auf den Finger zurück, so lässt es sich wieder hineinlegen.
+function hub(y) {
+  if (!zug.heben) return 0;
+  const zeit = zug.ausSchale ? 1 : Math.min(1, (performance.now() - zug.t0) / 140);
+  return zug.heben * zeit * klemme((H - schH - y) / 70, 0, 1);
+}
+function setzeZug(x, y) {
+  const w = welt(x, y - hub(y));
+  const bw = S.cols * S.cs, bh = S.rows * S.cs;
+  zug.g.x = klemme(w.x - zug.dx, -bw * 1.4, bw * 1.4); zug.g.y = klemme(w.y - zug.dy, -bh * 1.4, bh * 1.4);
+  neu = true;
+}
+function greife(g, pid, w, art) {
+  S.gruppen.splice(S.gruppen.indexOf(g), 1); S.gruppen.push(g);
+  zug = { g, pid, dx: w.x - g.x, dy: w.y - g.y, t0: performance.now(), ausSchale: false,
+    heben: art === 'touch' ? klemme(96 - S.cs * V.z, 0, 56) : 0 };
+  modus = 'zug'; sichtZiel = null; TON.nimm(); neu = true;
+}
+function nimmAusSchale(id, pid, x, y, art) {
+  S.schale.splice(S.schale.indexOf(id), 1); neueListe();
+  const g = { x: 0, y: 0, teile: [id] };
+  S.gruppen.push(g); S.gruppeVon[id] = g;
+  zug = { g, pid, dx: (id % S.cols + 0.5) * S.cs, dy: (((id / S.cols) | 0) + 0.5) * S.cs, t0: 0, ausSchale: true, heben: art === 'touch' ? 58 : 0 };
+  modus = 'zug'; griff = null; sichtZiel = null; setzeZug(x, y); TON.nimm(); zeigeStand();
+}
+function zurueckInSchale(g, x) {
+  const id = g.teile[0];
+  S.gruppen.splice(S.gruppen.indexOf(g), 1); S.gruppeVon[id] = null;
+  const l = liste(), vor = l[Math.max(0, Math.floor((x + SX - 10) / fach)) * zeilen];
+  const i = vor === undefined ? -1 : S.schale.indexOf(vor);
+  if (i < 0) S.schale.push(id); else S.schale.splice(i, 0, id);
+  neueListe(); TON.zurueck();
+}
+
+function unten(pid, x, y, art) {
+  if (!S || schirm !== 'spiel' || S.sieg || vollbild) return;
+  finger.set(pid, { x, y, x0: x, y0: y, t0: performance.now(), art });
+  if (finger.size === 2 && (modus === 'schieben' || modus === null)) {
+    const [a, b] = [...finger.values()];
+    kneif = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, z: V.z, x: V.x, y: V.y };
+    modus = 'zoom'; sichtZiel = null; return;
+  }
+  if (finger.size > 1) return;
+  if (schH && y >= H - schH) {
+    const i = schaleIndex(x, y), id = i >= 0 ? liste()[i] : undefined;
+    schwung = 0;
+    if (art === 'pad') { if (id !== undefined) nimmAusSchale(id, pid, x, y, art); return; }
+    griff = { id, sx0: SX, rollt: false, lx: x, lt: performance.now(), v: 0 }; modus = 'schale';
+    return;
+  }
+  const w = welt(x, y), id = treffer(w.x, w.y);
+  if (id >= 0) greife(S.gruppeVon[id], pid, w, art);
+  else { modus = 'schieben'; schub = { x, y, vx: V.x, vy: V.y }; }
+}
+
+function bewegt(pid, x, y) {
+  const f = finger.get(pid);
+  if (!f || !S) return;
+  f.x = x; f.y = y;
+  if (modus === 'zug' && zug && zug.pid === pid) setzeZug(x, y);
+  else if (modus === 'schieben' && finger.size === 1) { V.x = schub.vx + x - schub.x; V.y = schub.vy + y - schub.y; begrenzeSicht(); sichtZiel = null; neu = true; }
+  else if (modus === 'zoom' && finger.size >= 2) {
+    const [a, b] = [...finger.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y) || 1, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    const z = klemme(kneif.z * d / kneif.d, zMin(), zMax());
+    V.x = mx - (kneif.mx - kneif.x) / kneif.z * z; V.y = my - (kneif.my - kneif.y) / kneif.z * z; V.z = z;
+    begrenzeSicht(); neu = true;
+  } else if (modus === 'schale' && griff) {
+    const dx = x - f.x0, dy = y - f.y0;
+    if (!griff.rollt) {
+      if (griff.id !== undefined && dy < -10 && -dy > Math.abs(dx) * 0.8) { nimmAusSchale(griff.id, pid, x, y, f.art); return; }
+      if (Math.abs(dx) > 8) griff.rollt = true;
+    }
+    if (griff.rollt) {
+      const jetzt = performance.now(), dt = Math.max(1, jetzt - griff.lt);
+      griff.v = griff.v * 0.6 + (griff.lx - x) / dt * 1000 * 0.4; griff.lx = x; griff.lt = jetzt;
+      SX = klemme(griff.sx0 - dx, 0, schaleMax()); neu = true;
+    }
+  }
+}
+
+function oben(pid, x, y) {
+  const f = finger.get(pid);
+  if (!f) return;
+  finger.delete(pid);
+  if (!S) return;
+  const kurz = performance.now() - f.t0 < 280 && Math.hypot(x - f.x0, y - f.y0) < 9;
+  if (modus === 'zug' && zug && zug.pid === pid) {
+    const g = zug.g;
+    setzeZug(x, y); zug = null; modus = null;
+    const id = g.teile[0], mitteY = (g.y + (((id / S.cols) | 0) + 0.5) * S.cs) * V.z + V.y;
+    if (schH && g.teile.length === 1 && mitteY > H - schH + 4) zurueckInSchale(g, x);
+    else if (!pruefeAnlegen(g)) TON.leg();
+    zeigeStand(); sichereBald(); neu = true;
+  } else if (modus === 'zoom') {
+    if (finger.size === 1) { const r = [...finger.values()][0]; modus = 'schieben'; schub = { x: r.x, y: r.y, vx: V.x, vy: V.y }; }
+    else modus = null;
+  } else if (modus === 'schieben') {
+    modus = null;
+    if (kurz) { // Doppeltipp auf den leeren Tisch: nah heran oder wieder alles zeigen
+      const jetzt = performance.now();
+      if (jetzt - letzterTipp.t < 320 && Math.hypot(x - letzterTipp.x, y - letzterTipp.y) < 30) {
+        if (V.z < zFit * 1.6) { const z = Math.min(zMax(), Math.max(zFit * 3, 64 / S.cs)), w = welt(x, y); sichtZiel = { z, x: x - w.x * z, y: y - w.y * z }; }
+        else passe(false);
+        letzterTipp.t = 0;
+      } else letzterTipp = { t: jetzt, x, y };
+    }
+  } else if (modus === 'schale' && griff) {
+    if (griff.rollt) schwung = performance.now() - griff.lt < 80 ? griff.v : 0;
+    else if (kurz && griff.id !== undefined) wirfAufTisch(griff.id);
+    griff = null; modus = null;
+  }
+  if (!finger.size && modus !== null && modus !== 'zug') modus = null;
+}
+
+// Kurz antippen: Das Teil hüpft aus der Schachtel mitten auf den sichtbaren Tisch
+function wirfAufTisch(id) {
+  S.schale.splice(S.schale.indexOf(id), 1); neueListe();
+  const w = welt(W / 2 + (Math.random() - 0.5) * W * 0.5, hudH + (H - schH - hudH) * (0.35 + Math.random() * 0.4));
+  const g = { x: w.x - (id % S.cols + 0.5) * S.cs, y: w.y - (((id / S.cols) | 0) + 0.5) * S.cs, teile: [id] };
+  S.gruppen.push(g); S.gruppeVon[id] = g; S.blitze.push({ g, teile: [id], t: 0 });
+  TON.nimm(); zeigeStand(); sichereBald();
+}
+
+const zeigerArt = (e) => (e.pointerType === 'mouse' ? 'maus' : 'touch');
+cv.addEventListener('pointerdown', (e) => { tonAn(); zeiger.an = false; try { cv.setPointerCapture(e.pointerId); } catch (f) { /* egal */ } unten(e.pointerId, e.clientX, e.clientY, zeigerArt(e)); e.preventDefault(); });
+cv.addEventListener('pointermove', (e) => { bewegt(e.pointerId, e.clientX, e.clientY); });
+cv.addEventListener('pointerup', (e) => { oben(e.pointerId, e.clientX, e.clientY); });
+cv.addEventListener('pointercancel', (e) => { const f = finger.get(e.pointerId); if (f) oben(e.pointerId, f.x, f.y); });
+cv.addEventListener('wheel', (e) => {
+  if (!S || schirm !== 'spiel' || S.sieg) return;
+  e.preventDefault();
+  if (schH && e.clientY >= H - schH) { SX = klemme(SX + e.deltaY + e.deltaX, 0, schaleMax()); neu = true; }
+  else zoome(Math.exp(-e.deltaY * 0.0022), e.clientX, e.clientY);
+}, { passive: false });
+cv.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// ---------- Controller: ein Zeiger, der wie ein Finger greift ----------
+const zeiger = { x: 0, y: 0, an: false, a: false };
+const vorher = [];
+let fokus = -1;
+function sichtbareTasten() { return [...document.querySelectorAll('.taste')].filter((t) => t.offsetParent !== null); }
+function setzeFokus(i) {
+  const l = sichtbareTasten();
+  document.querySelectorAll('.taste.fokus').forEach((t) => t.classList.remove('fokus'));
+  if (!l.length) { fokus = -1; return; }
+  fokus = (i + l.length) % l.length; l[fokus].classList.add('fokus'); l[fokus].scrollIntoView({ block: 'nearest' });
+}
+function fokusWeg() { fokus = -1; document.querySelectorAll('.taste.fokus').forEach((t) => t.classList.remove('fokus')); }
+function controller(dt) {
+  let p = null;
+  try { p = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find((g) => g && g.connected); } catch (e) { /* kein Controller */ }
+  if (!p) return;
+  const t = (i) => !!(p.buttons[i] && p.buttons[i].pressed);
+  const neuGedrueckt = (i) => t(i) && !vorher[i];
+  const tot = (v) => (Math.abs(v) < 0.22 ? 0 : v);
+  const dx = tot(p.axes[0] || 0) + (t(15) ? 1 : 0) - (t(14) ? 1 : 0), dy = tot(p.axes[1] || 0) + (t(13) ? 1 : 0) - (t(12) ? 1 : 0);
+  const imSpiel = schirm === 'spiel' && S && !S.sieg && $('#stanze').hidden;
+  if (imSpiel) {
+    if (dx || dy || t(0)) { if (!zeiger.an) { zeiger.an = true; zeiger.x = W / 2; zeiger.y = hudH + (H - schH - hudH) / 2; } neu = true; }
+    if (zeiger.an) {
+      const tempo = (t(0) ? 300 : 520) * dt;
+      zeiger.x = klemme(zeiger.x + dx * tempo, 4, W - 4); zeiger.y = klemme(zeiger.y + dy * tempo, hudH, H - 4);
+      if (schH && zeiger.y > H - schH && !zug) { // in der Schachtel am Rand weiterrollen
+        if (zeiger.x > W - 40 && dx > 0) SX = klemme(SX + 500 * dt, 0, schaleMax());
+        if (zeiger.x < 40 && dx < 0) SX = klemme(SX - 500 * dt, 0, schaleMax());
+      } else if (!zug) { // am Tischrand die Sicht mitschieben
+        const rand = 30, v = 420 * dt;
+        if (zeiger.x < rand && dx < 0) V.x += v; if (zeiger.x > W - rand && dx > 0) V.x -= v;
+        if (zeiger.y < hudH + rand && dy < 0) V.y += v; if (zeiger.y > H - schH - rand && dy > 0 && !schH) V.y -= v;
+        begrenzeSicht();
+      }
+      if (neuGedrueckt(0)) { tonAn(); unten('pad', zeiger.x, zeiger.y, 'pad'); zeiger.a = true; }
+      else if (t(0) && zeiger.a) bewegt('pad', zeiger.x, zeiger.y);
+      else if (!t(0) && zeiger.a) { oben('pad', zeiger.x, zeiger.y); zeiger.a = false; }
+      if (t(4) || t(6)) zoome(Math.exp(-1.6 * dt), zeiger.x, zeiger.y);
+      if (t(5) || t(7)) zoome(Math.exp(1.6 * dt), zeiger.x, zeiger.y);
+    }
+    if (neuGedrueckt(3)) passe(false);
+    if (t(2) !== vollbild) { vollbild = t(2); neu = true; }
+    if (neuGedrueckt(1)) zumMenue();
+  } else {
+    const schritt = (t(13) || t(15) || dx > 0.6 || dy > 0.6 ? 1 : 0) - (t(12) || t(14) || dx < -0.6 || dy < -0.6 ? 1 : 0);
+    if (schritt && !vorher.schritt) setzeFokus(fokus < 0 ? 0 : fokus + schritt);
+    vorher.schritt = schritt;
+    if (neuGedrueckt(0)) { tonAn(); const l = sichtbareTasten(); if (fokus < 0) setzeFokus(0); else if (l[fokus]) l[fokus].click(); }
+  }
+  for (let i = 0; i < 16; i++) vorher[i] = t(i);
+}
+
+// ---------- Zeichnen ----------
+function rund(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+
+function zeichneGruppe(c, g, gehoben, grenzen) {
+  const { cs, cols } = S, v = gehoben ? cs * 0.2 : cs * 0.05, w = cs * (gehoben ? 1.7 : 1.5);
+  let k = 1;
+  if (gehoben && g.teile.length === 1 && zug && schH) { // aus der Schachtel wächst oder schrumpft das Teil auf Tischgröße
+    const f = finger.get(zug.pid), nah = f ? klemme((H - schH - f.y) / 80, 0, 1) : 1;
+    k = 1 + (tz / (cs * V.z) - 1) * (1 - nah);
+  }
+  for (let lauf = 0; lauf < 2; lauf++) for (const id of g.teile) {
+    let x = g.x + (id % cols) * cs, y = g.y + ((id / cols) | 0) * cs;
+    if (x > grenzen.x1 || y > grenzen.y1 || x < grenzen.x0 || y < grenzen.y0) continue;
+    if (k !== 1) { x += cs * (1 - k) / 2; y += cs * (1 - k) / 2; }
+    if (lauf === 0) { c.globalAlpha = gehoben ? 0.5 : 0.62; c.drawImage(SCHATTEN, x - (w * k - cs * k) / 2 + v, y - (w * k - cs * k) / 2 + v * 1.5, w * k, w * k); c.globalAlpha = 1; }
+    else stempel(c, id, x, y, cs * k);
+  }
+}
+
+function zeichne() {
+  const c = ctx;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  if (!S || schirm !== 'spiel') return;
+  const { cs, cols, rows } = S, bw = cols * cs, bh = rows * cs;
+  c.save(); c.translate(V.x, V.y); c.scale(V.z, V.z);
+  // Die Matte, auf der das Bild entsteht
+  c.fillStyle = 'rgba(0,0,0,.3)'; rund(c, -cs * 0.16, -cs * 0.1, bw + cs * 0.32, bh + cs * 0.34, cs * 0.2); c.fill();
+  c.fillStyle = '#123229'; c.fillRect(0, 0, bw, bh);
+  if (geist) { c.globalAlpha = 0.24; c.drawImage(S.tex, 0, 0); c.globalAlpha = 1; }
+  c.strokeStyle = 'rgba(255,240,205,.4)'; c.lineWidth = 1.5 / V.z; c.setLineDash([7 / V.z, 6 / V.z]); c.strokeRect(0, 0, bw, bh); c.setLineDash([]);
+  c.drawImage(S.fertig, 0, 0);
+  if (S.sieg) { // Die Schnittlinien verschwinden, ein Lichtstreifen wandert über das fertige Bild
+    c.globalAlpha = klemme(S.sieg.t / 1.3, 0, 1); c.drawImage(S.tex, 0, 0); c.globalAlpha = 1;
+    const p = (S.sieg.t - 0.5) / 1.3;
+    if (p > 0 && p < 1) {
+      c.save(); c.beginPath(); c.rect(0, 0, bw, bh); c.clip();
+      const x = -bw * 0.6 + p * (bw * 2.2), g = c.createLinearGradient(x, 0, x + bw * 0.5, bh * 0.3);
+      g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = g; c.fillRect(0, 0, bw, bh); c.restore();
+    }
+  }
+  const grenzen = { x0: -V.x / V.z - cs * 1.6, y0: -V.y / V.z - cs * 1.6, x1: (W - V.x) / V.z + cs * 0.6, y1: (H - V.y) / V.z + cs * 0.6 };
+  for (const g of S.gruppen) if (!zug || g !== zug.g) zeichneGruppe(c, g, false, grenzen);
+  if (zug) zeichneGruppe(c, zug.g, true, grenzen);
+  // Aufblitzen, wenn Teile einrasten
+  c.globalCompositeOperation = 'lighter';
+  for (const b of S.blitze) {
+    c.globalAlpha = 0.75 * (1 - b.t / 0.35);
+    for (const id of b.teile) stempel(c, id, b.g.x + (id % cols) * cs, b.g.y + ((id / cols) | 0) * cs, cs);
+  }
+  c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
+  c.restore();
+
+  if (schH) zeichneSchale(c);
+  if (vollbild) { // Vorlage ganz zeigen, solange das Auge gedrückt ist
+    c.fillStyle = 'rgba(4,14,12,.72)'; c.fillRect(0, 0, W, H);
+    const k = Math.min((W - 36) / bw, (H - hudH - schH - 30) / bh), x = (W - bw * k) / 2, y = hudH + (H - hudH - schH - bh * k) / 2;
+    c.fillStyle = '#fbf4e4'; c.fillRect(x - 7, y - 7, bw * k + 14, bh * k + 14); c.drawImage(S.tex, x, y, bw * k, bh * k);
+  }
+  if (S.sieg) for (const k of S.sieg.konfetti) { c.save(); c.translate(k.x, k.y); c.rotate(k.w); stempel(c, k.id, -k.g / 2, -k.g / 2, k.g); c.restore(); }
+  if (zeiger.an && !S.sieg) { // Zeiger des Controllers
+    c.save(); c.translate(zeiger.x, zeiger.y);
+    c.lineWidth = 5; c.strokeStyle = 'rgba(0,0,0,.55)'; c.beginPath(); c.arc(0, 0, zeiger.a ? 9 : 13, 0, 7); c.stroke();
+    c.lineWidth = 3; c.strokeStyle = zeiger.a ? '#ffc857' : '#fff'; c.stroke();
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(0, 0, 2.5, 0, 7); c.fill(); c.restore();
+  }
+}
+
+// Die offene Pappschachtel am unteren Rand
+function zeichneSchale(c) {
+  const o = H - schH;
+  let g = c.createLinearGradient(0, o, 0, H);
+  g.addColorStop(0, '#8a6a42'); g.addColorStop(0.25, '#a98558'); g.addColorStop(1, '#b8946a');
+  c.fillStyle = g; c.fillRect(0, o, W, schH);
+  c.save(); c.beginPath(); c.rect(0, o, W, schH); c.clip();
+  const l = liste(), erste = Math.max(0, Math.floor((SX - 10) / fach) - 1), letzteSp = Math.ceil((SX + W) / fach) + 1;
+  for (let sp = erste; sp <= letzteSp; sp++) for (let z = 0; z < zeilen; z++) {
+    const id = l[sp * zeilen + z];
+    if (id === undefined) continue;
+    const x = 10 + sp * fach - SX + (fach - tz) / 2, y = o + 12 + z * fach + (fach - tz) / 2;
+    c.globalAlpha = 0.5; c.drawImage(SCHATTEN, x - tz * 0.22, y - tz * 0.16, tz * 1.5, tz * 1.5); c.globalAlpha = 1;
+    stempel(c, id, x, y, tz);
+  }
+  if (!l.length) { c.fillStyle = 'rgba(40,25,8,.75)'; c.font = '800 13px ' + getComputedStyle(document.body).fontFamily; c.textAlign = 'center'; c.fillText('Kein Randteil mehr in der Schachtel', W / 2, o + (schH - sicherU) / 2 + 5); }
+  g = c.createLinearGradient(0, o, 0, o + 20); // Schatten der Schachtelwand
+  g.addColorStop(0, 'rgba(30,16,4,.6)'); g.addColorStop(1, 'rgba(30,16,4,0)');
+  c.fillStyle = g; c.fillRect(0, o, W, 20);
+  c.restore();
+  c.fillStyle = '#e3c898'; c.fillRect(0, o - 4, W, 5); c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(0, o - 4, W, 1); // Oberkante der Schachtel
+  const max = schaleMax();
+  if (max > 0) { const b = Math.max(30, W * W / (max + W)); c.fillStyle = 'rgba(40,25,8,.45)'; rund(c, 4 + (W - 8 - b) * SX / max, H - sicherU - 6, b, 3, 1.5); c.fill(); }
+}
+
+// ---------- Schleife ----------
+let zuletzt = 0;
+function schleife(t) {
+  requestAnimationFrame(schleife);
+  const roh = (t - zuletzt) / 1000; zuletzt = t;
+  const dt = Math.min(0.1, roh);
+  controller(dt);
+  if (!S || schirm !== 'spiel') return;
+  if (!S.sieg && !document.hidden) { S.zeit += Math.min(1, roh); zeigeUhr(); }
+  if (sicherZeit > 0 && (sicherZeit -= dt) <= 0) sichere();
+  if (schwung) { SX += schwung * dt; schwung *= Math.exp(-dt * 4); if (SX <= 0 || SX >= schaleMax() || Math.abs(schwung) < 12) schwung = 0; SX = klemme(SX, 0, schaleMax()); neu = true; }
+  if (zug) {
+    const f = finger.get(zug.pid);
+    if (f) {
+      // Am Rand des Tisches schiebt das gezogene Teil die Sicht mit
+      const rand = 34, v = 380 * dt;
+      let sx = 0, sy = 0;
+      if (f.x < rand) sx = v; else if (f.x > W - rand) sx = -v;
+      if (f.y < hudH + rand - 20) sy = v;
+      if (sx || sy) { V.x += sx; V.y += sy; begrenzeSicht(); }
+      if (sx || sy || (!zug.ausSchale && performance.now() - zug.t0 < 200)) setzeZug(f.x, f.y);
+    }
+  }
+  if (sichtZiel) {
+    const k = 1 - Math.exp(-dt * 13);
+    V.z += (sichtZiel.z - V.z) * k; V.x += (sichtZiel.x - V.x) * k; V.y += (sichtZiel.y - V.y) * k;
+    if (Math.abs(sichtZiel.z - V.z) < V.z * 0.002 && Math.abs(sichtZiel.x - V.x) < 0.5 && Math.abs(sichtZiel.y - V.y) < 0.5) { Object.assign(V, sichtZiel); sichtZiel = null; }
+    neu = true;
+  }
+  if (S.blitze.length) { for (const b of S.blitze) b.t += dt; S.blitze = S.blitze.filter((b) => b.t < 0.35); neu = true; }
+  if (S.sieg) {
+    S.sieg.t += dt;
+    for (const k of S.sieg.konfetti) { k.x += k.vx * dt; k.y += k.vy * dt; k.w += k.vw * dt; }
+    if (S.sieg.t > 1.7 && !S.sieg.gezeigt) { S.sieg.gezeigt = true; $('#sieg').hidden = false; fokusWeg(); }
+    if (S.sieg.t < 9) neu = true;
+  }
+  if (neu) { neu = false; zeichne(); }
+}
+
+// ---------- Startseite ----------
+const wahl = Object.assign({ n: 50, typ: 0, bild: 'ballons' }, lies('wahl', {}));
+if (!ZAHLEN.includes(wahl.n)) wahl.n = 50;
+if (!(wahl.typ >= 0 && wahl.typ < 3)) wahl.typ = 0;
+let saat = (Math.random() * 2 ** 31) | 0, ersetzen = false;
+
+function hinweis(text) { const h = $('#hinweis'); h.textContent = text; h.classList.add('da'); clearTimeout(hinweis.t); hinweis.t = setTimeout(() => h.classList.remove('da'), 3200); }
+function klick(taste, tun) { taste.addEventListener('click', () => { tonAn(); TON.taste(); tun(); }); }
+function miniBild(l, q) { // Bildausschnitt für eine kleine quadratische Taste
+  const s = Math.min(q.width, q.height);
+  l.getContext('2d').drawImage(q, (q.width - s) / 2, (q.height - s) / 2, s, s, 0, 0, l.width, l.height);
+}
+
+// Der Deckel zeigt das Bild schon mit dem echten Schnitt: So wird das Puzzle gestanzt.
+function zeichneDeckel() {
+  const q = quelle(wahl.bild) || quelle('ballons');
+  const { cols, rows } = raster(wahl.n, q.width / q.height);
+  const d = $('#deckel'), g = Math.max(8, Math.round(720 / Math.max(cols, rows)));
+  d.width = cols * g; d.height = rows * g;
+  const c = d.getContext('2d');
+  c.drawImage(macheTextur(q, cols, rows, g), 0, 0);
+  const K = baueKanten(cols, rows, wahl.typ, saat);
+  c.lineJoin = 'round';
+  c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = Math.max(1.4, g * 0.06); c.save(); c.translate(0.8, 0.8); zeichneSchnitt(c, K, g); c.restore();
+  c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = Math.max(0.9, g * 0.035); zeichneSchnitt(c, K, g);
+  $('#bandZahl').textContent = cols * rows; $('#bandSchnitt').textContent = SCHNITTE[wahl.typ];
+}
+
+function zeigeMenue() {
+  for (const t of document.querySelectorAll('#zahlen .taste')) t.classList.toggle('an', +t.dataset.n === wahl.n);
+  for (const t of document.querySelectorAll('#schnitte .taste')) t.classList.toggle('an', +t.dataset.typ === wahl.typ);
+  for (const t of document.querySelectorAll('#motive .taste')) t.classList.toggle('an', t.dataset.bild === wahl.bild);
+  const st = lies('stand', null), w = $('#weiter');
+  w.hidden = !st;
+  if (st) { let fest = 0; for (const z of st.f) if (z === '1') fest++; w.textContent = 'Weiterpuzzeln · ' + st.cols * st.rows + ' Teile · ' + Math.floor(fest / (st.cols * st.rows) * 100) + ' %'; }
+  ersetzen = false; $('#los').textContent = 'PUZZELN'; $('#warnung').textContent = '';
+  schreib('wahl', wahl); zeichneDeckel();
+}
+
+function baueMenue() {
+  for (const n of ZAHLEN) {
+    const t = document.createElement('button'); t.className = 'taste'; t.dataset.n = n; t.textContent = n;
+    klick(t, () => { wahl.n = n; zeigeMenue(); }); $('#zahlen').append(t);
+  }
+  SCHNITTE.forEach((name, typ) => {
+    const t = document.createElement('button'); t.className = 'taste'; t.dataset.typ = typ;
+    const l = leinwand(80, 80), c = l.getContext('2d'), K = baueKanten(3, 3, typ, 11);
+    c.translate(18, 18); c.fillStyle = '#f2542d'; c.fill(teilPfad(K, 1, 1, 44)); c.lineWidth = 3; c.strokeStyle = '#2a2118'; c.stroke(teilPfad(K, 1, 1, 44));
+    t.append(l, name[0].toUpperCase() + name.slice(1));
+    klick(t, () => { wahl.typ = typ; zeigeMenue(); }); $('#schnitte').append(t);
+  });
+  for (const name of Object.keys(MOTIVE)) {
+    const t = document.createElement('button'); t.className = 'taste'; t.dataset.bild = name; t.setAttribute('aria-label', 'Bild ' + name);
+    const l = leinwand(92, 92); miniBild(l, quelle(name)); t.append(l);
+    klick(t, () => { wahl.bild = name; zeigeMenue(); }); $('#motive').append(t);
+  }
+  klick($('#fotoTaste'), () => $('#datei').click());
+  $('#datei').addEventListener('change', async (e) => {
+    const datei = e.target.files && e.target.files[0]; e.target.value = '';
+    if (!datei) return;
+    try { quellen.foto = await bildZuLeinwand(datei); fotoNeu = true; zeigeFoto(); wahl.bild = 'foto'; zeigeMenue(); }
+    catch (f) { hinweis('Das Bild ließ sich nicht öffnen. Probier ein anderes.'); }
+  });
+  klick($('#los'), async () => {
+    if (lies('stand', null) && !ersetzen) { ersetzen = true; $('#los').textContent = 'JA, NEU ANFANGEN'; $('#warnung').textContent = 'Das angefangene Puzzle geht dabei verloren.'; return; }
+    const q = quelle(wahl.bild) || quelle(wahl.bild = 'ballons');
+    if (wahl.bild === 'foto' && fotoNeu) { try { await fotoSichern(q); fotoNeu = false; } catch (f) { hinweis('Dein Foto ließ sich nicht im Gerät speichern. Das Puzzle läuft, lässt sich aber später nicht fortsetzen.'); } }
+    const { cols, rows } = raster(wahl.n, q.width / q.height);
+    starte({ n: wahl.n, typ: wahl.typ, saat, bild: wahl.bild, cols, rows });
+  });
+  klick($('#weiter'), () => {
+    const st = lies('stand', null);
+    if (!st) return zeigeMenue();
+    if (!quelle(st.bild)) { hinweis('Das Foto zu diesem Puzzle ist nicht mehr im Gerät. Bitte ein neues Puzzle anfangen.'); return; }
+    starte(st, st);
+  });
+  klick($('#zurueck'), zumMenue);
+  klick($('#passen'), () => passe(false));
+  klick($('#randTaste'), () => { nurRand = !nurRand; $('#randTaste').classList.toggle('an', nurRand); SX = 0; neueListe(); sichereBald(); });
+  klick($('#farbTaste'), () => { nachFarbe = !nachFarbe; $('#farbTaste').classList.toggle('an', nachFarbe); SX = 0; neueListe(); sichereBald(); });
+  // Auge: kurz tippen blendet die Vorlage blass auf der Matte ein, halten zeigt das ganze Bild
+  const auge = $('#auge'); let augeZeit = 0, augeUhr = 0;
+  auge.addEventListener('pointerdown', (e) => { tonAn(); TON.taste(); augeZeit = performance.now(); try { auge.setPointerCapture(e.pointerId); } catch (f) { /* egal */ } augeUhr = setTimeout(() => { vollbild = true; neu = true; }, 230); });
+  const augeLos = () => { clearTimeout(augeUhr); if (vollbild) { vollbild = false; } else if (augeZeit) { geist = !geist; auge.classList.toggle('an', geist); sichereBald(); } augeZeit = 0; neu = true; };
+  auge.addEventListener('pointerup', augeLos); auge.addEventListener('pointercancel', () => { clearTimeout(augeUhr); vollbild = false; augeZeit = 0; neu = true; });
+  klick($('#nochmal'), () => { const a = S; starte({ n: a.wahl, typ: a.typ, saat: (Math.random() * 2 ** 31) | 0, bild: a.bild, cols: a.cols, rows: a.rows }); });
+  klick($('#neues'), zumMenue);
+}
+let fotoNeu = false;
+function zeigeFoto() { // das eigene Foto erscheint als kleines Bild auf der Foto-Taste
+  const t = $('#fotoTaste'); let l = t.querySelector('canvas');
+  if (!l) { l = leinwand(92, 92); t.querySelector('svg').replaceWith(l); t.classList.add('mitBild'); t.querySelector('span').textContent = 'Ändern'; t.dataset.bild = 'foto'; }
+  miniBild(l, quellen.foto);
+}
+
+function zumMenue() {
+  sichere();
+  S = null; schirm = 'menue'; zug = null; modus = null; finger.clear(); vollbild = false; zeiger.an = false;
+  $('#hud').hidden = true; $('#werkzeug').hidden = true; $('#sieg').hidden = true; $('#menue').hidden = false;
+  saat = (Math.random() * 2 ** 31) | 0;
+  masse(); zeigeMenue(); zeichne(); fokusWeg();
+}
+
+// ---------- Standbild für die Karte (?bild): ein fast fertiges Puzzle, ohne Schrift ----------
+async function kartenbild() {
+  for (const e of document.querySelectorAll('.schirm, #hud, #werkzeug, .schleier, #hinweis')) e.style.display = 'none';
+  const q = quelle('ballons'), cols = 5, rows = 6;
+  S = { wahl: 30, typ: 0, saat: 5, bild: 'ballons', cols, rows, n: 30, cs: 200, schale: [] };
+  S.tex = macheTextur(q, cols, rows, S.cs); S.K = baueKanten(cols, rows, 0, 5);
+  await stanze(S, null);
+  masse();
+  const c = ctx, cs = S.cs, lose = { 7: [-0.9, 3.1, -0.5], 13: [4.5, 4.9, 0.35], 21: [5.2, 0.5, -0.25], 28: [-0.75, 0.3, 0.6] };
+  const k = Math.min(W / (cols * cs), H / (rows * cs)) * 0.74;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  c.translate(W / 2, H / 2); c.rotate(-0.06); c.scale(k, k); c.translate(-cols * cs / 2, -rows * cs / 2);
+  c.fillStyle = 'rgba(0,0,0,.35)'; rund(c, -30, -16, cols * cs + 60, rows * cs + 66, 40); c.fill();
+  c.fillStyle = '#123229'; c.fillRect(0, 0, cols * cs, rows * cs);
+  for (let id = 0; id < 30; id++) if (!lose[id]) stempel(c, id, (id % cols) * cs, ((id / cols) | 0) * cs, cs);
+  for (const id in lose) {
+    const [x, y, w] = lose[id];
+    c.save(); c.translate((x + 0.5) * cs, (y + 0.5) * cs); c.rotate(w);
+    c.globalAlpha = 0.6; c.drawImage(SCHATTEN, -cs * 0.75 + 26, -cs * 0.75 + 40, cs * 1.6, cs * 1.6); c.globalAlpha = 1;
+    stempel(c, +id, -cs / 2, -cs / 2, cs); c.restore();
+  }
+  S = null;
+}
+
+// ---------- Los ----------
+(async () => {
+  if (BILD_MODUS) return kartenbild();
+  baueMenue(); masse(); zeigeMenue();
+  requestAnimationFrame(schleife);
+  try { const l = await fotoLaden(); if (l && !quellen.foto) { quellen.foto = l; zeigeFoto(); zeigeMenue(); } } catch (e) { /* kein gespeichertes Foto */ }
+  if (wahl.bild === 'foto' && !quellen.foto) { wahl.bild = 'ballons'; zeigeMenue(); }
+  if (TEST) {
+    const n = ZAHLEN.includes(+ADR.get('test')) ? +ADR.get('test') : 50, bild = MOTIVE[ADR.get('motiv')] ? ADR.get('motiv') : 'ballons';
+    const q = quelle(bild), { cols, rows } = raster(n, q.width / q.height);
+    await starte({ n, typ: klemme(+ADR.get('schnitt') || 0, 0, 2), saat: 12345, bild, cols, rows });
+    // Zum Prüfen: legt k Teile aus der Schachtel an ihren Platz
+    window.PUZZLE = { lege(k) { while (k-- > 0 && S.schale.length) { const id = S.schale.pop(); const g = { x: 0, y: 0, teile: [id] }; S.gruppen.push(g); S.gruppeVon[id] = g; pruefeAnlegen(g); } neueListe(); masse(); zeigeStand(); }, stand: () => S };
+  }
+})();
+</script>
+</body>
+</html>

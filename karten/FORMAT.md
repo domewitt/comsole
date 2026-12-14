@@ -18,7 +18,7 @@ Karten liegen beim Empfänger in der Galerie zwischen normalen Fotos. Darum sieh
 
 Die Kassette zeichnet die Kartenpresse (`werkzeug/packe.py`, Zeichnung in `werkzeug/kassette.py`) selbst. Man gibt ihr nur das Spielbild (gern bewegt, am besten etwa 0,92 : 1). Karte 1000 × 1400 Pixel, das Spielbild füllt das Fenster 788 × 860 randlos. Wer eine fertige Karte als Bild für einen Remix nimmt, bekommt keine doppelte Kassette. Passt eine Karte nur knapp nicht unter 15 MB, presst die Presse das Bild sparsam mit 256 Farben.
 
-**Verschicken immer als Datei**, nie als Foto: Beim Senden als Foto rechnen Messenger das Bild neu, und das Spiel ist weg.
+**Verschicken immer als Datei**, nie als Foto: Beim Senden als Foto rechnen Messenger das Bild neu, und das Spiel ist weg. Die **↗ Teilen**-Taste der CoMsole nimmt einem das ab und verschickt die Karte als Dokument: roh als `meinspiel.spiel` (iPhone) oder in einem PDF-Begleitblatt `meinspiel.spiel.pdf` (Android, Computer). Das Begleitblatt ist ein gültiges PDF mit Kartenbild; die Karte hängt Byte für Byte als Anhang darin, die Zeile `%CoMsole-Karte <Anfang> <Länge>` am Dateianfang sagt, wo. Die CoMsole nimmt alle drei Formen an, legt die Karte wieder als `.spiel.png` ab und bietet an, sie als Foto zu sichern.
 
 ### Angaben fürs Fotoalbum
 
@@ -70,6 +70,8 @@ Alle anderen Angaben aus dem Ausgangsbild (z. B. ein echter Aufnahmeort) fallen 
 - `id`: kleine Buchstaben, Ziffern, `-`. Gleiche id = gleiches Spiel, die neuere Karte ersetzt die ältere.
 - `spieler`: [wenigste, meiste]. `art`: kurz, z. B. Kampf, Rennen, Puzzle. Beides steht auf der Kassette.
 - `touch`: `true`, wenn das Spiel eine eigene Touch-Steuerung mitbringt. Dann blendet die CoMsole ihr Steuerkreuz nicht ein.
+- `runde`: `true`, wenn das Spiel für Runden gebaut ist: mehrere CoMsolen, jeder auf seinem Gerät (unten, „Runde“). Der Gastgeber einer Runde startet solche Karten für alle.
+- `internet`: `true`, wenn das Spiel ohne Internet nicht spielbar ist. Internet ist erlaubt (siehe `REGELN.md`), was ohne Netz geht, liegt trotzdem in der Karte.
 - `abgeleitet_von`: bei Remixen die Vorlage, z. B. `"roboter-kampf-arena@1.4"`. Daraus entsteht der Stammbaum.
 
 ## Siegel
@@ -90,6 +92,7 @@ Die CoMsole spielt nur Karten aus einer **offiziellen Presse**. Jede Presse hat 
 - **Die CoMsole prüft:** Die Unterschrift ist echt, jede Datei im ZIP steht in `dateien` (keine mehr, keine weniger) und hat die richtige Prüfsumme, und das Kartenbild vor dem ZIP ist unverändert. Eine `.spiel` ohne Bild ist erlaubt. Karten ohne gültiges Siegel nimmt die CoMsole nicht an, ältere Karten ohne Siegel wirft sie aus dem Regal (die Spielstände bleiben).
 - **Stammpresse:** Ihr öffentlicher Schlüssel steht in `docs/siegel.js` (`STAMM`). Sie unterschreibt direkt.
 - **Freigegebene Pressen** tragen in `presse` zusätzlich ein `zertifikat`: die Unterschrift der Stammpresse über `CoMsole-Presse 1`, `name <name>`, `schluessel <schlüssel>`. Ausstellen: `python3 werkzeug/schluessel.py freigeben NAME SCHLÜSSEL`. Die CoMsole braucht dafür kein Update.
+- **Handy-Presse** (`docs/presse.html`): eine freigegebene Presse im Browser. Ihr Schlüssel ist ein nicht auslesbarer WebCrypto-Schlüssel im Gerät. Sie schreibt dasselbe Siegel. Kassette: `docs/presse/hinten.png` und `vorne.png` aus `werkzeug/presse_teile.py`, nach Änderungen an `kassette.py` neu erzeugen.
 - **Sperren:** Den Schlüssel einer Presse in `GESPERRT` in `docs/siegel.js` eintragen und veröffentlichen. Dann spielen alle Karten dieser Presse nicht mehr.
 
 Wer eine fertige Karte entpackt und neu presst, bekommt ein neues Siegel. Ein altes `siegel.json` im Spielordner lässt die Presse weg.
@@ -99,6 +102,16 @@ Wer eine fertige Karte entpackt und neu presst, bekommt ein neues Siegel. Ein al
 Die CoMsole liefert jede Datei der Karte unter `spiel/<id>/<pfad>` aus, als läge sie auf einem Server. `fetch`, Module, Bilder und Töne funktionieren also wie gewohnt, nur relativ zu `index.html`.
 
 In jede HTML-Datei der Karte setzt die CoMsole vorne `im-spiel.js`. Das trennt `localStorage` je Karte (Vorsilbe `karte:<id>:`), hält das Spiel in der Pause an und bringt das Touch-Steuerkreuz als Gamepad ins Spiel. Das Spiel braucht dafür keinen eigenen Code.
+
+## Runde
+
+In einer Runde spielen bis zu 8 CoMsolen zusammen, jede auf ihrem eigenen Gerät. Alle Geräte hängen im selben WLAN oder im Hotspot eines Handys. Internet und Server braucht es nicht: Die Geräte reden direkt miteinander (WebRTC-Datenkanäle, `docs/runde.js`).
+
+- **Koppeln:** Der Gastgeber zeigt eine Einladung als QR-Code, der Gast scannt sie und zeigt seine Antwort, der Gastgeber scannt die Antwort. Beide Codes sind kurze Texte (`CR1|…`) mit Kennung, Kennwort, Fingerabdruck des Schlüssels und den Adressen im WLAN. 
+- **Koppeln ohne Kamera (Zahlencode):** Der Gastgeber legt die Einladung bei einem kleinen Vermittler im Internet ab und zeigt vier Ziffern, der Gast tippt sie ein und legt seine Antwort dazu. Das braucht beim Koppeln Internet, danach nicht mehr. Der Vermittler ist ein eigener Dienst (`werkzeug/vermittler`); ist in `docs/runde.js` keiner eingetragen, gibt es nur den QR-Code.
+- **Aufbau:** Der Gastgeber sitzt auf Platz 0 und ist die Mitte. Jeder Gast ist nur mit ihm verbunden, er reicht alles weiter und setzt dabei den Platz des Absenders ein. Geht der Gastgeber, ist die Runde zu Ende.
+- **Start:** Der Gastgeber wählt eine Karte mit `"runde": true` und drückt A. Wer die Karte nicht in dieser Version hat, bekommt sie vorher über die Leitung geschickt. Sie wird beim Empfänger geprüft wie jede andere: ohne echtes Siegel kein Spiel.
+- **Im Spiel** sieht die Karte davon nur `window.CoMsoleRunde` (Plätze, schicken, empfangen), siehe `REGELN.md`.
 
 ## Größe
 

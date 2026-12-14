@@ -5,6 +5,7 @@
 //   3. das Touch-Steuerkreuz der CoMsole als ganz normaler Controller ankommt,
 //   4. die Pause-Taste (Home, Pos1 oder Umschalt+Esc) immer der CoMsole gehört.
 // Das Spiel merkt davon nichts und braucht dafür keinen eigenen Code.
+//   5. Spiele für Runden (mehrere CoMsolen, jede auf ihrem Gerät) bekommen window.CoMsoleRunde.
 (() => {
   const teile = location.pathname.split('/spiel/');
   const id = decodeURIComponent((teile[1] || '').split('/')[0] || 'unbekannt');
@@ -87,8 +88,26 @@
   }, true);
   addEventListener('keyup', (e) => { if (angehalten) e.stopImmediatePropagation(); }, true);
 
+  // 5. Die Runde: mehrere CoMsolen im selben WLAN spielen zusammen (siehe REGELN.md). Das Netz macht die CoMsole,
+  // das Spiel schickt und bekommt nur Daten. Allein gespielt ist man Platz 0 und einziger Spieler.
+  const runde = {
+    ich: 0,          // mein Platz. Platz 0 ist der Gastgeber und immer dabei
+    spieler: [0],    // die Plätze aller, die gerade mitspielen, mich eingeschlossen
+    // Daten (alles, was JSON kann) an alle anderen oder nur an einen Platz. sende kommt sicher und in der richtigen
+    // Reihenfolge an. funke ist für Dinge, die ständig neu kommen (Positionen): schneller, darf aber verloren gehen.
+    sende(daten, an) { konsole && konsole.rundeSende && konsole.rundeSende(JSON.stringify(daten), an, false); },
+    funke(daten, an) { konsole && konsole.rundeSende && konsole.rundeSende(JSON.stringify(daten), an, true); },
+    beiDaten: null,    // (daten, von) => …   von = Platz des Absenders
+    beiSpielern: null, // (spieler) => …      jemand ist dazugekommen oder gegangen
+  };
+  const setzeRunde = (text) => { const s = JSON.parse(text); runde.ich = s.ich; runde.spieler = s.spieler; };
+  try { if (konsole && konsole.rundeStand) setzeRunde(konsole.rundeStand()); } catch { /* ältere CoMsole */ }
+  window.CoMsoleRunde = runde;
+
   window.CoMsoleSpiel = {
     id,
+    rundeStand(text) { setzeRunde(text); if (typeof runde.beiSpielern === 'function') runde.beiSpielern(runde.spieler); },
+    rundeDaten(text, von) { if (typeof runde.beiDaten === 'function') runde.beiDaten(JSON.parse(text), von); },
     anhalten(an) {
       angehalten = !!an;
       toene();

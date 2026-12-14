@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CoMsole Presse</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="symbole/symbol-192.png">
+<link rel="apple-touch-icon" href="symbole/apple-touch-icon.png">
+<meta name="theme-color" content="#d9d5ca">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CoMsole">
+<style>
+/* Die Handy-Presse: presst Spielkarten direkt auf dem Gerät, mit eigenem Schlüssel und einer Freigabe der Stammpresse.
+   Gleiche Designsprache wie die CoMsole: helles Plastik, echte Tasten, grünes LCD für Meldungen. */
+:root { --plastik: #e4e0d6; --plastik2: #cfcabe; --naht: #a9a497; --tinte: #2b2a27; --lcd1: #c3d1a5; --lcd2: #a5b586; --pixel: #1b2416; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { background: #23211f; }
+body { margin: 0; min-height: 100vh; color: var(--tinte); font: 16px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  padding: calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 12px) calc(env(safe-area-inset-bottom) + 24px) calc(env(safe-area-inset-left) + 12px); }
+[hidden] { display: none !important; }
+main { max-width: 640px; margin: 0 auto; background: linear-gradient(var(--plastik), var(--plastik2)); border-radius: 22px; padding: 18px;
+  box-shadow: inset 0 2px 0 #fff9, inset 0 -3px 0 #0002, 0 10px 30px #0008; }
+header { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+h1 { font-size: 22px; letter-spacing: .14em; margin: 0; flex: 1; text-transform: uppercase; }
+h2 { font-size: 14px; letter-spacing: .16em; text-transform: uppercase; margin: 0 0 10px; color: #5a564d; display: flex; align-items: center; gap: 10px; }
+h2 .nr { width: 26px; height: 26px; border-radius: 50%; background: var(--tinte); color: #ecebe7; display: inline-grid; place-items: center; font-size: 13px; letter-spacing: 0; }
+section { border-top: 2px solid var(--naht); padding: 16px 0 6px; }
+p { margin: 0 0 10px; }
+small, .leise { color: #5a564d; font-size: 14px; }
+code, textarea, .schluessel { font: 13px/1.4 ui-monospace, Menlo, monospace; }
+.schluessel { display: block; word-break: break-all; background: #fff8; border-radius: 10px; padding: 10px; user-select: all; -webkit-user-select: all; }
+pre { white-space: pre-wrap; word-break: break-all; background: #2b2a27; color: #e8e4d8; padding: 10px 12px; border-radius: 10px; font: 12.5px/1.45 ui-monospace, Menlo, monospace; margin: 0 0 10px; user-select: all; -webkit-user-select: all; }
+textarea { width: 100%; min-height: 84px; border-radius: 10px; border: 2px solid var(--naht); padding: 8px; background: #fffc; }
+.reihe { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; margin: 8px 0 12px; }
+.taste { --kante: #8f8a7e; position: relative; border: 0; cursor: pointer; color: var(--tinte); font: 800 15px system-ui, sans-serif; letter-spacing: .05em;
+  background: linear-gradient(#f5f1e8, #d6d1c5); border-radius: 12px; padding: 0 16px; min-height: 46px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  box-shadow: 0 0 0 2px #00000022, 0 6px 0 var(--kante), 0 9px 8px #00000059, inset 0 2px 0 #ffffff99, inset 0 -2px 0 #00000026; margin-bottom: 6px; text-decoration: none; }
+.taste:active { transform: translateY(5px); box-shadow: 0 0 0 2px #00000022, 0 1px 0 var(--kante), 0 1px 2px #00000066, inset 0 3px 6px #00000047; }
+.taste:disabled { opacity: .45; pointer-events: none; }
+.taste.rot { --kante: #b3204f; color: #fff; background: linear-gradient(#ff5c92, #e8336f); }
+.taste.dunkel { --kante: #1a191c; color: #ecebe7; background: linear-gradient(#3e3d43, #29282d); }
+.taste.klein { min-height: 38px; font-size: 13px; padding: 0 12px; border-radius: 10px; }
+.lcd { background: linear-gradient(var(--lcd1), var(--lcd2)); color: var(--pixel); border-radius: 10px; padding: 10px 12px; font: 700 14px/1.4 ui-monospace, Menlo, monospace;
+  box-shadow: 0 0 0 4px #2e2e33, inset 0 2px 6px #0004; margin: 6px 4px 14px; white-space: pre-wrap; }
+.lcd.fehler { background: linear-gradient(#f2c2b4, #e09a88); }
+form.felder { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin: 10px 0; }
+form.felder label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #5a564d; }
+form.felder label.breit { grid-column: 1 / -1; }
+form.felder label.haken { flex-direction: row; align-items: center; gap: 8px; text-transform: none; letter-spacing: 0; font-size: 15px; color: var(--tinte); font-weight: 600; }
+input[type=text], input[type=number], input[type=color] { font: 16px system-ui, sans-serif; padding: 8px 10px; border-radius: 10px; border: 2px solid var(--naht); background: #fffc; width: 100%; }
+input[type=color] { padding: 2px; height: 42px; }
+ul.dateien { margin: 0 0 10px; padding: 0 0 0 18px; font: 13px/1.5 ui-monospace, Menlo, monospace; max-height: 9.5em; overflow: auto; }
+.bilder { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+.bildrahmen { background: #2b2a27; border-radius: 12px; overflow: hidden; position: relative; }
+.bildrahmen canvas, .bildrahmen img { display: block; width: 100%; height: auto; }
+#buehne { width: 100%; aspect-ratio: 788 / 860; position: relative; overflow: hidden; }
+#vorschau { position: absolute; left: 0; top: 0; width: 788px; height: 860px; border: 0; transform-origin: 0 0; background: #fff; }
+#karteBild { width: 100%; max-width: 360px; display: block; margin: 0 auto 12px; filter: drop-shadow(0 8px 14px #0007); }
+details summary { cursor: pointer; font-weight: 700; margin: 6px 0; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <a class="taste klein dunkel" href="./">◀ REGAL</a>
+    <h1>Presse</h1>
+  </header>
+  <div class="lcd" id="meldung" role="status" aria-live="polite">Einen Moment …</div>
+
+  <!-- 1. Schlüssel und Freigabe -->
+  <section id="s-schluessel">
+    <h2><span class="nr">1</span> Deine Presse</h2>
+    <div id="ohneSchluessel" hidden>
+      <p>Dieses Gerät hat noch keine Presse. Es bekommt einen eigenen geheimen Schlüssel, der das Gerät nie verlässt. Die Stammpresse gibt ihn einmal frei, danach presst das Gerät selbst.</p>
+      <div class="reihe"><button class="taste rot" id="neuerSchluessel">Schlüssel anlegen</button></div>
+    </div>
+    <div id="ohneFreigabe" hidden>
+      <p><b>Noch nicht freigegeben.</b> Am Rechner mit der Stammpresse im Ordner <code>comsole</code> ausführen:</p>
+      <pre id="befehl"></pre>
+      <div class="reihe">
+        <button class="taste klein" id="befehlKopieren">Befehl kopieren</button>
+        <button class="taste klein" id="befehlTeilen">Befehl teilen</button>
+      </div>
+      <p class="leise">Das schreibt eine Datei <code>freigabe-handy-presse.json</code>. Die per AirDrop oder in „Dateien“ aufs Gerät bringen und hier laden, oder ihren Inhalt einfügen.</p>
+      <div class="reihe">
+        <label class="taste" for="freigabeDatei">Freigabe-Datei laden</label>
+        <input id="freigabeDatei" type="file" accept=".json,application/json,text/plain" hidden>
+      </div>
+      <textarea id="freigabeText" placeholder='{"name": "…", "schluessel": "…", "zertifikat": "…"}'></textarea>
+      <div class="reihe"><button class="taste klein" id="freigabeEinfuegen">Eingefügte Freigabe übernehmen</button></div>
+    </div>
+    <div id="bereit" hidden>
+      <p id="bereitText"></p>
+    </div>
+    <details id="schluesselDetails" hidden>
+      <summary>Öffentlicher Schlüssel dieses Geräts</summary>
+      <span class="schluessel" id="oeffentlich"></span>
+      <p class="leise">Den darf jeder sehen. Der geheime Teil lässt sich nicht auslesen, auch nicht von dieser Seite. Am besten die CoMsole zum Home-Bildschirm hinzufügen: Safari löscht sonst Website-Daten, die lange nicht benutzt wurden. Ist der Schlüssel weg, legt man einen neuen an und holt eine neue Freigabe. Gepresste Karten bleiben gültig.</p>
+      <div class="reihe"><button class="taste klein" id="schluesselWeg">Schlüssel löschen</button></div>
+    </details>
+  </section>
+
+  <!-- 2. Spiel wählen -->
+  <section id="s-spiel">
+    <h2><span class="nr">2</span> Spiel wählen</h2>
+    <p class="leise">Eine HTML-Datei (z. B. ein Spiel aus Claude), ein Spielordner als ZIP (in „Dateien“ Ordner gedrückt halten → Komprimieren) oder eine fertige Karte zum Neupressen. Mehrere Dateien gehen auch.</p>
+    <div class="reihe">
+      <label class="taste rot" for="spielDatei">Dateien wählen</label>
+      <input id="spielDatei" type="file" multiple hidden>
+    </div>
+    <div id="spielInfo" hidden>
+      <ul class="dateien" id="dateiListe"></ul>
+      <form class="felder" id="felder" onsubmit="return false">
+        <label class="breit">Titel<input type="text" name="titel" required></label>
+        <label>Kennung (id)<input type="text" name="id" pattern="[a-z0-9\-]+" required></label>
+        <label>Version<input type="text" name="version"></label>
+        <label>Von<input type="text" name="von"></label>
+        <label>Art<input type="text" name="art" placeholder="z. B. Puzzle"></label>
+        <label>Spieler von<input type="number" name="spielerMin" min="1" max="99"></label>
+        <label>Spieler bis<input type="number" name="spielerMax" min="1" max="99"></label>
+        <label>Farbe<input type="color" name="farbe"></label>
+        <label class="haken"><input type="checkbox" name="touch"> Eigene Touch-Steuerung</label>
+      </form>
+    </div>
+  </section>
+
+  <!-- 3. Kartenbild -->
+  <section id="s-bild" hidden>
+    <h2><span class="nr">3</span> Kartenbild</h2>
+    <p class="leise">Die Presse öffnet das Spiel mit <code>?bild</code> und nimmt, was es zeichnet. Gefällt es nicht: neu aufnehmen oder ein eigenes Bild wählen.</p>
+    <div class="bilder">
+      <div class="bildrahmen"><div id="buehne"><iframe id="vorschau" title="Spiel für das Kartenbild"></iframe></div></div>
+      <div class="bildrahmen"><canvas id="spielbild" width="788" height="860"></canvas></div>
+    </div>
+    <div class="reihe">
+      <button class="taste klein" id="aufnehmen">Bild aus dem Spiel</button>
+      <label class="taste klein" for="eigenesBild">Eigenes Bild</label>
+      <input id="eigenesBild" type="file" accept="image/*" hidden>
+    </div>
+  </section>
+
+  <!-- 4. Pressen -->
+  <section id="s-pressen" hidden>
+    <h2><span class="nr">4</span> Pressen</h2>
+    <div class="reihe"><button class="taste rot" id="pressen">Karte pressen</button></div>
+    <div id="ergebnis" hidden>
+      <img id="karteBild" alt="Die gepresste Karte">
+      <p id="ergebnisText" class="leise" style="text-align:center"></p>
+      <div class="reihe" style="justify-content:center">
+        <button class="taste rot" id="insRegal">In die CoMsole legen</button>
+        <button class="taste" id="teilen">Teilen / Sichern</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="zip.js"></script>
+<script src="siegel.js"></script>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const MB = 1048576, LIGHT = 15 * MB, GRENZE = 30 * MB;
+
+// ===================== Meldungen =====================
+function melde(text, fehler = false) { const m = $('#meldung'); m.textContent = text; m.classList.toggle('fehler', fehler); }
+const fehlerText = (e) => (e && e.message) || String(e);
+async function versuche(tun) { try { await tun(); } catch (e) { console.error(e); melde(fehlerText(e), true); } }
+
+// ===================== Schlüssel und Freigabe =====================
+// Der geheime Schlüssel wird hier erzeugt und als nicht auslesbarer CryptoKey im Gerät abgelegt (IndexedDB).
+let presse = null; // { privat, oeffentlich, freigabe }
+const alsB64 = (b) => btoa(String.fromCharCode(...new Uint8Array(b)));
+
+async function ladePresse() {
+  presse = await presseAblage('readonly', (s) => s.get('schluessel')) || null;
+  zeigePresse();
+}
+function befehl() { return `python3 werkzeug/schluessel.py freigeben "Handy-Presse" ${presse.oeffentlich}`; }
+function freigegeben() { return !!(presse && presse.freigabe); }
+function zeigePresse() {
+  $('#ohneSchluessel').hidden = !!presse;
+  $('#ohneFreigabe').hidden = !presse || freigegeben();
+  $('#bereit').hidden = !freigegeben();
+  $('#schluesselDetails').hidden = !presse;
+  if (presse) { $('#oeffentlich').textContent = presse.oeffentlich; $('#befehl').textContent = befehl(); }
+  if (freigegeben()) $('#bereitText').textContent = `Freigegeben als Presse „${presse.freigabe.name}“. Dieses Gerät presst Karten mit eigenem Siegel.`;
+  pruefeBereit();
+}
+async function neuerSchluessel() {
+  let paar;
+  try { paar = await crypto.subtle.generateKey({ name: 'Ed25519' }, false, ['sign', 'verify']); }
+  catch (e) { throw new Error('Dieser Browser kann keine Ed25519-Schlüssel (iPhone: iOS 17 oder neuer).'); }
+  const oeffentlich = alsB64(await crypto.subtle.exportKey('raw', paar.publicKey));
+  presse = { privat: paar.privateKey, oeffentlich, freigabe: null };
+  await presseAblage('readwrite', (s) => s.put(presse, 'schluessel'));
+  zeigePresse();
+  melde('Schlüssel angelegt. Jetzt die Freigabe holen (Befehl unten).');
+}
+async function nimmFreigabe(text) {
+  let f;
+  try { f = JSON.parse(text); } catch { throw new Error('Das ist keine Freigabe-Datei (kein JSON).'); }
+  if (!f || typeof f.name !== 'string' || typeof f.schluessel !== 'string' || typeof f.zertifikat !== 'string') throw new Error('Freigabe unvollständig: name, schluessel und zertifikat fehlen.');
+  if (f.schluessel !== presse.oeffentlich) throw new Error('Diese Freigabe gehört zu einem anderen Schlüssel.');
+  if (!await echtUnterschrieben(STAMM, f.zertifikat, presseText(f))) throw new Error('Die Freigabe ist nicht von der Stammpresse unterschrieben.');
+  presse.freigabe = { name: f.name, schluessel: f.schluessel, zertifikat: f.zertifikat };
+  await presseAblage('readwrite', (s) => s.put(presse, 'schluessel'));
+  zeigePresse();
+  melde(`Freigabe angenommen. Presse „${f.name}“ ist bereit.`);
+}
+async function schluesselWeg() {
+  if (!confirm('Schlüssel wirklich löschen? Danach braucht dieses Gerät einen neuen Schlüssel und eine neue Freigabe. Gepresste Karten bleiben gültig.')) return;
+  await presseAblage('readwrite', (s) => s.delete('schluessel'));
+  presse = null; zeigePresse(); melde('Schlüssel gelöscht.');
+}
+
+// ===================== Spiel einlesen =====================
+// dateien: Map pfad -> Uint8Array. Eine HTML-Datei, ein ZIP (Spielordner) oder eine fertige Karte (Bild mit ZIP).
+let dateien = null, info = {}, alteKarte = null, spielbild = null;
+const IGNORIEREN = (p) => /(^|\/)(__MACOSX|\.DS_Store|\._[^/]*|Thumbs\.db)(\/|$)/.test(p) || p.endsWith('/') || p === 'siegel.json';
+
+async function liesEingabe(liste) {
+  const neu = new Map(); alteKarte = null;
+  for (const d of liste) {
+    const verzeichnis = /\.(zip|spiel|png)$/i.test(d.name) ? await leseVerzeichnis(d) : null;
+    if (verzeichnis) {
+      const roh = [];
+      for (const [n, e] of verzeichnis) if (!IGNORIEREN(n)) roh.push([n, new Uint8Array(await (await leseDatei(d, e)).arrayBuffer())]);
+      // Liegt alles in einem Ordner (so packt „Dateien“ ein ZIP), den Ordner weglassen
+      const vorne = roh.length && roh.every(([n]) => n.includes('/')) ? roh[0][0].split('/')[0] + '/' : '';
+      for (const [n, b] of roh) neu.set(vorne && roh.every(([m]) => m.startsWith(vorne)) ? n.slice(vorne.length) : n, b);
+      if (/\.png$/i.test(d.name)) alteKarte = d;
+    } else neu.set(d.name, new Uint8Array(await d.arrayBuffer()));
+  }
+  // Eine einzelne HTML-Datei wird zur index.html
+  if (!neu.has('index.html')) {
+    const html = [...neu.keys()].filter((n) => /\.html?$/i.test(n) && !n.includes('/'));
+    if (html.length === 1) { neu.set('index.html', neu.get(html[0])); neu.delete(html[0]); }
+  }
+  if (!neu.has('index.html')) throw new Error('Keine index.html gefunden. Bitte eine HTML-Datei oder einen Spielordner wählen.');
+  // Was die Presse am Rechner auch dazulegt: die aktuellen Regeln und, wenn das Spiel sie braucht, lcd.js
+  const hole = async (u) => { const a = await fetch(u); if (!a.ok) throw new Error(u + ' fehlt'); return new Uint8Array(await a.arrayBuffer()); };
+  neu.set('REGELN.md', await hole('presse/REGELN.md'));
+  const html = new TextDecoder().decode(neu.get('index.html'));
+  if (/["'/]lcd\.js["']/.test(html) && !neu.has('lcd.js')) neu.set('lcd.js', await hole('presse/lcd.js'));
+  // spiel.json lesen oder aus der Seite ableiten
+  let alt = {};
+  if (neu.has('spiel.json')) { try { alt = JSON.parse(new TextDecoder().decode(neu.get('spiel.json'))); } catch { throw new Error('spiel.json ist kaputt (kein gültiges JSON).'); } }
+  const titelAusHtml = (html.match(/<title>([^<]*)<\/title>/i) || [])[1]?.trim();
+  info = { format: 1, ...alt };
+  if (!info.titel) info.titel = titelAusHtml || 'Mein Spiel';
+  if (!info.id) info.id = kennung(info.titel);
+  if (!info.version) info.version = '1.0';
+  if (!info.spieler) info.spieler = [1, 1];
+  if (info.touch === undefined && /pointerdown|touchstart/.test(html)) info.touch = true;
+  if (!info.datum) info.datum = new Date().toISOString().slice(0, 10);
+  dateien = neu;
+  zeigeSpiel();
+}
+function kennung(t) {
+  return t.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+    .normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'spiel';
+}
+function zeigeSpiel() {
+  $('#spielInfo').hidden = false;
+  spielbild = null; karte = null; pruefeBereit();
+  const sb = $('#spielbild'); sb.getContext('2d').clearRect(0, 0, sb.width, sb.height);
+  const groesse = [...dateien.values()].reduce((s, b) => s + b.length, 0);
+  $('#dateiListe').innerHTML = [...dateien.keys()].sort().map((n) => `<li>${n.replace(/</g, '&lt;')}</li>`).join('');
+  const f = $('#felder');
+  f.titel.value = info.titel; f.id.value = info.id; f.version.value = info.version || ''; f.von.value = info.von || ''; f.art.value = info.art || '';
+  const sp = Array.isArray(info.spieler) ? info.spieler : [info.spieler, info.spieler];
+  f.spielerMin.value = sp[0] || 1; f.spielerMax.value = sp[sp.length - 1] || sp[0] || 1;
+  f.farbe.value = /^#[0-9a-f]{6}$/i.test(info.farbe || '') ? info.farbe : '#ff5a3c'; f.touch.checked = !!info.touch;
+  $('#s-bild').hidden = false; $('#s-pressen').hidden = false; $('#ergebnis').hidden = true;
+  melde(`${dateien.size} Dateien, ${(groesse / MB).toFixed(1).replace('.', ',')} MB. Kartenbild kommt gleich …`);
+  versuche(async () => {
+    if (dateien.has('cover.png')) { await setzeSpielbild(await ladeBild(new Blob([dateien.get('cover.png')], { type: 'image/png' }))); melde('Kartenbild aus cover.png übernommen. Bereit zum Pressen.'); }
+    else if (alteKarte) { await setzeSpielbild(await fensterAusKarte(alteKarte)); melde('Kartenbild aus der alten Karte übernommen. Bereit zum Pressen.'); }
+    else await nimmBildAusSpiel();
+  });
+}
+function leseFelder() {
+  const f = $('#felder');
+  const id = kennung(f.id.value || f.titel.value);
+  const min = Math.max(1, parseInt(f.spielerMin.value) || 1), max = Math.max(min, parseInt(f.spielerMax.value) || min);
+  const neu = { ...info, titel: f.titel.value.trim() || info.titel, id, version: f.version.value.trim() || '1.0', spieler: [min, max], farbe: f.farbe.value, touch: f.touch.checked };
+  for (const k of ['von', 'art']) { const v = f[k].value.trim(); if (v) neu[k] = v; else delete neu[k]; }
+  if (!neu.touch) delete neu.touch;
+  return neu;
+}
+
+// ===================== Kartenbild =====================
+const ladeBild = (blob) => new Promise((ok, nein) => {
+  const u = URL.createObjectURL(blob), i = new Image();
+  i.onload = () => { URL.revokeObjectURL(u); ok(i); }; i.onerror = () => { URL.revokeObjectURL(u); nein(new Error('Bild lässt sich nicht lesen.')); }; i.src = u;
+});
+const warte = (ms) => new Promise((ok) => setTimeout(ok, ms));
+async function setzeSpielbild(quelle) {
+  const c = $('#spielbild'), g = c.getContext('2d');
+  g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
+  const w = quelle.width, h = quelle.height, f = Math.max(c.width / w, c.height / h);
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(quelle, (c.width - w * f) / 2, (c.height - h * f) / 2, w * f, h * f);
+  spielbild = c;
+  pruefeBereit();
+}
+function passeBuehne() { const b = $('#buehne'); $('#vorschau').style.transform = `scale(${b.clientWidth / 788})`; }
+// Das Spiel läuft in einem Rahmen von 788 × 860 Punkten wie bei der Presse am Rechner (Chrome mit index.html?bild).
+// Der Service Worker liefert seine Dateien aus dem Entwurf (presse-vorschau/…), aber nur mit freigegebener Presse.
+async function nimmBildAusSpiel() {
+  spielbild = null; pruefeBereit();
+  if (!freigegeben()) { melde('Zuerst die Presse freigeben (Schritt 1), dann klappt das Bild aus dem Spiel. Oder ein eigenes Bild wählen.', true); return; }
+  if (!('serviceWorker' in navigator)) throw new Error('Ohne Service Worker kein Bild aus dem Spiel. Bitte ein eigenes Bild wählen.');
+  await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
+  await presseAblage('readwrite', (s) => s.put({ dateien: [...dateien.entries()].map(([n, b]) => [n, new Blob([b])]) }, 'entwurf'));
+  const f = $('#vorschau'); passeBuehne();
+  await new Promise((ok) => { f.onload = ok; f.src = 'presse-vorschau/index.html?bild&stumm&t=' + Date.now(); });
+  await warte(1800);
+  const doc = f.contentDocument;
+  if (!doc || !doc.body) throw new Error('Das Spiel ließ sich nicht öffnen. Bitte ein eigenes Bild wählen.');
+  if (/Keine freigegebene Presse/.test(doc.body.textContent || '') && !doc.querySelector('canvas')) throw new Error('Der Service Worker ist noch alt. Seite neu laden und noch einmal versuchen.');
+  const leinwaende = [...doc.querySelectorAll('canvas')].map((c) => [c, c.getBoundingClientRect()]).filter(([, r]) => r.width * r.height > 0);
+  if (!leinwaende.length) throw new Error('Das Spiel zeichnet nicht auf ein Canvas. Bitte ein eigenes Bild wählen.');
+  const c = document.createElement('canvas'); c.width = 788; c.height = 860;
+  const g = c.getContext('2d');
+  g.fillStyle = getComputedStyle(doc.body).backgroundColor || '#000'; if (g.fillStyle === 'rgba(0, 0, 0, 0)') g.fillStyle = '#000'; g.fillRect(0, 0, 788, 860);
+  // Die größte Leinwand ist das Spielbild
+  const [l, r] = leinwaende.sort((a, b) => b[1].width * b[1].height - a[1].width * a[1].height)[0];
+  g.drawImage(l, r.left, r.top, r.width, r.height);
+  await setzeSpielbild(c);
+  melde('Kartenbild aufgenommen. Bereit zum Pressen.');
+}
+// Bei einer alten Karte: das Fenster der Kassette ausschneiden, das ist das alte Spielbild
+async function fensterAusKarte(datei) {
+  const bytes = new Uint8Array(await datei.arrayBuffer());
+  const marke = pngTexte(bytes).CoMsole;
+  const FENSTER_ALT = { 'kassette-2': [106, 260, 894, 1110], 'kassette-1': [106, 270, 894, 1130], 'rahmen-1': [56, 56, 944, 1080] };
+  const bild = await ladeBild(new Blob([bytes], { type: 'image/png' }));
+  const [x0, y0, x1, y1] = (bild.width === 1000 && bild.height === 1400 && FENSTER_ALT[marke]) || [0, 0, bild.width, bild.height];
+  const c = document.createElement('canvas'); c.width = x1 - x0; c.height = y1 - y0;
+  c.getContext('2d').drawImage(bild, -x0, -y0);
+  return c;
+}
+
+// ===================== Kassette zeichnen (wie werkzeug/kassette.py) =====================
+// hinten.png und vorne.png macht werkzeug/presse_teile.py aus kassette.py. Hier kommen nur Titel, Werte und LIGHT dazu.
+const KB = 1000, KH = 1400, FENSTER = [106, 260, 894, 1110], LOGO_Y = 1216, LOGO_H = 121, DUNKEL = '#1f1e1b';
+const SCHRIFT = 'Arial, "Liberation Sans", Helvetica, sans-serif';
+let teile = null;
+async function ladeTeile() {
+  if (!teile) {
+    const hole = async (u) => { const a = await fetch(u); if (!a.ok) throw new Error('Kassette fehlt (' + u + '). Einmal mit Internet öffnen.'); return ladeBild(await a.blob()); };
+    teile = { hinten: await hole('presse/hinten.png'), vorne: await hole('presse/vorne.png') };
+  }
+  return teile;
+}
+function rund(g, x0, y0, x1, y1, r) {
+  g.beginPath(); g.moveTo(x0 + r, y0); g.arcTo(x1, y0, x1, y1, r); g.arcTo(x1, y1, x0, y1, r); g.arcTo(x0, y1, x0, y0, r); g.arcTo(x0, y0, x1, y0, r); g.closePath();
+}
+function passend(g, text, groesse, breite, klein) {
+  while (groesse > klein) { g.font = `bold ${groesse}px ${SCHRIFT}`; if (g.measureText(text).width <= breite) break; groesse--; }
+  return groesse;
+}
+function lightSchild(g, x, y) {
+  const w = 176, h = 104;
+  for (const [farbe, dy] of [['rgba(255,255,255,0.3)', 2], [DUNKEL, 0]]) {
+    g.save(); g.translate(x, y + dy); g.strokeStyle = g.fillStyle = farbe; g.lineWidth = 5;
+    rund(g, 5.5, 5.5, w - 6.5, h - 6.5, 11.5); g.stroke();
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = `bold 40px ${SCHRIFT}`; g.fillText('LIGHT', w / 2, 42);
+    g.font = `bold 19px ${SCHRIFT}`; g.fillText('UNTER 15 MB', w / 2, 76);
+    g.restore();
+  }
+}
+function werteZeile(i, mb) {
+  const sp = Array.isArray(i.spieler) ? i.spieler : [i.spieler || 1, i.spieler || 1];
+  const teil = [(sp[0] === sp[sp.length - 1] ? `${sp[0]}` : `${sp[0]}–${sp[sp.length - 1]}`) + ' Spieler'];
+  if (i.art) teil.push(String(i.art));
+  teil.push(mb >= 10 ? `${Math.round(mb)} MB` : `${mb.toFixed(1).replace('.', ',')} MB`);
+  return teil.join(' · ');
+}
+function kassette(bild, titel, werte, light) {
+  const c = document.createElement('canvas'); c.width = KB; c.height = KH;
+  const g = c.getContext('2d');
+  g.drawImage(teile.hinten, 0, 0);
+  if (light) lightSchild(g, KB - 68 - 176, LOGO_Y + Math.floor((LOGO_H - 104) / 2));
+  const zeile = werte.toUpperCase(), yb = LOGO_Y + LOGO_H + 12;
+  g.font = `bold ${passend(g, zeile, 30, KB - 136, 18)}px ${SCHRIFT}`; g.textBaseline = 'top';
+  g.fillStyle = 'rgba(255,255,255,0.3)'; g.fillText(zeile, 68, yb + 2);
+  g.fillStyle = DUNKEL; g.fillText(zeile, 68, yb);
+  // Spielbild randlos ins Fenster
+  const [x0, y0, x1, y1] = FENSTER, w = x1 - x0, h = y1 - y0, f = Math.max(w / bild.width, h / bild.height);
+  g.save(); rund(g, x0, y0, x1, y1, 14); g.clip(); g.imageSmoothingQuality = 'high';
+  g.drawImage(bild, x0 + (w - bild.width * f) / 2, y0 + (h - bild.height * f) / 2, bild.width * f, bild.height * f);
+  g.restore();
+  g.drawImage(teile.vorne, 0, 0);
+  // Titelschild unten im Fenster
+  g.save(); rund(g, x0, y0, x1, y1, 14); g.clip();
+  const v = g.createLinearGradient(0, y1 - 120, 0, y1);
+  v.addColorStop(0, 'rgba(8,8,10,0)'); v.addColorStop(70 / 120, 'rgba(8,8,10,0.78)'); v.addColorStop(1, 'rgba(8,8,10,0.78)');
+  g.fillStyle = v; g.fillRect(x0, y1 - 120, w, 120); g.restore();
+  g.font = `bold ${passend(g, titel, 56, w - 56, 24)}px ${SCHRIFT}`; g.textBaseline = 'alphabetic';
+  g.fillStyle = 'rgba(0,0,0,0.63)'; g.fillText(titel, x0 + 28, y1 - 30 + 3);
+  g.fillStyle = '#fff'; g.fillText(titel, x0 + 28, y1 - 30);
+  return c;
+}
+
+// ===================== PNG mit Angaben fürs Fotoalbum (wie packe.py) =====================
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(...teile) { let c = 0xffffffff; for (const b of teile) for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+const utf8 = (s) => new TextEncoder().encode(s);
+const latin1 = (s) => Uint8Array.from(s, (z) => z.charCodeAt(0) & 255);
+function verbinde(...teile) { const n = teile.reduce((s, b) => s + b.length, 0), r = new Uint8Array(n); let p = 0; for (const b of teile) { r.set(b, p); p += b.length; } return r; }
+function u32(n, klein = false) { const b = new Uint8Array(4); new DataView(b.buffer).setUint32(0, n, klein); return b; }
+function u16(n) { const b = new Uint8Array(2); new DataView(b.buffer).setUint16(0, n, true); return b; }
+function stueck(typ, daten) { const t = latin1(typ); return verbinde(u32(daten.length), t, daten, u32(crc32(t, daten))); }
+const tEXt = (k, v) => stueck('tEXt', verbinde(latin1(k), [0], latin1(v)));
+const iTXt = (k, v) => stueck('iTXt', verbinde(latin1(k), [0, 0, 0, 0, 0], utf8(v)));
+function pngTexte(b) {
+  const r = {}, d = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  for (let p = 8; p + 8 <= b.length;) {
+    const n = d.getUint32(p), typ = String.fromCharCode(...b.subarray(p + 4, p + 8));
+    if (typ === 'tEXt') { const s = b.subarray(p + 8, p + 8 + n), i = s.indexOf(0); r[String.fromCharCode(...s.subarray(0, i))] = String.fromCharCode(...s.subarray(i + 1)); }
+    if (typ === 'IEND') break; p += 12 + n;
+  }
+  return r;
+}
+// Ort: COM SOLE nach Buchstaben im Alphabet, ein Punkt im Mittelmeer (siehe packe.py)
+const BREITE = 31.513, LAENGE = 19.15125;
+const ORT_ERKLAERUNG = 'Der Ort 31,513° N, 19,15125° O ist kein echter Aufnahmeort, sondern ein Easter Egg: COM SOLE nach Buchstaben im Alphabet (C3 O15 M13 / S19 O15 L12 E5). So sammeln sich alle CoMsole-Karten an einem Punkt im Mittelmeer.';
+const ORT_ASCII = 'Location 31.513 N, 19.15125 E is not a real place of capture but an easter egg: COM SOLE as letters of the alphabet (C3 O15 M13 / S19 O15 L12 E5). All CoMsole cards gather at one point in the Mediterranean Sea.';
+function exifDaten(titel) {
+  // TIFF, little endian: IFD0 mit Beschreibung, Hersteller …, dazu Exif-IFD (Kommentar) und GPS-IFD (Ort)
+  const asc = (s) => verbinde(utf8(s), [0]);
+  const rat = (l) => verbinde(...l.flatMap(([z, n]) => [u32(z, true), u32(n, true)]));
+  const grad = (w) => { const g = Math.trunc(w), m = Math.trunc((w - g) * 60), s = Math.round(((w - g) * 60 - m) * 60 * 100); return rat([[g, 1], [m, 1], [s, 100]]); };
+  const GR = { 1: 1, 2: 1, 4: 4, 5: 8, 7: 1 };
+  const ifd0 = [[0x010E, 2, asc('CoMsole Spielkarte: ' + titel)], [0x010F, 2, asc('CoMsole')], [0x0110, 2, asc('Spielkarte')], [0x0131, 2, asc('CoMsole Kartenpresse')], [0x8769, 4, null], [0x8825, 4, null]];
+  const exif = [[0x9286, 7, verbinde(utf8('ASCII\0\0\0'), utf8(ORT_ASCII))]];
+  const gps = [[0, 1, Uint8Array.of(2, 3, 0, 0)], [1, 2, asc('N')], [2, 5, grad(BREITE)], [3, 2, asc('E')], [4, 5, grad(LAENGE)]];
+  const groesse = (l) => { let n = 2 + 12 * l.length + 4; for (const [, , w] of l) if (w && w.length > 4) n += w.length + (w.length % 2); return n; };
+  const a0 = 8, aE = a0 + groesse(ifd0), aG = aE + groesse(exif);
+  ifd0[4][2] = u32(aE, true); ifd0[5][2] = u32(aG, true);
+  const baue = (l, start) => {
+    const kopf = [u16(l.length)], daten = []; let frei = start + 2 + 12 * l.length + 4;
+    for (const [tag, typ, w] of l) {
+      const wert = new Uint8Array(4);
+      if (w.length <= 4) wert.set(w); else { wert.set(u32(frei, true)); daten.push(w); if (w.length % 2) daten.push([0]); frei += w.length + (w.length % 2); }
+      kopf.push(u16(tag), u16(typ), u32(typ === 4 ? 1 : w.length / GR[typ], true), wert);
+    }
+    return verbinde(...kopf, u32(0, true), ...daten);
+  };
+  return verbinde(latin1('II*\0'), u32(a0, true), baue(ifd0, a0), baue(exif, aE), baue(gps, aG));
+}
+function xmpDaten(titel) {
+  const t = titel.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  return `<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+<rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:exif="http://ns.adobe.com/exif/1.0/">
+<dc:title><rdf:Alt><rdf:li xml:lang="x-default">${t} – CoMsole</rdf:li></rdf:Alt></dc:title>
+<dc:description><rdf:Alt><rdf:li xml:lang="x-default">CoMsole Spielkarte: ${t}. Als Datei verschicken, nicht als Foto.</rdf:li></rdf:Alt></dc:description>
+<exif:UserComment><rdf:Alt><rdf:li xml:lang="x-default">${ORT_ERKLAERUNG}</rdf:li></rdf:Alt></exif:UserComment>
+<dc:subject><rdf:Bag><rdf:li>CoMsole</rdf:li><rdf:li>Spielkarte</rdf:li></rdf:Bag></dc:subject>
+<exif:GPSLatitude>31,30.78N</exif:GPSLatitude><exif:GPSLongitude>19,9.075E</exif:GPSLongitude>
+</rdf:Description></rdf:RDF></x:xmpmeta>`;
+}
+async function kartenPng(leinwand, titel) {
+  const blob = await new Promise((ok) => leinwand.toBlob(ok, 'image/png'));
+  const b = new Uint8Array(await blob.arrayBuffer());
+  const ihdrEnde = 8 + 12 + new DataView(b.buffer).getUint32(8);
+  const extra = verbinde(
+    tEXt('CoMsole', 'kassette-2'),
+    iTXt('Title', `${titel} – CoMsole Spielkarte`),
+    iTXt('Description', `CoMsole Spielkarte: ${titel}. Als Datei verschicken, nicht als Foto.`),
+    iTXt('Comment', ORT_ERKLAERUNG),
+    iTXt('XML:com.adobe.xmp', xmpDaten(titel)),
+    stueck('eXIf', exifDaten(titel)));
+  return verbinde(b.subarray(0, ihdrEnde), extra, b.subarray(ihdrEnde));
+}
+
+// ===================== ZIP schreiben =====================
+async function packe(bytes) { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()); }
+async function zipEintrag(name, bytes) {
+  let daten = bytes, art = 0;
+  if (!/\.(opus|png)$/i.test(name)) { const d = await packe(bytes); if (d.length < bytes.length) { daten = d; art = 8; } }
+  return { name: utf8(name), crc: crc32(bytes), roh: bytes.length, daten, art };
+}
+const zipGroesse = (l) => l.reduce((s, e) => s + 30 + e.name.length + e.daten.length + 46 + e.name.length, 22);
+// Positionen zählen ab Dateianfang, das Kartenbild davor eingerechnet (wie bei einem selbstentpackenden Archiv)
+function zip(l, versatz) {
+  const lokal = [], zentral = []; let p = versatz;
+  for (const e of l) {
+    const gemeinsam = [u16(20), u16(0x0800), u16(e.art), u16(0), u16(0x21), u32(e.crc, true), u32(e.daten.length, true), u32(e.roh, true), u16(e.name.length), u16(0)];
+    lokal.push(u32(0x04034b50, true), ...gemeinsam, e.name, e.daten);
+    zentral.push(u32(0x02014b50, true), u16(20), ...gemeinsam, u16(0), u16(0), u16(0), u32(0, true), u32(p, true), e.name);
+    p += 30 + e.name.length + e.daten.length;
+  }
+  const cd = verbinde(...zentral);
+  return verbinde(...lokal, cd, u32(0x06054b50, true), u16(0), u16(0), u16(l.length), u16(l.length), u32(cd.length, true), u32(p, true), u16(0));
+}
+
+// ===================== Pressen =====================
+const sha256hex = async (b) => alsHex(await crypto.subtle.digest('SHA-256', b));
+let karte = null; // { datei: File, info }
+function pruefeBereit() { $('#pressen').disabled = !(freigegeben() && dateien && spielbild); }
+async function presseKarte() {
+  if (!freigegeben()) throw new Error('Diese Presse ist noch nicht freigegeben (Schritt 1).');
+  if (!dateien || !spielbild) throw new Error('Erst ein Spiel und ein Kartenbild wählen.');
+  if (!$('#felder').reportValidity()) return;
+  melde('Presse läuft …');
+  await ladeTeile();
+  const i = leseFelder();
+  const alle = new Map(dateien);
+  alle.set('spiel.json', utf8(JSON.stringify(i, null, 2) + '\n'));
+  if (!alle.has('cover.png')) alle.set('cover.png', new Uint8Array(await (await new Promise((ok) => spielbild.toBlob(ok, 'image/png'))).arrayBuffer()));
+  const namen = [...alle.keys()].sort((a, b) => (a.includes('/') - b.includes('/')) || a.localeCompare(b));
+  for (const n of namen) if (/[\n\r]/.test(n)) throw new Error('Dateiname mit Zeilenumbruch geht nicht: ' + n);
+  const eintraege = [];
+  for (const n of namen) eintraege.push(await zipEintrag(n, alle.get(n)));
+  const spiel = zipGroesse(eintraege) + 2200; // + siegel.json
+  // Zweimal zeichnen wie packe.py: erst schätzen, dann mit der echten Größe in der Wertezeile
+  const versuch = async (light) => {
+    let png = await kartenPng(kassette(spielbild, i.titel, werteZeile(i, (spiel + 1.5 * MB) / MB), light), i.titel);
+    png = await kartenPng(kassette(spielbild, i.titel, werteZeile(i, (png.length + spiel) / MB), light), i.titel);
+    return png;
+  };
+  let png = await versuch(true), light = png.length + spiel <= LIGHT;
+  if (!light) png = await versuch(false);
+  if (png.length + spiel > GRENZE) throw new Error(`Zu groß: ${((png.length + spiel) / MB).toFixed(1)} MB, erlaubt sind 30 MB. Töne verkleinern (werkzeug/kodiere.sh).`);
+  // Siegel: Prüfsummen von Bild und Dateien, unterschrieben mit dem Schlüssel dieses Geräts
+  const s = { format: 1, presse: presse.freigabe, bild: await sha256hex(png), dateien: [] };
+  for (const n of namen) s.dateien.push([n, await sha256hex(alle.get(n))]);
+  s.signatur = alsB64(await crypto.subtle.sign({ name: 'Ed25519' }, presse.privat, utf8(siegelText(s))));
+  eintraege.push(await zipEintrag('siegel.json', utf8(JSON.stringify(s, null, 1))));
+  const blob = new Blob([png, zip(eintraege, png.length)], { type: 'image/png' });
+  // Gegenprobe wie die CoMsole: liest sie die Karte und ist das Siegel echt?
+  const verzeichnis = await leseVerzeichnis(blob);
+  if (!verzeichnis) throw new Error('Gegenprobe fehlgeschlagen: kein ZIP in der Karte.');
+  await pruefeSiegel(blob, verzeichnis);
+  karte = { datei: new File([blob], `${i.id}.spiel.png`, { type: 'image/png' }), info: i, light };
+  info = i;
+  const u = URL.createObjectURL(blob); $('#karteBild').src = u;
+  $('#ergebnis').hidden = false;
+  const mb = (blob.size / MB).toFixed(1).replace('.', ',');
+  $('#ergebnisText').textContent = `${karte.datei.name} · ${mb} MB · ${light ? 'Light-Karte' : 'volle Karte'} · Siegel geprüft`;
+  melde(`Gepresst: ${i.titel}. Siegel von „${presse.freigabe.name}“, Gegenprobe bestanden.`);
+  $('#ergebnis').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+// Wie „Teilen → CoMsole“ auf Android: Karte in den Eingang legen, die CoMsole holt sie beim Öffnen ab
+async function insRegal() {
+  const c = await caches.open('comsole-eingang');
+  await c.put(`eingang/${Date.now()}-presse`, new Response(karte.datei, { headers: { 'X-Name': encodeURIComponent(karte.datei.name), 'Content-Type': 'image/png' } }));
+  location.href = './?eingang';
+}
+async function teileKarte() {
+  if (navigator.canShare && navigator.canShare({ files: [karte.datei] })) {
+    try { await navigator.share({ files: [karte.datei], title: karte.info.titel }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(karte.datei); a.download = karte.datei.name; a.click();
+}
+
+// ===================== Los =====================
+$('#neuerSchluessel').onclick = () => versuche(neuerSchluessel);
+$('#freigabeDatei').onchange = (e) => versuche(async () => { const d = e.target.files[0]; e.target.value = ''; if (d) await nimmFreigabe(await d.text()); });
+$('#freigabeEinfuegen').onclick = () => versuche(() => nimmFreigabe($('#freigabeText').value));
+$('#befehlKopieren').onclick = () => versuche(async () => { await navigator.clipboard.writeText(befehl()); melde('Befehl kopiert.'); });
+$('#befehlTeilen').onclick = () => versuche(async () => { try { await navigator.share({ text: befehl() }); } catch (e) { if (e.name !== 'AbortError') throw e; } });
+$('#schluesselWeg').onclick = () => versuche(schluesselWeg);
+$('#spielDatei').onchange = (e) => versuche(async () => { const l = [...e.target.files]; e.target.value = ''; if (l.length) { melde('Lese Dateien …'); await liesEingabe(l); } });
+$('#aufnehmen').onclick = () => versuche(nimmBildAusSpiel);
+$('#eigenesBild').onchange = (e) => versuche(async () => { const d = e.target.files[0]; e.target.value = ''; if (d) { await setzeSpielbild(await ladeBild(d)); melde('Eigenes Kartenbild übernommen. Bereit zum Pressen.'); } });
+$('#pressen').onclick = () => versuche(presseKarte);
+$('#insRegal').onclick = () => versuche(insRegal);
+$('#teilen').onclick = () => versuche(teileKarte);
+addEventListener('resize', passeBuehne);
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+versuche(async () => {
+  if (!window.CompressionStream) throw new Error('Dieser Browser ist zu alt für die Presse (iPhone: iOS 17 oder neuer).');
+  await ladePresse();
+  melde(!presse ? 'Willkommen in der Presse. Zuerst einen Schlüssel anlegen.' : !freigegeben() ? 'Schlüssel da, Freigabe fehlt noch.' : 'Presse bereit. Spiel wählen.');
+  ladeTeile().catch(() => {});
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+name = "comsole-vermittler"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+[[durable_objects.bindings]]
+name = "VERMITTLER"
+class_name = "Vermittler"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Vermittler"]

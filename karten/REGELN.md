@@ -21,15 +21,48 @@ Jede Karte trägt ein Siegel (`siegel.json`) ihrer Presse. Pressen können nur o
 - Speicherstand: `localStorage` ist pro Karten-id getrennt, das macht die CoMsole selbst.
   Spieler können den Stand im Pause-Menü als Datei sichern, laden und löschen.
   IndexedDB und Cookies werden noch nicht getrennt, darum bitte `localStorage` benutzen.
+  Für große Daten, die dort nicht hineinpassen (z. B. ein Foto), geht IndexedDB mit einer Datenbank namens `comsole-<id>`.
+  Was dort liegt, gehört nicht zum gesicherten Spielstand und bleibt beim Löschen des Stands liegen.
+- Mikrofon: Spiele dürfen es benutzen (`getUserMedia`). Der Browser fragt die Spieler beim ersten Mal um Erlaubnis.
+- Runde: Mehrere CoMsolen im selben WLAN spielen zusammen, jeder auf seinem eigenen Gerät (siehe unten).
+- Internet: erlaubt (siehe unten).
 - Ton aus: Die CoMsole schaltet Web Audio und `<audio>`/`<video>` stumm. `?stumm` in der Adresse schaltet ebenfalls ab.
 
+## Runde: jeder auf seinem Gerät
+Die Spieler verbinden ihre CoMsolen im Regal über **⇄ RUNDE** (QR-Code scannen, ohne Internet). Der Gastgeber startet die Karte für alle.
+Das Netz macht die CoMsole. Das Spiel schreibt `"runde": true` in die `spiel.json` und benutzt `window.CoMsoleRunde`:
+
+```js
+const runde = window.CoMsoleRunde || { ich: 0, spieler: [0], sende() {}, funke() {} }; // ohne CoMsole: allein
+runde.ich                 // mein Platz. Platz 0 ist der Gastgeber und immer dabei
+runde.spieler             // die Plätze aller, die gerade mitspielen, z. B. [0, 1, 3]
+runde.sende(daten)        // an alle anderen. Kommt sicher und in der richtigen Reihenfolge an
+runde.sende(daten, platz) // nur an einen Platz
+runde.funke(daten)        // für Dinge, die ständig neu kommen (Positionen): schnell, darf verloren gehen
+runde.beiDaten = (daten, von) => { };   // von = Platz des Absenders
+runde.beiSpielern = (spieler) => { };   // jemand ist dazugekommen oder gegangen
+```
+
+- `daten` ist alles, was JSON kann. Bitte klein halten, etwa 20 Funksprüche pro Sekunde reichen.
+- Allein gespielt ist man Platz 0 und einziger Spieler. Ein Spiel für Runden läuft so auch ohne Runde.
+- Bis zu 8 Spieler. Jedes Gerät rechnet sein eigenes Bild. Wer was entscheidet (z. B. den Start), legt das Spiel fest, am einfachsten Platz 0.
+- Wer später einsteigt, hat nichts von vorher mitbekommen: bei `beiSpielern` den Stand noch einmal schicken, wenn er ihn braucht.
+- Die Pause hält nur das eigene Gerät an, die anderen spielen weiter.
+- Ein Beispiel ist die Karte „Flitzer“ (`spiele/flitzer`).
+
+## Internet
+Ein Spiel darf das Internet benutzen, z. B. für Videos, Musik, Songtexte oder Bestenlisten.
+- Braucht das Spiel das Netz zum Spielen, steht `"internet": true` in der `spiel.json`.
+- Alles, was ohne Netz geht, liegt weiter in der Karte. Ohne Netz startet das Spiel trotzdem und sagt, was fehlt.
+- Nichts von den Spielern verschicken, ohne dass sie es wissen: keine Aufnahmen, Fotos oder Spielstände.
+- Eine Runde braucht kein Internet, sie läuft direkt von Gerät zu Gerät.
+
 ## Was verboten ist
-- Internet: alles muss in der Karte liegen
 - Tastatur oder Maus als Pflicht
 - Code verschleiern: lesbar lassen, damit andere remixen können
 
 ## spiel.json
-`id`, `titel`, `version`, `von`, `spieler` ([min, max]), gern `art` (z. B. „Kampf“, „Rennen“, „Puzzle“) und `touch: true`, wenn das Spiel eine eigene Touch-Steuerung hat.
+`id`, `titel`, `version`, `von`, `spieler` ([min, max]), gern `art` (z. B. „Kampf“, „Rennen“, „Puzzle“), `touch: true`, wenn das Spiel eine eigene Touch-Steuerung hat, `runde: true`, wenn es für Runden gebaut ist, und `internet: true`, wenn es ohne Netz nicht spielbar ist.
 Spieler, Art und Größe stehen unten auf der Kassette und in der Anzeige der CoMsole.
 
 ## Karte ändern
@@ -37,3 +70,7 @@ Spieler, Art und Größe stehen unten auf der Kassette und in der Anzeige der Co
 2. In `spiel.json` die `version` hochzählen
 3. Bei fremden Karten `abgeleitet_von` eintragen und `von` auf deinen Namen setzen
 4. In einer offiziellen Presse neu pressen lassen. Nur Karten mit echtem Siegel spielen in der CoMsole, und jede Änderung an einer gepressten Karte macht das Siegel ungültig.
+
+Die Presse trägt die neue Version in ihren Katalog ein. Wer die Karte schon im Regal hat, bekommt in der CoMsole Bescheid und kann mit Netz die neue Version laden.
+Der Spielstand bleibt dabei, also muss die neue Version alte Spielstände weiter lesen können.
+Neue Karten lädt die CoMsole nie: Die bekommt man nur von jemandem geschickt.

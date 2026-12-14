@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "id": "ruinenlauf",
+  "titel": "Ruinenlauf",
+  "version": "1.0",
+  "von": "CoMsole",
+  "serie": "Minispiele",
+  "nummer": 5,
+  "spieler": [1, 1],
+  "art": "Rennen",
+  "controller": true,
+  "touch": true,
+  "farbe": "#e8a33c",
+  "abgeleitet_von": null,
+  "datum": "2026-12-12"
+}

@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "id": "flitzer",
+  "titel": "Flitzer",
+  "version": "1.0",
+  "von": "CoMsole",
+  "serie": "Minispiele",
+  "nummer": 18,
+  "spieler": [1, 8],
+  "art": "Rennen",
+  "runde": true,
+  "controller": true,
+  "farbe": "#1b2416",
+  "abgeleitet_von": null,
+  "datum": "2026-12-14"
+}

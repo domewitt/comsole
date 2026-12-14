@@ -1,0 +1,1086 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hüpfwolke</title>
+<style>
+  html, body {
+    margin: 0; height: 100%; overflow: hidden; background: #7cc8ff;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+    -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    overscroll-behavior: none;
+  }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  /* Unsichtbarer Messfühler für die Ränder (Notch, Home-Leiste) */
+  #rand {
+    position: fixed; visibility: hidden; pointer-events: none;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .schicht {
+    position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
+    justify-content: space-between; text-align: center; color: #fff; touch-action: none;
+    padding: calc(env(safe-area-inset-top) + 3vmin) calc(env(safe-area-inset-right) + 4vmin)
+             calc(env(safe-area-inset-bottom) + 4vmin) calc(env(safe-area-inset-left) + 4vmin);
+    box-sizing: border-box; cursor: pointer;
+  }
+  .versteckt { display: none !important; }
+  h1 {
+    margin: 2vmin 0 0; font-size: clamp(42px, 15vmin, 120px); font-weight: 900; letter-spacing: -0.02em;
+    line-height: 1; color: #fff;
+    text-shadow: 0 0.06em 0 #2f7de0, 0 0.1em 0 #1f5fc0, 0 0.18em 0.3em rgba(20, 40, 120, 0.35);
+  }
+  h1 span { color: #ffe36b; text-shadow: 0 0.06em 0 #f39a2b, 0 0.1em 0 #d9731a, 0 0.18em 0.3em rgba(20, 40, 120, 0.35); }
+  .unter { margin: 2.2vmin auto 0; max-width: 22em; font-size: clamp(15px, 3.6vmin, 26px); font-weight: 600;
+    text-shadow: 0 2px 6px rgba(30, 60, 140, 0.45); }
+  .fuss { display: flex; flex-direction: column; align-items: center; gap: 1.6vmin; width: 100%; }
+  .los { font-size: clamp(20px, 5.4vmin, 40px); font-weight: 800; margin: 0;
+    text-shadow: 0 3px 8px rgba(30, 60, 140, 0.5); animation: pochen 1.6s ease-in-out infinite; }
+  @keyframes pochen { 50% { transform: scale(1.07); opacity: 0.85; } }
+  .rekord { margin: 0; font-size: clamp(14px, 3.4vmin, 24px); font-weight: 700;
+    background: rgba(255, 255, 255, 0.25); padding: 0.3em 0.9em; border-radius: 999px; }
+  .tasten { margin: 0; font-size: clamp(12px, 2.6vmin, 18px); opacity: 0.9; font-weight: 600;
+    text-shadow: 0 1px 4px rgba(30, 60, 140, 0.5); }
+  #wahl { display: flex; gap: 2.5vmin; justify-content: center; flex-wrap: wrap; }
+  #wahl button {
+    font: inherit; font-size: clamp(14px, 3.6vmin, 22px); font-weight: 800; color: #2a5bb8;
+    background: rgba(255, 255, 255, 0.75); border: 3px solid transparent; border-radius: 1.2em;
+    padding: 0.55em 1em; display: flex; align-items: center; gap: 0.5em; cursor: pointer;
+    box-shadow: 0 4px 0 rgba(40, 80, 170, 0.35); touch-action: none;
+  }
+  #wahl button.an { background: #fff; border-color: #ffd23f; box-shadow: 0 4px 0 #f0a020, 0 0 0 4px rgba(255, 220, 80, 0.35); }
+  #wahl svg { width: 1.5em; height: 1.5em; }
+  #ende { justify-content: center; background: rgba(30, 30, 90, 0.25); }
+  .karte {
+    background: rgba(255, 255, 255, 0.92); color: #2b4c9a; border-radius: 28px; padding: 5vmin 9vmin;
+    box-shadow: 0 10px 0 rgba(40, 70, 160, 0.35), 0 20px 50px rgba(10, 20, 70, 0.35);
+    animation: rein 0.35s cubic-bezier(.2, 1.6, .5, 1);
+  }
+  @keyframes rein { from { transform: scale(0.6); opacity: 0; } }
+  .karte h2 { margin: 0; font-size: clamp(30px, 9vmin, 64px); font-weight: 900; color: #ff6f91; }
+  .karte .hoehe { margin: 1vmin 0; font-size: clamp(40px, 13vmin, 96px); font-weight: 900; color: #3a7bf0; line-height: 1.05; }
+  .karte .hoehe small { font-size: 0.45em; }
+  .karte p { margin: 0.6vmin 0; font-size: clamp(15px, 3.8vmin, 26px); font-weight: 700; }
+  .karte .neu { color: #f39a2b; }
+  .karte .los { color: #2b4c9a; text-shadow: none; margin-top: 2.5vmin; font-size: clamp(17px, 4.4vmin, 30px); }
+  #hinweis {
+    position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 14vmin); transform: translateX(-50%);
+    background: rgba(255, 255, 255, 0.92); color: #2b4c9a; font-weight: 700; border-radius: 999px;
+    padding: 0.6em 1.2em; font-size: clamp(14px, 3.4vmin, 22px); max-width: 86vw; text-align: center;
+    box-shadow: 0 4px 16px rgba(10, 20, 70, 0.3); transition: opacity 0.4s; opacity: 0; pointer-events: none;
+  }
+  #hinweis.zeigen { opacity: 1; }
+</style>
+</head>
+<body>
+<canvas id="bild"></canvas>
+<div id="rand"></div>
+
+<div id="titel" class="schicht versteckt">
+  <div>
+    <h1>Hüpf<span>wolke</span></h1>
+    <p class="unter">Tropfi hüpft von Wolke zu Wolke. Wie hoch kommst du – bis zu den Sternen?</p>
+  </div>
+  <div class="fuss">
+    <div id="wahl">
+      <button data-steuerung="kippen" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="2.5" transform="rotate(-18 12 12)"/><path d="M3 8c-1 2-1 5 0 7M21 9c1 2 1 5 0 7"/></svg>
+        Handy kippen
+      </button>
+      <button data-steuerung="tippen" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg>
+        Links/rechts halten
+      </button>
+    </div>
+    <p class="los" id="losText">Tippen zum Starten</p>
+    <p class="rekord">Rekord: <b id="rekordTitel">0</b> m</p>
+    <p class="tasten" id="tastenText">Tastatur: ← → oder A/D · Gamepad: Stick oder Steuerkreuz</p>
+  </div>
+</div>
+
+<div id="ende" class="schicht versteckt">
+  <div class="karte">
+    <h2>Plumps!</h2>
+    <p class="hoehe"><span id="endHoehe">0</span><small> m</small></p>
+    <p id="endRekord">Rekord: 0 m</p>
+    <p class="los" id="nochmal">Tippen für nochmal</p>
+  </div>
+</div>
+
+<div id="hinweis"></div>
+
+<script>
+'use strict';
+// Hüpfwolke: Tropfi springt von allein von Wolke zu Wolke, du lenkst nur nach links und rechts.
+// Welt: x von 0 bis W (links/rechts hinaus kommt man auf der anderen Seite wieder rein),
+// h = Höhe in Einheiten, wächst nach oben. 10 Einheiten = 1 Meter.
+
+// ---------- Feste Werte ----------
+const W = 400;                       // Breite der Spielwelt
+const SCHWERE = 1700;                // Einheiten/s²
+const SPRUNG = 830;                  // normaler Hüpfer (≈ 200 Einheiten hoch)
+const PILZ_SPRUNG = 1520;            // Sprungpilz
+const FEDER_SPRUNG = 1280;           // Feder (dazu kurz schweben)
+const MAX_VX = 360, BESCHL = 2600;   // seitliches Tempo
+const R = 15;                        // Radius von Tropfi
+const ADRESSE = new URLSearchParams(location.search);
+const BILD_MODUS = ADRESSE.has('bild');
+const STUMM = ADRESSE.has('stumm');
+const IST_TOUCH = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+
+// ---------- Speichern ----------
+function lade(schluessel, standard) {
+  try { const w = localStorage.getItem(schluessel); return w === null ? standard : w; } catch (e) { return standard; }
+}
+function speichere(schluessel, wert) { try { localStorage.setItem(schluessel, String(wert)); } catch (e) { /* egal */ } }
+let rekord = parseInt(lade('huepfwolke.rekord', '0'), 10) || 0;
+let steuerung = lade('huepfwolke.steuerung', 'tippen') === 'kippen' ? 'kippen' : 'tippen';
+
+// ---------- Zeichenfläche ----------
+const leinwand = document.getElementById('bild');
+const g = leinwand.getContext('2d');
+let breite = 0, hoehe = 0, dpr = 1, massstab = 1, linksAb = 0, sichtH = 600;
+const rand = { o: 0, r: 0, u: 0, l: 0 };
+
+function groesse() {
+  breite = window.innerWidth || 788; hoehe = window.innerHeight || 860;
+  dpr = Math.min(window.devicePixelRatio || 1, 3);
+  leinwand.width = Math.round(breite * dpr); leinwand.height = Math.round(hoehe * dpr);
+  massstab = Math.min(breite / W, hoehe / 480);
+  linksAb = (breite - W * massstab) / 2;
+  sichtH = hoehe / massstab;
+  try {
+    const s = getComputedStyle(document.getElementById('rand'));
+    rand.o = parseFloat(s.paddingTop) || 0; rand.r = parseFloat(s.paddingRight) || 0;
+    rand.u = parseFloat(s.paddingBottom) || 0; rand.l = parseFloat(s.paddingLeft) || 0;
+  } catch (e) { /* egal */ }
+}
+// Größe ändern löscht die Leinwand: im Bildmodus gleich neu malen
+window.addEventListener('resize', () => { groesse(); if (BILD_MODUS) zeichneKartenbild(); });
+groesse();
+
+// ---------- Hilfen ----------
+const zufall = (a, b) => a + Math.random() * (b - a);
+const begrenze = (v, a, b) => Math.max(a, Math.min(b, v));
+const wrapAbstand = (a, b) => { const d = Math.abs(a - b) % W; return Math.min(d, W - d); };
+function wrapRichtung(von, nach) { let d = nach - von; if (d > W / 2) d -= W; if (d < -W / 2) d += W; return d; }
+function hash(i, j) { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); }
+function mische(a, b, t) {
+  const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+  const k = (v, s) => (v >> s) & 255;
+  const r = Math.round(k(pa, 16) + (k(pb, 16) - k(pa, 16)) * t);
+  const gg = Math.round(k(pa, 8) + (k(pb, 8) - k(pa, 8)) * t);
+  const bl = Math.round(k(pa, 0) + (k(pb, 0) - k(pa, 0)) * t);
+  return `rgb(${r},${gg},${bl})`;
+}
+
+// Himmelsfarben je Höhe in Metern: Morgen, Mittag, Abend, Dämmerung, Weltraum
+const HIMMEL = [
+  { m: 0,    oben: '#6ec3ff', unten: '#ffe0ef' },
+  { m: 150,  oben: '#4ea3ff', unten: '#b9e4ff' },
+  { m: 400,  oben: '#4867e0', unten: '#a7b6ff' },
+  { m: 700,  oben: '#3b2a9e', unten: '#e88ac0' },
+  { m: 1000, oben: '#1b1563', unten: '#5b3596' },
+  { m: 1400, oben: '#06061e', unten: '#1c1248' },
+];
+function himmelFarbe(m, welche) {
+  if (m <= HIMMEL[0].m) return HIMMEL[0][welche];
+  for (let i = 1; i < HIMMEL.length; i++) {
+    if (m <= HIMMEL[i].m) {
+      const a = HIMMEL[i - 1], b = HIMMEL[i];
+      return mische(a[welche], b[welche], (m - a.m) / (b.m - a.m));
+    }
+  }
+  return HIMMEL[HIMMEL.length - 1][welche];
+}
+const sternAnteil = (m) => begrenze((m - 450) / 650, 0, 1);
+
+// ---------- Ton ----------
+let ton = null, hauptLaut = null;
+function tonStart() {
+  if (STUMM) return;
+  try {
+    if (!ton) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      ton = new AC(); hauptLaut = ton.createGain(); hauptLaut.gain.value = 0.55; hauptLaut.connect(ton.destination);
+    }
+    if (ton.state === 'suspended') ton.resume();
+  } catch (e) { ton = null; }
+}
+function piep(freq, dauer, { bis = 0, art = 'sine', laut = 0.08, nach = 0 } = {}) {
+  if (!ton) return;
+  try {
+    const t0 = ton.currentTime + nach;
+    const o = ton.createOscillator(), v = ton.createGain();
+    o.type = art; o.frequency.setValueAtTime(freq, t0);
+    if (bis) o.frequency.exponentialRampToValueAtTime(bis, t0 + dauer);
+    v.gain.setValueAtTime(0.0001, t0);
+    v.gain.exponentialRampToValueAtTime(laut, t0 + 0.012);
+    v.gain.exponentialRampToValueAtTime(0.0001, t0 + dauer);
+    o.connect(v); v.connect(hauptLaut); o.start(t0); o.stop(t0 + dauer + 0.05);
+  } catch (e) { /* egal */ }
+}
+function rauschen(dauer, laut = 0.06, filter = 900) {
+  if (!ton) return;
+  try {
+    const n = Math.floor(ton.sampleRate * dauer), puffer = ton.createBuffer(1, n, ton.sampleRate), d = puffer.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    const q = ton.createBufferSource(), f = ton.createBiquadFilter(), v = ton.createGain();
+    q.buffer = puffer; f.type = 'lowpass'; f.frequency.value = filter; v.gain.value = laut;
+    q.connect(f); f.connect(v); v.connect(hauptLaut); q.start();
+  } catch (e) { /* egal */ }
+}
+const klang = {
+  hupf(m) { const f = 330 + Math.min(m, 1500) * 0.12; piep(f, 0.13, { bis: f * 1.9, laut: 0.07 }); },
+  pilz() { [523, 659, 784, 1047].forEach((f, i) => piep(f, 0.12, { art: 'triangle', laut: 0.07, nach: i * 0.055 })); },
+  feder() { [880, 1175, 1397, 1760].forEach((f, i) => piep(f, 0.18, { laut: 0.045, nach: i * 0.07 })); },
+  broesel() { rauschen(0.3, 0.09, 700); piep(220, 0.2, { bis: 110, art: 'triangle', laut: 0.05 }); },
+  plumps() { piep(600, 0.7, { bis: 90, art: 'triangle', laut: 0.08 }); },
+  rekord() { [659, 784, 988, 1319].forEach((f, i) => piep(f, 0.16, { art: 'square', laut: 0.025, nach: 0.35 + i * 0.1 })); },
+  wahl() { piep(660, 0.08, { bis: 990, laut: 0.06 }); },
+};
+
+// Kleine fröhliche Begleitmelodie (Pentatonik), sehr leise, nur im Spiel
+const LIED = [0, null, 4, null, 7, 4, 9, null, 7, null, 4, 2, 4, null, null, null];
+const BASS = [-12, -5, -8, -3];
+const TONLEITER = (s) => 392 * Math.pow(2, s / 12);
+let liedSchritt = 0, liedZeit = 0;
+function liedWeiter() {
+  if (!ton || zustand !== 'spiel') return;
+  const jetzt = ton.currentTime;
+  if (liedZeit < jetzt) liedZeit = jetzt + 0.05;      // nach Pause nicht nachholen
+  while (liedZeit < jetzt + 0.25) {
+    const n = LIED[liedSchritt % 16], takt = Math.floor(liedSchritt / 16) % 4;
+    const nach = liedZeit - jetzt;
+    if (n !== null) piep(TONLEITER(n + [0, 5, -3, 2][takt]), 0.22, { art: 'triangle', laut: 0.018, nach });
+    if (liedSchritt % 8 === 0) piep(TONLEITER(BASS[takt]), 0.5, { laut: 0.03, nach });
+    liedSchritt++; liedZeit += 0.19;
+  }
+}
+
+// ---------- Eingabe ----------
+const tasten = { links: false, rechts: false };
+let bestaetigt = false, zurueck = false;          // einmalige Drücke in diesem Bild
+window.addEventListener('keydown', (e) => {
+  const k = e.code;
+  if (k === 'ArrowLeft' || k === 'KeyA') tasten.links = true;
+  else if (k === 'ArrowRight' || k === 'KeyD') tasten.rechts = true;
+  else if (k === 'Space' || k === 'Enter' || k === 'NumpadEnter') { if (!e.repeat) bestaetigt = true; }
+  else if (k === 'KeyX') { if (!e.repeat) zurueck = true; }
+  else return;
+  tonStart();
+  e.preventDefault();
+});
+window.addEventListener('keyup', (e) => {
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') tasten.links = false;
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') tasten.rechts = false;
+});
+window.addEventListener('blur', () => { tasten.links = tasten.rechts = false; finger.clear(); });
+
+// Bildschirmhälften gedrückt halten
+const finger = new Map();   // pointerId -> -1 / +1
+let letzterFinger = null;
+leinwand.addEventListener('pointerdown', (e) => {
+  tonStart();
+  finger.set(e.pointerId, e.clientX < breite / 2 ? -1 : 1); letzterFinger = e.pointerId;
+  try { leinwand.setPointerCapture(e.pointerId); } catch (err) { /* egal */ }
+  e.preventDefault();
+});
+leinwand.addEventListener('pointermove', (e) => { if (finger.has(e.pointerId)) finger.set(e.pointerId, e.clientX < breite / 2 ? -1 : 1); });
+const fingerWeg = (e) => { finger.delete(e.pointerId); if (letzterFinger === e.pointerId) letzterFinger = finger.size ? [...finger.keys()].pop() : null; };
+leinwand.addEventListener('pointerup', fingerWeg);
+leinwand.addEventListener('pointercancel', fingerWeg);
+leinwand.addEventListener('contextmenu', (e) => e.preventDefault());
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+
+// Lagesensor: Neigung nach links/rechts, passend zur Bildschirmdrehung
+let neigung = 0, neigungDa = false, neigungZeit = 0;
+window.addEventListener('deviceorientation', (e) => {
+  if (e.gamma === null || e.gamma === undefined) return;
+  let winkel = 0;
+  try { winkel = (screen.orientation && typeof screen.orientation.angle === 'number') ? screen.orientation.angle : (window.orientation || 0); } catch (err) { winkel = 0; }
+  let wert;
+  if (winkel === 90) wert = e.beta;
+  else if (winkel === -90 || winkel === 270) wert = -e.beta;
+  else if (winkel === 180) wert = -e.gamma;
+  else wert = e.gamma;
+  neigung = begrenze(wert || 0, -60, 60);
+  neigungDa = true; neigungZeit = performance.now();
+});
+function kippenErlauben() {
+  // Auf iOS muss das aus einem Tipp heraus erfragt werden
+  if (typeof DeviceOrientationEvent === 'undefined') return Promise.resolve(false);
+  if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+    try { return DeviceOrientationEvent.requestPermission().then((r) => r === 'granted').catch(() => false); }
+    catch (e) { return Promise.resolve(false); }
+  }
+  return Promise.resolve(true);
+}
+
+// Gamepad
+let padVorher = {};
+function gamepadLesen() {
+  let achse = 0;
+  let pads = [];
+  try { pads = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { pads = []; }
+  for (const p of pads) {
+    if (!p) continue;
+    const ax = p.axes && p.axes.length ? p.axes[0] : 0;
+    if (Math.abs(ax) > 0.18) achse += ax;
+    const knopf = (i) => !!(p.buttons[i] && p.buttons[i].pressed);
+    if (knopf(14)) achse -= 1;
+    if (knopf(15)) achse += 1;
+    const vorher = padVorher[p.index] || {};
+    const jetzt = { a: knopf(0), b: knopf(1), start: knopf(9) };
+    if ((jetzt.a && !vorher.a) || (jetzt.start && !vorher.start)) { bestaetigt = true; tonStart(); }
+    if (jetzt.b && !vorher.b) zurueck = true;
+    padVorher[p.index] = jetzt;
+  }
+  return begrenze(achse, -1, 1);
+}
+
+// Alle Eingaben zu einer Richtung -1 … 1 zusammenfassen
+function richtungLesen() {
+  let r = gamepadLesen();
+  if (tasten.links) r -= 1;
+  if (tasten.rechts) r += 1;
+  if (letzterFinger !== null && finger.has(letzterFinger)) r += finger.get(letzterFinger);
+  if (steuerung === 'kippen' && neigungDa) {
+    const n = neigung;
+    if (Math.abs(n) > 2.5) r += begrenze((n - Math.sign(n) * 2.5) / 20, -1, 1);
+  }
+  if (autopilot) r += autopilotRichtung();
+  return begrenze(r, -1, 1);
+}
+
+// ---------- Spielzustand ----------
+let zustand = 'titel';           // titel, spiel, faellt, aus
+let spieler, wolken, federn, winde, teilchen, kamera, obersteH, naechsterWind, hoechsteH, zeit = 0, endeZeit = 0;
+let neuerRekord = false, autopilot = ADRESSE.has('auto');
+
+function neueWelt(startMeter = 0) {
+  const startH = startMeter * 10;
+  spieler = { x: W / 2, h: startH, vx: 0, vy: SPRUNG, quetsch: 0, schweben: 0, dreh: 0, blinzel: 2, blick: 0 };
+  wolken = []; federn = []; winde = []; teilchen = [];
+  kamera = startH - 120;
+  obersteH = startH; naechsterWind = Math.max(startH, 2200) + zufall(0, 800);
+  hoechsteH = startH;
+  if (startH > 0) wolken.push({ x: W / 2, h: startH, b: 90, art: 'normal', wipp: 0, gesicht: true, v: 0 });
+  fuelleWolken();
+}
+
+// Eine "Stufe": eine sichere Wolke (normal oder ziehend), dazu vielleicht eine Gewitterwolke, Pilz, Feder, Wind
+function erzeugeStufe() {
+  const m = obersteH / 10, d = begrenze(m / 1200, 0, 1);
+  const abstand = zufall(48 + 62 * d, 92 + 78 * d);
+  const h = obersteH + abstand;
+  const b = 92 - 26 * d + zufall(-6, 6);
+  const zieht = m > 60 && Math.random() < 0.08 + 0.34 * d;
+  const x = zufall(b / 2, W - b / 2);
+  const w = { x, h, b, art: zieht ? 'zieh' : 'normal', wipp: 0, gesicht: Math.random() < 0.35, v: zieht ? (Math.random() < 0.5 ? -1 : 1) * zufall(45, 70 + 80 * d) : 0 };
+  if (!zieht && m > 25 && Math.random() < 0.055) w.pilz = { dx: zufall(-b * 0.25, b * 0.25), druck: 0 };
+  wolken.push(w);
+  if (!w.pilz && m > 40 && Math.random() < 0.028) federn.push({ x: zufall(30, W - 30), h: h + zufall(60, 110), phase: zufall(0, 6) });
+  // Gewitterwolke als Zwischenstufe, nicht zu nah an der sicheren Wolke
+  if (m > 50 && Math.random() < 0.12 + 0.3 * d) {
+    const gb = zufall(68, 84);
+    let gx = zufall(gb / 2, W - gb / 2);
+    for (let i = 0; i < 6 && wrapAbstand(gx, x) < 130; i++) gx = zufall(gb / 2, W - gb / 2);
+    wolken.push({ x: gx, h: obersteH + abstand * zufall(0.35, 0.65), b: gb, art: 'gewitter', wipp: 0, v: 0, blitz: zufall(0, 3) });
+  }
+  // Windzonen weiter oben
+  if (h > naechsterWind) {
+    const lang = zufall(260, 460);
+    winde.push({ von: h, bis: h + lang, kraft: (Math.random() < 0.5 ? -1 : 1) * (260 + 280 * d), phase: zufall(0, 100) });
+    naechsterWind = h + lang + zufall(700, 1400 - 500 * d);
+  }
+  obersteH = h;
+}
+function fuelleWolken() {
+  while (obersteH < kamera + sichtH + 300) erzeugeStufe();
+  wolken = wolken.filter((w) => w.h > kamera - 120);
+  federn = federn.filter((f) => f.h > kamera - 120);
+  winde = winde.filter((z) => z.bis > kamera - 120);
+}
+
+// ---------- Teilchen ----------
+function puff(x, h, farbe, n = 8, kraft = 120) {
+  for (let i = 0; i < n; i++) {
+    const a = zufall(0, Math.PI * 2), v = zufall(0.3, 1) * kraft;
+    teilchen.push({ x, h, vx: Math.cos(a) * v, vy: Math.abs(Math.sin(a)) * v * 0.6, r: zufall(4, 9), leben: 0, max: zufall(0.35, 0.6), farbe, art: 'puff' });
+  }
+}
+function funkeln(x, h, n = 10) {
+  const farben = ['#ffe36b', '#ff8fc7', '#8fe3ff', '#b6ff8f', '#fff'];
+  for (let i = 0; i < n; i++) {
+    const a = zufall(0, Math.PI * 2), v = zufall(60, 220);
+    teilchen.push({ x, h, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: zufall(3, 6), leben: 0, max: zufall(0.4, 0.8), farbe: farben[i % farben.length], art: 'stern' });
+  }
+}
+function broeseln(w) {
+  for (let i = 0; i < 9; i++) {
+    teilchen.push({ x: w.x + zufall(-w.b / 2, w.b / 2), h: w.h - zufall(0, 18), vx: zufall(-50, 50), vy: zufall(-40, 60), r: zufall(7, 13), leben: 0, max: zufall(0.6, 0.9), farbe: '#7d80ad', art: 'brocken' });
+  }
+}
+
+// ---------- Hinweise ----------
+let hinweisUhr = null;
+function hinweis(text, dauer = 3200) {
+  const el = document.getElementById('hinweis');
+  el.textContent = text; el.classList.add('zeigen');
+  clearTimeout(hinweisUhr); hinweisUhr = setTimeout(() => el.classList.remove('zeigen'), dauer);
+}
+
+// ---------- Ablauf ----------
+let tippHilfe = 0, kippPruefung = 0;
+function starte() {
+  tonStart();
+  neueWelt(parseInt(ADRESSE.get('hoehe') || '0', 10) || 0);
+  zustand = 'spiel'; neuerRekord = false;
+  liedSchritt = 0; liedZeit = 0;
+  document.getElementById('titel').classList.add('versteckt');
+  document.getElementById('ende').classList.add('versteckt');
+  tippHilfe = IST_TOUCH && steuerung === 'tippen' ? 3 : 0;
+  kippPruefung = steuerung === 'kippen' && IST_TOUCH && !neigungDa ? 2 : 0;
+  klang.hupf(0);
+}
+function zeigeTitel() {
+  zustand = 'titel';
+  neueWelt(0);
+  document.getElementById('ende').classList.add('versteckt');
+  document.getElementById('titel').classList.remove('versteckt');
+  document.getElementById('rekordTitel').textContent = rekord;
+  waehleAnzeigen();
+}
+function ende() {
+  zustand = 'aus'; endeZeit = zeit;
+  const punkte = Math.floor(hoechsteH / 10);
+  neuerRekord = punkte > rekord;
+  if (neuerRekord) { rekord = punkte; speichere('huepfwolke.rekord', rekord); klang.rekord(); }
+  document.getElementById('endHoehe').textContent = punkte;
+  const er = document.getElementById('endRekord');
+  er.textContent = neuerRekord ? 'Neuer Rekord!' : 'Rekord: ' + rekord + ' m';
+  er.className = neuerRekord ? 'neu' : '';
+  document.getElementById('nochmal').textContent = IST_TOUCH ? 'Tippen für nochmal' : 'Leertaste oder A: nochmal';
+  document.getElementById('ende').classList.remove('versteckt');
+}
+
+// Titel: Auswahl der Steuerung
+function waehleAnzeigen() {
+  for (const b of document.querySelectorAll('#wahl button')) b.classList.toggle('an', b.dataset.steuerung === steuerung);
+}
+function steuerungWaehlen(art) {
+  steuerung = art; speichere('huepfwolke.steuerung', art); waehleAnzeigen();
+}
+function startMitAuswahl() {
+  if (steuerung === 'kippen' && IST_TOUCH) {
+    // Erlaubnis direkt aus dem Tipp heraus erfragen, dann los
+    kippenErlauben().then((ok) => {
+      if (!ok) { steuerungWaehlen('tippen'); hinweis('Kippen geht hier nicht – halte links oder rechts gedrückt.'); }
+      starte();
+    });
+  } else starte();
+}
+document.getElementById('titel').addEventListener('click', (e) => {
+  tonStart();
+  const knopf = e.target.closest('#wahl button');
+  if (knopf) { steuerungWaehlen(knopf.dataset.steuerung); klang.wahl(); }
+  startMitAuswahl();
+});
+document.getElementById('ende').addEventListener('click', () => {
+  if (zeit - endeZeit < 0.7) return;
+  tonStart(); starte();
+});
+
+// ---------- Schritt ----------
+function schritt(dt) {
+  zeit += dt;
+  const richtung = richtungLesen();
+  if (tippHilfe > 0) tippHilfe -= dt;
+  if (kippPruefung > 0) {
+    kippPruefung -= dt;
+    if (kippPruefung <= 0 && !neigungDa) { steuerungWaehlen('tippen'); hinweis('Kein Lagesensor gefunden – halte links oder rechts gedrückt.'); tippHilfe = 3; }
+  }
+
+  if (zustand === 'titel') {
+    if (bestaetigt) startMitAuswahl();
+    titelHuepfen(dt);
+  } else if (zustand === 'aus') {
+    if ((bestaetigt) && zeit - endeZeit > 0.7) starte();
+    else if (zurueck && zeit - endeZeit > 0.7) zeigeTitel();
+  }
+  if (zustand === 'spiel' || zustand === 'faellt' || zustand === 'aus') spielSchritt(dt, zustand === 'spiel' ? richtung : 0);
+  for (const w of wolken) bewegeWolke(w, dt);
+  teilchenSchritt(dt);
+  liedWeiter();
+  bestaetigt = false; zurueck = false;
+}
+
+function titelHuepfen(dt) {
+  // Tropfi hüpft auf der Wiese, ganz entspannt hin und her
+  const s = spieler;
+  s.vx = Math.sin(zeit * 0.7) * 60;
+  s.x = (s.x + s.vx * dt + W) % W;
+  s.vy -= SCHWERE * dt; s.h += s.vy * dt;
+  if (s.h <= 0) { s.h = 0; s.vy = SPRUNG * 0.62; s.quetsch = 1; puff(s.x, 0, '#ffffff', 5, 70); }
+  s.quetsch = Math.max(0, s.quetsch - dt * 5);
+  augenSchritt(dt);
+}
+
+function augenSchritt(dt) {
+  const s = spieler;
+  s.blinzel -= dt;
+  if (s.blinzel < -0.12) s.blinzel = zufall(1.5, 4);
+  s.blick += (begrenze(s.vx / MAX_VX, -1, 1) - s.blick) * Math.min(1, dt * 8);
+}
+
+function bewegeWolke(w, dt) {
+  w.wipp = Math.max(0, w.wipp - dt * 4);
+  if (w.pilz) w.pilz.druck = Math.max(0, w.pilz.druck - dt * 4);
+  if (w.art === 'zieh') {
+    w.x += w.v * dt;
+    if (w.x < w.b / 2) { w.x = w.b / 2; w.v = Math.abs(w.v); }
+    if (w.x > W - w.b / 2) { w.x = W - w.b / 2; w.v = -Math.abs(w.v); }
+  }
+}
+
+function spielSchritt(dt, richtung) {
+  const s = spieler;
+  // Seitlich: weich auf das Zieltempo zu, dazu Wind
+  const ziel = richtung * MAX_VX;
+  const dv = ziel - s.vx, maxDv = BESCHL * dt;
+  s.vx += begrenze(dv, -maxDv, maxDv);
+  const mitte = s.h + R;
+  let imWind = null;
+  for (const z of winde) if (mitte > z.von && mitte < z.bis) imWind = z;
+  if (imWind && zustand === 'spiel') s.vx = begrenze(s.vx + imWind.kraft * dt, -MAX_VX * 1.4, MAX_VX * 1.4);
+  s.x = ((s.x + s.vx * dt) % W + W) % W;
+
+  // Senkrecht
+  const vorher = s.h;
+  s.schweben = Math.max(0, s.schweben - dt);
+  s.vy -= SCHWERE * dt * (s.schweben > 0 ? 0.35 : 1);
+  s.vy = Math.max(s.vy, -1500);
+  s.h += s.vy * dt;
+  s.quetsch = Math.max(0, s.quetsch - dt * 5);
+  s.dreh = Math.max(0, s.dreh - dt);
+  augenSchritt(dt);
+
+  if (zustand === 'spiel') {
+    if (s.vy < 0) landen(vorher);
+    // Federn einsammeln
+    for (let i = federn.length - 1; i >= 0; i--) {
+      const f = federn[i];
+      if (wrapAbstand(f.x, s.x) < 26 && Math.abs(f.h + Math.sin(zeit * 2 + f.phase) * 6 - (s.h + R)) < 30) {
+        federn.splice(i, 1);
+        s.vy = Math.max(s.vy, FEDER_SPRUNG); s.schweben = 0.9; s.dreh = 0.9;
+        funkeln(s.x, s.h + R, 16); klang.feder();
+      }
+    }
+    hoechsteH = Math.max(hoechsteH, s.h);
+    // Kamera folgt nur nach oben
+    const kZiel = s.h - sichtH * 0.42;
+    if (kZiel > kamera) kamera += (kZiel - kamera) * Math.min(1, dt * 9);
+    fuelleWolken();
+    if (s.h < kamera - 40) { zustand = 'faellt'; endeZeit = zeit; klang.plumps(); }
+  } else if (zustand === 'faellt') {
+    if (zeit - endeZeit > 0.6) ende();
+  }
+}
+
+function landen(vorher) {
+  const s = spieler;
+  // Boden ganz unten
+  if (s.h <= 0 && vorher >= 0) {
+    s.h = 0; abspringen(SPRUNG); puff(s.x, 0, '#ffffff', 6, 90); return;
+  }
+  for (const w of wolken) {
+    const dx = wrapAbstand(s.x, w.x);
+    // Zuerst der Sprungpilz
+    if (w.pilz) {
+      const px = w.x + w.pilz.dx, oben = w.h + 22;
+      if (wrapAbstand(s.x, px) < 17 && vorher >= oben && s.h <= oben) {
+        s.h = oben; s.vy = PILZ_SPRUNG; s.quetsch = 1; s.dreh = 1.1; w.pilz.druck = 1; w.wipp = 0.6;
+        funkeln(px, oben, 14); klang.pilz(); return;
+      }
+    }
+    if (dx < w.b / 2 + 7 && vorher >= w.h - 2 && s.h <= w.h) {
+      s.h = w.h;
+      if (w.art === 'gewitter') {
+        abspringen(SPRUNG * 0.78);
+        broeseln(w); w.weg = true; klang.broesel();
+      } else {
+        abspringen(SPRUNG); w.wipp = 1;
+        puff(s.x, w.h, w.art === 'zieh' ? '#ffd3ea' : '#ffffff', 5, 80);
+      }
+      break;
+    }
+  }
+  wolken = wolken.filter((w) => !w.weg);
+}
+function abspringen(v) {
+  spieler.vy = v; spieler.quetsch = 1;
+  klang.hupf(spieler.h / 10);
+}
+
+function teilchenSchritt(dt) {
+  for (const t of teilchen) {
+    t.leben += dt; t.x += t.vx * dt; t.h += t.vy * dt;
+    if (t.art === 'brocken') t.vy -= 900 * dt;
+    else { t.vx *= 1 - dt * 3; t.vy *= 1 - dt * 3; }
+  }
+  teilchen = teilchen.filter((t) => t.leben < t.max);
+}
+
+// Autopilot zum Testen (?auto): steuert zur nächsten passenden Wolke
+function autopilotRichtung() {
+  if (zustand !== 'spiel') return 0;
+  const s = spieler;
+  let ziel = null;
+  if (s.vy > 0) {
+    const gipfel = s.h + (s.vy * s.vy) / (2 * SCHWERE);
+    for (const w of wolken) if (w.h > s.h + 10 && w.h < gipfel - 10 && w.art !== 'gewitter' && (!ziel || w.h > ziel.h)) ziel = w;
+  }
+  if (!ziel) for (const w of wolken) if (w.h <= s.h && w.art !== 'gewitter' && (!ziel || w.h > ziel.h)) ziel = w;
+  if (!ziel) for (const w of wolken) if (w.h <= s.h && (!ziel || w.h > ziel.h)) ziel = w;
+  if (!ziel) return 0;
+  const d = wrapRichtung(s.x, ziel.x);
+  return Math.abs(d) < 8 ? 0 : Math.sign(d);
+}
+
+// ---------- Zeichnen ----------
+function zeichne(t) {
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const mUnten = kamera / 10, mOben = (kamera + sichtH) / 10;
+  // Himmel
+  const verlauf = g.createLinearGradient(0, 0, 0, hoehe);
+  verlauf.addColorStop(0, himmelFarbe(mOben, 'oben'));
+  verlauf.addColorStop(1, himmelFarbe(mUnten, 'unten'));
+  g.fillStyle = verlauf; g.fillRect(0, 0, breite, hoehe);
+
+  zeichneSterne(t, sternAnteil((mUnten + mOben) / 2));
+  zeichneHimmelskoerper(t);
+  zeichneFerneWolken(t, 1 - begrenze((mUnten - 300) / 500, 0, 1));
+
+  // Welt im Band 0…W
+  g.save();
+  g.translate(linksAb, hoehe + kamera * massstab);
+  g.scale(massstab, massstab);
+  g.beginPath(); g.rect(0, -kamera - sichtH - 10, W, sichtH + 20); g.clip();
+  if (kamera < 40) zeichneWiese(t);
+  for (const z of winde) zeichneWind(z, t);
+  zeichneRekordLinie();
+  for (const w of wolken) zeichneWolke(w, t);
+  for (const f of federn) zeichneFeder(f.x, f.h + Math.sin(t * 2 + f.phase) * 6, t + f.phase, 1);
+  zeichneTeilchen();
+  // Tropfi, am Rand doppelt (er kommt auf der anderen Seite wieder raus)
+  const s = spieler;
+  zeichneTropfi(s.x, s.h, s, t);
+  if (s.x < R * 2) zeichneTropfi(s.x + W, s.h, s, t);
+  if (s.x > W - R * 2) zeichneTropfi(s.x - W, s.h, s, t);
+  g.restore();
+
+  // Bereich außerhalb des Spielfelds (breite Bildschirme) leicht abdunkeln
+  if (linksAb > 2) {
+    g.fillStyle = 'rgba(20,30,90,0.16)';
+    g.fillRect(0, 0, linksAb, hoehe); g.fillRect(linksAb + W * massstab, 0, linksAb + 1, hoehe);
+    for (const [x0, rx] of [[linksAb, -1], [linksAb + W * massstab, 1]]) {
+      const v = g.createLinearGradient(x0, 0, x0 + rx * 24, 0);
+      v.addColorStop(0, 'rgba(255,255,255,0.25)'); v.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = v; g.fillRect(Math.min(x0, x0 + rx * 24), 0, 24, hoehe);
+    }
+  }
+
+  if (!BILD_MODUS && zustand !== 'titel') zeichneAnzeige();
+  if (!BILD_MODUS && tippHilfe > 0 && zustand === 'spiel') zeichneTippHilfe();
+}
+
+function zeichneSterne(t, anteil) {
+  if (anteil <= 0) return;
+  const zelle = 64, versatz = (kamera * massstab * 0.08) % (zelle * 1000);
+  const j0 = Math.floor(-versatz / zelle) - 1, j1 = Math.floor((hoehe - versatz) / zelle) + 1;
+  for (let j = j0; j <= j1; j++) {
+    for (let i = 0; i * zelle < breite + zelle; i++) {
+      const a = hash(i, j);
+      if (a < 0.35) continue;
+      const x = (i + hash(j, i)) * zelle, y = j * zelle + versatz + hash(i + 7, j - 3) * zelle;
+      const funkel = 0.6 + 0.4 * Math.sin(t * (1 + a * 2) + a * 30);
+      const gr = 0.6 + a * 1.6;
+      g.globalAlpha = anteil * funkel;
+      g.fillStyle = a > 0.93 ? '#ffe9a8' : (a > 0.86 ? '#bfe0ff' : '#ffffff');
+      if (a > 0.95) {
+        // großer Glitzerstern
+        g.beginPath();
+        for (let k = 0; k < 8; k++) { const r = k % 2 ? 1.2 : 5; const w = k * Math.PI / 4; g.lineTo(x + Math.cos(w) * r, y + Math.sin(w) * r); }
+        g.fill();
+      } else { g.beginPath(); g.arc(x, y, gr, 0, Math.PI * 2); g.fill(); }
+    }
+  }
+  g.globalAlpha = 1;
+}
+
+function zeichneHimmelskoerper(t) {
+  const k = kamera;
+  // Sonne: unten am Anfang, sinkt beim Aufstieg langsam aus dem Bild
+  const sonneY = hoehe * 0.2 + k * massstab * 0.13;
+  if (sonneY < hoehe + 120) {
+    const sx = breite * 0.8, r = 34 * Math.max(1, massstab * 0.8);
+    const glanz = g.createRadialGradient(sx, sonneY, r * 0.5, sx, sonneY, r * 3);
+    glanz.addColorStop(0, 'rgba(255,240,170,0.55)'); glanz.addColorStop(1, 'rgba(255,240,170,0)');
+    g.fillStyle = glanz; g.beginPath(); g.arc(sx, sonneY, r * 3, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#fff3a6'; g.beginPath(); g.arc(sx, sonneY, r, 0, Math.PI * 2); g.fill();
+  }
+  // Mond in der Dämmerung
+  const mondY = hoehe * 0.22 - (8500 - k) * massstab * 0.06;
+  if (mondY > -80 && mondY < hoehe + 80) {
+    const mx = breite * 0.2, r = 22 * Math.max(1, massstab * 0.8);
+    g.fillStyle = 'rgba(255,250,220,0.95)'; g.beginPath(); g.arc(mx, mondY, r, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(200,200,230,0.5)';
+    g.beginPath(); g.arc(mx - r * 0.3, mondY - r * 0.2, r * 0.22, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(mx + r * 0.35, mondY + r * 0.3, r * 0.15, 0, Math.PI * 2); g.fill();
+  }
+  // Ringplanet im Weltraum
+  const planetY = hoehe * 0.3 - (14000 - k) * massstab * 0.05;
+  if (planetY > -150 && planetY < hoehe + 150) {
+    const px = breite * 0.75, r = 40 * Math.max(1, massstab * 0.8);
+    g.save(); g.translate(px, planetY); g.rotate(-0.35);
+    g.strokeStyle = 'rgba(255,200,120,0.85)'; g.lineWidth = r * 0.14;
+    g.beginPath(); g.ellipse(0, 0, r * 1.8, r * 0.45, 0, Math.PI, Math.PI * 2); g.stroke();
+    const pv = g.createLinearGradient(0, -r, 0, r);
+    pv.addColorStop(0, '#ff9ad5'); pv.addColorStop(1, '#8a5cff');
+    g.fillStyle = pv; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(-r, -r * 0.25, r * 2, r * 0.18);
+    g.beginPath(); g.ellipse(0, 0, r * 1.8, r * 0.45, 0, 0, Math.PI); g.stroke();
+    g.restore();
+  }
+}
+
+function zeichneFerneWolken(t, anteil) {
+  if (anteil <= 0) return;
+  g.globalAlpha = 0.45 * anteil; g.fillStyle = '#ffffff';
+  const abstand = 190, versatz = kamera * massstab * 0.3;
+  const j0 = Math.floor(-versatz / abstand) - 1, j1 = Math.floor((hoehe - versatz) / abstand) + 1;
+  for (let j = j0; j <= j1; j++) {
+    const a = hash(j, 3.3);
+    const x = ((a * breite * 1.3 + t * (8 + a * 10)) % (breite + 300)) - 150;
+    const y = j * abstand + versatz + a * 60;
+    const gr = 28 + a * 30;
+    g.beginPath();
+    g.arc(x, y, gr, 0, Math.PI * 2); g.arc(x + gr * 1.1, y + gr * 0.2, gr * 0.8, 0, Math.PI * 2);
+    g.arc(x - gr * 1.1, y + gr * 0.3, gr * 0.7, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.globalAlpha = 1;
+}
+
+function zeichneWiese(t) {
+  // Hügel mit Blumen ganz unten (bei h = 0)
+  g.fillStyle = '#8fdc7a';
+  g.beginPath(); g.moveTo(-10, 0);
+  for (let x = -10; x <= W + 10; x += 10) g.lineTo(x, -Math.sin(x * 0.03) * 4 - 2);
+  g.lineTo(W + 10, 300); g.lineTo(-10, 300); g.fill();
+  g.fillStyle = '#6cc35c';
+  g.beginPath(); g.moveTo(-10, 18);
+  for (let x = -10; x <= W + 10; x += 10) g.lineTo(x, 16 - Math.sin(x * 0.05 + 1) * 5);
+  g.lineTo(W + 10, 300); g.lineTo(-10, 300); g.fill();
+  const farben = ['#ff7eb6', '#ffe36b', '#ffffff', '#b08cff'];
+  for (let i = 0; i < 14; i++) {
+    const x = 14 + i * 29 + Math.sin(i * 5) * 8, y = 6 + (i % 3) * 8, wipp = Math.sin(t * 2 + i) * 1.5;
+    g.strokeStyle = '#4fa646'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y); g.lineTo(x + wipp, y - 8); g.stroke();
+    g.fillStyle = farben[i % 4];
+    for (let k = 0; k < 5; k++) { const w = k * Math.PI * 0.4; g.beginPath(); g.arc(x + wipp + Math.cos(w) * 3, y - 9 + Math.sin(w) * 3, 2.4, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = '#ffb020'; g.beginPath(); g.arc(x + wipp, y - 9, 1.8, 0, Math.PI * 2); g.fill();
+  }
+}
+
+function zeichneWind(z, t) {
+  const y0 = -z.bis, y1 = -z.von, rtg = Math.sign(z.kraft);
+  const band = g.createLinearGradient(0, y0, 0, y1);
+  band.addColorStop(0, 'rgba(180,240,255,0)'); band.addColorStop(0.5, 'rgba(180,240,255,0.16)'); band.addColorStop(1, 'rgba(180,240,255,0)');
+  g.fillStyle = band; g.fillRect(0, y0, W, y1 - y0);
+  g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineCap = 'round'; g.lineWidth = 3;
+  const n = Math.floor((z.bis - z.von) / 34);
+  for (let i = 0; i < n; i++) {
+    const a = hash(i, z.phase);
+    const y = y0 + 17 + i * 34 + Math.sin(t * 2 + i) * 4;
+    const lang = 30 + a * 40;
+    const x = (((a * W + t * (140 + a * 80) * rtg + z.phase * 7) % (W + 120)) + W + 120) % (W + 120) - 60;
+    g.beginPath(); g.moveTo(x, y);
+    g.quadraticCurveTo(x - rtg * lang * 0.5, y - 5, x - rtg * lang, y);
+    g.stroke();
+    if (i % 3 === 0) { // kleiner Kringel
+      g.beginPath(); g.arc(x + rtg * 4, y - 5, 5, Math.PI * 0.5, Math.PI * 2.1, rtg < 0); g.stroke();
+    }
+  }
+}
+
+function zeichneRekordLinie() {
+  if (BILD_MODUS || rekord <= 0 || zustand === 'titel') return;
+  const y = -rekord * 10;
+  g.strokeStyle = 'rgba(255,215,64,0.85)'; g.lineWidth = 2.5; g.setLineDash([8, 8]);
+  g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); g.setLineDash([]);
+  g.fillStyle = '#ffd740'; g.font = '800 13px system-ui, sans-serif'; g.textAlign = 'right';
+  g.fillText('★ Rekord', W - 6, y - 6);
+}
+
+// Puffige Wolke: Mitte x, Oberkante h, Breite b
+function wolkenForm(x, y, b) {
+  g.beginPath();
+  g.arc(x - b * 0.27, y + b * 0.2, b * 0.18, 0, Math.PI * 2);
+  g.arc(x - b * 0.03, y + b * 0.17, b * 0.17, 0, Math.PI * 2);
+  g.arc(x + b * 0.23, y + b * 0.19, b * 0.19, 0, Math.PI * 2);
+  g.roundRect ? g.roundRect(x - b / 2, y + b * 0.16, b, b * 0.22, b * 0.11) : g.rect(x - b / 2, y + b * 0.16, b, b * 0.22);
+}
+const WOLKEN_FARBEN = {
+  normal:   { oben: '#ffffff', unten: '#dceaff', schatten: '#a9c4f2' },
+  zieh:     { oben: '#fff2fa', unten: '#ffc8e6', schatten: '#ee92c4' },
+  gewitter: { oben: '#a9acd6', unten: '#7c7fb2', schatten: '#55588a' },
+};
+function zeichneWolke(w, t) {
+  const f = WOLKEN_FARBEN[w.art];
+  const y = -w.h + w.wipp * 4 - w.b * 0.02, x = w.x, b = w.b;
+  // Pilz steht hinter der Wolkenkante
+  if (w.pilz) zeichnePilz(x + w.pilz.dx, -w.h + w.wipp * 4, w.pilz.druck);
+  g.fillStyle = f.schatten; g.save(); g.translate(0, b * 0.06); wolkenForm(x, y, b); g.fill(); g.restore();
+  const v = g.createLinearGradient(0, y, 0, y + b * 0.38);
+  v.addColorStop(0, f.oben); v.addColorStop(1, f.unten);
+  g.fillStyle = v; wolkenForm(x, y, b); g.fill();
+  // Glanz
+  g.fillStyle = 'rgba(255,255,255,0.7)';
+  g.beginPath(); g.ellipse(x - b * 0.08, y + b * 0.08, b * 0.09, b * 0.04, -0.2, 0, Math.PI * 2); g.fill();
+  const gy = y + b * 0.26;
+  if (w.art === 'gewitter') {
+    // grummeliges Gesicht und ein kleiner Blitz
+    g.strokeStyle = '#3b3d66'; g.lineWidth = 2.2; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(x - 12, gy - 6); g.lineTo(x - 5, gy - 3); g.moveTo(x + 12, gy - 6); g.lineTo(x + 5, gy - 3); g.stroke();
+    g.fillStyle = '#3b3d66';
+    g.beginPath(); g.arc(x - 8, gy, 2.2, 0, Math.PI * 2); g.arc(x + 8, gy, 2.2, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(x, gy + 8, 4, Math.PI * 1.15, Math.PI * 1.85); g.stroke();
+    if ((t + w.blitz) % 2.2 < 0.25 || BILD_MODUS) {
+      g.fillStyle = '#ffe14a'; g.strokeStyle = '#f39a2b'; g.lineWidth = 1.5;
+      const bx = x + b * 0.22, by = y + b * 0.36;
+      g.beginPath(); g.moveTo(bx, by); g.lineTo(bx - 7, by + 12); g.lineTo(bx - 1, by + 12); g.lineTo(bx - 5, by + 23); g.lineTo(bx + 6, by + 8); g.lineTo(bx, by + 8); g.lineTo(bx + 3, by); g.closePath(); g.fill(); g.stroke();
+    }
+  } else if (w.gesicht || w.art === 'zieh') {
+    g.strokeStyle = w.art === 'zieh' ? '#b0477d' : '#5f7fc0'; g.lineWidth = 2; g.lineCap = 'round';
+    g.beginPath(); g.arc(x - 8, gy, 3, Math.PI * 1.1, Math.PI * 1.9); g.stroke();
+    g.beginPath(); g.arc(x + 8, gy, 3, Math.PI * 1.1, Math.PI * 1.9); g.stroke();
+    g.beginPath(); g.arc(x, gy + 3, 3.5, Math.PI * 0.15, Math.PI * 0.85); g.stroke();
+    g.fillStyle = 'rgba(255,120,170,0.45)';
+    g.beginPath(); g.ellipse(x - 16, gy + 3, 4, 2.5, 0, 0, Math.PI * 2); g.ellipse(x + 16, gy + 3, 4, 2.5, 0, 0, Math.PI * 2); g.fill();
+  }
+  if (w.art === 'zieh') {
+    // kleine Fahrtstreifen hinter der Wolke
+    g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = 2.5; g.lineCap = 'round';
+    const r = -Math.sign(w.v) || 1, hx = x + r * (b / 2 + 4);
+    for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(hx, y + b * 0.12 + i * 7); g.lineTo(hx + r * (8 + (i % 2) * 6), y + b * 0.12 + i * 7); g.stroke(); }
+  }
+}
+
+function zeichnePilz(x, y, druck) {
+  // Sprungpilz: Stiel federt, Hut mit Punkten. Oberkante bei y - 22
+  const q = 1 - druck * 0.35;
+  g.fillStyle = '#fff4e0'; g.strokeStyle = '#d9a46a'; g.lineWidth = 1.5;
+  g.beginPath(); g.roundRect ? g.roundRect(x - 5, y - 12 * q, 10, 12 * q + 4, 3) : g.rect(x - 5, y - 12 * q, 10, 12 * q + 4); g.fill(); g.stroke();
+  const hy = y - 12 * q;
+  const v = g.createLinearGradient(0, hy - 12, 0, hy);
+  v.addColorStop(0, '#ff6b8b'); v.addColorStop(1, '#e8385f');
+  g.fillStyle = v;
+  g.beginPath(); g.ellipse(x, hy, 15 + druck * 3, 11 - druck * 2, 0, Math.PI, Math.PI * 2); g.closePath(); g.fill();
+  g.fillStyle = '#fff';
+  g.beginPath(); g.arc(x - 7, hy - 4, 2.4, 0, Math.PI * 2); g.arc(x + 2, hy - 8, 2.8, 0, Math.PI * 2); g.arc(x + 9, hy - 3, 2, 0, Math.PI * 2); g.fill();
+}
+
+function zeichneFeder(x, y, t, gr) {
+  // Regenbogenfeder, schaukelt leicht
+  g.save(); g.translate(x, -y); g.rotate(Math.sin(t * 2.5) * 0.3 + 0.5); g.scale(gr, gr);
+  const glanz = g.createRadialGradient(0, 0, 2, 0, 0, 30);
+  glanz.addColorStop(0, 'rgba(255,255,200,0.6)'); glanz.addColorStop(1, 'rgba(255,255,200,0)');
+  g.fillStyle = glanz; g.beginPath(); g.arc(0, 0, 30, 0, Math.PI * 2); g.fill();
+  const v = g.createLinearGradient(0, -20, 0, 20);
+  v.addColorStop(0, '#ff8fc7'); v.addColorStop(0.35, '#ffe36b'); v.addColorStop(0.7, '#8fe3ff'); v.addColorStop(1, '#a98bff');
+  g.fillStyle = v;
+  g.beginPath(); g.moveTo(0, -21);
+  g.bezierCurveTo(11, -12, 10, 8, 1, 17); g.lineTo(-1, 17);
+  g.bezierCurveTo(-10, 8, -11, -12, 0, -21); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = 1.6; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(0, -18); g.lineTo(0, 24); g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 1;
+  for (let i = -12; i < 12; i += 5) { g.beginPath(); g.moveTo(0, i); g.lineTo(6, i - 4); g.moveTo(0, i); g.lineTo(-6, i - 4); g.stroke(); }
+  g.restore();
+}
+
+function zeichneTeilchen() {
+  for (const t of teilchen) {
+    const a = 1 - t.leben / t.max;
+    g.globalAlpha = Math.max(0, a);
+    g.fillStyle = t.farbe;
+    if (t.art === 'stern') {
+      const r = t.r * (0.5 + a * 0.5);
+      g.beginPath();
+      for (let k = 0; k < 8; k++) { const rr = k % 2 ? r * 0.35 : r; const w = k * Math.PI / 4 + t.leben * 4; g.lineTo(t.x + Math.cos(w) * rr, -t.h + Math.sin(w) * rr); }
+      g.fill();
+    } else {
+      g.beginPath(); g.arc(t.x, -t.h, t.r * (t.art === 'puff' ? 0.6 + (1 - a) * 0.6 : 1), 0, Math.PI * 2); g.fill();
+    }
+  }
+  g.globalAlpha = 1;
+}
+
+// Tropfi: Fußpunkt bei (x, h)
+function zeichneTropfi(x, h, s, t) {
+  g.save();
+  g.translate(x, -h);
+  // Quetschen beim Landen, Strecken beim schnellen Steigen
+  const strecken = begrenze(s.vy / 2600, -0.15, 0.28);
+  const sy = 1 + strecken - s.quetsch * 0.28, sx = 1 / Math.sqrt(Math.max(0.5, sy));
+  g.rotate(begrenze(s.vx / MAX_VX, -1, 1) * 0.12);
+  if (s.dreh > 0) { g.translate(0, -R); g.rotate((1 - s.dreh) * Math.PI * 2 * (s.vx < 0 ? -1 : 1)); g.translate(0, R); }
+  g.scale(sx, sy);
+  const cy = -R, spitze = -R * 3.05 - s.blick * 0;
+  const kipp = -s.blick * 7;  // Spitze weht etwas nach hinten
+
+  // weicher Schatten/Glanzring bei Superhüpfer
+  if (s.schweben > 0 || s.dreh > 0) {
+    const gl = g.createRadialGradient(0, cy, R * 0.5, 0, cy, R * 3);
+    gl.addColorStop(0, 'rgba(255,250,180,0.5)'); gl.addColorStop(1, 'rgba(255,250,180,0)');
+    g.fillStyle = gl; g.beginPath(); g.arc(0, cy, R * 3, 0, Math.PI * 2); g.fill();
+  }
+  // Körper
+  g.beginPath();
+  g.moveTo(kipp, spitze);
+  g.bezierCurveTo(kipp * 0.5 + R * 0.35, cy - R * 1.45, R, cy - R * 0.8, R, cy);
+  g.arc(0, cy, R, 0, Math.PI);
+  g.bezierCurveTo(-R, cy - R * 0.8, kipp * 0.5 - R * 0.35, cy - R * 1.45, kipp, spitze);
+  g.closePath();
+  const k = g.createRadialGradient(-R * 0.35, cy - R * 0.5, R * 0.2, 0, cy - R * 0.2, R * 1.9);
+  k.addColorStop(0, '#d4f7ff'); k.addColorStop(0.45, '#56c8ff'); k.addColorStop(1, '#2a7cf0');
+  g.fillStyle = k; g.fill();
+  g.lineWidth = 2.2; g.strokeStyle = '#1f58c4'; g.lineJoin = 'round'; g.stroke();
+  // Glanzlichter
+  g.fillStyle = 'rgba(255,255,255,0.85)';
+  g.beginPath(); g.ellipse(-R * 0.5, cy - R * 0.75, R * 0.2, R * 0.38, 0.5, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.arc(-R * 0.18, cy - R * 1.35, R * 0.09, 0, Math.PI * 2); g.fill();
+
+  // Augen
+  const ex = s.blick * R * 0.15, ey = cy - R * 0.1;
+  const zu = s.blinzel < 0;
+  for (const seite of [-1, 1]) {
+    const ax = ex + seite * R * 0.38;
+    if (zu) {
+      g.strokeStyle = '#173a80'; g.lineWidth = 2; g.lineCap = 'round';
+      g.beginPath(); g.arc(ax, ey, R * 0.18, Math.PI * 0.1, Math.PI * 0.9); g.stroke();
+    } else {
+      g.fillStyle = '#fff'; g.beginPath(); g.ellipse(ax, ey, R * 0.24, R * 0.3, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#173a80';
+      const px = ax + s.blick * R * 0.08, py = ey + begrenze(-s.vy / 3000, -0.12, 0.12) * R;
+      g.beginPath(); g.arc(px, py, R * 0.15, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(px - R * 0.05, py - R * 0.06, R * 0.05, 0, Math.PI * 2); g.fill();
+    }
+  }
+  // Bäckchen
+  g.fillStyle = 'rgba(255,120,170,0.55)';
+  g.beginPath(); g.ellipse(ex - R * 0.66, cy + R * 0.25, R * 0.17, R * 0.1, 0, 0, Math.PI * 2); g.ellipse(ex + R * 0.66, cy + R * 0.25, R * 0.17, R * 0.1, 0, 0, Math.PI * 2); g.fill();
+  // Mund: Lächeln, beim Fallen ein kleines „o“
+  g.strokeStyle = '#173a80'; g.lineWidth = 2; g.lineCap = 'round';
+  if (s.vy < -900 || zustand === 'faellt' || zustand === 'aus') {
+    g.fillStyle = '#173a80'; g.beginPath(); g.ellipse(ex, cy + R * 0.38, R * 0.12, R * 0.16, 0, 0, Math.PI * 2); g.fill();
+  } else {
+    g.beginPath(); g.arc(ex, cy + R * 0.2, R * 0.22, Math.PI * 0.15, Math.PI * 0.85); g.stroke();
+  }
+  g.restore();
+}
+
+// Anzeige: Höhe oben links, unter der Uhrzeit/Notch
+function zeichneAnzeige() {
+  const m = Math.floor(hoechsteH / 10);
+  const gr = Math.round(begrenze(Math.min(breite, hoehe) * 0.07, 24, 54));
+  const x = rand.l + Math.max(14, linksAb + 12), y = rand.o + 12 + gr;
+  g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  g.font = `900 ${gr}px system-ui, -apple-system, sans-serif`;
+  const text = m + ' m';
+  g.lineWidth = gr * 0.16; g.strokeStyle = 'rgba(30,60,150,0.55)'; g.lineJoin = 'round';
+  g.strokeText(text, x, y);
+  g.fillStyle = '#fff'; g.fillText(text, x, y);
+  if (rekord > 0) {
+    g.font = `800 ${Math.round(gr * 0.42)}px system-ui, -apple-system, sans-serif`;
+    g.fillStyle = 'rgba(255,230,120,0.95)';
+    g.fillText('★ ' + Math.max(rekord, m) + ' m', x + 2, y + gr * 0.6);
+  }
+}
+
+function zeichneTippHilfe() {
+  const a = Math.min(1, tippHilfe) * 0.5;
+  g.globalAlpha = a;
+  const y = hoehe - rand.u - Math.min(hoehe * 0.12, 90);
+  g.fillStyle = '#fff'; g.strokeStyle = 'rgba(30,60,150,0.6)'; g.lineWidth = 4; g.lineJoin = 'round';
+  for (const seite of [-1, 1]) {
+    const x = breite / 2 + seite * breite * 0.28, r = Math.min(breite, hoehe) * 0.07;
+    g.beginPath(); g.moveTo(x + seite * r, y); g.lineTo(x - seite * r * 0.6, y - r); g.lineTo(x - seite * r * 0.6, y + r); g.closePath();
+    g.stroke(); g.fill();
+  }
+  g.globalAlpha = 1;
+  // gedrückte Hälfte leicht aufhellen
+  if (letzterFinger !== null && finger.has(letzterFinger)) {
+    g.fillStyle = 'rgba(255,255,255,0.08)';
+    const s = finger.get(letzterFinger);
+    g.fillRect(s < 0 ? 0 : breite / 2, 0, breite / 2, hoehe);
+  }
+}
+
+// ---------- Standbild für die Karte (?bild) ----------
+function zeichneKartenbild() {
+  // Größer hineinzoomen: nur ein Ausschnitt der Welt, Tropfi groß in der Mitte
+  massstab = Math.min(breite / 230, hoehe / 250);
+  linksAb = (breite - W * massstab) / 2;
+  sichtH = hoehe / massstab;
+  const mitteX = W / 2;
+  kamera = 7400;                                   // Abendhimmel mit ersten Sternen
+  const unten = kamera, oben = kamera + sichtH;
+  const H = (anteil) => unten + sichtH * anteil;   // Höhe an einer Stelle des Bildes (0 = unten, 1 = oben)
+  spieler = { x: mitteX, h: H(0.43), vx: 60, vy: 700, quetsch: 0, schweben: 0, dreh: 0, blinzel: 2, blick: 0.35 };
+  wolken = [
+    { x: mitteX - 4, h: H(0.25), b: 112, art: 'normal', wipp: 0, gesicht: true, v: 0, pilz: null },
+    { x: mitteX - 92, h: H(0.66), b: 86, art: 'zieh', wipp: 0, v: 50 },
+    { x: mitteX + 92, h: H(0.82), b: 80, art: 'gewitter', wipp: 0, v: 0, blitz: 0 },
+    { x: mitteX + 88, h: H(0.1), b: 86, art: 'normal', wipp: 0, gesicht: false, v: 0, pilz: { dx: 6, druck: 0 } },
+    { x: mitteX - 80, h: H(0.02), b: 80, art: 'zieh', wipp: 0, v: -50 },
+  ];
+  federn = [{ x: mitteX + 70, h: H(0.53), phase: 0.2 }];
+  winde = []; teilchen = [];
+  // Funkelspur unter Tropfi
+  const farben = ['#ffe36b', '#ff8fc7', '#8fe3ff', '#b6ff8f', '#ffffff'];
+  for (let i = 0; i < 9; i++) {
+    teilchen.push({ x: mitteX - 8 + Math.sin(i * 2.1) * 14, h: spieler.h - 6 - i * 9, vx: 0, vy: 0, r: 4 + (i % 3) * 1.5, leben: i * 0.06, max: 0.9, farbe: farben[i % 5], art: 'stern' });
+  }
+  zeichne(1.2);
+  // Tropfi zusätzlich etwas größer hervorheben
+}
+
+// ---------- Hauptschleife ----------
+let letzteZeit = 0;
+function bildSchleife(jetzt) {
+  const dt = letzteZeit ? Math.min((jetzt - letzteZeit) / 1000, 1 / 30) : 1 / 60;
+  letzteZeit = jetzt;
+  schritt(dt);
+  zeichne(zeit);
+  requestAnimationFrame(bildSchleife);
+}
+
+if (BILD_MODUS) {
+  zeichneKartenbild();
+} else {
+  document.getElementById('losText').textContent = IST_TOUCH ? 'Tippen zum Starten' : 'Klicken oder Leertaste zum Starten';
+  if (!IST_TOUCH) document.getElementById('wahl').classList.add('versteckt');
+  if (IST_TOUCH) document.getElementById('tastenText').classList.add('versteckt');
+  if (ADRESSE.has('test') || ADRESSE.has('auto')) {
+    neueWelt(0); starte();
+  } else zeigeTitel();
+  zeichne(0);
+  requestAnimationFrame(bildSchleife);
+}
+</script>
+</body>
+</html>
