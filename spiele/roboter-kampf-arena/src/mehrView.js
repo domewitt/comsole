@@ -112,6 +112,7 @@ export function mehrMixin({ ARENEN }) {
     // Wer fährt wo? Die Menschen stehen vorn in ihrem Team, den Rest füllen Computer-Piloten mit Bots der gewählten
     // Leiter-Stufe (jeder eine eigene Bauweise derselben Stärke).
     mehrAufstellung() {
+      if (this.rundeAn()) return this.rundeAufstellung(); // CoMsole-Runde: src/rundeView.js
       const w = this.mehrWahl(), M = MEHR_MODI[w.modus], H = this.mehrMenschen();
       const liste = [];
       let variante = 1;
@@ -151,6 +152,11 @@ export function mehrMixin({ ARENEN }) {
     // Für die Garage: Wessen Arena-Bot liegt drin, und darf man zwischen den Spielern wechseln?
     garageSpieler() {
       if (this.app.spiel.modus !== 'arena') return null;
+      // CoMsole-Runde: jeder baut auf seinem Gerät seinen eigenen Bot
+      if (this.rundeAn()) {
+        const ich = globalThis.RKA_RUNDE?.ich() ?? 0;
+        return { runde: true, gast: this.rundeGast(), nr: Math.max(0, this.rundePlaetze().aktiv.indexOf(ich)), bereit: !!this.rundeIchBereit };
+      }
       const v = this.verdeckt;
       if (v) return { verdeckt: true, nr: v.schritt, bauen: v.bauen, n: this.mehrMenschen().n };
       if (this.ansicht !== 'mehr') return null;
@@ -422,6 +428,8 @@ export function mehrMixin({ ARENEN }) {
       else if (turnier) titel = lohn.turnier.helm ? 'Turniersieg' : meinSieg ? 'Sieg' : 'Niederlage';
       else if (teamModus) titel = meinSieg ? `Sieg für Team ${TEAM_NAMEN[e.siegerTeam]}` : `Team ${TEAM_NAMEN[e.siegerTeam]} gewinnt`;
       else titel = meinSieg ? 'Sieg' : `${siegerBots[0].name} gewinnt`;
+      const runde = this.rundeAn();
+      if (runde) this.rundeErgebnis(titel);
       // Rangfolge: Sieger zuerst, dann wer länger durchgehalten hat, bei Gleichstand der mit mehr Schaden
       // Nach einer Wertung (Jury, Aufgabe) zählen deren Punkte vor dem Zustand
       const punkte = new Map((e.teamPunkte || []).map((p) => [p.team, p.summe]));
@@ -460,14 +468,18 @@ export function mehrMixin({ ARENEN }) {
             el('h2', { class: !aufgegeben && (meinSieg || (zwei && !turnier)) ? 'sieg' : 'niederlage' }, icon(lohn?.turnier.helm ? 'helm' : !aufgegeben && (meinSieg || (zwei && !turnier)) ? 'pokal' : 'lose', 24), titel),
             unter ? el('p', { class: 'me-unter' }, unter) : null),
           lohn ? el('span', { class: 'b-lohn-fp', title: `Kontostand ${this.app.spiel.fp} FP` }, icon('fp', 20), el('b', {}, `+${lohn.fp}`), el('small', {}, 'FP')) : null,
-          el('dl', { class: 'b-meta' }, ...[turnier ? ['Turnier', lohn.turnier.titel] : ['Spielart', M?.name || ''], ['Arena', ARENEN[this.arenaId].name], ['Dauer', `${uhr(this.zeit)} min`], ['Ende durch', e.art]].map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v))))),
+          el('dl', { class: 'b-meta' }, ...[turnier ? ['Turnier', lohn.turnier.titel] : ['Spielart', this.kampf.name || M?.name || ''], ['Arena', ARENEN[this.arenaId].name], ['Dauer', `${uhr(this.zeit)} min`], ['Ende durch', e.art]].map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v))))),
         lohn ? this.turnierMeldung(lohn.turnier) : null,
         e.teamPunkte && teamModus ? el('p', { class: 'hinweis' }, `Wertung: ${e.teamPunkte.map((p) => `${TEAM_NAMEN[p.team]} ${p.summe}`).join(' · ')} Punkte`) : null,
         el('table', { class: 'mehr-tabelle' },
           el('colgroup', {}, el('col', { class: 'c-platz' }), el('col', {}), el('col', { class: 'c-zustand' }), el('col', { class: 'c-schaden' }), el('col', { class: 'c-zahl' }), el('col', { class: 'c-zahl me-krit' }), wertung ? el('col', { class: 'c-zahl' }) : null),
           el('thead', {}, el('tr', {}, ...['', 'Bot', 'Zustand', 'Schaden', 'Treffer', 'Krit.', ...(wertung ? ['Wertung'] : [])].map((x, i) => el('th', { class: `${i >= 3 ? 'num' : ''} ${i === 5 ? 'me-krit' : ''}` }, x)))),
           el('tbody', {}, ...zeilen)),
-        turnier ? el('div', { class: 'knopfreihe' },
+        runde ? el('div', { class: 'knopfreihe' },
+          el('button', { class: 'primaer', title: 'Mit denselben Bots noch einmal', onclick: () => this.rundeStarten() }, icon('nochmal', 16), 'Nochmal'),
+          el('button', { class: 'ghost', title: 'Zurück in die Lobby: umbauen, Arena oder Energie ändern', onclick: () => { this.ansicht = 'mehr'; this.zeigeSetup(); } }, icon('controller', 16), 'Lobby'),
+          el('button', { class: 'ghost', onclick: () => this.garageFuer(0) }, icon('garage', 16), 'Garage'), this.replayErgebnisKnopf())
+        : turnier ? el('div', { class: 'knopfreihe' },
           el('button', { class: 'primaer', onclick: () => { this.ansicht = 'turnier'; this.zeigeSetup(); } }, icon('pokal', 16), 'Weiter im Turnier'),
           el('button', { class: 'ghost', onclick: () => this.app.zeigeTab('forschung') }, icon('forschung', 16), 'Forschung'),
           el('button', { class: 'ghost', onclick: () => this.app.zeigeTab('garage') }, icon('garage', 16), 'Garage'), this.replayErgebnisKnopf()) : el('div', { class: 'knopfreihe' },

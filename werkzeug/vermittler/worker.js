@@ -6,15 +6,21 @@
 // Mehr tut der Vermittler nicht: Er sieht keine Spiele und keine Spieldaten, die laufen direkt zwischen den Geräten.
 // Gemerkt wird nur im Arbeitsspeicher und höchstens 15 Minuten.
 //
-//   POST   /runde                {einladung}         -> {zahl, schluessel}   neue Runde
+// Runde übers Internet: Der Gastgeber holt sich zuerst eine sechsstellige Zahl (POST mit {lang: true}, noch ohne
+// Einladung), dann für sich und seine Gäste die Verbindungshelfer (/eis: STUN und, wenn eingerichtet, TURN von
+// Cloudflare), und legt erst danach seine Einladung ab. Die Zahl reist als Link: …/comsole/?runde=123456
+//
+//   POST   /runde                {einladung}         -> {zahl, schluessel}   neue Runde (vier Ziffern, im WLAN)
+//   POST   /runde                {lang: true}        -> {zahl, schluessel}   neue Runde übers Internet (sechs Ziffern)
 //   PUT    /runde/<zahl>         {einladung}   (S)   -> 204                  nächste Einladung, die alte Antwort ist damit weg
-//   GET    /runde/<zahl>                             -> {einladung}
+//   GET    /runde/<zahl>                             -> {einladung}, oder 204: Einladung kommt gleich
+//   GET    /runde/<zahl>/eis                         -> {iceServers}         Verbindungshelfer für diese Runde
 //   POST   /runde/<zahl>/antwort {antwort}           -> 204, oder 409: Für diese Einladung gibt es schon eine Antwort
 //   GET    /runde/<zahl>/antwort               (S)   -> {antwort} oder 204: noch keine
 //   DELETE /runde/<zahl>                       (S)   -> 204
 // (S) = nur der Gastgeber, mit „Authorization: Bearer <schluessel>“.
 
-const DAUER = 15 * 60 * 1000, MEISTE = 3000, LANG = 700;
+const DAUER = 15 * 60 * 1000, MEISTE = 3000, LANG = 1200;
 const KOPF = {
   'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Max-Age': '86400', 'Cache-Control': 'no-store',
@@ -23,7 +29,24 @@ const sage = (status, daten) => new Response(daten ? JSON.stringify(daten) : nul
   { status, headers: daten ? { ...KOPF, 'Content-Type': 'application/json' } : KOPF });
 const gueltig = (text, art) => typeof text === 'string' && text.length <= LANG && text.startsWith('CR1|' + art);
 
-export async function bediene(runden, anfrage) {
+// STUN ist frei für alle. TURN (für Netze, in denen sich zwei Geräte nicht direkt erreichen, oft im Mobilfunk) gibt
+// es nur mit einem TURN-Schlüssel von Cloudflare (README): Er gibt kurzlebige Zugangsdaten nur an offene Runden.
+const STUN = [{ urls: ['stun:stun.cloudflare.com:3478'] }];
+async function eis(env) {
+  if (!env || !env.TURN_ID || !env.TURN_TOKEN) return STUN;
+  try {
+    const a = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${env.TURN_ID}/credentials/generate-ice-servers`, {
+      method: 'POST', headers: { Authorization: 'Bearer ' + env.TURN_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ ttl: 6 * 3600 }),
+    });
+    if (!a.ok) return STUN;
+    const { iceServers } = await a.json();
+    // Adressen auf Port 53 blockieren Browser: weglassen
+    const liste = (Array.isArray(iceServers) ? iceServers : [iceServers]).map((s) => ({ ...s, urls: [].concat(s.urls).filter((u) => !/:53(\?|$)/.test(u)) }));
+    return liste.length ? liste : STUN;
+  } catch { return STUN; }
+}
+
+export async function bediene(runden, anfrage, env) {
   if (anfrage.method === 'OPTIONS') return sage(204);
   const jetzt = Date.now();
   for (const [z, r] of runden) if (r.bis < jetzt) runden.delete(z);
@@ -36,12 +59,16 @@ export async function bediene(runden, anfrage) {
 
   if (!zahl) {
     if (anfrage.method !== 'POST') return sage(405);
-    if (!gueltig(daten.einladung, 'o')) return sage(400, { fehler: 'Das ist keine Einladung.' });
+    const lang = daten.lang === true;
+    if (!lang && !gueltig(daten.einladung, 'o')) return sage(400, { fehler: 'Das ist keine Einladung.' });
     if (runden.size >= MEISTE) return sage(503, { fehler: 'Gerade sind zu viele Runden offen.' });
     let neu;
-    do { neu = String(crypto.getRandomValues(new Uint16Array(1))[0] % 10000).padStart(4, '0'); } while (runden.has(neu));
+    do {
+      neu = lang ? String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0')
+        : String(crypto.getRandomValues(new Uint16Array(1))[0] % 10000).padStart(4, '0');
+    } while (runden.has(neu));
     const schluessel = crypto.randomUUID();
-    runden.set(neu, { einladung: daten.einladung, antwort: null, schluessel, bis: jetzt + DAUER });
+    runden.set(neu, { einladung: lang ? null : daten.einladung, antwort: null, schluessel, bis: jetzt + DAUER });
     return sage(200, { zahl: neu, schluessel });
   }
 
@@ -49,7 +76,7 @@ export async function bediene(runden, anfrage) {
   if (!r) return sage(404, { fehler: 'Diese Runde gibt es nicht (mehr).' });
   const gastgeber = anfrage.headers.get('Authorization') === 'Bearer ' + r.schluessel;
   if (!rest) {
-    if (anfrage.method === 'GET') return sage(200, { einladung: r.einladung });
+    if (anfrage.method === 'GET') return r.einladung ? sage(200, { einladung: r.einladung }) : sage(204);
     if (!gastgeber) return sage(403);
     if (anfrage.method === 'DELETE') { runden.delete(zahl); return sage(204); }
     if (anfrage.method === 'PUT') {
@@ -57,9 +84,12 @@ export async function bediene(runden, anfrage) {
       r.einladung = daten.einladung; r.antwort = null; r.bis = jetzt + DAUER;
       return sage(204);
     }
+  } else if (rest === 'eis') {
+    if (anfrage.method === 'GET') return sage(200, { iceServers: await eis(env) });
   } else if (rest === 'antwort') {
     if (anfrage.method === 'POST') {
       if (!gueltig(daten.antwort, 'a')) return sage(400, { fehler: 'Das ist keine Antwort.' });
+      if (!r.einladung) return sage(409, { fehler: 'Die Einladung kommt erst noch.' });
       if (r.antwort) return sage(409, { fehler: 'Gerade kommt schon jemand herein.' });
       r.antwort = daten.antwort;
       return sage(204);
@@ -73,10 +103,22 @@ export async function bediene(runden, anfrage) {
   return sage(405);
 }
 
-// Alle Runden liegen in einem einzigen Durable Object, damit Gastgeber und Gast sicher dieselben Daten sehen
+// Alle Runden liegen in einem einzigen Durable Object, damit Gastgeber und Gast sicher dieselben Daten sehen.
+// Cloudflare legt ein Durable Object schlafen, wenn eine Weile niemand fragt (etwa während Gastgeber und Gast sich
+// verbinden). Damit dabei keine Runde verloren geht, liegen die Runden zusätzlich in seinem Speicher.
 export class Vermittler {
-  constructor() { this.runden = new Map(); }
-  fetch(anfrage) { return bediene(this.runden, anfrage); }
+  constructor(state, env) { this.state = state; this.env = env; this.runden = null; }
+  async fetch(anfrage) {
+    if (!this.runden) this.runden = new Map(Object.entries((await this.state.storage.get('runden')) || {}));
+    const antwort = await bediene(this.runden, anfrage, this.env);
+    // Jede Änderung sofort sichern. Das Nachfragen des Gastgebers (verlängert nur die Frist) höchstens einmal pro Minute.
+    const aendert = anfrage.method !== 'GET' && anfrage.method !== 'OPTIONS';
+    if (aendert || (/\/antwort$/.test(new URL(anfrage.url).pathname) && Date.now() - (this.gesichert || 0) > 60000)) {
+      await this.state.storage.put('runden', Object.fromEntries(this.runden));
+      this.gesichert = Date.now();
+    }
+    return antwort;
+  }
 }
 
 export default {

@@ -932,6 +932,10 @@ export class Garage {
             class: `chip-knopf klein ${(sp.turnier.aktiv ?? 0) === i ? 'gewaehlt' : ''}`, title: `Bot von Spieler ${i + 1} bauen: ${app.turnierSpielerDaten(i)?.aussehen.name || ''}`,
             onclick: () => { app.arena.turnierAktivieren(i); app.zeigeTab('garage'); } }, `S${i + 1}`)) : []),
           el('small', {}, turnierBau.forschung ? 'Turnierforschung – nur Erforschtes, Energie der Klasse' : 'Freier Bau – nur die Energie der Klasse zählt'))
+        : gs?.runde
+          // CoMsole-Runde: Jeder baut auf seinem Gerät, die Grenze legt der Gastgeber fest
+          ? el('div', { class: 'bau-ziel frei verdeckt' }, icon('controller', 16), el('b', {}, `Runden-Arena · Spieler ${gs.nr + 1}`),
+            el('small', {}, sp.frei?.energie ? `Höchstens ${sp.frei.energie} Energie – ${gs.gast ? 'vom Gastgeber' : 'von dir in der Lobby'} festgelegt` : 'Energie offen'))
         : gs?.verdeckt
           // Verdeckter Bau im Mehrspieler: nur der eigene Bot, die Grenze von Spieler 1 steht fest
           ? el('div', { class: 'bau-ziel frei verdeckt' }, icon('schloss', 16), el('b', {}, `Verdeckt · Spieler ${gs.nr + 1}`),
@@ -950,7 +954,9 @@ export class Garage {
         ? zelle(`Turnier · ${GRADE[turnier.grad].name}`, el('div', { class: 'sf-gegner' }, icon('pokal', 18), el('b', {}, turnier.runde ? RUNDEN_NAME[turnier.runde] : 'noch nicht gestartet')), '', { title: 'Weiter im Turnier über den Knopf „Kampf“' })
         : zelle(`Gegner · Stufe ${modus === 'arena' ? `${gegner.stufe} · frei` : sp.stufe}${istBoss(gegner.stufe) ? ' · Boss' : ''}`, el('div', { class: 'sf-gegner' }, icon(istBoss(gegner.stufe) ? "boss" : gegnerWaffe.typ, 18), el('b', {}, gegner.name)), '', { title: `${KLASSEN[gegner.klasse] ? `${KLASSEN[gegner.klasse].name}: ${KLASSEN[gegner.klasse].info}\n` : ''}Pilot Stufe ${gegner.pilot}` }),
       // Übernommene Bots dürfen mehr Energie brauchen, als man hat (Leiter: nur Gegner, Mehrspieler: alles) – im Turnier gilt die Klasse
-      gs?.verdeckt
+      gs?.runde
+        ? el('button', { class: 'primaer gross sf-start', disabled: ueber, title: gs.gast ? 'Bot an den Gastgeber schicken' : 'Zurück in die Lobby', onclick: () => app.arena.rundeFertig() }, icon('haken', 16), 'Fertig')
+        : gs?.verdeckt
         ? el('button', { class: 'primaer gross sf-start', disabled: ueber, title: 'Bot fertig – der Nächste ist dran', onclick: () => app.arena.verdecktFertig() }, icon('schloss', 16), 'Fertig')
         : el('button', { class: 'primaer gross sf-start', disabled: ueber && (!k.beute || turnierBau.an), onclick: () => app.zeigeTab('arena') }, icon('start', 16), 'Kampf'));
     // Energieleiste: ein Segment je Bereich, so breit wie sein Verbrauch; der Rest ist frei. Über dem Budget wird es rot.
