@@ -154,7 +154,8 @@ button, label { font: inherit; }
 .pult .taste { justify-content: space-between; width: 100%; min-height: 50px; font-size: 18px; }
 .pult .taste .wert { font-size: 14px; color: var(--druck); text-shadow: 0 0 3px #f2f6f8, 0 0 6px #f2f6f8; }
 .pult .taste.warn { color: #ff7a6e; }
-.pult .taste .wert { color: #a7a49c; }
+.pult .taste .wert { color: #a7a49c; text-shadow: none; text-align: right; font-size: 13px; }
+.pult .taste > span:first-child { text-align: left; white-space: nowrap; }
 .pult .taste.dunkel .wert { color: var(--akzent-hell); }
 
 /* Runde: QR-Code zeigen oder mit der Kamera lesen */
@@ -1135,8 +1136,8 @@ function zeigeTreff() {
   const zuFuss = kameraFehlt || matchMedia('(pointer: fine)').matches; // ohne Kamera geht der Code auch über die Zwischenablage
   const tasten = {
     name: [['nameOk', 'Weiter', '', 'dunkel'], ['zu', 'Zurück zum Regal']],
-    wahl: [['eroeffnen', 'Multiplayer eröffnen', 'ich lade ein', 'dunkel'], ['beitreten', 'Multiplayer beitreten', 'QR-Code scannen'], Runde.mitZahl() && ['zahl', 'Multiplayer beitreten', 'Zahlencode tippen'],
-      Runde.mitZahl() && ['internet', 'Übers Internet', 'Freunde woanders einladen'], Runde.mitZahl() && ['zahlNetz', 'Übers Internet beitreten', 'Code tippen'], ['zu', 'Zurück zum Regal']],
+    wahl: [['eroeffnen', 'Multiplayer eröffnen', 'ich lade ein', 'dunkel'], ['beitreten', 'Beitreten', 'QR-Code scannen'], Runde.mitZahl() && ['zahl', 'Beitreten', 'Zahlencode tippen'],
+      Runde.mitZahl() && ['internet', 'Übers Internet', 'Freunde woanders'], Runde.mitZahl() && ['zahlNetz', 'Internet beitreten', 'Code tippen'], ['zu', 'Zurück zum Regal']],
     einladung: Runde.fern() ? [zahl && ['linkTeilen', 'Link schicken', 'WhatsApp & Co.', 'dunkel'],
       ['zu', n > 1 ? 'Fertig: Karte wählen' : 'Zurück zum Regal', n > 1 ? 'A startet für alle' : ''], ['verlassen', 'Multiplayer beenden', '', 'warn']] : [!kameraFehlt && ['antwortScan', 'Antwort scannen', 'Kamera', 'dunkel'], zuFuss && !zahl && ['kopieren', 'Einladung kopieren'], zuFuss && !zahl && ['einfuegen', 'Antwort einfügen'],
       ['zu', n > 1 ? 'Fertig: Karte wählen' : 'Zurück zum Regal', n > 1 ? 'A startet für alle' : ''], ['verlassen', 'Multiplayer beenden', '', 'warn']],
