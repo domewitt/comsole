@@ -3595,3 +3595,16 @@ header.eng5 #pad-knopf, header.eng5 #ton-knopf { padding: 5px 6px; }
 .sieger-banner.jubelt { top: 2%; padding: 6px 18px 5px; gap: 2px; transform: translateX(-50%) scale(0.72); transform-origin: top center; transition: top 0.35s ease, transform 0.35s ease, padding 0.35s ease; animation: none; }
 .sieger-banner.jubelt span, .sieger-banner.jubelt i { display: none; }
 .jubel-leiste.weg { opacity: 0; transition: opacity 0.3s ease; }
+
+/* ---------- Runden-Arena (CoMsole-Runde, src/rundeView.js) ---------- */
+/* In der Runde gibt es nur die Arena: kein Hauptmenü, keine Forschungspunkte */
+body[data-runde] #menue-knopf, body[data-runde] #fp-anzeige { display: none; }
+.runde-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.runde-liste .runde-platz { padding: 6px 8px; border: 1.5px solid var(--linie); border-left: 4px solid var(--team, var(--linie)); border-radius: 2px; }
+.runde-liste .runde-platz.bereit .vd-platzhalter { border-style: solid; }
+.runde-liste .runde-platz.ich { background: color-mix(in srgb, var(--team, transparent) 12%, transparent); }
+.runde-liste .runde-platz small { display: flex; }
+.runde-mein { padding: 8px; border: 1.5px solid var(--linie); border-radius: 2px; max-width: 360px; }
+.runde-mein img { width: 120px; height: 80px; }
+.runde-mein small { display: flex; }
+.runde-mein.zu-viel { border-color: var(--rot); }

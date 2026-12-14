@@ -21,6 +21,7 @@ import { musikPult } from './musikPult.js';
 import { Tutorial } from './tutorial.js';
 import { icon } from './icons.js';
 import { Hauptmenue, MODI } from './hauptmenue.js';
+import { rundeStart } from './rundeView.js';
 
 const RAPIER = RAPIER_NS.default ?? RAPIER_NS;
 const KEY_SPIEL = 'botschmiede.spiel.v1';
@@ -236,6 +237,7 @@ const app = {
   // Spielmodus wechseln: Story, Turnier oder Arena. Forschung und Aufträge gibt es nur in der Story.
   setzeModus(m) {
     if (!['story', 'turnier', 'arena'].includes(m)) m = 'story';
+    if (this.arena?.rundeAn?.()) m = 'arena'; // CoMsole-Runde: nur die Arena
     if (this.arena?.laeuft && this.spiel.modus !== m) { einblendung(['Erst den Kampf beenden – dann den Modus wechseln.']); return false; }
     this.spiel.modus = m;
     this.spiel.modusGespielt = m;
@@ -363,6 +365,11 @@ const app = {
     if (name === 'forschung' && this.turnierForschung()) { /* Turnierforschung des aktiven Spielers */ }
     else if ((name === 'forschung' || name === 'quests') && this.spiel.modus !== 'story') { this.aktTab = name; return this.setzeModus('story'); }
     if (name === 'menue' && this.arena?.laeuft) { einblendung(['Erst den Kampf beenden – dann geht es ins Menü.']); return; }
+    // CoMsole-Runde: kein Hauptmenü, nur die Runden-Arena. Ein Gast, der umbaut, ist nicht mehr bereit.
+    if (this.arena?.rundeAn?.()) {
+      if (name === 'menue') name = 'arena';
+      if (name === 'garage' && this.arena.rundeGast()) this.arena.rundeZurueckziehen();
+    }
     // Verdeckter Bau im Mehrspieler: Zwischen zwei Spielern bleibt die Garage zu – sonst sähe der Nächste den Bot des Vorigen
     if (name === 'garage' && this.arena?.verdeckt && !this.arena.verdeckt.bauen) name = 'arena';
     if (name === 'menue' || (this.spiel.modus !== 'arena' && this.arena?.verdeckt)) this.arena?.verdecktAbbrechen?.(false);
@@ -396,11 +403,11 @@ const app = {
     const t = s.turnier, turnierLaeuft = t && !t.fertig && !t.aus;
     const status = imMenue ? '' : m === 'story' ? `${kap.nr <= 10 ? `Kapitel ${kap.nr}` : kap.name} · Stufe ${s.stufe} · Bilanz ${s.siege}:${s.niederlagen}`
       : m === 'turnier' ? [turnierLaeuft ? (t.spieler?.length > 1 ? `Turnier läuft · Garage: ${this.turnierSpielerDaten(t.aktiv ?? 0)?.aussehen.name || 'Spieler'}` : 'Turnier läuft') : null, helme ? `${helme} Schweißhelm${helme > 1 ? 'e' : ''}` : 'Noch kein Helm'].filter(Boolean).join(' · ')
-        : 'Alles frei';
+        : this.arena?.rundeAn?.() ? 'Runden-Arena' : 'Alles frei';
     document.getElementById('kopf-status').textContent = `${status}${dev.an ? `${status ? ' · ' : ''}DEV` : ''}`;
     const name = document.getElementById('modus-name');
     name.replaceChildren(...(imMenue ? [] : [icon(MODI[m].icon, 15), MODI[m].name]));
-    document.getElementById('kampf-name').textContent = { story: 'Kapitel', turnier: 'Turnier', arena: 'Duell' }[m];
+    document.getElementById('kampf-name').textContent = this.arena?.rundeAn?.() ? 'Lobby' : { story: 'Kapitel', turnier: 'Turnier', arena: 'Duell' }[m];
     const tForschung = this.turnierForschung();
     for (const b of document.querySelectorAll('nav [data-tab][data-modi]')) b.classList.toggle('versteckt', imMenue || !(b.dataset.modi.split(' ').includes(m) || (tForschung && b.dataset.tab === 'forschung')));
     document.body.dataset.spielmodus = imMenue ? 'menue' : m;
@@ -630,13 +637,15 @@ async function start() {
     document.getElementById('musik-icon').replaceChildren(icon('musik', 16));
     pult = musikPult(document.getElementById('musik-pult-knopf'), tonBild);
     ton.beiStufe = () => pult.alles();
-    // Jeder Start beginnt im Hauptmenü (ein angefangenes Tutorial springt danach an seine Stelle)
-    app.zeigeTab('menue');
+    // Jeder Start beginnt im Hauptmenü (ein angefangenes Tutorial springt danach an seine Stelle). In einer CoMsole-Runde
+    // geht es gleich in die Runden-Arena, ohne Tutorial (src/rundeView.js).
+    const runde = rundeStart(app);
+    if (!runde) app.zeigeTab('menue');
     kopfEinpassen();
     lade.remove();
-    app.tutorial.beimStart();
+    if (!runde) app.tutorial.beimStart();
     if (!VERSAND) window.botschmiede = app; // für Fehlersuche in der Konsole
-    globalThis.RKA_APP = app; // für die Fernsteuerung in einer CoMsole-Runde (runde.js)
+    globalThis.RKA_APP = app; // für die Karte der Fernsteuerung in einer CoMsole-Runde (runde.js)
   } catch (e) {
     console.error(e);
     lade.textContent = `Fehler beim Start: ${e.message}`;
@@ -663,5 +672,4 @@ function kopfEinpassen() {
   passen();
 }
 
-// In einer CoMsole-Runde ist ein Gast nur Fernsteuerung (runde.js), das Spiel selbst läuft beim Gastgeber
-if (!globalThis.RKA_FERNSTEUERUNG) start();
+start();

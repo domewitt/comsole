@@ -29,7 +29,9 @@ export function startPlaetze(teams, A, gefahren = []) {
     const reihe = { 1: [0], 2: [-0.45, 0.45], 3: [-0.75, 0, 0.75] };
     teams.forEach((anzahl, t) => {
       const z = (t === 0 ? 1 : -1) * START_Z * s;
-      for (const x of reihe[anzahl] || reihe[3]) liste.push({ x: x * s, z, yaw: t === 0 ? 0 : Math.PI, team: t });
+      // Ab vier je Team (Runden-Arena: alle gegen den Computer) gleichmäßig über die Breite verteilt
+      const breit = Array.from({ length: anzahl }, (_, i) => (i - (anzahl - 1) / 2) * Math.min(0.6, 2.7 / Math.max(1, anzahl - 1)));
+      for (const x of reihe[anzahl] || breit) liste.push({ x: x * s, z, yaw: t === 0 ? 0 : Math.PI, team: t });
     });
     return liste;
   }

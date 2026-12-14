@@ -1,63 +1,104 @@
-// Runde in der CoMsole: Fernsteuerung.
+// Runde in der CoMsole: die Runden-Arena.
 //
-// Die Arena rechnet ihre 3D-Physik nur auf einem Gerät. In einer Runde (mehrere CoMsolen, siehe REGELN.md) spielt darum
-// der Gastgeber (Platz 0) die Arena wie immer, und jedes andere Gerät wird zu einem Controller für ihn: Stick, Waffe,
-// Aufrichten, Sprint, Schleichen, Modus, Steuerkreuz für die Menüs, dazu eine kleine Karte der Arena.
+// In einer Runde (mehrere CoMsolen, siehe REGELN.md) gibt es nur die Arena, und zwar als Mehrspieler-Arena für bis zu
+// sechs Menschen. Der Gastgeber (Platz 0) legt Energiegrenze, Arena und Spielart fest. Jeder baut seinen Bot in der
+// Garage auf seinem eigenen Gerät und schickt ihn ab. Gekämpft wird beim Gastgeber, denn die 3D-Physik rechnet nur ein
+// Gerät: Während des Kampfs wird jedes Gast-Gerät zum Controller (Stick, Waffe, Aufrichten, Sprint, Schleichen, Modus,
+// Menü) mit einer kleinen Karte der Arena. Die Arena selbst (Lobby, Aufstellung) steht in src/rundeView.js.
 // Beim Gastgeber taucht jeder Gast als weiterer Controller auf (navigator.getGamepads), mit Standard-Belegung.
-// Im Mehrspieler-Menü schaltet man ihn wie einen zweiten Controller dazu, der Rest der Arena merkt keinen Unterschied.
 //
-//   Gast → Gastgeber   funke { t: 'pad', k, a }      Knöpfe (Bitmaske nach Standard-Belegung) und linker Stick, 30-mal pro Sekunde
-//   Gastgeber → Gast   funke { t: 's', … }           was gerade läuft, welchen Bot der Gast fährt, wo alle Bots stehen (5-mal pro Sekunde)
-//                      sende { t: 'rumble', d, s }   Rütteln wie beim echten Controller
+//   Gast → Gastgeber   sende { t: 'hallo' }                       Gast ist da und will den Stand der Lobby
+//                      sende { t: 'bot', konfig, aussehen, tuning } Bot ist fertig (oder { t: 'bot', weg: true }: baut wieder)
+//                      funke { t: 'pad', k, a }                     Knöpfe (Bitmaske nach Standard-Belegung) und linker Stick,
+//                                                                   30-mal pro Sekunde, nur während eines Kampfs
+//   Gastgeber → Gast   sende { t: 'arena', … }                     Stand der Lobby: Energie, Arena, Spielart, wer bereit ist
+//                      sende { t: 'ergebnis', titel }              wer den letzten Kampf gewonnen hat
+//                      funke { t: 's', … }                         was gerade läuft, welchen Bot der Gast fährt, wo alle Bots
+//                                                                   stehen (5-mal pro Sekunde)
+//                      sende { t: 'rumble', d, s }                 Rütteln wie beim echten Controller
 //
-// Ohne Runde (oder allein in der Runde) tut diese Datei nichts.
+// Die Spielseite (src/rundeView.js) redet über window.RKA_RUNDE mit dieser Datei. Ohne Runde (oder allein in der Runde)
+// tut diese Datei nichts.
 (() => {
   'use strict';
   const runde = window.CoMsoleRunde;
-  // Der Name, den sich ein Spieler in der Runde gegeben hat (ältere CoMsolen: Platz N, der Gastgeber heißt so)
-  const spielerName = (p) => (runde && runde.namen && runde.namen[p]) || (p === 0 ? 'Gastgeber' : `Platz ${p + 1}`);
-  const gastgeberName = () => (runde.namen && runde.namen[0]) || '';
   if (!runde) return;
-  if (runde.ich === 0) gastgeber(); else { window.RKA_FERNSTEUERUNG = true; fernsteuerung(); }
+  // Der Name, den sich ein Spieler in der Runde gegeben hat (ältere CoMsolen: keiner)
+  const nameVon = (p) => (runde.namen && runde.namen[p]) || '';
+  const spielerName = (p) => nameVon(p) || (p === 0 ? 'Gastgeber' : `Platz ${p + 1}`);
+
+  // Brücke zur Spielseite. Was ankommt, bevor das Spiel geladen ist (Physik lädt eine Weile), wartet in der Schlange.
+  const schlange = [];
+  const bruecke = {
+    rolle: runde.ich === 0 ? 'gastgeber' : 'gast',
+    ich: () => runde.ich,
+    spieler: () => [...(runde.spieler || [0])].sort((x, y) => x - y),
+    name: nameVon,      // Platz → Name aus der Runde ('' bei älteren CoMsolen)
+    // Runden-Arena an? Beim Gastgeber, sobald jemand mitspielt; ein Gast ist immer in der Runde
+    an: () => runde.ich !== 0 || (runde.spieler || []).length > 1,
+    sende: (d, an) => runde.sende(d, an),
+    beiNachricht: null, // (daten, von) => …   setzt src/rundeView.js
+    beiSpielern: null,  // (spieler) => …
+    beiFern: null,      // Gast: (an) => …     die Fernsteuerung liegt über dem Spiel (an) oder ist wieder weg
+    abholen(f) { this.beiNachricht = f; for (const [d, von] of schlange.splice(0)) f(d, von); },
+  };
+  const weiter = (d, von) => { if (bruecke.beiNachricht) bruecke.beiNachricht(d, von); else schlange.push([d, von]); };
+  window.RKA_RUNDE = bruecke;
+  if (runde.ich === 0) gastgeber(); else fernsteuerung();
 
   // ---------- Gastgeber: jeder Gast ist ein Controller ----------
   function gastgeber() {
     const fern = new Map();   // Platz → { knoepfe, achsen, zeit }
     const echt = navigator.getGamepads ? navigator.getGamepads.bind(navigator) : () => [];
     const knopf = (an) => ({ pressed: an, touched: an, value: an ? 1 : 0 });
+    // Jeder Gast der Runde ist ein Controller, solange die Runden-Arena an ist – auch wenn er gerade nichts drückt. So
+    // bleibt die Reihenfolge der Controller stabil und die Aufstellung kann jedem Gast seinen eigenen zuteilen.
+    // Schickt ein Gast eine Sekunde nichts (Kampf vorbei, Verbindung hakt), stehen seine Knöpfe still.
     navigator.getGamepads = () => {
       const liste = [...echt()];
-      for (const [p, f] of [...fern].sort((a, b) => a[0] - b[0])) {
+      if (!bruecke.an()) return liste;
+      const jetzt = performance.now();
+      for (const p of bruecke.spieler()) {
+        if (p === 0) continue;
+        const f = fern.get(p), frisch = f && jetzt - f.zeit < 1000;
         liste.push({
           // Die Arena zeigt den Teil vor der Klammer als Namen des Controllers: der Name des Spielers aus der Runde
-          id: `${spielerName(p)} · Fernsteuerung (CoMsole Platz ${p + 1})`, index: liste.length, connected: true, mapping: 'standard', timestamp: f.zeit,
-          axes: f.achsen.slice(), buttons: Array.from({ length: 18 }, (_, i) => knopf(!!(f.knoepfe & (1 << i)))),
+          id: `${spielerName(p)} · Fernsteuerung (CoMsole Platz ${p + 1})`, index: liste.length, connected: true, mapping: 'standard', timestamp: f ? f.zeit : 0,
+          axes: frisch ? f.achsen.slice() : [0, 0, 0, 0], buttons: Array.from({ length: 18 }, (_, i) => knopf(!!(frisch && f.knoepfe & (1 << i)))),
           vibrationActuator: { playEffect: (art, o = {}) => { runde.sende({ t: 'rumble', d: o.duration | 0, s: +(o.strongMagnitude || 0).toFixed(2) }, p); return Promise.resolve('complete'); } },
         });
       }
       return liste;
     };
     runde.beiDaten = (d, von) => {
-      if (!d || d.t !== 'pad' || von === 0) return;
-      const a = Array.isArray(d.a) ? d.a : [];
-      fern.set(von, { knoepfe: d.k | 0, achsen: [kl(+a[0] || 0), kl(+a[1] || 0), 0, 0], zeit: performance.now() });
+      if (!d || von === 0) return;
+      if (d.t === 'pad') {
+        const a = Array.isArray(d.a) ? d.a : [];
+        fern.set(von, { knoepfe: d.k | 0, achsen: [kl(+a[0] || 0), kl(+a[1] || 0), 0, 0], zeit: performance.now() });
+        return;
+      }
+      weiter(d, von);
     };
-    runde.beiSpielern = (spieler) => { for (const p of fern.keys()) if (!spieler.includes(p)) fern.delete(p); };
+    runde.beiSpielern = (spieler) => {
+      for (const p of fern.keys()) if (!spieler.includes(p)) fern.delete(p);
+      if (bruecke.beiSpielern) bruecke.beiSpielern(bruecke.spieler());
+    };
 
     // Was die Gäste auf ihrer Karte sehen
     setInterval(() => {
-      if (!fern.size) return;
+      if (!bruecke.an()) return;
       const app = window.RKA_APP, arena = app && app.arena;
       const kampf = !!(arena && arena.laeuft);
       const bots = kampf ? (arena.bots || []).map((b) => {
         try {
           const { pos, quat } = b.pose();
           const yaw = Math.atan2(2 * (quat.w * quat.y + quat.x * quat.z), 1 - 2 * (quat.y * quat.y + quat.x * quat.x));
-          return [r2(pos.x), r2(pos.z), r2(yaw), b.teamNr | 0, b.alive === false ? 0 : 1, b.mensch == null ? -1 : b.mensch];
+          return [r2(pos.x), r2(pos.z), r2(yaw), b.teamNr | 0, b.alive === false || b.raus ? 0 : 1, b.mensch == null ? -1 : b.mensch];
         } catch { return null; }
       }).filter(Boolean) : [];
       const groesse = kampf && arena.halb ? r2(arena.halb) : 1.8;
-      for (const p of fern.keys()) {
+      for (const p of bruecke.spieler()) {
+        if (p === 0) continue;
         // Welchen Menschen fährt dieser Gast? Sein Controller trägt seinen Platz im Namen.
         const m = kampf ? (arena.menschen || []).find((x) => x.pad && x.pad.roh && String(x.pad.roh.id).endsWith(`(CoMsole Platz ${p + 1})`)) : null;
         runde.funke({ t: 's', kampf, pause: !!(arena && arena.pause), mensch: m ? m.nr : -1, bots, g: groesse }, p);
@@ -65,17 +106,20 @@
     }, 200);
   }
 
-  // ---------- Gast: das Gerät wird zum Controller ----------
+  // ---------- Gast: im Kampf wird das Gerät zum Controller ----------
+  // Außerhalb des Kampfs läuft auf dem Gast-Gerät das Spiel selbst (Lobby und Garage, src/rundeView.js). Sobald der
+  // Gastgeber einen Kampf startet, legt sich die Fernsteuerung darüber; nach dem Kampf geht sie wieder weg.
   function fernsteuerung() {
     const K = { waffe: 0, auf: 1, modus: 3, schleich: 4, sprint: 5, start: 9, hoch: 12, runter: 13, links: 14, rechts: 15 };
     const FARBEN = ['#3a86ff', '#ff3b4a', '#2ec27e', '#f6c343', '#a35cff', '#ff8a1f']; // Teamfarben wie in src/mehrspieler.js
-    let knoepfe = 0, lx = 0, ly = 0, stand = null;
+    let knoepfe = 0, lx = 0, ly = 0, stand = null, sichtbar = false;
     const tasten = new Set();
     const css = `
-      html, body { margin: 0; height: 100%; background: #14110e; color: #f2ece2; font: 600 15px/1.3 system-ui, -apple-system, sans-serif;
+      html.rka-fern, html.rka-fern body { margin: 0; height: 100%; background: #14110e; color: #f2ece2; font: 600 15px/1.3 system-ui, -apple-system, sans-serif;
         overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
-      body > *:not(#fern) { display: none !important; }
-      #fern { position: fixed; inset: 0; display: grid; grid-template-rows: auto 1fr auto; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+      html.rka-fern body > *:not(#fern) { display: none !important; }
+      #fern { display: none; }
+      html.rka-fern #fern { position: fixed; inset: 0; z-index: 100000; display: grid; grid-template-rows: auto 1fr auto; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
       #fern header { padding: 10px 14px; display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
       #fern header b { color: #ff5a3c; letter-spacing: .04em; }
       #fern .lage { opacity: .85; text-align: right; }
@@ -130,15 +174,28 @@
       stick.addEventListener('pointermove', (e) => { if (e.pointerId === finger) zieh(e); });
       const los = (e) => { if (e.pointerId !== finger) return; finger = null; lx = ly = 0; knauf.style.transform = ''; };
       stick.addEventListener('pointerup', los); stick.addEventListener('pointercancel', los);
-      document.addEventListener('contextmenu', (e) => e.preventDefault());
+      document.addEventListener('contextmenu', (e) => { if (sichtbar) e.preventDefault(); });
       // Tastatur am Gast-Gerät: WASD/Pfeile, Leertaste Waffe, R Aufrichten, Umschalt Sprint, C Schleichen, Q Modus, Enter Menü
       const TASTE = { ' ': 'waffe', r: 'auf', shift: 'sprint', c: 'schleich', q: 'modus', enter: 'start' };
-      addEventListener('keydown', (e) => { tasten.add(e.key.toLowerCase()); if (TASTE[e.key.toLowerCase()] || e.key.startsWith('Arrow')) e.preventDefault(); });
-      addEventListener('keyup', (e) => tasten.delete(e.key.toLowerCase()));
+      // Nur solange die Fernsteuerung zu sehen ist – sonst gehören die Tasten dem Spiel (Garage, Namensfeld)
+      addEventListener('keydown', (e) => {
+        if (!sichtbar) return;
+        tasten.add(e.key.toLowerCase());
+        if (TASTE[e.key.toLowerCase()] || e.key.startsWith('Arrow')) e.preventDefault();
+        e.stopImmediatePropagation();
+      }, true);
+      addEventListener('keyup', (e) => { tasten.delete(e.key.toLowerCase()); if (sichtbar) e.stopImmediatePropagation(); }, true);
       addEventListener('blur', () => tasten.clear());
 
-      // 30-mal pro Sekunde: Stand an den Gastgeber (Touch, Tastatur und ein echter Controller am Gast-Gerät zusammen)
+      // 30-mal pro Sekunde während des Kampfs: Stand an den Gastgeber (Touch, Tastatur und ein echter Controller am
+      // Gast-Gerät zusammen). Nach dem Kampf geht noch einmal „nichts gedrückt“ raus.
+      let zuletzt = false;
       setInterval(() => {
+        if (!sichtbar) {
+          if (zuletzt) { zuletzt = false; knoepfe = 0; lx = ly = 0; tasten.clear(); runde.funke({ t: 'pad', k: 0, a: [0, 0] }, 0); }
+          return;
+        }
+        zuletzt = true;
         let k = knoepfe, x = lx, y = ly;
         for (const [t, n] of Object.entries(TASTE)) if (tasten.has(t)) k |= 1 << K[n];
         const h = (a, b) => (tasten.has(a) || tasten.has(b) ? 1 : 0);
@@ -158,9 +215,24 @@
       runde.beiDaten = (d, von) => {
         if (von !== 0 || !d) return;
         if (d.t === 's') stand = { ...d, zeit: performance.now() };
-        if (d.t === 'rumble' && navigator.vibrate) try { navigator.vibrate(Math.min(400, d.d | 0)); } catch { /* egal */ }
+        else if (d.t === 'rumble') { if (sichtbar && navigator.vibrate) try { navigator.vibrate(Math.min(400, d.d | 0)); } catch { /* egal */ } }
+        else weiter(d, von);
       };
-      runde.beiSpielern = (spieler) => { if (!spieler.includes(0)) stand = null; };
+      runde.beiSpielern = (spieler) => {
+        if (!spieler.includes(0)) stand = null;
+        if (bruecke.beiSpielern) bruecke.beiSpielern(bruecke.spieler());
+      };
+      // Dem Gastgeber sagen, dass hier jemand ist – er schickt dann den Stand der Lobby
+      runde.sende({ t: 'hallo' }, 0);
+
+      // Fernsteuerung zeigen, solange beim Gastgeber ein Kampf läuft
+      const zeige = (an) => {
+        if (an === sichtbar) return;
+        sichtbar = an;
+        document.documentElement.classList.toggle('rka-fern', an);
+        if (!an) { finger = null; lx = ly = 0; knauf.style.transform = ''; knoepfe = 0; for (const b of f.querySelectorAll('button.an')) b.classList.remove('an'); }
+        if (bruecke.beiFern) try { bruecke.beiFern(an); } catch (e) { console.error(e); }
+      };
 
       // Karte der Arena: Draufsicht, alle Bots als Pfeile in Teamfarbe, der eigene mit Ring
       const g = karte.getContext('2d');
@@ -170,11 +242,10 @@
         if (karte.width !== Math.round(w * dpr) || karte.height !== Math.round(h * dpr)) { karte.width = Math.round(w * dpr); karte.height = Math.round(h * dpr); }
         g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
         const alt = !stand || performance.now() - stand.zeit > 2500;
-        lage.textContent = alt ? `Warte auf ${gastgeberName() || 'den Gastgeber'} …`
-          : !stand.kampf ? `${gastgeberName() || 'Der Gastgeber'} wählt den Kampf. Im Mehrspieler-Menü wirst du als Controller dazugeschaltet.`
-          : stand.mensch < 0 ? 'Kampf läuft – du fährst diesmal nicht mit'
+        zeige(!alt && !!stand.kampf);
+        if (!sichtbar) return;
+        lage.textContent = stand.mensch < 0 ? 'Kampf läuft – du schaust diesmal zu'
           : stand.pause ? 'Pause' : `Du fährst Spieler ${stand.mensch + 1}`;
-        if (alt || !stand.kampf) return;
         const halb = stand.g || 1.8, s = Math.min(w, h) * 0.9 / (2 * halb), cx = w / 2, cy = h / 2;
         g.strokeStyle = '#3a322a'; g.lineWidth = 2; g.fillStyle = '#1b1713';
         g.fillRect(cx - halb * s, cy - halb * s, 2 * halb * s, 2 * halb * s); g.strokeRect(cx - halb * s, cy - halb * s, 2 * halb * s, 2 * halb * s);
