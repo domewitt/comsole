@@ -93,6 +93,7 @@
   const runde = {
     ich: 0,          // mein Platz. Platz 0 ist der Gastgeber und immer dabei
     spieler: [0],    // die Plätze aller, die gerade mitspielen, mich eingeschlossen
+    namen: {},       // Platz -> Name, den sich der Spieler gegeben hat (fehlt bei älteren CoMsolen)
     // Daten (alles, was JSON kann) an alle anderen oder nur an einen Platz. sende kommt sicher und in der richtigen
     // Reihenfolge an. funke ist für Dinge, die ständig neu kommen (Positionen): schneller, darf aber verloren gehen.
     sende(daten, an) { konsole && konsole.rundeSende && konsole.rundeSende(JSON.stringify(daten), an, false); },
@@ -100,7 +101,7 @@
     beiDaten: null,    // (daten, von) => …   von = Platz des Absenders
     beiSpielern: null, // (spieler) => …      jemand ist dazugekommen oder gegangen
   };
-  const setzeRunde = (text) => { const s = JSON.parse(text); runde.ich = s.ich; runde.spieler = s.spieler; };
+  const setzeRunde = (text) => { const s = JSON.parse(text); runde.ich = s.ich; runde.spieler = s.spieler; runde.namen = s.namen || {}; };
   try { if (konsole && konsole.rundeStand) setzeRunde(konsole.rundeStand()); } catch { /* ältere CoMsole */ }
   window.CoMsoleRunde = runde;
 
