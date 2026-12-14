@@ -57,7 +57,7 @@
     try { return [...(navigator.getGamepads?.() || [])].some((p) => p && /CoMsole Touch/.test(p.id)); } catch { return false; }
   }
 
-  // Lässt Platz für das Touch-Steuerkreuz der CoMsole, damit es das Spielfeld nicht verdeckt
+  // Lässt Platz für die Touch-Steuerung der CoMsole, damit es das Spielfeld nicht verdeckt
   function flaeche(B, H, cssB, cssH, pad) {
     let x = 0, y = 0, w = cssB, h = cssH;
     if (pad) { if (cssB > cssH) { x = 190; w = cssB - 380; } else h = cssH - 230; }

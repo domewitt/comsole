@@ -2,7 +2,7 @@
 // Es sorgt dafür, dass
 //   1. jede Karte ihren eigenen Speicher hat (localStorage mit Vorsilbe „karte:<id>:“),
 //   2. die CoMsole das Spiel anhalten kann (Bildschleife, Töne, Eingaben),
-//   3. das Touch-Steuerkreuz der CoMsole als ganz normaler Controller ankommt,
+//   3. die Touch-Steuerung der CoMsole (Stick und Knöpfe) als ganz normaler Controller ankommt,
 //   4. die Pause-Taste (Home, Pos1 oder Umschalt+Esc) immer der CoMsole gehört.
 // Das Spiel merkt davon nichts und braucht dafür keinen eigenen Code.
 //   5. Spiele für Runden (mehrere CoMsolen, jede auf ihrem Gerät) bekommen window.CoMsoleRunde.
@@ -64,7 +64,7 @@
     for (const m of document.querySelectorAll('audio,video')) { if (angehalten && !m.paused) { m.dataset.comsoleWeiter = ''; m.pause(); } else if (!angehalten && m.dataset.comsoleWeiter !== undefined) { delete m.dataset.comsoleWeiter; echtesPlay.call(m).catch(() => {}); } }
   };
 
-  // 3. Controller: echte Controller plus das Touch-Steuerkreuz der CoMsole
+  // 3. Controller: echte Controller plus die Touch-Steuerung der CoMsole
   const echteGamepads = navigator.getGamepads ? navigator.getGamepads.bind(navigator) : () => [];
   const leer = (p) => p && ({ id: p.id, index: p.index, connected: p.connected, mapping: p.mapping, timestamp: p.timestamp,
     axes: p.axes.map(() => 0), buttons: p.buttons.map(() => ({ pressed: false, touched: false, value: 0 })) });
