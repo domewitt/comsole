@@ -490,7 +490,14 @@ async function nimmKarte(datei) {
   if (istPng) datei = new File([datei], id + '.spiel.png', { type: 'image/png' }); // egal wie sie gereist ist
   let bild = istPng ? datei : null;
   if (!bild && eintraege.has('cover.png')) bild = await leseDatei(datei, eintraege.get('cover.png'));
-  await ablage('readwrite', (s) => s.put({ id, info, datei, bild, presse, datum: Date.now() }, id));
+  // Eine Karte im Regal ersetzt nur dieselbe Presse (oder die Stammpresse). Sonst könnte jede andere Presse eine
+  // Karte mit gleicher id unterschieben, auch über die Runde. Wer wirklich tauschen will, wirft die alte erst aus.
+  const presseSchluessel = JSON.parse(await (await leseDatei(datei, eintraege.get('siegel.json'))).text()).presse.schluessel;
+  const alt = await ablage('readonly', (s) => s.get(id));
+  if (alt && presseSchluessel !== STAMM && (alt.presseSchluessel ? alt.presseSchluessel !== presseSchluessel : alt.presse && alt.presse !== presse)) {
+    throw new Error(`Im Regal steckt schon „${alt.info?.titel || id}“ von einer anderen Presse. Erst auswerfen.`);
+  }
+  await ablage('readwrite', (s) => s.put({ id, info, datei, bild, presse, presseSchluessel, datum: Date.now() }, id));
   navigator.serviceWorker?.controller?.postMessage({ vergiss: id });
   return { id, info, alsDokument: istPng && !alsBild };
 }
