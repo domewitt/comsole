@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "id": "kraxelschlange",
+  "titel": "Kraxelschlange",
+  "version": "0.1",
+  "von": "CoMsole",
+  "serie": "Minispiele",
+  "nummer": 7,
+  "spieler": [1, 1],
+  "art": "Puzzle",
+  "controller": true,
+  "touch": true,
+  "farbe": "#5aae46",
+  "abgeleitet_von": null,
+  "datum": "2026-12-14"
+}

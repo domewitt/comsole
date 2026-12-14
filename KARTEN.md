@@ -11,3 +11,13 @@ Jedes Spiel, das als CoMsole-Karte gepresst wurde, mit dem neuesten Stand. Wer e
 | Wort-Trow | `wort-trow` | 1.4 | CoMsole | Minispiele 4 | 2 | Party | 1,9 MB (Light) | eigene | [spiele/karten/wort-trow.spiel.png](spiele/karten/wort-trow.spiel.png) |
 
 Frühere Versionen: Roboter Kampf Arena 1.6 (14,3 MB, ohne Logo im Bild), 1.4 (bis 2 Spieler, 8,6 MB und eine leichte Fassung mit 27,7 MB).
+
+## Warten auf die Presse
+
+Fertig gebaut, aber noch nicht gepresst. Pressen auf dem Rechner mit dem Stammschlüssel: `sh spiele/presse.sh <id>`, danach oben eintragen und hier streichen.
+
+| Spiel | id | Version | Spieler | Art | Stand | Ordner |
+|---|---|---|---|---|---|---|
+| Wortbrücke | `wortbruecke` | 1.0 | 2–8 | Wortspiel | fertig, mit Neustart-Taste | [spiele/wortbruecke/](spiele/wortbruecke/) |
+| Tiefenangel | `tiefenangel` | 1.0 | 1 | Geschick | fertig | [spiele/tiefenangel/](spiele/tiefenangel/) |
+| Kraxelschlange | `kraxelschlange` | 0.1 | 1 | Puzzle | Entwurf: 8 Level, Kletter-Physik | [spiele/kraxelschlange/](spiele/kraxelschlange/) |
