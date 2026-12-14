@@ -2,15 +2,16 @@
   "format": 1,
   "id": "tipp-duell",
   "titel": "Tipp-Duell",
-  "version": "1.0",
+  "version": "1.1",
   "von": "CoMsole",
   "serie": "Minispiele",
   "nummer": 10,
   "spieler": [1, 2],
   "art": "Party",
+  "runde": true,
   "controller": true,
   "touch": true,
   "farbe": "#e5483a",
   "abgeleitet_von": null,
-  "datum": "2026-12-12"
+  "datum": "2026-12-14"
 }

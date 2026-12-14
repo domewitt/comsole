@@ -2,15 +2,16 @@
   "format": 1,
   "id": "wortbruecke",
   "titel": "Wortbrücke",
-  "version": "1.0",
+  "version": "1.1",
   "von": "CoMsole",
   "serie": "Minispiele",
   "nummer": 15,
   "spieler": [2, 8],
   "art": "Wortspiel",
+  "runde": true,
   "controller": true,
   "touch": true,
   "farbe": "#17377a",
   "abgeleitet_von": null,
-  "datum": "2026-12-13"
+  "datum": "2026-12-14"
 }

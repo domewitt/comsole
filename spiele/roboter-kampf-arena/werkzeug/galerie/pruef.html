@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Gegner-Prüfung</title>
+<!-- Prüfansicht für den Bau einzelner Gegner: je Bot vier Blickwinkel groß. Aufruf: pruef.html?n=1,2,3 -->
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
+<style>
+  body { margin: 0; padding: 8px; background: #1d3b5f; color: #f6f4ee; font: 15px 'Barlow Condensed', sans-serif; width: 1400px; }
+  .k { display: grid; grid-template-columns: 220px repeat(4, 1fr); gap: 4px; margin-bottom: 6px; background: #16304d; align-items: center; }
+  .k img { width: 100%; display: block; } .k b { font-size: 20px; display: block; } .k div { padding: 6px; }
+</style></head><body><div id="raster"></div>
+<script type="module">
+import { KAT, generiereBot } from '../../src/module.js';
+import { echtBild } from '../../src/modell.js';
+import { gegnerFuerStufe } from '../../src/leiter.js';
+const q = new URLSearchParams(location.search);
+const ns = (q.get('n') || '1').split(',').map(Number);
+for (const n of ns) {
+  const g = gegnerFuerStufe(n);
+  // &nackt=1: ohne Deko, um Waffe und Rumpf allein zu sehen
+  if (q.get('nackt')) g.bp = generiereBot({ ...g.konfig, deko: [] }, { name: g.name, nummer: n, farbe: g.farbe, akzent: g.akzent, teile: g.teile });
+  const k = document.createElement('div'); k.className = 'k';
+  k.innerHTML = `<div><b>${n} · ${g.name}</b>${g.stil}<br>${g.charakter || ''} · ${g.art || ''}</div>`;
+  // vorne schräg, Seite, hinten schräg, frontal
+  for (const d of [Math.PI + 0.7, Math.PI / 2, 0.7, Math.PI]) k.append(echtBild(g.bp, KAT, { breite: 400, hoehe: 300, drehung: d, groesse: 1.6 }));
+  document.getElementById('raster').append(k);
+}
+document.title = 'fertig';
+</script></body></html>

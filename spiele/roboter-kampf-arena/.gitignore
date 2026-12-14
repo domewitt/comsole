@@ -1,0 +1,22 @@
+.DS_Store
+__pycache__/
+*.pyc
+node_modules/
+.claude/settings.local.json
+videos/
+werkzeug/studie/node_modules
+werkzeug/studie/erg-*
+werkzeug/studie/package*.json
+
+# Abgelegte Originale (werden sortiert, umbenannt oder umgewandelt nach musik/<richtung>/ kopiert)
+musik/neu/
+
+# Abgelegte Geräusch-Originale (werden mit werkzeug/geraeusche/schneide.py zugeschnitten)
+geraeusche/neu/
+
+# Versandfassung (gebaut mit werkzeug/versand/baue.mjs)
+/versand/
+werkzeug/versand/node_modules
+
+# Zugangsschlüssel (ElevenLabs), nie ins Repo
+.env.local

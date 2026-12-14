@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Kombi-Ansicht</title>
+<!-- Prüfansicht: ein Bot formatfüllend, ohne Garage drumherum. Aufruf: /werkzeug/kombis/ansicht.html#{"chassis":"invertierbar",...}
+     Konsole: zeige({ ...konfig }, [x, y, z]) – Blickrichtung von der Botmitte aus. -->
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
+<style>html,body{margin:0;height:100%;background:#1d3b5f;overflow:hidden}#info{position:fixed;left:8px;top:6px;color:#f6f4ee;font:13px sans-serif}</style>
+</head><body><div id="info"></div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { KAT, generiereBot, STANDARD_KONFIG } from '../../src/module.js';
+import { computeStats } from '../../src/model.js';
+import { buildPartObject, verlaeufeMalen } from '../../src/meshes.js';
+const MM = 0.001;
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+r.setPixelRatio(devicePixelRatio); r.setSize(innerWidth, innerHeight); document.body.append(r.domElement);
+const szene = new THREE.Scene(); szene.background = new THREE.Color('#1d3b5f');
+szene.add(new THREE.HemisphereLight('#ffffff', '#445566', 2.2));
+const sonne = new THREE.DirectionalLight('#ffffff', 2.2); sonne.position.set(1, 2, 1.5); szene.add(sonne);
+const boden = new THREE.Mesh(new THREE.CircleGeometry(0.4, 48), new THREE.MeshStandardMaterial({ color: '#333' })); boden.rotation.x = -Math.PI / 2; szene.add(boden);
+const kam = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.01, 10);
+const orbit = new OrbitControls(kam, r.domElement);
+const gruppe = new THREE.Group(); szene.add(gruppe);
+window.zeige = (k = {}, dir = [1, 0.5, 0.9], abst = 0.45) => {
+  const konfig = { ...STANDARD_KONFIG, deko: [], ...k };
+  const bp = generiereBot(konfig, { farbe: '#e63946', akzent: '#ffb703' });
+  const st = computeStats(bp, KAT);
+  while (gruppe.children.length) gruppe.remove(gruppe.children[0]);
+  for (const p of bp.parts) gruppe.add(buildPartObject(p, KAT));
+  verlaeufeMalen(gruppe, bp.parts);
+  gruppe.position.set(-(st.min[0] + st.max[0]) / 2 * MM, -st.boden * MM, -(st.min[2] + st.max[2]) / 2 * MM);
+  orbit.target.set(0, (st.max[1] - st.boden) / 2 * MM, 0);
+  const n = Math.hypot(...dir); kam.position.set(dir[0] / n * abst, orbit.target.y + dir[1] / n * abst, dir[2] / n * abst); orbit.update();
+  document.getElementById('info').textContent = JSON.stringify(Object.fromEntries(Object.entries(konfig).filter(([key]) => key in k)));
+  return st.invertierbar;
+};
+(function lauf() { r.render(szene, kam); requestAnimationFrame(lauf); })();
+let start = {}; try { start = JSON.parse(decodeURIComponent(location.hash.slice(1)) || '{}'); } catch {}
+zeige(start);
+</script></body></html>

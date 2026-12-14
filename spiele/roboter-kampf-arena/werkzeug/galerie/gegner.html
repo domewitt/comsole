@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Gegner-Galerie</title>
+<!-- Prüfansicht: alle Leiter-Gegner (Stufe 1–150) mit Name, Charakter und Kampfweise auf einen Blick.
+     Aufruf: /werkzeug/galerie/gegner.html?von=1&bis=150   (&variante=1 zeigt die Turnier-Varianten) -->
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
+<style>
+  body { margin: 0; padding: 12px; background: #1d3b5f; color: #f6f4ee; font: 13px 'Barlow Condensed', sans-serif; }
+  #raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 10px; }
+  .k { background: #16304d; border-radius: 2px; padding: 6px 8px 8px; }
+  .k .bilder { display: flex; } .k img { width: 50%; display: block; }
+  .k b { font-size: 16px; display: block; } .k i { opacity: .8; display: block; min-height: 2.4em; } .k small { opacity: .6; }
+  .boss { outline: 2px solid #e0b23a; }
+  .gross #raster { grid-template-columns: 1fr 1fr; } .gross .k img { width: 100%; } .gross .k img:first-child { display: none; }
+.kompakt #raster { grid-template-columns: repeat(5, 1fr); gap: 2px; } .kompakt .k { padding: 1px 3px 3px; } .kompakt .k i, .kompakt .k small { display: none; } .kompakt .k b { font-size: 11px; }
+</style></head><body><div id="raster"></div>
+<script type="module">
+import { KAT } from '../../src/module.js';
+import { echtBild } from '../../src/modell.js';
+import { gegnerFuerStufe } from '../../src/leiter.js';
+const q = new URLSearchParams(location.search);
+const von = +(q.get('von') || 1), bis = +(q.get('bis') || 150), variante = +(q.get('variante') || 0);
+const raster = document.getElementById('raster');
+// ?charaktere=1: je Charakter ein Vertreter (der erste ab Stufe 20), groß
+let stufen = Array.from({ length: bis - von + 1 }, (_, i) => von + i);
+if (q.get('kompakt')) document.body.classList.add('gross', 'kompakt');
+if (q.get('charaktere')) {
+  const gesehen = new Map();
+  for (let n = 1; n <= 150; n++) { const c = gegnerFuerStufe(n).charakter; if (c && (!gesehen.has(c) || (gesehen.get(c) < 20 && n >= 20))) gesehen.set(c, n); }
+  stufen = [...gesehen.values()].sort((a, b) => a - b).slice(von - 1, bis);
+  document.body.classList.add('gross');
+}
+for (const n of stufen) {
+  const g = gegnerFuerStufe(n, variante);
+  const k = document.createElement('div');
+  k.className = `k ${g.boss ? 'boss' : ''}`;
+  const bilder = document.createElement('div'); bilder.className = 'bilder';
+  bilder.append(echtBild(g.bp, KAT, { breite: 400, hoehe: 320, drehung: Math.PI + 0.6 }), echtBild(g.bp, KAT, { breite: 400, hoehe: 320, drehung: 0.9 }));
+  k.append(bilder);
+  k.insertAdjacentHTML('beforeend', `<b>${n} · ${g.name}</b><small>${g.stil} · ${g.charakter || 'Legende'} · ${g.art || '–'}</small>`);
+  raster.append(k);
+  if (n % 10 === 0) await new Promise((r) => setTimeout(r, 0));
+}
+document.title = 'fertig';
+</script></body></html>

@@ -51,8 +51,8 @@
   },
   "luftkissen": {
    "titel": "Luftkissen",
-   "version": "1.0",
-   "datum": "2026-12-12",
+   "version": "1.1",
+   "datum": "2026-12-14",
    "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/luftkissen.spiel.png"
   },
   "malzeit": {
@@ -63,8 +63,8 @@
   },
   "roboter-kampf-arena": {
    "titel": "Roboter Kampf Arena",
-   "version": "1.7",
-   "datum": "2026-12-12",
+   "version": "1.8",
+   "datum": "2026-12-14",
    "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/roboter-kampf-arena.spiel.png"
   },
   "ruinenlauf": {
@@ -105,8 +105,8 @@
   },
   "tipp-duell": {
    "titel": "Tipp-Duell",
-   "version": "1.0",
-   "datum": "2026-12-12",
+   "version": "1.1",
+   "datum": "2026-12-14",
    "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/tipp-duell.spiel.png"
   },
   "wort-trow": {
@@ -117,8 +117,8 @@
   },
   "wortbruecke": {
    "titel": "Wortbrücke",
-   "version": "1.0",
-   "datum": "2026-12-13",
+   "version": "1.1",
+   "datum": "2026-12-14",
    "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/wortbruecke.spiel.png"
   }
  }

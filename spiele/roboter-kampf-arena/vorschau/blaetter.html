@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<title>Planschrank – Blätter prüfen</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600&family=Caveat:wght@500;600&family=Source+Serif+4:ital@0;1&display=swap">
+<link rel="stylesheet" href="../styles.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/","@dimforge/rapier3d-compat":"https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.12.0/rapier.es.js"}}</script>
+<style>body{margin:0;background:#222} .ps-overlay{opacity:1;transition:none} .ps-rahmen{animation:none}</style>
+</head><body>
+<script type="module">
+// Testseite: zeigt ein Blatt aus dem Planschrank fertig gezeichnet (?n=Stufe, ?stempel=sieg|niederlage, ?pause für Lichtpause)
+import { Planschrank } from '../src/planschrank.js';
+import { storyKampf } from '../src/story.js';
+const q = new URLSearchParams(location.search);
+const n = +(q.get('n') || 1);
+const spiel = { konfig: { waffe: 'keine', heckwaffe: 'keine', panzer: {}, extras: [] }, erforscht: {}, aussehen: {}, tuning: {}, stufe: 11 };
+const ps = window.ps = new Planschrank({});
+if (q.has('pause')) ps.stil = 'pause'; else ps.stil = 'papier';
+if (q.has('schrank')) ps.schrank(spiel, (i) => storyKampf(i, spiel).g);
+else if (q.has('mappe')) ps.mappe({ nr: 1, name: 'Hinterhof-Liga', info: 'Garagentor auf, Bot raus.' }, spiel, (i) => storyKampf(i, spiel).g);
+else {
+  const st = q.get('stempel');
+  ps.blatt(n, storyKampf(n, spiel).g, st ? { nachKampf: { sieg: st === 'sieg' } } : {});
+  if (!st && q.has('fertig')) { const t = setInterval(() => { if (ps.spieler?.bereit) { clearInterval(t); ps.spieler.allesZeigen(); } }, 100); }
+}
+</script></body></html>
