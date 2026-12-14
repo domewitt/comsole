@@ -10,7 +10,7 @@ Vier kleine Spiele, fertig gepresst in `karten/`. Drei im grünen LCD-Look, Wort
 | `wort-trow.spiel.png` | Zu zweit: Einer spricht ein Wort ein, der andere hört es rückwärts, spricht es nach und rät aus seinem umgedrehten Versuch das Wort. Braucht Mikrofon und Ton | Knöpfe antippen, oder mit dem Steuerkreuz wählen und A drücken |
 | noch nicht gepresst (`tiefenangel/`) | Tiefenangel: Haken an Fischen und Quallen vorbei in die Tiefe lenken, beim Aufholen möglichst viele Fische einsammeln. Drei Würfe, ganz unten liegt eine Perle | links/rechts lenkt. Handy: linke oder rechte Bildhälfte halten |
 | noch nicht gepresst (`wortbruecke/`) | Wortbrücke: Zu zweit oder mehr, alle zusammen. Einer sieht die gesuchten Wörter und sagt laut ein einziges Wort, das sie verbindet, die anderen tippen an, was gemeint ist. Acht Runden | Wörter und Tasten antippen, oder mit dem Steuerkreuz wählen und A drücken |
-| Entwurf (`kraxelschlange/`) | Kraxelschlange: Kletter-Rätsel mit einer steifen Papierschlange. Kopf heben, solange Körper aufliegt, zur Seite, solange der Schwerpunkt passt, unter Bretter hangeln, solange oben noch was aufliegt. Acht Level bis zum Portal | Steuerkreuz, wischen oder neben den Kopf tippen. B zurück, Y neu |
+| Entwurf (`kraxelschlange/`) | Kraxelschlange: Kletter-Rätsel mit einer steifen Papierschlange. Kopf heben, solange Körper aufliegt, zur Seite, solange der Schwerpunkt passt, unter Bretter hangeln, solange oben noch was aufliegt. Neun Level bis zum Portal | Steuerkreuz, wischen oder neben den Kopf tippen. B zurück, Y neu |
 
 Auf dem Computer gehen auch Pfeiltasten (oder WASD), Leertaste = A, X = B. Jedes Spiel merkt sich seinen Rekord.
 

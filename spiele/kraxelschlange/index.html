@@ -201,6 +201,19 @@ const LEVEL = [
 ..#............#..
 ..##############..
 ..................` },
+  { name: 'Apfelernte', tipp: 'Friss dich lang genug, dann um die Kante und unter dem Boden zum Portal.', karte: `
+..................
+.....^^^^^^^^^^#..
+.....###########..
+......A.A.A.A.A#..
+.......A.A.A.A.#..
+#A.......H.....#..
+##A......1.....#..
+.##A.....2........
+..##A.########....
+...##.A.A.A.A.....
+....############..
+.............P....` },
 ];
 // LEVEL-ENDE
 
@@ -703,7 +716,10 @@ function zeichneGeschafft(dt) {
   const letzte = nr + 1 >= LEVEL.length;
   text(letzte ? 'Alles geschafft!' : 'Geschafft!', 0, -hh * 0.22, hh * 0.2, FARBE.tinte, { breite: w * 0.85 });
   const n = L.aepfel.length;
-  if (n) {
+  if (n > 6) {
+    zeichneApfel(-hh * 0.42, hh * 0.06, hh * 0.08, 50);
+    text(`${fertig.aepfel} von ${n} Äpfeln`, hh * 0.08, hh * 0.06, hh * 0.1, FARBE.tinte, { gewicht: 700, breite: w * 0.6 });
+  } else if (n) {
     for (let i = 0; i < n; i++) {
       const x = (i - (n - 1) / 2) * hh * 0.2, ja = i < fertig.aepfel;
       g.save(); g.globalAlpha = a * (ja ? 1 : 0.25); zeichneApfel(x, hh * 0.06, hh * 0.07, 50 + i); g.restore();
