@@ -916,7 +916,7 @@ function zeigeTreff() {
     verbindet: ['RUNDE ' + eingabe, 'VERBINDE …', ''],
     drin: [`RUNDE: ${n} SPIELER`, `DU BIST PLATZ ${Runde.ich() + 1}`, r && r.laeuft ? 'SPIEL LÄUFT SCHON' : 'GASTGEBER STARTET'],
   }[treff];
-  lcd($('#treff-lcd'), 3, (sp) => (treffHinweis ? umbrechen(treffHinweis, sp).slice(0, 3) : text).map((t) => mitte(t, sp)), { mindest: 22 });
+  lcd($('#treff-lcd'), 3, (sp) => (treffHinweis ? treffHinweis.split('\n').flatMap((z) => umbrechen(z, sp)).slice(0, 3) : text).map((t) => mitte(t, sp)), { mindest: 22 });
   const zuFuss = kameraFehlt || matchMedia('(pointer: fine)').matches; // ohne Kamera geht der Code auch über die Zwischenablage
   const tasten = {
     wahl: [['eroeffnen', 'Runde eröffnen', 'ich lade ein', 'dunkel'], ['beitreten', 'Runde beitreten', 'QR-Code scannen'], Runde.mitZahl() && ['zahl', 'Runde beitreten', 'Zahlencode tippen'], ['zu', 'Zurück zum Regal']],
@@ -1024,7 +1024,7 @@ async function nimmAntwort(code) {
   catch (e) { treffHinweis = e.message; }
   nimmAntwort.laeuft = false;
   if (!treff) return;
-  clearTimeout(hinweis.t); hinweis.t = setTimeout(() => { treffHinweis = null; if (treff) zeigeTreff(); }, 3500);
+  clearTimeout(hinweis.t); hinweis.t = setTimeout(() => { treffHinweis = null; if (treff) zeigeTreff(); }, treffHinweis.includes('\n') ? 15000 : 3500);
   zeigeEinladung();
 }
 async function nimmEinladung(code) {
