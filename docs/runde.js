@@ -13,10 +13,19 @@
 //   K{…}                 Steuerung zwischen den CoMsolen (wer ist da, welches Spiel startet, Karte kommt …)
 //   D<von>,<an>|<text>   Daten eines Spiels. <an> leer = an alle. Den Platz <von> setzt der Gastgeber, nicht der Absender.
 //   (Bytes)              Stücke einer Karte, zwischen „karte“ und „karteEnde“
+//
+// Zweiter Weg zum Koppeln, für Geräte ohne Kamera: der Zahlencode. Der Gastgeber legt seine Einladung bei einem
+// kleinen Vermittler im Internet ab (werkzeug/vermittler) und bekommt eine vierstellige Zahl. Der Gast tippt sie ein,
+// holt damit die Einladung und legt seine Antwort dazu. Das braucht beim Koppeln Internet, das Spiel selbst läuft
+// danach wie sonst direkt zwischen den Geräten.
 // Braucht qr.js. Die Oberfläche dazu steht in index.html, was Spiele davon sehen in im-spiel.js.
 
 const Runde = (() => {
   const MEISTE = 8, STUECK = 16384;
+  // Adresse des Vermittlers für den Zahlencode, z. B. 'https://comsole-vermittler.NAME.workers.dev'.
+  // Leer = kein Zahlencode, gekoppelt wird nur per QR-Code. Einrichten: werkzeug/vermittler/README.md
+  const VERMITTLER = '';
+  let nummer = null;         // beim Gastgeber: { zahl, schluessel, einladung } der Runde beim Vermittler
   let rolle = null;          // null | 'gastgeber' | 'gast'
   let ich = 0, drin = false; // mein Platz; als Gast: hat mich der Gastgeber schon begrüßt?
   let stand = null;          // { plaetze: [{ p, da }], laeuft }   da = Karten-id, die dieser Platz gerade in der Runde spielt
@@ -260,8 +269,74 @@ const Runde = (() => {
     else if (k.k === 'aus') { raeumeAuf(); bei.beende('Der Gastgeber hat die Runde aufgelöst', true); bei.aenderung(); }
   }
 
+  // ---------- Zahlencode über den Vermittler ----------
+  async function frage(methode, pfad, daten, schluessel) {
+    let a;
+    try {
+      a = await fetch(VERMITTLER.replace(/\/$/, '') + pfad, {
+        method: methode, cache: 'no-store', signal: AbortSignal.timeout?.(8000),
+        headers: { ...(daten ? { 'Content-Type': 'application/json' } : {}), ...(schluessel ? { Authorization: 'Bearer ' + schluessel } : {}) },
+        body: daten ? JSON.stringify(daten) : undefined,
+      });
+    } catch { throw new Error('Kein Internet für den Zahlencode.'); }
+    let inhalt = null;
+    if (a.status === 200) try { inhalt = await a.json(); } catch { /* leer */ }
+    return { status: a.status, inhalt };
+  }
+  // Gastgeber: die Einladung, die gerade gezeigt wird, unter der Zahl der Runde ablegen. Gibt die Zahl zurück.
+  async function zahlcode() {
+    if (!VERMITTLER || rolle !== 'gastgeber' || !offen) return null;
+    const einladung = offen.code;
+    if (nummer && nummer.einladung === einladung) return nummer.zahl;
+    if (nummer) {
+      const a = await frage('PUT', '/runde/' + nummer.zahl, { einladung }, nummer.schluessel);
+      if (a.status === 204) { nummer.einladung = einladung; return nummer.zahl; }
+      nummer = null; // die Runde ist beim Vermittler abgelaufen: eine neue Zahl holen
+    }
+    const a = await frage('POST', '/runde', { einladung });
+    if (a.status !== 200 || !a.inhalt) throw new Error('Der Vermittler gibt gerade keine Zahl.');
+    if (rolle !== 'gastgeber') return null;
+    nummer = { zahl: String(a.inhalt.zahl), schluessel: a.inhalt.schluessel, einladung };
+    return nummer.zahl;
+  }
+  // Gastgeber: Hat ein Gast über die Zahl geantwortet? Gibt seine Antwort zurück oder null.
+  async function holeAntwort() {
+    if (!nummer || !offen || nummer.einladung !== offen.code) return null;
+    const a = await frage('GET', '/runde/' + nummer.zahl + '/antwort', null, nummer.schluessel);
+    if (a.status === 404) { nummer = null; return null; }
+    return a.status === 200 && a.inhalt && antwortPasst(a.inhalt.antwort) ? a.inhalt.antwort : null;
+  }
+  // Gast: mit der Zahl beitreten. Kommt gerade ein anderer Gast herein, kurz warten und es noch einmal versuchen.
+  let zahlLauf = 0; // zählt hoch, wenn der Spieler abbricht: ein laufender Versuch hört dann auf
+  async function tritBeiMitZahl(zahl) {
+    if (!VERMITTLER) throw new Error('Kein Vermittler eingerichtet.');
+    let letzte = null;
+    const lauf = ++zahlLauf, weiter = () => { if (lauf !== zahlLauf) throw new Error('abgebrochen'); };
+    for (let versuch = 0; versuch < 14; versuch++) {
+      const a = await frage('GET', '/runde/' + encodeURIComponent(zahl)); weiter();
+      if (a.status === 404) throw new Error('Diese Runde gibt es nicht. Zahl richtig?');
+      if (a.status !== 200 || !a.inhalt) throw new Error('Der Vermittler antwortet nicht richtig.');
+      if (a.inhalt.einladung !== letzte) {
+        letzte = a.inhalt.einladung;
+        const antwort = await tritBei(letzte); weiter();
+        const b = await frage('POST', '/runde/' + encodeURIComponent(zahl) + '/antwort', { antwort }); weiter();
+        if (b.status === 204) return;
+        if (b.status !== 409) { verlasse(); throw new Error('Der Vermittler nimmt die Antwort nicht an.'); }
+        verlasse(); // da war jemand schneller: auf die nächste Einladung des Gastgebers warten
+      }
+      await new Promise((ok) => setTimeout(ok, 1500)); weiter();
+    }
+    throw new Error('Der Gastgeber meldet sich nicht. Ist seine Runde offen?');
+  }
+  function vergissZahl() {
+    if (!nummer) return;
+    const n = nummer; nummer = null;
+    try { fetch(VERMITTLER.replace(/\/$/, '') + '/runde/' + n.zahl, { method: 'DELETE', keepalive: true, headers: { Authorization: 'Bearer ' + n.schluessel } }).catch(() => {}); } catch { /* egal */ }
+  }
+
   // ---------- Für beide ----------
   function raeumeAuf() {
+    vergissZahl();
     for (const v of gaeste.values()) schliesse(v);
     gaeste.clear(); schliesse(offen); schliesse(leitung);
     offen = leitung = anlauf = empfang = stand = null; rolle = null; drin = false; ich = 0;
@@ -329,6 +404,7 @@ const Runde = (() => {
 
   return {
     bei, eroeffne, einladung, nimmAntwort, tritBei, verlasse, starteFuerAlle, brichAb, da, sende, maleQr, scanne, antwortPasst,
+    zahlcode, holeAntwort, tritBeiMitZahl, lassZahl: () => { zahlLauf++; }, mitZahl: () => !!VERMITTLER, zahl: () => (nummer ? nummer.zahl : null),
     geht: () => typeof RTCPeerConnection === 'function',
     rolle: () => rolle, ich: () => ich, drin: () => drin, stand: () => (drin ? stand : null),
     antwort: () => (rolle === 'gast' && leitung ? leitung.code : null),

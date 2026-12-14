@@ -105,7 +105,8 @@ In jede HTML-Datei der Karte setzt die CoMsole vorne `im-spiel.js`. Das trennt `
 
 In einer Runde spielen bis zu 8 CoMsolen zusammen, jede auf ihrem eigenen Gerät. Alle Geräte hängen im selben WLAN oder im Hotspot eines Handys. Internet und Server braucht es nicht: Die Geräte reden direkt miteinander (WebRTC-Datenkanäle, `docs/runde.js`).
 
-- **Koppeln:** Der Gastgeber zeigt eine Einladung als QR-Code, der Gast scannt sie und zeigt seine Antwort, der Gastgeber scannt die Antwort. Beide Codes sind kurze Texte (`CR1|…`) mit Kennung, Kennwort, Fingerabdruck des Schlüssels und den Adressen im WLAN. Ohne Kamera gehen sie über die Zwischenablage.
+- **Koppeln:** Der Gastgeber zeigt eine Einladung als QR-Code, der Gast scannt sie und zeigt seine Antwort, der Gastgeber scannt die Antwort. Beide Codes sind kurze Texte (`CR1|…`) mit Kennung, Kennwort, Fingerabdruck des Schlüssels und den Adressen im WLAN. 
+- **Koppeln ohne Kamera (Zahlencode):** Der Gastgeber legt die Einladung bei einem kleinen Vermittler im Internet ab und zeigt vier Ziffern, der Gast tippt sie ein und legt seine Antwort dazu. Das braucht beim Koppeln Internet, danach nicht mehr. Der Vermittler ist ein eigener Dienst (`werkzeug/vermittler`); ist in `docs/runde.js` keiner eingetragen, gibt es nur den QR-Code.
 - **Aufbau:** Der Gastgeber sitzt auf Platz 0 und ist die Mitte. Jeder Gast ist nur mit ihm verbunden, er reicht alles weiter und setzt dabei den Platz des Absenders ein. Geht der Gastgeber, ist die Runde zu Ende.
 - **Start:** Der Gastgeber wählt eine Karte mit `"runde": true` und drückt A. Wer die Karte nicht in dieser Version hat, bekommt sie vorher über die Leitung geschickt. Sie wird beim Empfänger geprüft wie jede andere: ohne echtes Siegel kein Spiel.
 - **Im Spiel** sieht die Karte davon nur `window.CoMsoleRunde` (Plätze, schicken, empfangen), siehe `REGELN.md`.
