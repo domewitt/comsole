@@ -7,17 +7,89 @@
    "datum": "2026-12-12",
    "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/blockfall.spiel.png"
   },
+  "farbtunnel": {
+   "titel": "Farbtunnel",
+   "version": "1.0",
+   "datum": "2026-12-12",
+   "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/farbtunnel.spiel.png"
+  },
   "flitzer": {
    "titel": "Flitzer",
    "version": "1.0",
    "datum": "2026-12-14",
    "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/flitzer.spiel.png"
   },
+  "fotopuzzle": {
+   "titel": "Fotopuzzle",
+   "version": "1.0",
+   "datum": "2026-12-12",
+   "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/fotopuzzle.spiel.png"
+  },
+  "gaertchen": {
+   "titel": "Gärtchen",
+   "version": "1.0",
+   "datum": "2026-12-12",
+   "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/gaertchen.spiel.png"
+  },
+  "handshake": {
+   "titel": "Handshake",
+   "version": "1.0",
+   "datum": "2026-12-12",
+   "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/handshake.spiel.png"
+  },
+  "huepfwolke": {
+   "titel": "Hüpfwolke",
+   "version": "1.0",
+   "datum": "2026-12-12",
+   "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/huepfwolke.spiel.png"
+  },
+  "kraxelschlange": {
+   "titel": "Kraxelschlange",
+   "version": "0.1",
+   "datum": "2026-12-14",
+   "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/kraxelschlange.spiel.png"
+  },
+  "luftkissen": {
+   "titel": "Luftkissen",
+   "version": "1.0",
+   "datum": "2026-12-12",
+   "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/luftkissen.spiel.png"
+  },
+  "malzeit": {
+   "titel": "Malzeit",
+   "version": "0.1",
+   "datum": "2026-12-14",
+   "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/malzeit.spiel.png"
+  },
+  "roboter-kampf-arena": {
+   "titel": "Roboter Kampf Arena",
+   "version": "1.7",
+   "datum": "2026-12-12",
+   "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/roboter-kampf-arena.spiel.png"
+  },
+  "ruinenlauf": {
+   "titel": "Ruinenlauf",
+   "version": "1.0",
+   "datum": "2026-12-12",
+   "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/ruinenlauf.spiel.png"
+  },
   "schlange": {
    "titel": "Schlange",
    "version": "1.0",
    "datum": "2026-12-12",
    "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/schlange.spiel.png"
+  },
+  "sortierbecher": {
+   "titel": "Sortierbecher",
+   "version": "1.0",
+   "datum": "2026-12-12",
+   "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/sortierbecher.spiel.png"
+  },
+  "stapelturm": {
+   "titel": "Stapelturm",
+   "version": "1.0",
+   "datum": "2026-12-12",
+   "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/stapelturm.spiel.png"
   },
   "summflug": {
    "titel": "Summflug",
@@ -30,6 +102,12 @@
    "version": "1.0",
    "datum": "2026-12-13",
    "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/tiefenangel.spiel.png"
+  },
+  "tipp-duell": {
+   "titel": "Tipp-Duell",
+   "version": "1.0",
+   "datum": "2026-12-12",
+   "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/tipp-duell.spiel.png"
   },
   "wort-trow": {
    "titel": "Wort-Trow",
