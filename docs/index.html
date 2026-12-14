@@ -182,7 +182,7 @@ body.zieht #schacht { box-shadow: inset 0 0 0 4px #ff3d7f, inset 0 4px 14px #000
       <div class="titel">FILTERN</div>
       <div class="reihe" id="filter"></div>
       <div class="titel">WERKSTATT</div>
-      <div class="reihe"><button class="taste" id="zurPresse">✎ PRESSE</button></div>
+      <div class="reihe"><button class="taste" id="zurPresse">✎ PRESSE</button><button class="taste" id="alleUpdaten" hidden>⟳ ALLE UPDATEN</button></div>
     </div></div>
   </div>
   <div class="bedienung">
@@ -560,6 +560,12 @@ function zeigeTastenfeld() {
   $('#sorten').innerHTML = Object.entries(SORT).map(([k, [n]]) => `<button class="taste" data-sort="${k}" aria-pressed="${einst.sort === k}"><span class="led-klein"></span>${n}</button>`).join('');
   $('#filter').innerHTML = [['mehr', 'MEHRSPIELER'], ['light', 'NUR LIGHT'], ['klack', 'TASTENTON']]
     .map(([k, n]) => `<button class="taste" data-filter="${k}" aria-pressed="${!!einst[k]}"><span class="led-klein"></span>${n}</button>`).join('');
+  zeigeAlleUpdaten();
+}
+// „Alle updaten“ gibt es nur, wenn mindestens eine Karte im Regal ein Update hat
+function zeigeAlleUpdaten() {
+  const n = karten.filter(update).length, t = $('#alleUpdaten');
+  t.hidden = !n; t.textContent = `⟳ ALLE UPDATEN (${n})`;
 }
 $('#tastenfeld').addEventListener('click', (e) => {
   const t = e.target.closest('.taste'); if (!t || !(t.dataset.sort || t.dataset.filter)) return;
@@ -570,6 +576,7 @@ $('#tastenfeld').addEventListener('click', (e) => {
 function schalte(an = !panel) {
   panel = an; frage = null;
   $('#schalter').setAttribute('aria-pressed', panel); $('#tastenfeld').hidden = !panel;
+  if (panel) zeigeAlleUpdaten();
   zeigeAnzeige(); if (panel) { $('#tastenfeld').scrollTop = 0; $('#tastenfeld .taste')?.focus({ preventScroll: true }); }
 }
 $('#geraet').addEventListener('pointerdown', () => { if (meldung) { meldung = null; clearTimeout(melde.t); zeigeAnzeige(); } }, true);
@@ -704,6 +711,7 @@ async function pruefeUpdates() {
     if (!a.ok) return;
     katalog = (await a.json()).karten || {};
   } catch { katalogZeit = 0; return; }
+  zeigeAlleUpdaten();
   if (spielId || !karten.some(update)) return;
   baueRegal(); zeigeAnzeige();
   // Bescheid sagen nur einmal je Version, der Aufkleber bleibt
@@ -712,21 +720,43 @@ async function pruefeUpdates() {
   if (!frisch.length) return;
   for (const k of frisch) gesehen[k.id] = update(k).version;
   localStorage.setItem('comsole:updates', JSON.stringify(gesehen));
-  melde(frisch.length === 1 ? `Update für ${titel(frisch[0])}: Version ${update(frisch[0]).version}` : `${frisch.length} Karten haben ein Update`);
+  melde(frisch.length === 1 ? `Update für ${titel(frisch[0])}: Version ${update(frisch[0]).version}` : `${frisch.length} Karten haben ein Update: Schalter oben, ALLE UPDATEN`);
+}
+// Holt die neue Version einer Karte und steckt sie ins Regal. Gibt die neue Version zurück.
+// fortschritt(prozent) meldet, wie weit der Download ist. Kommen 20 Sekunden lang keine Daten, bricht er ab,
+// damit ein hängendes Netz die CoMsole nicht auf dem Ladebildschirm festhält.
+const STILL = 20000;
+async function holeUpdate(k, u, fortschritt) {
+  const halt = new AbortController();
+  let wache = setTimeout(() => halt.abort(), STILL);
+  const teile = [];
+  try {
+    const a = await fetch(u.url, { cache: 'no-store', signal: halt.signal });
+    if (!a.ok) throw new Error('Update gerade nicht erreichbar');
+    const gesamt = +a.headers.get('content-length') || 0, leser = a.body.getReader();
+    for (let n = 0; ;) {
+      clearTimeout(wache); wache = setTimeout(() => halt.abort(), STILL);
+      const { done, value } = await leser.read();
+      if (done) break;
+      teile.push(value); n += value.length;
+      if (fortschritt && gesamt) fortschritt(Math.min(99, Math.floor(n * 100 / gesamt)));
+    }
+  } catch (e) { if (e.name === 'AbortError') throw new Error('Update hängt. Später noch einmal!'); throw e; }
+  finally { clearTimeout(wache); }
+  const datei = new File(teile, k.id + '.spiel.png', { type: 'image/png' });
+  const e = await leseVerzeichnis(datei), steck = e && e.get('spiel.json');
+  const info = steck ? JSON.parse(await (await leseDatei(datei, steck)).text()) : {};
+  // Nur dieselbe Karte in wirklich neuerer Version kommt ins Regal; das Siegel prüft nimmKarte
+  if (String(info.id).toLowerCase() !== k.id || !neuer(info.version, k.info.version)) throw new Error('Update ist noch nicht da. Später noch einmal!');
+  await nimmKarte(datei);
+  return info.version;
 }
 async function ladeUpdate(k, u) {
-  const lade = $('#lade'); lade.classList.add('an'); lcd(lade.querySelector('canvas'), 1, () => 'UPDATE WIRD GELADEN …');
+  const lade = $('#lade'), bild = lade.querySelector('canvas'); lade.classList.add('an'); lcd(bild, 1, () => 'UPDATE WIRD GELADEN …');
   let da = false;
   try {
-    const a = await fetch(u.url, { cache: 'no-store' });
-    if (!a.ok) throw new Error('Update gerade nicht erreichbar');
-    const datei = new File([await a.blob()], k.id + '.spiel.png', { type: 'image/png' });
-    const e = await leseVerzeichnis(datei), steck = e && e.get('spiel.json');
-    const info = steck ? JSON.parse(await (await leseDatei(datei, steck)).text()) : {};
-    // Nur dieselbe Karte in wirklich neuerer Version kommt ins Regal; das Siegel prüft nimmKarte
-    if (String(info.id).toLowerCase() !== k.id || !neuer(info.version, k.info.version)) throw new Error('Update ist noch nicht da. Später noch einmal!');
-    await nimmKarte(datei); da = true;
-    melde(`${titel(k)} ist jetzt Version ${info.version}`);
+    const v = await holeUpdate(k, u, (pz) => lcd(bild, 1, () => `UPDATE WIRD GELADEN ${pz}%`)); da = true;
+    melde(`${titel(k)} ist jetzt Version ${v}`);
   } catch (e) { spaeter.add(k.id); melde(e instanceof TypeError ? 'Kein Netz. Update später.' : e.message); }
   lade.classList.remove('an');
   await ladeRegal(k.id);
@@ -734,6 +764,26 @@ async function ladeUpdate(k, u) {
   const neu = da && karten.find((x) => x.id === k.id);
   if (neu) { frage = { text: 'NEUE KARTE SICHERN?', ja: () => sichereFoto(neu) }; zeigeAnzeige(); }
 }
+// Alle Karten mit Update auf einmal holen (Taste im Tastenfeld). Fragt vorher den Katalog neu, ohne zu warten.
+async function alleUpdaten() {
+  if (spielId) return;
+  katalogZeit = 0; await pruefeUpdates();
+  const liste = karten.filter(update);
+  if (!liste.length) { zeigeAlleUpdaten(); return melde('Alle Karten sind aktuell'); }
+  const lade = $('#lade'); lade.classList.add('an');
+  let gut = 0; const fehlt = [];
+  for (const [i, k] of liste.entries()) {
+    const zeile = (pz) => lcd(lade.querySelector('canvas'), 1, () => `UPDATE ${i + 1}/${liste.length}: ${titel(k)}${pz == null ? '' : ' ' + pz + '%'}`);
+    zeile();
+    try { await holeUpdate(k, update(k), zeile); gut++; }
+    catch (e) { fehlt.push(titel(k)); if (e instanceof TypeError) break; } // ohne Netz gar nicht erst weiter versuchen
+  }
+  lade.classList.remove('an');
+  await ladeRegal(liste[0].id); zeigeAlleUpdaten();
+  melde(!fehlt.length ? (gut === 1 ? '1 Karte aktualisiert' : `${gut} Karten aktualisiert`)
+    : gut ? `${gut} aktualisiert, ${fehlt.length} nicht: später noch einmal` : 'Update hat nicht geklappt. Später noch einmal!');
+}
+$('#alleUpdaten').onclick = () => alleUpdaten();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) pruefeUpdates(); });
 
 // ---------- Im Spiel ----------
