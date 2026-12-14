@@ -9,6 +9,12 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # three.js und Rapier sind die Engine der Arena. Ihre Versionen stehen auch in der Import-Map von
+    # spiele/roboter-kampf-arena/index.html und müssen dort und hier gleich sein. Ein Update also bewusst
+    # an beiden Stellen machen, nicht per Dependabot.
+    ignore:
+      - dependency-name: three
+      - dependency-name: "@dimforge/rapier3d-compat"
   - package-ecosystem: github-actions
     directory: /
     target-branch: dev
