@@ -51,4 +51,6 @@ sh spiele/presse.sh
 
 Das geht nur mit dem Schlüssel der Stammpresse in `~/.comsole/presse.key` (siehe [Offizielle Pressen](../README.md#offizielle-pressen)).
 
+Die Presse schreibt am Ende den Katalog `docs/katalog.json` neu (`werkzeug/katalog.py`). Aus ihm erfährt die CoMsole von der neuen Version, siehe [Updates](../README.md#updates).
+
 Danach die Version in der [Kartenliste](../KARTEN.md) nachtragen.

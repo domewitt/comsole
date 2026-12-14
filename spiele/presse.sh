@@ -23,3 +23,5 @@ for s in $spiele; do
   if [ -d "$HOME/Downloads" ]; then rm -f "$HOME/Downloads/$s.spiel.png"; cp "$hier/karten/$s.spiel.png" "$HOME/Downloads/"; fi
   rm -rf "$tmp"
 done
+# Der Katalog sagt der CoMsole, welche Version es von jeder Karte gibt. So erfahren Spieler von Updates.
+python3 "$wurzel/werkzeug/katalog.py"

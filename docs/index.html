@@ -78,6 +78,9 @@ button, label { font: inherit; }
 .k3d > .flaeche:not(.deckel) { clip-path: inset(0 0 var(--steckt, 0px) 0); transition: clip-path .45s ease; }
 .k3d img { width: 100%; height: 100%; display: block; object-fit: fill; pointer-events: none; }
 .k3d:focus-visible { outline: none; }
+/* Aufkleber auf Karten, von denen es eine neuere Version gibt */
+.k3d .neu { position: absolute; right: 5%; top: 3%; padding: .25em .6em; border-radius: 3px; background: #d8402a; color: #fff;
+  font: 800 max(8px, .6em)/1.2 system-ui, sans-serif; letter-spacing: .12em; box-shadow: 0 1px 3px #0009; transform: rotate(6deg); pointer-events: none; }
 /* Passt das Feld nicht in den Schacht (Querformat, kleines Handy), lässt es sich mit dem Finger schieben. margin: auto hält es mittig, solange es passt */
 #tastenfeld { position: absolute; inset: 0; padding: 16px; display: flex; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch;
   background: radial-gradient(circle at 30% 40%, #0000000d .5px, transparent 1px) 0 0 / 3px 3px, linear-gradient(#dcd8cd, #c9c4b8); box-shadow: inset 0 4px 12px #0005; }
@@ -450,14 +453,14 @@ function zeigeAnzeige() {
   const s = SCHEMA[schema];
   lcd($('#lcd'), 3, (n) => {
     if (meldung) { const z = umbrechen(meldung, n).slice(0, 3); return (z.length === 1 ? ['', z[0]] : z).map((t) => mitte(t, n)); }
-    if (frage) return [frage.text, liste[sel] ? titel(liste[sel]) : '', zeile(`${s.a} JA`, `${s.b} NEIN`, n)];
+    if (frage) return [frage.text, frage.zeile || (liste[sel] ? titel(liste[sel]) : ''), zeile(`${s.a} ${frage.a || 'JA'}`, `${s.b} ${frage.b || 'NEIN'}`, n)];
     if (panel) return ['SORTIEREN: ' + SORT[einst.sort][0],
       'FILTER: ' + ([einst.mehr && 'MEHRSPIELER', einst.light && 'NUR LIGHT'].filter(Boolean).join(' + ') || 'KEINER'),
       zeile(`ZAHL ${liste.length}/${karten.length}`, `${s.b} FERTIG`, n)];
     if (!liste.length) return karten.length ? ['KEINE KARTE PASST', 'ZUM FILTER', zeile('', 'SCHALTER OBEN', n)]
       : ['KEINE KARTE IM REGAL', '+ KARTE DRÜCKEN', 'ODER HIERHER ZIEHEN'];
-    const k = liste[sel], r = Runde.stand();
-    if (!r) return [titel(k), werte(k, n), zeile(`${sel + 1}/${liste.length}`, `${s.a} SPIELEN`, n)];
+    const k = liste[sel], r = Runde.stand(), u = update(k);
+    if (!r) return [titel(k), u ? (u.url ? 'UPDATE: ' : 'NEU BEI DER PRESSE: ') + 'VERSION ' + u.version : werte(k, n), zeile(`${sel + 1}/${liste.length}`, `${s.a} SPIELEN`, n)];
     // In einer Runde: Karten für Runden startet der Gastgeber für alle
     const tun = !k.info.runde ? `${s.a} SPIELEN` : Runde.rolle() === 'gastgeber' ? (r.plaetze.length > 1 ? `${s.a} FÜR ALLE` : `${s.a} SPIELEN`)
       : r.laeuft === k.id ? `${s.a} EINSTEIGEN` : `PLATZ ${Runde.ich() + 1}`;
@@ -503,7 +506,7 @@ function baueRegal() {
       + flaeche(`left:${W + e - sd / 2}px;top:${H - sH}px;width:${sd}px;height:${sH}px;transform:rotateY(90deg)`, 'linear-gradient(90deg,#c9c4b8,#f2eee4)');
     if (karte) {
       html += `<div class="k3d" role="button" tabindex="-1" aria-label="${titel(karte).replace(/"/g, '&quot;')}" data-k="${k}" style="width:${W}px;height:${H}px;--slot:${sH}px">`
-        + `<div class="flaeche" style="left:0;top:0;width:${W}px;height:${H}px;transform:translateZ(${T / 2}px)">${karte.url ? `<img src="${karte.url}" alt="">` : flaeche('inset:0', plastik)}</div>`
+        + `<div class="flaeche" style="left:0;top:0;width:${W}px;height:${H}px;transform:translateZ(${T / 2}px)">${karte.url ? `<img src="${karte.url}" alt="">` : flaeche('inset:0', plastik)}${update(karte) ? '<span class="neu">UPDATE</span>' : ''}</div>`
         + flaeche(`left:0;top:0;width:${W}px;height:${H}px;transform:translateZ(${-T / 2}px) rotateY(180deg)`, plastik)
         + flaeche(`left:${W - T / 2}px;top:0;width:${T}px;height:${H}px;transform:rotateY(90deg)`, 'repeating-linear-gradient(#00000026 0 2px,transparent 2px 6px),linear-gradient(90deg,#8d897f,#7c786f)')
         + flaeche(`left:${-T / 2}px;top:0;width:${T}px;height:${H}px;transform:rotateY(-90deg)`, 'linear-gradient(90deg,#8a867c,#9b978d)')
@@ -578,7 +581,7 @@ $('#teilen').onclick = () => teile();
 $('#rundeKnopf').onclick = () => oeffneTreff();
 $('#raus').onclick = () => { if (liste[sel]) { frage = { text: 'KARTE AUSWERFEN?', ja: werfeAus }; zeigeAnzeige(); } };
 function tasteA() { if (frage) { const f = frage; frage = null; f.ja(); } else if (panel) document.activeElement?.closest('#tastenfeld') && document.activeElement.click(); else if (liste[sel]) starte(liste[sel]); else $('#datei').click(); }
-function tasteB() { if (Runde.brichAb()) return; if (frage) { frage = null; zeigeAnzeige(); } else if (panel) schalte(false); }
+function tasteB() { if (Runde.brichAb()) return; if (frage) { const f = frage; frage = null; zeigeAnzeige(); f.nein?.(); } else if (panel) schalte(false); }
 // Teilen: Die Karte ist ein Bild, und Bilder schicken Messenger aus dem Teilen-Menü immer als Foto: neu gerechnet,
 // das Spiel darin ist weg. Deshalb reist die Karte als Dokument, daran rechnet kein Messenger herum.
 // Safari gibt jede Datei ins Teilen-Menü: Die Karte geht roh als .spiel raus. Chrome lässt nur bekannte Dateiarten
@@ -677,6 +680,60 @@ $('#datei').onchange = (e) => { nimmDateien([...e.target.files]); e.target.value
 addEventListener('dragover', (e) => { e.preventDefault(); document.body.classList.add('zieht'); });
 addEventListener('dragleave', () => document.body.classList.remove('zieht'));
 addEventListener('drop', (e) => { e.preventDefault(); document.body.classList.remove('zieht'); nimmDateien([...e.dataTransfer.files]); });
+
+// ---------- Updates ----------
+// Neue Karten gibt es nur von anderen Leuten: zugeschickt, als Sammelkarte. Die CoMsole lädt nie eine Karte, die man nicht hat.
+// Nur für Karten, die schon im Regal stecken, holt sie mit Netz die neue Version. Die Presse schreibt dazu in katalog.json,
+// welche Version es von jeder Karte gibt. Karten mit neuerer Version bekommen einen Aufkleber, vor dem Spielen fragt die CoMsole.
+// Die neue Karte ersetzt die alte (gleiche id), der Spielstand bleibt. Danach bietet die CoMsole an, die neue Karte
+// aufs Gerät zu legen, damit auch dort die aktuelle Sammelkarte liegt. Ohne Netz läuft alles wie immer.
+let katalog = {}, katalogZeit = 0;
+const spaeter = new Set(); // „später“ gilt, bis die CoMsole neu geöffnet wird
+function neuer(a, b) { // 1.10 ist neuer als 1.9
+  const x = String(a ?? '').split('.'), y = String(b ?? '').split('.');
+  for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (parseInt(x[i]) || 0) - (parseInt(y[i]) || 0); if (d) return d > 0; }
+  return false;
+}
+function update(k) { const e = k && katalog[k.id]; return e && neuer(e.version, k.info.version) ? e : null; }
+async function pruefeUpdates() {
+  if (spielId || Date.now() - katalogZeit < 600000) return;
+  katalogZeit = Date.now();
+  try {
+    const a = await fetch('katalog.json', { cache: 'no-store' });
+    if (!a.ok) return;
+    katalog = (await a.json()).karten || {};
+  } catch { katalogZeit = 0; return; }
+  if (spielId || !karten.some(update)) return;
+  baueRegal(); zeigeAnzeige();
+  // Bescheid sagen nur einmal je Version, der Aufkleber bleibt
+  const gesehen = JSON.parse(localStorage.getItem('comsole:updates') || '{}');
+  const frisch = karten.filter((k) => update(k) && gesehen[k.id] !== update(k).version);
+  if (!frisch.length) return;
+  for (const k of frisch) gesehen[k.id] = update(k).version;
+  localStorage.setItem('comsole:updates', JSON.stringify(gesehen));
+  melde(frisch.length === 1 ? `Update für ${titel(frisch[0])}: Version ${update(frisch[0]).version}` : `${frisch.length} Karten haben ein Update`);
+}
+async function ladeUpdate(k, u) {
+  const lade = $('#lade'); lade.classList.add('an'); lcd(lade.querySelector('canvas'), 1, () => 'UPDATE WIRD GELADEN …');
+  let da = false;
+  try {
+    const a = await fetch(u.url, { cache: 'no-store' });
+    if (!a.ok) throw new Error('Update gerade nicht erreichbar');
+    const datei = new File([await a.blob()], k.id + '.spiel.png', { type: 'image/png' });
+    const e = await leseVerzeichnis(datei), steck = e && e.get('spiel.json');
+    const info = steck ? JSON.parse(await (await leseDatei(datei, steck)).text()) : {};
+    // Nur dieselbe Karte in wirklich neuerer Version kommt ins Regal; das Siegel prüft nimmKarte
+    if (String(info.id).toLowerCase() !== k.id || !neuer(info.version, k.info.version)) throw new Error('Update ist noch nicht da. Später noch einmal!');
+    await nimmKarte(datei); da = true;
+    melde(`${titel(k)} ist jetzt Version ${info.version}`);
+  } catch (e) { spaeter.add(k.id); melde(e instanceof TypeError ? 'Kein Netz. Update später.' : e.message); }
+  lade.classList.remove('an');
+  await ladeRegal(k.id);
+  // Die alte Karte auf dem Gerät ist jetzt überholt: anbieten, die neue dort abzulegen
+  const neu = da && karten.find((x) => x.id === k.id);
+  if (neu) { frage = { text: 'NEUE KARTE SICHERN?', ja: () => sichereFoto(neu) }; zeigeAnzeige(); }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pruefeUpdates(); });
 
 // ---------- Im Spiel ----------
 let spielId = null, pausiert = false;
@@ -793,7 +850,12 @@ function rundenStand() {
   return JSON.stringify({ ich: Runde.ich(), spieler: Runde.stand().plaetze.filter((x) => x.da === spielId).map((x) => x.p) });
 }
 function starte(k) {
-  const r = Runde.stand();
+  const r = Runde.stand(), u = update(k);
+  // Gibt es eine neuere Version zum Laden, fragt die CoMsole vorher (nicht mitten in einer Runde mit anderen)
+  if (!r && u && u.url && !spaeter.has(k.id)) {
+    frage = { text: `UPDATE AUF ${u.version} LADEN?`, a: 'LADEN', b: 'SPÄTER', ja: () => ladeUpdate(k, u), nein: () => { spaeter.add(k.id); starte(k); } };
+    return zeigeAnzeige();
+  }
   if (r && k.info.runde) {
     if (Runde.rolle() === 'gastgeber') { if (r.plaetze.length > 1) return Runde.starteFuerAlle(k.id, k.info.version, k.datei); }
     else if (r.laeuft !== k.id) return melde('Der Gastgeber startet das Spiel');
@@ -1161,7 +1223,7 @@ if (kamGeteilt) history.replaceState(null, '', location.pathname + zusatz);
 $('#zurPresse').addEventListener('click', () => { location.href = 'presse.html'; });
 lcd($('#logo'), 1, () => 'CoMsole', { klein: true });
 zeigeTastenfeld();
-ladeRegal().then(() => $('#tasteA').focus({ preventScroll: true }));
+ladeRegal().then(() => { $('#tasteA').focus({ preventScroll: true }); pruefeUpdates(); });
 holeEingang();
 </script>
 </body>
