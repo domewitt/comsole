@@ -14,6 +14,11 @@
 //   D<von>,<an>|<text>   Daten eines Spiels. <an> leer = an alle. Den Platz <von> setzt der Gastgeber, nicht der Absender.
 //   (Bytes)              Stücke einer Karte, zwischen „karte“ und „karteEnde“
 //
+// Wer über den Zahlencode oder den Link kommt, muss der Gastgeber erst hereinlassen: Die Verbindung steht schon,
+// der Gastgeber schickt K{k:'warte'}, der Gast nennt seinen Namen, der Gastgeber sieht „<Name> will mitspielen“ und
+// lässt ihn rein (dann wie sonst K{k:'hallo'}) oder schickt K{k:'abgelehnt'}. Per QR-Code oder Einfügen hat der
+// Gastgeber die Antwort selbst in der Hand, da fragt die CoMsole nicht nach.
+//
 // Zweiter Weg zum Koppeln, für Geräte ohne Kamera: der Zahlencode. Der Gastgeber legt seine Einladung bei einem
 // kleinen Vermittler im Internet ab (werkzeug/vermittler) und bekommt eine vierstellige Zahl. Der Gast tippt sie ein,
 // holt damit die Einladung und legt seine Antwort dazu. Das braucht beim Koppeln Internet, das Spiel selbst läuft
@@ -43,11 +48,14 @@ const Runde = (() => {
   let fern = false;          // läuft die Runde übers Internet?
   let eisListe = null;       // Verbindungshelfer vom Vermittler (STUN/TURN), nur übers Internet
   let meinName = '';         // so heiße ich in der Runde (index.html fragt danach, bevor es losgeht)
+  let wartet = false;        // beim Gast: verbunden, aber der Gastgeber hat mich noch nicht hereingelassen
 
   // Was die CoMsole dazu tut, trägt index.html hier ein
   const bei = {
     aenderung() {}, melde() {}, fortschritt() {},
     hatKarte: () => false, nimmKarte: async () => {}, starte() {}, beende() {}, daten() {},
+    frage: async () => false, // frage(name): beim Gastgeber, lässt er diesen Gast herein? (true/false)
+    draussen() {},            // draussen(grund): beim Gast, der Gastgeber hat ihn nicht hereingelassen
     // beende(grund, immer): das Spiel der Runde ist aus; „immer“ = auch melden, wenn hier gerade keins lief
   };
 
@@ -201,7 +209,7 @@ const Runde = (() => {
     }
     return offen.code;
   }
-  async function nimmAntwort(code) {
+  async function nimmAntwort(code, fragen = false) {
     const antwort = ausCode(code);
     if (antwort.type !== 'answer') throw new Error('Das ist eine Einladung. Hier gehört die Antwort des Gastes hin.');
     const v = offen;
@@ -211,16 +219,42 @@ const Runde = (() => {
     try { await v.pc.setRemoteDescription(antwort); await geoeffnet(v, code); }
     catch (e) { schliesse(v); throw e; }
     if (rolle !== 'gastgeber') { schliesse(v); throw new Error('Multiplayer beendet.'); }
+    const gastName = fragen ? await lassHerein(v) : '';
     let platz = 1;
     while (gaeste.has(platz)) platz++;
     v.platz = platz; gaeste.set(platz, v);
-    stand.plaetze.push({ p: platz, da: null, name: '' }); stand.plaetze.sort((a, b) => a.p - b.p);
+    stand.plaetze.push({ p: platz, da: null, name: gastName }); stand.plaetze.sort((a, b) => a.p - b.p);
     v.sicher.addEventListener('message', (e) => vomGast(v, 'sicher', e.data));
     v.schnell.addEventListener('message', (e) => vomGast(v, 'schnell', e.data));
     horche(v, () => gastWeg(v));
     steuere(v, { k: 'hallo', platz });
     verkuende();
     return platz;
+  }
+  // Gast über Zahlencode oder Link: erst nach seinem Namen fragen, dann entscheidet der Gastgeber. Wirft, wenn nicht.
+  async function lassHerein(v) {
+    const gastName = await new Promise((ok) => {
+      const fertig = (n) => { v.sicher.removeEventListener('message', hoer); clearTimeout(uhr); ok(n); };
+      const hoer = (e) => { // nur den Namen, sonst nichts, solange er vor der Tür steht
+        if (typeof e.data !== 'string' || e.data[0] !== 'K') return;
+        try { const k = JSON.parse(e.data.slice(1)); if (k && k.k === 'name') fertig(sauber(k.name)); } catch { /* weiter warten */ }
+      };
+      const uhr = setTimeout(() => fertig(''), 5000); // ältere CoMsolen nennen keinen Namen
+      v.sicher.addEventListener('message', hoer);
+      steuere(v, { k: 'warte' });
+    });
+    let weg = false;
+    const zu = () => { weg = true; };
+    v.sicher.addEventListener('close', zu, { once: true });
+    const ja = !weg && await bei.frage(gastName);
+    v.sicher.removeEventListener('close', zu);
+    if (rolle !== 'gastgeber') { schliesse(v); throw new Error('Multiplayer beendet.'); }
+    if (!ja || weg || v.sicher.readyState !== 'open') {
+      steuere(v, { k: 'abgelehnt' });
+      setTimeout(() => schliesse(v), 500); // kurz warten, damit die Absage noch ankommt
+      throw new Error(weg ? 'Der Gast ist wieder weg.' : `${gastName || 'Der Gast'} bleibt draußen.`);
+    }
+    return gastName;
   }
   // Gehört diese Antwort zur Einladung, die gerade gezeigt wird? (Sonst hängt noch ein alter Code vor der Kamera.)
   const antwortPasst = (code) => !!offen && /^CR1\|a/.test(code) && String(code).trim().split('|')[6] === offen.code.split('|')[2];
@@ -351,7 +385,9 @@ const Runde = (() => {
     }
     if (was[0] !== 'K') return;
     let k; try { k = JSON.parse(was.slice(1)) || {}; } catch { return; }
-    if (k.k === 'hallo') { ich = +k.platz; drin = true; steuere(v, { k: 'name', name: meinName }); }
+    if (k.k === 'warte') { wartet = true; steuere(v, { k: 'name', name: meinName }); bei.aenderung(); }
+    else if (k.k === 'abgelehnt') { const wer = gastgeberName(); raeumeAuf(); bei.draussen(`${wer} hat dich nicht reingelassen`); bei.aenderung(); }
+    else if (k.k === 'hallo') { ich = +k.platz; drin = true; wartet = false; steuere(v, { k: 'name', name: meinName }); }
     else if (k.k === 'stand' && k.stand && Array.isArray(k.stand.plaetze)) { stand = k.stand; meldeAbgaenge(stand); bei.aenderung(); }
     else if (k.k === 'start') {
       if (bei.hatKarte(k.id, k.version)) steuere(v, { k: 'habe', id: k.id });
@@ -466,7 +502,7 @@ const Runde = (() => {
     vergissZahl();
     for (const v of gaeste.values()) schliesse(v);
     gaeste.clear(); schliesse(offen); schliesse(leitung);
-    offen = leitung = anlauf = empfang = stand = zuletzt = null; rolle = null; drin = false; ich = 0; fern = false;
+    offen = leitung = anlauf = empfang = stand = zuletzt = null; rolle = null; drin = false; wartet = false; ich = 0; fern = false;
     bei.fortschritt(null);
   }
   // Runde verlassen (Gast) oder auflösen (Gastgeber)
@@ -552,7 +588,7 @@ const Runde = (() => {
     geht: () => typeof RTCPeerConnection === 'function', fern: () => fern,
     // Gast übers Internet: was bei einem Fehlschlag auf den Bildschirm kommt
     diagnose: () => (leitung ? (hatTurn() ? 'MIT' : 'OHNE') + ' TURN · ICH ' + wege(leitung.code) + ' · ' + (leitung.pc.iceConnectionState || '').toUpperCase() : ''),
-    rolle: () => rolle, ich: () => ich, drin: () => drin, stand: () => (drin ? stand : null),
+    rolle: () => rolle, ich: () => ich, drin: () => drin, wartet: () => wartet, stand: () => (drin ? stand : null),
     antwort: () => (rolle === 'gast' && leitung ? leitung.code : null),
     verteilt: () => !!anlauf,
   };
