@@ -130,7 +130,9 @@ function neueAuslage() {
   getippt = new Map(); ergebnis = null;
   if (netzAn()) { const sp = [...netz.spieler].sort((a, b) => a - b); geberPlatz = sp[runde % sp.length]; }
 }
-const geber = () => (netzAn() ? 'Platz ' + (geberPlatz + 1) : 'Spieler ' + (runde % 2 + 1));
+// Im Netzspiel heißt jeder so, wie er sich in der Runde genannt hat (ältere CoMsolen: Platz N)
+const netzName = (p) => (netz.namen && netz.namen[p]) || 'Platz ' + (p + 1);
+const geber = () => (netzAn() ? netzName(geberPlatz) : 'Spieler ' + (runde % 2 + 1));
 const zahlwort = (n) => ['null', 'ein', 'zwei', 'drei', 'vier'][n];
 
 // ---------- Töne ----------
@@ -159,7 +161,7 @@ function el(tag, attribute = {}, ...kinder) {
 }
 const taste = (text, klick, leise) => el('button', { class: 'taste' + (leise ? ' leise' : ''), klick }, text);
 const kopf = () => el('div', { class: 'kopf' }, el('span', {}, 'Runde ', el('b', {}, (runde + 1) + '/' + RUNDEN.length)),
-  netzAn() && netz.ich !== 0 ? el('span', {}, netz.ich === geberPlatz ? 'Du gibst den Tipp' : 'Platz ' + (netz.ich + 1))
+  netzAn() && netz.ich !== 0 ? el('span', {}, netz.ich === geberPlatz ? 'Du gibst den Tipp' : netzName(netz.ich))
     : el('button', { class: 'neu' + (frage ? ' frage' : ''), klick: neustart }, frage ? 'Wirklich neu?' : 'Neu starten'),
   el('span', {}, 'Punkte ', el('b', {}, String(punkte))));
 
@@ -218,7 +220,7 @@ function zeige() {
     app.append(el('div', { class: 'seite' },
       el('h1', {}, 'Wort', el('br'), 'brücke'),
       brueckenbild('BANK', 'UFER', 'FLUSS'),
-      el('p', {}, 'Ihr spielt in einer Runde, jeder an seinem Gerät. Der Gastgeber startet das Spiel.'),
+      el('p', {}, `Ihr spielt in einer Runde, jeder an seinem Gerät. ${netzName(0)} startet das Spiel.`),
       el('p', { class: 'klein' }, rekord ? `Rekord: ${rekord} von ${HOECHSTENS} Punkten` : `Acht Runden, höchstens ${HOECHSTENS} Punkte`)));
   } else if (seite === 'titel') {
     app.append(el('div', { class: 'seite' },
@@ -258,7 +260,7 @@ function zeige() {
       el('div', { class: 'gross' }, String(punkte), el('small', {}, ' von ' + HOECHSTENS)),
       el('p', {}, urteil),
       el('p', { class: 'klein' }, ergebnis === 'rekord' ? 'Das ist euer neuer Rekord.' : `Rekord: ${rekord} Punkte`),
-      gast ? el('p', {}, 'Der Gastgeber kann gleich noch einmal starten.')
+      gast ? el('p', {}, `${netzName(0)} kann gleich noch einmal starten.`)
         : el('div', { class: 'leiste' }, taste('Noch einmal', start), taste('Zum Titel', () => geh('titel'), true))));
   }
   // Mit Controller oder Tastatur liegt der Zeiger gleich auf der wichtigsten Taste

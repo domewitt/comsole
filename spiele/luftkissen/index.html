@@ -66,6 +66,8 @@ const runde = window.CoMsoleRunde || { ich: 0, spieler: [0], sende() {}, funke()
 const inRunde = () => runde.spieler.length > 1 && runde.spieler.includes(0);
 // Mein Schläger im Netzspiel: 0 Gastgeber, 1 der erste Gast, -1 alle weiteren (schauen zu)
 const netzRolle = () => (runde.ich === 0 ? 0 : runde.ich === runde.spieler.filter((p) => p !== 0)[0] ? 1 : -1);
+// Name eines Spielers im Netzspiel (0 Gastgeber, 1 Gast), wie er sich in der Runde genannt hat
+const netzName = (i) => { const p = i === 0 ? 0 : runde.spieler.filter((x) => x !== 0)[0]; return (runde.namen && runde.namen[p]) || (i === 0 ? 'Gastgeber' : 'Gast'); };
 let ich = 0;
 let gedreht = false;         // Tisch um 180° gedreht (der Gast sieht seine Hälfte unten)
 let funkZeit = 0;
@@ -849,6 +851,8 @@ function punkteZeichnen() {
   const gr = Math.round(46 * s);
   textBeiTisch(String(punkte[0]), 50, MITTE + 34, gr, FARBEN[0], 0, { alpha: 0.28 });
   textBeiTisch(String(punkte[1]), 50, MITTE - 34, gr, FARBEN[1], 1, { alpha: 0.28 });
+  // Im Netzspiel steht unter jeder Zahl, wem die Hälfte gehört
+  if (modus === 'netz') for (const i of [0, 1]) textBeiTisch(netzName(i), 50, MITTE + (i === 0 ? 1 : -1) * 52, Math.round(9 * s), FARBEN[i], i, { alpha: 0.4, gewicht: 600 });
 }
 
 function torText() {
@@ -921,7 +925,7 @@ function menueZeichnen() {
   });
   y += 56 * k;
   if (inRunde() && runde.ich !== 0) {
-    zeile('Runde: Der Gastgeber startet das Spiel', cx, y + 27 * k, Math.round(15 * k), FARBEN[1], 700);
+    zeile(`Runde: ${netzName(0)} startet das Spiel`, cx, y + 27 * k, Math.round(15 * k), FARBEN[1], 700);
   } else {
     knopf(cx - b / 2, y, b, 54 * k, inRunde() ? 'Zu zweit · zwei Geräte' : 'Zu zweit', auswahl === 1, FARBEN[1], () => { auswahl = 1; spielStarten(netzModus()); });
   }
@@ -951,7 +955,7 @@ function endeZeichnen() {
       if (modus === 'netz' && ich >= 0 && i !== ich) continue;
       const r = i === 0 ? 1 : -1;
       textBeiTisch(i === sieger ? 'Gewonnen!' : 'Verloren', 50, MITTE + r * 32, i === sieger ? gr : gr * 0.75, FARBEN[i], i, { leucht: i === sieger });
-      textBeiTisch(stand(i), 50, MITTE + r * 54, kl * 1.4, '#ffffff', i);
+      textBeiTisch(modus === 'netz' ? `${stand(i)} gegen ${netzName(1 - i)}` : stand(i), 50, MITTE + r * 54, modus === 'netz' ? kl * 1.1 : kl * 1.4, '#ffffff', i);
     }
   }
   if (zustandsZeit < 0.8) return;
@@ -960,7 +964,7 @@ function endeZeichnen() {
   const bw = Math.min(150, Math.max(110, s * 34)), bh = Math.min(52, Math.max(40, s * 10));
   const luecke = 12;
   if (modus === 'netz' && runde.ich !== 0) {
-    zeile('Der Gastgeber startet neu', mx, my - bh, Math.round(bh * 0.32), 'rgba(235,230,255,0.85)', 600);
+    zeile(`${netzName(0)} startet neu`, mx, my - bh, Math.round(bh * 0.32), 'rgba(235,230,255,0.85)', 600);
     knopf(mx - bw / 2, my - bh / 2, bw, bh, 'Menü', false, '#ffffff', () => { zumMenue(); klangKlick(); });
     return;
   }

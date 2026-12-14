@@ -38,7 +38,8 @@ const andere = new Map();   // Platz -> { s, x, v, still }  die Autos der andere
 const ergebnis = new Map(); // Platz -> Zeit im Ziel (in Schritten, 60 pro Sekunde)
 const allein = () => runde.spieler.length < 2;
 const chef = () => runde.ich === 0;
-const name = (p) => 'P' + (p + 1);
+// Der Name, den sich der Spieler in der Runde gegeben hat (ältere CoMsolen: P1, P2 …), so kurz, wie das LCD ihn fasst
+const name = (p, n = 6) => String((runde.namen && runde.namen[p]) || 'P' + (p + 1)).toUpperCase().slice(0, n);
 const sek = (z) => (z / 60).toFixed(1);
 
 function aufstellen() {
@@ -142,8 +143,8 @@ function zeichne(g) {
     g.kasten(6, 16, 52, 46);
     g.textMitte('FLITZER', 20, 2, 1);
     if (allein()) { g.textMitte('ALLEIN', 30, 1); if (bestzeit) g.textMitte('BEST ' + sek(bestzeit), 38, 1); }
-    else { g.textMitte(runde.spieler.length + ' SPIELER', 30); g.textMitte('DU BIST ' + name(runde.ich), 38); }
-    if (chef()) { if (t % 60 < 40) g.textMitte('A: START', 50); } else g.textMitte('P1 STARTET', 50);
+    else { g.textMitte(runde.spieler.length + ' SPIELER', 30); g.textMitte('DU BIST ' + name(runde.ich, 5), 38); }
+    if (chef()) { if (t % 60 < 40) g.textMitte('A: START', 50); } else g.textMitte(name(0, 4) + ' STARTET', 50);
   } else if (zustand === 'zaehlt') {
     g.kasten(22, 30, 20, 20); g.textMitte(Math.ceil(zaehler / 60), 35, 2, 2);
   } else if (zustand === 'ziel') {
@@ -154,12 +155,12 @@ function zeichne(g) {
     liste.forEach(([p, z2], i) => {
       const y = 23 + i * 6;
       if (p === runde.ich && !allein()) { g.rechteck(8, y + 1, 1, 3); g.px(9, y + 2); } // Pfeil: das bin ich
-      g.text((z2 ? i + 1 : '-') + '.' + name(p), 12, y);
+      g.text((z2 ? i + 1 : '-') + '.' + name(p, 5), 12, y);
       const zt = z2 ? sek(z2) : '...'; g.text(zt, 55 - g.textBreite(zt), y);
     });
     let y = 24 + liste.length * 6;
     if (allein()) { g.textMitte('BEST ' + sek(bestzeit), y, 1); y += 6; }
-    if (chef()) { if (t % 60 < 40) g.textMitte('A: NOCHMAL', y); } else g.textMitte('P1 STARTET', y);
+    if (chef()) { if (t % 60 < 40) g.textMitte('A: NOCHMAL', y); } else g.textMitte(name(0, 4) + ' STARTET', y);
   }
 }
 

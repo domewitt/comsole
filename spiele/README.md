@@ -49,7 +49,7 @@ In einer Runde rechnet die Arena nur beim Gastgeber. Jedes andere Gerät wird zu
 
 Für Runden gebaut (`"runde": true`): Flitzer, Luftkissen, Tipp-Duell, Wortbrücke und die Roboter Kampf Arena (als Fernsteuerung). Bei Luftkissen, Tipp-Duell und Wortbrücke rechnet der Gastgeber (Platz 0), die anderen Geräte schicken ihm ihre Eingaben und zeigen seinen Stand. Allein oder ohne CoMsole laufen alle wie bisher.
 
-Ausprobieren ohne zweites Gerät: `runde-pruefstand.html?spiel=luftkissen` über einen Webserver im Repo-Ordner öffnen (z. B. `python3 -m http.server`). Der Prüfstand lädt das Spiel zweimal (`&n=3` dreimal) und verbindet die Instanzen über eine nachgebaute `CoMsoleRunde`. `&ms=0` liefert sofort, `lauf(sekunden)` in der Konsole rechnet alle Instanzen im Gleichschritt, wenn das Fenster nicht sichtbar ist.
+Ausprobieren ohne zweites Gerät: `runde-pruefstand.html?spiel=luftkissen` über einen Webserver im Repo-Ordner öffnen (z. B. `python3 -m http.server`). Der Prüfstand lädt das Spiel zweimal (`&n=3` dreimal) und verbindet die Instanzen über eine nachgebaute `CoMsoleRunde`. `&namen=Anna,Ben` gibt den Plätzen Namen, `&ms=0` liefert sofort, `lauf(sekunden)` in der Konsole rechnet alle Instanzen im Gleichschritt, wenn das Fenster nicht sichtbar ist.
 
 ## Aufbau
 
