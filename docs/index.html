@@ -1081,7 +1081,9 @@ let treff = null, strom = null, scanAus = null, kameraFehlt = false, treffHinwei
 // Übers Internet: Der Gastgeber zeigt statt der Einladung einen Link mit sechsstelliger Zahl (als QR-Code und zum
 // Verschicken). Wer ihn öffnet, gibt seinen Namen ein und ist drin. Gekoppelt wird über den Vermittler.
 const rundenLink = (zahl) => location.origin + location.pathname + '?runde=' + zahl;
-// treff: 'name' (vor allem anderen) | 'wahl' | 'einladung' | 'antwortScan' (Gastgeber) | 'scan' | 'antwort' | 'zahl' | 'verbindet' (Gast) | 'drin'
+// treff: 'name' (vor allem anderen) | 'wahl' | 'einladung' | 'antwortScan' | 'reinlassen' (Gastgeber) | 'scan' | 'antwort' | 'zahl' | 'verbindet' (Gast) | 'drin'
+// 'reinlassen': Ein Gast kam über Zahlencode oder Link und wartet vor der Tür. Der Gastgeber lässt ihn rein oder nicht.
+let vorDerTuer = null; // { name, antworte(ja) } solange ein Gast wartet
 // Ohne Kamera koppelt der Zahlencode: Der Gastgeber zeigt vier Ziffern, der Gast tippt sie ein (braucht dabei Internet).
 const imRundenspiel = () => { const r = Runde.stand(); return !!(r && spielId && r.laeuft === spielId); };
 // Was das Spiel von der Runde sieht. Allein gespielt (oder in einer Karte außerhalb der Runde) ist man Platz 0 und einziger Spieler.
@@ -1136,6 +1138,11 @@ Object.assign(Runde.bei, {
   starte(id) { const k = karten.find((x) => x.id === id); if (k) { ordne(id); spiele(id); } },
   beende(grund, immer) { zeigeLade(null); const war = imRundenspielWar(); if (war) beende(); if (war || immer) melde(grund); },
   daten(text, von) { if (imRundenspiel()) spielFenster()?.CoMsoleSpiel?.rundeDaten?.(text, von); },
+  frage: (name) => frageTuer(name),
+  draussen(grund) {
+    clearTimeout(betrittMitZahl.t);
+    if (treff === 'verbindet') { eingabe = ''; setzeTreff('zahl'); hinweis(grund); } else melde(grund);
+  },
 });
 // Lief hier gerade das Spiel der Runde? (Beim „ende“ des Gastgebers ist „laeuft“ schon gelöscht.)
 let rundenSpielId = null;
@@ -1167,7 +1174,8 @@ function zeigeTreff() {
     scan: ['MULTIPLAYER BEITRETEN', 'CODE DES GASTGEBERS', kameraFehlt ? 'EINFÜGEN (OHNE KAMERA)' : 'VOR DIE KAMERA HALTEN'],
     antwort: ['FAST DRIN', 'GASTGEBER SCANNT', 'JETZT DIESEN CODE'],
     zahl: ['CODE EINTIPPEN', eingabe.length === 4 ? '4 ZIFFERN? DANN OK' : '4 ODER 6 ZIFFERN', [...eingabe.padEnd(eingabe.length > 4 ? 6 : 4, '_')].join(' ')],
-    verbindet: ['MULTIPLAYER ' + eingabe, 'VERBINDE …', ''],
+    verbindet: ['MULTIPLAYER ' + eingabe, Runde.wartet() ? 'WARTE, BIS DER' : 'VERBINDE …', Runde.wartet() ? 'GASTGEBER DICH REINLÄSST' : ''],
+    reinlassen: ['WILL MITSPIELEN:', (vorDerTuer?.name || 'GAST OHNE NAMEN').toUpperCase(), 'REINLASSEN?'],
     drin: [`MULTIPLAYER: ${n} SP.`, `DU BIST ${Runde.name(Runde.ich()).toUpperCase()}`, r && r.laeuft ? 'SPIEL LÄUFT SCHON' : 'GASTGEBER STARTET'],
   }[treff];
   lcd($('#treff-lcd'), 3, (sp) => (treffHinweis ? treffHinweis.split('\n').flatMap((z) => umbrechen(z, sp)).slice(0, 3) : text).map((t) => mitte(t, sp)), { mindest: 22 });
@@ -1186,6 +1194,7 @@ function zeigeTreff() {
     scan: [zuFuss && ['einfuegen', 'Einladung einfügen'], ['abbrechen', 'Abbrechen']],
     antwort: [zuFuss && ['kopieren', 'Antwort kopieren'], ['abbrechen', 'Abbrechen']],
     zahl: [['abbrechen', 'Abbrechen']], verbindet: [['abbrechen', 'Abbrechen']],
+    reinlassen: [['rein', 'Reinlassen', vorDerTuer?.name || '', 'dunkel'], ['draussen', 'Nicht reinlassen', '', 'warn']],
     drin: [['zu', 'Zurück zum Regal', 'Gastgeber wählt', 'dunkel'], ['verlassen', 'Multiplayer verlassen', '', 'warn']],
   }[treff].filter(Boolean);
   const wahl = document.activeElement?.closest('#treffListe')?.dataset.tun, liste = $('#treffListe');
@@ -1238,6 +1247,10 @@ function oeffneTreff() {
 }
 function schliesseTreff() {
   if (!treff) return;
+  if (vorDerTuer) { // B/Esc vor der Tür heißt: nicht reinlassen, und die Einladung bleibt offen
+    const tuer = treff === 'reinlassen'; antworteTuer(false);
+    if (tuer && Runde.rolle() === 'gastgeber') return;
+  }
   const war = treff; treff = null; gezeigt = ''; treffHinweis = null; eingabe = ''; linkRunde = null;
   clearTimeout(horcheZahl.t); clearTimeout(betrittMitZahl.t);
   kameraAus(); $('#treff').hidden = true; $('#treffListe').dataset.art = '';
@@ -1271,7 +1284,7 @@ async function horcheZahl() {
     const hatte = Runde.zahl();
     if (await Runde.zahlcode() !== hatte && offen()) zeigeTreff();
     const antwort = await Runde.holeAntwort();
-    if (antwort && offen()) return nimmAntwort(antwort);
+    if (antwort && offen()) return nimmAntwort(antwort, true); // über den Vermittler: erst fragen, wer da kommt
   } catch { pause = 8000; if (offen()) zeigeTreff(); }
   if (offen()) horcheZahl.t = setTimeout(horcheZahl, pause);
 }
@@ -1291,8 +1304,9 @@ async function betrittMitZahl(zahl) {
   // Die Antwort liegt beim Vermittler. Jetzt holt der Gastgeber sie ab, dann geht die Verbindung auf (siehe bei.aenderung).
   clearTimeout(betrittMitZahl.t);
   const weit = zahl.length === 6;
-  betrittMitZahl.t = setTimeout(() => {
+  betrittMitZahl.t = setTimeout(function pruefe() {
     if (treff !== 'verbindet' || Runde.drin()) return;
+    if (Runde.wartet()) { betrittMitZahl.t = setTimeout(pruefe, 5000); return; } // der Gastgeber entscheidet noch
     const was = weit ? Runde.diagnose() : ''; // vor dem Verlassen merken, danach ist die Verbindung weg
     Runde.verlasse();
     zurueck(weit ? 'KEINE VERBINDUNG\n' + was : 'Keine Verbindung. Sind beide im selben WLAN?');
@@ -1311,12 +1325,27 @@ async function scanneCode(art, gefunden, passt) {
   $('#kamera').play().catch(() => {}); // beim Gastgeber lief die Kamera schon unsichtbar an: Safari hält das Bild dann an
   scanAus?.(); scanAus = Runde.scanne($('#kamera'), gefunden, passt);
 }
-async function nimmAntwort(code) {
+// Gastgeber: Ein Gast wartet vor der Tür (runde.js fragt über bei.frage). Nach einer Minute ohne Antwort bleibt er draußen.
+function frageTuer(name) {
+  return new Promise((ok) => {
+    vorDerTuer = { name, antworte: ok, uhr: setTimeout(() => antworteTuer(false), 60000) };
+    if (!treff) return antworteTuer(false); // niemand schaut hin
+    clearTimeout(hinweis.t); treffHinweis = null; ton('start');
+    setzeTreff('reinlassen');
+  });
+}
+function antworteTuer(ja) {
+  const t = vorDerTuer; if (!t) return;
+  vorDerTuer = null; clearTimeout(t.uhr);
+  t.antworte(ja);
+  if (treff === 'reinlassen') { treff = 'einladung'; hinweis(ja ? 'VERBINDE …' : `${(t.name || 'GAST').toUpperCase()} BLEIBT DRAUSSEN`); }
+}
+async function nimmAntwort(code, fragen = false) {
   if (nimmAntwort.laeuft) return; // QR-Code und Zahlencode können gleichzeitig eine Antwort bringen
   nimmAntwort.laeuft = true; clearTimeout(horcheZahl.t);
   scanAus?.(); scanAus = null;
   hinweis('VERBINDE …');
-  try { const platz = await Runde.nimmAntwort(code); ton('start'); treffHinweis = `PLATZ ${platz + 1} IST DABEI`; }
+  try { const platz = await Runde.nimmAntwort(code, fragen); ton('start'); treffHinweis = `${Runde.name(platz).toUpperCase()} IST DABEI`; }
   catch (e) { treffHinweis = e.message; }
   nimmAntwort.laeuft = false;
   if (!treff) return;
@@ -1346,6 +1375,7 @@ $('#treffListe').addEventListener('click', async (e) => {
   const tun = e.target.closest('[data-tun]')?.dataset.tun; if (!tun) return;
   if (tun === 'zu' || tun === 'abbrechen') schliesseTreff();
   if (tun === 'nameOk') nameFertig();
+  if (tun === 'rein' || tun === 'draussen') return antworteTuer(tun === 'rein');
   if (tun === 'wahl' || tun === 'einladen' || tun === 'mitmachen') setzeTreff(tun);
   if (tun === 'spielWaehlen') { schliesseTreff(); zeigeRundenKarten(); melde('Spiel wählen: A startet für alle'); }
   if (tun === 'eroeffnen') { Runde.eroeffne(); zeigeEinladung(); }
