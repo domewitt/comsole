@@ -30,7 +30,7 @@ Der Dienst ist noch nie bei Cloudflare gelaufen, nur lokal. Falls `wrangler depl
 
 ## Runde übers Internet
 
-Derselbe Vermittler macht auch die Runde mit Freunden woanders möglich (in der CoMsole: **⇄ RUNDE → Übers Internet**). Der Gastgeber bekommt einen sechsstelligen Internet-Code und einen Link (`…/comsole/?runde=123456`), den er per WhatsApp & Co. verschickt. Wer ihn öffnet, gibt seinen Namen ein und ist drin. Der Gastgeber bleibt die Mitte der Runde, die Spieldaten laufen direkt zwischen den Geräten.
+Derselbe Vermittler macht auch die Runde mit Freunden woanders möglich (in der CoMsole: **MULTIPLAYER → Freunde einladen → Woanders**). Der Gastgeber bekommt einen sechsstelligen Internet-Code und einen Link (`…/comsole/?runde=123456`), den er per WhatsApp & Co. verschickt. Wer ihn öffnet, gibt seinen Namen ein und ist drin. Der Gastgeber bleibt die Mitte der Runde, die Spieldaten laufen direkt zwischen den Geräten.
 
 Damit sich die Geräte durch die Router finden, holt die CoMsole beim Vermittler Verbindungshelfer (`/runde/<zahl>/eis`):
 
