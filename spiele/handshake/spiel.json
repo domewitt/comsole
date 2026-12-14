@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "id": "handshake",
+  "titel": "Handshake",
+  "version": "1.0",
+  "von": "Dominik",
+  "serie": "Werkstatt",
+  "nummer": 2,
+  "spieler": [1, 1],
+  "art": "Musik",
+  "controller": false,
+  "touch": true,
+  "internet": true,
+  "farbe": "#ff3b6b",
+  "abgeleitet_von": null,
+  "datum": "2026-12-12"
+}

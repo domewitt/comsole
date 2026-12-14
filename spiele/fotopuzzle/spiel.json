@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "id": "fotopuzzle",
+  "titel": "Fotopuzzle",
+  "version": "1.0",
+  "von": "CoMsole",
+  "serie": "Minispiele",
+  "nummer": 13,
+  "spieler": [1, 1],
+  "art": "Puzzle",
+  "controller": true,
+  "touch": true,
+  "farbe": "#1d4b40",
+  "abgeleitet_von": null,
+  "datum": "2026-12-12"
+}

@@ -9,7 +9,7 @@ hier=$(cd "$(dirname "$0")" && pwd)
 wurzel=$(dirname "$hier")
 CHROME=${CHROME:-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"}
 mkdir -p "$hier/karten"
-spiele=${*:-"schlange blockfall summflug wort-trow flitzer tiefenangel wortbruecke"}
+spiele=${*:-"schlange blockfall summflug wort-trow ruinenlauf farbtunnel stapelturm huepfwolke sortierbecher tipp-duell luftkissen gaertchen fotopuzzle tiefenangel wortbruecke kraxelschlange malzeit flitzer handshake"}
 for s in $spiele; do
   tmp=$(mktemp -d)
   cp -R "$hier/$s/." "$tmp/"
