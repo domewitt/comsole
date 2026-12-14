@@ -31,30 +31,16 @@ button, label { font: inherit; }
 #geraet { position: fixed; inset: 0; display: flex; flex-direction: column; gap: clamp(10px, 2vh, 18px);
   padding: calc(var(--sicher-o) + clamp(10px, 2vh, 22px)) calc(var(--sicher-r) + clamp(12px, 3vw, 34px)) calc(var(--sicher-u) + clamp(10px, 2vh, 22px)) calc(var(--sicher-l) + clamp(12px, 3vw, 34px));
   isolation: isolate;
-  /* hinter der Scheibe: Platine mit Chips, Bauteilen und Leiterbahnen */
-  background:
-    radial-gradient(circle, #d9b45a 0 3px, #1b1d1f 3.5px 6px, transparent 6.5px) 9% 22% / 26px 26px no-repeat,
-    radial-gradient(circle, #d9b45a 0 3px, #1b1d1f 3.5px 6px, transparent 6.5px) 91% 64% / 26px 26px no-repeat,
-    radial-gradient(circle, #4b6fa8 0 11px, #2b3f63 12px 14px, transparent 14.5px) 84% 12% / 30px 30px no-repeat,
-    radial-gradient(circle, #4b6fa8 0 9px, #2b3f63 10px 12px, transparent 12.5px) 14% 70% / 26px 26px no-repeat,
-    repeating-linear-gradient(90deg, #c8cdd0 0 2px, transparent 2px 6px) 63% 37% / 118px 6px no-repeat,
-    repeating-linear-gradient(90deg, #c8cdd0 0 2px, transparent 2px 6px) 63% calc(37% + 70px) / 118px 6px no-repeat,
-    linear-gradient(#141517, #222428) 63% calc(37% + 32px) / 130px 70px no-repeat,
-    repeating-linear-gradient(0deg, #c8cdd0 0 2px, transparent 2px 6px) 22% 44% / 6px 60px no-repeat,
-    linear-gradient(#141517, #222428) calc(22% + 30px) 44% / 56px 56px no-repeat,
-    linear-gradient(#141517, #222428) 78% 88% / 80px 34px no-repeat,
-    linear-gradient(#e8d9a8, #c9b77a) 40% 92% / 18px 8px no-repeat,
-    linear-gradient(#e8d9a8, #c9b77a) 46% 92% / 18px 8px no-repeat,
-    repeating-linear-gradient(90deg, transparent 0 46px, #d9b45a8c 46px 48px, transparent 48px 110px),
-    repeating-linear-gradient(0deg, transparent 0 70px, #d9b45a73 70px 72px, transparent 72px 150px),
-    repeating-linear-gradient(45deg, transparent 0 120px, #d9b45a40 120px 122px, transparent 122px 260px),
-    linear-gradient(160deg, #2f6e50, #1f5039); }
+  /* hinter der Scheibe: Platine mit Chips, Batterien, Lautsprecher, Kabel (platine.svg) */
+  background: #1f5a40 url(platine.svg) center / cover no-repeat; }
 /* die Scheibe: milchig, leicht matt, mit feiner Körnung */
-#geraet::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; -webkit-backdrop-filter: blur(1.5px) saturate(.85); backdrop-filter: blur(1.5px) saturate(.85);
-  background: radial-gradient(circle at 30% 40%, #ffffff1f .5px, transparent 1px) 0 0 / 3px 3px, linear-gradient(165deg, #eef3f59e, #dfe7eb8a 55%, #d4dde294);
+#geraet::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; -webkit-backdrop-filter: blur(1.2px) saturate(.85); backdrop-filter: blur(1.2px) saturate(.85);
+  background: radial-gradient(circle at 30% 40%, #ffffff1f .5px, transparent 1px) 0 0 / 3px 3px, linear-gradient(165deg, #eef3f594, #dfe7eb80 55%, #d4dde28a);
   box-shadow: inset 0 2px 0 #ffffffb0, inset 0 -3px 8px #00000026; }
 .kopf { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .kopf-links { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.kopf-rechts { display: flex; align-items: center; gap: 10px; flex: none; }
+.kopf-rechts .taste { min-height: 36px; padding: 0 12px; font-size: 13px; margin-bottom: 5px; }
 .schraube { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: var(--naht); box-shadow: inset 0 1px 2px #0006; }
 .led.gruen { background: #4dff7a; box-shadow: 0 0 6px #4dff7a, inset 0 -1px 1px #0004; }
 .led { width: 9px; height: 9px; border-radius: 50%; background: #ff3d3d; box-shadow: 0 0 6px #ff3d3d, inset 0 -1px 1px #0004; }
@@ -84,7 +70,7 @@ button, label { font: inherit; }
 
 /* Sortieren oben rechts, Filter als Leiste mit Rasttasten unter dem Display: immer zu sehen, ein Tipp ändert sie */
 #sortKnopf { flex: none; gap: 6px; }
-#sortKnopf small { font-size: 10px; letter-spacing: .14em; color: #8d8a84; }
+#sortKnopf small { font-size: 14px; color: var(--akzent); }
 .filterleiste { display: flex; align-items: center; justify-content: center; gap: 10px; flex: none; min-width: 0; }
 .segment { display: flex; gap: 4px; padding: 4px 4px 0; border-radius: 12px; background: #0e0f1166; box-shadow: inset 0 2px 5px #0007; min-width: 0; }
 .filterleiste .taste { min-height: 34px; padding: 0 10px; font-size: 12px; letter-spacing: .08em; border-radius: 9px; margin-bottom: 5px; white-space: nowrap; flex: none;
@@ -118,12 +104,6 @@ button, label { font: inherit; }
   box-shadow: 0 6px 0 #0b0b0d, 0 9px 10px #000a, inset 0 2px 0 #ffffff2e; }
 .joystick[data-zieht] .knauf { transition: none; }
 .joystick:focus-visible { outline: 3px solid var(--akzent); outline-offset: 4px; }
-.joystick small { position: absolute; left: 50%; bottom: -20px; transform: translateX(-50%); font-size: 9px; font-weight: 800; letter-spacing: .14em; color: var(--druck); text-shadow: 0 0 3px #f2f6f8, 0 0 6px #f2f6f8; white-space: nowrap; pointer-events: none; }
-.mittig { display: flex; gap: 12px; align-items: flex-end; padding-top: 30px; }
-.mittig .mit-schrift { transform: rotate(-18deg); }
-.taste.pille { min-height: 0; height: 22px; width: 58px; padding: 0; border-radius: 11px; font-size: 9px; letter-spacing: .12em; margin-bottom: 4px; 
-  color: #cfcdc7; box-shadow: 0 0 0 2px #00000022, 0 4px 0 var(--kante), 0 5px 5px #00000059, inset 0 1px 0 #ffffff26; }
-.taste.pille:active, .taste.pille.unten { transform: translateY(3px); box-shadow: 0 0 0 2px #00000022, 0 1px 0 var(--kante), inset 0 2px 4px #0006; }
 .rauten { position: relative; flex: none; width: calc(2.8 * var(--t) + 2px); height: calc(2.8 * var(--t) + 14px); }
 .rauten .taste.rund { position: absolute; width: var(--t); height: var(--t); font-size: calc(var(--t) * .38); margin: 0; }
 .rauten [data-t=y] { left: calc(.9 * var(--t)); top: 0; } .rauten [data-t=x] { left: 0; top: calc(.9 * var(--t)); }
@@ -131,15 +111,15 @@ button, label { font: inherit; }
 .rauten small { position: absolute; width: calc(1.3 * var(--t)); margin-left: calc(-.15 * var(--t)); text-align: center; font-size: 9px; font-weight: 800; letter-spacing: .1em; color: var(--druck); text-shadow: 0 0 3px #f2f6f8, 0 0 6px #f2f6f8; pointer-events: none; white-space: nowrap; }
 .rauten small[data-t=y] { left: auto; right: calc(1.9 * var(--t) + 4px); top: calc(.5 * var(--t) - 6px); width: auto; margin: 0; text-align: right; } .rauten small[data-t=x] { left: 0; top: calc(1.9 * var(--t) + 8px); }
 .rauten small[data-t=b] { left: calc(1.8 * var(--t)); top: calc(1.9 * var(--t) + 8px); } .rauten small[data-t=a] { left: calc(.9 * var(--t)); top: calc(2.8 * var(--t) + 2px); }
-@media (max-width: 420px) { .bedienung { --a: 36px; --t: 46px; gap: 4px; } .mittig { gap: 4px; } .taste.pille { width: 48px; font-size: 8px; } }
+/* Handy hochkant: nur Joystick und Knöpfe, ohne Beschriftung – was die Knöpfe tun, sagt das Display */
+@media (max-width: 520px) { .bedienung { --a: 40px; --t: 54px; padding: 0 6px; } .rauten small { display: none; } .rauten { height: calc(2.8 * var(--t)); } .kopf-rechts { gap: 8px; } .kopf-rechts .taste { padding: 0 10px; font-size: 12px; } #logo-rahmen { height: 28px; } .kopf-links { gap: 8px; } }
 /* Handy quer: wenig Höhe. Alles rückt zusammen, damit die Tasten unten im Bild bleiben */
 @media (max-height: 560px) and (orientation: landscape) {
   #geraet { gap: 8px; }
   #anzeige { height: 62px; }
   #schacht { min-height: 90px; }
   .bedienung { --a: 30px; --t: 38px; }
-  .mittig { padding-top: 10px; }
-  .joystick small, .rauten small, .mittig small { display: none; }
+  .rauten small { display: none; }
   .rauten { height: calc(2.8 * var(--t)); }
 }
 /* Breiter Bildschirm (Handy quer, Tablet, Computer): Joystick links und Knöpfe rechts neben dem Regal, wie ein Handheld quer */
@@ -149,8 +129,7 @@ button, label { font: inherit; }
   #geraet > .kopf, #anzeige, .filterleiste, #schacht { grid-column: 2; }
   .bedienung { display: contents; }
   .joystick { grid-column: 1; grid-row: 1 / 5; align-self: center; }
-  .rauten { grid-column: 3; grid-row: 1 / 5; align-self: center; margin-bottom: 40px; }
-  .mittig { grid-column: 3; grid-row: 4; align-self: end; justify-self: center; padding: 0; gap: 10px; }
+  .rauten { grid-column: 3; grid-row: 1 / 5; align-self: center; }
 }
 
 /* Im Spiel */
@@ -219,7 +198,10 @@ body.zieht #schacht { box-shadow: inset 0 0 0 4px var(--akzent), inset 0 4px 14p
       <span class="lcd-rahmen" id="logo-rahmen"><canvas id="logo" role="img" aria-label="CoMsole"></canvas></span>
       <span class="led" aria-hidden="true"></span>
     </div>
-    <button class="taste klein" id="sortKnopf" aria-haspopup="dialog" aria-label="Sortieren"><small>SORT</small><span id="sortName">NEUESTE</span></button>
+    <div class="kopf-rechts">
+      <button class="taste klein" id="sortKnopf" aria-haspopup="dialog" aria-label="Sortieren"><small>⇅</small><span id="sortName">NEUESTE</span></button>
+      <button class="taste klein" id="tasteStart" aria-haspopup="dialog" aria-label="Menü">☰ MENÜ</button>
+    </div>
   </div>
   <div class="lcd-rahmen" id="anzeige"><canvas id="lcd" role="status" aria-live="polite"></canvas></div>
   <div class="filterleiste" role="toolbar" aria-label="Filter">
@@ -230,11 +212,7 @@ body.zieht #schacht { box-shadow: inset 0 0 0 4px var(--akzent), inset 0 4px 14p
     <div id="szene"><div id="schiene"></div></div>
   </div>
   <div class="bedienung">
-    <div class="joystick" id="regalStick" role="group" aria-label="Joystick: links und rechts blättern, hoch und runter Info"><span class="knauf"></span><small>◀ ▶ BLÄTTERN</small></div>
-    <div class="mittig">
-      <span class="mit-schrift"><button class="taste pille" id="tasteSelect" aria-label="Select: Sortierung wechseln">SELECT</button><small>SORT</small></span>
-      <span class="mit-schrift"><button class="taste pille" id="tasteStart" aria-label="Start: Menü">START</button><small>MENÜ</small></span>
-    </div>
+    <div class="joystick" id="regalStick" role="group" aria-label="Joystick: links und rechts blättern, hoch und runter Info"><span class="knauf"></span></div>
     <div class="rauten">
       <button class="taste rund grau" data-t="y" id="tasteY" aria-label="Multiplayer: jeder am eigenen Gerät">Y</button><small data-t="y">MULTIPLAYER</small>
       <button class="taste rund grau" data-t="x" id="tasteX" aria-label="Karte: teilen, sichern, auswerfen">X</button><small data-t="x">KARTE</small>
@@ -546,7 +524,7 @@ function zeigeAnzeige() {
     const k = liste[sel], r = Runde.stand(), info = infoSeiten(k, n);
     const zweite = info[((seite % info.length) + info.length) % info.length];
     if (!r) {
-      const links = teilTipp === k.id ? `${tasteName('x')} TEILEN` : k.info.runde ? (n >= 24 + tasteName('a').length ? `${tasteName('y')} MULTIPLAYER` : `${tasteName('y')} MULTI`) : `${sel + 1}/${liste.length}`;
+      const links = teilTipp === k.id ? `${tasteName('x')} TEILEN` : k.info.runde ? (n >= 24 + tasteName('a').length ? `${tasteName('y')} MULTIPLAYER` : `${tasteName('y')} MULTI`) : `${tasteName('x')} KARTE`;
       return [titel(k), zweite, zeile(links, `${a} SPIELEN`, n)];
     }
     // In einer Runde: Karten für Runden startet der Gastgeber für alle
@@ -744,7 +722,6 @@ rStick.addEventListener('pointerdown', (e) => { e.preventDefault(); try { rStick
 rStick.addEventListener('pointermove', (e) => { if (rStick.hasAttribute('data-zieht')) rSetze(e); });
 for (const ende of ['pointerup', 'pointercancel']) rStick.addEventListener(ende, rLos);
 rStick.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
-$('#tasteSelect').onclick = () => sortiereWeiter();
 $('#tasteStart').onclick = () => oeffneMenue('start');
 $('#tasteX').onclick = () => oeffneMenue('karte');
 $('#tasteY').onclick = () => oeffneTreff();
