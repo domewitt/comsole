@@ -9,6 +9,8 @@ Vier kleine Spiele, fertig gepresst in `karten/`. Drei im grünen LCD-Look, Wort
 | `summflug.spiel.png` | Biene durch die Lücken in den Hecken fliegen | A, hoch oder tippen gibt Schwung |
 | `wort-trow.spiel.png` | Zu zweit: Einer spricht ein Wort ein, der andere hört es rückwärts, spricht es nach und rät aus seinem umgedrehten Versuch das Wort. Braucht Mikrofon und Ton | Knöpfe antippen, oder mit dem Steuerkreuz wählen und A drücken |
 
+| `flitzer` (noch nicht gepresst) | Rennen für eine Runde: bis zu 8 Spieler, jeder auf seinem Gerät, alle auf derselben Strecke. Geht auch allein gegen die Uhr | Das Auto gibt selbst Gas. Links/rechts lenken, runter oder B bremst. Platz 1 startet mit A |
+
 Auf dem Computer gehen auch Pfeiltasten (oder WASD), Leertaste = A, X = B. Jedes Spiel merkt sich seinen Rekord.
 
 ## Aufbau

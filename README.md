@@ -17,6 +17,8 @@ Spiele bauen kann jeder, zum Beispiel mit Claude oder einer anderen KI. In jeder
 
 **Karten weitergeben:** Karte im Regal wählen → **↗ Teilen** → Messenger wählen, fertig. Die CoMsole verschickt die Karte als Dokument, nicht als Bild: Bilder rechnen WhatsApp, Signal & Co. beim Senden neu, und das Spiel darin wäre weg. Vom iPhone reist die Karte als `.spiel`, von Android und vom Computer in einem PDF-Begleitblatt (`.spiel.pdf`) mit Kartenbild; drin steckt in beiden Fällen die unveränderte Karte. Beim Empfänger fragt die CoMsole **Als Foto sichern?** – mit Ja liegt die Karte auch im Fotoalbum.
 
+**Gemeinsam spielen, jeder auf seinem Gerät:** Alle gehen ins selbe WLAN (oder in den Hotspot eines Handys). Einer drückt im Regal **⇄ RUNDE → Runde eröffnen** und zeigt den QR-Code. Die anderen drücken **⇄ RUNDE → Runde beitreten**, scannen ihn und zeigen ihren Antwort-Code, den der Gastgeber scannt. Danach wählt der Gastgeber eine Karte für Runden (zum Beispiel das Rennen „Flitzer“) und startet sie mit A für alle. Wer die Karte noch nicht hat, bekommt sie dabei geschickt. Internet braucht es dafür nicht.
+
 Nach dem ersten Öffnen läuft alles auch ohne Internet. Karten bleiben im Gerät gespeichert, nichts wird hochgeladen.
 
 ## Was in diesem Projekt liegt
@@ -28,7 +30,7 @@ Nach dem ersten Öffnen läuft alles auch ohne Internet. Karten bleiben im Gerä
 | `karten/` | Das Kartenformat und die `REGELN.md`, die in jede Karte gehört |
 | `werkzeug/` | Karte pressen und Töne verkleinern |
 | `hardware/` | Was man für die CoMsole zum Anfassen kauft |
-| `spiele/` | Vier Minispiele als fertige Karten: Schlange, Blockfall, Summflug, Wort-Trow |
+| `spiele/` | Minispiele: Schlange, Blockfall, Summflug, Wort-Trow als fertige Karten, dazu das Rennen Flitzer für Runden |
 | `KARTEN.md` | Liste aller gepressten Karten |
 
 ## Eine Karte bauen

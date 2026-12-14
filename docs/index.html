@@ -34,6 +34,7 @@ button, label { font: inherit; }
 .kopf-links { display: flex; align-items: center; gap: 12px; min-width: 0; }
 @media (max-width: 420px) { .schalter > span:first-child { display: none; } }
 .schraube { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: var(--naht); box-shadow: inset 0 1px 2px #0006; }
+.led.gruen { background: #4dff7a; box-shadow: 0 0 6px #4dff7a, inset 0 -1px 1px #0004; }
 .led { width: 9px; height: 9px; border-radius: 50%; background: #ff3d3d; box-shadow: 0 0 6px #ff3d3d, inset 0 -1px 1px #0004; }
 .lcd-rahmen { display: block; padding: 6px; border-radius: 10px; background: linear-gradient(#3a3a40, #2a2a2f); box-shadow: inset 0 1px 0 #ffffff26, 0 2px 0 #ffffff80; }
 .lcd-rahmen canvas { display: block; width: 100%; height: 100%; border-radius: 5px; box-shadow: inset 0 3px 6px #0006; }
@@ -84,6 +85,7 @@ button, label { font: inherit; }
 
 .bedienung { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .gruppe { display: flex; gap: 14px; align-items: center; }
+@media (max-width: 480px) { .bedienung .gruppe { gap: 8px; } .bedienung .taste:not(.rund) { padding: 0 9px; font-size: 13px; white-space: nowrap; letter-spacing: .03em; } }
 
 /* Im Spiel */
 #spiel { position: fixed; inset: 0; background: #000; display: flex; flex-direction: column; }
@@ -99,7 +101,7 @@ button, label { font: inherit; }
 @media not ((hover: hover) and (pointer: fine)) { #schwebe { display: none; } }
 #hinweis { position: fixed; z-index: 4; left: 50%; top: calc(var(--sicher-o) + 14px); transform: translateX(-50%); width: min(440px, 86vw); height: 44px; opacity: 0; transition: opacity .6s; pointer-events: none; }
 
-#pause { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; padding: calc(var(--sicher-o) + 12px) 12px calc(var(--sicher-u) + 12px); background: #000000a6; }
+#pause, #treff { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; padding: calc(var(--sicher-o) + 12px) 12px calc(var(--sicher-u) + 12px); background: #000000a6; }
 .pult { width: min(520px, 100%); max-height: 100%; overflow: auto; padding: 20px; border-radius: 24px; display: flex; flex-direction: column; gap: 14px;
   background: radial-gradient(circle at 30% 40%, #0000000d .5px, transparent 1px) 0 0 / 3px 3px, linear-gradient(var(--plastik), var(--plastik2)); box-shadow: 0 30px 60px #000a, inset 0 2px 0 #fffa; }
 .pult .lcd-rahmen { height: 104px; }
@@ -108,6 +110,13 @@ button, label { font: inherit; }
 .pult .taste .wert { font-size: 14px; color: #5a564d; }
 .pult .taste.warn { color: #a3231f; }
 .pult .taste.dunkel .wert { color: #ff9cbd; }
+
+/* Runde: QR-Code zeigen oder mit der Kamera lesen */
+#treff .pult .lcd-rahmen { flex: none; }
+#sicht { flex: none; align-self: center; width: min(100%, 340px, 46vh); aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: #fff; box-shadow: 0 0 0 6px #2a2a2f, 0 2px 0 6px #ffffff80; margin: 6px; }
+#sicht canvas, #sicht video { display: block; width: 100%; height: 100%; }
+#sicht canvas { image-rendering: pixelated; }
+#sicht video { object-fit: cover; background: #000; }
 
 /* Touch-Steuerkreuz: kommt im Spiel als ganz normaler Controller an */
 #kreuz { position: fixed; z-index: 3; left: 0; right: 0; bottom: 0; height: 0; pointer-events: none; }
@@ -162,6 +171,7 @@ body.zieht #schacht { box-shadow: inset 0 0 0 4px #ff3d7f, inset 0 4px 14px #000
     <div class="gruppe">
       <label class="taste" for="datei" id="plus" tabindex="0">+ KARTE</label>
       <button class="taste" id="teilen" aria-label="Karte teilen">↗ TEILEN</button>
+      <button class="taste" id="rundeKnopf" aria-label="Runde: gemeinsam spielen, jeder auf seinem Gerät">⇄ RUNDE</button>
       <button class="taste" id="raus" aria-label="Karte auswerfen">⏏ RAUS</button>
     </div>
     <div class="gruppe">
@@ -208,12 +218,22 @@ body.zieht #schacht { box-shadow: inset 0 0 0 4px #ff3d7f, inset 0 4px 14px #000
   <input id="stand-datei" type="file" accept=".json,application/json" hidden>
 </div>
 
+<div id="treff" hidden>
+  <div class="pult" role="dialog" aria-label="Runde">
+    <span class="lcd-rahmen"><canvas id="treff-lcd"></canvas></span>
+    <div id="sicht" hidden><canvas id="qr" role="img" aria-label="QR-Code der Runde"></canvas><video id="kamera" playsinline muted hidden></video></div>
+    <div class="liste" id="treffListe"></div>
+  </div>
+</div>
+
 <span class="lcd-rahmen" id="meldung" role="status"><canvas></canvas></span>
 <div class="lade" id="lade"><span class="lcd-rahmen"><canvas></canvas></span></div>
 
 <script src="zip.js"></script>
 <script src="siegel.js"></script>
 <script src="pixelschrift.js"></script>
+<script src="qr.js"></script>
+<script src="runde.js"></script>
 <script>
 const $ = (s) => document.querySelector(s);
 const anfrage = new URLSearchParams(location.search);
@@ -415,8 +435,12 @@ function zeigeAnzeige() {
       zeile(`ZAHL ${liste.length}/${karten.length}`, `${s.b} FERTIG`, n)];
     if (!liste.length) return karten.length ? ['KEINE KARTE PASST', 'ZUM FILTER', zeile('', 'SCHALTER OBEN', n)]
       : ['KEINE KARTE IM REGAL', '+ KARTE DRÜCKEN', 'ODER HIERHER ZIEHEN'];
-    const k = liste[sel];
-    return [titel(k), werte(k, n), zeile(`${sel + 1}/${liste.length}`, `${s.a} SPIELEN`, n)];
+    const k = liste[sel], r = Runde.stand();
+    if (!r) return [titel(k), werte(k, n), zeile(`${sel + 1}/${liste.length}`, `${s.a} SPIELEN`, n)];
+    // In einer Runde: Karten für Runden startet der Gastgeber für alle
+    const tun = !k.info.runde ? `${s.a} SPIELEN` : Runde.rolle() === 'gastgeber' ? (r.plaetze.length > 1 ? `${s.a} FÜR ALLE` : `${s.a} SPIELEN`)
+      : r.laeuft === k.id ? `${s.a} EINSTEIGEN` : `PLATZ ${Runde.ich() + 1}`;
+    return [titel(k), werte(k, n), zeile(`RUNDE ${r.plaetze.length}`, tun, n)];
   }, { mindest: 22 });
 }
 
@@ -493,7 +517,7 @@ function waehle(i) {
 }
 $('#schiene').addEventListener('click', (e) => {
   const k = e.target.closest('.k3d'); if (!k || gewischt) return;
-  +k.dataset.k === sel ? spiele(liste[sel].id) : waehle(+k.dataset.k);
+  +k.dataset.k === sel ? starte(liste[sel]) : waehle(+k.dataset.k);
 });
 // Wischen über den Schacht blättert durchs Regal: nach links zur nächsten Karte, je Karte ein Ton
 let wisch = null, gewischt = false;
@@ -530,9 +554,10 @@ $('#rechts').onclick = () => { if (!panel) waehle(sel + 1); };
 $('#tasteA').onclick = () => tasteA();
 $('#tasteB').onclick = () => tasteB();
 $('#teilen').onclick = () => teile();
+$('#rundeKnopf').onclick = () => oeffneTreff();
 $('#raus').onclick = () => { if (liste[sel]) { frage = { text: 'KARTE AUSWERFEN?', ja: werfeAus }; zeigeAnzeige(); } };
-function tasteA() { if (frage) { const f = frage; frage = null; f.ja(); } else if (panel) document.activeElement?.closest('#tastenfeld') && document.activeElement.click(); else if (liste[sel]) spiele(liste[sel].id); else $('#datei').click(); }
-function tasteB() { if (frage) { frage = null; zeigeAnzeige(); } else if (panel) schalte(false); }
+function tasteA() { if (frage) { const f = frage; frage = null; f.ja(); } else if (panel) document.activeElement?.closest('#tastenfeld') && document.activeElement.click(); else if (liste[sel]) starte(liste[sel]); else $('#datei').click(); }
+function tasteB() { if (Runde.brichAb()) return; if (frage) { frage = null; zeigeAnzeige(); } else if (panel) schalte(false); }
 // Teilen: Die Karte ist ein Bild, und Bilder schicken Messenger aus dem Teilen-Menü immer als Foto: neu gerechnet,
 // das Spiel darin ist weg. Deshalb reist die Karte als Dokument, daran rechnet kein Messenger herum.
 // Safari gibt jede Datei ins Teilen-Menü: Die Karte geht roh als .spiel raus. Chrome lässt nur bekannte Dateiarten
@@ -639,6 +664,9 @@ const spielFenster = () => { try { return rahmen()?.contentWindow; } catch { ret
 async function spiele(id) {
   try { await bereit; } catch (e) { return melde(e.message); }
   spielId = id; pausiert = false; ton('start');
+  if (treff) schliesseTreff();
+  rundenSpielId = imRundenspiel() ? id : null;
+  Runde.da(rundenSpielId);
   const k = karten.find((x) => x.id === id);
   const f = document.createElement('iframe');
   f.allow = 'gamepad; fullscreen; autoplay; microphone';
@@ -656,6 +684,7 @@ async function spiele(id) {
 function beende() {
   ton('zurueck');
   $('#buehne').replaceChildren(); spielId = null; pausiert = false;
+  rundenSpielId = null; Runde.da(null); // als Gastgeber endet damit das Spiel für alle
   $('#spiel').hidden = true; $('#geraet').hidden = false; $('#hinweis').style.opacity = 0;
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   requestAnimationFrame(() => { baueRegal(); zeigeAnzeige(); $('#tasteA').focus(); });
@@ -680,13 +709,13 @@ let loeschFrage = false;
 function zeigePause() {
   const k = karten.find((x) => x.id === spielId), s = stand(spielId), sc = SCHEMA[schema];
   lcd($('#pause-lcd'), 3, (n) => [zeile('PAUSE', '', n), k ? titel(k) : '',
-    Object.keys(s.daten).length ? `SPIELSTAND ${Math.max(1, Math.round(s.groesse / 1024))} KB${s.zeit ? ' · ' + zeitText(s.zeit) : ''}` : 'NOCH KEIN SPIELSTAND'], { mindest: 28 });
+    imRundenspiel() ? 'RUNDE: DIE ANDEREN SPIELEN WEITER' : Object.keys(s.daten).length ? `SPIELSTAND ${Math.max(1, Math.round(s.groesse / 1024))} KB${s.zeit ? ' · ' + zeitText(s.zeit) : ''}` : 'NOCH KEIN SPIELSTAND'], { mindest: 28 });
   const w = (t) => $(`#pauseListe [data-tun="${t}"] .wert`);
   $('#pauseListe [data-a]').textContent = sc.b === 'ESC' ? 'Esc' : sc.b;
   w('ton').textContent = einst.ton && !STUMM ? 'AN' : 'AUS';
   w('kreuz').textContent = $('#kreuz').hidden ? 'AUS' : 'AN';
   w('loeschen').textContent = loeschFrage ? 'Nochmal drücken = weg' : '';
-  w('ende').textContent = '';
+  w('ende').textContent = imRundenspiel() && Runde.rolle() === 'gastgeber' ? 'für alle' : '';
 }
 function pause(an = !pausiert) {
   if (!spielId) return;
@@ -729,6 +758,174 @@ $('#stand-datei').onchange = async (e) => {
     melde('Spielstand geladen'); neuStarten();
   } catch (err) { melde(err.message); }
 };
+
+// ---------- Runde: gemeinsam spielen, jeder auf seinem Gerät (Netz und Ablauf in runde.js) ----------
+// Der Gastgeber zeigt eine Einladung als QR-Code, der Gast scannt sie und zeigt seine Antwort, der Gastgeber scannt die.
+// Danach wählt der Gastgeber eine Karte für Runden (spiel.json "runde": true) und startet sie mit A für alle.
+let treff = null, strom = null, scanAus = null, kameraFehlt = false, treffHinweis = null, gezeigt = '';
+// treff: 'wahl' | 'einladung' | 'antwortScan' (Gastgeber) | 'scan' | 'antwort' (Gast) | 'drin'
+const imRundenspiel = () => { const r = Runde.stand(); return !!(r && spielId && r.laeuft === spielId); };
+// Was das Spiel von der Runde sieht. Allein gespielt (oder in einer Karte außerhalb der Runde) ist man Platz 0 und einziger Spieler.
+function rundenStand() {
+  if (!imRundenspiel()) return '{"ich":0,"spieler":[0]}';
+  return JSON.stringify({ ich: Runde.ich(), spieler: Runde.stand().plaetze.filter((x) => x.da === spielId).map((x) => x.p) });
+}
+function starte(k) {
+  const r = Runde.stand();
+  if (r && k.info.runde) {
+    if (Runde.rolle() === 'gastgeber') { if (r.plaetze.length > 1) return Runde.starteFuerAlle(k.id, k.info.version, k.datei); }
+    else if (r.laeuft !== k.id) return melde('Der Gastgeber startet das Spiel');
+  }
+  spiele(k.id);
+}
+function zeigeLade(text) {
+  const lade = $('#lade'); lade.classList.toggle('an', !!text);
+  if (text) lcd(lade.querySelector('canvas'), 1, (n) => mitte(text, n), { mindest: Math.max(20, text.length) });
+}
+$('#lade').addEventListener('click', () => { if (Runde.brichAb()) melde('Start abgebrochen'); });
+Object.assign(Runde.bei, {
+  aenderung() {
+    $('.led').classList.toggle('gruen', Runde.drin());
+    if (treff === 'antwort' && Runde.drin()) { schliesseTreff(); ton('start'); melde(`Du bist in der Runde: Platz ${Runde.ich() + 1}`); }
+    else if (treff && treff !== 'wahl' && !Runde.rolle()) schliesseTreff();
+    else if (treff) zeigeTreff();
+    if (!$('#geraet').hidden) zeigeAnzeige();
+    if (spielId) spielFenster()?.CoMsoleSpiel?.rundeStand?.(rundenStand());
+  },
+  melde: (text) => melde(text),
+  fortschritt: (text) => zeigeLade(text && (Runde.verteilt() ? text + ' · B BRICHT AB' : text)),
+  hatKarte: (id, version) => karten.some((k) => k.id === id && (version == null || String(k.info.version ?? '') === String(version))),
+  async nimmKarte(datei, id) { // die Karte kam vom Gastgeber: Siegel prüfen wie bei jeder anderen, dann ins Regal
+    zeigeLade('KARTE WIRD GELESEN …');
+    const r = await nimmKarte(datei);
+    if (r.id !== id) throw new Error('Falsche Karte bekommen.');
+    await ladeRegal(id); zeigeLade('WARTE AUF START');
+  },
+  starte(id) { const k = karten.find((x) => x.id === id); if (k) { ordne(id); spiele(id); } },
+  beende(grund, immer) { zeigeLade(null); const war = imRundenspielWar(); if (war) beende(); if (war || immer) melde(grund); },
+  daten(text, von) { if (imRundenspiel()) spielFenster()?.CoMsoleSpiel?.rundeDaten?.(text, von); },
+});
+// Lief hier gerade das Spiel der Runde? (Beim „ende“ des Gastgebers ist „laeuft“ schon gelöscht.)
+let rundenSpielId = null;
+const imRundenspielWar = () => !!spielId && spielId === rundenSpielId;
+
+async function kameraAn() {
+  if (strom) return strom;
+  try {
+    strom = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    const v = $('#kamera'); v.srcObject = strom; v.play().catch(() => {});
+    kameraFehlt = false;
+  } catch { strom = null; kameraFehlt = true; }
+  return strom;
+}
+function kameraAus() {
+  scanAus?.(); scanAus = null;
+  if (strom) for (const s of strom.getTracks()) s.stop();
+  strom = null; $('#kamera').srcObject = null;
+}
+function zeigeTreff() {
+  const r = Runde.stand(), n = r ? r.plaetze.length : 1;
+  const text = {
+    wahl: ['GEMEINSAM SPIELEN', 'JEDER AM EIGENEN GERÄT', 'ALLE IM SELBEN WLAN'],
+    einladung: [`RUNDE: ${n} SPIELER`, gezeigt ? 'GAST SCANNT DIESEN' : 'EINLADUNG KOMMT …', gezeigt ? 'CODE, DANN DU SEINEN' : ''],
+    antwortScan: [`RUNDE: ${n} SPIELER`, 'ANTWORT DES GASTES', kameraFehlt ? 'EINFÜGEN (OHNE KAMERA)' : 'VOR DIE KAMERA HALTEN'],
+    scan: ['RUNDE BEITRETEN', 'CODE DES GASTGEBERS', kameraFehlt ? 'EINFÜGEN (OHNE KAMERA)' : 'VOR DIE KAMERA HALTEN'],
+    antwort: ['FAST DRIN', 'GASTGEBER SCANNT', 'JETZT DIESEN CODE'],
+    drin: [`RUNDE: ${n} SPIELER`, `DU BIST PLATZ ${Runde.ich() + 1}`, r && r.laeuft ? 'SPIEL LÄUFT SCHON' : 'GASTGEBER STARTET'],
+  }[treff];
+  lcd($('#treff-lcd'), 3, (sp) => (treffHinweis ? umbrechen(treffHinweis, sp).slice(0, 3) : text).map((t) => mitte(t, sp)), { mindest: 22 });
+  const zuFuss = kameraFehlt || matchMedia('(pointer: fine)').matches; // ohne Kamera geht der Code auch über die Zwischenablage
+  const tasten = {
+    wahl: [['eroeffnen', 'Runde eröffnen', 'ich lade ein', 'dunkel'], ['beitreten', 'Runde beitreten', 'Einladung scannen'], ['zu', 'Zurück zum Regal']],
+    einladung: [['antwortScan', 'Antwort scannen', 'Kamera', 'dunkel'], zuFuss && ['kopieren', 'Einladung kopieren'], zuFuss && ['einfuegen', 'Antwort einfügen'],
+      ['zu', n > 1 ? 'Fertig: Karte wählen' : 'Zurück zum Regal', n > 1 ? 'A startet für alle' : ''], ['verlassen', 'Runde auflösen', '', 'warn']],
+    antwortScan: [zuFuss && ['einfuegen', 'Antwort einfügen'], ['einladung', 'Zurück zur Einladung']],
+    scan: [zuFuss && ['einfuegen', 'Einladung einfügen'], ['abbrechen', 'Abbrechen']],
+    antwort: [zuFuss && ['kopieren', 'Antwort kopieren'], ['abbrechen', 'Abbrechen']],
+    drin: [['zu', 'Zurück zum Regal', '', 'dunkel'], ['verlassen', 'Runde verlassen', '', 'warn']],
+  }[treff].filter(Boolean);
+  const wahl = document.activeElement?.closest('#treffListe')?.dataset.tun, liste = $('#treffListe');
+  if (liste.dataset.art !== treff + zuFuss + n) {
+    liste.dataset.art = treff + zuFuss + n;
+    liste.innerHTML = tasten.map(([tun, name, wert = '', klasse = '']) => `<button class="taste ${klasse}" data-tun="${tun}"><span>${name}</span><span class="wert">${wert}</span></button>`).join('');
+    (liste.querySelector(`[data-tun="${wahl}"]`) || liste.querySelector('.taste')).focus({ preventScroll: true });
+  }
+  const bild = treff === 'einladung' || treff === 'antwort', film = (treff === 'antwortScan' || treff === 'scan') && !kameraFehlt;
+  $('#sicht').hidden = !(bild && gezeigt) && !film; $('#qr').hidden = !bild; $('#kamera').hidden = !film;
+}
+function hinweis(text) {
+  treffHinweis = text; clearTimeout(hinweis.t); zeigeTreff();
+  hinweis.t = setTimeout(() => { treffHinweis = null; if (treff) zeigeTreff(); }, 3500);
+}
+function setzeTreff(art) { treff = art; $('#treff').hidden = false; zeigeTreff(); }
+function oeffneTreff() {
+  if (treff || spielId) return;
+  if (!Runde.geht()) return melde('Dieser Browser kann keine Runde aufbauen');
+  frage = null; treffHinweis = null;
+  if (Runde.rolle() === 'gastgeber') zeigeEinladung();
+  else setzeTreff(Runde.drin() ? 'drin' : 'wahl');
+}
+function schliesseTreff() {
+  if (!treff) return;
+  const war = treff; treff = null; gezeigt = ''; treffHinweis = null;
+  kameraAus(); $('#treff').hidden = true; $('#treffListe').dataset.art = '';
+  if ((war === 'scan' || war === 'antwort') && !Runde.drin()) Runde.verlasse(); // halb beigetreten: wieder raus
+  zeigeAnzeige(); $('#tasteA').focus({ preventScroll: true });
+}
+// Gastgeber: Einladung für den nächsten Gast zeigen. Die Kamera läuft schon vorher an: Erst mit erlaubter Kamera
+// geben Browser die echte Adresse im WLAN heraus, sonst nur einen Decknamen, den nicht jedes Gerät auflösen kann.
+async function zeigeEinladung() {
+  scanAus?.(); scanAus = null; gezeigt = '';
+  setzeTreff('einladung');
+  await kameraAn();
+  try {
+    const code = await Runde.einladung();
+    if (treff !== 'einladung') return;
+    Runde.maleQr($('#qr'), code); gezeigt = code; zeigeTreff();
+  } catch (e) { if (treff === 'einladung') hinweis(e.message); }
+}
+async function scanneCode(art, gefunden, passt) {
+  setzeTreff(art);
+  if (!await kameraAn()) return zeigeTreff();
+  if (treff !== art) return;
+  zeigeTreff();
+  scanAus?.(); scanAus = Runde.scanne($('#kamera'), gefunden, passt);
+}
+async function nimmAntwort(code) {
+  scanAus?.(); scanAus = null;
+  hinweis('VERBINDE …');
+  try { const platz = await Runde.nimmAntwort(code); ton('start'); treffHinweis = `PLATZ ${platz + 1} IST DABEI`; }
+  catch (e) { treffHinweis = e.message; }
+  if (!treff) return;
+  clearTimeout(hinweis.t); hinweis.t = setTimeout(() => { treffHinweis = null; if (treff) zeigeTreff(); }, 3500);
+  zeigeEinladung();
+}
+async function nimmEinladung(code) {
+  scanAus?.(); scanAus = null;
+  try {
+    const antwort = await Runde.tritBei(code); // die Kamera läuft dabei noch, siehe zeigeEinladung
+    if (treff !== 'scan') return;
+    kameraAus(); Runde.maleQr($('#qr'), antwort); gezeigt = antwort; setzeTreff('antwort');
+  } catch (e) { if (treff === 'scan') { hinweis(e.message); scanneCode('scan', nimmEinladung, (code) => code.startsWith('CR1|o')); } }
+}
+async function fuegeEin() {
+  let text = '';
+  try { text = await navigator.clipboard.readText(); } catch { text = prompt('Code hier einfügen:') || ''; }
+  if (!text.trim()) return;
+  if (!text.trim().startsWith('CR1|')) return hinweis('Das ist kein Code einer Runde');
+  (Runde.rolle() === 'gastgeber' ? nimmAntwort : nimmEinladung)(text.trim());
+}
+$('#treffListe').addEventListener('click', async (e) => {
+  const tun = e.target.closest('[data-tun]')?.dataset.tun; if (!tun) return;
+  if (tun === 'zu' || tun === 'abbrechen') schliesseTreff();
+  if (tun === 'eroeffnen') { Runde.eroeffne(); zeigeEinladung(); }
+  if (tun === 'einladung') zeigeEinladung();
+  if (tun === 'antwortScan') scanneCode('antwortScan', nimmAntwort, Runde.antwortPasst);
+  if (tun === 'beitreten') scanneCode('scan', nimmEinladung, (code) => code.startsWith('CR1|o'));
+  if (tun === 'einfuegen') fuegeEin();
+  if (tun === 'kopieren') { try { await navigator.clipboard.writeText(gezeigt); hinweis('Kopiert'); } catch { prompt('Code kopieren:', gezeigt); } }
+  if (tun === 'verlassen') { const gast = Runde.rolle() === 'gast'; Runde.verlasse(); schliesseTreff(); melde(gast ? 'Runde verlassen' : 'Runde aufgelöst'); }
+});
 
 // ---------- Touch-Steuerkreuz als virtueller Controller ----------
 const knopf = new Array(17).fill(false); let achse = [0, 0];
@@ -777,7 +974,7 @@ const virtuellesPad = () => $('#kreuz').hidden ? null : {
   id: 'CoMsole Touch-Steuerkreuz (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: performance.now(),
   axes: [achse[0], achse[1], 0, 0], buttons: knopf.map((p) => ({ pressed: p, touched: p, value: p ? 1 : 0 })),
 };
-window.CoMsole = { pause: () => pause(), virtuellesPad };
+window.CoMsole = { pause: () => pause(), virtuellesPad, rundeStand: () => rundenStand(), rundeSende: (text, an, schnell) => { if (imRundenspiel()) Runde.sende(String(text), an, schnell); } };
 
 // ---------- Controller und Tastatur ----------
 const echtePads = () => { try { return [...(navigator.getGamepads?.() || [])].filter(Boolean); } catch { return []; } };
@@ -799,6 +996,11 @@ function schleife() {
       if (neu(0)) document.activeElement?.closest('#pauseListe') && document.activeElement.click();
       if (neu(1)) pause(false);
     }
+  } else if (treff) {
+    if (neu(12) || neu('o')) fokusLauf('#treffListe', -1);
+    if (neu(13) || neu('u')) fokusLauf('#treffListe', 1);
+    if (neu(0)) document.activeElement?.closest('#treffListe') && document.activeElement.click();
+    if (neu(1)) schliesseTreff();
   } else {
     if (panel) {
       if (neu(15) || neu('r') || neu(13) || neu('u')) fokusLauf('#tastenfeld', 1);
@@ -828,12 +1030,18 @@ addEventListener('keydown', (e) => {
     else if (pausiert && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); fokusLauf('#pauseListe', e.key === 'ArrowDown' ? 1 : -1); }
     return;
   }
+  if (treff) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); fokusLauf('#treffListe', e.key === 'ArrowDown' ? 1 : -1); }
+    if (e.key === 'Escape') { e.preventDefault(); schliesseTreff(); }
+    return;
+  }
   if (frage || !panel) {
     if (e.key === 'ArrowRight') { e.preventDefault(); waehle(sel + 1); }
     if (e.key === 'ArrowLeft') { e.preventDefault(); waehle(sel - 1); }
     if (e.key === 'Enter' && !e.target.closest('button,label')) { e.preventDefault(); tasteA(); }
     if (e.key === 'Delete') $('#raus').click();
     if (e.key === 't' || e.key === 'T') teile();
+    if (e.key === 'r' || e.key === 'R') oeffneTreff();
   } else if (e.key.startsWith('Arrow')) { e.preventDefault(); fokusLauf('#tastenfeld', e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1); }
   if (e.key === 'Escape' || e.key === 'Backspace') { e.preventDefault(); tasteB(); }
   if (e.key === 's' || e.key === 'S') schalte();
@@ -842,7 +1050,7 @@ addEventListener('keydown', (e) => {
 
 // ---------- Größe, Start, Teilen ----------
 let warte = 0;
-addEventListener('resize', () => { cancelAnimationFrame(warte); warte = requestAnimationFrame(() => { baueRegal(); zeigeAnzeige(); lcd($('#logo'), 1, () => 'CoMsole', { klein: true }); if (spielId) { const k = karten.find((x) => x.id === spielId); lcd($('#spiel-lcd'), 1, () => k ? titel(k) : ''); if (pausiert) zeigePause(); } }); });
+addEventListener('resize', () => { cancelAnimationFrame(warte); warte = requestAnimationFrame(() => { baueRegal(); zeigeAnzeige(); lcd($('#logo'), 1, () => 'CoMsole', { klein: true }); if (spielId) { const k = karten.find((x) => x.id === spielId); lcd($('#spiel-lcd'), 1, () => k ? titel(k) : ''); if (pausiert) zeigePause(); } if (treff) zeigeTreff(); }); });
 
 // Doppelklick auf eine Karte am Computer (installierte CoMsole, Chrome/Edge)
 if ('launchQueue' in window) {

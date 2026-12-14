@@ -1,0 +1,337 @@
+// Die Runde: mehrere CoMsolen spielen zusammen, jede auf ihrem eigenen Gerät.
+//
+// Alle Geräte hängen im selben WLAN (oder im Hotspot eines Handys). Internet braucht es nicht, einen Server auch nicht:
+// Die Geräte reden direkt miteinander (WebRTC-Datenkanäle). Damit sie sich finden, tauschen sie einmal zwei kurze Texte
+// aus, als QR-Code von Bildschirm zu Kamera: Der Gastgeber zeigt die Einladung, der Gast scannt sie und zeigt seine
+// Antwort, der Gastgeber scannt die Antwort. Danach steht die Verbindung.
+//
+// Der Gastgeber sitzt auf Platz 0 und ist die Mitte: Jeder Gast ist nur mit ihm verbunden, er reicht alles weiter.
+// Auf jeder Verbindung liegen zwei Kanäle: „sicher“ (kommt immer an, in der richtigen Reihenfolge) und „schnell“
+// (darf verloren gehen, für Dinge wie Positionen, die gleich wieder neu kommen).
+//
+// Was über die Leitung geht:
+//   K{…}                 Steuerung zwischen den CoMsolen (wer ist da, welches Spiel startet, Karte kommt …)
+//   D<von>,<an>|<text>   Daten eines Spiels. <an> leer = an alle. Den Platz <von> setzt der Gastgeber, nicht der Absender.
+//   (Bytes)              Stücke einer Karte, zwischen „karte“ und „karteEnde“
+// Braucht qr.js. Die Oberfläche dazu steht in index.html, was Spiele davon sehen in im-spiel.js.
+
+const Runde = (() => {
+  const MEISTE = 8, STUECK = 16384;
+  let rolle = null;          // null | 'gastgeber' | 'gast'
+  let ich = 0, drin = false; // mein Platz; als Gast: hat mich der Gastgeber schon begrüßt?
+  let stand = null;          // { plaetze: [{ p, da }], laeuft }   da = Karten-id, die dieser Platz gerade in der Runde spielt
+  const gaeste = new Map();  // beim Gastgeber: Platz -> Verbindung
+  let offen = null;          // beim Gastgeber: die Verbindung, deren Einladung gerade gezeigt wird
+  let leitung = null;        // beim Gast: die Verbindung zum Gastgeber
+  let anlauf = null;         // beim Gastgeber: { id, fehlt: Set(Plätze) }, solange die Karte verteilt wird
+  let empfang = null;        // beim Gast: { id, groesse, stuecke, da }, solange eine Karte ankommt
+
+  // Was die CoMsole dazu tut, trägt index.html hier ein
+  const bei = {
+    aenderung() {}, melde() {}, fortschritt() {},
+    hatKarte: () => false, nimmKarte: async () => {}, starte() {}, beende() {}, daten() {},
+    // beende(grund, immer): das Spiel der Runde ist aus; „immer“ = auch melden, wenn hier gerade keins lief
+  };
+
+  // ---------- Einladung und Antwort als kurzer Text ----------
+  // Aus der langen Beschreibung der Verbindung (SDP) reisen nur die Teile, die sich ändern:
+  // CR1 | o oder a | Kennung | Kennwort | Fingerabdruck des Schlüssels | Adressen im WLAN
+  // Die Antwort nennt am Ende noch die Kennung der Einladung, zu der sie gehört.
+  function alsCode(sdp, art, zu) {
+    const hol = (re) => (sdp.match(re) || [])[1] || '';
+    const finger = hol(/a=fingerprint:sha-256 ([0-9a-f:]+)/i).split(':').map((h) => String.fromCharCode(parseInt(h, 16))).join('');
+    const adressen = [...new Set([...sdp.matchAll(/a=candidate:\S+ 1 udp \d+ (\S+) (\d+) typ host/gi)].map((m) => m[1] + ':' + m[2]))].slice(0, 6);
+    if (!finger || !adressen.length) throw new Error('Kein Netz gefunden. WLAN an?');
+    return ['CR1', art + (hol(/a=setup:(\w+)/) === 'passive' ? 'p' : ''), hol(/a=ice-ufrag:(\S+)/), hol(/a=ice-pwd:(\S+)/), btoa(finger), adressen.join(','), ...(zu ? [zu] : [])].join('|');
+  }
+  function ausCode(code) {
+    const [kopf, art, kennung, kennwort, finger, adressen] = String(code).trim().split('|');
+    if (kopf !== 'CR1' || !adressen || !/^[oa]p?$/.test(art)) throw new Error('Das ist kein Code einer Runde.');
+    const einladung = art[0] === 'o';
+    let fp;
+    try { fp = [...atob(finger)].map((c) => c.charCodeAt(0).toString(16).padStart(2, '0').toUpperCase()).join(':'); }
+    catch { throw new Error('Das ist kein Code einer Runde.'); }
+    const zeilen = ['v=0', 'o=- 1 2 IN IP4 127.0.0.1', 's=-', 't=0 0', 'a=group:BUNDLE 0',
+      'm=application 9 UDP/DTLS/SCTP webrtc-datachannel', 'c=IN IP4 0.0.0.0',
+      'a=ice-ufrag:' + kennung, 'a=ice-pwd:' + kennwort, 'a=fingerprint:sha-256 ' + fp,
+      'a=setup:' + (einladung ? 'actpass' : art[1] === 'p' ? 'passive' : 'active'), 'a=mid:0', 'a=sctp-port:5000', 'a=max-message-size:262144',
+      ...adressen.split(',').filter((a) => /^[\w.:-]+$/.test(a)).map((a, i) => { const t = a.lastIndexOf(':'); return `a=candidate:${i + 1} 1 udp ${2113937151 - i} ${a.slice(0, t)} ${a.slice(t + 1)} typ host`; })];
+    return { type: einladung ? 'offer' : 'answer', sdp: zeilen.join('\r\n') + '\r\n' };
+  }
+
+  // ---------- Verbindung ----------
+  function neueVerbindung() {
+    const pc = new RTCPeerConnection({ iceServers: [] }); // nur das eigene Netz, kein Server im Internet
+    const sicher = pc.createDataChannel('sicher', { negotiated: true, id: 0 });
+    const schnell = pc.createDataChannel('schnell', { negotiated: true, id: 1, ordered: false, maxRetransmits: 0 });
+    sicher.binaryType = 'arraybuffer';
+    return { pc, sicher, schnell, platz: -1, zu: false };
+  }
+  const gesammelt = (pc) => new Promise((ok) => { // warten, bis alle eigenen Adressen bekannt sind
+    if (pc.iceGatheringState === 'complete') return ok();
+    pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') ok(); });
+    setTimeout(ok, 3000);
+  });
+  const geoeffnet = (v) => new Promise((ok, nein) => {
+    if (v.sicher.readyState === 'open') return ok();
+    v.sicher.addEventListener('open', ok, { once: true });
+    setTimeout(() => nein(new Error('Keine Verbindung. Sind beide im selben WLAN?')), 15000);
+  });
+  function schicke(kanal, was) {
+    if (!kanal || kanal.readyState !== 'open') return;
+    if (kanal.label === 'schnell' && kanal.bufferedAmount > 65536) return; // staut es sich, fällt Altes weg
+    try { kanal.send(was); } catch { /* Leitung gerade weg */ }
+  }
+  const steuere = (v, k) => schicke(v && v.sicher, 'K' + JSON.stringify(k));
+  function schliesse(v) {
+    if (!v || v.zu) return;
+    v.zu = true;
+    try { v.pc.close(); } catch { /* schon zu */ }
+  }
+  // Ruft weg() genau einmal, wenn die Verbindung abreißt
+  function horche(v, weg) {
+    const pruefe = () => { if (!v.zu && (v.sicher.readyState === 'closed' || ['failed', 'closed'].includes(v.pc.connectionState))) { schliesse(v); weg(); } };
+    v.sicher.addEventListener('close', pruefe);
+    v.pc.addEventListener('connectionstatechange', pruefe);
+  }
+
+  // ---------- Gastgeber ----------
+  function eroeffne() {
+    if (rolle) verlasse();
+    rolle = 'gastgeber'; ich = 0; drin = true;
+    stand = { plaetze: [{ p: 0, da: null }], laeuft: null };
+    bei.aenderung();
+  }
+  // Der Text der Einladung für den nächsten Gast. Bleibt gleich, bis jemand darüber hereingekommen ist.
+  async function einladung() {
+    if (rolle !== 'gastgeber') throw new Error('Erst eine Runde eröffnen.');
+    if (gaeste.size + 1 >= MEISTE) throw new Error(`Die Runde ist voll (${MEISTE} Spieler).`);
+    if (!offen) {
+      const v = neueVerbindung();
+      await v.pc.setLocalDescription(await v.pc.createOffer());
+      await gesammelt(v.pc);
+      v.code = alsCode(v.pc.localDescription.sdp, 'o');
+      if (rolle !== 'gastgeber') { schliesse(v); throw new Error('Runde aufgelöst.'); }
+      offen = offen || v;
+    }
+    return offen.code;
+  }
+  async function nimmAntwort(code) {
+    const antwort = ausCode(code);
+    if (antwort.type !== 'answer') throw new Error('Das ist eine Einladung. Hier gehört die Antwort des Gastes hin.');
+    const v = offen;
+    if (!v) throw new Error('Keine Einladung offen.');
+    if (!antwortPasst(code)) throw new Error('Diese Antwort gehört zu einer älteren Einladung.');
+    offen = null;
+    try { await v.pc.setRemoteDescription(antwort); await geoeffnet(v); }
+    catch (e) { schliesse(v); throw e; }
+    if (rolle !== 'gastgeber') { schliesse(v); throw new Error('Runde aufgelöst.'); }
+    let platz = 1;
+    while (gaeste.has(platz)) platz++;
+    v.platz = platz; gaeste.set(platz, v);
+    stand.plaetze.push({ p: platz, da: null }); stand.plaetze.sort((a, b) => a.p - b.p);
+    v.sicher.addEventListener('message', (e) => vomGast(v, 'sicher', e.data));
+    v.schnell.addEventListener('message', (e) => vomGast(v, 'schnell', e.data));
+    horche(v, () => gastWeg(v));
+    steuere(v, { k: 'hallo', platz });
+    verkuende();
+    return platz;
+  }
+  // Gehört diese Antwort zur Einladung, die gerade gezeigt wird? (Sonst hängt noch ein alter Code vor der Kamera.)
+  const antwortPasst = (code) => !!offen && /^CR1\|a/.test(code) && String(code).trim().split('|')[6] === offen.code.split('|')[2];
+  function gastWeg(v) {
+    if (gaeste.get(v.platz) !== v) return;
+    gaeste.delete(v.platz); schliesse(v);
+    stand.plaetze = stand.plaetze.filter((x) => x.p !== v.platz);
+    bei.melde(`Platz ${v.platz + 1} hat die Runde verlassen`);
+    verkuende();
+    if (anlauf) { anlauf.fehlt.delete(v.platz); pruefeAnlauf(); }
+  }
+  // Allen sagen, wer da ist und was läuft
+  function verkuende() {
+    for (const v of gaeste.values()) steuere(v, { k: 'stand', stand });
+    bei.aenderung();
+  }
+  function vomGast(v, kanal, text) {
+    if (typeof text !== 'string' || gaeste.get(v.platz) !== v) return;
+    if (text[0] === 'K') { let k; try { k = JSON.parse(text.slice(1)); } catch { return; } return steuerungVomGast(v, k || {}); }
+    if (text[0] !== 'D') return;
+    const strich = text.indexOf('|'), an = text.slice(text.indexOf(',') + 1, strich);
+    if (strich < 0) return;
+    const weiter = 'D' + v.platz + ',' + an + text.slice(strich);
+    if (an === '') { for (const g of gaeste.values()) if (g !== v) schicke(g[kanal], weiter); bei.daten(text.slice(strich + 1), v.platz); }
+    else if (+an === 0) bei.daten(text.slice(strich + 1), v.platz);
+    else schicke(gaeste.get(+an)?.[kanal], weiter);
+  }
+  function steuerungVomGast(v, k) {
+    const platz = stand.plaetze.find((x) => x.p === v.platz);
+    if (k.k === 'da') { platz.da = stand.laeuft && k.id === stand.laeuft ? k.id : null; verkuende(); }
+    else if (k.k === 'tschuess') gastWeg(v);
+    else if (anlauf && k.id === anlauf.id) {
+      if (k.k === 'brauche') sendeKarte(v, anlauf);
+      if (k.k === 'habe') { anlauf.fehlt.delete(v.platz); pruefeAnlauf(); }
+      if (k.k === 'kannNicht') { anlauf.fehlt.delete(v.platz); bei.melde(`Platz ${v.platz + 1}: ${String(k.grund || 'Karte fehlt').slice(0, 60)}`); pruefeAnlauf(); }
+    }
+  }
+  // Ein Spiel für alle starten: Wer die Karte nicht (in dieser Version) hat, bekommt sie vorher geschickt
+  function starteFuerAlle(id, version, datei) {
+    if (rolle !== 'gastgeber' || anlauf) return;
+    anlauf = { id, version: String(version ?? ''), datei, fehlt: new Set(gaeste.keys()) };
+    for (const v of gaeste.values()) steuere(v, { k: 'start', id, version: anlauf.version });
+    pruefeAnlauf();
+  }
+  function pruefeAnlauf() {
+    if (!anlauf) return;
+    if (anlauf.fehlt.size) return bei.fortschritt(`WARTE AUF ${anlauf.fehlt.size} MITSPIELER`);
+    const { id } = anlauf; anlauf = null;
+    bei.fortschritt(null);
+    stand.laeuft = id; stand.plaetze[0].da = id;
+    for (const v of gaeste.values()) steuere(v, { k: 'los', id });
+    bei.aenderung(); bei.starte(id);
+  }
+  function brichAb() {
+    if (!anlauf) return false;
+    for (const v of gaeste.values()) steuere(v, { k: 'abbruch', id: anlauf.id });
+    anlauf = null; bei.fortschritt(null);
+    return true;
+  }
+  async function sendeKarte(v, a) {
+    const datei = a.datei;
+    steuere(v, { k: 'karte', id: a.id, groesse: datei.size });
+    const k = v.sicher; k.bufferedAmountLowThreshold = STUECK * 8;
+    for (let ab = 0; ab < datei.size; ab += STUECK) {
+      if (k.readyState !== 'open' || anlauf !== a) return;
+      if (k.bufferedAmount > STUECK * 32) await new Promise((ok) => { k.addEventListener('bufferedamountlow', ok, { once: true }); setTimeout(ok, 2000); });
+      const stueck = await datei.slice(ab, ab + STUECK).arrayBuffer();
+      try { k.send(stueck); } catch { return; }
+    }
+    steuere(v, { k: 'karteEnde', id: a.id });
+  }
+
+  // ---------- Gast ----------
+  // Nimmt die Einladung des Gastgebers und gibt die Antwort zurück, die der Gastgeber scannen muss
+  async function tritBei(code) {
+    const angebot = ausCode(code);
+    if (angebot.type !== 'offer') throw new Error('Das ist eine Antwort. Hier gehört die Einladung des Gastgebers hin.');
+    if (rolle) verlasse();
+    const v = neueVerbindung();
+    rolle = 'gast'; drin = false; leitung = v; stand = null;
+    try {
+      await v.pc.setRemoteDescription(angebot);
+      await v.pc.setLocalDescription(await v.pc.createAnswer());
+      await gesammelt(v.pc);
+      v.code = alsCode(v.pc.localDescription.sdp, 'a', String(code).trim().split('|')[2]);
+    } catch (e) { if (leitung === v) verlasse(); throw e; }
+    v.sicher.addEventListener('message', (e) => vomGastgeber(v, e.data));
+    v.schnell.addEventListener('message', (e) => vomGastgeber(v, e.data));
+    horche(v, () => { if (leitung !== v) return; const war = drin; raeumeAuf(); if (war) bei.beende('Die Runde ist zu Ende', true); bei.aenderung(); });
+    return v.code;
+  }
+  function vomGastgeber(v, was) {
+    if (leitung !== v) return;
+    if (typeof was !== 'string') { // ein Stück Karte
+      if (!empfang) return;
+      empfang.stuecke.push(was); empfang.da += was.byteLength;
+      if (empfang.da > 31 * 1048576) { empfang = null; return; }
+      return bei.fortschritt(`KARTE KOMMT ${Math.min(99, Math.floor(100 * empfang.da / Math.max(1, empfang.groesse)))}%`);
+    }
+    if (was[0] === 'D') {
+      const strich = was.indexOf('|');
+      if (strich > 0 && drin) bei.daten(was.slice(strich + 1), parseInt(was.slice(1), 10) || 0);
+      return;
+    }
+    if (was[0] !== 'K') return;
+    let k; try { k = JSON.parse(was.slice(1)) || {}; } catch { return; }
+    if (k.k === 'hallo') { ich = +k.platz; drin = true; }
+    else if (k.k === 'stand' && k.stand && Array.isArray(k.stand.plaetze)) { stand = k.stand; bei.aenderung(); }
+    else if (k.k === 'start') {
+      if (bei.hatKarte(k.id, k.version)) steuere(v, { k: 'habe', id: k.id });
+      else { steuere(v, { k: 'brauche', id: k.id }); bei.fortschritt('KARTE KOMMT'); }
+    }
+    else if (k.k === 'karte') empfang = { id: k.id, groesse: +k.groesse || 0, stuecke: [], da: 0 };
+    else if (k.k === 'karteEnde' && empfang && empfang.id === k.id) {
+      const e = empfang; empfang = null;
+      bei.nimmKarte(new File(e.stuecke, e.id + '.spiel.png'), e.id)
+        .then(() => steuere(v, { k: 'habe', id: e.id }), (f) => { bei.fortschritt(null); bei.melde(f.message); steuere(v, { k: 'kannNicht', id: e.id, grund: f.message }); });
+    }
+    else if (k.k === 'los') { bei.fortschritt(null); if (stand) stand.laeuft = k.id; if (bei.hatKarte(k.id)) bei.starte(k.id); }
+    else if (k.k === 'abbruch') { empfang = null; bei.fortschritt(null); }
+    else if (k.k === 'ende') { if (stand) stand.laeuft = null; bei.beende('Der Gastgeber hat das Spiel beendet', false); bei.aenderung(); }
+    else if (k.k === 'aus') { raeumeAuf(); bei.beende('Der Gastgeber hat die Runde aufgelöst', true); bei.aenderung(); }
+  }
+
+  // ---------- Für beide ----------
+  function raeumeAuf() {
+    for (const v of gaeste.values()) schliesse(v);
+    gaeste.clear(); schliesse(offen); schliesse(leitung);
+    offen = leitung = anlauf = empfang = stand = null; rolle = null; drin = false; ich = 0;
+    bei.fortschritt(null);
+  }
+  // Runde verlassen (Gast) oder auflösen (Gastgeber)
+  function verlasse() {
+    if (!rolle) return;
+    if (rolle === 'gastgeber') for (const v of gaeste.values()) steuere(v, { k: 'aus' });
+    else steuere(leitung, { k: 'tschuess' });
+    raeumeAuf(); bei.aenderung();
+  }
+  // Diese CoMsole spielt jetzt die Karte id in der Runde (oder keine mehr: id = null)
+  function da(id) {
+    if (!drin || !stand) return;
+    if (rolle === 'gastgeber') {
+      if (stand.plaetze[0].da === id) return;
+      stand.plaetze[0].da = id;
+      if (!id && stand.laeuft) { stand.laeuft = null; for (const x of stand.plaetze) x.da = null; for (const v of gaeste.values()) steuere(v, { k: 'ende' }); }
+      verkuende();
+    } else steuere(leitung, { k: 'da', id });
+  }
+  // Daten eines Spiels verschicken: text an alle anderen oder nur an einen Platz
+  function sende(text, an, schnell) {
+    if (!drin) return;
+    const ziel = an == null ? '' : String(an | 0), kanal = schnell ? 'schnell' : 'sicher';
+    if (rolle === 'gast') return schicke(leitung[kanal], 'D,' + ziel + '|' + text);
+    const paket = 'D0,' + ziel + '|' + text;
+    if (ziel === '') for (const v of gaeste.values()) schicke(v[kanal], paket);
+    else schicke(gaeste.get(+ziel)?.[kanal], paket);
+  }
+  addEventListener('pagehide', () => verlasse());
+
+  // ---------- QR-Code zeigen und mit der Kamera lesen ----------
+  function maleQr(canvas, code) {
+    const m = QR.schreibe(code, 'raw', { ecc: 'low', border: 3 }), n = m.length; // mit hellem Rand, sonst findet ihn die Kamera schlecht
+    const p = Math.max(3, Math.floor(900 / n));
+    canvas.width = canvas.height = n * p;
+    const c = canvas.getContext('2d');
+    c.fillStyle = '#fff'; c.fillRect(0, 0, canvas.width, canvas.height);
+    c.fillStyle = '#10140c';
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (m[y][x]) c.fillRect(x * p, y * p, p, p);
+  }
+  // Sucht im Kamerabild nach einem Code der Runde (und nur nach einem, für den passt(code) gilt).
+  // Gibt eine Funktion zurück, die die Suche beendet.
+  function scanne(video, gefunden, passt = () => true) {
+    const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
+    let an = true;
+    const lauf = () => {
+      if (!an) return;
+      if (video.readyState >= 2 && video.videoWidth) {
+        const f = Math.min(1, 800 / Math.max(video.videoWidth, video.videoHeight));
+        c.width = Math.round(video.videoWidth * f); c.height = Math.round(video.videoHeight * f);
+        x.drawImage(video, 0, 0, c.width, c.height);
+        try {
+          const text = QR.lies(x.getImageData(0, 0, c.width, c.height));
+          if (text && text.startsWith('CR1|') && passt(text)) { an = false; return gefunden(text); }
+        } catch { /* in diesem Bild war kein Code */ }
+      }
+      setTimeout(lauf, 120);
+    };
+    lauf();
+    return () => { an = false; };
+  }
+
+  return {
+    bei, eroeffne, einladung, nimmAntwort, tritBei, verlasse, starteFuerAlle, brichAb, da, sende, maleQr, scanne, antwortPasst,
+    geht: () => typeof RTCPeerConnection === 'function',
+    rolle: () => rolle, ich: () => ich, drin: () => drin, stand: () => (drin ? stand : null),
+    antwort: () => (rolle === 'gast' && leitung ? leitung.code : null),
+    verteilt: () => !!anlauf,
+  };
+})();

@@ -70,6 +70,7 @@ Alle anderen Angaben aus dem Ausgangsbild (z. B. ein echter Aufnahmeort) fallen 
 - `id`: kleine Buchstaben, Ziffern, `-`. Gleiche id = gleiches Spiel, die neuere Karte ersetzt die ältere.
 - `spieler`: [wenigste, meiste]. `art`: kurz, z. B. Kampf, Rennen, Puzzle. Beides steht auf der Kassette.
 - `touch`: `true`, wenn das Spiel eine eigene Touch-Steuerung mitbringt. Dann blendet die CoMsole ihr Steuerkreuz nicht ein.
+- `runde`: `true`, wenn das Spiel für Runden gebaut ist: mehrere CoMsolen, jeder auf seinem Gerät (unten, „Runde“). Der Gastgeber einer Runde startet solche Karten für alle.
 - `abgeleitet_von`: bei Remixen die Vorlage, z. B. `"roboter-kampf-arena@1.4"`. Daraus entsteht der Stammbaum.
 
 ## Siegel
@@ -99,6 +100,15 @@ Wer eine fertige Karte entpackt und neu presst, bekommt ein neues Siegel. Ein al
 Die CoMsole liefert jede Datei der Karte unter `spiel/<id>/<pfad>` aus, als läge sie auf einem Server. `fetch`, Module, Bilder und Töne funktionieren also wie gewohnt, nur relativ zu `index.html`.
 
 In jede HTML-Datei der Karte setzt die CoMsole vorne `im-spiel.js`. Das trennt `localStorage` je Karte (Vorsilbe `karte:<id>:`), hält das Spiel in der Pause an und bringt das Touch-Steuerkreuz als Gamepad ins Spiel. Das Spiel braucht dafür keinen eigenen Code.
+
+## Runde
+
+In einer Runde spielen bis zu 8 CoMsolen zusammen, jede auf ihrem eigenen Gerät. Alle Geräte hängen im selben WLAN oder im Hotspot eines Handys. Internet und Server braucht es nicht: Die Geräte reden direkt miteinander (WebRTC-Datenkanäle, `docs/runde.js`).
+
+- **Koppeln:** Der Gastgeber zeigt eine Einladung als QR-Code, der Gast scannt sie und zeigt seine Antwort, der Gastgeber scannt die Antwort. Beide Codes sind kurze Texte (`CR1|…`) mit Kennung, Kennwort, Fingerabdruck des Schlüssels und den Adressen im WLAN. Ohne Kamera gehen sie über die Zwischenablage.
+- **Aufbau:** Der Gastgeber sitzt auf Platz 0 und ist die Mitte. Jeder Gast ist nur mit ihm verbunden, er reicht alles weiter und setzt dabei den Platz des Absenders ein. Geht der Gastgeber, ist die Runde zu Ende.
+- **Start:** Der Gastgeber wählt eine Karte mit `"runde": true` und drückt A. Wer die Karte nicht in dieser Version hat, bekommt sie vorher über die Leitung geschickt. Sie wird beim Empfänger geprüft wie jede andere: ohne echtes Siegel kein Spiel.
+- **Im Spiel** sieht die Karte davon nur `window.CoMsoleRunde` (Plätze, schicken, empfangen), siehe `REGELN.md`.
 
 ## Größe
 
