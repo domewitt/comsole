@@ -28,13 +28,14 @@ const Runde = (() => {
   let nummer = null;         // beim Gastgeber: { zahl, schluessel, einladung } der Runde beim Vermittler
   let rolle = null;          // null | 'gastgeber' | 'gast'
   let ich = 0, drin = false; // mein Platz; als Gast: hat mich der Gastgeber schon begrüßt?
-  let stand = null;          // { plaetze: [{ p, da }], laeuft, pause }   da = Karten-id, die dieser Platz gerade in der Runde spielt,
+  let stand = null;          // { plaetze: [{ p, da, name }], laeuft, pause }   da = Karten-id, die dieser Platz gerade in der Runde spielt,
                              // pause = Platz, der das Spiel der Runde für alle angehalten hat (sonst null)
   const gaeste = new Map();  // beim Gastgeber: Platz -> Verbindung
   let offen = null;          // beim Gastgeber: die Verbindung, deren Einladung gerade gezeigt wird
   let leitung = null;        // beim Gast: die Verbindung zum Gastgeber
   let anlauf = null;         // beim Gastgeber: { id, fehlt: Set(Plätze) }, solange die Karte verteilt wird
   let empfang = null;        // beim Gast: { id, groesse, stuecke, da }, solange eine Karte ankommt
+  let meinName = '';         // so heiße ich in der Runde (index.html fragt danach, bevor es losgeht)
 
   // Was die CoMsole dazu tut, trägt index.html hier ein
   const bei = {
@@ -42,6 +43,19 @@ const Runde = (() => {
     hatKarte: () => false, nimmKarte: async () => {}, starte() {}, beende() {}, daten() {},
     // beende(grund, immer): das Spiel der Runde ist aus; „immer“ = auch melden, wenn hier gerade keins lief
   };
+
+  // ---------- Namen ----------
+  // Jeder Spieler gibt sich einen Namen. Er reist nach der Begrüßung mit und steht im Stand, damit alle wissen, wer
+  // welcher Platz ist. Ohne Namen (ältere CoMsole) heißt ein Platz „Platz N“.
+  const sauber = (n) => String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 12);
+  const name = (p) => (stand && stand.plaetze.find((x) => x.p === p)?.name) || `Platz ${p + 1}`;
+  const gastgeberName = () => (stand && stand.plaetze.find((x) => x.p === 0)?.name) || 'Der Gastgeber';
+  function setzeName(n) {
+    meinName = sauber(n);
+    if (!drin || !stand) return;
+    if (rolle === 'gast') return steuere(leitung, { k: 'name', name: meinName });
+    stand.plaetze[0].name = meinName; verkuende();
+  }
 
   // ---------- Einladung und Antwort als kurzer Text ----------
   // Aus der langen Beschreibung der Verbindung (SDP) reisen nur die Teile, die sich ändern:
@@ -138,7 +152,7 @@ const Runde = (() => {
   function eroeffne() {
     if (rolle) verlasse();
     rolle = 'gastgeber'; ich = 0; drin = true;
-    stand = { plaetze: [{ p: 0, da: null }], laeuft: null };
+    stand = { plaetze: [{ p: 0, da: null, name: meinName }], laeuft: null };
     bei.aenderung();
   }
   // Der Text der Einladung für den nächsten Gast. Bleibt gleich, bis jemand darüber hereingekommen ist.
@@ -168,7 +182,7 @@ const Runde = (() => {
     let platz = 1;
     while (gaeste.has(platz)) platz++;
     v.platz = platz; gaeste.set(platz, v);
-    stand.plaetze.push({ p: platz, da: null }); stand.plaetze.sort((a, b) => a.p - b.p);
+    stand.plaetze.push({ p: platz, da: null, name: '' }); stand.plaetze.sort((a, b) => a.p - b.p);
     v.sicher.addEventListener('message', (e) => vomGast(v, 'sicher', e.data));
     v.schnell.addEventListener('message', (e) => vomGast(v, 'schnell', e.data));
     horche(v, () => gastWeg(v));
@@ -200,8 +214,9 @@ const Runde = (() => {
     for (const x of alt.plaetze) {
       if (x.p === ich || x.p === 0) continue;
       const jetzt = neu.plaetze.find((y) => y.p === x.p);
-      if (!jetzt) bei.melde(`Platz ${x.p + 1} hat die Runde verlassen`);
-      else if (x.da && x.da === alt.laeuft && neu.laeuft === alt.laeuft && !jetzt.da) bei.melde(`Platz ${x.p + 1} hat das Spiel verlassen`);
+      const wer = x.name || `Platz ${x.p + 1}`;
+      if (!jetzt) bei.melde(`${wer} hat die Runde verlassen`);
+      else if (x.da && x.da === alt.laeuft && neu.laeuft === alt.laeuft && !jetzt.da) bei.melde(`${wer} hat das Spiel verlassen`);
     }
   }
   function vomGast(v, kanal, text) {
@@ -219,11 +234,12 @@ const Runde = (() => {
     const platz = stand.plaetze.find((x) => x.p === v.platz);
     if (k.k === 'da') { platz.da = stand.laeuft && k.id === stand.laeuft ? k.id : null; verkuende(); }
     else if (k.k === 'pause') pausiere(!!k.an, v.platz);
+    else if (k.k === 'name') { const neu = !platz.name; platz.name = sauber(k.name); verkuende(); if (neu && platz.name) bei.melde(`${platz.name} ist dabei`); }
     else if (k.k === 'tschuess') gastWeg(v);
     else if (anlauf && k.id === anlauf.id) {
       if (k.k === 'brauche') sendeKarte(v, anlauf);
       if (k.k === 'habe') { anlauf.fehlt.delete(v.platz); pruefeAnlauf(); }
-      if (k.k === 'kannNicht') { anlauf.fehlt.delete(v.platz); bei.melde(`Platz ${v.platz + 1}: ${String(k.grund || 'Karte fehlt').slice(0, 60)}`); pruefeAnlauf(); }
+      if (k.k === 'kannNicht') { anlauf.fehlt.delete(v.platz); bei.melde(`${name(v.platz)}: ${String(k.grund || 'Karte fehlt').slice(0, 60)}`); pruefeAnlauf(); }
     }
   }
   // Ein Spiel für alle starten: Wer die Karte nicht (in dieser Version) hat, bekommt sie vorher geschickt
@@ -277,7 +293,7 @@ const Runde = (() => {
     } catch (e) { if (leitung === v) verlasse(); throw e; }
     v.sicher.addEventListener('message', (e) => vomGastgeber(v, e.data));
     v.schnell.addEventListener('message', (e) => vomGastgeber(v, e.data));
-    horche(v, () => { if (leitung !== v) return; const war = drin; raeumeAuf(); if (war) bei.beende('Verbindung zum Gastgeber weg. Die Runde ist zu Ende', true); bei.aenderung(); });
+    horche(v, () => { if (leitung !== v) return; const war = drin, wer = gastgeberName(); raeumeAuf(); if (war) bei.beende(`Verbindung zu ${wer} weg. Die Runde ist zu Ende`, true); bei.aenderung(); });
     return v.code;
   }
   function vomGastgeber(v, was) {
@@ -295,7 +311,7 @@ const Runde = (() => {
     }
     if (was[0] !== 'K') return;
     let k; try { k = JSON.parse(was.slice(1)) || {}; } catch { return; }
-    if (k.k === 'hallo') { ich = +k.platz; drin = true; }
+    if (k.k === 'hallo') { ich = +k.platz; drin = true; steuere(v, { k: 'name', name: meinName }); }
     else if (k.k === 'stand' && k.stand && Array.isArray(k.stand.plaetze)) { stand = k.stand; meldeAbgaenge(stand); bei.aenderung(); }
     else if (k.k === 'start') {
       if (bei.hatKarte(k.id, k.version)) steuere(v, { k: 'habe', id: k.id });
@@ -309,8 +325,8 @@ const Runde = (() => {
     }
     else if (k.k === 'los') { bei.fortschritt(null); if (stand) stand.laeuft = k.id; if (bei.hatKarte(k.id)) bei.starte(k.id); }
     else if (k.k === 'abbruch') { empfang = null; bei.fortschritt(null); }
-    else if (k.k === 'ende') { if (stand) stand.laeuft = null; bei.beende('Der Gastgeber hat das Spiel beendet', false); bei.aenderung(); }
-    else if (k.k === 'aus') { raeumeAuf(); bei.beende('Der Gastgeber hat die Runde aufgelöst', true); bei.aenderung(); }
+    else if (k.k === 'ende') { if (stand) stand.laeuft = null; bei.beende(`${gastgeberName()} hat das Spiel beendet`, false); bei.aenderung(); }
+    else if (k.k === 'aus') { const wer = gastgeberName(); raeumeAuf(); bei.beende(`${wer} hat die Runde aufgelöst`, true); bei.aenderung(); }
   }
 
   // ---------- Zahlencode über den Vermittler ----------
@@ -463,7 +479,8 @@ const Runde = (() => {
   }
 
   return {
-    bei, eroeffne, einladung, nimmAntwort, tritBei, verlasse, starteFuerAlle, brichAb, da, pausiere, sende, maleQr, scanne, antwortPasst,
+    bei, eroeffne, einladung, nimmAntwort, tritBei, verlasse, starteFuerAlle, brichAb, da, pausiere, sende, setzeName, name,
+    meinName: () => meinName, maleQr, scanne, antwortPasst,
     zahlcode, holeAntwort, tritBeiMitZahl, lassZahl: () => { zahlLauf++; }, mitZahl: () => !!VERMITTLER, zahl: () => (nummer ? nummer.zahl : null),
     geht: () => typeof RTCPeerConnection === 'function',
     rolle: () => rolle, ich: () => ich, drin: () => drin, stand: () => (drin ? stand : null),
