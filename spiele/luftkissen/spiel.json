@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "id": "luftkissen",
+  "titel": "Luftkissen",
+  "version": "1.0",
+  "von": "CoMsole",
+  "serie": "Minispiele",
+  "nummer": 11,
+  "spieler": [1, 2],
+  "art": "Sport",
+  "controller": true,
+  "touch": true,
+  "farbe": "#29e7ff",
+  "abgeleitet_von": null,
+  "datum": "2026-12-12"
+}

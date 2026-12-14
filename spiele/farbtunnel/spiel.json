@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "id": "farbtunnel",
+  "titel": "Farbtunnel",
+  "version": "1.0",
+  "von": "CoMsole",
+  "serie": "Minispiele",
+  "nummer": 6,
+  "spieler": [1, 1],
+  "art": "Geschick",
+  "controller": true,
+  "touch": true,
+  "farbe": "#ff3ea5",
+  "abgeleitet_von": null,
+  "datum": "2026-12-12"
+}

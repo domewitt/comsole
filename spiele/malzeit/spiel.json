@@ -5,7 +5,7 @@
   "version": "0.1",
   "von": "CoMsole",
   "serie": "Minispiele",
-  "nummer": 8,
+  "nummer": 17,
   "spieler": [1, 1],
   "art": "Action",
   "controller": true,
