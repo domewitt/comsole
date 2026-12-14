@@ -103,10 +103,22 @@ export async function bediene(runden, anfrage, env) {
   return sage(405);
 }
 
-// Alle Runden liegen in einem einzigen Durable Object, damit Gastgeber und Gast sicher dieselben Daten sehen
+// Alle Runden liegen in einem einzigen Durable Object, damit Gastgeber und Gast sicher dieselben Daten sehen.
+// Cloudflare legt ein Durable Object schlafen, wenn eine Weile niemand fragt (etwa während Gastgeber und Gast sich
+// verbinden). Damit dabei keine Runde verloren geht, liegen die Runden zusätzlich in seinem Speicher.
 export class Vermittler {
-  constructor(state, env) { this.runden = new Map(); this.env = env; }
-  fetch(anfrage) { return bediene(this.runden, anfrage, this.env); }
+  constructor(state, env) { this.state = state; this.env = env; this.runden = null; }
+  async fetch(anfrage) {
+    if (!this.runden) this.runden = new Map(Object.entries((await this.state.storage.get('runden')) || {}));
+    const antwort = await bediene(this.runden, anfrage, this.env);
+    // Jede Änderung sofort sichern. Das Nachfragen des Gastgebers (verlängert nur die Frist) höchstens einmal pro Minute.
+    const aendert = anfrage.method !== 'GET' && anfrage.method !== 'OPTIONS';
+    if (aendert || (/\/antwort$/.test(new URL(anfrage.url).pathname) && Date.now() - (this.gesichert || 0) > 60000)) {
+      await this.state.storage.put('runden', Object.fromEntries(this.runden));
+      this.gesichert = Date.now();
+    }
+    return antwort;
+  }
 }
 
 export default {
