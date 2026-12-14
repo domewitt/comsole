@@ -477,8 +477,10 @@ let frameEcht = 0;
 
 const kiS = (werte) => werte[einstellungen.stufe] ?? werte[1];
 function kiReaktion() { const st = einstellungen.stufe; return STUFEN[st].reakt + (Math.random() - 0.35) * [0.14, 0.08, 0.04][st]; }
+// Im Netzspiel heißen die Spieler so, wie sie sich in der Runde genannt haben (ältere CoMsolen: Rot und Blau)
+const rundenName = (i) => (runde.namen && runde.namen[i === 0 ? 0 : gastPlatz()]) || (i === 0 ? 'Rot' : 'Blau');
 const NAMEN = () => kiSpieler[0] && kiSpieler[1] ? ['Computer', 'Computer'] : modus.ki ? ['Du', 'Computer']
-  : modus.netz && netzRolle() >= 0 ? (netzRolle() === 0 ? ['Du', 'Blau'] : ['Rot', 'Du']) : ['Rot', 'Blau'];
+  : modus.netz ? (netzRolle() === 0 ? ['Du', rundenName(1)] : netzRolle() === 1 ? [rundenName(0), 'Du'] : [rundenName(0), rundenName(1)]) : ['Rot', 'Blau'];
 
 function basis(extra, spExtra) {
   const s = Object.assign({ t: 0, ende: 0 }, extra);
@@ -1649,7 +1651,7 @@ function zeichneTitel() {
   etikett('Sommerspiele · 10 Disziplinen · 1 Gerät', bx + bw / 2, by, Math.min(3 * u, bw / 22), FARBE.weiss, FARBE.tinte, 0.02, 420);
   by += kh * 0.55;
   const bw2 = Math.min(bw, 70 * u);
-  if (inRunde() && runde.ich !== 0) knopf('Runde', bx + (bw - bw2) / 2, by, bw2, kh, FARBE.weiss, () => {}, { tf: FARBE.tinte, unter: 'Der Gastgeber wählt die Disziplin', aus: true });
+  if (inRunde() && runde.ich !== 0) knopf('Runde', bx + (bw - bw2) / 2, by, bw2, kh, FARBE.weiss, () => {}, { tf: FARBE.tinte, unter: `${rundenName(0)} wählt die Disziplin`, aus: true });
   else if (inRunde()) knopf('Zu zweit', bx + (bw - bw2) / 2, by, bw2, kh, SPF[0], () => { modus.ki = false; modus.netz = true; kiSpieler = [false, false]; phase = 'wahl'; fokus = 0; }, { unter: 'Jeder an seinem Gerät' });
   else knopf('Zu zweit', bx + (bw - bw2) / 2, by, bw2, kh, SPF[0], () => { modus.ki = false; kiSpieler = [false, false]; phase = 'wahl'; fokus = 0; }, { unter: 'Handy flach zwischen euch legen' });
   by += kh * 1.2;
@@ -1728,7 +1730,7 @@ function zeichneEhrung() {
     g.save(); g.translate(k.x, k.y); g.rotate(k.rot); g.scale(1, Math.cos(k.kipp));
     g.fillStyle = k.farbe; g.fillRect(-k.w / 2, -k.h / 2, k.w, k.h); g.restore();
   }
-  if (phasenZeit > 1.5) schrift(istGast() ? 'Der Gastgeber startet ein neues Spiel' : 'Tippen für ein neues Spiel', B / 2, H - RAND.u - 4 * u, 3 * u, 'rgba(107,90,70,' + (0.6 + 0.4 * Math.sin(uhr * 4)) + ')', 'center', 700);
+  if (phasenZeit > 1.5) schrift(istGast() ? `${rundenName(0)} startet ein neues Spiel` : 'Tippen für ein neues Spiel', B / 2, H - RAND.u - 4 * u, 3 * u, 'rgba(107,90,70,' + (0.6 + 0.4 * Math.sin(uhr * 4)) + ')', 'center', 700);
 }
 
 // ---------- Netzspiel ----------

@@ -18,23 +18,31 @@
 // kleinen Vermittler im Internet ab (werkzeug/vermittler) und bekommt eine vierstellige Zahl. Der Gast tippt sie ein,
 // holt damit die Einladung und legt seine Antwort dazu. Das braucht beim Koppeln Internet, das Spiel selbst läuft
 // danach wie sonst direkt zwischen den Geräten.
+//
+// Dritter Weg, für Freunde woanders: die Runde übers Internet. Der Gastgeber bekommt beim Vermittler eine
+// sechsstellige Zahl und teilt sie als Link (…/comsole/?runde=123456). Damit sich die Geräte durch die Router finden,
+// holen beide beim Vermittler Verbindungshelfer (STUN, wenn eingerichtet auch TURN) und nennen in Einladung und
+// Antwort auch ihre Adressen von außen. Der Gastgeber bleibt die Mitte, alles andere läuft wie im WLAN.
 // Braucht qr.js. Die Oberfläche dazu steht in index.html, was Spiele davon sehen in im-spiel.js.
 
 const Runde = (() => {
   const MEISTE = 8, STUECK = 16384;
   // Adresse des Vermittlers für den Zahlencode, z. B. 'https://comsole-vermittler.NAME.workers.dev'.
   // Leer = kein Zahlencode, gekoppelt wird nur per QR-Code. Einrichten: werkzeug/vermittler/README.md
-  const VERMITTLER = '';
+  const VERMITTLER = 'https://comsole-vermittler.comsole-vermittler.workers.dev';
   let nummer = null;         // beim Gastgeber: { zahl, schluessel, einladung } der Runde beim Vermittler
   let rolle = null;          // null | 'gastgeber' | 'gast'
   let ich = 0, drin = false; // mein Platz; als Gast: hat mich der Gastgeber schon begrüßt?
-  let stand = null;          // { plaetze: [{ p, da }], laeuft, pause }   da = Karten-id, die dieser Platz gerade in der Runde spielt,
+  let stand = null;          // { plaetze: [{ p, da, name }], laeuft, pause }   da = Karten-id, die dieser Platz gerade in der Runde spielt,
                              // pause = Platz, der das Spiel der Runde für alle angehalten hat (sonst null)
   const gaeste = new Map();  // beim Gastgeber: Platz -> Verbindung
   let offen = null;          // beim Gastgeber: die Verbindung, deren Einladung gerade gezeigt wird
   let leitung = null;        // beim Gast: die Verbindung zum Gastgeber
   let anlauf = null;         // beim Gastgeber: { id, fehlt: Set(Plätze) }, solange die Karte verteilt wird
   let empfang = null;        // beim Gast: { id, groesse, stuecke, da }, solange eine Karte ankommt
+  let fern = false;          // läuft die Runde übers Internet?
+  let eisListe = null;       // Verbindungshelfer vom Vermittler (STUN/TURN), nur übers Internet
+  let meinName = '';         // so heiße ich in der Runde (index.html fragt danach, bevor es losgeht)
 
   // Was die CoMsole dazu tut, trägt index.html hier ein
   const bei = {
@@ -42,6 +50,19 @@ const Runde = (() => {
     hatKarte: () => false, nimmKarte: async () => {}, starte() {}, beende() {}, daten() {},
     // beende(grund, immer): das Spiel der Runde ist aus; „immer“ = auch melden, wenn hier gerade keins lief
   };
+
+  // ---------- Namen ----------
+  // Jeder Spieler gibt sich einen Namen. Er reist nach der Begrüßung mit und steht im Stand, damit alle wissen, wer
+  // welcher Platz ist. Ohne Namen (ältere CoMsole) heißt ein Platz „Platz N“.
+  const sauber = (n) => String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 12);
+  const name = (p) => (stand && stand.plaetze.find((x) => x.p === p)?.name) || `Platz ${p + 1}`;
+  const gastgeberName = () => (stand && stand.plaetze.find((x) => x.p === 0)?.name) || 'Der Gastgeber';
+  function setzeName(n) {
+    meinName = sauber(n);
+    if (!drin || !stand) return;
+    if (rolle === 'gast') return steuere(leitung, { k: 'name', name: meinName });
+    stand.plaetze[0].name = meinName; verkuende();
+  }
 
   // ---------- Einladung und Antwort als kurzer Text ----------
   // Aus der langen Beschreibung der Verbindung (SDP) reisen nur die Teile, die sich ändern:
@@ -51,6 +72,16 @@ const Runde = (() => {
     const hol = (re) => (sdp.match(re) || [])[1] || '';
     const finger = hol(/a=fingerprint:sha-256 ([0-9a-f:]+)/i).split(':').map((h) => String.fromCharCode(parseInt(h, 16))).join('');
     const alle = [...new Set([...sdp.matchAll(/a=candidate:\S+ 1 udp \d+ (\S+) (\d+) typ host/gi)].map((m) => m[1] + ':' + m[2]))];
+    if (fern) { // übers Internet: die Adressen von außen (s = wie der Router mich zeigt, r = über TURN) zählen mehr
+      const von = (typ) => [...new Set([...sdp.matchAll(new RegExp(`a=candidate:\\S+ 1 udp \\d+ (\\S+) (\\d+) typ ${typ}`, 'gi'))].map((m) => m[1] + ':' + m[2]))];
+      const aussen = [...von('srflx').slice(0, 2).map((a) => 's=' + a), ...von('relay').slice(0, 2).map((a) => 'r=' + a)];
+      const innen = alle.filter((a) => !a.slice(0, a.lastIndexOf(':')).includes(':')).slice(0, 2); // falls doch beide im selben WLAN sind
+      const adressen = [...innen, ...aussen];
+      // Die Einladung braucht eine Adresse von außen. Der Antwort fehlt sie manchmal (Chrome lässt sie weg); dann findet
+      // der Gastgeber den Gast trotzdem, sobald dessen erste Prüfpakete bei ihm ankommen.
+      if (!finger || (art === 'o' && !aussen.length) || !adressen.length) throw new Error('Kein Weg ins Internet gefunden.');
+      return ['CR1', art + (hol(/a=setup:(\w+)/) === 'passive' ? 'p' : '') + 'i', hol(/a=ice-ufrag:(\S+)/), hol(/a=ice-pwd:(\S+)/), btoa(finger), adressen.join(','), ...(zu ? [zu] : [])].join('|');
+    }
     // Der Code soll klein bleiben, sonst liest ihn eine schwache Kamera (Laptop) nicht vom Handy ab: Im selben WLAN
     // reichen meist die kurzen Adressen (IPv4 oder Deckname). Eine öffentliche IPv6 reist trotzdem mit: Macht ein
     // iPhone selbst den Hotspot, nennt Safari dort nur seine Mobilfunk-Adresse, nicht die im Hotspot. Über IPv6
@@ -63,7 +94,7 @@ const Runde = (() => {
   }
   function ausCode(code) {
     const [kopf, art, kennung, kennwort, finger, adressen] = String(code).trim().split('|');
-    if (kopf !== 'CR1' || !adressen || !/^[oa]p?$/.test(art)) throw new Error('Das ist kein Code einer Runde.');
+    if (kopf !== 'CR1' || !adressen || !/^[oa]p?i?$/.test(art)) throw new Error('Das ist kein Code einer Runde.');
     const einladung = art[0] === 'o';
     let fp;
     try { fp = [...atob(finger)].map((c) => c.charCodeAt(0).toString(16).padStart(2, '0').toUpperCase()).join(':'); }
@@ -72,13 +103,18 @@ const Runde = (() => {
       'm=application 9 UDP/DTLS/SCTP webrtc-datachannel', 'c=IN IP4 0.0.0.0',
       'a=ice-ufrag:' + kennung, 'a=ice-pwd:' + kennwort, 'a=fingerprint:sha-256 ' + fp,
       'a=setup:' + (einladung ? 'actpass' : art[1] === 'p' ? 'passive' : 'active'), 'a=mid:0', 'a=sctp-port:5000', 'a=max-message-size:262144',
-      ...adressen.split(',').filter((a) => /^[\w.:-]+$/.test(a)).map((a, i) => { const t = a.lastIndexOf(':'); return `a=candidate:${i + 1} 1 udp ${2113937151 - i} ${a.slice(0, t)} ${a.slice(t + 1)} typ host`; })];
+      ...adressen.split(',').filter((a) => /^([sr]=)?[\w.:-]+$/.test(a)).map((a, i) => {
+        const typ = { 's=': 'srflx', 'r=': 'relay' }[a.slice(0, 2)] || 'host', ort = typ === 'host' ? a : a.slice(2), t = ort.lastIndexOf(':');
+        const vorrang = { host: 2113937151, srflx: 1677729535, relay: 16777215 }[typ] - i;
+        return `a=candidate:${i + 1} 1 udp ${vorrang} ${ort.slice(0, t)} ${ort.slice(t + 1)} typ ${typ}${typ === 'host' ? '' : ' raddr 0.0.0.0 rport 0'}`;
+      })];
     return { type: einladung ? 'offer' : 'answer', sdp: zeilen.join('\r\n') + '\r\n' };
   }
 
   // ---------- Verbindung ----------
   function neueVerbindung() {
-    const pc = new RTCPeerConnection({ iceServers: [] }); // nur das eigene Netz, kein Server im Internet
+    // Im WLAN nur das eigene Netz, kein Server im Internet. Übers Internet mit den Helfern vom Vermittler.
+    const pc = new RTCPeerConnection({ iceServers: fern ? eisListe || [] : [] });
     const sicher = pc.createDataChannel('sicher', { negotiated: true, id: 0 });
     const schnell = pc.createDataChannel('schnell', { negotiated: true, id: 1, ordered: false, maxRetransmits: 0 });
     sicher.binaryType = 'arraybuffer';
@@ -87,12 +123,12 @@ const Runde = (() => {
   const gesammelt = (pc) => new Promise((ok) => { // warten, bis alle eigenen Adressen bekannt sind
     if (pc.iceGatheringState === 'complete') return ok();
     pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') ok(); });
-    setTimeout(ok, 3000);
+    setTimeout(ok, fern ? 6000 : 3000); // TURN braucht manchmal etwas länger
   });
-  const geoeffnet = (v, fern) => new Promise((ok, nein) => {
+  const geoeffnet = (v, gegen) => new Promise((ok, nein) => {
     if (v.sicher.readyState === 'open') return ok();
     v.sicher.addEventListener('open', ok, { once: true });
-    setTimeout(() => nein(new Error('KEINE VERBINDUNG\n' + netzVon('ICH', v.code) + '\n' + netzVon('GAST', fern))), 20000);
+    setTimeout(() => nein(new Error(fern ? 'KEINE VERBINDUNG\nÜBERS INTERNET\nNOCHMAL VERSUCHEN' : 'KEINE VERBINDUNG\n' + netzVon('ICH', v.code) + '\n' + netzVon('GAST', gegen))), 20000);
   });
   // Für die Fehlermeldung: In welchem Netz meldet sich ein Gerät? Liegen die beiden in verschiedenen Netzen
   // (192.168.178 und 192.168.0 etwa) oder kommen nur Decknamen (.local), finden sie sich nicht.
@@ -135,10 +171,10 @@ const Runde = (() => {
   }
 
   // ---------- Gastgeber ----------
-  function eroeffne() {
+  function eroeffne(ueberNetz = false) {
     if (rolle) verlasse();
-    rolle = 'gastgeber'; ich = 0; drin = true;
-    stand = { plaetze: [{ p: 0, da: null }], laeuft: null };
+    rolle = 'gastgeber'; ich = 0; drin = true; fern = !!ueberNetz && !!VERMITTLER;
+    stand = { plaetze: [{ p: 0, da: null, name: meinName }], laeuft: null };
     bei.aenderung();
   }
   // Der Text der Einladung für den nächsten Gast. Bleibt gleich, bis jemand darüber hereingekommen ist.
@@ -146,6 +182,8 @@ const Runde = (() => {
     if (rolle !== 'gastgeber') throw new Error('Erst eine Runde eröffnen.');
     if (gaeste.size + 1 >= MEISTE) throw new Error(`Die Runde ist voll (${MEISTE} Spieler).`);
     if (!offen) {
+      if (fern) await vorbereiteFern();
+      if (rolle !== 'gastgeber') throw new Error('Runde aufgelöst.');
       const v = neueVerbindung();
       await v.pc.setLocalDescription(await v.pc.createOffer());
       await gesammelt(v.pc);
@@ -168,7 +206,7 @@ const Runde = (() => {
     let platz = 1;
     while (gaeste.has(platz)) platz++;
     v.platz = platz; gaeste.set(platz, v);
-    stand.plaetze.push({ p: platz, da: null }); stand.plaetze.sort((a, b) => a.p - b.p);
+    stand.plaetze.push({ p: platz, da: null, name: '' }); stand.plaetze.sort((a, b) => a.p - b.p);
     v.sicher.addEventListener('message', (e) => vomGast(v, 'sicher', e.data));
     v.schnell.addEventListener('message', (e) => vomGast(v, 'schnell', e.data));
     horche(v, () => gastWeg(v));
@@ -200,8 +238,9 @@ const Runde = (() => {
     for (const x of alt.plaetze) {
       if (x.p === ich || x.p === 0) continue;
       const jetzt = neu.plaetze.find((y) => y.p === x.p);
-      if (!jetzt) bei.melde(`Platz ${x.p + 1} hat die Runde verlassen`);
-      else if (x.da && x.da === alt.laeuft && neu.laeuft === alt.laeuft && !jetzt.da) bei.melde(`Platz ${x.p + 1} hat das Spiel verlassen`);
+      const wer = x.name || `Platz ${x.p + 1}`;
+      if (!jetzt) bei.melde(`${wer} hat die Runde verlassen`);
+      else if (x.da && x.da === alt.laeuft && neu.laeuft === alt.laeuft && !jetzt.da) bei.melde(`${wer} hat das Spiel verlassen`);
     }
   }
   function vomGast(v, kanal, text) {
@@ -219,11 +258,12 @@ const Runde = (() => {
     const platz = stand.plaetze.find((x) => x.p === v.platz);
     if (k.k === 'da') { platz.da = stand.laeuft && k.id === stand.laeuft ? k.id : null; verkuende(); }
     else if (k.k === 'pause') pausiere(!!k.an, v.platz);
+    else if (k.k === 'name') { const neu = !platz.name; platz.name = sauber(k.name); verkuende(); if (neu && platz.name) bei.melde(`${platz.name} ist dabei`); }
     else if (k.k === 'tschuess') gastWeg(v);
     else if (anlauf && k.id === anlauf.id) {
       if (k.k === 'brauche') sendeKarte(v, anlauf);
       if (k.k === 'habe') { anlauf.fehlt.delete(v.platz); pruefeAnlauf(); }
-      if (k.k === 'kannNicht') { anlauf.fehlt.delete(v.platz); bei.melde(`Platz ${v.platz + 1}: ${String(k.grund || 'Karte fehlt').slice(0, 60)}`); pruefeAnlauf(); }
+      if (k.k === 'kannNicht') { anlauf.fehlt.delete(v.platz); bei.melde(`${name(v.platz)}: ${String(k.grund || 'Karte fehlt').slice(0, 60)}`); pruefeAnlauf(); }
     }
   }
   // Ein Spiel für alle starten: Wer die Karte nicht (in dieser Version) hat, bekommt sie vorher geschickt
@@ -263,10 +303,13 @@ const Runde = (() => {
 
   // ---------- Gast ----------
   // Nimmt die Einladung des Gastgebers und gibt die Antwort zurück, die der Gastgeber scannen muss
-  async function tritBei(code) {
+  async function tritBei(code, zahl) {
     const angebot = ausCode(code);
     if (angebot.type !== 'offer') throw new Error('Das ist eine Antwort. Hier gehört die Einladung des Gastgebers hin.');
     if (rolle) verlasse();
+    const ueberNetz = /^i$|^pi$/.test(String(code).trim().split('|')[1].slice(1));
+    if (ueberNetz) eisListe = (zahl && await holeEis(zahl)) || eisListe || STUN;
+    fern = ueberNetz;
     const v = neueVerbindung();
     rolle = 'gast'; drin = false; leitung = v; stand = null;
     try {
@@ -277,7 +320,7 @@ const Runde = (() => {
     } catch (e) { if (leitung === v) verlasse(); throw e; }
     v.sicher.addEventListener('message', (e) => vomGastgeber(v, e.data));
     v.schnell.addEventListener('message', (e) => vomGastgeber(v, e.data));
-    horche(v, () => { if (leitung !== v) return; const war = drin; raeumeAuf(); if (war) bei.beende('Verbindung zum Gastgeber weg. Die Runde ist zu Ende', true); bei.aenderung(); });
+    horche(v, () => { if (leitung !== v) return; const war = drin, wer = gastgeberName(); raeumeAuf(); if (war) bei.beende(`Verbindung zu ${wer} weg. Die Runde ist zu Ende`, true); bei.aenderung(); });
     return v.code;
   }
   function vomGastgeber(v, was) {
@@ -295,7 +338,7 @@ const Runde = (() => {
     }
     if (was[0] !== 'K') return;
     let k; try { k = JSON.parse(was.slice(1)) || {}; } catch { return; }
-    if (k.k === 'hallo') { ich = +k.platz; drin = true; }
+    if (k.k === 'hallo') { ich = +k.platz; drin = true; steuere(v, { k: 'name', name: meinName }); }
     else if (k.k === 'stand' && k.stand && Array.isArray(k.stand.plaetze)) { stand = k.stand; meldeAbgaenge(stand); bei.aenderung(); }
     else if (k.k === 'start') {
       if (bei.hatKarte(k.id, k.version)) steuere(v, { k: 'habe', id: k.id });
@@ -309,8 +352,8 @@ const Runde = (() => {
     }
     else if (k.k === 'los') { bei.fortschritt(null); if (stand) stand.laeuft = k.id; if (bei.hatKarte(k.id)) bei.starte(k.id); }
     else if (k.k === 'abbruch') { empfang = null; bei.fortschritt(null); }
-    else if (k.k === 'ende') { if (stand) stand.laeuft = null; bei.beende('Der Gastgeber hat das Spiel beendet', false); bei.aenderung(); }
-    else if (k.k === 'aus') { raeumeAuf(); bei.beende('Der Gastgeber hat die Runde aufgelöst', true); bei.aenderung(); }
+    else if (k.k === 'ende') { if (stand) stand.laeuft = null; bei.beende(`${gastgeberName()} hat das Spiel beendet`, false); bei.aenderung(); }
+    else if (k.k === 'aus') { const wer = gastgeberName(); raeumeAuf(); bei.beende(`${wer} hat die Runde aufgelöst`, true); bei.aenderung(); }
   }
 
   // ---------- Zahlencode über den Vermittler ----------
@@ -327,6 +370,25 @@ const Runde = (() => {
     if (a.status === 200) try { inhalt = await a.json(); } catch { /* leer */ }
     return { status: a.status, inhalt };
   }
+  // Übers Internet: Helfer zum Verbinden holen (STUN/TURN). Ohne Antwort bleibt es beim freien STUN von Cloudflare.
+  const STUN = [{ urls: ['stun:stun.cloudflare.com:3478'] }];
+  async function holeEis(zahl) {
+    try {
+      const a = await frage('GET', '/runde/' + encodeURIComponent(zahl) + '/eis');
+      return a.status === 200 && a.inhalt && Array.isArray(a.inhalt.iceServers) && a.inhalt.iceServers.length ? a.inhalt.iceServers : null;
+    } catch { return null; }
+  }
+  // Gastgeber übers Internet: vor der ersten Einladung eine sechsstellige Zahl und die Helfer holen
+  async function vorbereiteFern() {
+    if (!nummer) {
+      const a = await frage('POST', '/runde', { lang: true });
+      if (a.status !== 200 || !a.inhalt) throw new Error('Der Vermittler gibt gerade keine Zahl.');
+      if (rolle !== 'gastgeber') return;
+      nummer = { zahl: String(a.inhalt.zahl), schluessel: a.inhalt.schluessel, einladung: null };
+      eisListe = null;
+    }
+    if (!eisListe) eisListe = (await holeEis(nummer.zahl)) || STUN;
+  }
   // Gastgeber: die Einladung, die gerade gezeigt wird, unter der Zahl der Runde ablegen. Gibt die Zahl zurück.
   async function zahlcode() {
     if (!VERMITTLER || rolle !== 'gastgeber' || !offen) return null;
@@ -336,6 +398,13 @@ const Runde = (() => {
       const a = await frage('PUT', '/runde/' + nummer.zahl, { einladung }, nummer.schluessel);
       if (a.status === 204) { nummer.einladung = einladung; return nummer.zahl; }
       nummer = null; // die Runde ist beim Vermittler abgelaufen: eine neue Zahl holen
+    }
+    if (fern) { // übers Internet bleibt es bei einer langen Zahl (die Helfer von vorhin gelten weiter)
+      const a = await frage('POST', '/runde', { lang: true });
+      if (a.status !== 200 || !a.inhalt) throw new Error('Der Vermittler gibt gerade keine Zahl.');
+      if (rolle !== 'gastgeber') return null;
+      nummer = { zahl: String(a.inhalt.zahl), schluessel: a.inhalt.schluessel, einladung: null };
+      return zahlcode();
     }
     const a = await frage('POST', '/runde', { einladung });
     if (a.status !== 200 || !a.inhalt) throw new Error('Der Vermittler gibt gerade keine Zahl.');
@@ -359,10 +428,11 @@ const Runde = (() => {
     for (let versuch = 0; versuch < 14; versuch++) {
       const a = await frage('GET', '/runde/' + encodeURIComponent(zahl)); weiter();
       if (a.status === 404) throw new Error('Diese Runde gibt es nicht. Zahl richtig?');
+      if (a.status === 204) { await new Promise((ok) => setTimeout(ok, 1500)); weiter(); continue; } // die Einladung kommt gleich
       if (a.status !== 200 || !a.inhalt) throw new Error('Der Vermittler antwortet nicht richtig.');
       if (a.inhalt.einladung !== letzte) {
         letzte = a.inhalt.einladung;
-        const antwort = await tritBei(letzte); weiter();
+        const antwort = await tritBei(letzte, zahl); weiter();
         const b = await frage('POST', '/runde/' + encodeURIComponent(zahl) + '/antwort', { antwort }); weiter();
         if (b.status === 204) return;
         if (b.status !== 409) { verlasse(); throw new Error('Der Vermittler nimmt die Antwort nicht an.'); }
@@ -383,7 +453,7 @@ const Runde = (() => {
     vergissZahl();
     for (const v of gaeste.values()) schliesse(v);
     gaeste.clear(); schliesse(offen); schliesse(leitung);
-    offen = leitung = anlauf = empfang = stand = zuletzt = null; rolle = null; drin = false; ich = 0;
+    offen = leitung = anlauf = empfang = stand = zuletzt = null; rolle = null; drin = false; ich = 0; fern = false;
     bei.fortschritt(null);
   }
   // Runde verlassen (Gast) oder auflösen (Gastgeber)
@@ -463,9 +533,10 @@ const Runde = (() => {
   }
 
   return {
-    bei, eroeffne, einladung, nimmAntwort, tritBei, verlasse, starteFuerAlle, brichAb, da, pausiere, sende, maleQr, scanne, antwortPasst,
+    bei, eroeffne, einladung, nimmAntwort, tritBei, verlasse, starteFuerAlle, brichAb, da, pausiere, sende, setzeName, name,
+    meinName: () => meinName, maleQr, scanne, antwortPasst,
     zahlcode, holeAntwort, tritBeiMitZahl, lassZahl: () => { zahlLauf++; }, mitZahl: () => !!VERMITTLER, zahl: () => (nummer ? nummer.zahl : null),
-    geht: () => typeof RTCPeerConnection === 'function',
+    geht: () => typeof RTCPeerConnection === 'function', fern: () => fern,
     rolle: () => rolle, ich: () => ich, drin: () => drin, stand: () => (drin ? stand : null),
     antwort: () => (rolle === 'gast' && leitung ? leitung.code : null),
     verteilt: () => !!anlauf,

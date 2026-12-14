@@ -23,6 +23,9 @@
   'use strict';
   const runde = window.CoMsoleRunde;
   if (!runde) return;
+  // Der Name, den sich ein Spieler in der Runde gegeben hat (ältere CoMsolen: keiner)
+  const nameVon = (p) => (runde.namen && runde.namen[p]) || '';
+  const spielerName = (p) => nameVon(p) || (p === 0 ? 'Gastgeber' : `Platz ${p + 1}`);
 
   // Brücke zur Spielseite. Was ankommt, bevor das Spiel geladen ist (Physik lädt eine Weile), wartet in der Schlange.
   const schlange = [];
@@ -30,6 +33,7 @@
     rolle: runde.ich === 0 ? 'gastgeber' : 'gast',
     ich: () => runde.ich,
     spieler: () => [...(runde.spieler || [0])].sort((x, y) => x - y),
+    name: nameVon,      // Platz → Name aus der Runde ('' bei älteren CoMsolen)
     // Runden-Arena an? Beim Gastgeber, sobald jemand mitspielt; ein Gast ist immer in der Runde
     an: () => runde.ich !== 0 || (runde.spieler || []).length > 1,
     sende: (d, an) => runde.sende(d, an),
@@ -58,7 +62,8 @@
         if (p === 0) continue;
         const f = fern.get(p), frisch = f && jetzt - f.zeit < 1000;
         liste.push({
-          id: `CoMsole Platz ${p + 1} (Fernsteuerung)`, index: liste.length, connected: true, mapping: 'standard', timestamp: f ? f.zeit : 0,
+          // Die Arena zeigt den Teil vor der Klammer als Namen des Controllers: der Name des Spielers aus der Runde
+          id: `${spielerName(p)} · Fernsteuerung (CoMsole Platz ${p + 1})`, index: liste.length, connected: true, mapping: 'standard', timestamp: f ? f.zeit : 0,
           axes: frisch ? f.achsen.slice() : [0, 0, 0, 0], buttons: Array.from({ length: 18 }, (_, i) => knopf(!!(frisch && f.knoepfe & (1 << i)))),
           vibrationActuator: { playEffect: (art, o = {}) => { runde.sende({ t: 'rumble', d: o.duration | 0, s: +(o.strongMagnitude || 0).toFixed(2) }, p); return Promise.resolve('complete'); } },
         });
@@ -95,7 +100,7 @@
       for (const p of bruecke.spieler()) {
         if (p === 0) continue;
         // Welchen Menschen fährt dieser Gast? Sein Controller trägt seinen Platz im Namen.
-        const m = kampf ? (arena.menschen || []).find((x) => x.pad && x.pad.roh && String(x.pad.roh.id).startsWith(`CoMsole Platz ${p + 1} `)) : null;
+        const m = kampf ? (arena.menschen || []).find((x) => x.pad && x.pad.roh && String(x.pad.roh.id).endsWith(`(CoMsole Platz ${p + 1})`)) : null;
         runde.funke({ t: 's', kampf, pause: !!(arena && arena.pause), mensch: m ? m.nr : -1, bots, g: groesse }, p);
       }
     }, 200);

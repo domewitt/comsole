@@ -28,6 +28,22 @@ Prüfen: `curl -X POST https://…/runde -d '{"einladung":"CR1|o|test"}'` antwor
 
 Der Dienst ist noch nie bei Cloudflare gelaufen, nur lokal. Falls `wrangler deploy` an der `wrangler.toml` etwas bemängelt (Cloudflare ändert die Angaben für Durable Objects gelegentlich), dort nachbessern.
 
+## Runde übers Internet
+
+Derselbe Vermittler macht auch die Runde mit Freunden woanders möglich (in der CoMsole: **⇄ RUNDE → Übers Internet**). Der Gastgeber bekommt einen sechsstelligen Internet-Code und einen Link (`…/comsole/?runde=123456`), den er per WhatsApp & Co. verschickt. Wer ihn öffnet, gibt seinen Namen ein und ist drin. Der Gastgeber bleibt die Mitte der Runde, die Spieldaten laufen direkt zwischen den Geräten.
+
+Damit sich die Geräte durch die Router finden, holt die CoMsole beim Vermittler Verbindungshelfer (`/runde/<zahl>/eis`):
+
+- **STUN** (frei, von Cloudflare): reicht bei den meisten Heimnetzen.
+- **TURN** (optional): für Netze, in denen sich zwei Geräte nicht direkt erreichen, oft Handys im Mobilfunk. Dann laufen die Daten über Cloudflare. Einrichten: im Cloudflare-Dashboard unter **Realtime → TURN Server** einen Schlüssel anlegen und beide Werte als Geheimnis hinterlegen:
+
+```bash
+npx wrangler secret put TURN_ID      # die „Turn Token ID“
+npx wrangler secret put TURN_TOKEN   # das „API Token“
+```
+
+Der Vermittler gibt die TURN-Zugangsdaten nur an offene Runden heraus, jeweils für sechs Stunden.
+
 ## Lokal ausprobieren
 
 ```bash
@@ -38,6 +54,7 @@ Dann zum Testen `VERMITTLER = 'http://localhost:8787'` eintragen (nicht committe
 
 ## Grenzen
 
-- Vier Ziffern sind kein Geheimnis: Wer eine gerade offene Zahl errät, kann der Runde beitreten. Es geht um Spiele im selben WLAN, mehr Schutz gibt es bewusst nicht.
+- Vier Ziffern sind kein Geheimnis: Wer eine gerade offene Zahl errät, kann der Runde beitreten. Es geht um Spiele im selben WLAN, mehr Schutz gibt es bewusst nicht. Übers Internet sind es sechs Ziffern.
+- Übers Internet kann nur beitreten, solange beim Gastgeber die Einladung offen ist (er fragt dann nach Antworten). Schließt er sie länger als 15 Minuten, gilt der Link nicht mehr und er bekommt beim nächsten Öffnen einen neuen.
 - Der Gastgeber fragt alle zwei Sekunden nach, solange sein Koppel-Dialog offen ist. Im kostenlosen Tarif von Cloudflare (100 000 Anfragen am Tag) sind das gut 50 Stunden offener Dialog pro Tag.
 - Es gibt keine Bremse gegen Dauerfeuer von einer Adresse. Bei Missbrauch in Cloudflare eine Rate-Limit-Regel davorsetzen.

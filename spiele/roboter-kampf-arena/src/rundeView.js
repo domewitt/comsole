@@ -78,7 +78,7 @@ export function rundeMixin({ ARENEN }) {
       const plaetze = aktiv.map((p, i) => {
         const b = p === 0 ? eigen : this.rundeBotListe().get(p);
         const e = b ? b.e ?? energieKosten(b.konfig) : null;
-        return { p, nr: i, bot: !!b, name: b ? (p === 0 ? b.name : b.aussehen?.name || 'Bot') : null, e, zuViel: !!b && grenze !== null && e > grenze, team: T.von(i) };
+        return { p, nr: i, wer: bruecke()?.name?.(p) || '', bot: !!b, name: b ? (p === 0 ? b.name : b.aussehen?.name || 'Bot') : null, e, zuViel: !!b && grenze !== null && e > grenze, team: T.von(i) };
       });
       const id = this.arenaId in ARENEN ? this.arenaId : sp.arena;
       return { t: 'arena', energie: grenze, arena: id, arenaName: ARENEN[id]?.name || '', art: w.art, artName: RUNDE_ARTEN[w.art].name, ki: w.art === 'ki' ? { anzahl: w.ki, stufe: w.stufe } : null, plaetze, zuschauer };
@@ -109,7 +109,7 @@ export function rundeMixin({ ARENEN }) {
           try { e = energieKosten(konfig); } catch { /* unlesbar: zählt als zu viel */ }
           this.rundeBotListe().set(von, { konfig, aussehen: { ...(d.aussehen || {}), name: String(d.aussehen?.name || `Bot ${von + 1}`).slice(0, 24) }, tuning: d.tuning && typeof d.tuning === 'object' ? d.tuning : {}, e });
           const nr = this.rundePlaetze().aktiv.indexOf(von);
-          if (nr >= 0) this.hinweis(`Spieler ${nr + 1} ist bereit`);
+          if (nr >= 0) this.hinweis(`${bruecke()?.name?.(von) || `Spieler ${nr + 1}`} ist bereit`);
         }
         this.rundeSenden();
         this.rundeNeuZeichnen();
@@ -171,8 +171,8 @@ export function rundeMixin({ ARENEN }) {
       // Controller zuteilen – in derselben Reihenfolge, in der src/gamepad.js sie zählt (Standard-Belegung zuerst)
       const alle = navigator.getGamepads ? [...navigator.getGamepads()].filter((x) => x && x.connected) : [];
       const pads = [...alle.filter((x) => x.mapping === 'standard'), ...alle.filter((x) => x.mapping !== 'standard')];
-      const fern = (p) => pads.findIndex((x) => String(x.id).startsWith(`CoMsole Platz ${p + 1} `));
-      const eigenesPad = pads.findIndex((x) => !String(x.id).startsWith('CoMsole Platz '));
+      const fern = (p) => pads.findIndex((x) => String(x.id).endsWith(`(CoMsole Platz ${p + 1})`));
+      const eigenesPad = pads.findIndex((x) => !/\(CoMsole Platz \d+\)$/.test(String(x.id)));
       const nr = (i) => (i >= 0 && i < this.pads.length ? i : null);
       const eingaben = menschen.map((m) => (m.platz === 0 ? { tasten: 'alle', pad: nr(eigenesPad) } : { tasten: 'keine', pad: nr(fern(m.platz)) }));
       const ki = w.art === 'ki';
@@ -245,7 +245,7 @@ export function rundeMixin({ ARENEN }) {
         const fertig = x.bot && !x.zuViel;
         return el('div', { class: `mehr-bot mensch versteckt-bot runde-platz ${fertig ? 'bereit' : ''} ${x.p === ich ? 'ich' : ''}`, style: `--team:${farbe(x)}` },
           el('div', { class: 'vd-platzhalter' }, fertig ? icon('haken', 20) : x.zuViel ? icon('energie', 20) : '…'),
-          el('div', {}, el('b', {}, `Spieler ${x.nr + 1}${x.p === ich ? ' · du' : x.p === 0 ? ' · Gastgeber' : ''}`),
+          el('div', {}, el('b', {}, `Spieler ${x.nr + 1}${x.wer ? ` · ${x.wer}` : ''}${x.p === ich ? ' (du)' : x.p === 0 ? ' (Gastgeber)' : ''}`),
             el('small', { class: x.zuViel ? 'fehler' : '' }, status),
             teamName(x) ? el('small', {}, teamName(x)) : null));
       });
