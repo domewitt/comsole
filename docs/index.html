@@ -68,15 +68,27 @@ button, label { font: inherit; }
 /* Eingerastete Taste: bleibt unten, solange sie gilt (Filter, Sortierung) */
 .taste.rastet[aria-pressed=true] { transform: translateY(4px); box-shadow: 0 0 0 2px #00000022, 0 2px 0 var(--kante), 0 2px 3px #00000059, inset 0 3px 6px #00000080; color: var(--akzent); text-shadow: 0 0 8px #ff6a1a99; background: linear-gradient(#1a191d, #26252a); }
 
-/* Sortieren oben rechts, Filter als Leiste mit Rasttasten unter dem Display: immer zu sehen, ein Tipp ändert sie */
-#sortKnopf { flex: none; gap: 6px; }
-#sortKnopf small { font-size: 14px; color: var(--akzent); }
-.filterleiste { display: flex; align-items: center; justify-content: center; gap: 10px; flex: none; min-width: 0; }
-.segment { display: flex; gap: 4px; padding: 4px 4px 0; border-radius: 12px; background: #0e0f1166; box-shadow: inset 0 2px 5px #0007; min-width: 0; }
-.filterleiste .taste { min-height: 34px; padding: 0 10px; font-size: 12px; letter-spacing: .08em; border-radius: 9px; margin-bottom: 5px; white-space: nowrap; flex: none;
-  box-shadow: 0 0 0 1px #00000022, 0 4px 0 var(--kante), 0 5px 5px #00000059, inset 0 2px 0 #ffffff26; }
-.filterleiste .taste:active, .filterleiste .taste.rastet[aria-pressed=true] { transform: translateY(3px); box-shadow: 0 0 0 1px #00000022, 0 1px 0 var(--kante), inset 0 2px 5px #00000080; }
-@media (max-width: 380px) { .filterleiste { gap: 6px; } .filterleiste .taste { padding: 0 7px; font-size: 11px; letter-spacing: .03em; } }
+/* Kopf: Multiplayer ist eine Handlung (eigener Knopf oben), Menü daneben */
+#tasteRunde .punkt { width: 8px; height: 8px; border-radius: 50%; background: #4a3428; box-shadow: inset 0 1px 1px #0008; flex: none; }
+#tasteRunde.an .punkt { background: #4dff7a; box-shadow: 0 0 6px #4dff7a; }
+#tasteRunde.an { color: #8dffa8; }
+/* Regal-Leiste direkt über den Steckplätzen: was das Regal zeigt (Filter) und wie es sortiert ist. Aufgedruckte
+   Beschriftung darüber wie auf echter Elektronik, und flache Schiebeschalter statt Tasten: Das stellt die Ansicht
+   ein, es startet nichts. */
+.regalleiste { display: flex; align-items: flex-end; justify-content: center; gap: 10px; flex: none; min-width: 0; flex-wrap: wrap; }
+.regalleiste .gruppe { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
+.regalleiste .gruppe > small { font-size: 10px; font-weight: 800; letter-spacing: .16em; color: var(--druck); text-shadow: 0 0 3px #f2f6f8, 0 0 6px #f2f6f8; padding-left: 6px; }
+.regalleiste .reihe { display: flex; gap: 6px; align-items: center; }
+.schalter { display: flex; padding: 3px; border-radius: 10px; background: #0e0f11b3; box-shadow: inset 0 2px 5px #000a, 0 1px 0 #ffffff80; min-width: 0; }
+.schalter button { border: 0; cursor: pointer; font: inherit; font-size: 12px; font-weight: 800; letter-spacing: .06em; white-space: nowrap; color: #b9b6ae; background: transparent;
+  min-height: 30px; padding: 0 9px; border-radius: 7px; display: inline-flex; align-items: center; gap: 5px; transition: background .08s, color .08s; }
+.schalter button[aria-checked=true], .schalter button[aria-pressed=true] { color: var(--akzent); background: linear-gradient(#4a4950, #2c2b30); box-shadow: inset 0 1px 0 #ffffff2e, 0 2px 3px #000a; text-shadow: 0 0 8px #ff6a1a88; }
+.schalter button:focus-visible { outline: 2px solid var(--akzent); outline-offset: 1px; }
+.schalter button:active { transform: translateY(1px); }
+#sortKnopf small { font-size: 13px; color: var(--akzent); }
+/* Handy hochkant: alles in einer Zeile, die Sortierung nur als Zeichen (welche gilt, sagt ihr Menü) */
+@media (max-width: 420px) { .regalleiste { gap: 6px; flex-wrap: nowrap; } .schalter button { padding: 0 6px; font-size: 11px; letter-spacing: .02em; }
+  #sortName { display: none; } .regalleiste .gruppe > small .lang { display: none; } }
 .mit-schrift { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .mit-schrift small { font-size: 11px; font-weight: 800; letter-spacing: .14em; color: var(--druck); text-shadow: 0 0 3px #f2f6f8, 0 0 6px #f2f6f8; }
 
@@ -112,7 +124,7 @@ button, label { font: inherit; }
 .rauten small[data-t=y] { left: auto; right: calc(1.9 * var(--t) + 4px); top: calc(.5 * var(--t) - 6px); width: auto; margin: 0; text-align: right; } .rauten small[data-t=x] { left: 0; top: calc(1.9 * var(--t) + 8px); }
 .rauten small[data-t=b] { left: calc(1.8 * var(--t)); top: calc(1.9 * var(--t) + 8px); } .rauten small[data-t=a] { left: calc(.9 * var(--t)); top: calc(2.8 * var(--t) + 2px); }
 /* Handy hochkant: nur Joystick und Knöpfe, ohne Beschriftung – was die Knöpfe tun, sagt das Display */
-@media (max-width: 520px) { .bedienung { --a: 40px; --t: 54px; padding: 0 6px; } .rauten small { display: none; } .rauten { height: calc(2.8 * var(--t)); } .kopf-rechts { gap: 8px; } .kopf-rechts .taste { padding: 0 10px; font-size: 12px; } #logo-rahmen { height: 28px; } .kopf-links { gap: 8px; } }
+@media (max-width: 520px) { .bedienung { --a: 40px; --t: 54px; padding: 0 6px; } .rauten small { display: none; } .rauten { height: calc(2.8 * var(--t)); } .kopf-rechts { gap: 8px; } .kopf-rechts .taste { padding: 0 10px; font-size: 12px; } .kopf-rechts .lang { display: none; } #logo-rahmen { height: 28px; } .kopf-links { gap: 8px; } }
 /* Handy quer: wenig Höhe. Alles rückt zusammen, damit die Tasten unten im Bild bleiben */
 @media (max-height: 560px) and (orientation: landscape) {
   #geraet { gap: 8px; }
@@ -126,7 +138,7 @@ button, label { font: inherit; }
 @media (orientation: landscape) and (min-width: 700px) {
   .bedienung { --a: clamp(30px, 6vh, 52px); --t: clamp(38px, 7.5vh, 66px); }
   #geraet { display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: auto auto auto 1fr; column-gap: 14px; }
-  #geraet > .kopf, #anzeige, .filterleiste, #schacht { grid-column: 2; }
+  #geraet > .kopf, #anzeige, .regalleiste, #schacht { grid-column: 2; }
   .bedienung { display: contents; }
   .joystick { grid-column: 1; grid-row: 1 / 5; align-self: center; }
   .rauten { grid-column: 3; grid-row: 1 / 5; align-self: center; }
@@ -200,14 +212,21 @@ body.zieht #schacht { box-shadow: inset 0 0 0 4px var(--akzent), inset 0 4px 14p
       <span class="led" aria-hidden="true"></span>
     </div>
     <div class="kopf-rechts">
-      <button class="taste klein" id="sortKnopf" aria-haspopup="dialog" aria-label="Sortieren"><small>⇅</small><span id="sortName">NEUESTE</span></button>
-      <button class="taste klein" id="tasteStart" aria-haspopup="dialog" aria-label="Menü">☰ MENÜ</button>
+      <button class="taste klein" id="tasteRunde" aria-haspopup="dialog" aria-label="Multiplayer: mit Freunden spielen, jeder am eigenen Gerät"><span class="punkt" aria-hidden="true"></span><span id="rundeName">MULTIPLAYER</span></button>
+      <button class="taste klein" id="tasteStart" aria-haspopup="dialog" aria-label="Menü">☰<span class="lang"> MENÜ</span></button>
     </div>
   </div>
   <div class="lcd-rahmen" id="anzeige"><canvas id="lcd" role="status" aria-live="polite"></canvas></div>
-  <div class="filterleiste" role="toolbar" aria-label="Filter">
-    <div class="segment" id="weisen" role="group" aria-label="Wie spielen"></div>
-    <button class="taste rastet" data-filter="light" aria-pressed="false" aria-label="Nur Light-Karten bis 15 MB">LIGHT</button>
+  <div class="regalleiste">
+    <div class="gruppe"><small aria-hidden="true">ZEIGEN</small>
+      <div class="reihe">
+        <div class="schalter" id="weisen" role="radiogroup" aria-label="Karten zeigen"></div>
+        <div class="schalter"><button data-filter="light" aria-pressed="false" aria-label="Nur Light-Karten bis 15 MB">LIGHT</button></div>
+      </div>
+    </div>
+    <div class="gruppe"><small aria-hidden="true">SORT<span class="lang">IERT</span></small>
+      <div class="schalter"><button id="sortKnopf" aria-haspopup="dialog" aria-label="Sortieren"><small>⇅</small><span id="sortName">NEUESTE</span></button></div>
+    </div>
   </div>
   <div id="schacht">
     <div id="szene"><div id="schiene"></div></div>
@@ -439,7 +458,7 @@ const WEISEN = {
   alle: ['ALLE', () => true], // keine Taste gedrückt
   allein: ['ALLEIN', (k) => spieler(k)[0] <= 1],
   geraet: ['EIN GERÄT', (k) => maxSp(k) > 1 && !k.info.runde], // mehrere Spieler an einem Gerät
-  runde: ['MULTIPLAYER', (k) => !!k.info.runde], // jeder am eigenen Gerät (intern: Runde)
+  runde: ['VERNETZT', (k) => !!k.info.runde], // jeder am eigenen Gerät (intern: Runde). Gestartet wird das über MULTIPLAYER.
 };
 if (einst.weise === 'zusammen') einst.weise = 'geraet';
 if (!WEISEN[einst.weise]) einst.weise = 'alle';
@@ -449,7 +468,7 @@ const passend = (varianten, n) => { for (const v of varianten) { const t = v.fil
 function infoSeiten(k, n) {
   const [a, b] = spieler(k), sp = a === b ? String(a) : a + '–' + b, art = (k.info.art || '').toUpperCase(), u = update(k);
   const weise = b <= 1 ? passend([['ALLEIN', art]], n)
-    : k.info.runde ? passend([[sp + ' SPIELER', 'MULTIPLAYER', art], [sp + ' SP.', 'MULTIPLAYER', art], [sp, 'MULTIPLAYER', art], [sp, 'MULTIPLAYER']], n)
+    : k.info.runde ? passend([[sp + ' SPIELER', 'VERNETZT', art], [sp + ' SP.', 'VERNETZT', art], [sp, 'VERNETZT', art], [sp, 'VERNETZT']], n)
       : passend([[sp + ' SPIELER', 'EIN GERÄT', art], [sp + ' SP.', 'EIN GERÄT', art], [sp, 'EIN GERÄT', art], [sp, 'EIN GERÄT']], n);
   const light = k.datei.size <= LIGHT ? 'LIGHT' : '', steuer = k.info.touch ? 'TOUCH' : k.info.controller ? 'CONTROLLER' : '', netz = k.info.internet ? 'INTERNET' : 'OFFLINE';
   const technik = passend([[mbText(k.datei.size), light, netz, steuer], [mbText(k.datei.size), light, netz], k.info.internet ? [mbText(k.datei.size), 'BRAUCHT INTERNET'] : [mbText(k.datei.size), light], [mbText(k.datei.size), k.info.internet && 'INTERNET']], n);
@@ -508,9 +527,13 @@ async function ladeRegal(waehleId) {
   for (const k of karten) k.url = k.bild ? URL.createObjectURL(k.bild) : '';
   ordne(waehleId);
 }
+// Im Multiplayer zeigt das Regal von selbst die vernetzten Karten (nur die kann man für alle starten), ohne die
+// eigene Einstellung zu überschreiben. Wer selbst einen Filter wählt, hebt das auf; nach dem Multiplayer gilt wieder die eigene.
+let rundenSicht = false;
+const weise = () => (rundenSicht && Runde.drin() ? 'runde' : einst.weise);
 function ordne(waehleId) {
   const vorher = waehleId || liste[sel]?.id;
-  liste = karten.filter((k) => WEISEN[einst.weise][1](k) && (!einst.light || k.datei.size <= LIGHT)).sort(SORT[einst.sort][2]);
+  liste = karten.filter((k) => WEISEN[weise()][1](k) && (!einst.light || k.datei.size <= LIGHT)).sort(SORT[einst.sort][2]);
   sel = vorher ? Math.max(0, liste.findIndex((k) => k.id === vorher)) : 0;
   baueRegal(); zeigeAnzeige(); zeigeFilter();
 }
@@ -523,7 +546,7 @@ function zeigeAnzeige() {
     if (meldung) { const z = umbrechen(meldung, n).slice(0, 3); return (z.length === 1 ? ['', z[0]] : z).map((t) => mitte(t, n)); }
     if (frage) return [frage.text, frage.zeile || (liste[sel] ? titel(liste[sel]) : ''), zeile(`${a} ${frage.a || 'JA'}`, `${b} ${frage.b || 'NEIN'}`, n)];
     if (!karten.length) return ['KEINE KARTE IM REGAL', 'KARTE VOM GERÄT HOLEN', zeile('ODER HERZIEHEN', `${a} EINSTECKEN`, n)];
-    if (!liste.length) return ['KEINE KARTE PASST', 'ZUM FILTER: ' + WEISEN[einst.weise][0] + (einst.light ? ' + LIGHT' : ''), zeile('', `${a} EINSTECKEN`, n)];
+    if (!liste.length) return ['KEINE KARTE PASST', 'ZUM FILTER: ' + WEISEN[weise()][0] + (einst.light ? ' + LIGHT' : ''), zeile('', `${a} EINSTECKEN`, n)];
     if (!liste[sel]) return ['FREIER STECKPLATZ', 'ZUGESCHICKTE KARTE', zeile(`${liste.length} KARTEN`, `${a} EINSTECKEN`, n)];
     const k = liste[sel], r = Runde.stand(), info = infoSeiten(k, n);
     const zweite = info[((seite % info.length) + info.length) % info.length];
@@ -627,17 +650,19 @@ addEventListener('pointermove', (e) => {
 });
 for (const ende of ['pointerup', 'pointercancel']) addEventListener(ende, (e) => { if (wisch && e.pointerId === wisch.id) wisch = null; });
 
-// Sortieren und Filtern: immer sichtbar. Filter sind Rasttasten unter dem Display, die Sortierung steht oben rechts.
+// Sortieren und Filtern: immer sichtbar in der Regal-Leiste über den Steckplätzen. Einer der Filter gilt immer (ALLE
+// eingeschlossen), wie bei einem Schiebeschalter; LIGHT kommt obendrauf.
 function zeigeFilter() {
   $('#sortName').textContent = SORT[einst.sort][0];
-  $('#weisen').innerHTML = Object.entries(WEISEN).filter(([w]) => w !== 'alle').map(([w, [n]]) => `<button class="taste rastet" data-weise="${w}" aria-pressed="${einst.weise === w}">${n}</button>`).join('');
-  $('.filterleiste [data-filter=light]').setAttribute('aria-pressed', !!einst.light);
+  $('#sortKnopf').setAttribute('aria-label', 'Sortiert: ' + SORT[einst.sort][1]);
+  $('#weisen').innerHTML = Object.entries(WEISEN).map(([w, [n]]) => `<button role="radio" data-weise="${w}" aria-checked="${weise() === w}">${n}</button>`).join('');
+  $('.regalleiste [data-filter=light]').setAttribute('aria-pressed', !!einst.light);
 }
-$('.filterleiste').addEventListener('click', (e) => {
-  const t = e.target.closest('.taste'); if (!t) return;
-  if (t.dataset.weise) einst.weise = einst.weise === t.dataset.weise ? 'alle' : t.dataset.weise; // nochmal drücken löst die Taste
+$('.regalleiste').addEventListener('click', (e) => {
+  const t = e.target.closest('button'); if (!t || t.id === 'sortKnopf') return;
+  if (t.dataset.weise) { einst.weise = t.dataset.weise; rundenSicht = false; }
   if (t.dataset.filter) einst[t.dataset.filter] = !einst[t.dataset.filter];
-  merke(); ordne();
+  klack(); merke(); ordne();
   melde(liste.length === karten.length ? 'Alle Karten' : `${liste.length} von ${karten.length} Karten`);
 });
 // „Alle updaten“ steht im START-Menü, nur wenn mindestens eine Karte im Regal ein Update hat
@@ -664,7 +689,7 @@ function zeigeMenue() {
   if (menue === 'start') {
     text = ['MENÜ', `${karten.length} ${karten.length === 1 ? 'KARTE' : 'KARTEN'} IM REGAL`, r ? `MULTIPLAYER: ${r.plaetze.length} SP.` : 'KEIN MULTIPLAYER OFFEN'];
     const neu = karten.filter(update).length;
-    tasten = [['einstecken', 'Karte einstecken', 'vom Gerät', 'dunkel'], neu && ['alleUpdaten', 'Alle updaten', neu === 1 ? '1 Karte' : neu + ' Karten'], ['runde', 'Multiplayer', r ? 'läuft' : 'jeder am eigenen Gerät'],
+    tasten = [['einstecken', 'Karte einstecken', 'vom Gerät', 'dunkel'], neu && ['alleUpdaten', 'Alle updaten', neu === 1 ? '1 Karte' : neu + ' Karten'],
       ['klack', 'Tastenton', einst.klack && !STUMM ? 'AN' : 'AUS'], ['ton', 'Ton im Spiel', einst.ton && !STUMM ? 'AN' : 'AUS'],
       ['presse', 'Presse', 'Karten bauen'], ['zu', 'Zurück']];
   } else if (menue === 'karte') {
@@ -729,6 +754,7 @@ rStick.addEventListener('touchstart', (e) => e.preventDefault(), { passive: fals
 $('#tasteStart').onclick = () => oeffneMenue('start');
 $('#tasteX').onclick = () => oeffneMenue('karte');
 $('#tasteY').onclick = () => oeffneTreff();
+$('#tasteRunde').onclick = () => oeffneTreff();
 $('#tasteA').onclick = () => tasteA();
 $('#tasteB').onclick = () => tasteB();
 function tasteA() { if (frage) { const f = frage; frage = null; f.ja(); } else if (liste[sel]) starte(liste[sel]); else $('#datei').click(); }
@@ -1045,7 +1071,6 @@ $('#stand-datei').onchange = async (e) => {
 // Der Gastgeber zeigt eine Einladung als QR-Code, der Gast scannt sie und zeigt seine Antwort, der Gastgeber scannt die.
 // Danach wählt der Gastgeber eine Karte für Runden (spiel.json "runde": true) und startet sie mit A für alle.
 let treff = null, strom = null, scanAus = null, kameraFehlt = false, treffHinweis = null, gezeigt = '', eingabe = '';
-let zahlLaenge = 4; // Zahlencode im WLAN: vier Ziffern. Übers Internet: sechs.
 // Übers Internet: Der Gastgeber zeigt statt der Einladung einen Link mit sechsstelliger Zahl (als QR-Code und zum
 // Verschicken). Wer ihn öffnet, gibt seinen Namen ein und ist drin. Gekoppelt wird über den Vermittler.
 const rundenLink = (zahl) => location.origin + location.pathname + '?runde=' + zahl;
@@ -1080,7 +1105,11 @@ Runde.setzeName(einst.name || '');
 Object.assign(Runde.bei, {
   aenderung() {
     $('.led').classList.toggle('gruen', Runde.drin());
-    if ((treff === 'antwort' || treff === 'verbindet') && Runde.drin()) { schliesseTreff(); ton('start'); melde(`Du bist im Multiplayer als ${Runde.name(Runde.ich())}`); }
+    const r = Runde.stand();
+    $('#tasteRunde').classList.toggle('an', !!r);
+    $('#rundeName').textContent = r ? `MULTIPLAYER · ${r.plaetze.length}` : 'MULTIPLAYER';
+    if (!Runde.drin() && rundenSicht) { rundenSicht = false; ordne(); }
+    if ((treff === 'antwort' || treff === 'verbindet') && Runde.drin()) { schliesseTreff(); zeigeRundenKarten(); ton('start'); melde(`Du bist dabei als ${Runde.name(Runde.ich())}. ${Runde.name(0)} wählt das Spiel`); }
     else if (treff && !['name', 'wahl', 'zahl', 'verbindet'].includes(treff) && !Runde.rolle()) schliesseTreff();
     else if (treff) zeigeTreff();
     if (!$('#geraet').hidden) zeigeAnzeige();
@@ -1123,12 +1152,14 @@ function zeigeTreff() {
   const r = Runde.stand(), n = r ? r.plaetze.length : 1, zahl = Runde.zahl();
   const text = {
     name: ['DEIN NAME', 'DAMIT ALLE WISSEN,', 'WER DU BIST'],
-    wahl: ['GEMEINSAM SPIELEN', 'JEDER AM EIGENEN GERÄT', Runde.mitZahl() ? 'IM WLAN ODER INTERNET' : 'ALLE IM SELBEN WLAN'],
-    einladung: Runde.fern() ? [`MULTIPLAYER: ${n} SP.`, zahl ? `INTERNET-CODE: ${zahl}` : 'EINLADUNG KOMMT …', zahl ? 'LINK SCHICKEN' : ''] : [`MULTIPLAYER: ${n} SP.`, !gezeigt ? 'EINLADUNG KOMMT …' : zahl ? `ZAHLENCODE: ${zahl}` : 'GAST SCANNT DIESEN', !gezeigt ? '' : zahl ? 'ODER QR-CODE SCANNEN' : 'CODE, DANN DU SEINEN'],
+    wahl: ['MULTIPLAYER', 'JEDER SPIELT AM', 'EIGENEN GERÄT'],
+    einladen: ['WO SIND DEINE', 'MITSPIELER?', ''],
+    mitmachen: ['MITMACHEN', 'MIT DEM CODE', 'DES GASTGEBERS'],
+    einladung: Runde.fern() ? [`MULTIPLAYER: ${n} SP.`, zahl ? `INTERNET-CODE: ${zahl}` : 'EINLADUNG KOMMT …', n > 1 ? 'SPIEL WÄHLEN' : zahl ? 'LINK SCHICKEN' : ''] : [`MULTIPLAYER: ${n} SP.`, !gezeigt ? 'EINLADUNG KOMMT …' : zahl ? `ZAHLENCODE: ${zahl}` : 'GAST SCANNT DIESEN', !gezeigt ? '' : zahl ? 'ODER QR-CODE SCANNEN' : 'CODE, DANN DU SEINEN'],
     antwortScan: [`MULTIPLAYER: ${n} SP.`, 'ANTWORT DES GASTES', kameraFehlt ? 'EINFÜGEN (OHNE KAMERA)' : 'VOR DIE KAMERA HALTEN'],
     scan: ['MULTIPLAYER BEITRETEN', 'CODE DES GASTGEBERS', kameraFehlt ? 'EINFÜGEN (OHNE KAMERA)' : 'VOR DIE KAMERA HALTEN'],
     antwort: ['FAST DRIN', 'GASTGEBER SCANNT', 'JETZT DIESEN CODE'],
-    zahl: [zahlLaenge === 6 ? 'ÜBERS INTERNET' : 'MULTIPLAYER BEITRETEN', zahlLaenge === 6 ? 'INTERNET-CODE:' : 'ZAHLENCODE:', [...eingabe.padEnd(zahlLaenge, '_')].join(' ')],
+    zahl: ['CODE EINTIPPEN', eingabe.length === 4 ? '4 ZIFFERN? DANN OK' : '4 ODER 6 ZIFFERN', [...eingabe.padEnd(eingabe.length > 4 ? 6 : 4, '_')].join(' ')],
     verbindet: ['MULTIPLAYER ' + eingabe, 'VERBINDE …', ''],
     drin: [`MULTIPLAYER: ${n} SP.`, `DU BIST ${Runde.name(Runde.ich()).toUpperCase()}`, r && r.laeuft ? 'SPIEL LÄUFT SCHON' : 'GASTGEBER STARTET'],
   }[treff];
@@ -1136,23 +1167,26 @@ function zeigeTreff() {
   const zuFuss = kameraFehlt || matchMedia('(pointer: fine)').matches; // ohne Kamera geht der Code auch über die Zwischenablage
   const tasten = {
     name: [['nameOk', 'Weiter', '', 'dunkel'], ['zu', 'Zurück zum Regal']],
-    wahl: [['eroeffnen', 'Multiplayer eröffnen', 'ich lade ein', 'dunkel'], ['beitreten', 'Beitreten', 'QR-Code scannen'], Runde.mitZahl() && ['zahl', 'Beitreten', 'Zahlencode tippen'],
-      Runde.mitZahl() && ['internet', 'Übers Internet', 'Freunde woanders'], Runde.mitZahl() && ['zahlNetz', 'Internet beitreten', 'Code tippen'], ['zu', 'Zurück zum Regal']],
-    einladung: Runde.fern() ? [zahl && ['linkTeilen', 'Link schicken', 'WhatsApp & Co.', 'dunkel'],
-      ['zu', n > 1 ? 'Fertig: Karte wählen' : 'Zurück zum Regal', n > 1 ? 'A startet für alle' : ''], ['verlassen', 'Multiplayer beenden', '', 'warn']] : [!kameraFehlt && ['antwortScan', 'Antwort scannen', 'Kamera', 'dunkel'], zuFuss && !zahl && ['kopieren', 'Einladung kopieren'], zuFuss && !zahl && ['einfuegen', 'Antwort einfügen'],
-      ['zu', n > 1 ? 'Fertig: Karte wählen' : 'Zurück zum Regal', n > 1 ? 'A startet für alle' : ''], ['verlassen', 'Multiplayer beenden', '', 'warn']],
+    wahl: [['einladen', 'Freunde einladen', 'ich bin Gastgeber', 'dunkel'], ['mitmachen', 'Bei Freunden mitmachen', 'mit Code'], ['zu', 'Zurück zum Regal']],
+    einladen: [['eroeffnen', 'Hier bei mir', 'gleiches WLAN', 'dunkel'], Runde.mitZahl() && ['internet', 'Woanders', 'Link übers Internet'], ['wahl', 'Zurück']],
+    mitmachen: [['beitreten', 'QR-Code scannen', 'Kamera', 'dunkel'], Runde.mitZahl() && ['zahl', 'Code eintippen', '4 oder 6 Ziffern'], ['wahl', 'Zurück']],
+    // Ist jemand dabei, ist „Spiel wählen“ der nächste Schritt; weitere einladen geht trotzdem
+    einladung: [n > 1 && ['spielWaehlen', 'Spiel wählen', 'startet für alle', 'dunkel'],
+      ...(Runde.fern() ? [zahl && (n > 1 ? ['linkTeilen', 'Weitere einladen', 'Link schicken'] : ['linkTeilen', 'Link schicken', 'WhatsApp & Co.', 'dunkel'])]
+        : [!kameraFehlt && ['antwortScan', 'Antwort scannen', 'Kamera', n > 1 ? '' : 'dunkel'], zuFuss && !zahl && ['kopieren', 'Einladung kopieren'], zuFuss && !zahl && ['einfuegen', 'Antwort einfügen']]),
+      n <= 1 && ['zu', 'Zurück zum Regal', 'bleibt offen'], ['verlassen', 'Multiplayer beenden', '', 'warn']],
     antwortScan: [zuFuss && ['einfuegen', 'Antwort einfügen'], ['einladung', 'Zurück zur Einladung']],
     scan: [zuFuss && ['einfuegen', 'Einladung einfügen'], ['abbrechen', 'Abbrechen']],
     antwort: [zuFuss && ['kopieren', 'Antwort kopieren'], ['abbrechen', 'Abbrechen']],
     zahl: [['abbrechen', 'Abbrechen']], verbindet: [['abbrechen', 'Abbrechen']],
-    drin: [['zu', 'Zurück zum Regal', '', 'dunkel'], ['verlassen', 'Multiplayer verlassen', '', 'warn']],
+    drin: [['zu', 'Zurück zum Regal', 'Gastgeber wählt', 'dunkel'], ['verlassen', 'Multiplayer verlassen', '', 'warn']],
   }[treff].filter(Boolean);
   const wahl = document.activeElement?.closest('#treffListe')?.dataset.tun, liste = $('#treffListe');
-  const art = [treff, zuFuss, n, !!zahl, kameraFehlt, Runde.fern(), zahlLaenge].join();
+  const art = [treff, zuFuss, n, !!zahl, kameraFehlt, Runde.fern()].join();
   if (liste.dataset.art !== art) {
     liste.dataset.art = art;
     liste.innerHTML = tasten.map(([tun, name, wert = '', klasse = '']) => `<button class="taste ${klasse}" data-tun="${tun}"><span>${name}</span><span class="wert">${wert}</span></button>`).join('');
-    $('#ziffern').innerHTML = treff !== 'zahl' ? '' : [1, 2, 3, 4, 5, 6, 7, 8, 9, 'weg', 0].map((z) => `<button class="taste${z === 'weg' ? ' dunkel' : ''}" data-z="${z}" aria-label="${z === 'weg' ? 'Ziffer löschen' : z}">${z === 'weg' ? '⌫' : z}</button>`).join('');
+    $('#ziffern').innerHTML = treff !== 'zahl' ? '' : [1, 2, 3, 4, 5, 6, 7, 8, 9, 'weg', 0, 'ok'].map((z) => `<button class="taste${z === 'ok' ? ' dunkel' : ''}" data-z="${z}" aria-label="${{ weg: 'Ziffer löschen', ok: 'Code bestätigen' }[z] || z}">${{ weg: '⌫', ok: 'OK' }[z] ?? z}</button>`).join('');
     ($('#ziffern .taste') || liste.querySelector(`[data-tun="${wahl}"]`) || liste.querySelector('.taste')).focus({ preventScroll: true });
   }
   if (treff === 'einladung' && Runde.fern() && zahl && gezeigt !== rundenLink(zahl)) { gezeigt = rundenLink(zahl); Runde.maleQr($('#qr'), gezeigt); }
@@ -1171,7 +1205,7 @@ function nameFertig() {
   if (!n) { hinweis('Bitte gib deinen Namen ein'); $('#nameFeld').focus(); return; }
   einst.name = n; merke(); Runde.setzeName(n);
   $('#nameFeld').blur();
-  if (linkRunde && Runde.mitZahl()) { zahlLaenge = 6; eingabe = linkRunde; linkRunde = null; return betrittMitZahl(eingabe); } // kam über einen Link
+  if (linkRunde && Runde.mitZahl()) { eingabe = linkRunde; linkRunde = null; return betrittMitZahl(eingabe); } // kam über einen Link
   setzeTreff('wahl');
 }
 $('#nameFeld').addEventListener('keydown', (e) => {
@@ -1183,6 +1217,10 @@ function hinweis(text) {
   hinweis.t = setTimeout(() => { treffHinweis = null; if (treff) zeigeTreff(); }, 3500);
 }
 function setzeTreff(art) { treff = art; $('#treff').hidden = false; zeigeTreff(); }
+// B / Esc: in den Auswahl-Schritten einen Schritt zurück, sonst zu
+function treffZurueck() { if (treff === 'einladen' || treff === 'mitmachen') setzeTreff('wahl'); else schliesseTreff(); }
+// Zum Regal mit den Karten, die im Multiplayer gehen
+function zeigeRundenKarten() { rundenSicht = true; ordne(); }
 function oeffneTreff() {
   if (treff || spielId) return;
   if (menue) schliesseMenue();
@@ -1230,12 +1268,13 @@ async function horcheZahl() {
   } catch { pause = 8000; if (offen()) zeigeTreff(); }
   if (offen()) horcheZahl.t = setTimeout(horcheZahl, pause);
 }
-// Gast: Ziffern tippen, bei der vierten geht es los
+// Gast: Ziffern tippen. Ein Feld für beide Codes: sechs Ziffern (übers Internet) gehen sofort los, vier (im WLAN) mit OK.
 function tippe(z) {
   if (treff !== 'zahl') return;
-  eingabe = z === 'weg' ? eingabe.slice(0, -1) : (eingabe + z).slice(0, zahlLaenge);
+  if (z === 'ok') { if (eingabe.length === 4 || eingabe.length === 6) return betrittMitZahl(eingabe); return hinweis('Der Code hat 4 oder 6 Ziffern'); }
+  eingabe = z === 'weg' ? eingabe.slice(0, -1) : (eingabe + z).slice(0, 6);
   treffHinweis = null; zeigeTreff();
-  if (eingabe.length === zahlLaenge) betrittMitZahl(eingabe);
+  if (eingabe.length === 6) betrittMitZahl(eingabe);
 }
 async function betrittMitZahl(zahl) {
   setzeTreff('verbindet');
@@ -1271,18 +1310,22 @@ async function nimmAntwort(code) {
   clearTimeout(hinweis.t); hinweis.t = setTimeout(() => { treffHinweis = null; if (treff) zeigeTreff(); }, treffHinweis.includes('\n') ? 15000 : 3500);
   zeigeEinladung();
 }
+const linkZahl = (text) => (String(text).match(/[?&]runde=(\d{6})\b/) || [])[1];
+const istEinladung = (code) => code.startsWith('CR1|o') || !!linkZahl(code);
 async function nimmEinladung(code) {
   scanAus?.(); scanAus = null;
+  if (linkZahl(code)) { kameraAus(); eingabe = linkZahl(code); return betrittMitZahl(eingabe); }
   try {
     const antwort = await Runde.tritBei(code); // die Kamera läuft dabei noch, siehe zeigeEinladung
     if (treff !== 'scan') return;
     kameraAus(); Runde.maleQr($('#qr'), antwort); gezeigt = antwort; setzeTreff('antwort');
-  } catch (e) { if (treff === 'scan') { hinweis(e.message); scanneCode('scan', nimmEinladung, (code) => code.startsWith('CR1|o')); } }
+  } catch (e) { if (treff === 'scan') { hinweis(e.message); scanneCode('scan', nimmEinladung, istEinladung); } }
 }
 async function fuegeEin() {
   let text = '';
   try { text = await navigator.clipboard.readText(); } catch { text = prompt('Code hier einfügen:') || ''; }
   if (!text.trim()) return;
+  if (Runde.rolle() !== 'gastgeber' && linkZahl(text)) return nimmEinladung(text.trim());
   if (!text.trim().startsWith('CR1|')) return hinweis('Das ist kein Multiplayer-Code');
   (Runde.rolle() === 'gastgeber' ? nimmAntwort : nimmEinladung)(text.trim());
 }
@@ -1290,17 +1333,19 @@ $('#treffListe').addEventListener('click', async (e) => {
   const tun = e.target.closest('[data-tun]')?.dataset.tun; if (!tun) return;
   if (tun === 'zu' || tun === 'abbrechen') schliesseTreff();
   if (tun === 'nameOk') nameFertig();
+  if (tun === 'wahl' || tun === 'einladen' || tun === 'mitmachen') setzeTreff(tun);
+  if (tun === 'spielWaehlen') { schliesseTreff(); zeigeRundenKarten(); melde('Spiel wählen: A startet für alle'); }
   if (tun === 'eroeffnen') { Runde.eroeffne(); zeigeEinladung(); }
   if (tun === 'einladung') zeigeEinladung();
   if (tun === 'antwortScan') scanneCode('antwortScan', nimmAntwort, Runde.antwortPasst);
-  if (tun === 'zahl' || tun === 'zahlNetz') { eingabe = ''; zahlLaenge = tun === 'zahl' ? 4 : 6; setzeTreff('zahl'); }
+  if (tun === 'zahl') { eingabe = ''; setzeTreff('zahl'); }
   if (tun === 'internet') { Runde.eroeffne(true); zeigeEinladung(); }
   if (tun === 'linkTeilen' && Runde.zahl()) {
     const url = rundenLink(Runde.zahl()), text = `Spiel mit mir auf der CoMsole! Internet-Code ${Runde.zahl()}`;
     try { await navigator.share({ title: 'CoMsole Multiplayer', text, url }); }
     catch (f) { if (f.name !== 'AbortError') { try { await navigator.clipboard.writeText(text + ': ' + url); hinweis('Link kopiert'); } catch { prompt('Link kopieren:', url); } } }
   }
-  if (tun === 'beitreten') scanneCode('scan', nimmEinladung, (code) => code.startsWith('CR1|o'));
+  if (tun === 'beitreten') scanneCode('scan', nimmEinladung, istEinladung);
   if (tun === 'einfuegen') fuegeEin();
   if (tun === 'kopieren') { try { await navigator.clipboard.writeText(gezeigt); hinweis('Kopiert'); } catch { prompt('Code kopieren:', gezeigt); } }
   if (tun === 'verlassen') { const gast = Runde.rolle() === 'gast'; Runde.verlasse(); schliesseTreff(); melde(gast ? 'Multiplayer verlassen' : 'Multiplayer beendet'); }
@@ -1399,7 +1444,7 @@ function schleife() {
     if (neu(14) || neu('l')) treffLauf(-1, 0);
     if (neu(15) || neu('r')) treffLauf(1, 0);
     if (neu(0)) document.activeElement?.closest('#treff') && document.activeElement.click();
-    if (neu(1)) schliesseTreff();
+    if (neu(1)) treffZurueck();
   } else if (menue) {
     if (neu(12) || neu('o') || neu(14) || neu('l')) fokusLauf('#menueListe', -1);
     if (neu(13) || neu('u') || neu(15) || neu('r')) fokusLauf('#menueListe', 1);
@@ -1438,7 +1483,8 @@ addEventListener('keydown', (e) => {
     if (e.key.startsWith('Arrow')) { e.preventDefault(); treffLauf((e.key === 'ArrowRight') - (e.key === 'ArrowLeft'), (e.key === 'ArrowDown') - (e.key === 'ArrowUp')); }
     if (treff === 'zahl' && /^\d$/.test(e.key)) tippe(e.key);
     if (treff === 'zahl' && e.key === 'Backspace') { e.preventDefault(); tippe('weg'); }
-    if (e.key === 'Escape') { e.preventDefault(); schliesseTreff(); }
+    if (treff === 'zahl' && e.key === 'Enter') { e.preventDefault(); tippe('ok'); }
+    if (e.key === 'Escape') { e.preventDefault(); treffZurueck(); }
     return;
   }
   if (menue) {

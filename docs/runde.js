@@ -313,10 +313,15 @@ const Runde = (() => {
     const v = neueVerbindung();
     rolle = 'gast'; drin = false; leitung = v; stand = null;
     try {
-      await v.pc.setRemoteDescription(angebot);
+      // Übers Internet: Kennt der Browser die Adressen des Gastgebers schon, bevor er seine eigenen sammelt, lässt er
+      // seine Adresse von außen (srflx) weg, und die braucht der Gastgeber, um durch seinen Router zurückzurufen.
+      // Darum erst ohne die Adressen des Gastgebers antworten und sammeln, die Adressen danach nachreichen.
+      const kandidaten = ueberNetz ? angebot.sdp.split('\r\n').filter((z) => z.startsWith('a=candidate:')) : [];
+      await v.pc.setRemoteDescription(ueberNetz ? { type: 'offer', sdp: angebot.sdp.split('\r\n').filter((z) => !z.startsWith('a=candidate:')).join('\r\n') } : angebot);
       await v.pc.setLocalDescription(await v.pc.createAnswer());
       await gesammelt(v.pc);
       v.code = alsCode(v.pc.localDescription.sdp, 'a', String(code).trim().split('|')[2]);
+      for (const z of kandidaten) await v.pc.addIceCandidate({ candidate: z.slice(2), sdpMid: '0', sdpMLineIndex: 0 }).catch(() => {});
     } catch (e) { if (leitung === v) verlasse(); throw e; }
     v.sicher.addEventListener('message', (e) => vomGastgeber(v, e.data));
     v.schnell.addEventListener('message', (e) => vomGastgeber(v, e.data));
@@ -505,7 +510,7 @@ const Runde = (() => {
   }
   // Sucht im Kamerabild nach einem Code der Runde (und nur nach einem, für den passt(code) gilt).
   // Gibt eine Funktion zurück, die die Suche beendet.
-  function scanne(video, gefunden, passt = () => true) {
+  function scanne(video, gefunden, passt = (t) => t.startsWith('CR1|')) {
     const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
     let an = true, kenner = null; // kenner: der Leser des Browsers, wo es einen gibt. Er liest auch unscharfe Bilder gut.
     try {
@@ -523,7 +528,7 @@ const Runde = (() => {
         const texte = [];
         if (kenner) try { for (const f of await kenner.detect(c)) texte.push(f.rawValue); } catch { /* dann der eigene Leser */ }
         if (!texte.length) try { texte.push(QR.lies(x.getImageData(0, 0, g, g))); } catch { /* in diesem Bild war kein Code */ }
-        const text = texte.find((t) => t && t.startsWith('CR1|') && passt(t));
+        const text = texte.find((t) => t && passt(t)); // Codes der Runde (CR1|…) oder ein Internet-Link, je nach passt
         if (text && an) { an = false; return gefunden(text); }
       }
       setTimeout(lauf, 120);
