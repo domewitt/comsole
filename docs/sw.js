@@ -1,12 +1,15 @@
 // Service Worker der CoMsole:
 // 1. hält die CoMsole selbst offline vor (Hülle),
 // 2. liefert dem Spiel seine Dateien direkt aus der Karte (spiel/<karten-id>/<pfad>),
-// 3. nimmt Karten an, die auf Android über „Teilen → CoMsole“ kommen (POST an ./teilen).
+// 3. nimmt Karten an, die auf Android über „Teilen → CoMsole“ kommen (POST an ./teilen),
+// 4. zeigt der Handy-Presse das Spiel, das sie gerade presst (presse-vorschau/<pfad>), damit sie das Kartenbild machen kann.
 importScripts('zip.js', 'siegel.js');
 
-const VERSION = 'comsole-7';
+const VERSION = 'comsole-8';
 const HUELLE = ['./', 'index.html', 'zip.js', 'siegel.js', 'pixelschrift.js', 'im-spiel.js', 'manifest.webmanifest',
   'symbole/symbol-192.png', 'symbole/symbol-512.png', 'symbole/symbol-maskable-512.png', 'symbole/apple-touch-icon.png'];
+// Die Presse lädt nicht jeder: Ihre Teile kommen erst in den Speicher, wenn jemand sie einmal öffnet
+const PRESSE = ['presse.html', 'presse/hinten.png', 'presse/vorne.png', 'presse/REGELN.md', 'presse/lcd.js'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(HUELLE)).then(() => self.skipWaiting()));
@@ -37,13 +40,14 @@ self.addEventListener('fetch', (e) => {
   const pfad = url.pathname;
   const wurzel = new URL('./', self.registration.scope).pathname;
   if (pfad.startsWith(wurzel + 'spiel/')) return e.respondWith(liefere(pfad.slice((wurzel + 'spiel/').length)));
+  if (pfad.startsWith(wurzel + 'presse-vorschau/')) return e.respondWith(vorschau(pfad.slice((wurzel + 'presse-vorschau/').length)));
   if (pfad === wurzel + 'teilen' && e.request.method === 'POST') return e.respondWith(nimmGeteilte(e.request));
   if (e.request.method !== 'GET') return;
   // Hülle: erst Netz (frisch), bei keinem Netz aus dem Speicher
   e.respondWith((async () => {
     try {
       const antwort = await fetch(e.request, { cache: 'no-cache' }); // immer beim Server nachfragen, sonst bleibt Altes hängen
-      if (antwort.ok && HUELLE.some((h) => new URL(h, self.registration.scope).pathname === pfad)) {
+      if (antwort.ok && [...HUELLE, ...PRESSE].some((h) => new URL(h, self.registration.scope).pathname === pfad)) {
         const kopie = antwort.clone();
         caches.open(VERSION).then((c) => c.put(e.request, kopie));
       }
@@ -70,6 +74,23 @@ async function liefere(rest) {
   return new Response(inhalt, {
     headers: { 'Content-Type': dateityp(pfad), 'Cache-Control': 'no-store' },
   });
+}
+
+// Das Spiel in der Handy-Presse, noch ohne Siegel. Nur auf Geräten mit freigegebener Presse:
+// sonst ließen sich hierüber ungesiegelte Spiele spielen.
+async function vorschau(rest) {
+  let pfad = decodeURIComponent(rest);
+  if (pfad === '' || pfad.endsWith('/')) pfad += 'index.html';
+  const nein = (text, status) => new Response(text, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  try {
+    const p = await presseAblage('readonly', (s) => s.get('schluessel'));
+    const f = p && p.freigabe;
+    if (!f || f.schluessel !== p.oeffentlich || !await echtUnterschrieben(STAMM, f.zertifikat || '', presseText(f))) return nein('Keine freigegebene Presse auf diesem Gerät', 403);
+    const entwurf = await presseAblage('readonly', (s) => s.get('entwurf'));
+    const d = entwurf && entwurf.dateien.find(([n]) => n === pfad);
+    if (!d) return nein('', 404);
+    return new Response(d[1], { headers: { 'Content-Type': dateityp(pfad), 'Cache-Control': 'no-store' } });
+  } catch (e) { return nein(String(e && e.message || e), 500); }
 }
 
 // Vor allen Skripten des Spiels läuft im-spiel.js: eigener Speicher je Karte, Pause, Touch-Steuerkreuz
