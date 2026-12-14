@@ -14,6 +14,9 @@
 (() => {
   'use strict';
   const runde = window.CoMsoleRunde;
+  // Der Name, den sich ein Spieler in der Runde gegeben hat (ältere CoMsolen: Platz N, der Gastgeber heißt so)
+  const spielerName = (p) => (runde && runde.namen && runde.namen[p]) || (p === 0 ? 'Gastgeber' : `Platz ${p + 1}`);
+  const gastgeberName = () => (runde.namen && runde.namen[0]) || '';
   if (!runde) return;
   if (runde.ich === 0) gastgeber(); else { window.RKA_FERNSTEUERUNG = true; fernsteuerung(); }
 
@@ -26,7 +29,8 @@
       const liste = [...echt()];
       for (const [p, f] of [...fern].sort((a, b) => a[0] - b[0])) {
         liste.push({
-          id: `CoMsole Platz ${p + 1} (Fernsteuerung)`, index: liste.length, connected: true, mapping: 'standard', timestamp: f.zeit,
+          // Die Arena zeigt den Teil vor der Klammer als Namen des Controllers: der Name des Spielers aus der Runde
+          id: `${spielerName(p)} · Fernsteuerung (CoMsole Platz ${p + 1})`, index: liste.length, connected: true, mapping: 'standard', timestamp: f.zeit,
           axes: f.achsen.slice(), buttons: Array.from({ length: 18 }, (_, i) => knopf(!!(f.knoepfe & (1 << i)))),
           vibrationActuator: { playEffect: (art, o = {}) => { runde.sende({ t: 'rumble', d: o.duration | 0, s: +(o.strongMagnitude || 0).toFixed(2) }, p); return Promise.resolve('complete'); } },
         });
@@ -55,7 +59,7 @@
       const groesse = kampf && arena.halb ? r2(arena.halb) : 1.8;
       for (const p of fern.keys()) {
         // Welchen Menschen fährt dieser Gast? Sein Controller trägt seinen Platz im Namen.
-        const m = kampf ? (arena.menschen || []).find((x) => x.pad && x.pad.roh && String(x.pad.roh.id).startsWith(`CoMsole Platz ${p + 1} `)) : null;
+        const m = kampf ? (arena.menschen || []).find((x) => x.pad && x.pad.roh && String(x.pad.roh.id).endsWith(`(CoMsole Platz ${p + 1})`)) : null;
         runde.funke({ t: 's', kampf, pause: !!(arena && arena.pause), mensch: m ? m.nr : -1, bots, g: groesse }, p);
       }
     }, 200);
@@ -166,8 +170,8 @@
         if (karte.width !== Math.round(w * dpr) || karte.height !== Math.round(h * dpr)) { karte.width = Math.round(w * dpr); karte.height = Math.round(h * dpr); }
         g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
         const alt = !stand || performance.now() - stand.zeit > 2500;
-        lage.textContent = alt ? 'Warte auf den Gastgeber …'
-          : !stand.kampf ? 'Der Gastgeber wählt den Kampf. Im Mehrspieler-Menü schaltet er dich als Controller dazu.'
+        lage.textContent = alt ? `Warte auf ${gastgeberName() || 'den Gastgeber'} …`
+          : !stand.kampf ? `${gastgeberName() || 'Der Gastgeber'} wählt den Kampf. Im Mehrspieler-Menü wirst du als Controller dazugeschaltet.`
           : stand.mensch < 0 ? 'Kampf läuft – du fährst diesmal nicht mit'
           : stand.pause ? 'Pause' : `Du fährst Spieler ${stand.mensch + 1}`;
         if (alt || !stand.kampf) return;
