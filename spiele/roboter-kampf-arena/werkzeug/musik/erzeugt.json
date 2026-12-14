@@ -1,0 +1,312 @@
+{
+  "techno": {
+    "stufe01": {
+      "songId": "pYR1FRHSBAgnC8NrabRG",
+      "bpm": 126,
+      "plan": [
+        3810,
+        60952,
+        3810
+      ],
+      "range": {
+        "startMs": 3810,
+        "endMs": 33810
+      },
+      "modell": "music_v2_5"
+    },
+    "stufe02": {
+      "songId": "E4Y5PKxT8jqGQEcGF1j1",
+      "bpm": 128,
+      "plan": [
+        3750,
+        60000,
+        3750
+      ],
+      "range": {
+        "startMs": 3750,
+        "endMs": 33750
+      },
+      "modell": "music_v2_5"
+    },
+    "stufe03": {
+      "songId": "lUr095rcN46TDvPq4TAS",
+      "bpm": 130,
+      "plan": [
+        3692,
+        59077,
+        3692
+      ],
+      "range": {
+        "startMs": 3692,
+        "endMs": 33692
+      },
+      "modell": "music_v2_5"
+    },
+    "stufe04": {
+      "songId": "i0IkxxKxjl5mamVaW65G",
+      "bpm": 132,
+      "plan": [
+        3636,
+        58182,
+        3636
+      ],
+      "range": {
+        "startMs": 3636,
+        "endMs": 33636
+      },
+      "modell": "music_v2_5"
+    },
+    "stufe05": {
+      "songId": "l1E6qYF1DlCMTXyBOy0O",
+      "bpm": 134,
+      "plan": [
+        3582,
+        57313,
+        3582
+      ],
+      "range": {
+        "startMs": 3582,
+        "endMs": 33582
+      },
+      "modell": "music_v2_5"
+    },
+    "stufe06": {
+      "songId": "hSSFP1tLY8gKIcOU2Tx2",
+      "bpm": 136,
+      "plan": [
+        3529,
+        56471,
+        3529
+      ],
+      "range": {
+        "startMs": 3529,
+        "endMs": 33529
+      },
+      "modell": "music_v2_5"
+    },
+    "stufe07": {
+      "songId": "HBOgkUf6i1fPsMhW67nv",
+      "bpm": 139,
+      "plan": [
+        3453,
+        55252,
+        3453
+      ],
+      "range": {
+        "startMs": 3453,
+        "endMs": 33453
+      },
+      "modell": "music_v2_5"
+    },
+    "stufe08": {
+      "songId": "aj77v7hb08c4QDAeqcFV",
+      "bpm": 142,
+      "plan": [
+        3380,
+        54085,
+        3380
+      ],
+      "range": {
+        "startMs": 3380,
+        "endMs": 33380
+      },
+      "modell": "music_v2_5"
+    },
+    "stufe09": {
+      "songId": "LXi3h2yeK44nNSXPBfTZ",
+      "bpm": 146,
+      "plan": [
+        3288,
+        52603,
+        3288
+      ],
+      "range": {
+        "startMs": 3288,
+        "endMs": 33288
+      },
+      "modell": "music_v2_5"
+    },
+    "stufe10": {
+      "songId": "Gd0YI9Euzo5gxCuaqEMb",
+      "bpm": 150,
+      "plan": [
+        3200,
+        51200,
+        3200
+      ],
+      "range": {
+        "startMs": 3200,
+        "endMs": 33200
+      },
+      "modell": "music_v2_5"
+    },
+    "finisher": {
+      "songId": "nYGnDv57Qso3eH4WjUhx",
+      "bpm": 150,
+      "plan": [
+        12800,
+        25600
+      ],
+      "range": {
+        "startMs": 12800,
+        "endMs": 38400
+      },
+      "modell": "music_v2_5"
+    }
+  },
+  "metal": {
+    "stufe01": {
+      "songId": "9eF8BZURM3DNcjLpDZvX",
+      "bpm": 100,
+      "plan": [
+        4800,
+        76800,
+        4800
+      ],
+      "range": {
+        "startMs": 4800,
+        "endMs": 34800
+      },
+      "modell": "music_v2_5"
+    },
+    "stufe02": {
+      "songId": "d2sYZgdn4yyx7JDRHolJ",
+      "bpm": 104,
+      "plan": [
+        4615,
+        73846,
+        4615
+      ],
+      "range": {
+        "startMs": 4615,
+        "endMs": 34615
+      },
+      "modell": "music_v2_5"
+    },
+    "stufe03": {
+      "songId": "3Al3vec46kJ7CaF6KFa8",
+      "bpm": 108,
+      "plan": [
+        4444,
+        71111,
+        4444
+      ],
+      "range": {
+        "startMs": 4444,
+        "endMs": 34444
+      },
+      "modell": "music_v2_5"
+    },
+    "stufe04": {
+      "songId": "JyNJGtzcyHnPK9NjMMJr",
+      "bpm": 116,
+      "plan": [
+        4138,
+        66207,
+        4138
+      ],
+      "range": {
+        "startMs": 4138,
+        "endMs": 34138
+      },
+      "modell": "music_v2_5"
+    },
+    "stufe05": {
+      "songId": "qY5IYy786JZxAnoDx9z2",
+      "bpm": 124,
+      "plan": [
+        3871,
+        61935,
+        3871
+      ],
+      "range": {
+        "startMs": 3871,
+        "endMs": 33871
+      },
+      "modell": "music_v2_5"
+    },
+    "stufe06": {
+      "songId": "CInLY6udQZIWeFob0aka",
+      "bpm": 134,
+      "plan": [
+        3582,
+        57313,
+        3582
+      ],
+      "range": {
+        "startMs": 3582,
+        "endMs": 33582
+      },
+      "modell": "music_v2_5"
+    },
+    "stufe07": {
+      "songId": "eQTSoHZapnzYY58SL9Y3",
+      "bpm": 144,
+      "plan": [
+        3333,
+        53333,
+        3333
+      ],
+      "range": {
+        "startMs": 3333,
+        "endMs": 33333
+      },
+      "modell": "music_v2_5"
+    },
+    "stufe08": {
+      "songId": "s7dAG7WvcXm4jU6mMURQ",
+      "bpm": 156,
+      "plan": [
+        3077,
+        49231,
+        3077
+      ],
+      "range": {
+        "startMs": 3077,
+        "endMs": 33077
+      },
+      "modell": "music_v2_5"
+    },
+    "stufe09": {
+      "songId": "lQSZJFkLWsRnQ790BGiT",
+      "bpm": 170,
+      "plan": [
+        4235,
+        45176,
+        4235
+      ],
+      "range": {
+        "startMs": 4235,
+        "endMs": 34235
+      },
+      "modell": "music_v2_5"
+    },
+    "stufe10": {
+      "songId": "iUi9vZt5vWZMIYPzLGdr",
+      "bpm": 184,
+      "plan": [
+        3913,
+        41739,
+        3913
+      ],
+      "range": {
+        "startMs": 3913,
+        "endMs": 33913
+      },
+      "modell": "music_v2_5"
+    },
+    "finisher": {
+      "songId": "Evu7mlTg6qYaqUchvbal",
+      "bpm": 184,
+      "plan": [
+        10435,
+        20870
+      ],
+      "range": {
+        "startMs": 10435,
+        "endMs": 31305
+      },
+      "modell": "music_v2_5"
+    }
+  }
+}

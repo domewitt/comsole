@@ -1,0 +1,124 @@
+{
+ "format": "rka-bot",
+ "version": 1,
+ "gespeichert": "2026-12-08T19:11:00.675Z",
+ "name": "Endgame",
+ "konfig": {
+  "deko": [
+   {
+    "typ": "tattoo",
+    "text": "END",
+    "schrift": "renn",
+    "motiv": "keins",
+    "teil": "keil-r",
+    "farbe": "#f5f5f0",
+    "groesse": 3.22,
+    "u": 0.08,
+    "v": 0,
+    "dreh": 0,
+    "kontur": false
+   },
+   {
+    "typ": "tattoo",
+    "text": "GAME",
+    "schrift": "renn",
+    "motiv": "keins",
+    "teil": "keil-l",
+    "farbe": "#f5f5f0",
+    "groesse": 2.56,
+    "u": 0.1,
+    "v": 0,
+    "dreh": 0,
+    "kontur": false
+   },
+   {
+    "typ": "flosse",
+    "farbe": "#ff5a1f",
+    "groesse": 1.45,
+    "x": 0.7,
+    "z": 0.42,
+    "dreh": 0
+   },
+   {
+    "typ": "flosse",
+    "farbe": "#ff5a1f",
+    "groesse": 1.45,
+    "x": -0.7,
+    "z": 0.46,
+    "dreh": 0
+   },
+   {
+    "typ": "flosse",
+    "farbe": "#ff5a1f",
+    "groesse": 1.45,
+    "x": 1,
+    "z": 0,
+    "dreh": 0
+   },
+   {
+    "typ": "flosse",
+    "farbe": "#ff5a1f",
+    "groesse": 1.45,
+    "x": -1,
+    "z": 0,
+    "dreh": 0
+   },
+   {
+    "typ": "form-quader",
+    "ort": "oben",
+    "farbe": "#0008ff",
+    "finish": "glanz",
+    "b": 16,
+    "h": 13,
+    "t": 117,
+    "u": -29,
+    "v": 43,
+    "n": 0,
+    "rx": 0,
+    "ry": 0,
+    "rz": 0,
+    "uid": "ikm70y"
+   }
+  ],
+  "uebersetzung": -2,
+  "akku": "gross",
+  "steuerung": "vektor",
+  "chassis": "flach",
+  "antrieb": "kraft4",
+  "material": "titan",
+  "front": "keil",
+  "waffe": "vspinner5",
+  "heckwaffe": "keine",
+  "aufrichter": "katapult",
+  "radschutz": "voll",
+  "magnet": "magnet2",
+  "fahrwerk": "fw3",
+  "assistent": "as2",
+  "extras": [],
+  "panzer": {
+   "front": 3,
+   "links": 3,
+   "rechts": 3,
+   "heck": 3,
+   "deckel": 3,
+   "waffe": 3,
+   "akku": 3,
+   "steuerung": 3
+  },
+  "form": {
+   "waffe": 1,
+   "front": 3
+  },
+  "stil": "eckig"
+ },
+ "aussehen": {
+  "name": "Endgame",
+  "nummer": 7,
+  "farbe": "#ababab",
+  "akzent": "#0008ff",
+  "teile": {
+   "front": "#ff5a1f",
+   "waffe": "#0209ca"
+  }
+ }
+}

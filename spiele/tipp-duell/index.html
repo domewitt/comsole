@@ -20,6 +20,13 @@
 // Tipp-Duell – Sommerspiele für zwei an einem Gerät.
 // Das Handy liegt flach zwischen zwei Leuten: Jeder hat eine Bildschirmhälfte, die obere ist um 180° gedreht.
 // Auf breiten Bildschirmen liegen die Hälften nebeneinander. Alles ist wie aus Tonpapier geschnitten.
+//
+// Runde (zwei Geräte, siehe REGELN.md): Der Gastgeber (Platz 0) spielt Rot und rechnet alle Disziplinen.
+// Der Gast (der zweite Platz der Runde) spielt Blau und sieht seine Hälfte bildschirmfüllend. Weitere Plätze schauen zu.
+//   Gast → Gastgeber   sende { t: 'tipp', seite, z }   ein Tipp; z = Spielzeit, wie der Gast sie gesehen hat (fair bei Reaktionen)
+//   Gastgeber → alle   funke { t: 's', … }             Stand: Phase, Disziplin samt Zustand, Medaillen, 25-mal pro Sekunde
+//                      funke { t: 'ton', n, a }        ein Ton, damit der Gast dasselbe hört
+//                      sende { t: 'titel' }            zurück zum Titel
 
 // ===================== Grundlagen =====================
 const PARAM = new URLSearchParams(location.search);
@@ -437,6 +444,21 @@ function speichern() {
   try { localStorage.setItem('tippduell-rekorde', JSON.stringify(rekorde)); localStorage.setItem('tippduell-einstellungen', JSON.stringify(einstellungen)); } catch (e) { /* voll oder gesperrt */ }
 }
 
+// ===================== Runde =====================
+const runde = window.CoMsoleRunde || { ich: 0, spieler: [0], sende() {}, funke() {} }; // ohne CoMsole: allein
+const inRunde = () => runde.spieler.length > 1 && runde.spieler.includes(0);
+const gastPlatz = () => runde.spieler.filter((p) => p !== 0)[0];
+// Meine Seite im Netzspiel: 0 Gastgeber (Rot), 1 erster Gast (Blau), -1 weitere (schauen zu)
+const netzRolle = () => (runde.ich === 0 ? 0 : runde.ich === gastPlatz() ? 1 : -1);
+const istGast = () => modus.netz && runde.ich !== 0;
+let funkZeit = 0, meinRekord = false;
+// Töne des Gastgebers hört der Gast mit
+for (const n of ['tipp', 'klick', 'schritt', 'knall', 'fehler', 'dumpf', 'platsch', 'zug', 'pfeil', 'sprung', 'wurf', 'krach', 'zisch', 'gong', 'treffer', 'ding', 'trommel', 'ruder', 'zaehlen', 'fanfare', 'hymne']) {
+  const echt = ton[n].bind(ton);
+  ton[n] = (...a) => { if (modus.netz && runde.ich === 0) runde.funke({ t: 'ton', n, a }); echt(...a); };
+  ton[n].echt = echt;
+}
+
 // ===================== Spielzustand =====================
 const STUFEN = [
   { name: 'Gemütlich', reakt: 0.36 },
@@ -444,7 +466,7 @@ const STUFEN = [
   { name: 'Blitzschnell', reakt: 0.19 },
 ];
 let phase = 'titel', phasenZeit = 0;
-let modus = { ki: false };
+let modus = { ki: false, netz: false };
 let kiSpieler = [false, false];       // welche Seite der Computer spielt
 let plan = [], planPos = 0, medaillen = [0, 0];
 let S = null;                         // Zustand der laufenden Disziplin
@@ -455,7 +477,8 @@ let frameEcht = 0;
 
 const kiS = (werte) => werte[einstellungen.stufe] ?? werte[1];
 function kiReaktion() { const st = einstellungen.stufe; return STUFEN[st].reakt + (Math.random() - 0.35) * [0.14, 0.08, 0.04][st]; }
-const NAMEN = () => kiSpieler[0] && kiSpieler[1] ? ['Computer', 'Computer'] : modus.ki ? ['Du', 'Computer'] : ['Rot', 'Blau'];
+const NAMEN = () => kiSpieler[0] && kiSpieler[1] ? ['Computer', 'Computer'] : modus.ki ? ['Du', 'Computer']
+  : modus.netz && netzRolle() >= 0 ? (netzRolle() === 0 ? ['Du', 'Blau'] : ['Rot', 'Du']) : ['Rot', 'Blau'];
 
 function basis(extra, spExtra) {
   const s = Object.assign({ t: 0, ende: 0 }, extra);
@@ -1269,31 +1292,39 @@ function auswerten() {
   S.sieger = sieger;
   for (let i = 0; i < 2; i++) if (sieger[i]) medaillen[i]++;
   // Rekorde (nur für Menschen)
-  for (let i = 0; i < 2; i++) {
-    if (kiSpieler[i]) continue;
-    const rv = D.rekordWert ? D.rekordWert(S.sp[i]) : S.sp[i].wert;
-    if (rv == null || rv <= 0) continue;
-    const alt = rekorde[D.id], min = (D.rekordBesser || D.besser) === 'min';
-    if (alt == null || (min ? rv < alt : rv > alt)) { rekorde[D.id] = rv; S.sp[i].neuRekord = true; }
-  }
+  for (let i = 0; i < 2; i++) if (!kiSpieler[i] && !(modus.netz && i !== 0)) rekordMerken(i); // im Netzspiel merkt jedes Gerät seinen
   speichern();
   phase = 'ergebnis'; phasenZeit = 0; jubel = 1;
   if (sieger[0] || sieger[1]) ton.fanfare();
+}
+function rekordMerken(i) {
+  const D = DISZ[S.nr];
+  const rv = D.rekordWert ? D.rekordWert(S.sp[i]) : S.sp[i].wert;
+  if (rv == null || rv <= 0) return false;
+  const alt = rekorde[D.id], min = (D.rekordBesser || D.besser) === 'min';
+  if (alt == null || (min ? rv < alt : rv > alt)) { rekorde[D.id] = rv; S.sp[i].neuRekord = true; return true; }
+  return false;
 }
 function weiter() {
   planPos++;
   if (planPos < plan.length) startDisziplin(plan[planPos]);
   else { phase = 'ehrung'; phasenZeit = 0; konfetti = []; ton.hymne(); }
 }
-function zumTitel() { phase = 'titel'; phasenZeit = 0; fokus = 0; S = null; kiSpieler = [false, false]; }
+function zumTitel() {
+  if (modus.netz && runde.ich === 0) runde.sende({ t: 'titel' });
+  phase = 'titel'; phasenZeit = 0; fokus = 0; S = null; kiSpieler = [false, false]; modus.netz = false;
+}
 
 // Tippen eines Spielers in seiner Hälfte (seite 'l' | 'r' | null)
-function tippen(i, seite) {
-  if (kiSpieler[i]) return;
+function tippen(i, seite, zeit = null) {
+  if (kiSpieler[i] || i < 0) return;
+  if (istGast()) { runde.sende({ t: 'tipp', seite, z: S ? Math.round(jetztSpielzeit() * 1000) / 1000 : 0 }, 0); return; }
   if (phase === 'erklaerung') {
     if (!bereit[i] && phasenZeit > 0.4) { bereit[i] = true; ton.klick(); }
   } else if (phase === 'spiel') {
-    const sp = S.sp[i]; if (!sp.fertig) DISZ[S.nr].tipp(S, i, seite, jetztSpielzeit());
+    // Ein Tipp vom Gast zählt mit der Zeit, zu der er getippt hat (höchstens eine Viertelsekunde zurück)
+    const jetzt = jetztSpielzeit(), t = zeit == null ? jetzt : kl(zeit, Math.max(0, S.t - 0.25), jetzt);
+    const sp = S.sp[i]; if (!sp.fertig) DISZ[S.nr].tipp(S, i, seite, t);
   } else if (phase === 'ergebnis' && phasenZeit > 1.2) { ton.klick(); weiter(); }
 }
 function jetztSpielzeit() { return S.t + kl(performance.now() / 1000 - frameEcht, 0, 1 / 30); }
@@ -1302,7 +1333,7 @@ const MENUE = () => phase === 'titel' || phase === 'wahl' || phase === 'ehrung';
 
 function menueEingabe(taste) {
   tastaturNav = true;
-  if (phase === 'ehrung') { if ((taste === 'a' || taste === 'start') && phasenZeit > 1.5) { ton.klick(); zumTitel(); } return; }
+  if (phase === 'ehrung') { if ((taste === 'a' || taste === 'start') && phasenZeit > 1.5 && !istGast()) { ton.klick(); zumTitel(); } return; }
   if (taste === 'a' || taste === 'start') { const k = knoepfe[fokus]; if (k) { ton.klick(); k.aktion(); } return; }
   if (taste === 'b') { if (phase === 'wahl') { ton.klick(); zumTitel(); } return; }
   const r = { hoch: [0, -1], runter: [0, 1], l: [-1, 0], r: [1, 0] }[taste]; if (!r || !knoepfe.length) return;
@@ -1321,11 +1352,16 @@ function menueEingabe(taste) {
 // ===================== Eingabe =====================
 function haelften() {
   const hoch = H > B * 1.05;
+  // Im Netzspiel sieht jeder nur seine eigene Hälfte, dafür bildschirmfüllend
+  if (modus.netz && netzRolle() >= 0) {
+    const ganz = { x: 0, y: 0, w: B, h: H, dreh: false, ins: { o: RAND.o, u: RAND.u, l: RAND.l, r: RAND.r } };
+    return netzRolle() === 0 ? [ganz, null] : [null, ganz];
+  }
   if (hoch) {
     const hh = H / 2, gedreht = !modus.ki;
     return [
       { x: 0, y: hh, w: B, h: H - hh, dreh: false, ins: { o: 0, u: RAND.u, l: RAND.l, r: RAND.r } },
-      { x: 0, y: 0, w: B, h: hh, dreh: gedreht, ins: gedreht ? { o: 0, u: RAND.o, l: RAND.r, r: RAND.l } : { o: RAND.o, u: 0, l: RAND.l, r: RAND.r } },
+      { x: 0, y: 0, w: B, h: hh, dreh: gedreht && !modus.netz, ins: gedreht ? { o: 0, u: RAND.o, l: RAND.r, r: RAND.l } : { o: RAND.o, u: 0, l: RAND.l, r: RAND.r } },
     ];
   }
   const hb = Math.round(B / 2);
@@ -1340,16 +1376,17 @@ leinwand.addEventListener('pointerdown', (e) => {
   const x = e.clientX, y = e.clientY;
   if (MENUE()) {
     tastaturNav = false;
-    if (phase === 'ehrung') { if (phasenZeit > 1.5) { ton.klick(); zumTitel(); } return; }
+    if (phase === 'ehrung') { if (phasenZeit > 1.5 && !istGast()) { ton.klick(); zumTitel(); } return; }
     for (let n = knoepfe.length - 1; n >= 0; n--) { const k = knoepfe[n]; if (x >= k.x && x <= k.x + k.w && y >= k.y && y <= k.y + k.h) { fokus = n; ton.klick(); k.aktion(); return; } }
     return;
   }
   const hf = haelften();
   for (let i = 0; i < 2; i++) {
     const f = hf[i];
+    if (!f) continue;
     if (x < f.x || x >= f.x + f.w || y < f.y || y >= f.y + f.h) continue;
     let lx = x - f.x; if (f.dreh) lx = f.w - lx;
-    tippen(modus.ki ? 0 : i, lx < f.w / 2 ? 'l' : 'r');
+    tippen(modus.ki ? 0 : modus.netz ? netzRolle() : i, lx < f.w / 2 ? 'l' : 'r');
     return;
   }
 }, { passive: false });
@@ -1367,7 +1404,7 @@ addEventListener('keydown', (e) => {
   if (MENUE()) { const t = TASTE_MENUE[e.key]; if (t) { e.preventDefault(); menueEingabe(t); } return; }
   const t = TASTE_SPIEL[e.key]; if (!t) return;
   e.preventDefault();
-  tippen(modus.ki ? 0 : t[0], t[1]);
+  tippen(modus.ki ? 0 : modus.netz ? netzRolle() : t[0], t[1]);
 });
 
 // Gamepads: Pad 0 = Spieler 1, Pad 1 = Spieler 2
@@ -1391,7 +1428,7 @@ function controller() {
       if (!neu) continue;
       ton.start();
       if (MENUE()) menueEingabe({ 0: 'a', 3: 'a', 9: 'start', 1: 'b', 2: 'b', 12: 'hoch', 13: 'runter', 14: 'l', 15: 'r', 4: 'l', 5: 'r' }[k]);
-      else tippen(modus.ki ? 0 : spieler, { 2: 'l', 4: 'l', 14: 'l', 1: 'r', 5: 'r', 15: 'r' }[k] || null);
+      else tippen(modus.ki ? 0 : modus.netz ? netzRolle() : spieler, { 2: 'l', 4: 'l', 14: 'l', 1: 'r', 5: 'r', 15: 'r' }[k] || null);
     }
   }
 }
@@ -1399,7 +1436,11 @@ function controller() {
 // ===================== Spielschleife =====================
 function schritt(dt) {
   uhr += dt; phasenZeit += dt; jubel = Math.max(0, jubel - dt * 0.5);
-  if (phase === 'erklaerung') {
+  if (modus.netz) netzFunken(dt);
+  if (istGast()) {
+    // Der Gast rechnet nicht selbst: Er lässt nur die Zeit bis zum nächsten Stand weiterlaufen
+    if (S && (phase === 'spiel' || phase === 'ergebnis')) S.t += dt;
+  } else if (phase === 'erklaerung') {
     if (kiSpieler[1] && phasenZeit > 0.8) bereit[1] = true;
     if (kiSpieler[0] && phasenZeit > 0.8) bereit[0] = true;
     if (bereit[0] && bereit[1] && phasenZeit > 0.9) { phase = 'countdown'; phasenZeit = 0; ton.zaehlen(1); }
@@ -1438,11 +1479,12 @@ function zeichne() {
   else if (phase === 'ehrung') zeichneEhrung();
   else {
     const hf = haelften();
-    for (let i = 0; i < 2; i++) zeichneHaelfte(i, hf[i]);
+    for (let i = 0; i < 2; i++) if (hf[i]) zeichneHaelfte(i, hf[i]);
     // Trennstreifen
     g.setTransform(DPR, 0, 0, DPR, 0, 0); SR = 1; E = Math.min(B, H) / 400;
     const hoch = H > B * 1.05, u = Math.min(B, H) / 100;
-    if (hoch) { g.save(); g.translate(B / 2, H / 2); trennband(B + 20, 2.6 * u); g.restore(); }
+    if (modus.netz && netzRolle() >= 0) { /* nur eine Hälfte, kein Trennstreifen */ }
+    else if (hoch) { g.save(); g.translate(B / 2, H / 2); trennband(B + 20, 2.6 * u); g.restore(); }
     else { g.save(); g.translate(B / 2, H / 2); g.rotate(Math.PI / 2); trennband(H + 20, 2.6 * u); g.restore(); }
   }
 }
@@ -1607,9 +1649,11 @@ function zeichneTitel() {
   etikett('Sommerspiele · 10 Disziplinen · 1 Gerät', bx + bw / 2, by, Math.min(3 * u, bw / 22), FARBE.weiss, FARBE.tinte, 0.02, 420);
   by += kh * 0.55;
   const bw2 = Math.min(bw, 70 * u);
-  knopf('Zu zweit', bx + (bw - bw2) / 2, by, bw2, kh, SPF[0], () => { modus.ki = false; kiSpieler = [false, false]; phase = 'wahl'; fokus = 0; }, { unter: 'Handy flach zwischen euch legen' });
+  if (inRunde() && runde.ich !== 0) knopf('Runde', bx + (bw - bw2) / 2, by, bw2, kh, FARBE.weiss, () => {}, { tf: FARBE.tinte, unter: 'Der Gastgeber wählt die Disziplin', aus: true });
+  else if (inRunde()) knopf('Zu zweit', bx + (bw - bw2) / 2, by, bw2, kh, SPF[0], () => { modus.ki = false; modus.netz = true; kiSpieler = [false, false]; phase = 'wahl'; fokus = 0; }, { unter: 'Jeder an seinem Gerät' });
+  else knopf('Zu zweit', bx + (bw - bw2) / 2, by, bw2, kh, SPF[0], () => { modus.ki = false; kiSpieler = [false, false]; phase = 'wahl'; fokus = 0; }, { unter: 'Handy flach zwischen euch legen' });
   by += kh * 1.2;
-  knopf('Gegen Computer', bx + (bw - bw2) / 2, by, bw2, kh, SPF[1], () => { modus.ki = true; kiSpieler = [false, true]; phase = 'wahl'; fokus = 0; }, { unter: 'Computer: ' + STUFEN[einstellungen.stufe].name });
+  knopf('Gegen Computer', bx + (bw - bw2) / 2, by, bw2, kh, SPF[1], () => { modus.ki = true; modus.netz = false; kiSpieler = [false, true]; phase = 'wahl'; fokus = 0; }, { unter: 'Computer: ' + STUFEN[einstellungen.stufe].name });
   by += kh * 1.25;
   // Stufen des Computers
   const sw = bw2 / 3;
@@ -1684,8 +1728,45 @@ function zeichneEhrung() {
     g.save(); g.translate(k.x, k.y); g.rotate(k.rot); g.scale(1, Math.cos(k.kipp));
     g.fillStyle = k.farbe; g.fillRect(-k.w / 2, -k.h / 2, k.w, k.h); g.restore();
   }
-  if (phasenZeit > 1.5) schrift('Tippen für ein neues Spiel', B / 2, H - RAND.u - 4 * u, 3 * u, 'rgba(107,90,70,' + (0.6 + 0.4 * Math.sin(uhr * 4)) + ')', 'center', 700);
+  if (phasenZeit > 1.5) schrift(istGast() ? 'Der Gastgeber startet ein neues Spiel' : 'Tippen für ein neues Spiel', B / 2, H - RAND.u - 4 * u, 3 * u, 'rgba(107,90,70,' + (0.6 + 0.4 * Math.sin(uhr * 4)) + ')', 'center', 700);
 }
+
+// ---------- Netzspiel ----------
+// Zahlen im Stand auf drei Stellen runden, das hält die Funksprüche klein
+const knapp = (k, v) => (typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 1000) / 1000 : v);
+function netzFunken(dt) {
+  if (runde.ich !== 0 || phase === 'titel' || phase === 'wahl') return;
+  funkZeit += dt;
+  if (funkZeit < 1 / 25) return;
+  funkZeit = 0;
+  runde.funke(JSON.parse(JSON.stringify({ t: 's', ph: phase, pz: phasenZeit, S, plan, pp: planPos, m: medaillen, b: bereit, j: jubel }, knapp)));
+}
+runde.beiDaten = (d, von) => {
+  if (!d || typeof d !== 'object') return;
+  if (runde.ich === 0) {
+    if (d.t === 'tipp' && modus.netz && von === gastPlatz()) tippen(1, d.seite === 'l' || d.seite === 'r' ? d.seite : null, +d.z || 0);
+    return;
+  }
+  if (von !== 0) return;
+  if (d.t === 'titel') { if (modus.netz) zumTitel(); return; }
+  if (d.t === 'ton' && modus.netz && ton[d.n] && ton[d.n].echt) { ton[d.n].echt(...(Array.isArray(d.a) ? d.a : [])); return; }
+  if (d.t !== 's' || !d.S) return;
+  // Der Stand des Gastgebers gilt
+  const neu = !modus.netz, warPhase = phase, warNr = S ? S.nr : -1;
+  modus.netz = true; modus.ki = false; kiSpieler = [false, false];
+  if (neu) fokus = 0;
+  S = d.S; plan = d.plan; planPos = d.pp; medaillen = d.m; bereit = d.b; jubel = d.j;
+  if (d.ph !== warPhase || S.nr !== warNr) phasenZeit = d.pz; else if (Math.abs(phasenZeit - d.pz) > 0.15) phasenZeit = d.pz;
+  phase = d.ph;
+  if (phase === 'erklaerung') meinRekord = false;
+  if (phase === 'ergebnis' && warPhase !== 'ergebnis' && netzRolle() === 1) { meinRekord = rekordMerken(1); speichern(); }
+  if (phase === 'ergebnis' && meinRekord) S.sp[1].neuRekord = true;
+  if (phase === 'ehrung' && warPhase !== 'ehrung') konfetti = [];
+};
+runde.beiSpielern = () => {
+  if (!modus.netz) return;
+  if (!inRunde()) { zumTitel(); modus.netz = false; }
+};
 
 // ---------- Standbild (?bild) und Titelbild ----------
 function bildMotiv(x, y, w, h, mitMedaille = true) {

@@ -1,0 +1,24 @@
+<!doctype html><meta charset="utf-8"><title>Runde-Prüfstand</title>
+<style>body{margin:0;display:flex;gap:6px;background:#222}iframe{width:390px;height:700px;border:0}</style>
+<script>
+// Zwei (oder mehr) Spielinstanzen mit einer nachgebauten CoMsoleRunde, verbunden über den Elternrahmen.
+const q = new URLSearchParams(location.search), spiel = q.get('spiel'), n = +(q.get('n') || 2);
+const fenster = [];
+window.machRunde = (ich) => ({ ich, spieler: [...Array(n).keys()],
+  sende(d, an) { verteile(ich, d, an); }, funke(d, an) { if (Math.random() > +(q.get('verlust') || 0)) verteile(ich, d, an); } });
+function verteile(von, d, an) {
+  const text = JSON.stringify(d);
+  if (q.get('ms') === '0') { fenster.forEach((f, p) => { if (p !== von && (an == null || an === p)) { const r = f.contentWindow.CoMsoleRunde; r && r.beiDaten && r.beiDaten(JSON.parse(text), von); } }); return; }
+  setTimeout(() => fenster.forEach((f, p) => { if (p !== von && (an == null || an === p)) { const r = f.contentWindow.CoMsoleRunde; r && r.beiDaten && r.beiDaten(JSON.parse(text), von); } }), +(q.get('ms') || 15));
+}
+// Ohne sichtbares Fenster läuft requestAnimationFrame nicht: lauf(sekunden) rechnet alle Instanzen im Gleichschritt
+window.lauf = (sek, dt = 1 / 60) => { for (let k = 0; k < sek / dt; k++) for (const f of fenster) { const w = f.contentWindow; try { w.eval('typeof frameEcht !== "undefined" && (frameEcht = performance.now() / 1000)'); } catch (e) {} w.schritt(dt); } };
+addEventListener('load', async () => {
+  const html = await (await fetch('/spiele/' + spiel + '/index.html')).text();
+  for (let i = 0; i < n; i++) {
+    const f = document.createElement('iframe'); fenster.push(f);
+    f.srcdoc = html.replace(/<head>/i, `<head><base href="/spiele/${spiel}/"><script>window.CoMsoleRunde = parent.machRunde(${i});<\/script>`);
+    document.body.append(f);
+  }
+});
+</script>

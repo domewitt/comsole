@@ -1,0 +1,326 @@
+<title>Kommentar-Baukasten</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: Regiepult – feste Kopfleiste mit Zählern und Speichern, links das Drehbuch-Register, rechts die Zeilen zum Bearbeiten */
+:root {
+  --bg: #eef1f5; --surface: #ffffff; --ink: #141a26; --muted: #5b6578; --line: #d9dfe8; --hover: #f5f7fa;
+  --accent: #1f5fd1; --accent-ink: #ffffff; --a: #b0590a; --a-bg: #fbeedd; --b: #0d7f74; --b-bg: #daf3ef;
+  --alt: #8a6a12; --neu: #6b3fd1; --warn: #b42318;
+  --f-display: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  --f-text: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0c111a; --surface: #141b28; --ink: #e7ebf2; --muted: #8e98ab; --line: #253044; --hover: #1a2333;
+  --accent: #6c98ff; --accent-ink: #0c111a; --a: #f1a54a; --a-bg: #3a2810; --b: #43c9b6; --b-bg: #0f3330;
+  --alt: #e0c063; --neu: #b39bff; --warn: #ff8a7a; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0c111a; --surface: #141b28; --ink: #e7ebf2; --muted: #8e98ab; --line: #253044; --hover: #1a2333;
+  --accent: #6c98ff; --accent-ink: #0c111a; --a: #f1a54a; --a-bg: #3a2810; --b: #43c9b6; --b-bg: #0f3330;
+  --alt: #e0c063; --neu: #b39bff; --warn: #ff8a7a; color-scheme: dark }
+
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--f-text); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface) }
+button, input, textarea { font: inherit; color: inherit }
+button { cursor: pointer }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+.kopf { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line);
+  padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.kopf-reihe { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; max-width: 1280px; margin: 0 auto }
+.marke { display: flex; align-items: baseline; gap: 10px; margin-right: auto; min-width: 0 }
+.marke h1 { font: 700 26px/1 var(--f-display); letter-spacing: .02em; text-transform: uppercase; margin: 0 }
+.lampe { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); align-self: center; flex: none }
+.lampe.schmutzig { background: var(--warn); box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn) 25%, transparent) }
+.zahlen { display: flex; gap: 16px; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px }
+.zahlen b { color: var(--ink); font-weight: 600 }
+.speichern { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 6px; padding: 8px 16px; font-weight: 600 }
+.speichern:disabled { opacity: .45; cursor: default }
+.status { font-size: 13px; color: var(--muted); min-width: 0 }
+.status.fehler { color: var(--warn) }
+
+.werkzeuge { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; max-width: 1280px; margin: 10px auto 0 }
+.suche { flex: 1 1 220px; min-width: 0; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg) }
+.filter { display: flex; flex-wrap: wrap; gap: 6px }
+.chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 4px 11px; font-size: 13px; color: var(--muted) }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink) }
+
+.buehne { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 28px; max-width: 1280px; margin: 0 auto;
+  padding-block: 20px 80px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.register { position: sticky; top: 132px; align-self: start; max-height: calc(100vh - 150px); overflow: auto; font-size: 14px }
+.register button { display: flex; justify-content: space-between; gap: 8px; width: 100%; text-align: left; background: none; border: 0; border-radius: 6px; padding: 6px 10px; color: var(--muted) }
+.register button:hover { background: var(--hover) }
+.register .datei { font: 600 17px/1.2 var(--f-display); letter-spacing: .03em; text-transform: uppercase; color: var(--ink); margin-top: 4px }
+.register .datei[aria-current="true"] { background: var(--ink); color: var(--surface) }
+.register .abschnitt { padding-left: 22px; font-family: var(--f-mono); font-size: 12.5px }
+.register .treffer { font-variant-numeric: tabular-nums; font-size: 12px; opacity: .8 }
+
+main { min-width: 0 }
+.datei-kopf h2 { font: 700 40px/1 var(--f-display); text-transform: uppercase; letter-spacing: .01em; margin: 0 0 8px; text-wrap: balance }
+.intro { color: var(--muted); max-width: 70ch; margin: 0 0 18px }
+.block { margin-top: 30px }
+.block.e3, .block.e4 { margin-top: 18px }
+.block h3 { font: 700 24px/1.1 var(--f-display); text-transform: uppercase; letter-spacing: .02em; margin: 0; padding-bottom: 6px; border-bottom: 2px solid var(--ink); display: flex; gap: 10px; align-items: baseline; scroll-margin-top: 140px }
+.block h3 .schluessel { font: 500 13px var(--f-mono); color: var(--muted); text-transform: none; letter-spacing: 0 }
+.block h4 { font: 600 14px var(--f-mono); color: var(--accent); margin: 0 0 6px; scroll-margin-top: 140px }
+.block.e4 h4 { color: var(--muted); font-size: 13px }
+.notiz { color: var(--muted); font-size: 14px; margin: 8px 0 4px; max-width: 70ch }
+
+.zeilen { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 8px }
+.zeile { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto; gap: 8px; align-items: start; padding: 5px 6px 5px 8px; border-top: 1px solid var(--line) }
+.zeile:first-child { border-top: 0 }
+.zeile:hover { background: var(--hover) }
+.sprecher { width: 46px; border: 1px dashed var(--line); background: transparent; border-radius: 5px; padding: 3px 0; font: 700 14px var(--f-display); letter-spacing: .04em; color: var(--muted); margin-top: 2px }
+.sprecher.A { border: 0; background: var(--a-bg); color: var(--a) }
+.sprecher.B { border: 0; background: var(--b-bg); color: var(--b) }
+textarea { width: 100%; resize: none; border: 0; background: transparent; padding: 4px 2px; line-height: 1.45; overflow: hidden; display: block; min-height: 30px }
+textarea:focus { outline: none; background: var(--bg); border-radius: 4px }
+.zeile.kette textarea { font-size: 14px }
+.rechts { display: flex; gap: 4px; align-items: center; padding-top: 3px }
+.mark { font-size: 12px; padding: 1px 6px; border-radius: 4px; border: 1px solid currentColor; line-height: 1.4; background: none }
+.mark.alt { color: var(--alt) }
+.mark.neu { color: var(--neu) }
+.mark.aus { color: var(--muted); opacity: .35; border-style: dashed }
+.weg { border: 0; background: none; color: var(--muted); width: 28px; height: 28px; border-radius: 5px; font-size: 18px; line-height: 1 }
+.weg:hover { color: var(--warn); background: var(--hover) }
+.dazu { margin-top: 6px; border: 1px dashed var(--line); background: none; color: var(--muted); border-radius: 6px; padding: 5px 12px; font-size: 13px }
+.dazu:hover { color: var(--accent); border-color: var(--accent) }
+.leer { color: var(--muted); padding: 40px 0 }
+
+.hinweis { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; background: var(--surface); border: 1px solid var(--accent); border-radius: 8px; padding: 10px 14px; margin-bottom: 18px }
+.hinweis button { border: 1px solid var(--line); background: var(--bg); border-radius: 6px; padding: 4px 10px }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--surface); padding: 9px 14px; border-radius: 8px; display: flex; gap: 14px; align-items: center; font-size: 14px; z-index: 20; max-width: calc(100% - 32px) }
+.toast button { background: none; border: 1px solid currentColor; color: inherit; border-radius: 5px; padding: 2px 10px }
+
+@media (max-width: 820px) {
+  .buehne { grid-template-columns: minmax(0, 1fr); gap: 12px }
+  .register { position: static; max-height: none; display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px }
+  .register .abschnitt { display: none }
+  .register .datei { width: auto; white-space: nowrap; flex: none; font-size: 15px }
+  .datei-kopf h2 { font-size: 32px }
+  .zahlen .zeichen-label { display: none }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important } }
+</style>
+
+<header class="kopf">
+  <div class="kopf-reihe">
+    <div class="marke"><span class="lampe" id="lampe" title="Ungespeicherte Änderungen"></span><h1>Kommentar-Baukasten</h1></div>
+    <div class="zahlen"><span><b id="z-zeilen">–</b> Bausteine</span><span><b id="z-zeichen">–</b> <span class="zeichen-label">Zeichen ≈ Credits</span></span></div>
+    <span class="status" id="status">Lädt …</span>
+    <button class="speichern" id="speichern" disabled>Speichern</button>
+  </div>
+  <div class="werkzeuge">
+    <input class="suche" id="suche" type="search" placeholder="Suchen in allen Texten …" aria-label="Suchen">
+    <div class="filter" role="group" aria-label="Filter">
+      <button class="chip" data-f="alle" aria-pressed="true">Alle</button>
+      <button class="chip" data-f="A" aria-pressed="false">nur A</button>
+      <button class="chip" data-f="B" aria-pressed="false">nur B</button>
+      <button class="chip" data-f="alt" aria-pressed="false">★ alt</button>
+      <button class="chip" data-f="neu" aria-pressed="false">✎ neu</button>
+    </div>
+  </div>
+</header>
+<div class="buehne">
+  <nav class="register" id="register" aria-label="Dateien und Abschnitte"></nav>
+  <main id="main"><p class="leer">Texte werden geladen …</p></main>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(() => {
+  const ENTWURF = 'kommentar-baukasten.entwurf';
+  let daten = null, gespeichert = '', aktiv = 0, filter = 'alle', suche = '', schreibbar = true, toastTimer = 0;
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} };
+  const json = () => JSON.stringify(daten);
+  const schmutzig = () => daten && json() !== gespeichert;
+
+  function status(text, fehler) { const s = $('status'); s.textContent = text; s.classList.toggle('fehler', !!fehler); }
+  function zaehlen() {
+    let z = 0, c = 0;
+    for (const d of daten) for (const b of d.bloecke) for (const l of b.zeilen) { if (l.t.trim()) { z++; c += l.t.trim().length; } }
+    $('z-zeilen').textContent = z.toLocaleString('de-DE');
+    $('z-zeichen').textContent = c.toLocaleString('de-DE');
+  }
+  function aenderung() {
+    const s = schmutzig();
+    $('lampe').classList.toggle('schmutzig', s);
+    $('speichern').disabled = !s || !schreibbar;
+    if (s) { lsSet(ENTWURF, json()); status(schreibbar ? 'Ungespeicherte Änderungen' : 'Nur lesen – Änderungen bleiben in diesem Browser'); }
+    else { lsSet(ENTWURF, null); }
+    zaehlen();
+  }
+
+  const passt = (l, b) => {
+    if (filter === 'A' && l.s !== 'A') return false;
+    if (filter === 'B' && l.s !== 'B') return false;
+    if (filter === 'alt' && !l.alt) return false;
+    if (filter === 'neu' && !l.neu) return false;
+    if (suche) { const q = suche.toLowerCase(); if (!l.t.toLowerCase().includes(q) && !b.titel.toLowerCase().includes(q)) return false; }
+    return true;
+  };
+  const aktivFilter = () => filter !== 'alle' || !!suche;
+  const anzeigeTitel = (d) => d.titel.replace(/^\d+\s*–\s*/, '');
+  const anker = (di, bi) => `b-${di}-${bi}`;
+
+  function register() {
+    const r = $('register'); r.textContent = '';
+    daten.forEach((d, di) => {
+      const n = d.bloecke.reduce((s, b) => s + b.zeilen.filter((l) => passt(l, b)).length, 0);
+      const knopf = el('button', 'datei');
+      knopf.append(el('span', '', anzeigeTitel(d)), el('span', 'treffer', String(n)));
+      knopf.setAttribute('aria-current', String(di === aktiv));
+      knopf.onclick = () => { aktiv = di; zeichnen(); window.scrollTo(0, 0); };
+      r.append(knopf);
+      if (di !== aktiv) return;
+      d.bloecke.forEach((b, bi) => {
+        if (b.ebene !== 2) return;
+        const a = el('button', 'abschnitt', b.titel.replace(/\s*\(.*\)$/, ''));
+        a.onclick = () => document.getElementById(anker(di, bi))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        r.append(a);
+      });
+    });
+  }
+
+  function hoehe(t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
+
+  function zeileBauen(d, b, l, liste) {
+    const li = el('li', 'zeile' + (/ \/ [AB]: /.test(l.t) || /^[AB]: /.test(l.t) ? ' kette' : ''));
+    const sp = el('button', 'sprecher ' + (l.s || ''), l.s || 'A+B');
+    sp.title = 'Wer spricht? Klick wechselt: beide → A → B';
+    sp.onclick = () => { l.s = l.s === '' ? 'A' : l.s === 'A' ? 'B' : ''; sp.className = 'sprecher ' + l.s; sp.textContent = l.s || 'A+B'; aenderung(); };
+    const ta = el('textarea'); ta.value = l.t; ta.rows = 1; ta.setAttribute('aria-label', 'Text');
+    ta.oninput = () => { l.t = ta.value.replace(/\n+/g, ' '); hoehe(ta); aenderung(); };
+    ta.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); neueZeile(b, liste, b.zeilen.indexOf(l) + 1, d); } };
+    const rechts = el('div', 'rechts');
+    const alt = el('button', 'mark ' + (l.alt ? 'alt' : 'aus'), '★');
+    alt.title = 'Alter Dome-Spruch (an/aus)';
+    alt.onclick = () => { l.alt = !l.alt; alt.className = 'mark ' + (l.alt ? 'alt' : 'aus'); aenderung(); };
+    rechts.append(alt);
+    if (l.neu) rechts.append(Object.assign(el('span', 'mark neu', '✎'), { title: 'Von dir hinzugefügt' }));
+    const weg = el('button', 'weg', '×'); weg.title = 'Zeile löschen'; weg.setAttribute('aria-label', 'Zeile löschen');
+    weg.onclick = () => {
+      const i = b.zeilen.indexOf(l); b.zeilen.splice(i, 1); li.remove(); aenderung();
+      toast('Zeile gelöscht', 'Rückgängig', () => { b.zeilen.splice(i, 0, l); zeichnen(); aenderung(); });
+    };
+    rechts.append(weg);
+    li.append(sp, ta, rechts);
+    requestAnimationFrame(() => hoehe(ta));
+    return li;
+  }
+
+  function neueZeile(b, liste, index, d) {
+    const l = { t: '', s: '', alt: false, neu: true };
+    b.zeilen.splice(index, 0, l);
+    const li = zeileBauen(d, b, l, liste);
+    liste.insertBefore(li, liste.children[index] || null);
+    li.querySelector('textarea').focus();
+    aenderung();
+  }
+
+  function zeichnen() {
+    register();
+    const m = $('main'); m.textContent = '';
+    const entwurf = lsGet(ENTWURF);
+    if (entwurf && entwurf !== json() && entwurf !== gespeichert) {
+      const h = el('div', 'hinweis');
+      h.append(el('span', '', 'In diesem Browser liegt ein ungespeicherter Entwurf.'));
+      const ja = el('button', '', 'Entwurf übernehmen'); ja.onclick = () => { try { daten = JSON.parse(entwurf); } catch {} zeichnen(); aenderung(); };
+      const nein = el('button', '', 'Verwerfen'); nein.onclick = () => { lsSet(ENTWURF, null); zeichnen(); };
+      h.append(ja, nein); m.append(h);
+    }
+    const d = daten[aktiv];
+    const kopf = el('div', 'datei-kopf'); kopf.append(el('h2', '', anzeigeTitel(d)));
+    const intro = d.intro.filter((z) => z.trim()).join(' ');
+    if (intro) kopf.append(el('p', 'intro', intro));
+    m.append(kopf);
+    let sichtbar = 0;
+    d.bloecke.forEach((b, bi) => {
+      const treffer = b.zeilen.filter((l) => passt(l, b));
+      // Bei Filter: Blöcke ohne Treffer ausblenden, Überschriften (Ebene 2) nur wenn darunter etwas passt
+      if (aktivFilter() && !treffer.length) {
+        if (b.ebene !== 2) return;
+        const rest = d.bloecke.slice(bi + 1); const ende = rest.findIndex((x) => x.ebene === 2);
+        if (!(ende < 0 ? rest : rest.slice(0, ende)).some((x) => x.zeilen.some((l) => passt(l, x)))) return;
+      }
+      const sec = el('section', 'block e' + b.ebene);
+      const id = anker(aktiv, bi);
+      if (b.ebene === 2) {
+        const m2 = b.titel.match(/^(\S+)\s*(?:\((.*)\))?(.*)$/);
+        const h = el('h3'); h.id = id;
+        h.append(el('span', '', (m2 && m2[2]) || b.titel));
+        if (m2 && m2[2]) h.append(el('span', 'schluessel', m2[1]));
+        sec.append(h);
+      } else {
+        const h = el('h4', '', b.titel); h.id = id; sec.append(h);
+      }
+      const notiz = b.notiz.filter((z) => z.trim()).join(' ');
+      if (notiz) sec.append(el('p', 'notiz', notiz));
+      const naechste = d.bloecke[bi + 1];
+      const blatt = b.zeilen.length || !naechste || naechste.ebene <= b.ebene;
+      if (blatt) {
+        const liste = el('ul', 'zeilen');
+        for (const l of b.zeilen) if (passt(l, b)) { liste.append(zeileBauen(d, b, l, liste)); sichtbar++; }
+        if (liste.children.length) sec.append(liste);
+        if (!aktivFilter()) {
+          const plus = el('button', 'dazu', '+ Zeile');
+          plus.onclick = () => { if (!liste.isConnected) sec.insertBefore(liste, plus); neueZeile(b, liste, b.zeilen.length, d); };
+          sec.append(plus);
+        }
+      }
+      m.append(sec);
+    });
+    if (aktivFilter() && !sichtbar) m.append(el('p', 'leer', 'Nichts gefunden. Anderer Suchbegriff oder Filter „Alle“?'));
+  }
+
+  function toast(text, knopf, tun) {
+    const t = $('toast'); t.textContent = ''; t.append(el('span', '', text));
+    if (knopf) { const b = el('button', '', knopf); b.onclick = () => { t.hidden = true; tun(); }; t.append(b); }
+    t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 6000);
+  }
+
+  async function speichern() {
+    if (!schmutzig() || !schreibbar) return;
+    // leere Zeilen nicht mitspeichern
+    for (const d of daten) for (const b of d.bloecke) b.zeilen = b.zeilen.filter((l) => l.t.trim());
+    const btn = $('speichern'); btn.disabled = true; status('Speichert …');
+    const art = window.claude?.use ? await window.claude.use('artifact') : null;
+    if (!art) { schreibbar = false; status('Speichern ist hier nicht möglich – Änderungen bleiben in diesem Browser', true); aenderung(); return; }
+    try {
+      await art.publish({ 'daten.json': { content: json(), contentType: 'application/json' } });
+      gespeichert = json(); lsSet(ENTWURF, null);
+      status('Gespeichert ' + new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }));
+      aenderung(); zeichnen();
+    } catch (e) {
+      const code = e && e.code;
+      if (code === 'conflict') status('Jemand anderes hat gespeichert – die Seite lädt neu, dein Entwurf bleibt erhalten', true);
+      else if (['not_writer', 'not_granted', 'capability_disabled', 'not_declared', 'consent_required', 'capability_removed'].includes(code)) { schreibbar = false; status('Nur lesen – Änderungen bleiben in diesem Browser', true); }
+      else if (code === 'rate_limited') status('Zu oft gespeichert – kurz warten und noch mal', true);
+      else status('Speichern hat nicht geklappt (' + (code || 'unbekannt') + ') – noch mal versuchen', true);
+      aenderung();
+    }
+  }
+
+  $('speichern').onclick = speichern;
+  document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); speichern(); } });
+  let sucheTimer = 0;
+  $('suche').oninput = (e) => { clearTimeout(sucheTimer); sucheTimer = setTimeout(() => { suche = e.target.value.trim(); zeichnen(); }, 180); };
+  document.querySelectorAll('.chip').forEach((c) => c.onclick = () => {
+    filter = c.dataset.f; document.querySelectorAll('.chip').forEach((x) => x.setAttribute('aria-pressed', String(x === c))); zeichnen();
+  });
+  window.addEventListener('beforeunload', (e) => { if (schmutzig()) { e.preventDefault(); } });
+
+  fetch('daten.json', { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((d) => {
+    daten = d; gespeichert = json(); status('Alles gespeichert'); zaehlen(); zeichnen();
+  }).catch(() => {
+    $('main').textContent = ''; $('main').append(el('p', 'leer', 'Die Texte konnten nicht geladen werden. Seite neu laden?'));
+    status('Laden fehlgeschlagen', true);
+  });
+})();
+</script>

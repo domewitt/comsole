@@ -1,0 +1,11 @@
+{
+  "name": "botschmiede-versand",
+  "private": true,
+  "type": "module",
+  "description": "Baut die Versandfassung (ZIP zum Weitergeben): node baue.mjs",
+  "devDependencies": {
+    "esbuild": "0.24.0",
+    "three": "0.160.0",
+    "@dimforge/rapier3d-compat": "0.12.0"
+  }
+}

@@ -89,6 +89,11 @@ body.bild h1 { font-size: 7.2rem; }
 // das sie verbindet. Die anderen tippen die Wörter an, die gemeint sein könnten. Jeder Treffer zählt einen Punkt,
 // wer alle findet, bekommt einen dazu. Ein falsches Wort beendet die Runde. Acht Runden, die Brücken werden länger.
 // Gesprochen wird am Tisch, das Spiel braucht weder Tastatur noch Mikrofon. Oben in der Mitte: Neu starten (zweimal tippen).
+//
+// Runde (mehrere Geräte, siehe REGELN.md): Der Gastgeber (Platz 0) führt den Stand. Wer den Tipp gibt, geht reihum über die Plätze.
+// Nur sein Gerät zeigt die gesuchten Wörter, alle anderen raten auf ihrem eigenen Gerät. Niemand muss mehr wegsehen.
+//   Gerät → Gastgeber   sende { t: 'tun', was, i }   eine Taste: zeigen, mischen, verdecken, tipp (Wort i), weiter, start
+//   Gastgeber → alle    sende { t: 'stand', … }      der ganze Stand nach jeder Änderung
 const WOERTER = `Bank Schloss Birne Kiefer Strauß Ball Blatt Hahn Decke Schlange Maus Flügel Nagel Stern Leiter Tor Ton Schimmel
 Bremse Mutter Pony Krone Kater Läufer Bart Karte Netz Zug Bahn Gericht Absatz Fliege Mars Rock Schale Stift Strom Tau Schild
 Steuer Kette Pflaster Feder Riegel Atlas Bogen Boxer Mandel Linse Erde Golf Hering Kapelle Kiwi Kohle Laster Mine Note Pass
@@ -110,6 +115,11 @@ const bildModus = new URLSearchParams(location.search).has('bild');
 
 let seite = 'titel', runde = 0, punkte = 0, stapel = [], auslage = [], ziele = new Set(), getippt = new Map(), gemischt = false, ergebnis = null;
 let rekord = 0;
+// ---------- Runde ----------
+const netz = window.CoMsoleRunde || { ich: 0, spieler: [0], sende() {}, funke() {} }; // ohne CoMsole: allein
+const netzAn = () => netz.spieler.length > 1 && netz.spieler.includes(0);
+let geberPlatz = 0;                                     // im Netzspiel: Platz, der gerade den Tipp gibt
+const ichGebe = () => geberPlatz === netz.ich;
 try { rekord = +localStorage.getItem('rekord') || 0; } catch { /* kein Speicher */ }
 
 function mische(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -118,8 +128,9 @@ function neueAuslage() {
   auslage = stapel.splice(0, AUSLAGE);
   ziele = new Set(mische([...auslage.keys()]).slice(0, RUNDEN[runde]));
   getippt = new Map(); ergebnis = null;
+  if (netzAn()) { const sp = [...netz.spieler].sort((a, b) => a - b); geberPlatz = sp[runde % sp.length]; }
 }
-const geber = () => 'Spieler ' + (runde % 2 + 1);
+const geber = () => (netzAn() ? 'Platz ' + (geberPlatz + 1) : 'Spieler ' + (runde % 2 + 1));
 const zahlwort = (n) => ['null', 'ein', 'zwei', 'drei', 'vier'][n];
 
 // ---------- Töne ----------
@@ -148,7 +159,8 @@ function el(tag, attribute = {}, ...kinder) {
 }
 const taste = (text, klick, leise) => el('button', { class: 'taste' + (leise ? ' leise' : ''), klick }, text);
 const kopf = () => el('div', { class: 'kopf' }, el('span', {}, 'Runde ', el('b', {}, (runde + 1) + '/' + RUNDEN.length)),
-  el('button', { class: 'neu' + (frage ? ' frage' : ''), klick: neustart }, frage ? 'Wirklich neu?' : 'Neu starten'),
+  netzAn() && netz.ich !== 0 ? el('span', {}, netz.ich === geberPlatz ? 'Du gibst den Tipp' : 'Platz ' + (netz.ich + 1))
+    : el('button', { class: 'neu' + (frage ? ' frage' : ''), klick: neustart }, frage ? 'Wirklich neu?' : 'Neu starten'),
   el('span', {}, 'Punkte ', el('b', {}, String(punkte))));
 
 // Neu starten braucht zwei Tipper, damit mitten im Spiel nichts aus Versehen verloren geht
@@ -181,7 +193,7 @@ function raster(art) {
     if (art === 'geheim' && ziele.has(i)) klasse += ' ziel';
     if (getippt.has(i)) { klasse += getippt.get(i) ? ' richtig' : ' falsch'; aus = true; }
     else if (art === 'fertig' && ziele.has(i)) klasse += ' verpasst';
-    r.append(el('button', { class: klasse, disabled: aus, klick: () => tippe(i) }, w));
+    r.append(el('button', { class: klasse, disabled: aus, klick: () => tu('tipp', i) }, w));
   });
   return r;
 }
@@ -189,12 +201,32 @@ function raster(art) {
 function zeige() {
   const n = RUNDEN[runde];
   app.replaceChildren();
-  if (seite === 'titel') {
+  if (netzAn() && netz.ich === 0) netz.sende(stand());
+  const gast = netzAn() && netz.ich !== 0;
+  if (netzAn() && seite === 'uebergabe') {
+    app.append(kopf(), el('div', { class: 'seite' },
+      el('h2', {}, ichGebe() ? 'Du gibst den Tipp' : geber() + ' gibt den Tipp'),
+      el('p', {}, ichGebe() ? `Nur dein Gerät zeigt die gesuchten Wörter. Gesucht ist eine Brücke über ${zahlwort(n)} Wörter.`
+        : `Gleich sagt ${geber()} ein Wort, das ${zahlwort(n)} Wörter verbindet. Dann ratet ihr auf euren Geräten.`),
+      ichGebe() ? el('div', { class: 'leiste' }, taste('Wörter zeigen', () => tu('zeigen'))) : null));
+  } else if (netzAn() && seite === 'geheim' && !ichGebe()) {
+    app.append(kopf(), el('p', { class: 'ansage', html: `<strong>${geber()}</strong> sucht ein Wort für ${zahlwort(n)} Wörter. Hört gut zu!` }), raster('warten'));
+  } else if (netzAn() && seite === 'raten' && ichGebe() && !ergebnis) {
+    app.append(kopf(), el('p', { class: 'ansage', html: 'Jetzt raten die anderen auf ihren Geräten. Gelb: was du meinst.' }), raster('geheim'),
+      el('div', { class: 'leiste' }, el('button', { class: 'taste', disabled: true }, runde + 1 < RUNDEN.length ? 'Nächste Runde' : 'Zur Abrechnung')));
+  } else if (gast && seite === 'titel') {
+    app.append(el('div', { class: 'seite' },
+      el('h1', {}, 'Wort', el('br'), 'brücke'),
+      brueckenbild('BANK', 'UFER', 'FLUSS'),
+      el('p', {}, 'Ihr spielt in einer Runde, jeder an seinem Gerät. Der Gastgeber startet das Spiel.'),
+      el('p', { class: 'klein' }, rekord ? `Rekord: ${rekord} von ${HOECHSTENS} Punkten` : `Acht Runden, höchstens ${HOECHSTENS} Punkte`)));
+  } else if (seite === 'titel') {
     app.append(el('div', { class: 'seite' },
       el('h1', {}, 'Wort', el('br'), 'brücke'),
       brueckenbild('BANK', 'UFER', 'FLUSS'),
       el('ol', { class: 'regeln' },
-        el('li', {}, 'Einer sieht die gesuchten Wörter und sagt laut ein einziges Wort, das sie verbindet.'),
+        el('li', {}, netzAn() ? 'Reihum sieht einer auf seinem Gerät die gesuchten Wörter und sagt laut ein einziges Wort, das sie verbindet.'
+          : 'Einer sieht die gesuchten Wörter und sagt laut ein einziges Wort, das sie verbindet.'),
         el('li', {}, 'Die anderen tippen an, was gemeint sein könnte. Ein falsches Wort beendet die Runde.'),
         el('li', {}, 'Jeder Treffer zählt einen Punkt, eine ganze Brücke einen dazu. Ihr spielt zusammen.')),
       el('div', { class: 'leiste' }, taste('Spiel starten', start)),
@@ -209,15 +241,15 @@ function zeige() {
       el('p', { class: 'ansage', html: `Sag <strong>ein Wort</strong>, das die ${zahlwort(n)} gelben Wörter verbindet. Kein Wort aus der Auslage und keinen Teil davon. Danach verdecken.` }),
       raster('geheim'),
       el('div', { class: 'leiste' },
-        el('button', { class: 'taste leise', disabled: gemischt, klick: () => { gemischt = true; neueAuslage(); ton(330, 0.08); zeige(); } }, 'Andere Wörter'),
-        taste('Verdecken', () => geh('raten'))));
+        el('button', { class: 'taste leise', disabled: gemischt, klick: () => tu('mischen') }, 'Andere Wörter'),
+        taste(netzAn() ? 'Raten lassen' : 'Verdecken', () => tu('verdecken'))));
   } else if (seite === 'raten') {
     const fertig = !!ergebnis, treffer = [...getippt.values()].filter(Boolean).length;
     const text = !fertig ? `Jetzt raten alle anderen: Welche <strong>${zahlwort(n)} Wörter</strong> meint der Tipp? Noch ${n - treffer}.`
       : ergebnis === 'ganz' ? `<strong>Die Brücke steht.</strong> ${n} Treffer und ein Punkt dazu.`
       : `<strong>Daneben.</strong> ${treffer ? treffer + (treffer === 1 ? ' Treffer zählt' : ' Treffer zählen') : 'Diesmal kein Punkt'}. Gestrichelt: was noch gemeint war.`;
     app.append(kopf(), el('p', { class: 'ansage', html: text }), raster(fertig ? 'fertig' : 'raten'),
-      el('div', { class: 'leiste' }, el('button', { class: 'taste', disabled: !fertig, klick: weiter }, runde + 1 < RUNDEN.length ? 'Nächste Runde' : 'Zur Abrechnung')));
+      el('div', { class: 'leiste' }, el('button', { class: 'taste', disabled: !fertig, klick: () => tu('weiter') }, runde + 1 < RUNDEN.length ? 'Nächste Runde' : 'Zur Abrechnung')));
   } else if (seite === 'ende') {
     const urteil = punkte >= HOECHSTENS ? 'Gedankenleser. Mehr geht nicht.' : punkte >= 25 ? 'Goldene Brücke. Ihr denkt fast gleich.'
       : punkte >= 18 ? 'Stahlbrücke. Trägt ordentlich.' : punkte >= 10 ? 'Hängebrücke. Wackelt, hält aber.' : 'Holzweg. Die nächste Runde wird besser.';
@@ -226,13 +258,53 @@ function zeige() {
       el('div', { class: 'gross' }, String(punkte), el('small', {}, ' von ' + HOECHSTENS)),
       el('p', {}, urteil),
       el('p', { class: 'klein' }, ergebnis === 'rekord' ? 'Das ist euer neuer Rekord.' : `Rekord: ${rekord} Punkte`),
-      el('div', { class: 'leiste' }, taste('Noch einmal', start), taste('Zum Titel', () => geh('titel'), true))));
+      gast ? el('p', {}, 'Der Gastgeber kann gleich noch einmal starten.')
+        : el('div', { class: 'leiste' }, taste('Noch einmal', start), taste('Zum Titel', () => geh('titel'), true))));
   }
   // Mit Controller oder Tastatur liegt der Zeiger gleich auf der wichtigsten Taste
   if (document.body.classList.contains('tasten')) ((frage && app.querySelector('.neu')) || app.querySelector('.taste:not(.leise):not(:disabled)') || app.querySelector('button:not(:disabled)'))?.focus();
 }
 
 function geh(wohin) { seite = wohin; ton(440, 0.06); zeige(); }
+// Eine Taste. Im Netzspiel entscheidet der Gastgeber, die anderen Geräte schicken ihm nur, was gedrückt wurde.
+function tu(was, i, von = netz.ich) {
+  if (netzAn() && netz.ich !== 0) { netz.sende({ t: 'tun', was, i }, 0); return; }
+  const gibt = !netzAn() || von === geberPlatz;
+  if (was === 'zeigen' && seite === 'uebergabe' && gibt) geh('geheim');
+  else if (was === 'mischen' && seite === 'geheim' && gibt && !gemischt) { gemischt = true; neueAuslage(); ton(330, 0.08); zeige(); }
+  else if (was === 'verdecken' && seite === 'geheim' && gibt) geh('raten');
+  else if (was === 'tipp' && (!netzAn() || von !== geberPlatz)) tippe(i);
+  else if (was === 'weiter' && seite === 'raten' && ergebnis) weiter();
+}
+function stand() {
+  return { t: 'stand', seite, runde, punkte, auslage, ziele: [...ziele], getippt: [...getippt], gemischt, ergebnis, geberPlatz };
+}
+netz.beiDaten = (d, von) => {
+  if (!d || typeof d !== 'object') return;
+  if (netz.ich === 0) { if (d.t === 'tun' && netzAn()) tu(String(d.was), d.i | 0, von); return; }
+  if (von !== 0 || d.t !== 'stand') return;
+  const war = seite, warTipps = getippt.size;
+  ({ seite, runde, punkte, auslage, gemischt, ergebnis, geberPlatz } = d);
+  ziele = new Set(d.ziele); getippt = new Map(d.getippt);
+  // Töne wie beim Gastgeber
+  if (getippt.size > warTipps) {
+    const letzter = [...getippt.values()].pop();
+    if (letzter) { ton(660, 0.09); ton(880, 0.12, 0.08); if (ergebnis === 'ganz') [784, 988, 1175].forEach((f, k) => ton(f, 0.14, 0.2 + k * 0.1)); }
+    else ton(196, 0.3, 0, 'sawtooth');
+  } else if (seite !== war) ton(440, 0.06);
+  // Rekord merkt sich jedes Gerät selbst
+  if (seite === 'ende' && war !== 'ende') {
+    ergebnis = punkte > rekord ? 'rekord' : null;
+    if (punkte > rekord) { rekord = punkte; try { localStorage.setItem('rekord', String(rekord)); } catch { /* voll */ } }
+  }
+  zeige();
+};
+netz.beiSpielern = () => {
+  // Wer dazukommt, bekommt den Stand. Ist der Tippgeber gegangen, gibt der Nächste den Tipp.
+  if (netz.ich !== 0) { if (!netzAn()) geh('titel'); return; }
+  if (netzAn() && seite !== 'titel' && seite !== 'ende' && !netz.spieler.includes(geberPlatz)) { gemischt = false; neueAuslage(); geh('uebergabe'); return; }
+  if (netzAn()) netz.sende(stand());
+};
 function start() { clearTimeout(frageUhr); frage = false; runde = 0; punkte = 0; stapel = []; gemischt = false; neueAuslage(); geh('uebergabe'); }
 
 function tippe(i) {
