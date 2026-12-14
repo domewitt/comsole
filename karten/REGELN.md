@@ -61,3 +61,7 @@ Spieler, Art und Größe stehen unten auf der Kassette und in der Anzeige der Co
 2. In `spiel.json` die `version` hochzählen
 3. Bei fremden Karten `abgeleitet_von` eintragen und `von` auf deinen Namen setzen
 4. In einer offiziellen Presse neu pressen lassen. Nur Karten mit echtem Siegel spielen in der CoMsole, und jede Änderung an einer gepressten Karte macht das Siegel ungültig.
+
+Die Presse trägt die neue Version in ihren Katalog ein. Wer die Karte schon im Regal hat, bekommt in der CoMsole Bescheid und kann mit Netz die neue Version laden.
+Der Spielstand bleibt dabei, also muss die neue Version alte Spielstände weiter lesen können.
+Neue Karten lädt die CoMsole nie: Die bekommt man nur von jemandem geschickt.

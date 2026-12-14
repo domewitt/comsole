@@ -52,6 +52,17 @@ Die Presse unterschreibt jede Karte mit ihrem geheimen Schlüssel. Die CoMsole p
 
 Die Presse braucht Pillow und cryptography (`pip install pillow cryptography`).
 
+### Updates
+
+Karten sind Sammelkarten: Eine neue Karte bekommt man nur von jemandem geschickt, die CoMsole lädt nie eine Karte, die man nicht hat. Nur wer eine Karte schon im Regal hat, bekommt mit Netz ihre neue Version:
+
+1. Version in der `spiel.json` hochzählen und neu pressen.
+2. `python3 werkzeug/katalog.py` schreibt `docs/katalog.json` aus den gepressten Karten in `spiele/karten/` neu (`spiele/presse.sh` macht das selbst). Darin steht je Karte die neueste Version und wo die Karte liegt.
+3. Mit dem Deploy nach `main` sind Katalog und Karte online. Die CoMsole liest den Katalog beim Start, klebt „UPDATE“ auf betroffene Karten im Regal und fragt vor dem Spielen, ob sie die neue Version laden soll. Die neue Karte ersetzt die alte, der Spielstand bleibt. Auch die geladene Karte braucht ein echtes Siegel.
+4. Danach bietet die CoMsole an, die neue Karte aufs Gerät zu sichern, damit dort wieder die aktuelle Sammelkarte liegt.
+
+Ohne Netz läuft alles wie bisher.
+
 ## Mitmachen
 
 Fehler gefunden oder eine Idee? Einfach ein Issue aufmachen oder eine Änderung vorschlagen (Pull Request).

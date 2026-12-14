@@ -1,0 +1,47 @@
+{
+ "format": 1,
+ "karten": {
+  "blockfall": {
+   "titel": "Blockfall",
+   "version": "1.0",
+   "datum": "2026-12-12",
+   "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/blockfall.spiel.png"
+  },
+  "flitzer": {
+   "titel": "Flitzer",
+   "version": "1.0",
+   "datum": "2026-12-14",
+   "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/flitzer.spiel.png"
+  },
+  "schlange": {
+   "titel": "Schlange",
+   "version": "1.0",
+   "datum": "2026-12-12",
+   "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/schlange.spiel.png"
+  },
+  "summflug": {
+   "titel": "Summflug",
+   "version": "1.0",
+   "datum": "2026-12-12",
+   "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/summflug.spiel.png"
+  },
+  "tiefenangel": {
+   "titel": "Tiefenangel",
+   "version": "1.0",
+   "datum": "2026-12-13",
+   "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/tiefenangel.spiel.png"
+  },
+  "wort-trow": {
+   "titel": "Wort-Trow",
+   "version": "1.4",
+   "datum": "2026-12-12",
+   "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/wort-trow.spiel.png"
+  },
+  "wortbruecke": {
+   "titel": "Wortbrücke",
+   "version": "1.0",
+   "datum": "2026-12-13",
+   "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/wortbruecke.spiel.png"
+  }
+ }
+}
