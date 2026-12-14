@@ -241,7 +241,7 @@ body.zieht #schacht { box-shadow: inset 0 0 0 4px #ff3d7f, inset 0 4px 14px #000
 <div id="treff" hidden>
   <div class="pult" role="dialog" aria-label="Runde">
     <span class="lcd-rahmen"><canvas id="treff-lcd"></canvas></span>
-    <div id="sicht" hidden><canvas id="qr" role="img" aria-label="QR-Code der Runde"></canvas><video id="kamera" playsinline muted hidden></video></div>
+    <div id="sicht" hidden><canvas id="qr" role="img" aria-label="QR-Code der Runde"></canvas><video id="kamera" playsinline muted autoplay hidden></video></div>
     <div id="ziffern"></div>
     <div class="liste" id="treffListe"></div>
   </div>
@@ -893,7 +893,7 @@ const imRundenspielWar = () => !!spielId && spielId === rundenSpielId;
 async function kameraAn() {
   if (strom) return strom;
   try {
-    strom = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    strom = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
     const v = $('#kamera'); v.srcObject = strom; v.play().catch(() => {});
     kameraFehlt = false;
   } catch { strom = null; kameraFehlt = true; }
@@ -1012,6 +1012,7 @@ async function scanneCode(art, gefunden, passt) {
   if (!await kameraAn()) return zeigeTreff();
   if (treff !== art) return;
   zeigeTreff();
+  $('#kamera').play().catch(() => {}); // beim Gastgeber lief die Kamera schon unsichtbar an: Safari hält das Bild dann an
   scanAus?.(); scanAus = Runde.scanne($('#kamera'), gefunden, passt);
 }
 async function nimmAntwort(code) {

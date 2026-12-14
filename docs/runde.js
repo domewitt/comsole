@@ -49,7 +49,11 @@ const Runde = (() => {
   function alsCode(sdp, art, zu) {
     const hol = (re) => (sdp.match(re) || [])[1] || '';
     const finger = hol(/a=fingerprint:sha-256 ([0-9a-f:]+)/i).split(':').map((h) => String.fromCharCode(parseInt(h, 16))).join('');
-    const adressen = [...new Set([...sdp.matchAll(/a=candidate:\S+ 1 udp \d+ (\S+) (\d+) typ host/gi)].map((m) => m[1] + ':' + m[2]))].slice(0, 6);
+    const alle = [...new Set([...sdp.matchAll(/a=candidate:\S+ 1 udp \d+ (\S+) (\d+) typ host/gi)].map((m) => m[1] + ':' + m[2]))];
+    // Der Code soll klein bleiben, sonst liest ihn eine schwache Kamera (Laptop) nicht vom Handy ab: Im selben WLAN
+    // reichen die kurzen Adressen (IPv4 oder Deckname). Die langen (IPv6) reisen nur mit, wenn es keine kurzen gibt.
+    const kurze = alle.filter((a) => !a.slice(0, a.lastIndexOf(':')).includes(':'));
+    const adressen = (kurze.length ? kurze : alle).slice(0, 3);
     if (!finger || !adressen.length) throw new Error('Kein Netz gefunden. WLAN an?');
     return ['CR1', art + (hol(/a=setup:(\w+)/) === 'passive' ? 'p' : ''), hol(/a=ice-ufrag:(\S+)/), hol(/a=ice-pwd:(\S+)/), btoa(finger), adressen.join(','), ...(zu ? [zu] : [])].join('|');
   }
@@ -384,17 +388,24 @@ const Runde = (() => {
   // Gibt eine Funktion zurück, die die Suche beendet.
   function scanne(video, gefunden, passt = () => true) {
     const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
-    let an = true;
-    const lauf = () => {
+    let an = true, kenner = null; // kenner: der Leser des Browsers, wo es einen gibt. Er liest auch unscharfe Bilder gut.
+    try {
+      BarcodeDetector.getSupportedFormats().then((f) => { if (f.includes('qr_code')) kenner = new BarcodeDetector({ formats: ['qr_code'] }); }, () => {});
+    } catch { /* dieser Browser hat keinen */ }
+    const lauf = async () => {
       if (!an) return;
+      // Safari hält ein Kamerabild an, das unsichtbar gestartet wurde. Dann stünde hier für immer dasselbe Bild.
+      if (video.paused) video.play().catch(() => {});
       if (video.readyState >= 2 && video.videoWidth) {
-        const f = Math.min(1, 800 / Math.max(video.videoWidth, video.videoHeight));
-        c.width = Math.round(video.videoWidth * f); c.height = Math.round(video.videoHeight * f);
-        x.drawImage(video, 0, 0, c.width, c.height);
-        try {
-          const text = QR.lies(x.getImageData(0, 0, c.width, c.height));
-          if (text && text.startsWith('CR1|') && passt(text)) { an = false; return gefunden(text); }
-        } catch { /* in diesem Bild war kein Code */ }
+        // Nur das Quadrat in der Mitte, das der Spieler auch sieht, und das so scharf, wie die Kamera es liefert
+        const s = Math.min(video.videoWidth, video.videoHeight), g = Math.min(s, 1080);
+        c.width = c.height = g;
+        x.drawImage(video, (video.videoWidth - s) / 2, (video.videoHeight - s) / 2, s, s, 0, 0, g, g);
+        const texte = [];
+        if (kenner) try { for (const f of await kenner.detect(c)) texte.push(f.rawValue); } catch { /* dann der eigene Leser */ }
+        if (!texte.length) try { texte.push(QR.lies(x.getImageData(0, 0, g, g))); } catch { /* in diesem Bild war kein Code */ }
+        const text = texte.find((t) => t && t.startsWith('CR1|') && passt(t));
+        if (text && an) { an = false; return gefunden(text); }
       }
       setTimeout(lauf, 120);
     };
