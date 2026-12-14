@@ -32,7 +32,6 @@ button, label { font: inherit; }
   background: radial-gradient(circle at 30% 40%, #0000000d .5px, transparent 1px) 0 0 / 3px 3px, linear-gradient(var(--plastik), var(--plastik2)); }
 .kopf { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .kopf-links { display: flex; align-items: center; gap: 12px; min-width: 0; }
-@media (max-width: 420px) { .schalter > span:first-child { display: none; } }
 .schraube { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: var(--naht); box-shadow: inset 0 1px 2px #0006; }
 .led.gruen { background: #4dff7a; box-shadow: 0 0 6px #4dff7a, inset 0 -1px 1px #0004; }
 .led { width: 9px; height: 9px; border-radius: 50%; background: #ff3d3d; box-shadow: 0 0 6px #ff3d3d, inset 0 -1px 1px #0004; }
@@ -41,13 +40,6 @@ button, label { font: inherit; }
 #logo-rahmen { height: clamp(30px, min(6vh, 9vw), 48px); padding: 4px; border-radius: 8px; }
 #logo { width: auto; height: 100%; aspect-ratio: 48 / 9; }
 #anzeige { height: clamp(88px, 15vh, 132px); flex: none; }
-
-/* Schiebeschalter */
-.schalter { display: flex; align-items: center; gap: 8px; flex: none; border: 0; background: none; padding: 4px; cursor: pointer; color: var(--tinte); font-weight: 700; font-size: 13px; letter-spacing: .12em; }
-.schalter .bahn { position: relative; width: 74px; height: 30px; border-radius: 15px; background: #8f8a7e; box-shadow: inset 0 2px 5px #0007; }
-.schalter .griff { position: absolute; left: 4px; top: 3px; width: 34px; height: 24px; border-radius: 12px; background: linear-gradient(#f3efe6, #d6d1c5); box-shadow: 0 2px 0 #8f8a7e, 0 3px 4px #0005, inset 0 1px 0 #fff; transition: transform .14s cubic-bezier(.5, 1.6, .5, 1); }
-.schalter .griff::after { content: ''; position: absolute; left: 50%; top: 6px; bottom: 6px; width: 8px; margin-left: -4px; background: repeating-linear-gradient(90deg, #0000002e 0 2px, transparent 2px 4px); }
-.schalter[aria-pressed=true] .griff { transform: translateX(32px); }
 
 /* Tasten: tiefer Hub, rasten beim Drücken sichtbar ein */
 .taste { --kante: #8f8a7e; position: relative; border: 0; cursor: pointer; color: var(--tinte); font-weight: 800; letter-spacing: .06em;
@@ -63,6 +55,18 @@ button, label { font: inherit; }
 .taste .led-klein { width: 8px; height: 8px; border-radius: 50%; background: #5a3a3a; box-shadow: inset 0 1px 1px #0008; flex: none; }
 .taste[aria-pressed=true] .led-klein { background: #ff4040; box-shadow: 0 0 6px #ff4040; }
 .taste.klein { min-height: 40px; padding: 0 12px; font-size: 14px; border-radius: 10px; }
+/* Eingerastete Taste: bleibt unten, solange sie gilt (Filter, Sortierung) */
+.taste.rastet[aria-pressed=true] { transform: translateY(4px); box-shadow: 0 0 0 2px #00000022, 0 2px 0 var(--kante), 0 2px 3px #00000059, inset 0 3px 6px #00000040; background: linear-gradient(#e3ddcf, #cbc5b8); }
+
+/* Sortieren oben rechts, Filter als Leiste mit Rasttasten unter dem Display: immer zu sehen, ein Tipp ändert sie */
+#sortKnopf { flex: none; gap: 6px; }
+#sortKnopf small { font-size: 10px; letter-spacing: .14em; color: #5a564d; }
+.filterleiste { display: flex; align-items: center; justify-content: center; gap: 10px; flex: none; min-width: 0; }
+.segment { display: flex; gap: 4px; padding: 4px 4px 0; border-radius: 12px; background: #8f8a7e; box-shadow: inset 0 2px 5px #0007; min-width: 0; }
+.filterleiste .taste { min-height: 34px; padding: 0 10px; font-size: 12px; letter-spacing: .08em; border-radius: 9px; margin-bottom: 5px; white-space: nowrap; flex: none;
+  box-shadow: 0 0 0 1px #00000022, 0 4px 0 var(--kante), 0 5px 5px #00000059, inset 0 2px 0 #ffffff99; }
+.filterleiste .taste:active, .filterleiste .taste.rastet[aria-pressed=true] { transform: translateY(3px); box-shadow: 0 0 0 1px #00000022, 0 1px 0 var(--kante), inset 0 2px 5px #00000047; }
+@media (max-width: 380px) { .filterleiste { gap: 6px; } .filterleiste .taste { padding: 0 7px; font-size: 11px; letter-spacing: .03em; } }
 .mit-schrift { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .mit-schrift small { font-size: 11px; font-weight: 800; letter-spacing: .14em; color: #5a564d; }
 
@@ -81,28 +85,50 @@ button, label { font: inherit; }
 /* Aufkleber auf Karten, von denen es eine neuere Version gibt */
 .k3d .neu { position: absolute; right: 5%; top: 3%; padding: .25em .6em; border-radius: 3px; background: #d8402a; color: #fff;
   font: 800 max(8px, .6em)/1.2 system-ui, sans-serif; letter-spacing: .12em; box-shadow: 0 1px 3px #0009; transform: rotate(6deg); pointer-events: none; }
-/* Passt das Feld nicht in den Schacht (Querformat, kleines Handy), lässt es sich mit dem Finger schieben. margin: auto hält es mittig, solange es passt */
-#tastenfeld { position: absolute; inset: 0; padding: 16px; display: flex; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch;
-  background: radial-gradient(circle at 30% 40%, #0000000d .5px, transparent 1px) 0 0 / 3px 3px, linear-gradient(#dcd8cd, #c9c4b8); box-shadow: inset 0 4px 12px #0005; }
-#tastenfeld .innen { margin: auto; width: 100%; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 12px 14px; }
-@media (max-height: 560px), (max-width: 420px) { #tastenfeld { padding: 10px; } #tastenfeld .innen { gap: 6px 10px; } #tastenfeld .reihe { gap: 8px; } #tastenfeld .taste { min-height: 38px; padding: 0 11px; font-size: 13px; border-radius: 10px; } }
-#tastenfeld .reihe { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: center; width: 100%; }
-#tastenfeld .titel { font-weight: 800; font-size: 12px; letter-spacing: .16em; color: #5a564d; width: 100%; text-align: center; }
-
-.bedienung { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
-.gruppe { display: flex; gap: 14px; align-items: center; }
-@media (max-width: 480px) { .bedienung .gruppe { gap: 8px; } .bedienung .taste:not(.rund) { padding: 0 9px; font-size: 13px; white-space: nowrap; letter-spacing: .03em; } }
+/* Bedienung wie ein Handheld: Steuerkreuz links, SELECT/START in der Mitte, vier Knöpfe rechts – derselbe Controller wie im Spiel */
+.bedienung { --a: 42px; --t: 54px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex: none; }
+.steuerkreuz { position: relative; flex: none; width: calc(3 * var(--a)); height: calc(3 * var(--a) + 6px); }
+.steuerkreuz::before { content: ''; position: absolute; left: -8px; top: -8px; width: calc(3 * var(--a) + 16px); height: calc(3 * var(--a) + 16px); border-radius: 50%; background: radial-gradient(#0000 55%, #00000014); box-shadow: inset 0 2px 6px #0003; }
+.steuerkreuz .mitte { position: absolute; left: var(--a); top: var(--a); width: var(--a); height: var(--a); background: radial-gradient(circle, #1f1e22 0 28%, #33323a 32%); box-shadow: 0 5px 0 #1a191c; }
+.arm { position: absolute; width: var(--a); height: var(--a); border: 0; padding: 0; cursor: pointer; color: #9c9a94; font-size: calc(var(--a) * .32); line-height: 1;
+  background: linear-gradient(#3e3d43, #2b2a2f); box-shadow: 0 5px 0 #1a191c, 0 8px 8px #00000059, inset 0 2px 0 #ffffff22; transition: transform .04s ease-out, box-shadow .04s ease-out; user-select: none; touch-action: manipulation; }
+.arm.o { left: var(--a); top: 0; border-radius: 9px 9px 0 0; } .arm.u { left: var(--a); top: calc(2 * var(--a)); border-radius: 0 0 9px 9px; box-shadow: 0 5px 0 #1a191c, 0 8px 8px #00000059; }
+.arm.l { left: 0; top: var(--a); border-radius: 9px 0 0 9px; } .arm.r { left: calc(2 * var(--a)); top: var(--a); border-radius: 0 9px 9px 0; }
+.arm:active, .arm.unten { transform: translateY(4px); box-shadow: 0 1px 0 #1a191c, inset 0 3px 6px #0008; color: #fff; }
+.arm:focus-visible { outline: 3px solid #ff3d7f; outline-offset: 2px; z-index: 1; }
+.steuerkreuz small { position: absolute; font-size: 9px; font-weight: 800; letter-spacing: .14em; color: #5a564d; white-space: nowrap; pointer-events: none; }
+.mittig { display: flex; gap: 12px; align-items: flex-end; padding-top: 30px; }
+.mittig .mit-schrift { transform: rotate(-18deg); }
+.taste.pille { min-height: 0; height: 22px; width: 58px; padding: 0; border-radius: 11px; font-size: 9px; letter-spacing: .12em; margin-bottom: 4px; --kante: #6d695f;
+  background: linear-gradient(#8f8b82, #77736a); color: #f3efe6; box-shadow: 0 0 0 2px #00000022, 0 4px 0 var(--kante), 0 5px 5px #00000059, inset 0 1px 0 #ffffff55; }
+.taste.pille:active, .taste.pille.unten { transform: translateY(3px); box-shadow: 0 0 0 2px #00000022, 0 1px 0 var(--kante), inset 0 2px 4px #0006; }
+.rauten { position: relative; flex: none; width: calc(2.8 * var(--t) + 2px); height: calc(2.8 * var(--t) + 14px); }
+.rauten .taste.rund { position: absolute; width: var(--t); height: var(--t); font-size: calc(var(--t) * .38); margin: 0; }
+.rauten .grau { --kante: #8f8a7e; }
+.rauten [data-t=y] { left: calc(.9 * var(--t)); top: 0; } .rauten [data-t=x] { left: 0; top: calc(.9 * var(--t)); }
+.rauten [data-t=b] { left: calc(1.8 * var(--t)); top: calc(.9 * var(--t)); } .rauten [data-t=a] { left: calc(.9 * var(--t)); top: calc(1.8 * var(--t)); }
+.rauten small { position: absolute; width: calc(1.3 * var(--t)); margin-left: calc(-.15 * var(--t)); text-align: center; font-size: 9px; font-weight: 800; letter-spacing: .1em; color: #5a564d; pointer-events: none; white-space: nowrap; }
+.rauten small[data-t=y] { left: calc(.9 * var(--t)); top: calc(var(--t) + 8px); } .rauten small[data-t=x] { left: 0; top: calc(1.9 * var(--t) + 8px); }
+.rauten small[data-t=b] { left: calc(1.8 * var(--t)); top: calc(1.9 * var(--t) + 8px); } .rauten small[data-t=a] { left: calc(.9 * var(--t)); top: calc(2.8 * var(--t) + 2px); }
+@media (max-width: 420px) { .bedienung { --a: 34px; --t: 46px; gap: 4px; } .mittig { gap: 4px; } .taste.pille { width: 48px; font-size: 8px; } }
 /* Handy quer: wenig Höhe. Alles rückt zusammen, damit die Tasten unten im Bild bleiben */
-@media (max-height: 520px) and (orientation: landscape) {
+@media (max-height: 560px) and (orientation: landscape) {
   #geraet { gap: 8px; }
   #anzeige { height: 62px; }
   #schacht { min-height: 90px; }
-  .bedienung { flex-wrap: nowrap; gap: 8px; }
-  .bedienung .gruppe { gap: 8px; }
-  .bedienung .taste { margin-bottom: 5px; }
-  .bedienung .taste.rund { width: 46px; height: 46px; font-size: 18px; }
-  .bedienung .taste:not(.rund) { min-height: 40px; padding: 0 9px; font-size: 13px; white-space: nowrap; letter-spacing: .03em; }
-  .mit-schrift small { display: none; }
+  .bedienung { --a: 30px; --t: 38px; }
+  .mittig { padding-top: 10px; }
+  .steuerkreuz small, .rauten small, .mittig small { display: none; }
+  .rauten { height: calc(2.8 * var(--t)); }
+}
+/* Querformat: Steuerkreuz und Knöpfe rechts und links neben den Steckplätzen, wie bei einem Handheld quer */
+@media (orientation: landscape) and (min-width: 700px) and (max-height: 560px) {
+  #geraet { display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: auto auto auto 1fr; column-gap: 14px; }
+  #geraet > .kopf, #anzeige, .filterleiste, #schacht { grid-column: 2; }
+  .bedienung { display: contents; }
+  .steuerkreuz { grid-column: 1; grid-row: 1 / 5; align-self: center; }
+  .mittig { grid-column: 3; grid-row: 1 / 3; flex-direction: column; align-items: center; padding: 0; gap: 18px; }
+  .rauten { grid-column: 3; grid-row: 3 / 5; align-self: end; }
 }
 
 /* Im Spiel */
@@ -119,7 +145,7 @@ button, label { font: inherit; }
 @media not ((hover: hover) and (pointer: fine)) { #schwebe { display: none; } }
 #hinweis { position: fixed; z-index: 4; left: 50%; top: calc(var(--sicher-o) + 14px); transform: translateX(-50%); width: min(440px, 86vw); height: 44px; opacity: 0; transition: opacity .6s; pointer-events: none; }
 
-#pause, #treff { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; padding: calc(var(--sicher-o) + 12px) 12px calc(var(--sicher-u) + 12px); background: #000000a6; }
+#pause, #treff, #menue { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; padding: calc(var(--sicher-o) + 12px) 12px calc(var(--sicher-u) + 12px); background: #000000a6; }
 .pult { width: min(520px, 100%); max-height: 100%; overflow: auto; padding: 20px; border-radius: 24px; display: flex; flex-direction: column; gap: 14px;
   background: radial-gradient(circle at 30% 40%, #0000000d .5px, transparent 1px) 0 0 / 3px 3px, linear-gradient(var(--plastik), var(--plastik2)); box-shadow: 0 30px 60px #000a, inset 0 2px 0 #fffa; }
 .pult .lcd-rahmen { height: 104px; }
@@ -171,34 +197,33 @@ body.zieht #schacht { box-shadow: inset 0 0 0 4px #ff3d7f, inset 0 4px 14px #000
       <span class="lcd-rahmen" id="logo-rahmen"><canvas id="logo" role="img" aria-label="CoMsole"></canvas></span>
       <span class="led" aria-hidden="true"></span>
     </div>
-    <button class="schalter" id="schalter" aria-pressed="false" aria-label="Sortieren und filtern"><span>SORTIEREN</span><span class="bahn"><span class="griff"></span></span></button>
+    <button class="taste klein" id="sortKnopf" aria-haspopup="dialog" aria-label="Sortieren"><small>SORT</small><span id="sortName">NEUESTE</span></button>
   </div>
   <div class="lcd-rahmen" id="anzeige"><canvas id="lcd" role="status" aria-live="polite"></canvas></div>
+  <div class="filterleiste" role="toolbar" aria-label="Filter">
+    <div class="segment" id="weisen" role="group" aria-label="Wie spielen"></div>
+    <button class="taste rastet" data-filter="light" aria-pressed="false" aria-label="Nur Light-Karten bis 15 MB">LIGHT</button>
+  </div>
   <div id="schacht">
     <div id="szene"><div id="schiene"></div></div>
-    <div id="tastenfeld" hidden><div class="innen">
-      <div class="titel">SORTIEREN</div>
-      <div class="reihe" id="sorten"></div>
-      <div class="titel">FILTERN</div>
-      <div class="reihe" id="filter"></div>
-      <div class="titel">WERKSTATT</div>
-      <div class="reihe"><button class="taste" id="zurPresse">✎ PRESSE</button><button class="taste" id="alleUpdaten" hidden>⟳ ALLE UPDATEN</button></div>
-    </div></div>
   </div>
   <div class="bedienung">
-    <div class="gruppe">
-      <button class="taste rund dunkel" id="links" aria-label="Vorherige Karte">◀</button>
-      <button class="taste rund dunkel" id="rechts" aria-label="Nächste Karte">▶</button>
+    <div class="steuerkreuz" role="group" aria-label="Steuerkreuz">
+      <button class="arm o" id="hoch" aria-label="Info zurück">▲</button>
+      <button class="arm l" id="links" aria-label="Vorherige Karte">◀</button>
+      <span class="mitte"></span>
+      <button class="arm r" id="rechts" aria-label="Nächste Karte">▶</button>
+      <button class="arm u" id="runter" aria-label="Info weiter">▼</button>
     </div>
-    <div class="gruppe">
-      <label class="taste" for="datei" id="plus" tabindex="0">+ KARTE</label>
-      <button class="taste" id="teilen" aria-label="Karte teilen">↗ TEILEN</button>
-      <button class="taste" id="rundeKnopf" aria-label="Runde: gemeinsam spielen, jeder auf seinem Gerät">⇄ RUNDE</button>
-      <button class="taste" id="raus" aria-label="Karte auswerfen">⏏ RAUS</button>
+    <div class="mittig">
+      <span class="mit-schrift"><button class="taste pille" id="tasteSelect" aria-label="Select: Sortierung wechseln">SELECT</button><small>SORT</small></span>
+      <span class="mit-schrift"><button class="taste pille" id="tasteStart" aria-label="Start: Menü">START</button><small>MENÜ</small></span>
     </div>
-    <div class="gruppe">
-      <span class="mit-schrift"><button class="taste rund blau" id="tasteB" aria-label="Zurück">B</button><small>ZURÜCK</small></span>
-      <span class="mit-schrift"><button class="taste rund rot" id="tasteA" aria-label="Spielen">A</button><small>SPIELEN</small></span>
+    <div class="rauten">
+      <button class="taste rund grau" data-t="y" id="tasteY" aria-label="Runde: gemeinsam spielen">Y</button><small data-t="y">RUNDE</small>
+      <button class="taste rund grau" data-t="x" id="tasteX" aria-label="Karte: teilen, sichern, auswerfen">X</button><small data-t="x">KARTE</small>
+      <button class="taste rund blau" data-t="b" id="tasteB" aria-label="Zurück">B</button><small data-t="b">ZURÜCK</small>
+      <button class="taste rund rot" data-t="a" id="tasteA" aria-label="Spielen">A</button><small data-t="a">SPIELEN</small>
     </div>
   </div>
   <button id="allesZeigen" hidden aria-label="Zoom zurücksetzen, alles zeigen">⤢ ALLES ZEIGEN</button>
@@ -251,6 +276,13 @@ body.zieht #schacht { box-shadow: inset 0 0 0 4px #ff3d7f, inset 0 4px 14px #000
   </div>
 </div>
 
+<div id="menue" hidden>
+  <div class="pult" role="dialog" aria-label="Menü">
+    <span class="lcd-rahmen"><canvas id="menue-lcd"></canvas></span>
+    <div class="liste" id="menueListe"></div>
+  </div>
+</div>
+
 <span class="lcd-rahmen" id="meldung" role="status"><canvas></canvas></span>
 <div class="lade" id="lade"><span class="lcd-rahmen"><canvas></canvas></span></div>
 
@@ -272,8 +304,9 @@ const bereit = 'serviceWorker' in navigator
 const MB = 1048576, GRENZE = 30 * MB, LIGHT = 15 * MB; // bis 15 MB ist eine Karte „Light“, mehr als 30 MB nimmt die CoMsole nicht
 
 // ---------- Einstellungen der CoMsole (eigene Schlüssel, nicht die der Spiele) ----------
-const einst = Object.assign({ sort: 'neu', mehr: false, light: false, klack: true, ton: true, kreuz: {} },
+const einst = Object.assign({ sort: 'neu', weise: 'alle', light: false, klack: true, ton: true, kreuz: {} },
   JSON.parse(localStorage.getItem('comsole:einstellungen') || '{}'));
+if (einst.mehr) { einst.weise = 'zusammen'; delete einst.mehr; } // früherer Filter „Mehrspieler“
 const merke = () => localStorage.setItem('comsole:einstellungen', JSON.stringify(einst));
 
 // ---------- LCD: Pixelschrift auf grünem Feld ----------
@@ -359,7 +392,7 @@ function ton(art, i = 0) {
 }
 const klack = (tief) => ton(tief ? 'tief' : 'tipp');
 // Die Pfeiltasten klingen erst beim Blättern (siehe waehle), sonst gäbe es zwei Töne auf einmal
-document.addEventListener('pointerdown', (e) => { const t = e.target.closest('.taste, .schalter'); if (t && !t.matches('#links, #rechts')) klack(t.classList.contains('dunkel')); });
+document.addEventListener('pointerdown', (e) => { const t = e.target.closest('.taste, .arm'); if (t && !t.matches('#links, #rechts')) klack(t.matches('.dunkel, .arm')); });
 
 // ---------- Welcher Controller? Beschriftung passend zu PlayStation, Xbox, Nintendo, Touch oder Tastatur ----------
 const SCHEMA = {
@@ -380,27 +413,60 @@ function setzeSchema(neu) {
   if (neu === schema) return;
   schema = neu;
   const s = SCHEMA[schema], tasten = schema === 'tastatur' || schema === 'touch' ? SCHEMA.touch : s;
-  $('#tasteA').textContent = tasten.a; $('#tasteB').textContent = tasten.b;
-  zeigeAnzeige(); if (pausiert) zeigePause();
+  $('#tasteA').textContent = tasten.a; $('#tasteB').textContent = tasten.b; $('#tasteX').textContent = tasten.x; $('#tasteY').textContent = tasten.y;
+  zeigeAnzeige(); if (pausiert) zeigePause(); if (menue) zeigeMenue();
 }
 addEventListener('keydown', () => setzeSchema('tastatur'), true);
 addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') setzeSchema('touch'); }, true);
 
 // ---------- Regal ----------
-let karten = [], liste = [], sel = 0, panel = false, frage = null;
-const SORT = { neu: ['NEUESTE', (a, b) => b.datum - a.datum], name: ['NAME', (a, b) => titel(a).localeCompare(titel(b), 'de')],
-  spieler: ['SPIELER', (a, b) => maxSp(b) - maxSp(a)], groesse: ['GRÖSSE', (a, b) => a.datei.size - b.datei.size] };
+let karten = [], liste = [], sel = 0, frage = null, menue = null;
 const titel = (k) => k.info.titel || k.id;
 const spieler = (k) => { const s = k.info.spieler; return Array.isArray(s) ? s : [s || 1, s || 1]; };
 const maxSp = (k) => spieler(k).at(-1);
+const gespielt = (k) => +localStorage.getItem('comsole:gespielt:' + k.id) || 0;
+const vergleich = (a, b) => String(a || '~').localeCompare(String(b || '~'), 'de');
+// Kurzname (Sortierknopf), Name im Menü, Reihenfolge
+const SORT = {
+  neu: ['NEUESTE', 'Zuletzt eingesteckt', (a, b) => b.datum - a.datum],
+  zuletzt: ['GESPIELT', 'Zuletzt gespielt', (a, b) => gespielt(b) - gespielt(a) || b.datum - a.datum],
+  name: ['A–Z', 'Name', (a, b) => vergleich(titel(a), titel(b))],
+  sammlung: ['SAMMLUNG', 'Serie und Nummer', (a, b) => vergleich(a.info.serie, b.info.serie) || (a.info.nummer ?? 999) - (b.info.nummer ?? 999)],
+  art: ['ART', 'Art des Spiels', (a, b) => vergleich(a.info.art, b.info.art) || vergleich(titel(a), titel(b))],
+  groesse: ['GRÖSSE', 'Kleinste zuerst', (a, b) => a.datei.size - b.datei.size],
+};
+if (!SORT[einst.sort]) einst.sort = 'neu';
+// Wie man spielt: allein, zu mehreren (an einem Gerät oder in der Runde) oder in der Runde, jeder am eigenen Gerät
+const WEISEN = {
+  alle: ['ALLE', () => true],
+  allein: ['ALLEIN', (k) => spieler(k)[0] <= 1],
+  zusammen: ['ZUSAMMEN', (k) => maxSp(k) > 1],
+  runde: ['RUNDE', (k) => !!k.info.runde],
+};
+if (!WEISEN[einst.weise]) einst.weise = 'alle';
 const mbText = (b) => { const m = b / MB; return (m >= 10 ? Math.round(m) : m.toFixed(1).replace('.', ',')) + ' MB'; };
-function werte(k, n = 99) { // so viel, wie in die Zeile passt
-  const [a, b] = spieler(k), sp = a === b ? a : a + '–' + b, light = k.datei.size <= LIGHT ? 'LIGHT' : '';
-  for (const teile of [[sp + ' SPIELER', k.info.art, mbText(k.datei.size), light], [sp + ' SPIELER', k.info.art, mbText(k.datei.size)], [sp + ' SP.', k.info.art, mbText(k.datei.size)]]) {
-    const t = teile.filter(Boolean).join(' · '); if (t.length <= n) return t;
-  }
-  return sp + ' SP. · ' + mbText(k.datei.size);
+const passend = (varianten, n) => { for (const v of varianten) { const t = v.filter(Boolean).join(' · '); if (t.length <= n) return t; } return varianten.at(-1).filter(Boolean).join(' · ').slice(0, n); };
+// Die Infozeilen einer Karte. Das Display zeigt sie nacheinander, ▲▼ blättert von Hand.
+function infoSeiten(k, n) {
+  const [a, b] = spieler(k), sp = a === b ? String(a) : a + '–' + b, art = (k.info.art || '').toUpperCase(), u = update(k);
+  const weise = b <= 1 ? passend([['ALLEIN', art]], n)
+    : k.info.runde ? passend([[sp + ' SPIELER', 'RUNDE', art], [sp + ' SP.', 'RUNDE', art], [sp, 'RUNDE', art], [sp, 'RUNDE']], n)
+      : passend([[sp + ' SPIELER', 'EIN GERÄT', art], [sp + ' SP.', 'EIN GERÄT', art], [sp, 'EIN GERÄT', art], [sp, 'EIN GERÄT']], n);
+  const light = k.datei.size <= LIGHT ? 'LIGHT' : '', steuer = k.info.touch ? 'TOUCH' : k.info.controller ? 'CONTROLLER' : '', netz = k.info.internet ? 'INTERNET' : 'OFFLINE';
+  const technik = passend([[mbText(k.datei.size), light, netz, steuer], [mbText(k.datei.size), light, netz], k.info.internet ? [mbText(k.datei.size), 'BRAUCHT INTERNET'] : [mbText(k.datei.size), light], [mbText(k.datei.size), k.info.internet && 'INTERNET']], n);
+  const s = stand(k.id), g = gespielt(k);
+  const verlauf = Object.keys(s.daten).length ? 'SPIELSTAND ' + (zeitText(s.zeit || g) || 'DA') : g ? 'GESPIELT ' + zeitText(g) : 'NOCH NIE GESPIELT';
+  const sammlung = passend([[k.info.serie && k.info.serie.toUpperCase() + (k.info.nummer != null ? ' NR. ' + k.info.nummer : ''), k.info.version && 'V' + k.info.version],
+    [k.info.serie && k.info.serie.toUpperCase() + (k.info.nummer != null ? ' NR. ' + k.info.nummer : '')],
+    [k.info.nummer != null && 'NR. ' + k.info.nummer, k.info.version && 'V' + k.info.version]], n);
+  return [u && (u.url ? 'UPDATE: ' : 'NEU BEI DER PRESSE: ') + 'V' + u.version, weise, technik, verlauf, sammlung, k.info.von && 'VON ' + k.info.von.toUpperCase()].filter(Boolean);
 }
+let seite = 0, ruhe = 0;
+setInterval(() => { // Infozeile weiterschalten, wenn gerade niemand tippt
+  if (document.hidden || $('#geraet').hidden || menue || treff || meldung || frage || !liste[sel] || Date.now() - ruhe < 4000) return;
+  seite++; zeigeAnzeige();
+}, 2800);
+const blaettereInfo = (schritt) => { if (!liste[sel]) return; seite += schritt; ruhe = Date.now(); ton('tipp'); zeigeAnzeige(); };
 
 // Eine Karte kann auf drei Arten ankommen: als Bild (.spiel.png), roh als Dokument (.spiel) oder
 // in einem PDF-Begleitblatt (.spiel.pdf, siehe alsPdf). Drin stecken immer dieselben Bytes.
@@ -445,27 +511,31 @@ async function ladeRegal(waehleId) {
 }
 function ordne(waehleId) {
   const vorher = waehleId || liste[sel]?.id;
-  liste = karten.filter((k) => (!einst.mehr || maxSp(k) > 1) && (!einst.light || k.datei.size <= LIGHT)).sort(SORT[einst.sort][1]);
-  sel = Math.max(0, liste.findIndex((k) => k.id === vorher));
-  baueRegal(); zeigeAnzeige(); zeigeTastenfeld();
+  liste = karten.filter((k) => WEISEN[einst.weise][1](k) && (!einst.light || k.datei.size <= LIGHT)).sort(SORT[einst.sort][2]);
+  sel = vorher ? Math.max(0, liste.findIndex((k) => k.id === vorher)) : 0;
+  baueRegal(); zeigeAnzeige(); zeigeFilter();
 }
-
+// Die Tasten für Karte und Runde heißen an der Tastatur K und R
+const tasteName = (t) => schema === 'tastatur' ? { a: 'ENTER', b: 'ESC', x: 'K', y: 'R' }[t] : SCHEMA[schema][t];
+let teilTipp = null; // nach dem Spielen: „X teilen“ für diese Karte
 function zeigeAnzeige() {
-  const s = SCHEMA[schema];
+  const a = tasteName('a'), b = tasteName('b');
   lcd($('#lcd'), 3, (n) => {
     if (meldung) { const z = umbrechen(meldung, n).slice(0, 3); return (z.length === 1 ? ['', z[0]] : z).map((t) => mitte(t, n)); }
-    if (frage) return [frage.text, frage.zeile || (liste[sel] ? titel(liste[sel]) : ''), zeile(`${s.a} ${frage.a || 'JA'}`, `${s.b} ${frage.b || 'NEIN'}`, n)];
-    if (panel) return ['SORTIEREN: ' + SORT[einst.sort][0],
-      'FILTER: ' + ([einst.mehr && 'MEHRSPIELER', einst.light && 'NUR LIGHT'].filter(Boolean).join(' + ') || 'KEINER'),
-      zeile(`ZAHL ${liste.length}/${karten.length}`, `${s.b} FERTIG`, n)];
-    if (!liste.length) return karten.length ? ['KEINE KARTE PASST', 'ZUM FILTER', zeile('', 'SCHALTER OBEN', n)]
-      : ['KEINE KARTE IM REGAL', '+ KARTE DRÜCKEN', 'ODER HIERHER ZIEHEN'];
-    const k = liste[sel], r = Runde.stand(), u = update(k);
-    if (!r) return [titel(k), u ? (u.url ? 'UPDATE: ' : 'NEU BEI DER PRESSE: ') + 'VERSION ' + u.version : werte(k, n), zeile(`${sel + 1}/${liste.length}`, `${s.a} SPIELEN`, n)];
+    if (frage) return [frage.text, frage.zeile || (liste[sel] ? titel(liste[sel]) : ''), zeile(`${a} ${frage.a || 'JA'}`, `${b} ${frage.b || 'NEIN'}`, n)];
+    if (!karten.length) return ['KEINE KARTE IM REGAL', 'KARTE VOM GERÄT HOLEN', zeile('ODER HERZIEHEN', `${a} EINSTECKEN`, n)];
+    if (!liste.length) return ['KEINE KARTE PASST', 'ZUM FILTER: ' + WEISEN[einst.weise][0] + (einst.light ? ' + LIGHT' : ''), zeile('', `${a} EINSTECKEN`, n)];
+    if (!liste[sel]) return ['FREIER STECKPLATZ', 'ZUGESCHICKTE KARTE', zeile(`${liste.length} KARTEN`, `${a} EINSTECKEN`, n)];
+    const k = liste[sel], r = Runde.stand(), info = infoSeiten(k, n);
+    const zweite = info[((seite % info.length) + info.length) % info.length];
+    if (!r) {
+      const links = teilTipp === k.id ? `${tasteName('x')} TEILEN` : k.info.runde ? `${tasteName('y')} RUNDE` : `${sel + 1}/${liste.length}`;
+      return [titel(k), zweite, zeile(links, `${a} SPIELEN`, n)];
+    }
     // In einer Runde: Karten für Runden startet der Gastgeber für alle
-    const tun = !k.info.runde ? `${s.a} SPIELEN` : Runde.rolle() === 'gastgeber' ? (r.plaetze.length > 1 ? `${s.a} FÜR ALLE` : `${s.a} SPIELEN`)
-      : r.laeuft === k.id ? `${s.a} EINSTEIGEN` : Runde.name(Runde.ich()).toUpperCase();
-    return [titel(k), werte(k, n), zeile(`RUNDE ${r.plaetze.length}`, tun, n)];
+    const tun = !k.info.runde ? `${a} SPIELEN` : Runde.rolle() === 'gastgeber' ? (r.plaetze.length > 1 ? `${a} FÜR ALLE` : `${a} SPIELEN`)
+      : r.laeuft === k.id ? `${a} EINSTEIGEN` : Runde.name(Runde.ich()).toUpperCase();
+    return [titel(k), zweite, zeile(`RUNDE ${r.plaetze.length}`, tun, n)];
   }, { mindest: 22 });
 }
 
@@ -490,7 +560,7 @@ function baueRegal() {
   schacht.style.perspectiveOrigin = '50% 35%';
   const szene = $('#szene');
   Object.assign(szene.style, { left: `calc(50% - ${W / 2}px)`, top: Math.round(sh * .6 - H / 2) + 'px', width: W + 'px', height: H + 'px', transform: `rotateX(${DREH_X}deg) rotateY(${DREH_Y}deg)` });
-  const plaetze = Math.max(liste.length, 3);
+  const plaetze = Math.max(liste.length + 1, 3); // hinter der letzten Karte ein freier Steckplatz zum Einstecken
   const tiefe = (plaetze - 1) * d + 2 * pad, mz = -(plaetze - 1) * d / 2, pb = W + 2 * e + 2 * pad / 2;
   const platine = 'radial-gradient(circle,#1a1a1a 0 3px,#c9a24a 3px 5px,transparent 5.5px) 6px 6px/calc(100% - 12px) calc(100% - 12px) no-repeat,repeating-linear-gradient(90deg,transparent 0 16px,#c9a24a66 16px 18px,transparent 18px 40px),linear-gradient(#2a6a44,#1f5535)';
   let html = flaeche(`left:${-e - pad / 2}px;top:${H - tiefe / 2}px;width:${pb}px;height:${tiefe}px;transform:translateZ(${mz}px) rotateX(90deg);box-shadow:inset 0 0 0 3px #c9a24a99;border-radius:4px`, platine)
@@ -513,6 +583,10 @@ function baueRegal() {
         + flaeche(`left:${-T / 2}px;top:0;width:${T}px;height:${H}px;transform:rotateY(-90deg)`, 'linear-gradient(90deg,#8a867c,#9b978d)')
         + flaeche(`left:0;top:${-T / 2}px;width:${W}px;height:${T}px;transform:rotateX(90deg)`, 'linear-gradient(#c4c0b5,#b3afa5)').replace('class="flaeche"', 'class="flaeche deckel"')
         + '</div>';
+    } else if (k === liste.length) { // freier Steckplatz: eine gestrichelte Geisterkarte zeigt, wo die nächste hinkommt
+      html += `<div class="k3d leer" role="button" tabindex="-1" aria-label="Karte einstecken" data-k="${k}" style="width:${W}px;height:${H}px;--slot:${sH}px">`
+        + flaeche(`inset:0;border:${Math.max(2, Math.round(W * .025))}px dashed #ffffff55;border-radius:${Math.round(W * .05)}px;display:grid;place-items:center;color:#ffffff88;font:800 ${Math.round(W * .32)}px/1 system-ui,sans-serif`, '#ffffff0d', '+')
+        + '</div>';
     }
     html += '</div>';
   }
@@ -522,7 +596,7 @@ function baueRegal() {
 function stelleAuswahl() {
   if (!mass) return;
   const { W, d } = mass;
-  $('#schiene').style.transform = `translateZ(${liste.length ? sel * d : d}px)`;
+  $('#schiene').style.transform = `translateZ(${sel * d}px)`;
   // Die gezogene Karte kommt so weit nach vorn, dass sie ganz vor der Karte im Slot davor steht – sonst sticht deren Ecke durch.
   // Das Verkleinern gleicht aus, dass sie durch die Nähe größer wirken würde.
   const [x, y, z] = inSzene(W * 1.05, W * .83);
@@ -534,19 +608,18 @@ function stelleAuswahl() {
   for (const p of document.querySelectorAll('.platz')) p.style.display = Math.abs(+p.dataset.k - sel) > 9 ? 'none' : '';
 }
 function waehle(i) {
-  if (!liste.length) return;
-  const vor = sel;
-  sel = ((i % liste.length) + liste.length) % liste.length;
-  if (sel !== vor) ton('wahl', sel);
+  const vor = sel, n = liste.length + 1; // mit dem freien Steckplatz
+  sel = ((i % n) + n) % n;
+  if (sel !== vor) { ton('wahl', sel); seite = 0; ruhe = Date.now(); }
   stelleAuswahl(); zeigeAnzeige();
 }
 $('#schiene').addEventListener('click', (e) => {
   const k = e.target.closest('.k3d'); if (!k || gewischt) return;
-  +k.dataset.k === sel ? starte(liste[sel]) : waehle(+k.dataset.k);
+  +k.dataset.k !== sel ? waehle(+k.dataset.k) : liste[sel] ? starte(liste[sel]) : $('#datei').click();
 });
 // Wischen über den Schacht blättert durchs Regal: nach links zur nächsten Karte, je Karte ein Ton
 let wisch = null, gewischt = false;
-$('#schacht').addEventListener('pointerdown', (e) => { gewischt = false; if (!panel && e.isPrimary && !e.target.closest('#tastenfeld')) wisch = { id: e.pointerId, x: e.clientX, sel }; });
+$('#schacht').addEventListener('pointerdown', (e) => { gewischt = false; if (e.isPrimary) wisch = { id: e.pointerId, x: e.clientX, sel }; });
 addEventListener('pointermove', (e) => {
   if (!wisch || e.pointerId !== wisch.id) return;
   const dx = e.clientX - wisch.x;
@@ -555,41 +628,94 @@ addEventListener('pointermove', (e) => {
 });
 for (const ende of ['pointerup', 'pointercancel']) addEventListener(ende, (e) => { if (wisch && e.pointerId === wisch.id) wisch = null; });
 
-// Sortieren und Filtern: der Schiebeschalter klappt ein Tastenfeld mit Leuchttasten auf
-function zeigeTastenfeld() {
-  $('#sorten').innerHTML = Object.entries(SORT).map(([k, [n]]) => `<button class="taste" data-sort="${k}" aria-pressed="${einst.sort === k}"><span class="led-klein"></span>${n}</button>`).join('');
-  $('#filter').innerHTML = [['mehr', 'MEHRSPIELER'], ['light', 'NUR LIGHT'], ['klack', 'TASTENTON']]
-    .map(([k, n]) => `<button class="taste" data-filter="${k}" aria-pressed="${!!einst[k]}"><span class="led-klein"></span>${n}</button>`).join('');
-  zeigeAlleUpdaten();
+// Sortieren und Filtern: immer sichtbar. Filter sind Rasttasten unter dem Display, die Sortierung steht oben rechts.
+function zeigeFilter() {
+  $('#sortName').textContent = SORT[einst.sort][0];
+  $('#weisen').innerHTML = Object.entries(WEISEN).map(([w, [n]]) => `<button class="taste rastet" data-weise="${w}" aria-pressed="${einst.weise === w}">${n}</button>`).join('');
+  $('.filterleiste [data-filter=light]').setAttribute('aria-pressed', !!einst.light);
 }
-// „Alle updaten“ gibt es nur, wenn mindestens eine Karte im Regal ein Update hat
-function zeigeAlleUpdaten() {
-  const n = karten.filter(update).length, t = $('#alleUpdaten');
-  t.hidden = !n; t.textContent = `⟳ ALLE UPDATEN (${n})`;
-}
-$('#tastenfeld').addEventListener('click', (e) => {
-  const t = e.target.closest('.taste'); if (!t || !(t.dataset.sort || t.dataset.filter)) return;
-  if (t.dataset.sort) einst.sort = t.dataset.sort; else einst[t.dataset.filter] = !einst[t.dataset.filter];
-  merke(); const fokus = t.dataset.sort ? `[data-sort="${t.dataset.sort}"]` : `[data-filter="${t.dataset.filter}"]`;
-  ordne(); $('#tastenfeld ' + fokus)?.focus();
+$('.filterleiste').addEventListener('click', (e) => {
+  const t = e.target.closest('.taste'); if (!t) return;
+  if (t.dataset.weise) einst.weise = einst.weise === t.dataset.weise ? 'alle' : t.dataset.weise; // nochmal drücken löst die Taste
+  if (t.dataset.filter) einst[t.dataset.filter] = !einst[t.dataset.filter];
+  merke(); ordne();
+  melde(liste.length === karten.length ? 'Alle Karten' : `${liste.length} von ${karten.length} Karten`);
 });
-function schalte(an = !panel) {
-  panel = an; frage = null;
-  $('#schalter').setAttribute('aria-pressed', panel); $('#tastenfeld').hidden = !panel;
-  if (panel) zeigeAlleUpdaten();
-  zeigeAnzeige(); if (panel) { $('#tastenfeld').scrollTop = 0; $('#tastenfeld .taste')?.focus({ preventScroll: true }); }
+// „Alle updaten“ steht im START-Menü, nur wenn mindestens eine Karte im Regal ein Update hat
+function zeigeAlleUpdaten() { if (menue === 'start') zeigeMenue(); }
+function sortiereWeiter() { // SELECT: nächste Sortierung
+  const s = Object.keys(SORT); einst.sort = s[(s.indexOf(einst.sort) + 1) % s.length]; merke(); ordne(); melde('Sortiert: ' + SORT[einst.sort][1]);
 }
+
+// ---------- Menüs: START für die CoMsole, X für die gewählte Karte, Sortierknopf für die Reihenfolge ----------
+const apfel = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+let rausFrage = false;
+function oeffneMenue(art) {
+  if (spielId || treff) return;
+  if (art === 'karte' && !liste[sel]) return melde('Erst eine Karte wählen');
+  frage = null; menue = art; rausFrage = false; $('#menue').hidden = false; $('#menueListe').dataset.art = ''; zeigeMenue();
+}
+function schliesseMenue() {
+  if (!menue) return;
+  menue = null; $('#menue').hidden = true; zeigeAnzeige(); $('#tasteA').focus({ preventScroll: true });
+}
+function zeigeMenue() {
+  const k = liste[sel], u = update(k), r = Runde.stand();
+  let text, tasten;
+  if (menue === 'start') {
+    text = ['MENÜ', `${karten.length} ${karten.length === 1 ? 'KARTE' : 'KARTEN'} IM REGAL`, r ? `RUNDE: ${r.plaetze.length} SPIELER` : 'KEINE RUNDE OFFEN'];
+    const neu = karten.filter(update).length;
+    tasten = [['einstecken', 'Karte einstecken', 'vom Gerät', 'dunkel'], neu && ['alleUpdaten', 'Alle updaten', neu === 1 ? '1 Karte' : neu + ' Karten'], ['runde', 'Runde', r ? 'offen' : 'gemeinsam spielen'],
+      ['klack', 'Tastenton', einst.klack && !STUMM ? 'AN' : 'AUS'], ['ton', 'Ton im Spiel', einst.ton && !STUMM ? 'AN' : 'AUS'],
+      ['presse', 'Presse', 'Karten bauen'], ['zu', 'Zurück']];
+  } else if (menue === 'karte') {
+    if (!k) return schliesseMenue();
+    text = (n) => { const info = infoSeiten(k, n); return [titel(k), info[u ? 1 : 0], info[u ? 4 : 3] || '']; };
+    tasten = [['spielen', 'Spielen', tasteName('a'), 'dunkel'], ['teilen', 'An Freunde schicken', 'teilen'],
+      ['foto', 'Aufs Gerät sichern', apfel ? 'Fotos' : 'Downloads'], u && u.url && ['update', 'Update laden', 'Version ' + u.version],
+      ['raus', 'Auswerfen', rausFrage ? 'Nochmal drücken = raus' : 'Spielstand bleibt', 'warn'], ['zu', 'Zurück']];
+  } else {
+    text = ['SORTIEREN', SORT[einst.sort][1].toUpperCase(), `${liste.length} ${liste.length === 1 ? 'KARTE' : 'KARTEN'}`];
+    tasten = [...Object.entries(SORT).map(([s, [, name]]) => ['sort:' + s, name, einst.sort === s ? '●' : '', einst.sort === s ? 'dunkel' : '']), ['zu', 'Zurück']];
+  }
+  lcd($('#menue-lcd'), 3, (n) => (typeof text === 'function' ? text(n) : text).map((t) => mitte(t, n)), { mindest: 24 });
+  const l = $('#menueListe'), wahl = document.activeElement?.closest('#menueListe') && document.activeElement.dataset.tun;
+  l.innerHTML = tasten.filter(Boolean).map(([tun, name, wert = '', klasse = '']) => `<button class="taste ${klasse}" data-tun="${tun}"><span>${name}</span><span class="wert">${wert}</span></button>`).join('');
+  (l.querySelector(`[data-tun="${wahl}"]`) || l.querySelector('.taste')).focus({ preventScroll: true });
+}
+$('#menueListe').addEventListener('click', (e) => {
+  const tun = e.target.closest('[data-tun]')?.dataset.tun; if (!tun) return;
+  const k = liste[sel];
+  if (tun !== 'raus') rausFrage = false;
+  if (tun === 'zu') schliesseMenue();
+  if (tun === 'einstecken') { schliesseMenue(); $('#datei').click(); }
+  if (tun === 'runde') { schliesseMenue(); oeffneTreff(); }
+  if (tun === 'alleUpdaten') { schliesseMenue(); alleUpdaten(); }
+  if (tun === 'klack' || tun === 'ton') { einst[tun] = !einst[tun]; merke(); zeigeMenue(); }
+  if (tun === 'presse') location.href = 'presse.html';
+  if (tun === 'spielen') { schliesseMenue(); if (k) starte(k); }
+  if (tun === 'teilen') { schliesseMenue(); teile(); }
+  if (tun === 'foto') { schliesseMenue(); if (k) sichereFoto(k); }
+  if (tun === 'update') { const u = update(k); schliesseMenue(); if (u) ladeUpdate(k, u); }
+  if (tun === 'raus') { if (!rausFrage) { rausFrage = true; zeigeMenue(); } else { schliesseMenue(); werfeAus(); } }
+  if (tun.startsWith('sort:')) { einst.sort = tun.slice(5); merke(); ordne(); schliesseMenue(); }
+});
+$('#menue').addEventListener('click', (e) => { if (e.target.id === 'menue') schliesseMenue(); }); // daneben tippen schließt
+
 $('#geraet').addEventListener('pointerdown', () => { if (meldung) { meldung = null; clearTimeout(melde.t); zeigeAnzeige(); } }, true);
-$('#schalter').onclick = () => schalte();
-$('#links').onclick = () => { if (!panel) waehle(sel - 1); };
-$('#rechts').onclick = () => { if (!panel) waehle(sel + 1); };
+$('#sortKnopf').onclick = () => oeffneMenue('sort');
+$('#links').onclick = () => waehle(sel - 1);
+$('#rechts').onclick = () => waehle(sel + 1);
+$('#hoch').onclick = () => blaettereInfo(-1);
+$('#runter').onclick = () => blaettereInfo(1);
+$('#tasteSelect').onclick = () => sortiereWeiter();
+$('#tasteStart').onclick = () => oeffneMenue('start');
+$('#tasteX').onclick = () => oeffneMenue('karte');
+$('#tasteY').onclick = () => oeffneTreff();
 $('#tasteA').onclick = () => tasteA();
 $('#tasteB').onclick = () => tasteB();
-$('#teilen').onclick = () => teile();
-$('#rundeKnopf').onclick = () => oeffneTreff();
-$('#raus').onclick = () => { if (liste[sel]) { frage = { text: 'KARTE AUSWERFEN?', ja: werfeAus }; zeigeAnzeige(); } };
-function tasteA() { if (frage) { const f = frage; frage = null; f.ja(); } else if (panel) document.activeElement?.closest('#tastenfeld') && document.activeElement.click(); else if (liste[sel]) starte(liste[sel]); else $('#datei').click(); }
-function tasteB() { if (Runde.brichAb()) return; if (frage) { const f = frage; frage = null; zeigeAnzeige(); f.nein?.(); } else if (panel) schalte(false); }
+function tasteA() { if (frage) { const f = frage; frage = null; f.ja(); } else if (liste[sel]) starte(liste[sel]); else $('#datei').click(); }
+function tasteB() { if (Runde.brichAb()) return; if (frage) { const f = frage; frage = null; zeigeAnzeige(); f.nein?.(); } else if (sel >= liste.length && liste.length) waehle(liste.length - 1); }
 // Teilen: Die Karte ist ein Bild, und Bilder schicken Messenger aus dem Teilen-Menü immer als Foto: neu gerechnet,
 // das Spiel darin ist weg. Deshalb reist die Karte als Dokument, daran rechnet kein Messenger herum.
 // Safari gibt jede Datei ins Teilen-Menü: Die Karte geht roh als .spiel raus. Chrome lässt nur bekannte Dateiarten
@@ -720,7 +846,7 @@ async function pruefeUpdates() {
   if (!frisch.length) return;
   for (const k of frisch) gesehen[k.id] = update(k).version;
   localStorage.setItem('comsole:updates', JSON.stringify(gesehen));
-  melde(frisch.length === 1 ? `Update für ${titel(frisch[0])}: Version ${update(frisch[0]).version}` : `${frisch.length} Karten haben ein Update: Schalter oben, ALLE UPDATEN`);
+  melde(frisch.length === 1 ? `Update für ${titel(frisch[0])}: Version ${update(frisch[0]).version}` : `${frisch.length} Karten haben ein Update: START, ALLE UPDATEN`);
 }
 // Holt die neue Version einer Karte und steckt sie ins Regal. Gibt die neue Version zurück.
 // fortschritt(prozent) meldet, wie weit der Download ist. Kommen 20 Sekunden lang keine Daten, bricht er ab,
@@ -783,7 +909,6 @@ async function alleUpdaten() {
   melde(!fehlt.length ? (gut === 1 ? '1 Karte aktualisiert' : `${gut} Karten aktualisiert`)
     : gut ? `${gut} aktualisiert, ${fehlt.length} nicht: später noch einmal` : 'Update hat nicht geklappt. Später noch einmal!');
 }
-$('#alleUpdaten').onclick = () => alleUpdaten();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) pruefeUpdates(); });
 
 // ---------- Im Spiel ----------
@@ -793,6 +918,7 @@ const spielFenster = () => { try { return rahmen()?.contentWindow; } catch { ret
 async function spiele(id) {
   try { await bereit; } catch (e) { return melde(e.message); }
   spielId = id; pausiert = false; ton('start');
+  localStorage.setItem('comsole:gespielt:' + id, String(Date.now()));
   if (treff) schliesseTreff();
   rundenSpielId = imRundenspiel() ? id : null;
   Runde.da(rundenSpielId);
@@ -812,6 +938,11 @@ async function spiele(id) {
 }
 function beende() {
   ton('zurueck');
+  // Hat's gefallen? Einmal je Karte daran erinnern, dass man sie weiterschicken kann
+  if (spielId && !localStorage.getItem('comsole:teiltipp:' + spielId)) {
+    localStorage.setItem('comsole:teiltipp:' + spielId, '1'); teilTipp = spielId;
+    setTimeout(() => melde(`Gefallen? Mit ${tasteName('x')} die Karte an Freunde schicken`), 500);
+  }
   $('#buehne').replaceChildren(); spielId = null; pausiert = false;
   rundenSpielId = null; Runde.da(null); // als Gastgeber endet damit das Spiel für alle
   $('#spiel').hidden = true; $('#geraet').hidden = false; $('#hinweis').style.opacity = 0;
@@ -1028,6 +1159,7 @@ function hinweis(text) {
 function setzeTreff(art) { treff = art; $('#treff').hidden = false; zeigeTreff(); }
 function oeffneTreff() {
   if (treff || spielId) return;
+  if (menue) schliesseMenue();
   if (!Runde.geht()) return melde('Dieser Browser kann keine Runde aufbauen');
   frage = null; treffHinweis = null;
   if (Runde.rolle() === 'gastgeber') zeigeEinladung();
@@ -1232,18 +1364,23 @@ function schleife() {
     if (neu(15) || neu('r')) treffLauf(1, 0);
     if (neu(0)) document.activeElement?.closest('#treff') && document.activeElement.click();
     if (neu(1)) schliesseTreff();
+  } else if (menue) {
+    if (neu(12) || neu('o') || neu(14) || neu('l')) fokusLauf('#menueListe', -1);
+    if (neu(13) || neu('u') || neu(15) || neu('r')) fokusLauf('#menueListe', 1);
+    if (neu(0)) document.activeElement?.closest('#menueListe') && document.activeElement.click();
+    if (neu(1) || neu(9)) schliesseMenue();
   } else {
-    if (panel) {
-      if (neu(15) || neu('r') || neu(13) || neu('u')) fokusLauf('#tastenfeld', 1);
-      if (neu(14) || neu('l') || neu(12) || neu('o')) fokusLauf('#tastenfeld', -1);
-    } else {
-      if (neu(15) || neu('r')) waehle(sel + 1);
-      if (neu(14) || neu('l')) waehle(sel - 1);
-      if (neu(2)) $('#raus').click();
-    }
+    // Echter Controller: dieselben Tasten wie unten auf dem Bildschirm
+    if (neu(15) || neu('r')) waehle(sel + 1);
+    if (neu(14) || neu('l')) waehle(sel - 1);
+    if (neu(12) || neu('o')) blaettereInfo(-1);
+    if (neu(13) || neu('u')) blaettereInfo(1);
     if (neu(0)) { klack(); tasteA(); }
     if (neu(1)) { klack(); tasteB(); }
-    if (neu(3) || (neu(8) && !jetzt[9])) schalte();
+    if (neu(2)) { klack(); oeffneMenue('karte'); }
+    if (neu(3)) { klack(); oeffneTreff(); }
+    if (neu(8) && !jetzt[9]) { klack(); sortiereWeiter(); }
+    if (neu(9) && !jetzt[8]) { klack(); oeffneMenue('start'); }
   }
   vorher = jetzt;
   requestAnimationFrame(schleife);
@@ -1268,17 +1405,22 @@ addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { e.preventDefault(); schliesseTreff(); }
     return;
   }
-  if (frage || !panel) {
-    if (e.key === 'ArrowRight') { e.preventDefault(); waehle(sel + 1); }
-    if (e.key === 'ArrowLeft') { e.preventDefault(); waehle(sel - 1); }
-    if (e.key === 'Enter' && !e.target.closest('button,label')) { e.preventDefault(); tasteA(); }
-    if (e.key === 'Delete') $('#raus').click();
-    if (e.key === 't' || e.key === 'T') teile();
-    if (e.key === 'r' || e.key === 'R') oeffneTreff();
-  } else if (e.key.startsWith('Arrow')) { e.preventDefault(); fokusLauf('#tastenfeld', e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1); }
+  if (menue) {
+    if (e.key.startsWith('Arrow')) { e.preventDefault(); fokusLauf('#menueListe', e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1); }
+    if (e.key === 'Escape' || e.key === 'Backspace' || e.key === 'm' || e.key === 'M') { e.preventDefault(); schliesseMenue(); }
+    return;
+  }
+  if (e.key === 'ArrowRight') { e.preventDefault(); waehle(sel + 1); }
+  if (e.key === 'ArrowLeft') { e.preventDefault(); waehle(sel - 1); }
+  if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); blaettereInfo(e.key === 'ArrowDown' ? 1 : -1); }
+  if (e.key === 'Enter' && !e.target.closest('button')) { e.preventDefault(); tasteA(); }
   if (e.key === 'Escape' || e.key === 'Backspace') { e.preventDefault(); tasteB(); }
-  if (e.key === 's' || e.key === 'S') schalte();
-  if (e.key === 'Enter' && e.target.matches('label[for=datei]')) $('#datei').click();
+  const taste = e.key.toLowerCase();
+  if (taste === 'k' || e.key === 'Delete') oeffneMenue('karte');
+  if (taste === 't') teile();
+  if (taste === 'r') oeffneTreff();
+  if (taste === 's') sortiereWeiter();
+  if (taste === 'm') oeffneMenue('start');
 });
 
 // ---------- Größe, Start, Teilen ----------
@@ -1310,9 +1452,8 @@ async function holeEingang() {
 }
 if (kamGeteilt) history.replaceState(null, '', location.pathname + zusatz);
 
-$('#zurPresse').addEventListener('click', () => { location.href = 'presse.html'; });
 lcd($('#logo'), 1, () => 'CoMsole', { klein: true });
-zeigeTastenfeld();
+zeigeFilter();
 ladeRegal().then(() => { $('#tasteA').focus({ preventScroll: true }); pruefeUpdates(); });
 holeEingang();
 </script>
