@@ -41,8 +41,8 @@ Das Spiel füllt das ganze Fenster: Fernseher, Computer, Handy hoch und quer. Ni
 ### 2. Steuerung: Controller und Touch, nie nur Tastatur
 - **Controller** über die Gamepad-API in Standard-Belegung. Taste 0 bestätigt, Taste 1 geht zurück. Steuerkreuz und linker Stick lenken. PlayStation-, Xbox- und Nintendo-Controller kommen gleich belegt an.
 - **Touch** ist Pflicht. Es gibt zwei Wege:
-  - Nichts tun: Die CoMsole blendet auf Handys ein Steuerkreuz mit A, B, X, Y und START ein. Im Spiel kommt es als normaler Controller an.
-  - Eigene Touch-Steuerung bauen (tippen, wischen, ziehen) und `"touch": true` in die `spiel.json` schreiben. Dann bleibt das Steuerkreuz aus.
+  - Nichts tun: Die CoMsole blendet auf Handys einen Stick mit A, B, X, Y und START ein. Im Spiel kommt das als normaler Controller an, der Stick als linker Stick und als Steuerkreuz zugleich.
+  - Eigene Touch-Steuerung bauen (tippen, wischen, ziehen) und `"touch": true` in die `spiel.json` schreiben. Dann bleiben Stick und Knöpfe der CoMsole aus.
 - **Tastatur und Maus** sind willkommen (Pfeiltasten oder WASD, Leertaste für A, X für B), dürfen aber nie der einzige Weg sein.
 - Das Spiel muss sich ganz mit dem Controller bedienen lassen, auch Menüs, Neustart und Zurück.
 
