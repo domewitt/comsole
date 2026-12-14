@@ -30,6 +30,7 @@ import { MEHR_MODI, TEAM_FARBEN, TEAM_NAMEN, A0, arenaHalb, flaechenFaktor, star
 import { turnierMixin, GRADE } from './turnier.js';
 import { gesprochenerName } from './namenWalze.js';
 import { mehrMixin } from './mehrView.js';
+import { rundeMixin } from './rundeView.js';
 import { storyMixin } from './storyView.js';
 import { replayMixin } from './replay.js';
 import { Sichtschutz } from './sicht.js';
@@ -845,6 +846,8 @@ export class Arena {
 
   // Controller einmal pro Bild abfragen: Tasten im Kampf, ✕/○ und Steuerkreuz in den Menüs
   padUpdate() {
+    // Gast in einer CoMsole-Runde: Im Kampf liegt die Fernsteuerung über dem Spiel, der Controller gehört dann ihr
+    if (this.rundeFernAn) return;
     const p = this.pad, K = KNOPF;
     const zahl = this.zahlPads();
     // Weitere Controller: im Kampf gehören sie den anderen Menschen (nur Pause hier, fahren fragt ihre Steuerung selbst ab),
@@ -1251,6 +1254,8 @@ export class Arena {
     box.classList.remove('versteckt');
     box.innerHTML = '';
     requestAnimationFrame(() => this.app.tutorial?.setupGezeigt(this));
+    // CoMsole-Runde: nur die Runden-Arena (src/rundeView.js)
+    if (this.rundeAn()) { this.ansicht = 'mehr'; this.app.bauModus(); return this.zeigeRunde(box); }
     // Das Menü folgt dem Spielmodus: Story → Leiter, Turnier → Turnier, Arena → freies Duell oder Mehrspieler
     const m = this.app.spiel.modus || 'story';
     if (m === 'story') this.ansicht = 'leiter';
@@ -1385,7 +1390,7 @@ export class Arena {
       const v = vert[i] || { tasten: 'keine', pad: null }, pad = v.pad === null || v.pad === undefined ? null : this.pads[v.pad];
       return { nr: i, bot: b, tasten: v.tasten, pad, eingabe: pad && v.tasten === 'keine' ? 'pad' : 'tasten', padDa: !!pad?.verbunden };
     });
-    if (this.menschen.length > 1 && !this.menschen[0].pad) this.eingabe = 'tasten';
+    if (this.menschen.length > 1 && !this.menschen[0].pad && this.eingabe !== 'touch') this.eingabe = 'tasten';
     // Finisher nur im Zweikampf gegen den Computer
     this.finisherErlaubt = n === 2 && !zweiMenschen;
     this.ziele = new Map();
@@ -1446,7 +1451,7 @@ export class Arena {
     // Der Kommentar kennt den Aufbau beider Bots, um darüber zu fachsimpeln (nur im Zweikampf)
     const eigenK = auf.eigenKonfig || this.app.spiel.konfig, eigenBp = auf.eigenKonfig ? auf.liste[0].bp : this.app.bp;
     const aufbau = gd ? { sp: eigenK, ge: gd.konfig, werteSp: kennzahlen(eigenBp, eigenK).werte, werteGe: kennzahlen(gd.bp, gd.konfig).werte, pilot: gd.pilot } : null;
-    const modus = this.kampfArt === 'mehr' ? this.mehrWahl?.().modus : null, runde = this.kampfArt === 'turnier' ? this.app.spiel.turnier?.runde : null;
+    const modus = this.kampfArt === 'mehr' ? (this.kampf?.kommentarModus || this.mehrWahl?.().modus) : null, runde = this.kampfArt === 'turnier' ? this.app.spiel.turnier?.runde : null;
     // Für die Turnier-Ansage: Format, Energieklasse samt Preis, Spieltag, wer gegen wen fährt
     const tu = this.kampfArt === 'turnier' ? this.app.spiel.turnier : null, kl = tu && GRADE[tu.grad];
     const turnier = tu ? { format: tu.format, klasse: kl && (kl.energie === Infinity ? 'offen' : String(kl.energie)), preis: kl?.preis,
@@ -3430,7 +3435,7 @@ export class Arena {
       this.finisherBox.classList.toggle('scharf', !!this.finisher?.scharf);
       this.finisherBox.classList.toggle('wartet', fText.startsWith('KINO-FINISH in'));
     }
-    const zeigeHilfe = this.pad.verbunden && !this.intro && (this.countdown > 0 || this.pause) && !this.pauseSteuerung;
+    const zeigeHilfe = this.pad.verbunden && !this.padFremd(this.pad) && !this.intro && (this.countdown > 0 || this.pause) && !this.pauseSteuerung;
     if (zeigeHilfe && this.padHilfe.classList.contains('versteckt')) {
       const zeile = (taste, text) => el('div', {}, el('kbd', {}, taste), el('span', {}, text));
       const richtung = this.app.spiel.stick !== 'rc';
@@ -3741,4 +3746,4 @@ export class Arena {
   }
 }
 
-Object.assign(Arena.prototype, finisherMixin({ get A() { return A; } }), leichtFinisherMixin({ get A() { return A; } }), mehrMixin({ ARENEN }), turnierMixin({ ARENEN }), storyMixin({ ARENEN }), replayMixin());
+Object.assign(Arena.prototype, finisherMixin({ get A() { return A; } }), leichtFinisherMixin({ get A() { return A; } }), mehrMixin({ ARENEN }), rundeMixin({ ARENEN }), turnierMixin({ ARENEN }), storyMixin({ ARENEN }), replayMixin());
