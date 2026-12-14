@@ -51,9 +51,12 @@ const Runde = (() => {
     const finger = hol(/a=fingerprint:sha-256 ([0-9a-f:]+)/i).split(':').map((h) => String.fromCharCode(parseInt(h, 16))).join('');
     const alle = [...new Set([...sdp.matchAll(/a=candidate:\S+ 1 udp \d+ (\S+) (\d+) typ host/gi)].map((m) => m[1] + ':' + m[2]))];
     // Der Code soll klein bleiben, sonst liest ihn eine schwache Kamera (Laptop) nicht vom Handy ab: Im selben WLAN
-    // reichen die kurzen Adressen (IPv4 oder Deckname). Die langen (IPv6) reisen nur mit, wenn es keine kurzen gibt.
+    // reichen meist die kurzen Adressen (IPv4 oder Deckname). Eine öffentliche IPv6 reist trotzdem mit: Macht ein
+    // iPhone selbst den Hotspot, nennt Safari dort nur seine Mobilfunk-Adresse, nicht die im Hotspot. Über IPv6
+    // finden sich die Geräte dann trotzdem (der Hotspot reicht die IPv6 des Handys an alle weiter).
     const kurze = alle.filter((a) => !a.slice(0, a.lastIndexOf(':')).includes(':'));
-    const adressen = (kurze.length ? kurze : alle).slice(0, 3);
+    const weit = alle.find((a) => /^[23][0-9a-f]{0,3}:/i.test(a) && !kurze.includes(a));
+    const adressen = kurze.length ? [...kurze.slice(0, 3), ...(weit ? [weit] : [])] : alle.slice(0, 3);
     if (!finger || !adressen.length) throw new Error('Kein Netz gefunden. WLAN an?');
     return ['CR1', art + (hol(/a=setup:(\w+)/) === 'passive' ? 'p' : ''), hol(/a=ice-ufrag:(\S+)/), hol(/a=ice-pwd:(\S+)/), btoa(finger), adressen.join(','), ...(zu ? [zu] : [])].join('|');
   }
@@ -110,11 +113,24 @@ const Runde = (() => {
     v.zu = true;
     try { v.pc.close(); } catch { /* schon zu */ }
   }
-  // Ruft weg() genau einmal, wenn die Verbindung abreißt
+  // Ruft weg() genau einmal, wenn die Verbindung abreißt.
+  // Der Browser merkt einen Abriss manchmal erst nach einer halben Minute (oder nie, wenn ein Handy die Seite nur
+  // schlafen legt). Deshalb schicken sich beide Seiten jede Sekunde ein Lebenszeichen. Kam von einer Seite schon
+  // eins und dann STILLE lang nichts mehr, gilt sie als weg. Ältere CoMsolen schicken keins: Bei ihnen bleibt es
+  // beim Abriss, den der Browser meldet.
+  const STILLE = 6000;
   function horche(v, weg) {
     const pruefe = () => { if (!v.zu && (v.sicher.readyState === 'closed' || ['failed', 'closed'].includes(v.pc.connectionState))) { schliesse(v); weg(); } };
     v.sicher.addEventListener('close', pruefe);
     v.pc.addEventListener('connectionstatechange', pruefe);
+    v.gehoert = 0; // wann zuletzt etwas von der anderen Seite kam (0 = noch kein Lebenszeichen)
+    const hoert = (e) => { if (v.gehoert || e.data === 'P') v.gehoert = Date.now(); };
+    v.sicher.addEventListener('message', hoert); v.schnell.addEventListener('message', hoert);
+    const uhr = setInterval(() => {
+      if (v.zu) return clearInterval(uhr);
+      schicke(v.sicher, 'P');
+      if (v.gehoert && Date.now() - v.gehoert > STILLE) { clearInterval(uhr); schliesse(v); weg(); }
+    }, 1000);
   }
 
   // ---------- Gastgeber ----------
@@ -165,14 +181,27 @@ const Runde = (() => {
     if (gaeste.get(v.platz) !== v) return;
     gaeste.delete(v.platz); schliesse(v);
     stand.plaetze = stand.plaetze.filter((x) => x.p !== v.platz);
-    bei.melde(`Platz ${v.platz + 1} hat die Runde verlassen`);
     verkuende();
     if (anlauf) { anlauf.fehlt.delete(v.platz); pruefeAnlauf(); }
   }
   // Allen sagen, wer da ist und was läuft
   function verkuende() {
     for (const v of gaeste.values()) steuere(v, { k: 'stand', stand });
+    meldeAbgaenge(stand);
     bei.aenderung();
+  }
+  // Wer ist seit dem letzten Stand gegangen, aus der Runde oder aus dem laufenden Spiel? (Den Gastgeber meldet
+  // der Gast selbst: Geht der, ist die Runde zu Ende.)
+  let zuletzt = null;
+  function meldeAbgaenge(neu) {
+    const alt = zuletzt; zuletzt = neu && JSON.parse(JSON.stringify(neu));
+    if (!alt || !neu) return;
+    for (const x of alt.plaetze) {
+      if (x.p === ich || x.p === 0) continue;
+      const jetzt = neu.plaetze.find((y) => y.p === x.p);
+      if (!jetzt) bei.melde(`Platz ${x.p + 1} hat die Runde verlassen`);
+      else if (x.da && x.da === alt.laeuft && neu.laeuft === alt.laeuft && !jetzt.da) bei.melde(`Platz ${x.p + 1} hat das Spiel verlassen`);
+    }
   }
   function vomGast(v, kanal, text) {
     if (typeof text !== 'string' || gaeste.get(v.platz) !== v) return;
@@ -246,7 +275,7 @@ const Runde = (() => {
     } catch (e) { if (leitung === v) verlasse(); throw e; }
     v.sicher.addEventListener('message', (e) => vomGastgeber(v, e.data));
     v.schnell.addEventListener('message', (e) => vomGastgeber(v, e.data));
-    horche(v, () => { if (leitung !== v) return; const war = drin; raeumeAuf(); if (war) bei.beende('Die Runde ist zu Ende', true); bei.aenderung(); });
+    horche(v, () => { if (leitung !== v) return; const war = drin; raeumeAuf(); if (war) bei.beende('Verbindung zum Gastgeber weg. Die Runde ist zu Ende', true); bei.aenderung(); });
     return v.code;
   }
   function vomGastgeber(v, was) {
@@ -265,7 +294,7 @@ const Runde = (() => {
     if (was[0] !== 'K') return;
     let k; try { k = JSON.parse(was.slice(1)) || {}; } catch { return; }
     if (k.k === 'hallo') { ich = +k.platz; drin = true; }
-    else if (k.k === 'stand' && k.stand && Array.isArray(k.stand.plaetze)) { stand = k.stand; bei.aenderung(); }
+    else if (k.k === 'stand' && k.stand && Array.isArray(k.stand.plaetze)) { stand = k.stand; meldeAbgaenge(stand); bei.aenderung(); }
     else if (k.k === 'start') {
       if (bei.hatKarte(k.id, k.version)) steuere(v, { k: 'habe', id: k.id });
       else { steuere(v, { k: 'brauche', id: k.id }); bei.fortschritt('KARTE KOMMT'); }
@@ -352,7 +381,7 @@ const Runde = (() => {
     vergissZahl();
     for (const v of gaeste.values()) schliesse(v);
     gaeste.clear(); schliesse(offen); schliesse(leitung);
-    offen = leitung = anlauf = empfang = stand = null; rolle = null; drin = false; ich = 0;
+    offen = leitung = anlauf = empfang = stand = zuletzt = null; rolle = null; drin = false; ich = 0;
     bei.fortschritt(null);
   }
   // Runde verlassen (Gast) oder auflösen (Gastgeber)
