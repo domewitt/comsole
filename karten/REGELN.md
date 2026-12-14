@@ -22,15 +22,38 @@ Jede Karte trägt ein Siegel (`siegel.json`) ihrer Presse. Pressen können nur o
   Spieler können den Stand im Pause-Menü als Datei sichern, laden und löschen.
   IndexedDB und Cookies werden noch nicht getrennt, darum bitte `localStorage` benutzen.
 - Mikrofon: Spiele dürfen es benutzen (`getUserMedia`). Der Browser fragt die Spieler beim ersten Mal um Erlaubnis.
+- Runde: Mehrere CoMsolen im selben WLAN spielen zusammen, jeder auf seinem eigenen Gerät (siehe unten).
 - Ton aus: Die CoMsole schaltet Web Audio und `<audio>`/`<video>` stumm. `?stumm` in der Adresse schaltet ebenfalls ab.
 
+## Runde: jeder auf seinem Gerät
+Die Spieler verbinden ihre CoMsolen im Regal über **⇄ RUNDE** (QR-Code scannen, ohne Internet). Der Gastgeber startet die Karte für alle.
+Das Netz macht die CoMsole. Das Spiel schreibt `"runde": true` in die `spiel.json` und benutzt `window.CoMsoleRunde`:
+
+```js
+const runde = window.CoMsoleRunde || { ich: 0, spieler: [0], sende() {}, funke() {} }; // ohne CoMsole: allein
+runde.ich                 // mein Platz. Platz 0 ist der Gastgeber und immer dabei
+runde.spieler             // die Plätze aller, die gerade mitspielen, z. B. [0, 1, 3]
+runde.sende(daten)        // an alle anderen. Kommt sicher und in der richtigen Reihenfolge an
+runde.sende(daten, platz) // nur an einen Platz
+runde.funke(daten)        // für Dinge, die ständig neu kommen (Positionen): schnell, darf verloren gehen
+runde.beiDaten = (daten, von) => { };   // von = Platz des Absenders
+runde.beiSpielern = (spieler) => { };   // jemand ist dazugekommen oder gegangen
+```
+
+- `daten` ist alles, was JSON kann. Bitte klein halten, etwa 20 Funksprüche pro Sekunde reichen.
+- Allein gespielt ist man Platz 0 und einziger Spieler. Ein Spiel für Runden läuft so auch ohne Runde.
+- Bis zu 8 Spieler. Jedes Gerät rechnet sein eigenes Bild. Wer was entscheidet (z. B. den Start), legt das Spiel fest, am einfachsten Platz 0.
+- Wer später einsteigt, hat nichts von vorher mitbekommen: bei `beiSpielern` den Stand noch einmal schicken, wenn er ihn braucht.
+- Die Pause hält nur das eigene Gerät an, die anderen spielen weiter.
+- Ein Beispiel ist die Karte „Flitzer“ (`spiele/flitzer`).
+
 ## Was verboten ist
-- Internet: alles muss in der Karte liegen
+- Internet: alles muss in der Karte liegen (eine Runde läuft ohne Internet, direkt von Gerät zu Gerät)
 - Tastatur oder Maus als Pflicht
 - Code verschleiern: lesbar lassen, damit andere remixen können
 
 ## spiel.json
-`id`, `titel`, `version`, `von`, `spieler` ([min, max]), gern `art` (z. B. „Kampf“, „Rennen“, „Puzzle“) und `touch: true`, wenn das Spiel eine eigene Touch-Steuerung hat.
+`id`, `titel`, `version`, `von`, `spieler` ([min, max]), gern `art` (z. B. „Kampf“, „Rennen“, „Puzzle“), `touch: true`, wenn das Spiel eine eigene Touch-Steuerung hat, und `runde: true`, wenn es für Runden gebaut ist.
 Spieler, Art und Größe stehen unten auf der Kassette und in der Anzeige der CoMsole.
 
 ## Karte ändern

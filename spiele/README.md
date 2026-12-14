@@ -13,6 +13,8 @@ Vier kleine Spiele, fertig gepresst in `karten/`. Drei im grünen LCD-Look, Wort
 | Entwurf (`kraxelschlange/`) | Kraxelschlange: Kletter-Rätsel mit einer steifen Papierschlange. Kopf heben, solange Körper aufliegt, zur Seite, solange der Schwerpunkt passt, unter Bretter hangeln, solange oben noch was aufliegt. Neun Level bis zum Portal | Steuerkreuz, wischen oder neben den Kopf tippen. B zurück, Y neu |
 | Entwurf (`malzeit/`) | Malzeit: Papier-Straße in 3D-Sicht hinter der Kanone. Sie schießt von selbst, Tore wie ×3, +5 oder ÷2 auf drei Spuren verändern die Menge, oben muss die Burg fallen. Rote kommen entgegen und dürfen den Zaun unten nicht einreißen. Kisten geben Boni, Pulverfässer explodieren, die Burg macht Ausfälle. Acht Level | Links/rechts (wischen, tippen, Steuerkreuz) wählt nur die Spur. A, B oder Leertaste ruft den Riesen |
 
+| `flitzer` (noch nicht gepresst) | Rennen für eine Runde: bis zu 8 Spieler, jeder auf seinem Gerät, alle auf derselben Strecke. Geht auch allein gegen die Uhr | Das Auto gibt selbst Gas. Links/rechts lenken, runter oder B bremst. Platz 1 startet mit A |
+
 Auf dem Computer gehen auch Pfeiltasten (oder WASD), Leertaste = A, X = B. Jedes Spiel merkt sich seinen Rekord.
 
 ## Aufbau
