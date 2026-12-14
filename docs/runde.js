@@ -128,8 +128,16 @@ const Runde = (() => {
   const geoeffnet = (v, gegen) => new Promise((ok, nein) => {
     if (v.sicher.readyState === 'open') return ok();
     v.sicher.addEventListener('open', ok, { once: true });
-    setTimeout(() => nein(new Error(fern ? 'KEINE VERBINDUNG\nÜBERS INTERNET\nNOCHMAL VERSUCHEN' : 'KEINE VERBINDUNG\n' + netzVon('ICH', v.code) + '\n' + netzVon('GAST', gegen))), 20000);
+    setTimeout(() => nein(new Error(fern ? 'KEINE VERBINDUNG ' + (hatTurn() ? 'MIT' : 'OHNE') + ' TURN\nICH ' + wege(v.code) + '\nGAST ' + wege(gegen) : 'KEINE VERBINDUNG\n' + netzVon('ICH', v.code) + '\n' + netzVon('GAST', gegen))), 20000);
   });
+  // Für die Fehlermeldung übers Internet: Welche Wege hat ein Gerät genannt? H = im eigenen Netz, S = von außen
+  // gesehen (STUN), R = über TURN. Fehlt R auf beiden Seiten, kam TURN nicht an.
+  const hatTurn = () => (eisListe || []).some((e) => [].concat(e.urls).some((u) => /^turns?:/.test(u)));
+  function wege(code) {
+    const a = String(code || '').trim().split('|')[5]?.split(',') || [];
+    const zahl = (art) => a.filter((x) => (x.slice(0, 2) === art + '=') || (!art && !/^[sr]=/.test(x))).length;
+    return `H${zahl('')} S${zahl('s')} R${zahl('r')}`;
+  }
   // Für die Fehlermeldung: In welchem Netz meldet sich ein Gerät? Liegen die beiden in verschiedenen Netzen
   // (192.168.178 und 192.168.0 etwa) oder kommen nur Decknamen (.local), finden sie sich nicht.
   function netzVon(wer, code) {
@@ -313,10 +321,15 @@ const Runde = (() => {
     const v = neueVerbindung();
     rolle = 'gast'; drin = false; leitung = v; stand = null;
     try {
-      await v.pc.setRemoteDescription(angebot);
+      // Übers Internet bekommt der Browser die Adressen des Gastgebers erst, wenn er seine eigenen gesammelt hat:
+      // Kennt Chrome sie vorher, lässt er in der Antwort die Adressen von außen (STUN, TURN) weg. Ohne die kann
+      // der Gastgeber den Gast nicht erreichen, auch nicht über TURN (das lässt nur bekannte Adressen durch).
+      const zeilen = angebot.sdp.split('\r\n'), wege = fern ? zeilen.filter((z) => z.startsWith('a=candidate:')) : [];
+      await v.pc.setRemoteDescription(fern ? { type: 'offer', sdp: zeilen.filter((z) => !wege.includes(z)).join('\r\n') } : angebot);
       await v.pc.setLocalDescription(await v.pc.createAnswer());
       await gesammelt(v.pc);
       v.code = alsCode(v.pc.localDescription.sdp, 'a', String(code).trim().split('|')[2]);
+      for (const z of wege) await v.pc.addIceCandidate({ candidate: z.slice(2), sdpMid: '0', sdpMLineIndex: 0 }).catch(() => {});
     } catch (e) { if (leitung === v) verlasse(); throw e; }
     v.sicher.addEventListener('message', (e) => vomGastgeber(v, e.data));
     v.schnell.addEventListener('message', (e) => vomGastgeber(v, e.data));
@@ -537,6 +550,8 @@ const Runde = (() => {
     meinName: () => meinName, maleQr, scanne, antwortPasst,
     zahlcode, holeAntwort, tritBeiMitZahl, lassZahl: () => { zahlLauf++; }, mitZahl: () => !!VERMITTLER, zahl: () => (nummer ? nummer.zahl : null),
     geht: () => typeof RTCPeerConnection === 'function', fern: () => fern,
+    // Gast übers Internet: was bei einem Fehlschlag auf den Bildschirm kommt
+    diagnose: () => (leitung ? (hatTurn() ? 'MIT' : 'OHNE') + ' TURN · ICH ' + wege(leitung.code) + ' · ' + (leitung.pc.iceConnectionState || '').toUpperCase() : ''),
     rolle: () => rolle, ich: () => ich, drin: () => drin, stand: () => (drin ? stand : null),
     antwort: () => (rolle === 'gast' && leitung ? leitung.code : null),
     verteilt: () => !!anlauf,

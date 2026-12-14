@@ -1,2 +1,10 @@
 *.key
 freigabe-*.json
+
+# Wrangler/Cloudflare: lokaler Cache (enthält Konto-ID und E-Mail) und lokale Geheimnisse, nie ins Repo
+.wrangler/
+.dev.vars*
+.env
+.env.*
+node_modules/
+.claude/settings.local.json

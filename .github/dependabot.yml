@@ -1,0 +1,16 @@
+# Dependabot: meldet veraltete und verwundbare Abhängigkeiten als PR nach dev (nicht main, main ist der Deploy).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories:
+      - /spiele/roboter-kampf-arena/werkzeug/stimme
+      - /spiele/roboter-kampf-arena/werkzeug/versand
+    target-branch: dev
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
