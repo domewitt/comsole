@@ -5,7 +5,7 @@
 // 4. zeigt der Handy-Presse das Spiel, das sie gerade presst (presse-vorschau/<pfad>), damit sie das Kartenbild machen kann.
 importScripts('zip.js', 'siegel.js');
 
-const VERSION = 'comsole-16';
+const VERSION = 'comsole-17';
 const HUELLE = ['./', 'index.html', 'zip.js', 'siegel.js', 'pixelschrift.js', 'qr.js', 'runde.js', 'im-spiel.js', 'manifest.webmanifest',
   'symbole/symbol-192.png', 'symbole/symbol-512.png', 'symbole/symbol-maskable-512.png', 'symbole/apple-touch-icon.png'];
 // Die Presse lädt nicht jeder: Ihre Teile kommen erst in den Speicher, wenn jemand sie einmal öffnet
