@@ -42,7 +42,9 @@ npx wrangler secret put TURN_ID      # die „Turn Token ID“
 npx wrangler secret put TURN_TOKEN   # das „API Token“
 ```
 
-Der Vermittler gibt die TURN-Zugangsdaten nur an offene Runden heraus, jeweils für sechs Stunden.
+Der Vermittler gibt die TURN-Zugangsdaten nur an offene Runden übers Internet (sechsstellige Zahl) heraus, jeweils für sechs Stunden.
+
+**Schutz vor Missbrauch:** Pro Adresse (IP) und Viertelstunde höchstens 30 neue Runden, 30 Fehlgriffe auf unbekannte Zahlen (gegen das Durchprobieren) und 30 Helfer-Abrufe (TURN kostet). Darüber antwortet er mit 429. Die Grenzen stehen oben in `worker.js` (`GRENZEN`). Den Ordner `.wrangler/`, den `wrangler` beim Deploy anlegt, nie committen: Er enthält Konto-ID und E-Mail.
 
 ## Lokal ausprobieren
 

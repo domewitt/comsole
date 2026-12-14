@@ -1284,7 +1284,13 @@ async function betrittMitZahl(zahl) {
   // Die Antwort liegt beim Vermittler. Jetzt holt der Gastgeber sie ab, dann geht die Verbindung auf (siehe bei.aenderung).
   clearTimeout(betrittMitZahl.t);
   const weit = zahl.length === 6;
-  betrittMitZahl.t = setTimeout(() => { if (treff === 'verbindet' && !Runde.drin()) { Runde.verlasse(); zurueck(weit ? 'Keine Verbindung übers Internet. Ist die Einladung beim Gastgeber noch offen?' : 'Keine Verbindung. Sind beide im selben WLAN?'); } }, weit ? 45000 : 25000);
+  betrittMitZahl.t = setTimeout(() => {
+    if (treff !== 'verbindet' || Runde.drin()) return;
+    const was = weit ? Runde.diagnose() : ''; // vor dem Verlassen merken, danach ist die Verbindung weg
+    Runde.verlasse();
+    zurueck(weit ? 'KEINE VERBINDUNG\n' + was : 'Keine Verbindung. Sind beide im selben WLAN?');
+    if (weit) { clearTimeout(hinweis.t); hinweis.t = setTimeout(() => { treffHinweis = null; if (treff) zeigeTreff(); }, 20000); }
+  }, weit ? 45000 : 25000);
 }
 $('#ziffern').addEventListener('click', (e) => { const z = e.target.closest('[data-z]')?.dataset.z; if (z != null) tippe(z); });
 function treffLauf(dx, dy) { // im Ziffernfeld geht hoch/runter eine Reihe weiter

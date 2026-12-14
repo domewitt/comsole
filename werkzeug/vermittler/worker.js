@@ -19,6 +19,7 @@
 //   GET    /runde/<zahl>/antwort               (S)   -> {antwort} oder 204: noch keine
 //   DELETE /runde/<zahl>                       (S)   -> 204
 // (S) = nur der Gastgeber, mit „Authorization: Bearer <schluessel>“.
+// Zu viele neue Runden, Fehlgriffe (unbekannte Zahl) oder Helfer-Abrufe von einer Adresse -> 429 (siehe GRENZEN).
 
 const DAUER = 15 * 60 * 1000, MEISTE = 3000, LANG = 1200;
 const KOPF = {
@@ -27,6 +28,19 @@ const KOPF = {
 };
 const sage = (status, daten) => new Response(daten ? JSON.stringify(daten) : null,
   { status, headers: daten ? { ...KOPF, 'Content-Type': 'application/json' } : KOPF });
+// Schutz vor Missbrauch: Pro Adresse (IP) und Viertelstunde nur so viele neue Runden, Fehlgriffe auf unbekannte
+// Zahlen (sonst ließen sich die Zahlen durchprobieren) und Helfer-Abrufe (TURN-Zugänge kosten). Normales Spielen
+// bleibt weit darunter. Gezählt wird nur im Arbeitsspeicher, nach 15 Minuten ist alles vergessen.
+const GRENZEN = { neu: 30, fehlgriff: 30, eis: 30 }, FENSTER = 15 * 60 * 1000;
+const zaehler = new Map(); // "art|adresse" -> { n, bis }
+function zuViel(art, adresse, jetzt) {
+  if (zaehler.size > 20000) for (const [k, z] of zaehler) if (z.bis < jetzt) zaehler.delete(k);
+  const k = art + '|' + adresse;
+  let z = zaehler.get(k);
+  if (!z || z.bis < jetzt) zaehler.set(k, (z = { n: 0, bis: jetzt + FENSTER }));
+  return ++z.n > GRENZEN[art];
+}
+const langsam = () => sage(429, { fehler: 'Zu viele Versuche. Bitte in ein paar Minuten noch einmal.' });
 const gueltig = (text, art) => typeof text === 'string' && text.length <= LANG && text.startsWith('CR1|' + art);
 
 // STUN ist frei für alle. TURN (für Netze, in denen sich zwei Geräte nicht direkt erreichen, oft im Mobilfunk) gibt
@@ -51,6 +65,7 @@ export async function bediene(runden, anfrage, env) {
   const jetzt = Date.now();
   for (const [z, r] of runden) if (r.bis < jetzt) runden.delete(z);
   const [, wurzel, zahl, rest] = new URL(anfrage.url).pathname.split('/');
+  const adresse = anfrage.headers.get('CF-Connecting-IP') || 'lokal';
   if (wurzel !== 'runde') return sage(404, { fehler: 'Hier ist nur der Vermittler der CoMsole.' });
   let daten = {};
   if (anfrage.method === 'POST' || anfrage.method === 'PUT') {
@@ -61,6 +76,7 @@ export async function bediene(runden, anfrage, env) {
     if (anfrage.method !== 'POST') return sage(405);
     const lang = daten.lang === true;
     if (!lang && !gueltig(daten.einladung, 'o')) return sage(400, { fehler: 'Das ist keine Einladung.' });
+    if (zuViel('neu', adresse, jetzt)) return langsam();
     if (runden.size >= MEISTE) return sage(503, { fehler: 'Gerade sind zu viele Runden offen.' });
     let neu;
     do {
@@ -73,6 +89,7 @@ export async function bediene(runden, anfrage, env) {
   }
 
   const r = runden.get(zahl);
+  if (!r && zuViel('fehlgriff', adresse, jetzt)) return langsam();
   if (!r) return sage(404, { fehler: 'Diese Runde gibt es nicht (mehr).' });
   const gastgeber = anfrage.headers.get('Authorization') === 'Bearer ' + r.schluessel;
   if (!rest) {
@@ -85,7 +102,12 @@ export async function bediene(runden, anfrage, env) {
       return sage(204);
     }
   } else if (rest === 'eis') {
-    if (anfrage.method === 'GET') return sage(200, { iceServers: await eis(env) });
+    // Helfer (mit TURN) nur für Runden übers Internet (sechs Ziffern); im WLAN braucht niemand sie
+    if (anfrage.method === 'GET') {
+      if (zahl.length !== 6) return sage(404, { fehler: 'Helfer gibt es nur für Runden übers Internet.' });
+      if (zuViel('eis', adresse, jetzt)) return langsam();
+      return sage(200, { iceServers: await eis(env) });
+    }
   } else if (rest === 'antwort') {
     if (anfrage.method === 'POST') {
       if (!gueltig(daten.antwort, 'a')) return sage(400, { fehler: 'Das ist keine Antwort.' });
