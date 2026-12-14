@@ -4,7 +4,9 @@
 // Zwei (oder mehr) Spielinstanzen mit einer nachgebauten CoMsoleRunde, verbunden über den Elternrahmen.
 const q = new URLSearchParams(location.search), spiel = q.get('spiel'), n = +(q.get('n') || 2);
 const fenster = [];
-window.machRunde = (ich) => ({ ich, spieler: [...Array(n).keys()],
+// namen=Anna,Ben,… gibt den Plätzen Namen wie in der CoMsole (runde.namen)
+const namen = Object.fromEntries((q.get('namen') || '').split(',').filter(Boolean).map((x, i) => [i, x]));
+window.machRunde = (ich) => ({ ich, spieler: [...Array(n).keys()], namen,
   sende(d, an) { verteile(ich, d, an); }, funke(d, an) { if (Math.random() > +(q.get('verlust') || 0)) verteile(ich, d, an); } });
 function verteile(von, d, an) {
   const text = JSON.stringify(d);

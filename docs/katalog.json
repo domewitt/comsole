@@ -15,7 +15,7 @@
   },
   "flitzer": {
    "titel": "Flitzer",
-   "version": "1.0",
+   "version": "1.1",
    "datum": "2026-12-14",
    "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/flitzer.spiel.png"
   },
@@ -51,7 +51,7 @@
   },
   "luftkissen": {
    "titel": "Luftkissen",
-   "version": "1.1",
+   "version": "1.2",
    "datum": "2026-12-14",
    "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/luftkissen.spiel.png"
   },
@@ -63,7 +63,7 @@
   },
   "roboter-kampf-arena": {
    "titel": "Roboter Kampf Arena",
-   "version": "1.8",
+   "version": "1.9",
    "datum": "2026-12-14",
    "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/roboter-kampf-arena.spiel.png"
   },
@@ -105,7 +105,7 @@
   },
   "tipp-duell": {
    "titel": "Tipp-Duell",
-   "version": "1.1",
+   "version": "1.2",
    "datum": "2026-12-14",
    "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/tipp-duell.spiel.png"
   },
@@ -117,7 +117,7 @@
   },
   "wortbruecke": {
    "titel": "Wortbrücke",
-   "version": "1.1",
+   "version": "1.2",
    "datum": "2026-12-14",
    "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/wortbruecke.spiel.png"
   }
