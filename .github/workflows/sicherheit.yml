@@ -1,0 +1,73 @@
+# Tägliche Sicherheitsprüfung der CoMsole:
+#  1. Geheimnisse: gitleaks über die ganze Git-Historie (Schlüssel, Tokens, Passwörter)
+#  2. Verbotene Dateien: Pressen-Schlüssel (*.key), Freigaben, Wrangler-Cache, .env dürfen nie im Repo liegen
+#  3. Abhängigkeiten: npm audit für jede package-lock.json (nur lesen, nichts wird installiert)
+# Läuft täglich (Zeitpläne laufen bei GitHub nur auf main), bei jedem PR nach dev/main und auf Knopfdruck.
+name: Sicherheit
+
+on:
+  schedule:
+    - cron: '17 4 * * *'   # täglich 04:17 UTC
+  pull_request:
+    branches: [dev, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  geheimnisse:
+    name: Geheimnisse (gitleaks)
+    runs-on: ubuntu-latest
+    env:
+      GITLEAKS_VERSION: 8.30.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: gitleaks laden (mit Prüfsumme)
+        run: |
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          datei="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSLO "$base/$datei"
+          curl -fsSLO "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          grep " $datei\$" "gitleaks_${GITLEAKS_VERSION}_checksums.txt" | sha256sum -c -
+          tar -xzf "$datei" gitleaks
+      - name: Ganze Historie durchsuchen
+        run: ./gitleaks git --redact --verbose --exit-code 1 .
+
+  verbotene-dateien:
+    name: Verbotene Dateien
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Keine Schlüssel, Freigaben, Caches oder .env im Repo
+        run: |
+          treffer=$(git ls-files | grep -E '(^|/)(\.wrangler/|\.dev\.vars|\.env($|\.)|freigabe-[^/]*\.json$)|\.(key|pem|p12)$' | grep -vE '\.env\.example$' || true)
+          if [ -n "$treffer" ]; then echo "::error::Diese Dateien gehören nicht ins Repo:"; echo "$treffer"; exit 1; fi
+          echo "Sauber."
+
+  abhaengigkeiten:
+    name: Abhängigkeiten (npm audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: npm audit für jede package-lock.json
+        run: |
+          fehler=0
+          for lock in $(git ls-files '*package-lock.json'); do
+            ordner=$(dirname "$lock")
+            echo "::group::$ordner"
+            # Ab „high“ schlägt der Lauf fehl, „moderate“ und darunter wird nur angezeigt
+            (cd "$ordner" && npm audit --package-lock-only --audit-level=high) || fehler=1
+            echo "::endgroup::"
+          done
+          exit $fehler
