@@ -21,3 +21,4 @@ Fertig gebaut, aber noch nicht gepresst. Pressen auf dem Rechner mit dem Stammsc
 | Wortbrücke | `wortbruecke` | 1.0 | 2–8 | Wortspiel | fertig, mit Neustart-Taste | [spiele/wortbruecke/](spiele/wortbruecke/) |
 | Tiefenangel | `tiefenangel` | 1.0 | 1 | Geschick | fertig | [spiele/tiefenangel/](spiele/tiefenangel/) |
 | Kraxelschlange | `kraxelschlange` | 0.1 | 1 | Puzzle | Entwurf: 9 Level, Kletter-Physik | [spiele/kraxelschlange/](spiele/kraxelschlange/) |
+| Malzeit | `malzeit` | 0.1 | 1 | Action | Entwurf: 6 Level, Kanone, Mal-Tore, Riese | [spiele/malzeit/](spiele/malzeit/) |

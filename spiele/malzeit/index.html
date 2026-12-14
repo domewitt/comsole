@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Malzeit</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #f3e7cf; touch-action: none;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #sicher { position: fixed; left: 0; top: 0; width: 0; height: 0; visibility: hidden; pointer-events: none;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+</style>
+</head>
+<body>
+<canvas id="leinwand"></canvas>
+<div id="sicher"></div>
+<script>
+'use strict';
+// Malzeit – eine Papierkanone schießt kleine Schnipsel die Straße hinauf. Wer durch ein Tor läuft, wird vervielfacht:
+// „+5“ gibt fünf dazu, „×3“ macht aus einem drei. Oben steht die Burg der Roten. Ihre Leute kommen entgegen,
+// und wo ein Schnipsel einen Roten trifft, sind beide weg. Wer genug Schnipsel zur Burg bringt, reißt sie ein.
+// Kommen Rote unten an, kostet das ein Herz. Jeder Schuss lädt den Riesen auf, der durch die Roten walzt.
+// Steuerung: Finger halten und ziehen (schießt und lenkt). Pfeiltasten/Steuerkreuz lenken, A/Leertaste schießt,
+// B/X ruft den Riesen. START/Esc: Levelauswahl.
+
+// ===================== Grundlagen =====================
+const PARAM = new URLSearchParams(location.search);
+const BILD = PARAM.has('bild'), STUMM = PARAM.has('stumm');
+const leinwand = document.getElementById('leinwand');
+const g = leinwand.getContext('2d');
+let B = 300, H = 300, DPR = 1, RAND = { o: 0, u: 0, l: 0, r: 0 }, E = 1, uhr = 0;
+const SCHRIFT = 'system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif';
+const FARBE = {
+  papier: '#f3e7cf', sand: '#e9cf98', duene: '#d9b574', duene2: '#c99d5a', strasse: '#8e8f96', strich: '#f4efe2', zaun: '#8a5a2b',
+  wir: '#2f8fd8', wirHell: '#8cc8f2', rot: '#e5483a', rotHell: '#f49a8c', burg: '#b4473a', burgHell: '#d5705f', stein: '#cfc4b0',
+  plus: '#3aa6c9', mal: '#8a55c9', tinte: '#2d2a32', weiss: '#fffaf0', gold: '#f2b632', gruen: '#58a03c',
+};
+const kl = (v, a, b) => v < a ? a : v > b ? b : v;
+const mix = (a, b, t) => a + (b - a) * t;
+function rausch(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+function zufallMit(s) { s = s >>> 0 || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+let cache = {};
+function groesse() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2.5);
+  B = Math.max(100, window.innerWidth); H = Math.max(100, window.innerHeight);
+  leinwand.width = Math.round(B * DPR); leinwand.height = Math.round(H * DPR);
+  try {
+    const s = getComputedStyle(document.getElementById('sicher'));
+    RAND = { o: parseFloat(s.paddingTop) || 0, r: parseFloat(s.paddingRight) || 0, u: parseFloat(s.paddingBottom) || 0, l: parseFloat(s.paddingLeft) || 0 };
+  } catch (e) { RAND = { o: 0, u: 0, l: 0, r: 0 }; }
+  cache = {};
+}
+
+// ===================== Papier-Werkzeuge (wie beim Tipp-Duell) =====================
+let KORN = null;
+function kornMachen() {
+  const c = document.createElement('canvas'); c.width = c.height = 160;
+  const k = c.getContext('2d'), r = zufallMit(7);
+  for (let i = 0; i < 2600; i++) {
+    const a = r() * 0.16;
+    k.fillStyle = r() < 0.5 ? `rgba(255,255,255,${a})` : `rgba(70,45,20,${a})`;
+    k.fillRect(r() * 160, r() * 160, 1 + r() * 1.3, 1 + r() * 1.3);
+  }
+  k.lineWidth = 0.6;
+  for (let i = 0; i < 80; i++) {
+    const x = r() * 160, y = r() * 160, l = 4 + r() * 12, w = r() * 6.28;
+    k.strokeStyle = `rgba(90,60,30,${0.05 + r() * 0.08})`;
+    k.beginPath(); k.moveTo(x, y);
+    k.quadraticCurveTo(x + Math.cos(w) * l * 0.5 + r() * 3, y + Math.sin(w) * l * 0.5 + r() * 3, x + Math.cos(w) * l, y + Math.sin(w) * l);
+    k.stroke();
+  }
+  KORN = g.createPattern(c, 'repeat');
+}
+function schatten(st = 1) {
+  const p = E;
+  g.shadowColor = `rgba(55,35,15,${0.3 * Math.min(1.4, st)})`;
+  g.shadowBlur = 4 * p * st; g.shadowOffsetX = 1.2 * p * st; g.shadowOffsetY = 2 * p * st;
+}
+function papier(pfad, farbe, opt = {}) {
+  g.save(); if (opt.hoehe !== 0) schatten(opt.hoehe ?? 1);
+  g.fillStyle = farbe; g.fill(pfad); g.restore();
+  if (opt.korn !== 0 && KORN) { g.save(); g.globalAlpha = opt.korn ?? 0.9; g.fillStyle = KORN; g.fill(pfad); g.restore(); }
+}
+function zacken(punkte, amp, schritt, seed) {
+  const p = new Path2D(); let k = 0; const n = punkte.length;
+  for (let i = 0; i < n; i++) {
+    const [x0, y0] = punkte[i], [x1, y1] = punkte[(i + 1) % n];
+    const L = Math.hypot(x1 - x0, y1 - y0) || 1, m = Math.max(1, Math.min(60, Math.round(L / schritt)));
+    const nx = -(y1 - y0) / L, ny = (x1 - x0) / L;
+    for (let j = 0; j < m; j++) {
+      const t = j / m, o = (rausch(seed + k++) - 0.5) * amp;
+      const x = x0 + (x1 - x0) * t + nx * o, y = y0 + (y1 - y0) * t + ny * o;
+      if (i === 0 && j === 0) p.moveTo(x, y); else p.lineTo(x, y);
+    }
+  }
+  p.closePath(); return p;
+}
+function zackRechteck(x, y, w, h, seed, amp, schritt) {
+  return zacken([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], amp ?? Math.min(w, h) * 0.04 + 0.6, schritt ?? Math.max(3, Math.min(w, h) * 0.15), seed);
+}
+function zackKreis(x, y, r, seed, amp) {
+  const n = kl(Math.round(r * 0.9), 14, 90), p = new Path2D();
+  for (let i = 0; i < n; i++) {
+    const a = i / n * Math.PI * 2, rr = r + (rausch(seed + i) - 0.5) * (amp ?? r * 0.06);
+    const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr;
+    i ? p.lineTo(px, py) : p.moveTo(px, py);
+  }
+  p.closePath(); return p;
+}
+function klebe(x, y, l, b, w, seed) {
+  g.save(); g.translate(x, y); g.rotate(w);
+  const p = zacken([[-l / 2, -b / 2], [l / 2, -b / 2], [l / 2, b / 2], [-l / 2, b / 2]], b * 0.22, b * 0.25, seed);
+  g.fillStyle = 'rgba(250,240,205,0.72)'; g.fill(p);
+  g.restore();
+}
+function text(t, x, y, groesse, farbe, opt = {}) {
+  g.save();
+  g.font = `${opt.gewicht || 800} ${groesse}px ${SCHRIFT}`;
+  g.textAlign = opt.ausr || 'center'; g.textBaseline = 'middle'; g.fillStyle = farbe;
+  if (opt.breite) { const m = g.measureText(t).width; if (m > opt.breite) g.font = `${opt.gewicht || 800} ${groesse * opt.breite / m}px ${SCHRIFT}`; }
+  g.fillText(t, x, y); g.restore();
+}
+
+// ===================== Töne =====================
+let ac = null;
+function tonAn() {
+  if (STUMM) return;
+  try { if (!ac) { const K = window.AudioContext || window.webkitAudioContext; if (K) ac = new K(); } if (ac && ac.state === 'suspended') ac.resume().catch(() => {}); } catch (e) { /* kein Ton */ }
+}
+function ton(f, dauer = 0.08, o = {}) {
+  if (!ac || ac.state !== 'running') return;
+  const t = ac.currentTime + (o.nach || 0), osz = ac.createOscillator(), lt = ac.createGain();
+  osz.type = o.art || 'triangle'; osz.frequency.setValueAtTime(f, t);
+  if (o.bis) osz.frequency.exponentialRampToValueAtTime(o.bis, t + dauer);
+  lt.gain.setValueAtTime(o.laut ?? 0.08, t); lt.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
+  osz.connect(lt).connect(ac.destination); osz.start(t); osz.stop(t + dauer + 0.02);
+}
+const TON = {
+  schuss: () => ton(520 + Math.random() * 80, 0.03, { laut: 0.025, art: 'square' }),
+  tor: (n) => ton(600 + n * 60, 0.06, { laut: 0.03 }),
+  treffer: () => ton(180 + Math.random() * 60, 0.05, { art: 'square', laut: 0.02 }),
+  burg: () => ton(110, 0.08, { art: 'sawtooth', laut: 0.03 }),
+  herz: () => ton(160, 0.4, { bis: 60, art: 'sawtooth', laut: 0.07 }),
+  riese: () => { ton(130, 0.3, { bis: 260, laut: 0.1 }); ton(260, 0.3, { bis: 520, laut: 0.06, nach: 0.1 }); },
+  sieg: () => [523, 659, 784, 1047, 1319].forEach((f, i) => ton(f, 0.16, { nach: i * 0.1 })),
+  aus: () => [392, 330, 262].forEach((f, i) => ton(f, 0.25, { nach: i * 0.18, art: 'sawtooth', laut: 0.05 })),
+};
+let tonSperre = 0;
+const leise = (f) => { if (tonSperre <= 0) { f(); tonSperre = 0.025; } };
+
+// ===================== Level =====================
+// Die Straße ist 100 breit und 170 lang. Oben (y bis 24) steht die Burg, unten bei y 160 die Kanone.
+// Tore: x = Mitte, y, b = Breite, art '+' oder 'x', n = Wert, hin = Weg beim Hin- und Herfahren, tempo.
+// Rote: proSek = wie viele pro Sekunde kommen (steigt mit der Zeit um plus je Minute), brocken = alle wie viele Sekunden ein Dicker.
+const LEVEL = [
+  { name: 'Erster Schuss', burg: 120, rote: { proSek: 0.8, plus: 0.6, brocken: 0 },
+    tore: [{ x: 50, y: 95, b: 44, art: 'x', n: 2 }] },
+  { name: 'Plus oder Mal', burg: 260, rote: { proSek: 3, plus: 2.4, brocken: 0 },
+    tore: [{ x: 27, y: 112, b: 40, art: '+', n: 4 }, { x: 73, y: 112, b: 40, art: 'x', n: 2 }, { x: 50, y: 66, b: 38, art: 'x', n: 3 }] },
+  { name: 'Wackeltore', burg: 420, rote: { proSek: 4.5, plus: 3, brocken: 0 },
+    tore: [{ x: 50, y: 116, b: 30, art: 'x', n: 3, hin: 28, tempo: 0.6 }, { x: 50, y: 72, b: 26, art: 'x', n: 2, hin: 30, tempo: 0.9 }] },
+  { name: 'Die Brocken', burg: 520, rote: { proSek: 4.5, plus: 3, brocken: 4 },
+    tore: [{ x: 30, y: 118, b: 36, art: 'x', n: 2 }, { x: 70, y: 118, b: 36, art: '+', n: 6 }, { x: 50, y: 78, b: 34, art: 'x', n: 3, hin: 22, tempo: 0.5 }] },
+  { name: 'Torlauf', burg: 800, rote: { proSek: 5.5, plus: 3.5, brocken: 4 },
+    tore: [{ x: 20, y: 124, b: 30, art: '+', n: 3 }, { x: 50, y: 104, b: 26, art: 'x', n: 2, hin: 24, tempo: 0.7 }, { x: 78, y: 84, b: 30, art: 'x', n: 2 }, { x: 40, y: 62, b: 30, art: 'x', n: 3, hin: 18, tempo: 1 }] },
+  { name: 'Großer Sturm', burg: 2600, rote: { proSek: 7, plus: 4, brocken: 3 },
+    tore: [{ x: 50, y: 126, b: 24, art: 'x', n: 3, hin: 32, tempo: 1.1 }, { x: 25, y: 98, b: 34, art: '+', n: 8 }, { x: 75, y: 98, b: 34, art: 'x', n: 2 }, { x: 50, y: 66, b: 30, art: 'x', n: 4, hin: 26, tempo: 0.8 }] },
+];
+const STRASSE_B = 100, STRASSE_L = 170, BURG_Y = 24, KANONE_Y = 158, BODEN_Y = 166;
+const MAX_WIR = 900;
+
+// ===================== Zustand =====================
+let modus = BILD ? 'bild' : 'titel', wahl = 0, nr = 0, lv = null;
+let wir = [], rote = [], fetzen = [], tore = [], riesen = [];
+let kanone = { x: 50, ziel: 50 }, feuer = false, feuerUhr = 0, ladung = 0, herzen = 3, zaunHP = 0, burgHP = 0, zeit = 0, ende = null, roteUhr = 0, brockenUhr = 0;
+const LADUNG_VOLL = 45, ZAUN = 40;
+let bestand = [];
+try { bestand = JSON.parse(localStorage.getItem('bestand') || '[]'); } catch (e) { bestand = []; }
+LEVEL.forEach((_, i) => { if (typeof bestand[i] !== 'number') bestand[i] = -1; });
+const offen = (i) => i === 0 || bestand[i - 1] >= 0;
+function sichern() { try { localStorage.setItem('bestand', JSON.stringify(bestand)); } catch (e) { /* voll */ } }
+
+function starte(i) {
+  nr = i; lv = LEVEL[i]; modus = 'spiel';
+  wir = []; rote = []; fetzen = []; riesen = [];
+  tore = lv.tore.map((t, k) => ({ ...t, id: k, x0: t.x, blitz: 0 }));
+  kanone = { x: 50, ziel: 50 }; feuer = false; feuerUhr = 0; ladung = 0; herzen = 3; zaunHP = ZAUN; burgHP = lv.burg; zeit = 0; ende = null; roteUhr = 1.5; brockenUhr = lv.rote.brocken || 0;
+}
+
+// ===================== Ablauf =====================
+function schiesse() {
+  if (wir.length >= MAX_WIR) return;
+  wir.push({ x: kanone.x + (Math.random() - 0.5) * 2, y: KANONE_Y - 5, tore: 0, w: Math.random() * 6 });
+  ladung = Math.min(LADUNG_VOLL, ladung + 1);
+  leise(TON.schuss);
+}
+function rufeRiesen() {
+  if (modus !== 'spiel' || ende || ladung < LADUNG_VOLL) return;
+  ladung = 0; riesen.push({ x: kanone.x, y: KANONE_Y - 7, hp: 30 }); TON.riese();
+}
+function fetz(x, y, farbe, n = 3) {
+  if (fetzen.length > 260) return;
+  for (let i = 0; i < n; i++) fetzen.push({ x, y, vx: (Math.random() - 0.5) * 40, vy: (Math.random() - 0.5) * 40, t: 0.4 + Math.random() * 0.3, f: farbe, w: Math.random() * 6 });
+}
+
+function schrittSpiel(dt) {
+  zeit += dt; tonSperre -= dt;
+  // Kanone folgt dem Finger oder den Tasten
+  kanone.ziel = kl(kanone.ziel, 6, 94);
+  kanone.x += kl(kanone.ziel - kanone.x, -90 * dt, 90 * dt);
+  if (feuer && !ende) { feuerUhr -= dt; while (feuerUhr <= 0) { schiesse(); feuerUhr += 1 / 9; } } else feuerUhr = Math.max(0, feuerUhr - dt);
+
+  for (const t of tore) { if (t.hin) t.x = t.x0 + Math.sin(zeit * t.tempo * 2) * t.hin; t.x = kl(t.x, t.b / 2 + 1, STRASSE_B - t.b / 2 - 1); t.blitz = Math.max(0, t.blitz - dt * 3); }
+
+  // Rote kommen aus der Burg, mit der Zeit immer mehr
+  if (!ende) {
+    roteUhr -= dt;
+    const rate = lv.rote.proSek + lv.rote.plus * zeit / 60;
+    while (roteUhr <= 0) { rote.push({ x: 15 + Math.random() * 70, y: BURG_Y + 2, hp: 1, r: 1.6, dx: (Math.random() - 0.5) * 4 }); roteUhr += 1 / rate; }
+    if (lv.rote.brocken) { brockenUhr -= dt; if (brockenUhr <= 0) { rote.push({ x: 42 + Math.random() * 16, y: BURG_Y + 3, hp: 12, r: 3.6, brocken: true, dx: 0 }); brockenUhr += lv.rote.brocken; } }
+  }
+
+  // Unsere Schnipsel laufen hoch und vervielfachen sich in den Toren
+  const neu = [];
+  for (const u of wir) {
+    const vorher = u.y;
+    u.y -= 24 * dt; u.w += dt * 9;
+    for (const t of tore) {
+      const bit = 1 << t.id;
+      if (u.tore & bit || vorher < t.y || u.y >= t.y || Math.abs(u.x - t.x) > t.b / 2) continue;
+      u.tore |= bit; t.blitz = 1; leise(() => TON.tor(t.n));
+      const extra = t.art === 'x' ? t.n - 1 : t.n;
+      for (let k = 0; k < extra && wir.length + neu.length < MAX_WIR; k++)
+        neu.push({ x: kl(u.x + (Math.random() - 0.5) * 7, 2, 98), y: u.y + Math.random() * 3, tore: u.tore, w: Math.random() * 6 });
+    }
+  }
+  for (const n of neu) wir.push(n);
+
+  // Die Roten kommen aus dem Burgtor und halten auf die Kanone zu
+  for (const r of rote) { r.y += (r.brocken ? 8 : 13) * dt; r.x = kl(r.x + (kl(kanone.x - r.x, -2.5, 2.5) + r.dx) * dt, 3, 97); }
+  for (const z of riesen) z.y -= 11 * dt;
+
+  // Zusammenstöße: ein Raster für die Roten, damit es auch mit vielen schnell geht
+  const Z = 6, raster = new Map();
+  rote.forEach((r, i) => { const k = Math.floor(r.x / Z) + Math.floor(r.y / Z) * 100; (raster.get(k) || raster.set(k, []).get(k)).push(i); });
+  const nah = (x, y, rad, f) => {
+    const n = Math.ceil(rad / Z);
+    for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) {
+      const l = raster.get(Math.floor(x / Z) + a + (Math.floor(y / Z) + b) * 100); if (!l) continue;
+      for (const i of l) if (f(rote[i])) return true;
+    }
+    return false;
+  };
+  for (const u of wir) {
+    if (u.weg) continue;
+    nah(u.x, u.y, 5, (r) => {
+      if (r.hp <= 0) return false;
+      const d = r.r + 1.4;
+      if ((r.x - u.x) ** 2 + (r.y - u.y) ** 2 > d * d) return false;
+      u.weg = true; r.hp--; fetz(u.x, u.y, FARBE.wir, 2); if (r.hp <= 0) fetz(r.x, r.y, FARBE.rot, r.brocken ? 10 : 3); leise(TON.treffer);
+      return true;
+    });
+  }
+  for (const z of riesen) {
+    nah(z.x, z.y, 8, (r) => {
+      if (r.hp <= 0 || z.hp <= 0) return false;
+      const d = r.r + 4.2;
+      if ((r.x - z.x) ** 2 + (r.y - z.y) ** 2 > d * d) return false;
+      const schlag = Math.min(r.hp, z.hp); r.hp -= schlag; z.hp -= schlag * (r.brocken ? 0.5 : 0.25); fetz(r.x, r.y, FARBE.rot, 4); leise(TON.treffer);
+      return false;
+    });
+    // Der Riese schiebt die Roten vor sich zur Seite
+    for (const r of rote) if (r.hp > 0 && Math.abs(r.y - z.y) < 6 && Math.abs(r.x - z.x) < 7) r.x += Math.sign(r.x - z.x || 1) * 20 * dt;
+  }
+
+  // Ankommen: an der Burg schadet jeder Schnipsel, unten kostet jeder Rote ein Herz
+  for (const u of wir) if (!u.weg && u.y <= BURG_Y) { u.weg = true; burgHP--; fetz(u.x, BURG_Y, FARBE.stein, 1); leise(TON.burg); }
+  for (const z of riesen) if (z.hp > 0 && z.y <= BURG_Y + 2) { burgHP -= Math.ceil(z.hp) * 3; z.hp = 0; fetz(z.x, BURG_Y, FARBE.stein, 16); TON.burg(); }
+  for (const r of rote) if (r.hp > 0 && r.y >= BODEN_Y) {
+    if (!ende) { zaunHP -= r.brocken ? 6 : 1; herzen = Math.ceil(3 * Math.max(0, zaunHP) / ZAUN); leise(TON.herz); fetz(r.x, BODEN_Y, FARBE.rot, 4); }
+    r.hp = 0;
+  }
+
+  wir = wir.filter((u) => !u.weg); rote = rote.filter((r) => r.hp > 0); riesen = riesen.filter((z) => z.hp > 0);
+  for (const f of fetzen) { f.x += f.vx * dt; f.y += f.vy * dt; f.vx *= 0.92; f.vy *= 0.92; f.t -= dt; f.w += dt * 8; }
+  fetzen = fetzen.filter((f) => f.t > 0);
+
+  if (!ende && burgHP <= 0) {
+    burgHP = 0; ende = { sieg: true, zeit: 0 }; feuer = false; TON.sieg();
+    bestand[nr] = Math.max(bestand[nr], herzen); sichern();
+    for (let i = 0; i < 90; i++) fetzen.push({ x: 10 + Math.random() * 80, y: 6 + Math.random() * 16, vx: (Math.random() - 0.5) * 60, vy: (Math.random() - 0.3) * 60, t: 1 + Math.random(), f: ['#e5483a', '#2f8fd8', '#f2b632', '#58b9a6', '#e46b8f', '#7cc05a'][i % 6], w: Math.random() * 6 });
+    for (const r of rote) fetz(r.x, r.y, FARBE.rot, 2);
+    rote = [];
+  }
+  if (!ende && zaunHP <= 0) { ende = { sieg: false, zeit: 0 }; feuer = false; TON.aus(); }
+  if (ende) ende.zeit += dt;
+}
+
+// ===================== Eingabe =====================
+const gedrueckt = new Set();
+addEventListener('keydown', (e) => {
+  tonAn();
+  if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(e.key)) e.preventDefault();
+  if (e.repeat) return;
+  gedrueckt.add(e.key);
+  if (modus === 'titel') {
+    if (e.key === 'ArrowLeft' || e.key === 'a') waehle(-1, 0); else if (e.key === 'ArrowRight' || e.key === 'd') waehle(1, 0);
+    else if (e.key === 'ArrowUp' || e.key === 'w') waehle(0, -1); else if (e.key === 'ArrowDown' || e.key === 's') waehle(0, 1);
+    else if (e.key === ' ' || e.key === 'Enter') bestaetige();
+    return;
+  }
+  if (e.key === ' ' || e.key === 'Enter') { if (ende) bestaetige(); }
+  else if (e.key === 'x' || e.key === 'X' || e.key === 'Shift' || e.key === 'z' || e.key === 'Z') rufeRiesen();
+  else if (e.key === 'Escape' && !e.shiftKey) menue();
+});
+addEventListener('keyup', (e) => gedrueckt.delete(e.key));
+addEventListener('blur', () => { gedrueckt.clear(); feuer = false; });
+function tastenSpiel(dt) {
+  const l = gedrueckt.has('ArrowLeft') || gedrueckt.has('a') || gedrueckt.has('A'), r = gedrueckt.has('ArrowRight') || gedrueckt.has('d') || gedrueckt.has('D');
+  if (l || r) kanone.ziel = kanone.x + (r - l) * 8;
+  return gedrueckt.has(' ') || gedrueckt.has('ArrowUp') || gedrueckt.has('w') || gedrueckt.has('W');
+}
+function bestaetige() {
+  if (modus === 'titel') { if (offen(wahl)) starte(wahl); else TON.herz(); }
+  else if (ende && ende.zeit > 0.8) { if (ende.sieg && nr + 1 < LEVEL.length) starte(nr + 1); else if (ende.sieg) { modus = 'titel'; wahl = nr; } else starte(nr); }
+}
+function menue() { if (modus === 'spiel') { modus = 'titel'; wahl = nr; feuer = false; } }
+function waehle(dx, dy) { const sp = layoutTitel().spalten; wahl = kl(wahl + dx + dy * sp, 0, LEVEL.length - 1); ton(420, 0.04, { laut: 0.04 }); }
+
+let pads = {}, padFeuer = false;
+function leseController(dt) {
+  let liste = [];
+  try { liste = [...(navigator.getGamepads?.() || [])]; } catch (e) { /* keine */ }
+  padFeuer = false;
+  for (const p of liste) {
+    if (!p) continue;
+    const alt = pads[p.index] || {}, n = {};
+    const k = (i) => !!(p.buttons[i] && p.buttons[i].pressed), ax = p.axes[0] || 0, ay = p.axes[1] || 0;
+    n.l = k(14) || ax < -0.5; n.r = k(15) || ax > 0.5; n.o = k(12) || ay < -0.5; n.u = k(13) || ay > 0.5;
+    n.a = k(0) || k(7); n.b = k(1) || k(2) || k(6); n.st = k(9);
+    const d = (x) => n[x] && !alt[x];
+    if (Object.keys(n).some(d)) tonAn();
+    if (modus === 'titel') {
+      if (d('l')) waehle(-1, 0); if (d('r')) waehle(1, 0); if (d('o')) waehle(0, -1); if (d('u')) waehle(0, 1);
+      if (d('a') || d('st')) bestaetige();
+    } else if (modus === 'spiel') {
+      if (Math.abs(ax) > 0.25) kanone.ziel = kanone.x + ax * 9; else if (n.l || n.r) kanone.ziel = kanone.x + (n.r - n.l) * 8;
+      if (n.a) padFeuer = true;
+      if (d('a') && ende) bestaetige();
+      if (d('b')) rufeRiesen();
+      if (d('st')) menue();
+    }
+    pads[p.index] = n;
+  }
+}
+
+let finger = null;
+leinwand.addEventListener('pointerdown', (e) => {
+  e.preventDefault(); tonAn();
+  if (modus === 'titel') { const t = layoutTitel(); t.kacheln.forEach((k, i) => { if (e.clientX >= k.x && e.clientX <= k.x + k.w && e.clientY >= k.y && e.clientY <= k.y + k.h) { wahl = i; bestaetige(); } }); return; }
+  if (modus !== 'spiel') return;
+  if (ende) { bestaetige(); return; }
+  const h = layoutSpiel();
+  const im = (k) => (e.clientX - k.x) ** 2 + (e.clientY - k.y) ** 2 <= k.r * k.r;
+  if (im(h.knopfRiese)) { rufeRiesen(); return; }
+  if (e.clientX > h.knopfMenue.x && e.clientY < h.knopfMenue.y + h.knopfMenue.h && e.clientX < h.knopfMenue.x + h.knopfMenue.w) { menue(); return; }
+  finger = e.pointerId; leinwand.setPointerCapture?.(e.pointerId);
+  kanone.ziel = (e.clientX - h.ox) / h.s; feuer = true;
+});
+leinwand.addEventListener('pointermove', (e) => { if (e.pointerId !== finger || modus !== 'spiel') return; const h = layoutSpiel(); kanone.ziel = (e.clientX - h.ox) / h.s; });
+for (const n of ['pointerup', 'pointercancel']) leinwand.addEventListener(n, (e) => { if (e.pointerId === finger) { finger = null; feuer = false; } });
+
+// ===================== Aufteilung =====================
+function layoutSpiel() {
+  const o = RAND.o + 6, u = RAND.u + 6, kopf = kl(H * 0.06, 40, 60);
+  const verfH = H - o - u - kopf, s = Math.min((B - RAND.l - RAND.r - 8) / STRASSE_B, verfH / STRASSE_L);
+  const ox = (B - STRASSE_B * s) / 2, oy = o + kopf + (verfH - STRASSE_L * s) / 2;
+  const kr = Math.max(30, s * 9.5), quer = ox > kr * 3;
+  return {
+    s, ox, oy, kopf, o,
+    knopfRiese: quer ? { x: ox + STRASSE_B * s + kr * 1.6, y: oy + STRASSE_L * s - kr * 1.4, r: kr } : { x: B - RAND.r - kr - 10, y: oy + STRASSE_L * s - kr * 3.4, r: kr },
+    knopfMenue: { x: B - RAND.r - kopf * 0.85 - 8, y: o, w: kopf * 0.85, h: kopf * 0.85 },
+  };
+}
+function layoutTitel() {
+  const quer = B > H * 1.1, spalten = quer ? 3 : 2, zeilen = Math.ceil(LEVEL.length / spalten);
+  const top = RAND.o + H * (quer ? 0.42 : 0.5), unten = H - RAND.u - H * 0.08;
+  const gap = 12, w = Math.min(200, (B - RAND.l - RAND.r - 32 - gap * (spalten - 1)) / spalten), h = Math.min(w * 0.55, (unten - top - gap * (zeilen - 1)) / zeilen);
+  const x0 = (B - (w * spalten + gap * (spalten - 1))) / 2;
+  return { spalten, kacheln: LEVEL.map((_, i) => ({ x: x0 + (i % spalten) * (w + gap), y: top + Math.floor(i / spalten) * (h + gap), w, h })) };
+}
+
+// ===================== Zeichnen =====================
+function hintergrund() {
+  g.fillStyle = FARBE.sand; g.fillRect(0, 0, B, H);
+  if (KORN) { g.save(); g.globalAlpha = 0.9; g.fillStyle = KORN; g.fillRect(0, 0, B, H); g.restore(); }
+  // Dünen aus Packpapier
+  const r = zufallMit(3);
+  for (let k = 0; k < 9; k++) {
+    const x = r() * B, y = r() * H, w = 60 + r() * Math.max(B, H) * 0.25, hh = w * (0.25 + r() * 0.2);
+    const p = zacken([[x - w / 2, y + hh * 0.3], [x - w * 0.1, y - hh], [x + w * 0.05, y - hh * 0.9], [x + w / 2, y + hh * 0.3]], 3, 10, k * 17);
+    papier(p, k % 2 ? FARBE.duene : FARBE.duene2, { hoehe: 0.6, korn: 0.7 });
+  }
+}
+function strasse(h) {
+  if (!cache.strasse) {
+    const { s, ox, oy } = h;
+    cache.strasse = { p: zackRechteck(ox, oy, STRASSE_B * s, STRASSE_L * s, 12, 2, 12) };
+  }
+  const { s, ox, oy } = h;
+  papier(cache.strasse.p, FARBE.strasse, { hoehe: 1.3 });
+  g.save(); g.clip(cache.strasse.p);
+  g.strokeStyle = FARBE.strich; g.globalAlpha = 0.7; g.lineWidth = Math.max(1.5, s * 0.8); g.setLineDash([s * 6, s * 6]);
+  for (const x of [33, 67]) { g.beginPath(); g.moveTo(ox + x * s, oy + BURG_Y * s); g.lineTo(ox + x * s, oy + STRASSE_L * s); g.stroke(); }
+  g.setLineDash([]); g.globalAlpha = 1;
+  // Ziellinie unten: hier dürfen keine Roten ankommen
+  g.fillStyle = 'rgba(229,72,58,0.25)'; g.fillRect(ox, oy + BODEN_Y * s, STRASSE_B * s, (STRASSE_L - BODEN_Y) * s);
+  g.fillStyle = FARBE.wir; g.fillRect(ox, oy + BODEN_Y * s, STRASSE_B * s * Math.max(0, zaunHP) / ZAUN, (STRASSE_L - BODEN_Y) * s);
+  g.restore();
+  // Holzzaun links und rechts
+  g.save(); g.strokeStyle = FARBE.zaun; g.lineWidth = Math.max(2, s * 0.9); g.lineCap = 'round';
+  for (const x of [0.6, STRASSE_B - 0.6]) {
+    g.beginPath(); g.moveTo(ox + x * s, oy + BURG_Y * s); g.lineTo(ox + x * s, oy + STRASSE_L * s); g.stroke();
+    for (let y = BURG_Y + 4; y < STRASSE_L; y += 8) { g.beginPath(); g.arc(ox + x * s, oy + y * s, s * 0.9, 0, 6.3); g.fillStyle = FARBE.zaun; g.fill(); }
+  }
+  g.restore();
+}
+function burg(h) {
+  const { s, ox, oy } = h, w = STRASSE_B * s, y0 = oy, y1 = oy + BURG_Y * s;
+  const p = new Path2D();
+  // Mauer mit Zinnen
+  const z = 8, zw = w / z;
+  const pk = [[ox, y1]];
+  for (let i = 0; i < z; i++) { const x = ox + i * zw; pk.push([x, y0 + s * 6], [x + zw * 0.5, y0 + s * 6], [x + zw * 0.5, y0 + s * 9], [x + zw, y0 + s * 9]); }
+  pk.push([ox + w, y0 + s * 6], [ox + w, y1]);
+  const mauer = zacken(pk, 1.5, 8, 4);
+  papier(mauer, FARBE.burg, { hoehe: 1.4 });
+  g.save(); g.clip(mauer); g.strokeStyle = 'rgba(60,20,15,0.25)'; g.lineWidth = Math.max(1, s * 0.35);
+  for (let y = y0 + s * 11; y < y1; y += s * 4) for (let x = ox + ((y / s) % 8 < 4 ? 0 : s * 4); x < ox + w; x += s * 8) g.strokeRect(x, y, s * 8, s * 4);
+  g.restore();
+  // Tor in der Mitte
+  const tor = new Path2D(); tor.moveTo(ox + w / 2 - s * 9, y1); tor.lineTo(ox + w / 2 - s * 9, y1 - s * 7); tor.arc(ox + w / 2, y1 - s * 7, s * 9, Math.PI, 0); tor.lineTo(ox + w / 2 + s * 9, y1); tor.closePath();
+  papier(tor, '#4a2622', { hoehe: 0.3, korn: 0.4 });
+  // Lebensbalken als Papierschild
+  const frac = Math.max(0, burgHP) / lv.burg;
+  const sb = s * 44, sh = s * 7, sx = ox + w / 2 - sb / 2, sy = y0 + s * 11;
+  papier(zackRechteck(sx, sy, sb, sh, 8, 1.2, 6), FARBE.weiss, { hoehe: 0.8 });
+  g.fillStyle = FARBE.rot; g.fillRect(sx + s, sy + s, (sb - 2 * s) * frac, sh - 2 * s);
+  text(String(Math.max(0, Math.ceil(burgHP))), ox + w / 2, sy + sh / 2 + 0.5, sh * 0.8, FARBE.tinte, { gewicht: 900 });
+}
+function torZeichnen(t, h) {
+  const { s, ox, oy } = h, x0 = ox + (t.x - t.b / 2) * s, x1 = ox + (t.x + t.b / 2) * s, y = oy + t.y * s, d = s * 4;
+  const farbe = t.art === 'x' ? FARBE.mal : FARBE.plus;
+  g.save(); g.globalAlpha = 0.55 + t.blitz * 0.3;
+  const p = zackRechteck(x0, y - d, x1 - x0, d * 1.6, t.id * 7 + 3, 1, 6);
+  g.fillStyle = farbe; g.fill(p);
+  g.restore();
+  for (const x of [x0, x1]) papier(zackRechteck(x - s * 1.1, y - d * 1.3, s * 2.2, d * 2.1, x | 0, 0.8, 4), FARBE.zaun, { hoehe: 0.8 });
+  text((t.art === 'x' ? '×' : '+') + t.n, (x0 + x1) / 2, y - d * 0.2, Math.min(d * 1.2, (x1 - x0) * 0.5), FARBE.weiss, { gewicht: 900 });
+}
+// Viele kleine Figuren auf einmal: erst alle Schatten, dann alle Körper, dann alle Augen
+function figuren(liste, h, farbe, hell, rad, auf) {
+  const { s, ox, oy } = h;
+  const sh = new Path2D(), k = new Path2D(), au = new Path2D();
+  for (const u of liste) {
+    const r = (u.r || rad) * s, x = ox + u.x * s + Math.sin(u.w || 0) * s * 0.3, y = oy + u.y * s;
+    sh.moveTo(x + r * 0.35 + r, y + r * 0.55); sh.arc(x + r * 0.35, y + r * 0.55, r, 0, 6.3);
+    k.moveTo(x + r, y); k.arc(x, y, r, 0, 6.3);
+    if (r > 2.2) { const ay = y + (auf ? -r * 0.3 : r * 0.3), ar = Math.max(0.8, r * 0.22); au.moveTo(x - r * 0.35 + ar, ay); au.arc(x - r * 0.35, ay, ar, 0, 6.3); au.moveTo(x + r * 0.35 + ar, ay); au.arc(x + r * 0.35, ay, ar, 0, 6.3); }
+  }
+  g.fillStyle = 'rgba(40,30,20,0.28)'; g.fill(sh);
+  g.fillStyle = farbe; g.fill(k);
+  if (KORN) { g.save(); g.globalAlpha = 0.6; g.fillStyle = KORN; g.fill(k); g.restore(); }
+  g.fillStyle = FARBE.weiss; g.fill(au);
+}
+function kanoneZeichnen(h) {
+  const { s, ox, oy } = h, x = ox + kanone.x * s, y = oy + KANONE_Y * s;
+  for (const dx of [-4.5, 4.5]) papier(zackKreis(x + dx * s, y + s * 3, s * 2.4, 60 + dx), '#3a3940', { hoehe: 0.7, korn: 0.4 });
+  const rohr = new Path2D(); rohr.roundRect ? rohr.roundRect(x - s * 2.6, y - s * 8, s * 5.2, s * 9, s * 2.2) : rohr.rect(x - s * 2.6, y - s * 8, s * 5.2, s * 9);
+  papier(rohr, FARBE.wir, { hoehe: 1 });
+  papier(zackKreis(x, y + s * 1.5, s * 4.6, 66), FARBE.wirHell, { hoehe: 1 });
+  papier(zackKreis(x, y - s * 8, s * 2.9, 67), '#1f6aa8', { hoehe: 0.3, korn: 0.3 });
+}
+function riesenZeichnen(h) {
+  const { s, ox, oy } = h;
+  for (const z of riesen) {
+    const x = ox + z.x * s, y = oy + z.y * s, r = s * (3.4 + Math.min(1.6, z.hp / 20));
+    papier(zackKreis(x, y, r, 70), '#1f6aa8', { hoehe: 1.3 });
+    papier(zackKreis(x, y - r * 0.1, r * 0.75, 71), FARBE.wir, { hoehe: 0.3 });
+    // Krone aus Goldpapier
+    const kr = zacken([[x - r * 0.6, y - r * 0.55], [x - r * 0.6, y - r * 1.15], [x - r * 0.3, y - r * 0.85], [x, y - r * 1.3], [x + r * 0.3, y - r * 0.85], [x + r * 0.6, y - r * 1.15], [x + r * 0.6, y - r * 0.55]], 0.8, 4, 9);
+    papier(kr, FARBE.gold, { hoehe: 0.6 });
+    for (const sx of [-1, 1]) { g.fillStyle = FARBE.weiss; g.beginPath(); g.arc(x + sx * r * 0.3, y - r * 0.15, r * 0.18, 0, 6.3); g.fill(); g.fillStyle = FARBE.tinte; g.beginPath(); g.arc(x + sx * r * 0.3, y - r * 0.22, r * 0.08, 0, 6.3); g.fill(); }
+  }
+}
+function knopfRiese(h) {
+  const k = h.knopfRiese, voll = ladung >= LADUNG_VOLL, f = ladung / LADUNG_VOLL;
+  g.save(); g.translate(k.x, k.y); if (voll) g.scale(1 + Math.sin(uhr * 8) * 0.05, 1 + Math.sin(uhr * 8) * 0.05);
+  papier(zackKreis(0, 0, k.r, 80), voll ? FARBE.gold : FARBE.weiss, { hoehe: 1.2 });
+  g.strokeStyle = FARBE.wir; g.lineWidth = k.r * 0.16; g.lineCap = 'round';
+  g.beginPath(); g.arc(0, 0, k.r * 0.8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f); g.stroke();
+  text('RIESE', 0, k.r * 0.05, k.r * 0.34, voll ? FARBE.tinte : 'rgba(45,42,50,0.5)', { gewicht: 900, breite: k.r * 1.3 });
+  g.restore();
+}
+function herzZeichnen(x, y, r, voll) {
+  const p = new Path2D();
+  p.moveTo(x, y + r * 0.9); p.bezierCurveTo(x - r * 1.4, y, x - r * 0.8, y - r * 1.1, x, y - r * 0.35); p.bezierCurveTo(x + r * 0.8, y - r * 1.1, x + r * 1.4, y, x, y + r * 0.9);
+  papier(p, voll ? FARBE.rot : 'rgba(45,42,50,0.18)', { hoehe: voll ? 0.6 : 0, korn: voll ? 0.6 : 0 });
+}
+function knopfMenue(k) {
+  papier(zackRechteck(k.x, k.y, k.w, k.h, 5, 1.5, 5), FARBE.weiss, { hoehe: 0.8 });
+  g.save(); g.strokeStyle = FARBE.tinte; g.lineWidth = Math.max(2, k.w * 0.07); g.lineCap = 'round';
+  const cx = k.x + k.w / 2, cy = k.y + k.h / 2, r = k.w * 0.24;
+  g.beginPath(); for (const d of [-0.55, 0, 0.55]) { g.moveTo(cx - r, cy + d * r * 1.2); g.lineTo(cx + r, cy + d * r * 1.2); } g.stroke(); g.restore();
+}
+
+function zeichneSpiel() {
+  const h = layoutSpiel();
+  E = Math.max(0.6, h.s / 3);
+  hintergrund(); strasse(h); burg(h);
+  for (const t of tore) torZeichnen(t, h);
+  figuren(rote.filter((r) => !r.brocken), h, FARBE.rot, FARBE.rotHell, 1.6, false);
+  figuren(rote.filter((r) => r.brocken), h, '#a3261c', FARBE.rotHell, 3.6, false);
+  figuren(wir, h, FARBE.wir, FARBE.wirHell, 1.5, true);
+  riesenZeichnen(h);
+  for (const f of fetzen) { g.save(); g.globalAlpha = kl(f.t * 2, 0, 1); g.translate(h.ox + f.x * h.s, h.oy + f.y * h.s); g.rotate(f.w); g.fillStyle = f.f; g.fillRect(-h.s * 0.8, -h.s * 0.5, h.s * 1.6, h.s); g.restore(); }
+  kanoneZeichnen(h);
+  knopfRiese(h);
+  // Kopfzeile: Herzen, Name, Anzahl Schnipsel, Menü
+  const ky = h.o + h.kopf * 0.42, hr = h.kopf * 0.2;
+  for (let i = 0; i < 3; i++) herzZeichnen(RAND.l + 22 + i * hr * 2.6, ky, hr, i < herzen);
+  text(`${nr + 1} · ${lv.name}`, B / 2, h.o + h.kopf * 0.36, Math.min(h.kopf * 0.36, 24), FARBE.tinte, { breite: B * 0.5 });
+  knopfMenue(h.knopfMenue);
+  text(`Zaun ${Math.max(0, zaunHP)} · ${wir.length} unterwegs`, B / 2, h.o + h.kopf * 0.85, Math.min(h.kopf * 0.24, 14), 'rgba(45,42,50,0.75)', { gewicht: 700, breite: B * 0.5 });
+  if (zeit < 4 && !ende) {
+    const a = kl((4 - zeit) / 0.5, 0, 1);
+    g.save(); g.globalAlpha = a;
+    text(finger !== null || feuer ? '' : 'Halten zum Schießen, ziehen zum Zielen', B / 2, h.oy + 140 * h.s, Math.max(13, h.s * 4), FARBE.weiss, { gewicht: 800, breite: STRASSE_B * h.s * 0.9 });
+    g.restore();
+  }
+  if (ende) endeZeichnen();
+}
+function endeZeichnen() {
+  const a = kl(ende.zeit / 0.3, 0, 1), w = Math.min(B * 0.82, 420), hh = Math.min(H * 0.32, 230);
+  g.save(); g.globalAlpha = a; g.translate(B / 2, H / 2); g.rotate(-0.02);
+  papier(zackRechteck(-w / 2, -hh / 2, w, hh, 9, 2, 9), FARBE.weiss, { hoehe: 1.6 });
+  klebe(-w * 0.35, -hh / 2, 70, 20, -0.25, 4); klebe(w * 0.35, -hh / 2, 70, 20, 0.3, 6);
+  const letzte = nr + 1 >= LEVEL.length;
+  text(ende.sieg ? (letzte ? 'Alle Burgen gefallen!' : 'Burg gefallen!') : 'Überrannt!', 0, -hh * 0.2, hh * 0.19, FARBE.tinte, { breite: w * 0.85 });
+  if (ende.sieg) for (let i = 0; i < 3; i++) herzZeichnen((i - 1) * hh * 0.2, hh * 0.08, hh * 0.08, i < herzen);
+  else text('Zu viele Rote sind durchgekommen', 0, hh * 0.08, hh * 0.08, FARBE.tinte, { gewicht: 600, breite: w * 0.85 });
+  if (ende.zeit > 0.8 && Math.sin(uhr * 5) > -0.4) text(ende.sieg ? (letzte ? 'A oder Tippen: zur Auswahl' : 'A oder Tippen: nächste Burg') : 'A oder Tippen: noch mal', 0, hh * 0.32, hh * 0.085, FARBE.tinte, { gewicht: 600, breite: w * 0.85 });
+  g.restore();
+}
+
+function banner(cx, cy, w, gr) {
+  g.save(); g.translate(cx, cy); g.rotate(-0.03);
+  const hh = gr * 1.25;
+  papier(zackRechteck(-w / 2, -hh / 2, w, hh, 3, 2.5, 10), FARBE.mal, { hoehe: 1.5 });
+  text('MALZEIT', 0, gr * 0.02, gr * 0.85, FARBE.weiss, { gewicht: 900, breite: w * 0.86 });
+  klebe(-w / 2 + gr * 0.2, -hh / 2 + gr * 0.05, gr * 0.9, gr * 0.28, -0.6, 2); klebe(w / 2 - gr * 0.2, -hh / 2 + gr * 0.05, gr * 0.9, gr * 0.28, 0.6, 5);
+  g.restore();
+}
+// Kleine Szene für Titel und Kartenbild: ein Tor macht aus wenigen viele
+function szene(x, y, w, hh) {
+  const s = Math.min(w / 100, hh / 90), ox = x + (w - 100 * s) / 2, oy = y + (hh - 90 * s) / 2;
+  const h = { s, ox, oy: oy - 70 * s };
+  const p = zackRechteck(ox, oy, 100 * s, 90 * s, 21, 2, 12);
+  papier(p, FARBE.strasse, { hoehe: 1.3 });
+  g.save(); g.clip(p);
+  g.strokeStyle = FARBE.strich; g.globalAlpha = 0.7; g.lineWidth = Math.max(1.5, s * 0.8); g.setLineDash([s * 6, s * 6]);
+  for (const lx of [33, 67]) { g.beginPath(); g.moveTo(ox + lx * s, oy); g.lineTo(ox + lx * s, oy + 90 * s); g.stroke(); }
+  g.restore();
+  torZeichnen({ x: 50, y: 70 + 45, b: 46, art: 'x', n: 3, id: 1, blitz: 0.4 }, h);
+  const r = zufallMit(5), vor = [], nach = [], feind = [];
+  for (let i = 0; i < 10; i++) vor.push({ x: 50 + (r() - 0.5) * 30, y: 70 + 50 + r() * 26, w: r() * 6 });
+  for (let i = 0; i < 46; i++) nach.push({ x: 50 + (r() - 0.5) * 50, y: 70 + 18 + r() * 24, w: r() * 6 });
+  for (let i = 0; i < 26; i++) feind.push({ x: 15 + r() * 70, y: 70 + 3 + r() * 12, w: r() * 6 });
+  figuren(feind, h, FARBE.rot, FARBE.rotHell, 2.4, false);
+  figuren(nach, h, FARBE.wir, FARBE.wirHell, 2.3, true);
+  figuren(vor, h, FARBE.wir, FARBE.wirHell, 2.3, true);
+  const kx = ox + 50 * s, ky = oy + 84 * s;
+  papier(zackKreis(kx, ky, s * 6, 66), FARBE.wirHell, { hoehe: 1 });
+  papier(zackKreis(kx, ky - s * 7, s * 3.5, 67), '#1f6aa8', { hoehe: 0.5 });
+}
+function zeichneTitel() {
+  E = Math.max(0.7, Math.min(B, H) / 400);
+  hintergrund();
+  const t = layoutTitel(), top = t.kacheln[0].y, bw = Math.min(B * 0.8, 440), gr = Math.min(bw * 0.2, top * 0.18);
+  banner(B / 2, RAND.o + gr * 0.9, bw, gr);
+  text('Mal drei, mal vier – Hauptsache viele', B / 2, RAND.o + gr * 1.9, kl(gr * 0.3, 12, 22), FARBE.tinte, { gewicht: 700, breite: B - 30 });
+  szene(B * 0.1, RAND.o + gr * 2.3, B * 0.8, top - (RAND.o + gr * 2.3) - 12);
+  t.kacheln.forEach((k, i) => {
+    const auf = offen(i), gew = bestand[i] >= 0, sel = i === wahl;
+    g.save(); g.translate(k.x + k.w / 2, k.y + k.h / 2); g.rotate((rausch(i * 3) - 0.5) * 0.06); if (sel) g.scale(1.06, 1.06);
+    papier(zackRechteck(-k.w / 2, -k.h / 2, k.w, k.h, 30 + i, 1.5, 7), auf ? (gew ? '#dcebf7' : FARBE.weiss) : '#e2d8c6', { hoehe: sel ? 1.6 : 0.8 });
+    if (sel) { g.strokeStyle = FARBE.tinte; g.lineWidth = 3; g.strokeRect(-k.w / 2 + 4, -k.h / 2 + 4, k.w - 8, k.h - 8); }
+    g.globalAlpha = auf ? 1 : 0.4;
+    text(String(i + 1), -k.w * 0.32, 0, k.h * 0.5, FARBE.tinte, { gewicht: 900 });
+    text(LEVEL[i].name, k.w * 0.1, -k.h * 0.13, k.h * 0.18, FARBE.tinte, { gewicht: 700, breite: k.w * 0.56 });
+    if (gew) for (let j = 0; j < 3; j++) herzZeichnen(k.w * (0.0 + j * 0.1), k.h * 0.2, k.h * 0.08, j < bestand[i]);
+    else text(auf ? 'Burg: ' + LEVEL[i].burg : 'noch zu', k.w * 0.1, k.h * 0.2, k.h * 0.15, FARBE.tinte, { gewicht: 600 });
+    g.restore();
+  });
+  text('Steuerkreuz wählen, A spielen', B / 2, H - RAND.u - H * 0.035, kl(H * 0.022, 11, 17), FARBE.tinte, { gewicht: 600, breite: B - 30 });
+}
+function zeichneBild() {
+  E = Math.max(0.7, Math.min(B, H) / 400);
+  hintergrund();
+  const bw = B * 0.84, gr = bw * 0.2;
+  banner(B / 2, H * 0.13, bw, gr);
+  szene(B * 0.06, H * 0.26, B * 0.88, H * 0.7);
+}
+
+// ===================== Hauptschleife =====================
+let zuletzt = performance.now();
+function lauf(jetzt) {
+  const dt = Math.min(0.04, (jetzt - zuletzt) / 1000); zuletzt = jetzt; uhr += dt;
+  leseController(dt);
+  if (modus === 'spiel') {
+    const taste = tastenSpiel(dt);
+    if (finger === null) feuer = (taste || padFeuer) && !ende;
+    schrittSpiel(dt);
+  }
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (modus === 'spiel') zeichneSpiel(); else if (modus === 'bild') zeichneBild(); else zeichneTitel();
+  requestAnimationFrame(lauf);
+}
+groesse(); kornMachen();
+addEventListener('resize', groesse);
+requestAnimationFrame(lauf);
+</script>
+</body>
+</html>

@@ -11,6 +11,7 @@ Vier kleine Spiele, fertig gepresst in `karten/`. Drei im grünen LCD-Look, Wort
 | noch nicht gepresst (`tiefenangel/`) | Tiefenangel: Haken an Fischen und Quallen vorbei in die Tiefe lenken, beim Aufholen möglichst viele Fische einsammeln. Drei Würfe, ganz unten liegt eine Perle | links/rechts lenkt. Handy: linke oder rechte Bildhälfte halten |
 | noch nicht gepresst (`wortbruecke/`) | Wortbrücke: Zu zweit oder mehr, alle zusammen. Einer sieht die gesuchten Wörter und sagt laut ein einziges Wort, das sie verbindet, die anderen tippen an, was gemeint ist. Acht Runden | Wörter und Tasten antippen, oder mit dem Steuerkreuz wählen und A drücken |
 | Entwurf (`kraxelschlange/`) | Kraxelschlange: Kletter-Rätsel mit einer steifen Papierschlange. Kopf heben, solange Körper aufliegt, zur Seite, solange der Schwerpunkt passt, unter Bretter hangeln, solange oben noch was aufliegt. Neun Level bis zum Portal | Steuerkreuz, wischen oder neben den Kopf tippen. B zurück, Y neu |
+| Entwurf (`malzeit/`) | Malzeit: Die Kanone schießt Schnipsel die Straße hoch, Tore wie ×3 oder +5 vervielfachen sie, oben muss die Burg fallen. Rote kommen entgegen und dürfen den Zaun unten nicht einreißen. Sechs Level | Finger halten und ziehen. Steuerkreuz lenkt, A schießt, B ruft den Riesen |
 
 Auf dem Computer gehen auch Pfeiltasten (oder WASD), Leertaste = A, X = B. Jedes Spiel merkt sich seinen Rekord.
 
