@@ -1139,6 +1139,11 @@ Object.assign(Runde.bei, {
   beende(grund, immer) { zeigeLade(null); const war = imRundenspielWar(); if (war) beende(); if (war || immer) melde(grund); },
   daten(text, von) { if (imRundenspiel()) spielFenster()?.CoMsoleSpiel?.rundeDaten?.(text, von); },
   frage: (name) => frageTuer(name),
+  nameVorDerTuer(name) { // der Name des wartenden Gastes kam erst jetzt
+    if (!vorDerTuer) return;
+    vorDerTuer.name = name;
+    if (treff === 'reinlassen') { $('#treffListe').dataset.art = ''; zeigeTreff(); }
+  },
   draussen(grund) {
     clearTimeout(betrittMitZahl.t);
     if (treff === 'verbindet') { eingabe = ''; setzeTreff('zahl'); hinweis(grund); } else melde(grund);

@@ -47,17 +47,19 @@ const gueltig = (text, art) => typeof text === 'string' && text.length <= LANG &
 // es nur mit einem TURN-Schlüssel von Cloudflare (README): Er gibt kurzlebige Zugangsdaten nur an offene Runden.
 const STUN = [{ urls: ['stun:stun.cloudflare.com:3478'] }];
 async function eis(env) {
-  if (!env || !env.TURN_ID || !env.TURN_TOKEN) return STUN;
+  // Was schiefgeht, landet im Log (npx wrangler tail), nie beim Spieler und nie mit dem Token
+  if (!env || !env.TURN_ID || !env.TURN_TOKEN) { console.log('TURN: Geheimnis fehlt', { id: !!env?.TURN_ID, token: !!env?.TURN_TOKEN }); return STUN; }
   try {
     const a = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${env.TURN_ID}/credentials/generate-ice-servers`, {
       method: 'POST', headers: { Authorization: 'Bearer ' + env.TURN_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ ttl: 6 * 3600 }),
     });
-    if (!a.ok) return STUN;
+    if (!a.ok) { console.log('TURN: Cloudflare sagt', a.status, (await a.text()).slice(0, 300)); return STUN; }
     const { iceServers } = await a.json();
     // Adressen auf Port 53 blockieren Browser: weglassen
     const liste = (Array.isArray(iceServers) ? iceServers : [iceServers]).map((s) => ({ ...s, urls: [].concat(s.urls).filter((u) => !/:53(\?|$)/.test(u)) }));
+    console.log('TURN: ok', liste.map((x) => [].concat(x.urls).length).join('+'), 'Adressen');
     return liste.length ? liste : STUN;
-  } catch { return STUN; }
+  } catch (f) { console.log('TURN: Fehler', String(f).slice(0, 200)); return STUN; }
 }
 
 export async function bediene(runden, anfrage, env) {
