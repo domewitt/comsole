@@ -1,0 +1,102 @@
+{
+  "liga01": {
+    "songId": "pZsYSH19AUeUYIfDJGDz",
+    "liga": "Hinterhof-Liga",
+    "bpm": 76,
+    "range": {
+      "startMs": 10000,
+      "endMs": 40000
+    },
+    "modell": "music_v2_5"
+  },
+  "liga02": {
+    "songId": "ftmnnH9pwqVMntoEtP54",
+    "liga": "Kreisliga",
+    "bpm": 80,
+    "range": {
+      "startMs": 10000,
+      "endMs": 40000
+    },
+    "modell": "music_v2_5"
+  },
+  "liga03": {
+    "songId": "XB66pWbQnEJM5X4ndrkB",
+    "liga": "Bezirksmeisterschaft",
+    "bpm": 84,
+    "range": {
+      "startMs": 10000,
+      "endMs": 40000
+    },
+    "modell": "music_v2_5"
+  },
+  "liga04": {
+    "songId": "szTG62FUo7x6t5rgy2hU",
+    "liga": "Sägewerk-Pokal",
+    "bpm": 88,
+    "range": {
+      "startMs": 10000,
+      "endMs": 40000
+    },
+    "modell": "music_v2_5"
+  },
+  "liga05": {
+    "songId": "P8DW3wW7QhMBPuJVWoKA",
+    "liga": "Landesmeisterschaft",
+    "bpm": 92,
+    "range": {
+      "startMs": 10000,
+      "endMs": 40000
+    },
+    "modell": "music_v2_5"
+  },
+  "liga06": {
+    "songId": "IydoyphKghKxMUIHu5wd",
+    "liga": "Bundesliga",
+    "bpm": 96,
+    "range": {
+      "startMs": 10000,
+      "endMs": 40000
+    },
+    "modell": "music_v2_5"
+  },
+  "liga07": {
+    "songId": "2MRKHjSvOv7eVGlMsn5c",
+    "liga": "Hausbot-Hölle",
+    "bpm": 100,
+    "range": {
+      "startMs": 10000,
+      "endMs": 40000
+    },
+    "modell": "music_v2_5"
+  },
+  "liga08": {
+    "songId": "YzGzyq6wLDPe9aeuQAAT",
+    "liga": "Europatour",
+    "bpm": 112,
+    "range": {
+      "startMs": 10000,
+      "endMs": 40000
+    },
+    "modell": "music_v2_5"
+  },
+  "liga09": {
+    "songId": "eG8m5PzCNZN4m0HknRRk",
+    "liga": "WM-Qualifikation",
+    "bpm": 124,
+    "range": {
+      "startMs": 10000,
+      "endMs": 40000
+    },
+    "modell": "music_v2_5"
+  },
+  "liga10": {
+    "songId": "QN8jF8safhKUAqo433De",
+    "liga": "Weltfinale",
+    "bpm": 134,
+    "range": {
+      "startMs": 10000,
+      "endMs": 40000
+    },
+    "modell": "music_v2_5"
+  }
+}

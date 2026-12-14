@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Schwebe-Prüfung</title>
+<!-- Findet Deko-Grundformen ohne Kontakt: tastet die echten Meshes (mit organischen Fasen, Waffen, Rädern) mit ~1,5 mm ab
+     und meldet jedes Teil, das weder den Bot noch ein anderes festes Teil berührt. Aufruf: schwebe.html?n=1,2,3 (ohne n: alle 150).
+     Ergebnis steht als JSON in window.ergebnis und als Text im Body. -->
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
+<style>body { background: #16304d; color: #f6f4ee; font: 14px monospace; white-space: pre-wrap; }</style>
+</head><body><div id="aus"></div>
+<script type="module">
+import * as THREE from 'three';
+import { KAT } from '../../src/module.js';
+import { buildPartObject, verlaeufeMalen } from '../../src/meshes.js';
+import { gegnerFuerStufe } from '../../src/leiter.js';
+
+const q = new URLSearchParams(location.search);
+const ns = q.get('n') ? q.get('n').split(',').map(Number) : Array.from({ length: 150 }, (_, i) => i + 1);
+const SCHRITT = 1.5e-3, ZELLE = 1.5e-3;   // Abtastung und Rasterzelle in m: Kontakt = Abstand unter etwa 2–3 mm
+const schluessel = (p) => `${Math.floor(p.x / ZELLE)},${Math.floor(p.y / ZELLE)},${Math.floor(p.z / ZELLE)}`;
+
+// Oberflächenpunkte eines Meshes in Weltkoordinaten (Dreiecke gleichmäßig unterteilt)
+function punkte(mesh) {
+  const g = mesh.geometry, pos = g.attributes.position, idx = g.index, aus = [];
+  const n = idx ? idx.count : pos.count, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  const inst = mesh.isInstancedMesh ? mesh.count : 1, mi = new THREE.Matrix4(), m = new THREE.Matrix4();
+  for (let k = 0; k < inst; k++) {
+    m.copy(mesh.matrixWorld);
+    if (mesh.isInstancedMesh) { mesh.getMatrixAt(k, mi); m.multiply(mi); }
+    for (let i = 0; i < n; i += 3) {
+      const ia = idx ? idx.getX(i) : i, ib = idx ? idx.getX(i + 1) : i + 1, ic = idx ? idx.getX(i + 2) : i + 2;
+      a.fromBufferAttribute(pos, ia).applyMatrix4(m); b.fromBufferAttribute(pos, ib).applyMatrix4(m); c.fromBufferAttribute(pos, ic).applyMatrix4(m);
+      const s = Math.min(40, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / SCHRITT));
+      for (let u = 0; u <= s; u++) for (let v = 0; v <= s - u; v++) {
+        const w = s - u - v;
+        aus.push(new THREE.Vector3().addScaledVector(a, u / s).addScaledVector(b, v / s).addScaledVector(c, w / s));
+      }
+    }
+  }
+  return aus;
+}
+
+function pruefe(nr) {
+  const g = gegnerFuerStufe(nr);
+  const innen = new THREE.Group(), teile = [];
+  for (const p of g.bp.parts) { const o = buildPartObject(p, KAT); innen.add(o); teile.push([p, o]); }
+  innen.updateMatrixWorld(true);
+  const fest = new Set(), knoten = [];
+  for (const [p, o] of teile) {
+    const istForm = /^deko-/.test(p.id) && p.grundform;
+    if (istForm) { const ms = []; o.traverse((m) => { if (m.isMesh) ms.push(m); }); knoten.push({ name: `${p.id} ${p.grundform.art.slice(5)} ${p.farbe}`, pos: p.pos.map(Math.round), ms }); continue; }
+    // Anbau an Waffe/Rad: jede Halter-Gruppe ist ein eigener Knoten, der Rest des Teils ist fest
+    const anbau = new Map();
+    o.traverse((m) => {
+      if (!m.isMesh) return;
+      if (m.userData.deko && !m.userData.decal) {
+        let h = m; while (h.parent && h.parent.userData.deko) h = h.parent;
+        if (!anbau.has(h)) anbau.set(h, []);
+        anbau.get(h).push(m);
+      } else if (!m.userData.deko) for (const pt of punkte(m)) fest.add(schluessel(pt));
+    });
+    for (const [h, ms] of anbau) knoten.push({ name: `${p.id} Anbau`, pos: p.pos.map(Math.round), ms });
+  }
+  for (const k of knoten) k.zellen = [...new Set(k.ms.flatMap((m) => punkte(m).map(schluessel)))];
+  const nachbarn = [];
+  for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) nachbarn.push([x, y, z]);
+  const beruehrt = (k) => k.zellen.some((z) => { const [x, y, w] = z.split(',').map(Number); return nachbarn.some(([a, b, c]) => fest.has(`${x + a},${y + b},${w + c}`)); });
+  let offen = knoten.slice(), weiter = true;
+  while (weiter) {
+    weiter = false;
+    for (const k of offen.slice()) if (beruehrt(k)) { k.zellen.forEach((z) => fest.add(z)); offen.splice(offen.indexOf(k), 1); weiter = true; }
+  }
+  return { n: nr, name: g.name, schwebt: offen.map((k) => `${k.name} @${k.pos.join(',')}`) };
+}
+
+window.ergebnis = [];
+const aus = document.getElementById('aus');
+for (const n of ns) {
+  const r = pruefe(n);
+  window.ergebnis.push(r);
+  if (r.schwebt.length) aus.textContent += `${n} ${r.name}: ${r.schwebt.length}\n  ${r.schwebt.join('\n  ')}\n`;
+  await new Promise((res) => setTimeout(res, 0));
+}
+document.title = 'fertig';
+</script></body></html>

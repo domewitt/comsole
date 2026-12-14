@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Roboter Kampf Arena</title>
+  <link rel="icon" type="image/svg+xml" href="bilder/mutter-icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <!-- Schriften für Deko-Tattoos -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@400;500;600;700&family=Caveat:wght@500;600&family=Source+Serif+4:ital@0;1&family=Bangers&family=Black+Ops+One&family=Kaushan+Script&family=Permanent+Marker&family=Pirata+One&family=Russo+One&display=swap">
+  <link rel="stylesheet" href="styles.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+      "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.12.0/rapier.es.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <header>
+    <div class="logo"><img class="logo-mutter" src="bilder/mutter-kopf.svg" alt=""><span>ROBOTER KAMPF ARENA</span></div>
+    <div class="modus-block">
+      <button data-tab="menue" id="menue-knopf" title="Hauptmenü: Storymodus, Turnier oder Arena wählen">Menü</button>
+      <span id="modus-name" class="modus-name"></span><small id="kopf-status"></small>
+    </div>
+    <button id="fp-anzeige" title="Forschungspunkte – zur Forschung"></button>
+    <nav>
+      <button data-tab="arena" data-modi="story turnier arena"><span id="kampf-name" class="tab-name">Kampf</span></button>
+      <button data-tab="garage" data-modi="story turnier arena"><span class="tab-name">Garage</span></button>
+      <button data-tab="forschung" data-modi="story"><span class="tab-name">Forschung</span></button>
+      <button data-tab="quests" data-modi="story"><span class="tab-name">Aufträge</span><span id="quest-marke"></span></button>
+      <button data-tab="admin" title="Balance austarieren und Entwicklermodus – nur in der Entwicklerversion, in der Versandfassung fehlt dieser Reiter">Dev</button>
+      <div id="musik"><button id="musik-pult-knopf" class="ghost klein" title="Ton: Lautstärke, Techno oder Metal, stumm – und unter „Mehr Einstellungen“ alles Weitere"><span id="musik-icon"></span>Ton</button></div>
+      <button id="pad-knopf" class="ghost klein" title="Kein Controller erkannt – anklicken für Hilfe"></button>
+      <button id="ton-knopf" class="ghost klein" title="Ganzer Ton an/aus: Musik, Geräusche, Publikum und Kommentar"></button>
+      <button id="spielstand-knopf" class="ghost klein" title="Spielstand als Datei speichern, laden oder neu anfangen">Spielstand</button>
+    </nav>
+  </header>
+  <main>
+    <section id="view-menue" class="view"></section>
+    <section id="view-garage" class="view"></section>
+    <section id="view-forschung" class="view"></section>
+    <section id="view-quests" class="view"></section>
+    <section id="view-admin" class="view"></section>
+    <section id="view-arena" class="view">
+      <div class="arena-wrap">
+        <div id="arena-canvas" class="canvas-wrap"></div>
+      </div>
+    </section>
+  </main>
+  <div id="laden"><img src="bilder/logo-rka.svg" alt="Roboter Kampf Arena"><span class="lade-strich" aria-hidden="true"></span><small>Physik wird geladen …</small></div>
+  <script src="runde.js"></script>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

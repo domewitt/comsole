@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Botschmiede – Gegner in 3D</title>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
+<style>
+  html, body { margin: 0; height: 100%; background: #1d3b5f; color: #f6f4ee; font: 15px 'Barlow Condensed', 'Arial Narrow', sans-serif; overflow: hidden; }
+  body { display: flex; }
+  #liste { width: 230px; flex: none; overflow-y: auto; background: #16304d; }
+  #liste div { padding: 4px 10px; cursor: pointer; white-space: nowrap; border-left: 3px solid transparent; }
+  #liste div:hover { background: #21456c; } #liste div.an { background: #2c5a8a; border-left-color: #ffc857; }
+  #liste div.boss { color: #ffc857; } #liste i { display: inline-block; width: 32px; opacity: .55; font-style: normal; }
+  #buehne { flex: 1; position: relative; }
+  #info { position: absolute; left: 20px; top: 16px; pointer-events: none; text-shadow: 0 1px 3px #0008; }
+  #info b { display: block; font-size: 38px; letter-spacing: .03em; line-height: 1.05; } #info small { opacity: .7; letter-spacing: .12em; text-transform: uppercase; }
+  #info span { display: block; opacity: .85; }
+  #hilfe { position: absolute; right: 16px; bottom: 12px; opacity: .7; font-size: 13px; }
+  #hilfe label { cursor: pointer; margin-left: 12px; }
+  #notiz { position: absolute; right: 16px; top: 16px; width: 320px; background: #16304de8; padding: 10px 12px 12px; border-radius: 2px; }
+  #notiz h4 { margin: 0 0 6px; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; opacity: .7; font-weight: 600; }
+  #notiz .wahl { display: flex; gap: 6px; margin-bottom: 6px; }
+  #notiz button { font: inherit; color: #f6f4ee; background: #21456c; border: 1px solid #3d6a99; border-radius: 2px; padding: 3px 10px; cursor: pointer; }
+  #notiz button:hover { background: #2c5a8a; } #notiz .wahl button.an { background: #ffc857; color: #1b1300; border-color: #ffc857; }
+  #notiz textarea { width: 100%; box-sizing: border-box; height: 110px; resize: vertical; font: 15px/1.3 inherit; font-family: inherit; background: #0f2338; color: #f6f4ee; border: 1px solid #3d6a99; border-radius: 2px; padding: 6px; }
+  #notiz .fuss { display: flex; gap: 6px; align-items: center; margin-top: 8px; flex-wrap: wrap; } #notiz .fuss small { opacity: .6; flex: 1 0 100%; }
+  #liste div.ok::after { content: ' ✓'; color: #80ed99; } #liste div.aendern::after { content: ' ✎'; color: #ff8a5b; } #liste div.notiz:not(.ok):not(.aendern)::after { content: ' •'; color: #ffc857; }
+</style></head><body>
+<div id="liste"></div>
+<div id="buehne"><div id="info"></div><div id="notiz"><h4>Feedback zu diesem Bot</h4>
+  <div class="wahl"><button data-s="ok">✓ passt</button><button data-s="aendern">✎ überarbeiten</button></div>
+  <textarea id="text" placeholder="Was soll anders werden? Name, Form, Farbe, Kampfweise …"></textarea>
+  <div class="fuss"><button id="export">Feedback speichern als Datei</button><button id="kopie">Kopieren</button><small id="stand"></small></div></div>
+<div id="hilfe">Ziehen: drehen · Rechtsklick ziehen: schieben · Mausrad: zoomen · ↑ ↓: nächster Bot <label><input type="checkbox" id="dreh" checked> dreht sich</label></div></div>
+<script type="module" src="./dreh.js"></script>
+</body></html>

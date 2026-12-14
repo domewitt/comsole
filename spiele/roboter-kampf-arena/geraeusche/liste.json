@@ -1,0 +1,640 @@
+{
+ "metall_schwer": [
+  {
+   "datei": "geraeusche/metall_schwer/metall_schwer_01.opus",
+   "dauer": 0.165,
+   "schleife": false,
+   "quelle": "impactMetal_heavy_000.ogg"
+  },
+  {
+   "datei": "geraeusche/metall_schwer/metall_schwer_02.opus",
+   "dauer": 0.15,
+   "schleife": false,
+   "quelle": "impactMetal_heavy_001.ogg"
+  },
+  {
+   "datei": "geraeusche/metall_schwer/metall_schwer_03.opus",
+   "dauer": 0.114,
+   "schleife": false,
+   "quelle": "impactMetal_heavy_002.ogg"
+  },
+  {
+   "datei": "geraeusche/metall_schwer/metall_schwer_04.opus",
+   "dauer": 0.204,
+   "schleife": false,
+   "quelle": "impactMetal_heavy_003.ogg"
+  },
+  {
+   "datei": "geraeusche/metall_schwer/metall_schwer_05.opus",
+   "dauer": 0.131,
+   "schleife": false,
+   "quelle": "impactMetal_heavy_004.ogg"
+  },
+  {
+   "datei": "geraeusche/metall_schwer/metall_schwer_06.opus",
+   "dauer": 0.33,
+   "schleife": false,
+   "quelle": "impactPlate_heavy_000.ogg"
+  },
+  {
+   "datei": "geraeusche/metall_schwer/metall_schwer_07.opus",
+   "dauer": 0.349,
+   "schleife": false,
+   "quelle": "impactPlate_heavy_001.ogg"
+  },
+  {
+   "datei": "geraeusche/metall_schwer/metall_schwer_08.opus",
+   "dauer": 0.38,
+   "schleife": false,
+   "quelle": "impactPlate_heavy_002.ogg"
+  },
+  {
+   "datei": "geraeusche/metall_schwer/metall_schwer_09.opus",
+   "dauer": 0.19,
+   "schleife": false,
+   "quelle": "impactPlate_heavy_003.ogg"
+  },
+  {
+   "datei": "geraeusche/metall_schwer/metall_schwer_10.opus",
+   "dauer": 0.559,
+   "schleife": false,
+   "quelle": "impactPlate_heavy_004.ogg"
+  },
+  {
+   "datei": "geraeusche/metall_schwer/metall_schwer_11.opus",
+   "dauer": 0.69,
+   "schleife": false,
+   "quelle": "244983__ani_music__ani-big-pipe-hit.wav"
+  },
+  {
+   "datei": "geraeusche/metall_schwer/metall_schwer_12.opus",
+   "dauer": 0.6,
+   "schleife": false,
+   "quelle": "569555__nox_sound__foley_impact_metal_long_mono.wav"
+  },
+  {
+   "datei": "geraeusche/metall_schwer/metall_schwer_13.opus",
+   "dauer": 0.59,
+   "schleife": false,
+   "quelle": "569555__nox_sound__foley_impact_metal_long_mono.wav"
+  },
+  {
+   "datei": "geraeusche/metall_schwer/metall_schwer_14.opus",
+   "dauer": 0.6,
+   "schleife": false,
+   "quelle": "569555__nox_sound__foley_impact_metal_long_mono.wav"
+  },
+  {
+   "datei": "geraeusche/metall_schwer/metall_schwer_15.opus",
+   "dauer": 0.75,
+   "schleife": false,
+   "quelle": "569555__nox_sound__foley_impact_metal_long_mono.wav"
+  },
+  {
+   "datei": "geraeusche/metall_schwer/metall_schwer_16.opus",
+   "dauer": 0.84,
+   "schleife": false,
+   "quelle": "569555__nox_sound__foley_impact_metal_long_mono.wav"
+  },
+  {
+   "datei": "geraeusche/metall_schwer/metall_schwer_17.opus",
+   "dauer": 0.68,
+   "schleife": false,
+   "quelle": "569555__nox_sound__foley_impact_metal_long_mono.wav"
+  },
+  {
+   "datei": "geraeusche/metall_schwer/metall_schwer_18.opus",
+   "dauer": 0.7,
+   "schleife": false,
+   "quelle": "569555__nox_sound__foley_impact_metal_long_mono.wav"
+  },
+  {
+   "datei": "geraeusche/metall_schwer/metall_schwer_19.opus",
+   "dauer": 0.47,
+   "schleife": false,
+   "quelle": "569555__nox_sound__foley_impact_metal_long_mono.wav"
+  },
+  {
+   "datei": "geraeusche/metall_schwer/metall_schwer_20.opus",
+   "dauer": 1.64,
+   "schleife": false,
+   "quelle": "569555__nox_sound__foley_impact_metal_long_mono.wav"
+  },
+  {
+   "datei": "geraeusche/metall_schwer/metall_schwer_21.opus",
+   "dauer": 0.24,
+   "schleife": false,
+   "quelle": "569555__nox_sound__foley_impact_metal_long_mono.wav"
+  },
+  {
+   "datei": "geraeusche/metall_schwer/metall_schwer_22.opus",
+   "dauer": 2.32,
+   "schleife": false,
+   "quelle": "569555__nox_sound__foley_impact_metal_long_mono.wav"
+  },
+  {
+   "datei": "geraeusche/metall_schwer/metall_schwer_23.opus",
+   "dauer": 2.5,
+   "schleife": false,
+   "quelle": "569555__nox_sound__foley_impact_metal_long_mono.wav"
+  },
+  {
+   "datei": "geraeusche/metall_schwer/metall_schwer_24.opus",
+   "dauer": 2.159,
+   "schleife": false,
+   "quelle": "726486__jomungus__impact-on-metal.mp3"
+  },
+  {
+   "datei": "geraeusche/metall_schwer/metall_schwer_25.opus",
+   "dauer": 0.2,
+   "schleife": false,
+   "quelle": "262516__stereo-surgeon__metal-sheet-hit.wav"
+  }
+ ],
+ "metall_leicht": [
+  {
+   "datei": "geraeusche/metall_leicht/metall_leicht_01.opus",
+   "dauer": 0.19,
+   "schleife": false,
+   "quelle": "impactMetal_light_000.ogg"
+  },
+  {
+   "datei": "geraeusche/metall_leicht/metall_leicht_02.opus",
+   "dauer": 0.15,
+   "schleife": false,
+   "quelle": "impactMetal_light_001.ogg"
+  },
+  {
+   "datei": "geraeusche/metall_leicht/metall_leicht_03.opus",
+   "dauer": 0.14,
+   "schleife": false,
+   "quelle": "impactMetal_light_002.ogg"
+  },
+  {
+   "datei": "geraeusche/metall_leicht/metall_leicht_04.opus",
+   "dauer": 0.25,
+   "schleife": false,
+   "quelle": "impactMetal_light_003.ogg"
+  },
+  {
+   "datei": "geraeusche/metall_leicht/metall_leicht_05.opus",
+   "dauer": 0.13,
+   "schleife": false,
+   "quelle": "impactMetal_light_004.ogg"
+  },
+  {
+   "datei": "geraeusche/metall_leicht/metall_leicht_06.opus",
+   "dauer": 0.16,
+   "schleife": false,
+   "quelle": "impactMetal_medium_000.ogg"
+  },
+  {
+   "datei": "geraeusche/metall_leicht/metall_leicht_07.opus",
+   "dauer": 0.141,
+   "schleife": false,
+   "quelle": "impactMetal_medium_001.ogg"
+  },
+  {
+   "datei": "geraeusche/metall_leicht/metall_leicht_08.opus",
+   "dauer": 0.116,
+   "schleife": false,
+   "quelle": "impactMetal_medium_002.ogg"
+  },
+  {
+   "datei": "geraeusche/metall_leicht/metall_leicht_09.opus",
+   "dauer": 0.15,
+   "schleife": false,
+   "quelle": "impactMetal_medium_003.ogg"
+  },
+  {
+   "datei": "geraeusche/metall_leicht/metall_leicht_10.opus",
+   "dauer": 0.107,
+   "schleife": false,
+   "quelle": "impactMetal_medium_004.ogg"
+  },
+  {
+   "datei": "geraeusche/metall_leicht/metall_leicht_11.opus",
+   "dauer": 0.25,
+   "schleife": false,
+   "quelle": "impactPlate_light_000.ogg"
+  },
+  {
+   "datei": "geraeusche/metall_leicht/metall_leicht_12.opus",
+   "dauer": 0.34,
+   "schleife": false,
+   "quelle": "impactPlate_light_001.ogg"
+  },
+  {
+   "datei": "geraeusche/metall_leicht/metall_leicht_13.opus",
+   "dauer": 0.27,
+   "schleife": false,
+   "quelle": "impactPlate_light_002.ogg"
+  },
+  {
+   "datei": "geraeusche/metall_leicht/metall_leicht_14.opus",
+   "dauer": 0.28,
+   "schleife": false,
+   "quelle": "impactPlate_light_003.ogg"
+  },
+  {
+   "datei": "geraeusche/metall_leicht/metall_leicht_15.opus",
+   "dauer": 0.32,
+   "schleife": false,
+   "quelle": "impactPlate_light_004.ogg"
+  },
+  {
+   "datei": "geraeusche/metall_leicht/metall_leicht_16.opus",
+   "dauer": 0.34,
+   "schleife": false,
+   "quelle": "impactPlate_medium_000.ogg"
+  },
+  {
+   "datei": "geraeusche/metall_leicht/metall_leicht_17.opus",
+   "dauer": 0.32,
+   "schleife": false,
+   "quelle": "impactPlate_medium_001.ogg"
+  },
+  {
+   "datei": "geraeusche/metall_leicht/metall_leicht_18.opus",
+   "dauer": 0.41,
+   "schleife": false,
+   "quelle": "impactPlate_medium_002.ogg"
+  },
+  {
+   "datei": "geraeusche/metall_leicht/metall_leicht_19.opus",
+   "dauer": 0.33,
+   "schleife": false,
+   "quelle": "impactPlate_medium_003.ogg"
+  },
+  {
+   "datei": "geraeusche/metall_leicht/metall_leicht_20.opus",
+   "dauer": 0.534,
+   "schleife": false,
+   "quelle": "impactPlate_medium_004.ogg"
+  },
+  {
+   "datei": "geraeusche/metall_leicht/metall_leicht_21.opus",
+   "dauer": 0.18,
+   "schleife": false,
+   "quelle": "54850__qubodup__rubber-metal-wood-impact-collision-bang.flac"
+  },
+  {
+   "datei": "geraeusche/metall_leicht/metall_leicht_22.opus",
+   "dauer": 0.17,
+   "schleife": false,
+   "quelle": "54850__qubodup__rubber-metal-wood-impact-collision-bang.flac"
+  },
+  {
+   "datei": "geraeusche/metall_leicht/metall_leicht_23.opus",
+   "dauer": 0.17,
+   "schleife": false,
+   "quelle": "54850__qubodup__rubber-metal-wood-impact-collision-bang.flac"
+  },
+  {
+   "datei": "geraeusche/metall_leicht/metall_leicht_24.opus",
+   "dauer": 0.22,
+   "schleife": false,
+   "quelle": "54850__qubodup__rubber-metal-wood-impact-collision-bang.flac"
+  }
+ ],
+ "crash": [
+  {
+   "datei": "geraeusche/crash/crash_01.opus",
+   "dauer": 2.5,
+   "schleife": false,
+   "quelle": "237375__squareal__car-crash.wav"
+  },
+  {
+   "datei": "geraeusche/crash/crash_02.opus",
+   "dauer": 0.54,
+   "schleife": false,
+   "quelle": "151624__qubodup__clank-car-crash-collision.wav"
+  },
+  {
+   "datei": "geraeusche/crash/crash_03.opus",
+   "dauer": 2.5,
+   "schleife": false,
+   "quelle": "703247__xkeril__big-falling-debris-crash.wav"
+  }
+ ],
+ "splitter": [
+  {
+   "datei": "geraeusche/splitter/splitter_01.opus",
+   "dauer": 1.35,
+   "schleife": false,
+   "quelle": "587443__samsterbirdies__scrap-metal-dropping-crashing.flac"
+  },
+  {
+   "datei": "geraeusche/splitter/splitter_02.opus",
+   "dauer": 1.62,
+   "schleife": false,
+   "quelle": "587443__samsterbirdies__scrap-metal-dropping-crashing.flac"
+  },
+  {
+   "datei": "geraeusche/splitter/splitter_03.opus",
+   "dauer": 1.73,
+   "schleife": false,
+   "quelle": "587443__samsterbirdies__scrap-metal-dropping-crashing.flac"
+  },
+  {
+   "datei": "geraeusche/splitter/splitter_04.opus",
+   "dauer": 1.69,
+   "schleife": false,
+   "quelle": "587443__samsterbirdies__scrap-metal-dropping-crashing.flac"
+  },
+  {
+   "datei": "geraeusche/splitter/splitter_05.opus",
+   "dauer": 2.5,
+   "schleife": false,
+   "quelle": "587443__samsterbirdies__scrap-metal-dropping-crashing.flac"
+  },
+  {
+   "datei": "geraeusche/splitter/splitter_06.opus",
+   "dauer": 1.42,
+   "schleife": false,
+   "quelle": "587443__samsterbirdies__scrap-metal-dropping-crashing.flac"
+  },
+  {
+   "datei": "geraeusche/splitter/splitter_07.opus",
+   "dauer": 0.43,
+   "schleife": false,
+   "quelle": "221528__unfa__glass-break.flac"
+  }
+ ],
+ "aufprall": [
+  {
+   "datei": "geraeusche/aufprall/aufprall_01.opus",
+   "dauer": 0.26,
+   "schleife": false,
+   "quelle": "263620__zaneclampett__metal-thud.wav"
+  },
+  {
+   "datei": "geraeusche/aufprall/aufprall_02.opus",
+   "dauer": 0.66,
+   "schleife": false,
+   "quelle": "263620__zaneclampett__metal-thud.wav"
+  },
+  {
+   "datei": "geraeusche/aufprall/aufprall_03.opus",
+   "dauer": 1.353,
+   "schleife": false,
+   "quelle": "263620__zaneclampett__metal-thud.wav"
+  },
+  {
+   "datei": "geraeusche/aufprall/aufprall_04.opus",
+   "dauer": 0.29,
+   "schleife": false,
+   "quelle": "impactSoft_heavy_000.ogg"
+  },
+  {
+   "datei": "geraeusche/aufprall/aufprall_05.opus",
+   "dauer": 0.31,
+   "schleife": false,
+   "quelle": "impactSoft_heavy_001.ogg"
+  },
+  {
+   "datei": "geraeusche/aufprall/aufprall_06.opus",
+   "dauer": 0.35,
+   "schleife": false,
+   "quelle": "impactSoft_heavy_002.ogg"
+  },
+  {
+   "datei": "geraeusche/aufprall/aufprall_07.opus",
+   "dauer": 0.3,
+   "schleife": false,
+   "quelle": "impactSoft_heavy_003.ogg"
+  },
+  {
+   "datei": "geraeusche/aufprall/aufprall_08.opus",
+   "dauer": 0.29,
+   "schleife": false,
+   "quelle": "impactSoft_heavy_004.ogg"
+  }
+ ],
+ "kreischen": [
+  {
+   "datei": "geraeusche/kreischen/kreischen_01.opus",
+   "dauer": 7.75,
+   "schleife": true,
+   "quelle": "347446__kinoton__angle-grinder-onoff-grinding.wav"
+  },
+  {
+   "datei": "geraeusche/kreischen/kreischen_02.opus",
+   "dauer": 12.75,
+   "schleife": true,
+   "quelle": "501172__shelbyshark__angle-grinder-on-metal-2.wav"
+  }
+ ],
+ "quietschen": [
+  {
+   "datei": "geraeusche/quietschen/quietschen_01.opus",
+   "dauer": 0.2,
+   "schleife": false,
+   "quelle": "68247__shakaharu__sneaker_skid.wav"
+  },
+  {
+   "datei": "geraeusche/quietschen/quietschen_02.opus",
+   "dauer": 0.08,
+   "schleife": false,
+   "quelle": "68247__shakaharu__sneaker_skid.wav"
+  },
+  {
+   "datei": "geraeusche/quietschen/quietschen_03.opus",
+   "dauer": 0.2,
+   "schleife": false,
+   "quelle": "68247__shakaharu__sneaker_skid.wav"
+  },
+  {
+   "datei": "geraeusche/quietschen/quietschen_04.opus",
+   "dauer": 0.49,
+   "schleife": false,
+   "quelle": "68247__shakaharu__sneaker_skid.wav"
+  },
+  {
+   "datei": "geraeusche/quietschen/quietschen_05.opus",
+   "dauer": 0.16,
+   "schleife": false,
+   "quelle": "68247__shakaharu__sneaker_skid.wav"
+  },
+  {
+   "datei": "geraeusche/quietschen/quietschen_06.opus",
+   "dauer": 0.15,
+   "schleife": false,
+   "quelle": "68247__shakaharu__sneaker_skid.wav"
+  },
+  {
+   "datei": "geraeusche/quietschen/quietschen_07.opus",
+   "dauer": 0.15,
+   "schleife": false,
+   "quelle": "68247__shakaharu__sneaker_skid.wav"
+  },
+  {
+   "datei": "geraeusche/quietschen/quietschen_08.opus",
+   "dauer": 0.28,
+   "schleife": false,
+   "quelle": "68247__shakaharu__sneaker_skid.wav"
+  },
+  {
+   "datei": "geraeusche/quietschen/quietschen_09.opus",
+   "dauer": 0.22,
+   "schleife": false,
+   "quelle": "68247__shakaharu__sneaker_skid.wav"
+  },
+  {
+   "datei": "geraeusche/quietschen/quietschen_10.opus",
+   "dauer": 0.33,
+   "schleife": false,
+   "quelle": "68247__shakaharu__sneaker_skid.wav"
+  },
+  {
+   "datei": "geraeusche/quietschen/quietschen_11.opus",
+   "dauer": 0.333,
+   "schleife": false,
+   "quelle": "187343__baidonovan__rubber-shoe-squeak.wav"
+  }
+ ],
+ "rutschen": [
+  {
+   "datei": "geraeusche/rutschen/rutschen_01.opus",
+   "dauer": 0.8,
+   "schleife": true,
+   "quelle": "104026__rutgermuller__tires-squeaking.aiff"
+  }
+ ],
+ "fahren": [
+  {
+   "datei": "geraeusche/fahren/fahren_01.opus",
+   "dauer": 11.75,
+   "schleife": true,
+   "quelle": "455105__noiseloop__driving-sounds-of-remoted-controlled-toy-car.wav"
+  }
+ ],
+ "waffe": [
+  {
+   "datei": "geraeusche/waffe/waffe_01.opus",
+   "dauer": 3.75,
+   "schleife": true,
+   "quelle": "697379__ienba__electric-scooter.wav"
+  },
+  {
+   "datei": "geraeusche/waffe/waffe_02.opus",
+   "dauer": 1.4,
+   "schleife": true,
+   "quelle": "199929__thedapperdan__drill.wav"
+  }
+ ],
+ "schrauber": [
+  {
+   "datei": "geraeusche/schrauber/schrauber_01.opus",
+   "dauer": 1.67,
+   "schleife": false,
+   "quelle": "349398__sevenbsb__air-impact-wrench.wav"
+  },
+  {
+   "datei": "geraeusche/schrauber/schrauber_02.opus",
+   "dauer": 1.8,
+   "schleife": false,
+   "quelle": "349398__sevenbsb__air-impact-wrench.wav"
+  },
+  {
+   "datei": "geraeusche/schrauber/schrauber_03.opus",
+   "dauer": 1.8,
+   "schleife": false,
+   "quelle": "349398__sevenbsb__air-impact-wrench.wav"
+  },
+  {
+   "datei": "geraeusche/schrauber/schrauber_04.opus",
+   "dauer": 1.8,
+   "schleife": false,
+   "quelle": "801592__mamickabeegames__air-tool-sfx.wav"
+  }
+ ],
+ "publikum_murmeln": [
+  {
+   "datei": "geraeusche/publikum_murmeln/publikum_murmeln_01.opus",
+   "dauer": 29,
+   "schleife": true,
+   "quelle": "546676__trezz77__crowd-talking-murmur.wav"
+  }
+ ],
+ "publikum_jubel": [
+  {
+   "datei": "geraeusche/publikum_jubel/publikum_jubel_01.opus",
+   "dauer": 5,
+   "schleife": false,
+   "quelle": "365132__soundsexciting__crowd-cheering.wav"
+  },
+  {
+   "datei": "geraeusche/publikum_jubel/publikum_jubel_02.opus",
+   "dauer": 5,
+   "schleife": false,
+   "quelle": "397434__foolboymedia__crowd-cheer.wav"
+  }
+ ],
+ "publikum_johlen": [
+  {
+   "datei": "geraeusche/publikum_johlen/publikum_johlen_01.opus",
+   "dauer": 8,
+   "schleife": false,
+   "quelle": "160493__bansemer__large-crowd-applause.wav"
+  }
+ ],
+ "publikum_uuh": [
+  {
+   "datei": "geraeusche/publikum_uuh/publikum_uuh_01.opus",
+   "dauer": 4,
+   "schleife": false,
+   "quelle": "324890__deleted_user_2104797__crowd-oooh.wav"
+  },
+  {
+   "datei": "geraeusche/publikum_uuh/publikum_uuh_02.opus",
+   "dauer": 4.1,
+   "schleife": false,
+   "quelle": "324890__deleted_user_2104797__crowd-oooh.wav"
+  },
+  {
+   "datei": "geraeusche/publikum_uuh/publikum_uuh_03.opus",
+   "dauer": 4,
+   "schleife": false,
+   "quelle": "324890__deleted_user_2104797__crowd-oooh.wav"
+  }
+ ],
+ "publikum_ohh": [
+  {
+   "datei": "geraeusche/publikum_ohh/publikum_ohh_01.opus",
+   "dauer": 1.977,
+   "schleife": false,
+   "quelle": "124996__phmiller42__aww.wav"
+  }
+ ],
+ "publikum_applaus": [
+  {
+   "datei": "geraeusche/publikum_applaus/publikum_applaus_01.opus",
+   "dauer": 4.36,
+   "schleife": false,
+   "quelle": "462362__breviceps__small-applause.wav"
+  }
+ ],
+ "publikum_murmeln_garage": [
+  {
+   "datei": "geraeusche/publikum_murmeln_garage/publikum_murmeln_garage_01.opus",
+   "dauer": 22,
+   "schleife": true,
+   "quelle": "ElevenLabs Sound Effects: Ambient crowd background of about twenty people standing in a small private garage at night, close and intimate, dry small room, no reverb. Steady murmur and chatter, waiting for a robot fight to continue, no cheering, no music, no announcer."
+  }
+ ],
+ "publikum_jubel_garage": [
+  {
+   "datei": "geraeusche/publikum_jubel_garage/publikum_jubel_garage_01.opus",
+   "dauer": 3.5,
+   "schleife": false,
+   "quelle": "ElevenLabs Sound Effects: Crowd cheering loudly after a big hit in a robot fight: about twenty people standing in a small private garage at night, close and intimate, dry small room, no reverb. Short excited burst of cheers and whoops, no music, no announcer."
+  },
+  {
+   "datei": "geraeusche/publikum_jubel_garage/publikum_jubel_garage_02.opus",
+   "dauer": 3.5,
+   "schleife": false,
+   "quelle": "ElevenLabs Sound Effects: Crowd cheering loudly after a big hit in a robot fight: about twenty people standing in a small private garage at night, close and intimate, dry small room, no reverb. Short excited burst of cheers and whoops, no music, no announcer."
+  }
+ ]
+}

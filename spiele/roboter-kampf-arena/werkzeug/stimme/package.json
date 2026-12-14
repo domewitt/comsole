@@ -1,0 +1,9 @@
+{
+  "name": "botschmiede-stimme",
+  "private": true,
+  "type": "module",
+  "description": "Vertont den Live-Kommentar mit ElevenLabs: node vertone-elevenlabs.mjs (Schlüssel in .env.local im Projektordner)",
+  "dependencies": {
+    "@elevenlabs/elevenlabs-js": "2.79.0"
+  }
+}

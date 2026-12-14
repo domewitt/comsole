@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "id": "roboter-kampf-arena",
+  "titel": "Roboter Kampf Arena",
+  "version": "1.8",
+  "von": "Dominik",
+  "serie": "Werkstatt",
+  "nummer": 1,
+  "spieler": [1, 6],
+  "art": "Kampf",
+  "runde": true,
+  "controller": true,
+  "touch": true,
+  "farbe": "#ff5a3c",
+  "abgeleitet_von": null,
+  "datum": "2026-12-14",
+  "ton": "sehr leicht: Stimmen 8 kbit/s, Musik 12 kbit/s mono; Domes Namensausrufe fehlen"
+}
