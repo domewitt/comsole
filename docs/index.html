@@ -164,6 +164,8 @@ body.zieht #schacht { box-shadow: inset 0 0 0 4px #ff3d7f, inset 0 4px 14px #000
       <div class="reihe" id="sorten"></div>
       <div class="titel">FILTERN</div>
       <div class="reihe" id="filter"></div>
+      <div class="titel">WERKSTATT</div>
+      <div class="reihe"><button class="taste" id="zurPresse">✎ PRESSE</button></div>
     </div>
   </div>
   <div class="bedienung">
@@ -1132,6 +1134,7 @@ async function holeEingang() {
 }
 if (kamGeteilt) history.replaceState(null, '', location.pathname + zusatz);
 
+$('#zurPresse').addEventListener('click', () => { location.href = 'presse.html'; });
 lcd($('#logo'), 1, () => 'CoMsole', { klein: true });
 zeigeTastenfeld();
 ladeRegal().then(() => $('#tasteA').focus({ preventScroll: true }));

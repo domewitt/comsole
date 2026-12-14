@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Malzeit</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #f3e7cf; touch-action: none;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #sicher { position: fixed; left: 0; top: 0; width: 0; height: 0; visibility: hidden; pointer-events: none;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+</style>
+</head>
+<body>
+<canvas id="leinwand"></canvas>
+<div id="sicher"></div>
+<script>
+'use strict';
+// Malzeit – eine Papierkanone schießt kleine Schnipsel die Straße hinauf, von hinten gesehen wie auf einer Bühne.
+// Die Straße hat drei Spuren voller Tore: „+5“ gibt fünf dazu, „×3“ macht aus einem drei, „÷2“ halbiert.
+// Links und rechts wählen nur die Spur und damit die Tore, gezielt wird nicht. Die Kanone schießt von selbst.
+// Oben steht die Burg der Roten. Ihre Leute kommen entgegen, und wo ein Schnipsel einen Roten trifft, sind beide weg.
+// Kommen Rote unten an, leidet der Zaun. Jeder Schuss lädt den Riesen auf, der durch die Roten walzt.
+// Holzkisten in den Spuren geben Boni (Turbo, Doppelrohr, Riese), Pulverfässer fegen zerschossen die Roten weg,
+// und wird die Burg schwach, macht sie einen Ausfall.
+// Steuerung: Steuerkreuz/Pfeiltasten oder wischen bzw. links/rechts tippen wechselt die Spur.
+// A/B/Leertaste oder der Riesen-Knopf ruft den Riesen. START/Esc: Levelauswahl.
+
+// ===================== Grundlagen =====================
+const PARAM = new URLSearchParams(location.search);
+const BILD = PARAM.has('bild'), STUMM = PARAM.has('stumm');
+const leinwand = document.getElementById('leinwand');
+let g = leinwand.getContext('2d');
+let B = 300, H = 300, DPR = 1, RAND = { o: 0, u: 0, l: 0, r: 0 }, E = 1, uhr = 0;
+const SCHRIFT = 'system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif';
+const FARBE = {
+  papier: '#f3e7cf', sand: '#e9cf98', duene: '#d9b574', duene2: '#c99d5a', strasse: '#8e8f96', strich: '#f4efe2', zaun: '#8a5a2b',
+  wir: '#2f8fd8', wirHell: '#8cc8f2', rot: '#e5483a', rotHell: '#f49a8c', burg: '#b4473a', burgHell: '#d5705f', stein: '#cfc4b0',
+  plus: '#3aa6c9', mal: '#8a55c9', tinte: '#2d2a32', weiss: '#fffaf0', gold: '#f2b632', gruen: '#58a03c',
+};
+const kl = (v, a, b) => v < a ? a : v > b ? b : v;
+const mix = (a, b, t) => a + (b - a) * t;
+function rausch(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+function zufallMit(s) { s = s >>> 0 || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+let cache = {};
+function groesse() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2.5);
+  B = Math.max(100, window.innerWidth); H = Math.max(100, window.innerHeight);
+  leinwand.width = Math.round(B * DPR); leinwand.height = Math.round(H * DPR);
+  try {
+    const s = getComputedStyle(document.getElementById('sicher'));
+    RAND = { o: parseFloat(s.paddingTop) || 0, r: parseFloat(s.paddingRight) || 0, u: parseFloat(s.paddingBottom) || 0, l: parseFloat(s.paddingLeft) || 0 };
+  } catch (e) { RAND = { o: 0, u: 0, l: 0, r: 0 }; }
+  cache = {};
+}
+
+// ===================== Papier-Werkzeuge (wie beim Tipp-Duell) =====================
+let KORN = null, KORN_C = null;
+function kornMachen() {
+  const c = document.createElement('canvas'); c.width = c.height = 160;
+  const k = c.getContext('2d'), r = zufallMit(7);
+  for (let i = 0; i < 2600; i++) {
+    const a = r() * 0.16;
+    k.fillStyle = r() < 0.5 ? `rgba(255,255,255,${a})` : `rgba(70,45,20,${a})`;
+    k.fillRect(r() * 160, r() * 160, 1 + r() * 1.3, 1 + r() * 1.3);
+  }
+  k.lineWidth = 0.6;
+  for (let i = 0; i < 80; i++) {
+    const x = r() * 160, y = r() * 160, l = 4 + r() * 12, w = r() * 6.28;
+    k.strokeStyle = `rgba(90,60,30,${0.05 + r() * 0.08})`;
+    k.beginPath(); k.moveTo(x, y);
+    k.quadraticCurveTo(x + Math.cos(w) * l * 0.5 + r() * 3, y + Math.sin(w) * l * 0.5 + r() * 3, x + Math.cos(w) * l, y + Math.sin(w) * l);
+    k.stroke();
+  }
+  KORN_C = c; KORN = g.createPattern(c, 'repeat');
+}
+function schatten(st = 1) {
+  const p = E;
+  g.shadowColor = `rgba(55,35,15,${0.3 * Math.min(1.4, st)})`;
+  g.shadowBlur = 4 * p * st; g.shadowOffsetX = 1.2 * p * st; g.shadowOffsetY = 2 * p * st;
+}
+function papier(pfad, farbe, opt = {}) {
+  g.save(); if (opt.hoehe !== 0) schatten(opt.hoehe ?? 1);
+  g.fillStyle = farbe; g.fill(pfad); g.restore();
+  if (opt.korn !== 0 && KORN) { g.save(); g.globalAlpha = opt.korn ?? 0.9; g.fillStyle = KORN; g.fill(pfad); g.restore(); }
+}
+function zacken(punkte, amp, schritt, seed) {
+  const p = new Path2D(); let k = 0; const n = punkte.length;
+  for (let i = 0; i < n; i++) {
+    const [x0, y0] = punkte[i], [x1, y1] = punkte[(i + 1) % n];
+    const L = Math.hypot(x1 - x0, y1 - y0) || 1, m = Math.max(1, Math.min(60, Math.round(L / schritt)));
+    const nx = -(y1 - y0) / L, ny = (x1 - x0) / L;
+    for (let j = 0; j < m; j++) {
+      const t = j / m, o = (rausch(seed + k++) - 0.5) * amp;
+      const x = x0 + (x1 - x0) * t + nx * o, y = y0 + (y1 - y0) * t + ny * o;
+      if (i === 0 && j === 0) p.moveTo(x, y); else p.lineTo(x, y);
+    }
+  }
+  p.closePath(); return p;
+}
+function zackRechteck(x, y, w, h, seed, amp, schritt) {
+  return zacken([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], amp ?? Math.min(w, h) * 0.04 + 0.6, schritt ?? Math.max(3, Math.min(w, h) * 0.15), seed);
+}
+function zackKreis(x, y, r, seed, amp) {
+  const n = kl(Math.round(r * 0.9), 14, 90), p = new Path2D();
+  for (let i = 0; i < n; i++) {
+    const a = i / n * Math.PI * 2, rr = r + (rausch(seed + i) - 0.5) * (amp ?? r * 0.06);
+    const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr;
+    i ? p.lineTo(px, py) : p.moveTo(px, py);
+  }
+  p.closePath(); return p;
+}
+function klebe(x, y, l, b, w, seed) {
+  g.save(); g.translate(x, y); g.rotate(w);
+  const p = zacken([[-l / 2, -b / 2], [l / 2, -b / 2], [l / 2, b / 2], [-l / 2, b / 2]], b * 0.22, b * 0.25, seed);
+  g.fillStyle = 'rgba(250,240,205,0.72)'; g.fill(p);
+  g.restore();
+}
+function text(t, x, y, groesse, farbe, opt = {}) {
+  g.save();
+  g.font = `${opt.gewicht || 800} ${groesse}px ${SCHRIFT}`;
+  g.textAlign = opt.ausr || 'center'; g.textBaseline = 'middle'; g.fillStyle = farbe;
+  if (opt.breite) { const m = g.measureText(t).width; if (m > opt.breite) g.font = `${opt.gewicht || 800} ${groesse * opt.breite / m}px ${SCHRIFT}`; }
+  if (opt.rand) { g.lineJoin = 'round'; g.lineWidth = Math.max(2, groesse * 0.14); g.strokeStyle = opt.rand; g.strokeText(t, x, y); }
+  g.fillText(t, x, y); g.restore();
+}
+
+// ===================== Töne =====================
+let ac = null;
+function tonAn() {
+  if (STUMM) return;
+  try { if (!ac) { const K = window.AudioContext || window.webkitAudioContext; if (K) ac = new K(); } if (ac && ac.state === 'suspended') ac.resume().catch(() => {}); } catch (e) { /* kein Ton */ }
+}
+function ton(f, dauer = 0.08, o = {}) {
+  if (!ac || ac.state !== 'running') return;
+  const t = ac.currentTime + (o.nach || 0), osz = ac.createOscillator(), lt = ac.createGain();
+  osz.type = o.art || 'triangle'; osz.frequency.setValueAtTime(f, t);
+  if (o.bis) osz.frequency.exponentialRampToValueAtTime(o.bis, t + dauer);
+  lt.gain.setValueAtTime(o.laut ?? 0.08, t); lt.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
+  osz.connect(lt).connect(ac.destination); osz.start(t); osz.stop(t + dauer + 0.02);
+}
+const TON = {
+  schuss: () => ton(520 + Math.random() * 80, 0.03, { laut: 0.02, art: 'square' }),
+  tor: (n) => ton(600 + n * 60, 0.06, { laut: 0.03 }),
+  halb: () => ton(240, 0.06, { laut: 0.03, art: 'square' }),
+  spur: () => ton(380, 0.05, { bis: 520, laut: 0.05 }),
+  treffer: () => ton(180 + Math.random() * 60, 0.05, { art: 'square', laut: 0.02 }),
+  burg: () => ton(110, 0.08, { art: 'sawtooth', laut: 0.03 }),
+  zaun: () => ton(160, 0.2, { bis: 70, art: 'sawtooth', laut: 0.05 }),
+  riese: () => { ton(130, 0.3, { bis: 260, laut: 0.1 }); ton(260, 0.3, { bis: 520, laut: 0.06, nach: 0.1 }); },
+  sieg: () => [523, 659, 784, 1047, 1319].forEach((f, i) => ton(f, 0.16, { nach: i * 0.1 })),
+  aus: () => [392, 330, 262].forEach((f, i) => ton(f, 0.25, { nach: i * 0.18, art: 'sawtooth', laut: 0.05 })),
+  kiste: () => [660, 880, 1100, 1320].forEach((f, i) => ton(f, 0.09, { nach: i * 0.05, laut: 0.05 })),
+  bumm: () => { ton(95, 0.4, { bis: 38, art: 'sawtooth', laut: 0.12 }); ton(180, 0.22, { bis: 60, art: 'square', laut: 0.05 }); },
+  ausfall: () => { ton(220, 0.3, { art: 'sawtooth', laut: 0.05 }); ton(165, 0.45, { art: 'sawtooth', laut: 0.05, nach: 0.28 }); },
+};
+let tonSperre = 0;
+const leise = (f) => { if (tonSperre <= 0) { f(); tonSperre = 0.025; } };
+
+// ===================== Level =====================
+// Die Straße ist 100 breit (drei Spuren) und 170 lang: z = 0 ist die Kanone, z = 170 die Burg.
+// reihen: Tore quer über die Straße, je Spur eins oder keins (null). art '+', 'x' oder '/', n = Wert.
+//   wandert: Sekunden, nach denen die Tore dieser Reihe eine Spur weiterrücken.
+// rote: proSek = wie viele pro Sekunde (steigt um plus je Minute), brocken = alle wie viele Sekunden ein Dicker,
+//   spuren = wie oft die Roten welche Spur nehmen.
+// kisten: Holzkisten in einer Spur. Schnipsel schießen sie auf (hp Treffer), dann gibt es den Inhalt:
+//   'turbo' = 6 s anderthalbmal so schnell schießen, 'doppel' = 6 s zwei Rohre, 'riese' = Riese sofort voll.
+//   Nach neu Sekunden steht wieder eine da.
+// faesser: alle wie viele Sekunden ein Pulverfass aus der Burg rollt. Zerschossen fegt es die Roten ringsum weg,
+//   kommt es unten an, kostet es 5 Zaun.
+// ausfall: Wenn die Burg auf zwei Drittel und auf ein Drittel fällt, stürmen so viele Rote auf einmal heraus.
+const T = (art, n) => ({ art, n });
+const KI = (z, s, art, hp, neu = 18) => ({ z, s, art, hp, neu });
+const LEVEL = [
+  { name: 'Erster Schuss', burg: 150, rote: { proSek: 1, plus: 0.6, brocken: 0, spuren: [1, 1, 1] },
+    reihen: [{ z: 80, tore: [T('+', 2), T('x', 2), T('+', 2)] }], kisten: [KI(125, 1, 'turbo', 6)] },
+  { name: 'Plus oder Mal', burg: 320, rote: { proSek: 2.4, plus: 1.6, brocken: 0, spuren: [1, 1, 1] }, ausfall: 8,
+    reihen: [{ z: 55, tore: [T('+', 5), T('x', 2), T('+', 1)] }, { z: 110, tore: [T('x', 2), T('+', 3), T('x', 3)] }], kisten: [KI(140, 0, 'doppel', 12)] },
+  { name: 'Halbe Sachen', burg: 480, rote: { proSek: 5.5, plus: 3, brocken: 0, spuren: [1, 1.4, 1] }, ausfall: 14,
+    reihen: [{ z: 50, tore: [T('x', 3), T('/', 2), T('+', 4)] }, { z: 100, tore: [T('/', 2), T('x', 4), T('x', 2)] }], kisten: [KI(135, 2, 'riese', 18)] },
+  { name: 'Pulverfässer', burg: 750, rote: { proSek: 4.5, plus: 3, brocken: 0, spuren: [1, 1, 1] }, faesser: 5, ausfall: 16,
+    reihen: [{ z: 55, tore: [T('x', 3), T('+', 4), T('x', 2)] }, { z: 105, tore: [T('/', 2), T('x', 2), T('x', 3)] }] },
+  { name: 'Wandertore', burg: 650, rote: { proSek: 6, plus: 3.5, brocken: 0, spuren: [1, 1, 1] }, ausfall: 18,
+    reihen: [{ z: 55, tore: [T('x', 3), null, null], wandert: 3 }, { z: 105, tore: [null, T('x', 2), T('/', 2)], wandert: 4.5 }], kisten: [KI(140, 1, 'turbo', 20)] },
+  { name: 'Die Brocken', burg: 800, rote: { proSek: 6, plus: 4, brocken: 2.5, spuren: [1, 2, 1] }, faesser: 9, ausfall: 20,
+    reihen: [{ z: 50, tore: [T('x', 3), T('+', 6), T('x', 2)] }, { z: 100, tore: [T('x', 2), T('/', 2), T('+', 8)] }], kisten: [KI(135, 0, 'doppel', 20)] },
+  { name: 'Kistenlager', burg: 1200, rote: { proSek: 5, plus: 3, brocken: 4, spuren: [1, 1, 1] }, faesser: 8, ausfall: 25,
+    reihen: [{ z: 45, tore: [T('x', 2), T('+', 5), T('x', 2)] }, { z: 90, tore: [T('x', 3), T('/', 2), T('x', 2)] }],
+    kisten: [KI(125, 0, 'turbo', 25, 15), KI(125, 2, 'doppel', 25, 15), KI(142, 1, 'riese', 30, 20)] },
+  { name: 'Großer Sturm', burg: 2400, rote: { proSek: 6, plus: 3.5, brocken: 3, spuren: [1, 1.5, 1] }, faesser: 7, ausfall: 30,
+    reihen: [{ z: 40, tore: [T('x', 2), T('/', 2), T('x', 3)] }, { z: 80, tore: [T('x', 4), T('x', 2), null], wandert: 3.5 }, { z: 120, tore: [T('/', 2), T('+', 10), T('x', 2)] }],
+    kisten: [KI(145, 2, 'doppel', 30), KI(140, 0, 'turbo', 30)] },
+];
+const BREITE = 100, LAENGE = 170, SPUR_X = [17, 50, 83], SPUR_B = 30, ZAUN_Z = -4, MAX_WIR = 900;
+const LADUNG_VOLL = 45, ZAUN = 40, BONUS_ZEIT = 6;
+const KISTE = { turbo: { name: 'TURBO', farbe: '#e8812f' }, doppel: { name: 'DOPPEL', farbe: '#2f8fd8' }, riese: { name: 'RIESE', farbe: '#f2b632' } };
+
+// ===================== Zustand =====================
+let modus = BILD ? 'bild' : 'titel', wahl = 0, nr = 0, lv = null;
+let wir = [], rote = [], fetzen = [], reihen = [], riesen = [], kisten = [], schilder = [], rauch = [];
+let spur = 1, kanoneX = 50, feuerUhr = 0, ladung = 0, zaunHP = 0, burgHP = 0, zeit = 0, ende = null, roteUhr = 0, brockenUhr = 0;
+let turbo = 0, doppel = 0, rueck = 0, muendung = 0, beben = 0, fassUhr = 0, ausfaelle = 0, stat = {};
+let bestand = [];
+try { bestand = JSON.parse(localStorage.getItem('bestand') || '[]'); } catch (e) { bestand = []; }
+LEVEL.forEach((_, i) => { if (typeof bestand[i] !== 'number') bestand[i] = -1; });
+const offen = (i) => i === 0 || bestand[i - 1] >= 0;
+const sterne = () => Math.max(1, Math.ceil(3 * Math.max(0, zaunHP) / ZAUN));
+function sichern() { try { localStorage.setItem('bestand', JSON.stringify(bestand)); } catch (e) { /* voll */ } }
+
+function starte(i) {
+  nr = i; lv = LEVEL[i]; modus = 'spiel';
+  wir = []; rote = []; fetzen = []; riesen = []; schilder = []; rauch = [];
+  reihen = lv.reihen.map((r, k) => ({ z: r.z, wandert: r.wandert || 0, uhr: 0, tore: r.tore.map((t, s) => t && { ...t, id: k * 3 + s, x: SPUR_X[s], blitz: 0, zaehler: 0, schildUhr: 0 }) }));
+  kisten = (lv.kisten || []).map((k) => ({ ...k, x: SPUR_X[k.s], hpMax: k.hp, uhr: 0, wackel: 0, auf: 1 }));
+  spur = 1; kanoneX = 50; feuerUhr = 0.3; ladung = 0; zaunHP = ZAUN; burgHP = lv.burg; zeit = 0; ende = null; roteUhr = 1.5; brockenUhr = lv.rote.brocken || 0;
+  turbo = 0; doppel = 0; rueck = 0; muendung = 0; beben = 0; fassUhr = (lv.faesser || 0) * 0.7; ausfaelle = 0;
+  stat = { schuss: 0, max: 0, kisten: 0, faesser: 0 };
+}
+
+// ===================== Ablauf =====================
+function wechsle(d) {
+  if (modus !== 'spiel' || ende) return;
+  const n = kl(spur + d, 0, 2);
+  if (n !== spur) { spur = n; TON.spur(); }
+}
+function schiesse() {
+  const n = doppel > 0 ? 2 : 1;
+  for (let i = 0; i < n && wir.length < MAX_WIR; i++) {
+    const dx = n === 2 ? (i ? 3.2 : -3.2) : 0;
+    wir.push({ x: kanoneX + dx + (Math.random() - 0.5) * 3, z: 3, tore: 0, w: Math.random() * 6 });
+    stat.schuss++;
+  }
+  ladung = Math.min(LADUNG_VOLL, ladung + 1); rueck = 1; muendung = 1;
+  if (Math.random() < 0.3 && rauch.length < 40) rauch.push({ x: kanoneX + (Math.random() - 0.5) * 3, z: 1, y: 15, r: 1 + Math.random(), t: 0.7 });
+  leise(TON.schuss);
+}
+function rufeRiesen() {
+  if (modus !== 'spiel' || ende || ladung < LADUNG_VOLL) return;
+  ladung = 0; riesen.push({ x: kanoneX, z: 4, hp: 30, w: 0 }); TON.riese();
+  schild(kanoneX, 10, 'RIESE!', FARBE.gold, 1.6);
+}
+function fetz(x, z, farbe, n = 3, kraft = 1) {
+  if (fetzen.length > 320) return;
+  for (let i = 0; i < n; i++) fetzen.push({ x, z, y: 2 + Math.random() * 3, vx: (Math.random() - 0.5) * 30 * kraft, vz: (Math.random() - 0.5) * 30 * kraft, vy: (10 + Math.random() * 15) * kraft, t: 0.5 + Math.random() * 0.3, f: farbe, w: Math.random() * 6 });
+}
+function konfetti(x, z, n, kraft = 1.3) {
+  const f = ['#e5483a', '#2f8fd8', '#f2b632', '#58b9a6', '#e46b8f', '#7cc05a'];
+  for (let i = 0; i < n && fetzen.length < 380; i++) fetzen.push({ x, z, y: 6 + Math.random() * 4, vx: (Math.random() - 0.5) * 40 * kraft, vz: (Math.random() - 0.5) * 30 * kraft, vy: (15 + Math.random() * 25) * kraft, t: 0.9 + Math.random() * 0.5, f: f[i % 6], w: Math.random() * 6 });
+}
+function schild(x, z, txt, farbe, gr = 1) { if (schilder.length < 24) schilder.push({ x, z, y: 12, t: 1, txt, f: farbe, gr }); }
+function spurVon(x) { return x < 33.3 ? 0 : x < 66.6 ? 1 : 2; }
+function bumm(f) {
+  // Ein Pulverfass geht hoch: alles Rote ringsum ist weg, andere Fässer gehen mit
+  f.bumm = true; stat.faesser++; beben = Math.max(beben, 0.5);
+  for (const q of rote) if (q !== f && q.hp > 0 && (q.x - f.x) ** 2 + (q.z - f.z) ** 2 < 18 * 18) { q.hp = 0; if (!q.fass) fetz(q.x, q.z, FARBE.rot, 2, 1.4); }
+  fetz(f.x, f.z, '#f2b632', 10, 2); fetz(f.x, f.z, '#e8812f', 10, 1.8); fetz(f.x, f.z, '#5b3a1e', 8, 1.6);
+  for (let i = 0; i < 8 && rauch.length < 60; i++) rauch.push({ x: f.x + (Math.random() - 0.5) * 14, z: f.z + (Math.random() - 0.5) * 10, y: 2 + Math.random() * 5, r: 3 + Math.random() * 3, t: 1 + Math.random() * 0.5 });
+  schild(f.x, f.z, 'BUMM!', '#e8812f', 1.8); TON.bumm();
+}
+
+function schrittSpiel(dt) {
+  zeit += dt; tonSperre -= dt;
+  turbo = Math.max(0, turbo - dt); doppel = Math.max(0, doppel - dt);
+  rueck = Math.max(0, rueck - dt * 9); muendung = Math.max(0, muendung - dt * 14); beben = Math.max(0, beben - dt);
+  // Die Kanone rollt zur gewählten Spur und schießt von selbst
+  kanoneX += kl(SPUR_X[spur] - kanoneX, -160 * dt, 160 * dt);
+  if (!ende) { feuerUhr -= dt; while (feuerUhr <= 0) { schiesse(); feuerUhr += 1 / (turbo > 0 ? 12 : 8); } }
+
+  for (const r of reihen) {
+    if (r.wandert) { r.uhr += dt; if (r.uhr >= r.wandert) { r.uhr = 0; r.tore.unshift(r.tore.pop()); } }
+    r.tore.forEach((t, s) => { if (!t) return; t.x += kl(SPUR_X[s] - t.x, -60 * dt, 60 * dt); t.blitz = Math.max(0, t.blitz - dt * 3); t.schildUhr -= dt; });
+  }
+  for (const k of kisten) {
+    k.wackel = Math.max(0, k.wackel - dt * 6); k.auf = Math.min(1, k.auf + dt * 4);
+    if (k.hp <= 0) { k.uhr -= dt; if (k.uhr <= 0) { k.hp = k.hpMax; k.auf = 0; } }
+  }
+
+  if (!ende) {
+    roteUhr -= dt;
+    const rate = lv.rote.proSek + lv.rote.plus * zeit / 60, sp = lv.rote.spuren, summe = sp[0] + sp[1] + sp[2];
+    const welche = () => { let a = Math.random() * summe; return a < sp[0] ? 0 : a < sp[0] + sp[1] ? 1 : 2; };
+    while (roteUhr <= 0) { rote.push({ x: SPUR_X[welche()] + (Math.random() - 0.5) * 22, z: LAENGE - 3, hp: 1, r: 1.8, w: Math.random() * 6 }); roteUhr += 1 / rate; }
+    if (lv.rote.brocken) { brockenUhr -= dt; if (brockenUhr <= 0) { rote.push({ x: SPUR_X[welche()], z: LAENGE - 4, hp: 12, r: 4, brocken: true, w: 0 }); brockenUhr += lv.rote.brocken; } }
+    if (lv.faesser) { fassUhr -= dt; if (fassUhr <= 0) { rote.push({ x: SPUR_X[Math.floor(Math.random() * 3)], z: LAENGE - 4, hp: 16, r: 3.2, fass: true, w: 0 }); fassUhr += lv.faesser; } }
+    // Ausfall: bei zwei Dritteln und einem Drittel stürmt ein Haufen auf einmal heraus
+    if (lv.ausfall && ausfaelle < 2 && burgHP < lv.burg * (ausfaelle ? 1 / 3 : 2 / 3)) {
+      ausfaelle++;
+      for (let i = 0; i < lv.ausfall; i++) rote.push({ x: 8 + Math.random() * 84, z: LAENGE - 2 - Math.random() * 12, hp: 1, r: 1.8, w: Math.random() * 6 });
+      if (lv.rote.brocken) rote.push({ x: 50, z: LAENGE - 4, hp: 12, r: 4, brocken: true, w: 0 });
+      schild(50, LAENGE - 12, 'Ausfall!', FARBE.rot, 2.4); beben = Math.max(beben, 0.6); TON.ausfall();
+    }
+  }
+
+  // Unsere Schnipsel laufen geradeaus ihre Spur hinauf und gehen durch die Tore dort
+  const neu = [];
+  for (const u of wir) {
+    const vorher = u.z;
+    u.z += 24 * dt; u.w += dt * 10;
+    for (const r of reihen) {
+      if (vorher > r.z || u.z <= r.z) continue;
+      for (const t of r.tore) {
+        if (!t || Math.abs(u.x - t.x) > SPUR_B / 2) continue;
+        const bit = 2 ** t.id; if (Math.floor(u.tore / bit) % 2) continue;
+        u.tore += bit; t.blitz = 1;
+        if (t.schildUhr <= 0) { t.schildUhr = 0.7; schild(t.x, r.z, (t.art === 'x' ? '×' : t.art === '+' ? '+' : '÷') + t.n, t.art === '/' ? FARBE.rot : FARBE.weiss, 0.9); }
+        if (t.art === '/') { if (t.zaehler++ % t.n) { u.weg = true; leise(TON.halb); } continue; }
+        leise(() => TON.tor(t.n));
+        const extra = t.art === 'x' ? t.n - 1 : t.n;
+        for (let k = 0; k < extra && wir.length + neu.length < MAX_WIR; k++)
+          neu.push({ x: kl(u.x + (Math.random() - 0.5) * 9, t.x - SPUR_B / 2 + 2, t.x + SPUR_B / 2 - 2), z: u.z - Math.random() * 4, tore: u.tore, w: Math.random() * 6 });
+      }
+    }
+    // Kisten schlucken Schnipsel, bis sie aufgehen
+    for (const k of kisten) {
+      if (k.hp <= 0 || u.weg || Math.abs(u.x - k.x) > 8 || vorher > k.z || u.z < k.z - 0.5) continue;
+      u.weg = true; k.hp--; k.wackel = 1; fetz(u.x, k.z, '#c88a46', 1);
+      if (k.hp <= 0) {
+        k.uhr = k.neu; stat.kisten++;
+        if (k.art === 'turbo') turbo = BONUS_ZEIT; else if (k.art === 'doppel') doppel = BONUS_ZEIT; else ladung = LADUNG_VOLL;
+        konfetti(k.x, k.z, 30); fetz(k.x, k.z, '#8a5a2b', 10, 1.6);
+        schild(k.x, k.z, KISTE[k.art].name + '!', KISTE[k.art].farbe, 1.7); TON.kiste();
+      }
+    }
+  }
+  for (const n of neu) wir.push(n);
+  // Die Roten halten langsam auf die Spur der Kanone zu, Fässer rollen stur geradeaus
+  for (const r of rote) {
+    if (r.fass) { r.z -= 9 * dt; r.w += dt * 3; continue; }
+    r.z -= (r.brocken ? 8 : 13) * dt; r.w += dt * 9; r.x = kl(r.x + kl(kanoneX - r.x, -4, 4) * dt, 3, 97);
+  }
+  for (const z of riesen) { z.z += 11 * dt; z.w += dt * 5; }
+
+  // Zusammenstöße über ein Raster, damit es auch mit vielen schnell geht
+  const Z = 6, raster = new Map();
+  rote.forEach((r, i) => { const k = Math.floor(r.x / Z) + Math.floor(r.z / Z) * 100; (raster.get(k) || raster.set(k, []).get(k)).push(i); });
+  const nah = (x, z, rad, f) => {
+    const n = Math.ceil(rad / Z);
+    for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) {
+      const l = raster.get(Math.floor(x / Z) + a + (Math.floor(z / Z) + b) * 100); if (!l) continue;
+      for (const i of l) if (f(rote[i])) return true;
+    }
+    return false;
+  };
+  for (const u of wir) {
+    if (u.weg) continue;
+    nah(u.x, u.z, 6, (r) => {
+      if (r.hp <= 0) return false;
+      const d = r.r + 1.6;
+      if ((r.x - u.x) ** 2 + (r.z - u.z) ** 2 > d * d) return false;
+      u.weg = true; r.hp--; fetz(u.x, u.z, FARBE.wir, 2);
+      if (r.hp <= 0 && !r.fass) fetz(r.x, r.z, FARBE.rot, r.brocken ? 10 : 3);
+      leise(TON.treffer);
+      return true;
+    });
+  }
+  for (const z of riesen) {
+    nah(z.x, z.z, 9, (r) => {
+      if (r.hp <= 0 || z.hp <= 0) return false;
+      const d = r.r + 4.5;
+      if ((r.x - z.x) ** 2 + (r.z - z.z) ** 2 > d * d) return false;
+      const schlag = Math.min(r.hp, z.hp); r.hp -= schlag; z.hp -= schlag * (r.brocken || r.fass ? 0.5 : 0.25); fetz(r.x, r.z, FARBE.rot, 4); leise(TON.treffer);
+      return false;
+    });
+  }
+
+  for (const u of wir) if (!u.weg && u.z >= LAENGE) { u.weg = true; burgHP--; fetz(u.x, LAENGE, FARBE.stein, 1); leise(TON.burg); }
+  for (const z of riesen) if (z.hp > 0 && z.z >= LAENGE - 2) { burgHP -= Math.ceil(z.hp) * 3; z.hp = 0; fetz(z.x, LAENGE, FARBE.stein, 16, 1.5); beben = Math.max(beben, 0.7); TON.burg(); }
+  for (const r of rote) if (r.hp > 0 && r.z <= ZAUN_Z) {
+    if (!ende) { zaunHP -= r.fass ? 5 : r.brocken ? 6 : 1; leise(TON.zaun); fetz(r.x, ZAUN_Z, r.fass ? '#8a5a2b' : FARBE.rot, 4); if (r.fass || r.brocken) beben = Math.max(beben, 0.35); }
+    r.hp = 0; r.unten = true;
+  }
+  for (let i = 0; i < rote.length; i++) { const r = rote[i]; if (r.fass && r.hp <= 0 && !r.unten && !r.bumm) bumm(r); }
+
+  wir = wir.filter((u) => !u.weg); rote = rote.filter((r) => r.hp > 0); riesen = riesen.filter((z) => z.hp > 0);
+  stat.max = Math.max(stat.max, wir.length);
+  for (const f of fetzen) { f.x += f.vx * dt; f.z += f.vz * dt; f.y = Math.max(0, f.y + f.vy * dt); f.vy -= 60 * dt; f.vx *= 0.95; f.vz *= 0.95; f.t -= dt; f.w += dt * 8; }
+  fetzen = fetzen.filter((f) => f.t > 0);
+  for (const s of schilder) { s.y += 9 * dt; s.t -= dt * 0.9; }
+  schilder = schilder.filter((s) => s.t > 0);
+  for (const r of rauch) { r.y += 5 * dt; r.r += dt * 2.5; r.t -= dt; }
+  rauch = rauch.filter((r) => r.t > 0);
+
+  if (!ende && burgHP <= 0) {
+    burgHP = 0; ende = { sieg: true, zeit: 0 }; TON.sieg(); beben = 1;
+    bestand[nr] = Math.max(bestand[nr], sterne()); sichern();
+    for (let i = 0; i < 90; i++) fetzen.push({ x: 5 + Math.random() * 90, z: LAENGE - Math.random() * 6, y: 10 + Math.random() * 25, vx: (Math.random() - 0.5) * 50, vz: -Math.random() * 40, vy: Math.random() * 30, t: 1.2 + Math.random(), f: ['#e5483a', '#2f8fd8', '#f2b632', '#58b9a6', '#e46b8f', '#7cc05a'][i % 6], w: Math.random() * 6 });
+    for (let i = 0; i < 16; i++) rauch.push({ x: Math.random() * 100, z: LAENGE + 2, y: Math.random() * 20, r: 5 + Math.random() * 5, t: 1.4 + Math.random() });
+    for (const r of rote) fetz(r.x, r.z, FARBE.rot, 2);
+    rote = [];
+  }
+  if (!ende && zaunHP <= 0) { zaunHP = 0; ende = { sieg: false, zeit: 0 }; TON.aus(); }
+  if (ende) ende.zeit += dt;
+}
+
+// ===================== Eingabe =====================
+addEventListener('keydown', (e) => {
+  tonAn();
+  if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(e.key)) e.preventDefault();
+  if (e.repeat) return;
+  const l = e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A', r = e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D';
+  if (modus === 'titel') {
+    if (l) waehle(-1, 0); else if (r) waehle(1, 0);
+    else if (e.key === 'ArrowUp' || e.key === 'w') waehle(0, -1); else if (e.key === 'ArrowDown' || e.key === 's') waehle(0, 1);
+    else if (e.key === ' ' || e.key === 'Enter') bestaetige();
+    return;
+  }
+  if (l) wechsle(-1); else if (r) wechsle(1);
+  else if (e.key === ' ' || e.key === 'Enter' || e.key === 'x' || e.key === 'X' || e.key === 'Shift') { if (ende) bestaetige(); else rufeRiesen(); }
+  else if (e.key === 'Escape' && !e.shiftKey) menue();
+});
+function bestaetige() {
+  if (modus === 'titel') { if (offen(wahl)) starte(wahl); else TON.zaun(); }
+  else if (ende && ende.zeit > 0.8) { if (ende.sieg && nr + 1 < LEVEL.length) starte(nr + 1); else if (ende.sieg) { modus = 'titel'; wahl = nr; } else starte(nr); }
+}
+function menue() { if (modus === 'spiel') { modus = 'titel'; wahl = nr; } }
+function waehle(dx, dy) { const sp = layoutTitel().spalten; wahl = kl(wahl + dx + dy * sp, 0, LEVEL.length - 1); ton(420, 0.04, { laut: 0.04 }); }
+
+let pads = {};
+function leseController() {
+  let liste = [];
+  try { liste = [...(navigator.getGamepads?.() || [])]; } catch (e) { /* keine */ }
+  for (const p of liste) {
+    if (!p) continue;
+    const alt = pads[p.index] || {}, n = {};
+    const k = (i) => !!(p.buttons[i] && p.buttons[i].pressed), ax = p.axes[0] || 0, ay = p.axes[1] || 0;
+    n.l = k(14) || ax < -0.5; n.r = k(15) || ax > 0.5; n.o = k(12) || ay < -0.5; n.u = k(13) || ay > 0.5;
+    n.a = k(0); n.b = k(1) || k(2) || k(3); n.st = k(9);
+    const d = (x) => n[x] && !alt[x];
+    if (Object.keys(n).some(d)) tonAn();
+    if (modus === 'titel') {
+      if (d('l')) waehle(-1, 0); if (d('r')) waehle(1, 0); if (d('o')) waehle(0, -1); if (d('u')) waehle(0, 1);
+      if (d('a') || d('st')) bestaetige();
+    } else if (modus === 'spiel') {
+      if (d('l')) wechsle(-1); if (d('r')) wechsle(1);
+      if (d('a') || d('b')) { if (ende) bestaetige(); else rufeRiesen(); }
+      if (d('st')) menue();
+    }
+    pads[p.index] = n;
+  }
+}
+
+// Touch: wischen oder links/rechts tippen wechselt die Spur
+let finger = null;
+leinwand.addEventListener('pointerdown', (e) => {
+  e.preventDefault(); tonAn();
+  if (modus === 'titel') { const t = layoutTitel(); t.kacheln.forEach((k, i) => { if (e.clientX >= k.x && e.clientX <= k.x + k.w && e.clientY >= k.y && e.clientY <= k.y + k.h) { wahl = i; bestaetige(); } }); return; }
+  if (modus !== 'spiel') return;
+  if (ende) { bestaetige(); return; }
+  const h = layoutSpiel(), k = h.knopfRiese, m = h.knopfMenue;
+  if ((e.clientX - k.x) ** 2 + (e.clientY - k.y) ** 2 <= k.r * k.r) { rufeRiesen(); return; }
+  if (e.clientX >= m.x && e.clientX <= m.x + m.w && e.clientY >= m.y && e.clientY <= m.y + m.h) { menue(); return; }
+  finger = { id: e.pointerId, x: e.clientX, y: e.clientY, gewischt: false };
+});
+leinwand.addEventListener('pointermove', (e) => {
+  if (!finger || e.pointerId !== finger.id) return;
+  const dx = e.clientX - finger.x;
+  if (Math.abs(dx) > 40) { wechsle(Math.sign(dx)); finger.x = e.clientX; finger.gewischt = true; }
+});
+leinwand.addEventListener('pointerup', (e) => {
+  if (!finger || e.pointerId !== finger.id) return;
+  if (!finger.gewischt) wechsle(e.clientX < B / 2 ? -1 : 1);
+  finger = null;
+});
+leinwand.addEventListener('pointercancel', () => { finger = null; });
+
+// ===================== Kamera =====================
+// Blick von hinten über die Kanone die Straße hinauf. Welt: x quer (0–100), z nach vorn, y nach oben.
+let K = { f: 1, hy: 0, cx: 0, camZ: -90, camH: 100 };
+function kamera() {
+  const camZ = -90, hy = RAND.o + H * 0.17;
+  const f = Math.min(0.86 * B, 1.05 * H);
+  const ziel = H - RAND.u - H * 0.11;   // hier soll die Kanone stehen
+  K = { f, hy, cx: B / 2, camZ, camH: (ziel - hy) * (0 - camZ) / f };
+}
+const tiefe = (z) => Math.max(6, z - K.camZ);
+const sx = (x, z) => K.cx + (x - 50) * K.f / tiefe(z);
+const sy = (z, y = 0) => K.hy + (K.camH - y) * K.f / tiefe(z);
+const ss = (z) => K.f / tiefe(z);
+
+function layoutSpiel() {
+  const o = RAND.o + 6, kopf = kl(H * 0.06, 40, 60), kr = kl(Math.min(B, H) * 0.085, 30, 54);
+  return {
+    o, kopf,
+    knopfRiese: { x: B - RAND.r - kr - 12, y: H - RAND.u - kr - 14, r: kr },
+    knopfMenue: { x: B - RAND.r - kopf * 0.85 - 8, y: o, w: kopf * 0.85, h: kopf * 0.85 },
+  };
+}
+function layoutTitel() {
+  const quer = B > H * 1.1, spalten = quer ? 3 : 2, zeilen = Math.ceil(LEVEL.length / spalten);
+  const top = RAND.o + H * (quer ? 0.42 : 0.5), unten = H - RAND.u - H * 0.08;
+  const gap = 12, w = Math.min(200, (B - RAND.l - RAND.r - 32 - gap * (spalten - 1)) / spalten), h = Math.min(w * 0.55, (unten - top - gap * (zeilen - 1)) / zeilen);
+  const x0 = (B - (w * spalten + gap * (spalten - 1))) / 2;
+  return { spalten, kacheln: LEVEL.map((_, i) => ({ x: x0 + (i % spalten) * (w + gap), y: top + Math.floor(i / spalten) * (h + gap), w, h })) };
+}
+
+// ===================== Zeichnen =====================
+// Was sich nicht bewegt (Himmel, Berge, Straße, Deko am Rand), wird einmal auf eine eigene Leinwand gemalt
+// und dann nur noch kopiert. So bleibt Luft für viele Figuren und Effekte.
+function schicht(name, fn) {
+  if (!cache[name]) {
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(B * DPR)); c.height = Math.max(1, Math.round(H * DPR));
+    const altG = g, altK = KORN; g = c.getContext('2d'); g.setTransform(DPR, 0, 0, DPR, 0, 0); KORN = KORN_C ? g.createPattern(KORN_C, 'repeat') : null;
+    try { fn(); } finally { g = altG; KORN = altK; }
+    cache[name] = c;
+  }
+  g.drawImage(cache[name], 0, 0, B, H);
+}
+const DUNKEL = { [FARBE.wir]: '#1f6aa8', [FARBE.rot]: '#a3261c', '#a3261c': '#6e1810' };
+function fleck(px, py, rx, a = 0.25) { g.fillStyle = `rgba(40,30,20,${a})`; g.beginPath(); g.ellipse(px + rx * 0.15, py, rx, rx * 0.32, 0, 0, 6.3); g.fill(); }
+function quad(a, b, c, d) { const p = new Path2D(); p.moveTo(a[0], a[1]); p.lineTo(b[0], b[1]); p.lineTo(c[0], c[1]); p.lineTo(d[0], d[1]); p.closePath(); return p; }
+const P = (x, z, y = 0) => [sx(x, z), sy(z, y)];
+
+function himmel() {
+  const v = g.createLinearGradient(0, 0, 0, K.hy);
+  v.addColorStop(0, '#93c9e2'); v.addColorStop(1, '#e6f2ec');
+  g.fillStyle = v; g.fillRect(0, 0, B, K.hy + 4);
+  // Sonne aus Goldpapier mit Strahlen
+  const px = B * 0.8, py = K.hy * 0.66, r = Math.min(B, H) * 0.042;
+  g.save(); g.translate(px, py); g.fillStyle = 'rgba(242,182,50,0.5)';
+  for (let i = 0; i < 12; i++) { g.rotate(Math.PI / 6); g.fill(zacken([[r * 1.2, -r * 0.2], [r * 1.85, 0], [r * 1.2, r * 0.2]], 0.5, 4, i)); }
+  g.restore();
+  papier(zackKreis(px, py, r, 400), FARBE.gold, { hoehe: 0.5, korn: 0.5 });
+  g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.arc(px - r * 0.3, py - r * 0.3, r * 0.35, 0, 6.3); g.fill();
+}
+function wolken() {
+  // Wolken ziehen langsam, Vögel flattern vorbei
+  const s = Math.min(B, H) * 0.034;
+  for (let i = 0; i < 4; i++) {
+    const breit = B + s * 8, x = ((rausch(i * 7) * breit + uhr * (5 + i * 2.5)) % breit) - s * 4, y = K.hy * (0.4 + rausch(i * 3 + 1) * 0.4), k = 0.7 + rausch(i) * 0.6;
+    if (!cache['wolke' + i]) { const p = new Path2D(); p.addPath(zackKreis(0, 0, s * k, i * 5)); p.addPath(zackKreis(s * k, s * k * 0.25, s * k * 0.75, i * 5 + 2)); p.addPath(zackKreis(-s * k, s * k * 0.3, s * k * 0.65, i * 5 + 4)); p.addPath(zackKreis(s * k * 0.2, s * k * 0.45, s * k * 0.8, i * 5 + 3)); cache['wolke' + i] = p; }
+    g.save(); g.translate(x, y); papier(cache['wolke' + i], FARBE.weiss, { hoehe: 0.5, korn: 0.4 }); g.restore();
+  }
+  g.save(); g.strokeStyle = 'rgba(45,42,50,0.6)'; g.lineWidth = Math.max(1.2, s * 0.08); g.lineCap = 'round';
+  for (let i = 0; i < 3; i++) {
+    const x = ((uhr * (18 + i * 4) + i * B * 0.37) % (B + 80)) - 40, y = K.hy * (0.35 + i * 0.1) + Math.sin(uhr * 1.3 + i) * 4, f = Math.sin(uhr * 9 + i * 2) * s * 0.18, w = s * 0.32;
+    g.beginPath(); g.moveTo(x - w, y - f); g.quadraticCurveTo(x - w * 0.4, y - f * 0.2 - w * 0.2, x, y); g.quadraticCurveTo(x + w * 0.4, y - f * 0.2 - w * 0.2, x + w, y - f); g.stroke();
+  }
+  g.restore();
+}
+
+// Deko am Straßenrand: Kakteen, Steine, Büsche, Palmen. Einmal ausgewürfelt, nach Tiefe sortiert.
+function dekoListe() {
+  const r = zufallMit(23), l = [];
+  for (const seite of [-1, 1]) for (let z = -6; z < LAENGE - 4; z += 7 + r() * 9) {
+    const abst = 8 + r() * 50, x = seite < 0 ? -abst : 100 + abst, a = r();
+    l.push({ x, z: z + r() * 4, art: a < 0.3 ? 'kaktus' : a < 0.55 ? 'stein' : a < 0.8 ? 'busch' : 'palme', h: 0.7 + r() * 0.6, seed: (r() * 1000) | 0, seite });
+  }
+  return l.sort((a, b) => b.z - a.z);
+}
+function kaktus(d) {
+  const s = ss(d.z), px = sx(d.x, d.z), py = sy(d.z), w = 2.4 * s * d.h, hh = 13 * s * d.h;
+  fleck(px, py, w * 1.5);
+  const p = new Path2D();
+  p.addPath(zackRechteck(px - w / 2, py - hh, w, hh, d.seed, 0.5, 5));
+  p.addPath(zackRechteck(px - w * 1.6, py - hh * 0.6, w * 1.2, w * 0.7, d.seed + 1, 0.4, 4));
+  p.addPath(zackRechteck(px - w * 1.6, py - hh * 0.88, w * 0.7, hh * 0.32, d.seed + 2, 0.4, 4));
+  if (d.seed % 2) { p.addPath(zackRechteck(px + w * 0.4, py - hh * 0.45, w * 1.2, w * 0.7, d.seed + 3, 0.4, 4)); p.addPath(zackRechteck(px + w * 0.9, py - hh * 0.72, w * 0.7, hh * 0.3, d.seed + 4, 0.4, 4)); }
+  papier(p, d.seed % 3 ? '#5c9a45' : '#4f8a3c', { hoehe: 0.8 });
+  g.strokeStyle = 'rgba(25,60,25,0.35)'; g.lineWidth = Math.max(0.5, s * 0.3);
+  g.beginPath(); g.moveTo(px - w * 0.15, py - hh * 0.95); g.lineTo(px - w * 0.15, py - 1); g.moveTo(px + w * 0.18, py - hh * 0.95); g.lineTo(px + w * 0.18, py - 1); g.stroke();
+  if (d.seed % 4 === 0) papier(zackKreis(px, py - hh, w * 0.42, d.seed + 9), '#e46b8f', { hoehe: 0.3, korn: 0.3 });
+}
+function stein(d) {
+  const s = ss(d.z), px = sx(d.x, d.z), py = sy(d.z), w = 5 * s * d.h, hh = 3.4 * s * d.h;
+  fleck(px, py, w * 1.1);
+  const p = zacken([[px - w, py], [px - w * 0.7, py - hh * 0.8], [px - w * 0.1, py - hh], [px + w * 0.6, py - hh * 0.7], [px + w, py]], w * 0.12, w * 0.3, d.seed);
+  papier(p, '#a99c88', { hoehe: 0.8 });
+  g.fillStyle = 'rgba(255,255,255,0.22)'; g.fill(zacken([[px - w * 0.65, py - hh * 0.75], [px - w * 0.1, py - hh * 0.95], [px - w * 0.05, py - hh * 0.5]], w * 0.06, w * 0.2, d.seed + 3));
+}
+function busch(d) {
+  const s = ss(d.z), px = sx(d.x, d.z), py = sy(d.z), r = 2.4 * s * d.h;
+  fleck(px, py, r * 2);
+  const p = new Path2D();
+  p.addPath(zackKreis(px - r, py - r * 0.8, r, d.seed)); p.addPath(zackKreis(px + r, py - r * 0.8, r * 0.9, d.seed + 1)); p.addPath(zackKreis(px, py - r * 1.4, r * 1.1, d.seed + 2));
+  papier(p, '#7a9a3e', { hoehe: 0.7 });
+  g.fillStyle = 'rgba(255,255,220,0.25)'; g.beginPath(); g.arc(px - r * 0.3, py - r * 1.8, r * 0.4, 0, 6.3); g.fill();
+}
+function palme(d) {
+  const s = ss(d.z), px = sx(d.x, d.z), py = sy(d.z), hh = 24 * s * d.h, kr = d.seite * 4 * s;
+  fleck(px, py, 3 * s);
+  // Stamm aus übereinandergeklebten Ringen
+  for (let i = 0; i < 7; i++) {
+    const t0 = i / 7, t1 = (i + 1) / 7, x0 = px + kr * t0 * t0, x1 = px + kr * t1 * t1, w = (1.4 - t0 * 0.5) * s;
+    papier(quad([x0 - w, py - hh * t0], [x1 - w * 0.9, py - hh * t1 - s * 0.6], [x1 + w * 0.9, py - hh * t1 - s * 0.6], [x0 + w, py - hh * t0]), i % 2 ? '#9a6a3a' : '#8a5a2b', { hoehe: 0.4, korn: 0.6 });
+  }
+  const kx = px + kr, ky = py - hh;
+  for (let i = 0; i < 6; i++) {
+    const a = -Math.PI / 2 + (i - 2.5) * 0.62, l = 10 * s * d.h, ex = kx + Math.cos(a) * l, ey = ky + Math.sin(a) * l * 0.55 + l * 0.35;
+    const mx = kx + Math.cos(a) * l * 0.5, my = ky + Math.sin(a) * l * 0.5 - s;
+    const p = new Path2D(); p.moveTo(kx, ky); p.quadraticCurveTo(mx - Math.sin(a) * s * 1.6, my + Math.cos(a) * s * 1.6, ex, ey); p.quadraticCurveTo(mx + Math.sin(a) * s * 1.6, my - Math.cos(a) * s * 1.6, kx, ky);
+    papier(p, i % 2 ? '#4f8a3c' : '#62a24a', { hoehe: 0.6 });
+  }
+  for (const dx of [-0.7, 0.7]) papier(zackKreis(kx + dx * s, ky + s * 0.8, s * 0.9, d.seed + dx * 10), '#6b4423', { hoehe: 0.3, korn: 0.3 });
+}
+
+function boden() {
+  g.fillStyle = FARBE.sand; g.fillRect(0, K.hy, B, H - K.hy);
+  // Berge aus Packpapier, mit einer dunkleren Schattenseite wie gefaltet
+  const r = zufallMit(9);
+  const berge = [];
+  for (let i = 0; i < 9; i++) { const x = r() * B * 1.2 - B * 0.1, w = B * (0.18 + r() * 0.22), h = w * (0.3 + r() * 0.35); berge.push({ x, w, h, f: i % 3 === 0 ? FARBE.duene2 : FARBE.duene, i }); }
+  for (const b of berge) {
+    const fuss = K.hy + 2, spitze = [b.x - b.w * 0.08, K.hy - b.h];
+    papier(zacken([[b.x - b.w / 2, fuss], spitze, [b.x + b.w * 0.04, K.hy - b.h * 0.92], [b.x + b.w / 2, fuss]], 3, 9, b.i * 19), b.f, { hoehe: 0.8, korn: 0.7 });
+    g.fillStyle = 'rgba(90,55,20,0.13)'; g.fill(zacken([spitze, [b.x + b.w * 0.04, K.hy - b.h * 0.92], [b.x + b.w / 2, fuss], [b.x + b.w * 0.05, fuss]], 2, 9, b.i * 19 + 5));
+  }
+  // ferne Dünen und Sandkörner im Vordergrund
+  for (let i = 0; i < 9; i++) {
+    const x = r() * B, y = K.hy + (H - K.hy) * (0.08 + r() * 0.92), w = B * (0.15 + r() * 0.2), h = w * 0.16;
+    papier(zacken([[x - w / 2, y], [x - w * 0.1, y - h], [x + w / 2, y]], 2, 8, i * 7 + 50), i % 2 ? FARBE.duene : '#e0c287', { hoehe: 0.5, korn: 0.5 });
+  }
+  g.fillStyle = 'rgba(120,80,30,0.18)';
+  for (let i = 0; i < 140; i++) { const x = r() * B, y = K.hy + (H - K.hy) * Math.sqrt(r()), w = 1 + (y - K.hy) / (H - K.hy) * 2.5; g.fillRect(x, y, w, w * 0.5); }
+  strasseFest();
+  const l = cache.deko || (cache.deko = dekoListe());
+  for (const d of l) ({ kaktus, stein, busch, palme })[d.art](d);
+}
+function strassenPfad() {
+  const zN = -12, zF = LAENGE, p = new Path2D();
+  p.moveTo(...P(-2, zN)); p.lineTo(...P(-2, zF)); p.lineTo(...P(102, zF)); p.lineTo(...P(102, zN)); p.closePath();
+  return p;
+}
+function strasseFest() {
+  const zF = LAENGE, p = strassenPfad(), r = zufallMit(31);
+  // Randstreifen aus Sand, dann der Asphalt aus grauem Tonpapier
+  papier(quad(P(-7, -12), P(-7, zF), P(107, zF), P(107, -12)), '#d8bd85', { hoehe: 0.4 });
+  papier(p, FARBE.strasse, { hoehe: 1.2 });
+  g.save(); g.clip(p);
+  // Flicken und Risse
+  for (let i = 0; i < 14; i++) {
+    const x = 5 + r() * 85, z = r() * (zF - 15), w = 4 + r() * 10, l = 3 + r() * 9;
+    g.fillStyle = r() < 0.5 ? 'rgba(60,60,70,0.16)' : 'rgba(255,255,255,0.07)'; g.fill(quad(P(x, z), P(x, z + l), P(x + w, z + l), P(x + w, z)));
+  }
+  g.strokeStyle = 'rgba(40,40,48,0.35)'; g.lineCap = 'round';
+  for (let i = 0; i < 10; i++) {
+    let x = 4 + r() * 90, z = r() * (zF - 20); g.lineWidth = Math.max(0.6, ss(z) * 0.3); g.beginPath(); g.moveTo(...P(x, z));
+    for (let k = 0; k < 4; k++) { x += (r() - 0.5) * 5; z += 1 + r() * 2.5; g.lineTo(...P(x, z)); }
+    g.stroke();
+  }
+  // Spurlinien gestrichelt, in der Tiefe kürzer
+  g.fillStyle = FARBE.strich; g.globalAlpha = 0.8;
+  for (const x of [33.3, 66.6]) for (let z = 0; z < zF; z += 12) g.fill(quad(P(x - 0.9, z), P(x - 0.9, z + 6), P(x + 0.9, z + 6), P(x + 0.9, z)));
+  g.globalAlpha = 1;
+  // Bordsteine rot-weiß
+  for (const [a, b] of [[-2, 1], [99, 102]]) for (let z = -12, k = 0; z < zF; z += 5, k++) {
+    g.fillStyle = k % 2 ? '#f4efe2' : '#d24a3c'; g.fill(quad(P(a, z), P(a, z + 5), P(b, z + 5), P(b, z)));
+  }
+  g.restore();
+  // Holzgeländer mit Wimpeln an beiden Rändern
+  g.save(); g.lineCap = 'round';
+  for (const x of [-4, 104]) {
+    for (let z = zF - 10, k = 0; z >= -10; z -= 10, k++) {
+      g.strokeStyle = FARBE.zaun; g.lineWidth = Math.max(1, ss(z) * 1); g.beginPath(); g.moveTo(...P(x, z)); g.lineTo(...P(x, z, 4.6)); g.stroke();
+      if (k % 3 === 1) {
+        g.strokeStyle = '#5b3a1e'; g.lineWidth = Math.max(0.8, ss(z) * 0.35); g.beginPath(); g.moveTo(...P(x, z, 4.6)); g.lineTo(...P(x, z, 10)); g.stroke();
+        const [fx, fy] = P(x, z, 10), s = ss(z), dir = x < 50 ? 1 : -1;
+        papier(zacken([[fx, fy], [fx + dir * 4 * s, fy + 1.2 * s], [fx, fy + 2.4 * s]], 0.3, 3, k), k % 2 ? FARBE.rot : FARBE.gold, { hoehe: 0.4, korn: 0.3 });
+      }
+    }
+    g.strokeStyle = '#9a6a3a'; for (const y of [2.2, 4.2]) { g.lineWidth = Math.max(1, ss(0) * 0.55); g.beginPath(); g.moveTo(...P(x, -12, y)); g.lineTo(...P(x, zF, y)); g.stroke(); }
+  }
+  g.restore();
+}
+function zaunAnzeige() {
+  // unten quer: blaues Band, so lang wie der Zaun noch hält, darunter rot, was schon kaputt ist
+  const f = Math.max(0, zaunHP) / ZAUN, z0 = ZAUN_Z - 1, z1 = ZAUN_Z + 1.5;
+  g.fillStyle = 'rgba(229,72,58,0.55)'; g.fill(quad(P(0, z0), P(0, z1), P(100, z1), P(100, z0)));
+  g.fillStyle = FARBE.wir; g.fill(quad(P(0, z0), P(0, z1), P(100 * f, z1), P(100 * f, z0)));
+  g.fillStyle = 'rgba(255,255,255,0.3)'; g.fill(quad(P(0, z1 - 0.6), P(0, z1), P(100 * f, z1), P(100 * f, z1 - 0.6)));
+}
+
+// Die Burg: Mauer mit Zinnen, zwei Türme mit Spitzdach und Fahne. Je weniger sie hält, desto mehr Risse, Dächer fallen.
+function burgZeichnen() {
+  const z = LAENGE + 1, s = ss(z), yb = sy(z), tx = sx(50, z);
+  const frac = Math.max(0, burgHP) / lv.burg, sieg = ende && ende.sieg;
+  const sink = sieg ? Math.min(1, ende.zeit / 1.3) ** 2 * 50 * s : 0, wack = sieg && ende.zeit < 1.3 ? Math.sin(ende.zeit * 40) * s * 0.8 : 0;
+  g.save(); g.beginPath(); g.rect(-50, -50, B + 100, yb + 50 + s * 0.5); g.clip(); g.translate(wack, sink);
+  const x0 = sx(-4, z), x1 = sx(104, z), hoch = 30 * s, w = x1 - x0;
+  const pk = [[x0, yb]], zz = 9, zw = w / zz;
+  for (let i = 0; i < zz; i++) { const x = x0 + i * zw; pk.push([x, yb - hoch], [x + zw * 0.5, yb - hoch], [x + zw * 0.5, yb - hoch + 4 * s], [x + zw, yb - hoch + 4 * s]); }
+  pk.push([x1, yb - hoch], [x1, yb]);
+  const mauer = zacken(pk, 1.5, 8, 4);
+  papier(mauer, FARBE.burg, { hoehe: 1.4 });
+  g.save(); g.clip(mauer);
+  g.strokeStyle = 'rgba(60,20,15,0.25)'; g.lineWidth = Math.max(1, s * 0.4);
+  for (let y = yb - hoch + 6 * s, k = 0; y < yb; y += 4 * s, k++) for (let x = x0 + (k % 2 ? 0 : s * 4); x < x1; x += s * 8) g.strokeRect(x, y, s * 8, s * 4);
+  // einzelne hellere Steine
+  const r = zufallMit(77);
+  for (let i = 0; i < 18; i++) { const x = x0 + r() * w, y = yb - hoch + 6 * s + Math.floor(r() * 6) * 4 * s; g.fillStyle = r() < 0.5 ? 'rgba(255,220,200,0.18)' : 'rgba(60,20,15,0.15)'; g.fillRect(x, y, s * 8, s * 4); }
+  g.fillStyle = 'rgba(60,20,15,0.18)'; g.fillRect(x0, yb - s * 4, w, s * 4);
+  // Risse
+  const risse = frac < 0.25 ? 6 : frac < 0.5 ? 4 : frac < 0.8 ? 2 : 0, rr = zufallMit(41);
+  g.strokeStyle = 'rgba(40,10,8,0.75)'; g.lineWidth = Math.max(1, s * 0.6); g.lineJoin = 'round';
+  for (let i = 0; i < risse; i++) {
+    let x = x0 + w * (0.08 + rr() * 0.84), y = yb - hoch + 4 * s; g.beginPath(); g.moveTo(x, y);
+    for (let k = 0; k < 5; k++) { x += (rr() - 0.5) * 6 * s; y += (2 + rr() * 3) * s; g.lineTo(x, y); }
+    g.stroke();
+  }
+  g.restore();
+  // Fensterschlitze
+  for (const fx of [22, 34, 66, 78]) { const px = sx(fx, z); papier(zackRechteck(px - s * 1.2, yb - hoch * 0.7, s * 2.4, s * 6, fx, 0.4, 3), '#3b1d1a', { hoehe: 0, korn: 0 }); }
+  // Tor mit Fallgitter
+  const tor = new Path2D();
+  tor.moveTo(tx - s * 11, yb); tor.lineTo(tx - s * 11, yb - s * 9); tor.arc(tx, yb - s * 9, s * 11, Math.PI, 0); tor.lineTo(tx + s * 11, yb); tor.closePath();
+  papier(tor, '#4a2622', { hoehe: 0.3, korn: 0.4 });
+  g.save(); g.clip(tor); g.strokeStyle = 'rgba(30,28,32,0.8)'; g.lineWidth = Math.max(1, s * 0.7);
+  const gitter = sieg ? 1 : ausfaelle > 0 && zeit % 6 < 1 ? 0.4 : 0;
+  for (let k = -9; k <= 9; k += 3) { g.beginPath(); g.moveTo(tx + k * s, yb - s * 22); g.lineTo(tx + k * s, yb - gitter * s * 18); g.stroke(); }
+  for (let y = 4; y < 20; y += 4) { if (yb - y * s < yb - gitter * s * 18) { g.beginPath(); g.moveTo(tx - s * 11, yb - y * s); g.lineTo(tx + s * 11, yb - y * s); g.stroke(); } }
+  g.restore();
+  // Türme
+  for (const k of [0, 1]) {
+    const lx = sx(k ? 97 : -15, z), tw = 18 * s, th = 46 * s, ty = yb - th;
+    const turm = zackRechteck(lx, ty, tw, th, 90 + k, 1, 6);
+    papier(turm, '#a83f33', { hoehe: 1.3 });
+    g.save(); g.clip(turm); g.strokeStyle = 'rgba(60,20,15,0.22)'; g.lineWidth = Math.max(1, s * 0.4);
+    for (let y = ty + 4 * s, j = 0; y < yb; y += 4 * s, j++) for (let x = lx + (j % 2 ? 0 : -s * 3); x < lx + tw; x += s * 6) g.strokeRect(x, y, s * 6, s * 4);
+    g.fillStyle = k ? 'rgba(60,20,15,0.2)' : 'rgba(255,220,200,0.1)'; g.fillRect(lx + tw * 0.62, ty, tw * 0.38, th);
+    g.restore();
+    papier(zackRechteck(lx - s, ty - s * 3, tw + 2 * s, s * 3.4, 95 + k, 0.5, 4), '#933528', { hoehe: 0.6 });
+    const fen = new Path2D(), fx = lx + tw / 2, fy = ty + th * 0.3;
+    fen.moveTo(fx - s * 2, fy + s * 5); fen.lineTo(fx - s * 2, fy); fen.arc(fx, fy, s * 2, Math.PI, 0); fen.lineTo(fx + s * 2, fy + s * 5); fen.closePath();
+    g.fillStyle = '#2e1614'; g.fill(fen);
+    if (!sieg && Math.sin(uhr * 2 + k * 3) > 0.6) { g.fillStyle = '#f2b632'; g.beginPath(); g.arc(fx, fy + s * 1.5, s * 0.8, 0, 6.3); g.fill(); }
+    // Dach fällt, wenn die Burg zu schwach wird
+    const dachWeg = frac < (k ? 0.3 : 0.55);
+    if (!dachWeg) {
+      const spitze = [lx + tw / 2, ty - s * 3 - 20 * s];
+      papier(zacken([[lx - s * 2.5, ty - s * 2.6], spitze, [lx + tw + s * 2.5, ty - s * 2.6]], 0.8, 5, 98 + k), '#4b4f6b', { hoehe: 1 });
+      g.fillStyle = 'rgba(0,0,0,0.18)'; g.fill(zacken([spitze, [lx + tw + s * 2.5, ty - s * 2.6], [lx + tw * 0.55, ty - s * 2.6]], 0.5, 5, 99 + k));
+      g.strokeStyle = '#3b3640'; g.lineWidth = Math.max(1, s * 0.5); g.beginPath(); g.moveTo(...spitze); g.lineTo(spitze[0], spitze[1] - 9 * s); g.stroke();
+      const fy0 = spitze[1] - 9 * s, wehe = [];
+      for (let i = 0; i <= 6; i++) wehe.push([spitze[0] + i * s * 1.3, fy0 + Math.sin(uhr * 6 - i * 0.8 + k) * s * 0.7 * (i / 6)]);
+      for (let i = 6; i >= 0; i--) wehe.push([spitze[0] + i * s * 1.3, fy0 + s * 4 - i * s * 0.25 + Math.sin(uhr * 6 - i * 0.8 + k) * s * 0.7 * (i / 6)]);
+      const fl = new Path2D(); fl.moveTo(...wehe[0]); for (const q of wehe) fl.lineTo(...q); fl.closePath();
+      papier(fl, sieg ? FARBE.wir : FARBE.rot, { hoehe: 0.5, korn: 0.4 });
+    } else {
+      // Trümmer oben auf dem Turm
+      papier(zacken([[lx, ty - s * 2.6], [lx + tw * 0.3, ty - s * 7], [lx + tw * 0.55, ty - s * 4], [lx + tw * 0.8, ty - s * 6], [lx + tw, ty - s * 2.6]], 0.6, 4, 120 + k), '#4b4f6b', { hoehe: 0.6 });
+    }
+  }
+  g.restore();
+  // Schutt vor der Mauer
+  if (frac < 0.5) for (let i = 0; i < (frac < 0.25 ? 7 : 4); i++) { const x = 8 + rausch(i * 3) * 84, r2 = (1.2 + rausch(i) * 1.5) * s; papier(zackKreis(sx(x, z - 2), sy(z - 2) - r2 * 0.4, r2, 130 + i), i % 2 ? '#9a3a2e' : '#a99c88', { hoehe: 0.5, korn: 0.4 }); }
+  // Lebensschild über der Mauer
+  if (sieg) return;
+  const sb = Math.min(B * 0.5, s * 60), sh = Math.max(18, s * 9), bx = tx - sb / 2, by = yb - hoch - sh - 6 * s - 4;
+  papier(zackRechteck(bx, by, sb, sh, 8, 1.2, 6), FARBE.weiss, { hoehe: 0.8 });
+  g.fillStyle = FARBE.rot; g.fillRect(bx + 3, by + 3, (sb - 6) * frac, sh - 6);
+  g.fillStyle = 'rgba(255,255,255,0.3)'; g.fillRect(bx + 3, by + 3, (sb - 6) * frac, (sh - 6) * 0.35);
+  for (const t of [1 / 3, 2 / 3]) if (lv.ausfall) { g.fillStyle = FARBE.tinte; g.fillRect(bx + 3 + (sb - 6) * t - 1, by + sh - 6, 2, 4); }
+  text(String(Math.max(0, Math.ceil(burgHP))), tx, by + sh / 2 + 0.5, sh * 0.75, FARBE.tinte, { gewicht: 900 });
+}
+
+// Tore: zwei Holzpfosten, ein Querbalken mit Wimpelkette, dazwischen ein durchscheinendes Papierbanner
+function torZeichnen(t, z) {
+  const s = ss(z), x0 = sx(t.x - SPUR_B / 2 + 1, z), x1 = sx(t.x + SPUR_B / 2 - 1, z), yb = sy(z), hoch = 11 * s;
+  const farbe = t.art === 'x' ? FARBE.mal : t.art === '+' ? FARBE.plus : '#d0533f';
+  const feld = zackRechteck(x0, yb - hoch, x1 - x0, hoch, t.id * 7 + 3, 1, 6);
+  g.save(); g.globalAlpha = 0.6 + t.blitz * 0.25; g.fillStyle = farbe; g.fill(feld); g.restore();
+  g.save(); g.clip(feld);
+  g.fillStyle = 'rgba(255,255,255,0.16)'; g.beginPath(); g.moveTo(x0 + (x1 - x0) * 0.15, yb - hoch); g.lineTo(x0 + (x1 - x0) * 0.35, yb - hoch); g.lineTo(x0 + (x1 - x0) * 0.2, yb); g.lineTo(x0, yb); g.closePath(); g.fill();
+  if (t.blitz > 0) { g.fillStyle = `rgba(255,250,230,${t.blitz * 0.35})`; g.fillRect(x0, yb - hoch, x1 - x0, hoch); }
+  g.restore();
+  for (const x of [x0, x1]) papier(zackRechteck(x - s * 1.1, yb - hoch * 1.12, s * 2.2, hoch * 1.12, x | 0, 0.8, 4), FARBE.zaun, { hoehe: 0.7, korn: 0.3 });
+  papier(zackRechteck(x0 - s * 1.6, yb - hoch * 1.12 - s * 1.6, x1 - x0 + s * 3.2, s * 1.8, t.id + 40, 0.5, 5), '#9a6a3a', { hoehe: 0.6, korn: 0.4 });
+  if (s > 0.9) {
+    const n = 6, wy = yb - hoch * 1.12 - s * 0.1, wf = [FARBE.gold, FARBE.weiss, farbe];
+    for (let i = 0; i < n; i++) { const a = x0 + (x1 - x0) * (i + 0.15) / n, b = x0 + (x1 - x0) * (i + 0.85) / n; g.fillStyle = wf[i % 3]; g.beginPath(); g.moveTo(a, wy); g.lineTo(b, wy); g.lineTo((a + b) / 2, wy + s * 2.2 + Math.sin(uhr * 4 + i) * s * 0.3); g.closePath(); g.fill(); }
+  }
+  const auf = 1 + t.blitz * 0.15;
+  text((t.art === 'x' ? '×' : t.art === '+' ? '+' : '÷') + t.n, (x0 + x1) / 2, yb - hoch * 0.48, hoch * 0.62 * auf, FARBE.weiss, { gewicht: 900, breite: (x1 - x0) * 0.8, rand: 'rgba(45,42,50,0.55)' });
+}
+
+// Eine Figur aus Papier: Schatten, Füße, runder Körper, Hände, Kopf. Unsere sehen wir von hinten, die Roten schauen uns an.
+function figur(x, z, r, farbe, vorn, wut, brocken) {
+  const s = ss(z), px = sx(x, z), py = sy(z), rr = Math.max(1.2, r * s), hop = Math.abs(Math.sin(wut || 0)) * rr * 0.25;
+  fleck(px, py, rr * 1.05);
+  const dunkel = DUNKEL[farbe] || farbe, gross = rr > 2.4, schw = Math.sin((wut || 0) * 1.6) * rr * 0.3;
+  if (gross) {
+    g.fillStyle = dunkel;
+    g.beginPath(); g.ellipse(px - rr * 0.42, py - rr * 0.18 - Math.max(0, schw), rr * 0.34, rr * 0.22, 0, 0, 6.3); g.ellipse(px + rr * 0.42, py - rr * 0.18 - Math.max(0, -schw), rr * 0.34, rr * 0.22, 0, 0, 6.3); g.fill();
+  }
+  g.fillStyle = farbe; g.beginPath(); g.ellipse(px, py - rr * 1.05 - hop, rr * 0.95, rr * 1.05, 0, 0, 6.3); g.fill();
+  if (gross) {
+    g.fillStyle = 'rgba(255,255,255,0.18)'; g.beginPath(); g.ellipse(px - rr * 0.35, py - rr * 1.3 - hop, rr * 0.3, rr * 0.55, 0.3, 0, 6.3); g.fill();
+    g.fillStyle = dunkel; g.beginPath(); g.arc(px - rr * 1.0, py - rr * 1.15 - hop + schw * 0.6, rr * 0.3, 0, 6.3); g.arc(px + rr * 1.0, py - rr * 1.15 - hop - schw * 0.6, rr * 0.3, 0, 6.3); g.fill();
+  }
+  g.fillStyle = farbe; g.beginPath(); g.arc(px, py - rr * 2.2 - hop, rr * 0.72, 0, 6.3); g.fill();
+  if (!gross) return;
+  const ky = py - rr * 2.2 - hop;
+  if (vorn) {
+    g.fillStyle = FARBE.weiss; const ay = ky - rr * 0.05, ar = rr * 0.22;
+    g.beginPath(); g.arc(px - rr * 0.28, ay, ar, 0, 6.3); g.arc(px + rr * 0.28, ay, ar, 0, 6.3); g.fill();
+    g.fillStyle = FARBE.tinte; g.beginPath(); g.arc(px - rr * 0.28, ay + ar * 0.3, ar * 0.5, 0, 6.3); g.arc(px + rr * 0.28, ay + ar * 0.3, ar * 0.5, 0, 6.3); g.fill();
+    g.strokeStyle = FARBE.tinte; g.lineWidth = Math.max(0.8, rr * 0.1); g.lineCap = 'round';
+    g.beginPath(); g.moveTo(px - rr * 0.5, ay - ar * 1.6); g.lineTo(px - rr * 0.12, ay - ar * 0.9); g.moveTo(px + rr * 0.5, ay - ar * 1.6); g.lineTo(px + rr * 0.12, ay - ar * 0.9); g.stroke();
+    if (brocken) {
+      // Hörnerhelm
+      g.fillStyle = '#7d7a86'; g.beginPath(); g.arc(px, ky - rr * 0.15, rr * 0.78, Math.PI, 0); g.fill();
+      g.fillStyle = FARBE.weiss;
+      for (const d of [-1, 1]) { g.beginPath(); g.moveTo(px + d * rr * 0.6, ky - rr * 0.35); g.quadraticCurveTo(px + d * rr * 1.25, ky - rr * 0.6, px + d * rr * 1.1, ky - rr * 1.3); g.quadraticCurveTo(px + d * rr * 0.95, ky - rr * 0.7, px + d * rr * 0.45, ky - rr * 0.6); g.closePath(); g.fill(); }
+    }
+  } else {
+    // von hinten: ein heller Haarwirbel und ein Stirnband
+    g.fillStyle = 'rgba(255,255,255,0.3)'; g.beginPath(); g.arc(px - rr * 0.25, ky - rr * 0.15, rr * 0.25, 0, 6.3); g.fill();
+    g.fillStyle = FARBE.gold; g.fillRect(px - rr * 0.7, ky + rr * 0.05, rr * 1.4, rr * 0.22);
+  }
+}
+function riesenFigur(z) {
+  const s = ss(z.z), px = sx(z.x, z.z), py = sy(z.z), rr = (3.6 + Math.min(1.4, z.hp / 20)) * s, schw = Math.sin(z.w * 2) * rr * 0.25;
+  fleck(px, py, rr * 1.3, 0.3);
+  for (const d of [-1, 1]) papier(zackKreis(px + d * rr * 0.5, py - rr * 0.25 - Math.max(0, d * schw), rr * 0.42, 72 + d), '#174f80', { hoehe: 0.4, korn: 0.3 });
+  papier(zackKreis(px, py - rr * 1.1, rr * 1.05, 70), '#1f6aa8', { hoehe: 1 });
+  for (const d of [-1, 1]) papier(zackKreis(px + d * rr * 1.15, py - rr * 1.25 + d * schw, rr * 0.38, 74 + d), '#174f80', { hoehe: 0.4, korn: 0.3 });
+  papier(zackKreis(px, py - rr * 2.4, rr * 0.8, 71), FARBE.wir, { hoehe: 0.5 });
+  g.fillStyle = 'rgba(255,255,255,0.22)'; g.beginPath(); g.arc(px - rr * 0.3, py - rr * 2.6, rr * 0.3, 0, 6.3); g.fill();
+  const ky = py - rr * 3.1, kr = zacken([[px - rr * 0.6, ky + rr * 0.15], [px - rr * 0.6, ky - rr * 0.5], [px - rr * 0.3, ky - rr * 0.2], [px, ky - rr * 0.65], [px + rr * 0.3, ky - rr * 0.2], [px + rr * 0.6, ky - rr * 0.5], [px + rr * 0.6, ky + rr * 0.15]], 0.8, 4, 9);
+  papier(kr, FARBE.gold, { hoehe: 0.6 });
+  g.fillStyle = FARBE.rot; for (const d of [-0.3, 0, 0.3]) { g.beginPath(); g.arc(px + d * rr, ky - rr * (d ? 0.05 : 0.15), rr * 0.09, 0, 6.3); g.fill(); }
+  // Lebensbalken über dem Kopf
+  const bw = rr * 1.6; g.fillStyle = 'rgba(45,42,50,0.35)'; g.fillRect(px - bw / 2, ky - rr * 1.1, bw, rr * 0.2); g.fillStyle = FARBE.gold; g.fillRect(px - bw / 2, ky - rr * 1.1, bw * kl(z.hp / 30, 0, 1), rr * 0.2);
+}
+// Pulverfass rollt quer liegend auf uns zu: Dauben laufen nach unten weg, oben glimmt die Lunte
+function fassZeichnen(f) {
+  const s = ss(f.z), px = sx(f.x, f.z), py = sy(f.z), rr = f.r * s, w = rr * 2.4, hh = rr * 2.1;
+  fleck(px, py, rr * 1.3, 0.3);
+  const k = zackRechteck(px - w / 2, py - hh, w, hh, 140, 0.6, 5);
+  papier(k, '#9a6a3a', { hoehe: 1 });
+  g.save(); g.clip(k);
+  g.strokeStyle = 'rgba(70,40,15,0.5)'; g.lineWidth = Math.max(0.8, s * 0.35);
+  for (let i = 0; i < 4; i++) { const y = py - hh + ((f.w * 0.6 + i / 4) % 1) * hh; g.beginPath(); g.moveTo(px - w / 2, y); g.lineTo(px + w / 2, y); g.stroke(); }
+  g.fillStyle = '#4a4650'; for (const d of [-0.36, 0.28]) g.fillRect(px + d * w, py - hh, w * 0.08, hh);
+  g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(px - w / 2, py - hh * 0.35, w, hh * 0.35);
+  g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(px - w / 2, py - hh, w, hh * 0.22);
+  g.restore();
+  // Totenkopf-freies Warnschild: schwarzes Ausrufezeichen auf Gelb
+  const ws = rr * 0.6; papier(zacken([[px, py - hh * 0.5 - ws], [px + ws, py - hh * 0.5 + ws * 0.7], [px - ws, py - hh * 0.5 + ws * 0.7]], 0.3, 4, 141), FARBE.gold, { hoehe: 0.3, korn: 0 });
+  text('!', px, py - hh * 0.5 + ws * 0.15, ws * 1.2, FARBE.tinte, { gewicht: 900 });
+  g.strokeStyle = '#3b3640'; g.lineWidth = Math.max(0.8, s * 0.4); g.beginPath(); g.moveTo(px + w * 0.2, py - hh); g.quadraticCurveTo(px + w * 0.35, py - hh - rr * 0.6, px + w * 0.25, py - hh - rr * 0.9); g.stroke();
+  if (Math.sin(uhr * 30 + f.x) > -0.3) papier(zackKreis(px + w * 0.25, py - hh - rr * 0.95, rr * 0.28, (uhr * 20) | 0, rr * 0.25), Math.sin(uhr * 17) > 0 ? FARBE.gold : '#e8812f', { hoehe: 0, korn: 0 });
+  if (f.hp < 16) { const bw = w * 0.9; g.fillStyle = 'rgba(45,42,50,0.4)'; g.fillRect(px - bw / 2, py - hh - rr * 1.5, bw, rr * 0.22); g.fillStyle = '#e8812f'; g.fillRect(px - bw / 2, py - hh - rr * 1.5, bw * f.hp / 16, rr * 0.22); }
+}
+// Holzkiste als echter Würfel: Vorderseite, Deckel, Bild drauf, Schild darüber
+function kisteZeichnen(k) {
+  if (k.hp <= 0) {
+    // leerer Platz: Holzsplitter und eine Uhr, bis die nächste kommt
+    const s = ss(k.z), px = sx(k.x, k.z), py = sy(k.z);
+    g.strokeStyle = 'rgba(255,250,240,0.6)'; g.lineWidth = Math.max(1.5, s * 0.7);
+    g.beginPath(); g.arc(px, py - s * 3, s * 2.6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - k.uhr / k.neu)); g.stroke();
+    return;
+  }
+  const wa = Math.sin(k.wackel * 20) * k.wackel * 1.2, a = k.auf, x = k.x + wa, z = k.z, b = 7, t = 8, hh = 11 * (0.2 + 0.8 * a);
+  fleck(sx(x, z), sy(z), ss(z) * 9, 0.28);
+  const vorne = quad(P(x - b, z), P(x - b, z, hh), P(x + b, z, hh), P(x + b, z));
+  const deckel = quad(P(x - b, z, hh), P(x - b, z + t, hh), P(x + b, z + t, hh), P(x + b, z, hh));
+  papier(deckel, '#ddb071', { hoehe: 0.6 });
+  papier(vorne, '#c88a46', { hoehe: 1 });
+  const s = ss(z), [lx, ly] = P(x - b, z, hh), [rx, ry] = P(x + b, z);
+  g.save(); g.clip(vorne);
+  g.strokeStyle = 'rgba(90,55,20,0.55)'; g.lineWidth = Math.max(1, s * 0.5);
+  for (let i = 1; i < 4; i++) { const y = ly + (ry - ly) * i / 4; g.beginPath(); g.moveTo(lx, y); g.lineTo(rx, y); g.stroke(); }
+  g.lineWidth = Math.max(1.4, s * 1.1); g.strokeStyle = '#8a5a2b'; g.strokeRect(lx + s * 0.5, ly + s * 0.5, rx - lx - s, ry - ly - s);
+  g.restore();
+  g.strokeStyle = 'rgba(90,55,20,0.4)'; g.lineWidth = Math.max(0.8, s * 0.35); g.stroke(deckel);
+  // Bild: Blitz, zwei Rohre oder Krone
+  const cx = (lx + rx) / 2, cy = (ly + ry) / 2, m = (ry - ly) * 0.34, f = KISTE[k.art].farbe;
+  papier(zackKreis(cx, cy, m * 1.15, 150), FARBE.weiss, { hoehe: 0.3, korn: 0.3 });
+  if (k.art === 'turbo') papier(zacken([[cx + m * 0.2, cy - m], [cx - m * 0.55, cy + m * 0.1], [cx - m * 0.05, cy + m * 0.1], [cx - m * 0.25, cy + m], [cx + m * 0.55, cy - m * 0.15], [cx + m * 0.05, cy - m * 0.15]], 0.2, 4, 151), f, { hoehe: 0.2, korn: 0 });
+  else if (k.art === 'doppel') { for (const d of [-0.38, 0.38]) papier(zackRechteck(cx + d * m - m * 0.2, cy - m * 0.75, m * 0.4, m * 1.3, 152, 0.2, 3), f, { hoehe: 0.2, korn: 0 }); }
+  else papier(zacken([[cx - m * 0.7, cy + m * 0.45], [cx - m * 0.7, cy - m * 0.5], [cx - m * 0.35, cy - m * 0.1], [cx, cy - m * 0.75], [cx + m * 0.35, cy - m * 0.1], [cx + m * 0.7, cy - m * 0.5], [cx + m * 0.7, cy + m * 0.45]], 0.2, 4, 153), f, { hoehe: 0.2, korn: 0 });
+  // Schild mit Namen und Rest-Treffern
+  const sw = Math.max(46, s * 16), sh2 = Math.max(15, s * 5), [tx2, ty2] = P(x, z + t, hh + 3);
+  papier(zackRechteck(tx2 - sw / 2, ty2 - sh2, sw, sh2, 155, 0.8, 5), f, { hoehe: 0.6 });
+  text(KISTE[k.art].name + ' ' + k.hp, tx2, ty2 - sh2 / 2 + 0.5, sh2 * 0.62, FARBE.weiss, { gewicht: 900, breite: sw - 6 });
+}
+function kanoneZeichnen() {
+  const z = 0, s = ss(z), px = sx(kanoneX, z), py = sy(z), r = rueck * s * 1.6;
+  fleck(px, py, s * 9, 0.3);
+  // Räder mit Speichen
+  for (const dx of [-5.5, 5.5]) {
+    const wx = px + dx * s, wy = py - s * 2.4;
+    papier(zackKreis(wx, wy, s * 2.8, 60 + dx), '#3a3940', { hoehe: 0.7, korn: 0.4 });
+    g.strokeStyle = '#8a8892'; g.lineWidth = Math.max(1, s * 0.35);
+    const dreh = kanoneX * 0.12;
+    g.beginPath(); for (let i = 0; i < 4; i++) { const a = dreh + i * Math.PI / 4; g.moveTo(wx - Math.cos(a) * s * 2.2, wy - Math.sin(a) * s * 2.2); g.lineTo(wx + Math.cos(a) * s * 2.2, wy + Math.sin(a) * s * 2.2); } g.stroke();
+    g.fillStyle = '#b8b6c0'; g.beginPath(); g.arc(wx, wy, s * 0.7, 0, 6.3); g.fill();
+  }
+  papier(zackRechteck(px - s * 6.5, py - s * 7.5, s * 13, s * 5, 61, 1, 5), FARBE.wirHell, { hoehe: 1 });
+  g.fillStyle = 'rgba(31,106,168,0.35)'; g.fillRect(px - s * 6.5, py - s * 4.2, s * 13, s * 1.2);
+  // Rohr(e) zeigen die Straße hinauf, also nach oben ins Bild; beim Schuss zucken sie zurück
+  const rohre = doppel > 0 ? [-3.2, 3.2] : [0], heiss = turbo > 0;
+  for (const dx of rohre) {
+    const rx = px + dx * s, br = rohre.length > 1 ? 0.75 : 1;
+    const rohr = zacken([[rx - s * 3 * br, py - s * 6 + r], [rx - s * 2.2 * br, py - s * 14 + r], [rx + s * 2.2 * br, py - s * 14 + r], [rx + s * 3 * br, py - s * 6 + r]], 1, 5, 62 + dx);
+    papier(rohr, heiss ? '#e8812f' : FARBE.wir, { hoehe: 1 });
+    g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(rx - s * 1.8 * br, py - s * 13.5 + r, s * 0.9 * br, s * 7);
+    g.fillStyle = heiss ? '#b85a1a' : '#1f6aa8'; for (const y of [8.5, 11.5]) g.fillRect(rx - s * 2.7 * br, py - s * y + r, s * 5.4 * br, s * 0.9);
+    papier(zackKreis(rx, py - s * 14 + r, s * 2.3 * br, 67), heiss ? '#b85a1a' : '#1f6aa8', { hoehe: 0.3, korn: 0.3 });
+    g.fillStyle = '#122c44'; g.beginPath(); g.ellipse(rx, py - s * 14 + r, s * 1.4 * br, s * 0.9 * br, 0, 0, 6.3); g.fill();
+    if (muendung > 0.3) papier(zackKreis(rx, py - s * 16 + r, s * (1.5 + muendung * 1.8), (uhr * 50) | 0, s * 1.6), muendung > 0.7 ? FARBE.weiss : FARBE.gold, { hoehe: 0, korn: 0 });
+  }
+  // Spuranzeiger: drei Punkte unter der Kanone, der gewählte golden
+  for (let i = 0; i < 3; i++) { const [qx, qy] = P(SPUR_X[i], -9); g.fillStyle = i === spur ? FARBE.gold : 'rgba(255,250,240,0.5)'; g.beginPath(); g.arc(qx, qy, Math.max(3, s * 1.3), 0, 6.3); g.fill(); if (i === spur) { g.strokeStyle = FARBE.tinte; g.lineWidth = 1.5; g.stroke(); } }
+}
+function welt() {
+  // Alles nach Tiefe sortiert zeichnen: hinten zuerst
+  const l = [];
+  for (const r of reihen) for (const t of r.tore) if (t) l.push([r.z, 0, t]);
+  for (const k of kisten) l.push([k.z + 0.01, 5, k]);
+  for (const u of wir) l.push([u.z, 1, u]);
+  for (const r of rote) l.push([r.z, 2, r]);
+  for (const z of riesen) l.push([z.z, 3, z]);
+  for (const f of fetzen) l.push([f.z, 4, f]);
+  for (const r of rauch) l.push([r.z, 6, r]);
+  l.sort((a, b) => b[0] - a[0]);
+  for (const [z, art, o] of l) {
+    if (art === 0) torZeichnen(o, z);
+    else if (art === 1) figur(o.x, z, 1.6, FARBE.wir, false, o.w);
+    else if (art === 2) { if (o.fass) fassZeichnen(o); else figur(o.x, z, o.r, o.brocken ? '#a3261c' : FARBE.rot, true, o.w, o.brocken); }
+    else if (art === 3) riesenFigur(o);
+    else if (art === 5) kisteZeichnen(o);
+    else if (art === 6) { const s = ss(z); g.fillStyle = `rgba(240,235,225,${kl(o.t, 0, 1) * 0.55})`; g.beginPath(); g.arc(sx(o.x, z), sy(z, o.y), o.r * s, 0, 6.3); g.fill(); }
+    else { const s = ss(z); g.save(); g.globalAlpha = kl(o.t * 2, 0, 1); g.translate(sx(o.x, z), sy(z, o.y)); g.rotate(o.w); g.fillStyle = o.f; g.fillRect(-s * 0.8, -s * 0.5, s * 1.6, s); g.restore(); }
+  }
+  // Schilder über allem: aufsteigende Zahlen und Rufe
+  for (const s of schilder) {
+    const gr = Math.max(13, ss(s.z) * 5.5) * s.gr * (1 + (1 - kl((1 - s.t) * 6, 0, 1)) * 0.4);
+    g.save(); g.globalAlpha = kl(s.t * 2.5, 0, 1);
+    text(s.txt, sx(s.x, s.z), sy(s.z, s.y), gr, s.f, { gewicht: 900, rand: FARBE.tinte });
+    g.restore();
+  }
+}
+function knopfRiese(h) {
+  const k = h.knopfRiese, voll = ladung >= LADUNG_VOLL, f = ladung / LADUNG_VOLL;
+  g.save(); g.translate(k.x, k.y); if (voll) g.scale(1 + Math.sin(uhr * 8) * 0.05, 1 + Math.sin(uhr * 8) * 0.05);
+  papier(zackKreis(0, 0, k.r, 80), voll ? FARBE.gold : FARBE.weiss, { hoehe: 1.2 });
+  g.strokeStyle = FARBE.wir; g.lineWidth = k.r * 0.16; g.lineCap = 'round';
+  g.beginPath(); g.arc(0, 0, k.r * 0.8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f); g.stroke();
+  text('RIESE', 0, k.r * 0.05, k.r * 0.34, voll ? FARBE.tinte : 'rgba(45,42,50,0.5)', { gewicht: 900, breite: k.r * 1.3 });
+  g.restore();
+}
+function herzZeichnen(x, y, r, voll) {
+  const p = new Path2D();
+  p.moveTo(x, y + r * 0.9); p.bezierCurveTo(x - r * 1.4, y, x - r * 0.8, y - r * 1.1, x, y - r * 0.35); p.bezierCurveTo(x + r * 0.8, y - r * 1.1, x + r * 1.4, y, x, y + r * 0.9);
+  papier(p, voll ? FARBE.rot : 'rgba(45,42,50,0.18)', { hoehe: voll ? 0.6 : 0, korn: voll ? 0.6 : 0 });
+}
+function knopfMenue(k) {
+  papier(zackRechteck(k.x, k.y, k.w, k.h, 5, 1.5, 5), FARBE.weiss, { hoehe: 0.8 });
+  g.save(); g.strokeStyle = FARBE.tinte; g.lineWidth = Math.max(2, k.w * 0.07); g.lineCap = 'round';
+  const cx = k.x + k.w / 2, cy = k.y + k.h / 2, r = k.w * 0.24;
+  g.beginPath(); for (const d of [-0.55, 0, 0.55]) { g.moveTo(cx - r, cy + d * r * 1.2); g.lineTo(cx + r, cy + d * r * 1.2); } g.stroke(); g.restore();
+}
+// Aktive Boni als Papieretiketten links unter der Kopfzeile, mit ablaufendem Balken
+function boniZeichnen(h) {
+  let y = h.o + h.kopf * 1.05 + 10;
+  for (const [art, rest] of [['turbo', turbo], ['doppel', doppel]]) {
+    if (rest <= 0) continue;
+    const w = 104, hh = 26, x = RAND.l + 10, f = KISTE[art].farbe;
+    g.save(); if (rest < 2 && Math.sin(uhr * 18) < 0) g.globalAlpha = 0.5;
+    papier(zackRechteck(x, y, w, hh, art.length, 1, 6), f, { hoehe: 0.8 });
+    g.fillStyle = 'rgba(255,255,255,0.45)'; g.fillRect(x + 4, y + hh - 6, (w - 8) * rest / BONUS_ZEIT, 3);
+    text(KISTE[art].name, x + w / 2, y + hh / 2 - 1.5, 14, FARBE.weiss, { gewicht: 900 });
+    g.restore(); y += hh + 6;
+  }
+}
+function korn() { if (KORN) { g.save(); g.globalAlpha = 0.55; g.fillStyle = KORN; g.fillRect(0, 0, B, H); g.restore(); } }
+
+function zeichneSpiel() {
+  if (cache.k !== B + 'x' + H) { kamera(); cache = { k: B + 'x' + H }; }
+  const h = layoutSpiel();
+  E = Math.max(0.7, Math.min(B, H) / 400);
+  schicht('himmel', himmel); wolken(); schicht('boden', boden);
+  g.save();
+  if (beben > 0) { const st = beben * beben * Math.min(B, H) * 0.02; g.translate((Math.random() - 0.5) * st, (Math.random() - 0.5) * st); }
+  zaunAnzeige(); burgZeichnen(); welt(); kanoneZeichnen();
+  g.restore();
+  korn();
+  knopfRiese(h);
+  // Kopfzeile auf einem Papierstreifen
+  const ky = h.o + h.kopf * 0.36, hr = h.kopf * 0.17;
+  papier(zackRechteck(-10, -10, B + 20, h.o + h.kopf * 1.05 + 10, 2, 2, 12), 'rgba(243,231,207,0.94)', { hoehe: 1 });
+  for (let i = 0; i < 3; i++) herzZeichnen(RAND.l + 20 + i * hr * 2.6, ky, hr, i < sterne() && zaunHP > 0);
+  text(`${nr + 1} · ${lv.name}`, B / 2, ky, Math.min(h.kopf * 0.36, 24), FARBE.tinte, { breite: B * 0.5 });
+  text(`Zaun ${Math.max(0, zaunHP)} · ${wir.length} unterwegs`, B / 2, h.o + h.kopf * 0.8, Math.min(h.kopf * 0.24, 14), 'rgba(45,42,50,0.75)', { gewicht: 700, breite: B * 0.5 });
+  knopfMenue(h.knopfMenue);
+  boniZeichnen(h);
+  if (zeit < 4.5 && !ende) {
+    g.save(); g.globalAlpha = kl((4.5 - zeit) / 0.5, 0, 1);
+    const y = sy(25), w = Math.min(B * 0.86, 440);
+    papier(zackRechteck(B / 2 - w / 2, y - 22, w, 44, 5, 1.5, 7), FARBE.weiss, { hoehe: 0.8 });
+    text(nr === 0 ? 'Links/rechts wählt die Spur. Geschossen wird von selbst.' : 'Kisten aufschießen gibt Boni. Fässer zerschießen!', B / 2, y + 1, 15, FARBE.tinte, { gewicht: 700, breite: w - 24 });
+    g.restore();
+  }
+  if (ende) endeZeichnen();
+}
+function endeZeichnen() {
+  const a = kl((ende.zeit - (ende.sieg ? 0.9 : 0.2)) / 0.3, 0, 1), w = Math.min(B * 0.82, 420), hh = Math.min(H * 0.36, 250);
+  if (a <= 0) return;
+  g.save(); g.globalAlpha = a; g.translate(B / 2, H / 2); g.rotate(-0.02); g.scale(0.9 + a * 0.1, 0.9 + a * 0.1);
+  papier(zackRechteck(-w / 2, -hh / 2, w, hh, 9, 2, 9), FARBE.weiss, { hoehe: 1.6 });
+  klebe(-w * 0.35, -hh / 2, 70, 20, -0.25, 4); klebe(w * 0.35, -hh / 2, 70, 20, 0.3, 6);
+  const letzte = nr + 1 >= LEVEL.length;
+  text(ende.sieg ? (letzte ? 'Alle Burgen gefallen!' : 'Burg gefallen!') : 'Überrannt!', 0, -hh * 0.27, hh * 0.17, FARBE.tinte, { breite: w * 0.85 });
+  if (ende.sieg) for (let i = 0; i < 3; i++) herzZeichnen((i - 1) * hh * 0.2, -hh * 0.03, hh * 0.08, i < sterne());
+  else text('Zu viele Rote sind durchgekommen', 0, -hh * 0.03, hh * 0.075, FARBE.tinte, { gewicht: 600, breite: w * 0.85 });
+  const zahl = (n) => n.toLocaleString('de-DE');
+  text(`${zahl(stat.schuss)} Schüsse · bis zu ${zahl(stat.max)} unterwegs`, 0, hh * 0.15, hh * 0.065, 'rgba(45,42,50,0.75)', { gewicht: 700, breite: w * 0.85 });
+  text(`${stat.kisten} ${stat.kisten === 1 ? 'Kiste' : 'Kisten'} · ${stat.faesser} ${stat.faesser === 1 ? 'Fass' : 'Fässer'} gesprengt`, 0, hh * 0.25, hh * 0.065, 'rgba(45,42,50,0.75)', { gewicht: 700, breite: w * 0.85 });
+  if (ende.zeit > 1.4 && Math.sin(uhr * 5) > -0.4) text(ende.sieg ? (letzte ? 'A oder Tippen: zur Auswahl' : 'A oder Tippen: nächste Burg') : 'A oder Tippen: noch mal', 0, hh * 0.39, hh * 0.075, FARBE.tinte, { gewicht: 600, breite: w * 0.85 });
+  g.restore();
+}
+
+function banner(cx, cy, w, gr) {
+  g.save(); g.translate(cx, cy); g.rotate(-0.03);
+  const hh = gr * 1.25;
+  papier(zackRechteck(-w / 2, -hh / 2, w, hh, 3, 2.5, 10), FARBE.mal, { hoehe: 1.5 });
+  g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(-w / 2 + 6, -hh / 2 + 6, w - 12, hh * 0.25);
+  text('MALZEIT', 0, gr * 0.02, gr * 0.85, FARBE.weiss, { gewicht: 900, breite: w * 0.86, rand: 'rgba(45,30,70,0.5)' });
+  klebe(-w / 2 + gr * 0.2, -hh / 2 + gr * 0.05, gr * 0.9, gr * 0.28, -0.6, 2); klebe(w / 2 - gr * 0.2, -hh / 2 + gr * 0.05, gr * 0.9, gr * 0.28, 0.6, 5);
+  g.restore();
+}
+// Szene für Titel und Kartenbild: dieselbe Straße in klein, ein ×3-Tor macht aus wenigen viele
+function szene(x, y, w, hh) {
+  const altB = B, altH = H, altR = RAND, altK = K;
+  g.save(); g.beginPath(); g.rect(x, y, w, hh); g.clip(); g.translate(x, y);
+  B = w; H = hh; RAND = { o: 0, u: 0, l: 0, r: 0 }; kamera(); K.hy = hh * 0.2; K.camH = (hh * 0.92 - K.hy) * 90 / K.f;
+  const altCache = cache; cache = altCache.szene || (altCache.szene = {});
+  lv = lv || LEVEL[0]; const r = zufallMit(5);
+  const bild = { reihen, wir, rote, riesen, fetzen, kisten, schilder, rauch, burgHP, zaunHP, kanoneX, spur, ende, doppel, turbo, rueck, muendung, beben, ausfaelle, lv };
+  lv = { ...LEVEL[3], burg: 100 };
+  reihen = [{ z: 70, tore: [{ x: 17, art: '+', n: 2, id: 0, blitz: 0 }, { x: 50, art: 'x', n: 3, id: 1, blitz: 0.3 }, { x: 83, art: '/', n: 2, id: 2, blitz: 0 }] }];
+  wir = []; rote = []; riesen = []; fetzen = []; schilder = []; rauch = []; ende = null; doppel = 0; turbo = 0; rueck = 0; muendung = 0; beben = 0; ausfaelle = 0;
+  kisten = [{ x: 83, z: 118, art: 'turbo', hp: 9, hpMax: 12, neu: 18, uhr: 0, wackel: 0, auf: 1 }];
+  for (let i = 0; i < 12; i++) wir.push({ x: 50 + (r() - 0.5) * 14, z: 15 + r() * 50, w: r() * 6 + uhr * 8 });
+  for (let i = 0; i < 60; i++) wir.push({ x: 50 + (r() - 0.5) * 26, z: 74 + r() * 40, w: r() * 6 + uhr * 8 });
+  for (let i = 0; i < 40; i++) rote.push({ x: 15 + r() * 70, z: 125 + r() * 40, r: 1.8, w: r() * 6 + uhr * 8 });
+  rote.push({ x: 20, z: 140, r: 3.2, fass: true, hp: 16, w: uhr });
+  burgHP = 58; zaunHP = ZAUN; kanoneX = 50; spur = 1;
+  schicht('himmel', himmel); wolken(); schicht('boden', boden); burgZeichnen(); welt(); kanoneZeichnen();
+  ({ reihen, wir, rote, riesen, fetzen, kisten, schilder, rauch, burgHP, zaunHP, kanoneX, spur, ende, doppel, turbo, rueck, muendung, beben, ausfaelle, lv } = bild);
+  cache = altCache; B = altB; H = altH; RAND = altR; K = altK;
+  g.restore();
+}
+function zeichneTitel() {
+  E = Math.max(0.7, Math.min(B, H) / 400);
+  g.fillStyle = FARBE.sand; g.fillRect(0, 0, B, H);
+  const t = layoutTitel(), top = t.kacheln[0].y, bw = Math.min(B * 0.8, 440), gr = Math.min(bw * 0.2, top * 0.18);
+  const sy0 = RAND.o + gr * 2.3, sh = top - sy0 - 12;
+  papier(zackRechteck(B * 0.08 - 4, sy0 - 4, B * 0.84 + 8, sh + 8, 31, 2, 12), FARBE.weiss, { hoehe: 1.4 });
+  szene(B * 0.08, sy0, B * 0.84, sh);
+  klebe(B * 0.1, sy0 + 2, 60, 18, -0.7, 11); klebe(B * 0.9, sy0 + 2, 60, 18, 0.7, 12);
+  korn();
+  banner(B / 2, RAND.o + gr * 0.9, bw, gr);
+  text('Mal drei, mal vier – Hauptsache viele', B / 2, RAND.o + gr * 1.9, kl(gr * 0.3, 12, 22), FARBE.tinte, { gewicht: 700, breite: B - 30 });
+  t.kacheln.forEach((k, i) => {
+    const auf = offen(i), gew = bestand[i] >= 0, sel = i === wahl;
+    g.save(); g.translate(k.x + k.w / 2, k.y + k.h / 2); g.rotate((rausch(i * 3) - 0.5) * 0.06); if (sel) g.scale(1.06, 1.06);
+    papier(zackRechteck(-k.w / 2, -k.h / 2, k.w, k.h, 30 + i, 1.5, 7), auf ? (gew ? '#dcebf7' : FARBE.weiss) : '#e2d8c6', { hoehe: sel ? 1.6 : 0.8 });
+    if (sel) { g.strokeStyle = FARBE.tinte; g.lineWidth = 3; g.strokeRect(-k.w / 2 + 4, -k.h / 2 + 4, k.w - 8, k.h - 8); }
+    g.globalAlpha = auf ? 1 : 0.4;
+    text(String(i + 1), -k.w * 0.32, 0, k.h * 0.5, FARBE.tinte, { gewicht: 900 });
+    text(LEVEL[i].name, k.w * 0.1, -k.h * 0.13, k.h * 0.18, FARBE.tinte, { gewicht: 700, breite: k.w * 0.56 });
+    if (gew) for (let j = 0; j < 3; j++) herzZeichnen(k.w * (0.0 + j * 0.1), k.h * 0.2, k.h * 0.08, j < bestand[i]);
+    else text(auf ? 'Burg: ' + LEVEL[i].burg : 'noch zu', k.w * 0.1, k.h * 0.2, k.h * 0.15, FARBE.tinte, { gewicht: 600 });
+    g.restore();
+  });
+  text('Steuerkreuz wählen, A spielen', B / 2, H - RAND.u - H * 0.035, kl(H * 0.022, 11, 17), FARBE.tinte, { gewicht: 600, breite: B - 30 });
+}
+function zeichneBild() {
+  E = Math.max(0.7, Math.min(B, H) / 400);
+  g.fillStyle = FARBE.sand; g.fillRect(0, 0, B, H);
+  papier(zackRechteck(B * 0.05 - 5, H * 0.22 - 5, B * 0.9 + 10, H * 0.75 + 10, 31, 2, 12), FARBE.weiss, { hoehe: 1.4 });
+  szene(B * 0.05, H * 0.22, B * 0.9, H * 0.75);
+  korn();
+  banner(B / 2, H * 0.12, B * 0.84, B * 0.17);
+}
+
+// ===================== Hauptschleife =====================
+let zuletzt = performance.now();
+function lauf(jetzt) {
+  const dt = Math.min(0.04, (jetzt - zuletzt) / 1000); zuletzt = jetzt; uhr += dt;
+  leseController();
+  if (modus === 'spiel') schrittSpiel(dt);
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (modus === 'spiel') zeichneSpiel(); else if (modus === 'bild') zeichneBild(); else zeichneTitel();
+  requestAnimationFrame(lauf);
+}
+groesse(); kornMachen();
+addEventListener('resize', groesse);
+requestAnimationFrame(lauf);
+</script>
+</body>
+</html>

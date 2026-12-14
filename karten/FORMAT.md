@@ -91,6 +91,7 @@ Die CoMsole spielt nur Karten aus einer **offiziellen Presse**. Jede Presse hat 
 - **Die CoMsole prüft:** Die Unterschrift ist echt, jede Datei im ZIP steht in `dateien` (keine mehr, keine weniger) und hat die richtige Prüfsumme, und das Kartenbild vor dem ZIP ist unverändert. Eine `.spiel` ohne Bild ist erlaubt. Karten ohne gültiges Siegel nimmt die CoMsole nicht an, ältere Karten ohne Siegel wirft sie aus dem Regal (die Spielstände bleiben).
 - **Stammpresse:** Ihr öffentlicher Schlüssel steht in `docs/siegel.js` (`STAMM`). Sie unterschreibt direkt.
 - **Freigegebene Pressen** tragen in `presse` zusätzlich ein `zertifikat`: die Unterschrift der Stammpresse über `CoMsole-Presse 1`, `name <name>`, `schluessel <schlüssel>`. Ausstellen: `python3 werkzeug/schluessel.py freigeben NAME SCHLÜSSEL`. Die CoMsole braucht dafür kein Update.
+- **Handy-Presse** (`docs/presse.html`): eine freigegebene Presse im Browser. Ihr Schlüssel ist ein nicht auslesbarer WebCrypto-Schlüssel im Gerät. Sie schreibt dasselbe Siegel. Kassette: `docs/presse/hinten.png` und `vorne.png` aus `werkzeug/presse_teile.py`, nach Änderungen an `kassette.py` neu erzeugen.
 - **Sperren:** Den Schlüssel einer Presse in `GESPERRT` in `docs/siegel.js` eintragen und veröffentlichen. Dann spielen alle Karten dieser Presse nicht mehr.
 
 Wer eine fertige Karte entpackt und neu presst, bekommt ein neues Siegel. Ein altes `siegel.json` im Spielordner lässt die Presse weg.

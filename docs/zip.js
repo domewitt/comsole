@@ -66,3 +66,22 @@ async function ablage(modus, tun) {
     t.onerror = () => nein(t.error);
   });
 }
+
+// Die Handy-Presse (presse.html): ihr Schlüssel ('schluessel') und das Spiel, das gerade gepresst wird ('entwurf')
+function oeffnePresse() {
+  return new Promise((ok, nein) => {
+    const r = indexedDB.open('presse', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('presse');
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => nein(r.error);
+  });
+}
+async function presseAblage(modus, tun) {
+  const db = await oeffnePresse();
+  return new Promise((ok, nein) => {
+    const t = db.transaction('presse', modus);
+    const r = tun(t.objectStore('presse'));
+    t.oncomplete = () => ok(r && r.result);
+    t.onerror = () => nein(t.error);
+  });
+}

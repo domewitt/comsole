@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "id": "malzeit",
+  "titel": "Malzeit",
+  "version": "0.1",
+  "von": "CoMsole",
+  "serie": "Minispiele",
+  "nummer": 8,
+  "spieler": [1, 1],
+  "art": "Action",
+  "controller": true,
+  "touch": true,
+  "farbe": "#8a55c9",
+  "abgeleitet_von": null,
+  "datum": "2026-12-14"
+}

@@ -47,6 +47,7 @@ Die Presse unterschreibt jede Karte mit ihrem geheimen Schlüssel. Die CoMsole p
 
 - **Stammpresse (CoMsole):** `python3 werkzeug/packe.py kartenbild.png spiel-ordner/ meinspiel.spiel.png`. Der Schlüssel liegt in `~/.comsole/presse.key`, nie im Repo.
 - **Weitere Pressen** brauchen eine Freigabe der Stammpresse: `python3 werkzeug/schluessel.py neu` legt einen eigenen Schlüssel an. Den angezeigten öffentlichen Schlüssel schickst du an CoMsole und bekommst eine Freigabe zurück, die nach `~/.comsole/presse.json` kommt.
+- **Handy-Presse:** In der CoMsole unter **SORTIEREN → ✎ PRESSE** (oder direkt `presse.html`). Das Handy legt einen eigenen Schlüssel an, der das Gerät nie verlässt, und zeigt den Befehl für die Freigabe. Den am Rechner der Stammpresse ausführen, die `freigabe-….json` per AirDrop aufs Handy, in der Presse laden, fertig. Danach presst das Handy selbst: eine HTML-Datei (z. B. ein Spiel aus Claude), einen Spielordner als ZIP oder eine fertige Karte zum Neupressen. Das Kartenbild nimmt es aus dem Spiel (`?bild`), die Kassette sieht aus wie vom Rechner. Braucht iOS 17 oder einen aktuellen Browser.
 - Karten prüfen: `python3 werkzeug/schluessel.py pruefe meinspiel.spiel.png`
 
 Die Presse braucht Pillow und cryptography (`pip install pillow cryptography`).

@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kraxelschlange</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #f3e7cf; touch-action: none;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #sicher { position: fixed; left: 0; top: 0; width: 0; height: 0; visibility: hidden; pointer-events: none;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+</style>
+</head>
+<body>
+<canvas id="leinwand"></canvas>
+<div id="sicher"></div>
+<script>
+'use strict';
+// Kraxelschlange – ein Kletter-Rätsel mit einer Schlange aus Tonpapier.
+// Die Schlange ist steif wie Karton: Sie kann den Kopf heben, solange ein Stück Körper aufliegt, in der Luft
+// zur Seite kriechen, solange der Schwerpunkt über der Auflage bleibt, und sich unter ein Brett hangeln,
+// solange ein Teil oben auf dem Brett liegt. Sonst kippt sie über die Kante oder fällt.
+// Ziel jedes Levels ist das Portal. Äpfel machen die Schlange länger.
+// Steuerung: Steuerkreuz, Pfeiltasten/WASD, am Handy wischen oder neben den Kopf tippen.
+// B / Z / Rücktaste: Zug zurück. Y / R: Level neu. START / Esc: Levelauswahl.
+
+// ===================== LOGIK-ANFANG (ohne Bildschirm, auch für den Löser) =====================
+// Das Spielfeld ist ein Raster. Die Schlange ist starr wie ein Stück Karton: Sie fällt, kippt oder hält,
+// je nachdem, wo sie aufliegt und wo ihr Schwerpunkt liegt.
+//  - Auflage: Ein Glied liegt auf Holz, wenn direkt darunter Holz ist.
+//  - Klammer: Ein Glied drückt von unten gegen Holz, wenn direkt darüber Holz ist. So hält sich die Schlange
+//    unter einem Brett fest, solange ein anderer Teil oben aufliegt (Hebel).
+//  - Stabil ist sie, wenn Auflage und Klammer zusammen ihr Gewicht und Drehmoment tragen können.
+//    Ohne Klammer heißt das: Der Schwerpunkt liegt über der Auflage.
+//  - Ohne Auflage fällt sie, mit Auflage, aber falschem Schwerpunkt, kippt sie über die Kante.
+function ladeLevel(def) {
+  const z = def.karte.replace(/^\n+|\n+$/g, '').split('\n');
+  const H = z.length, W = Math.max(...z.map((r) => r.length));
+  const L = { name: def.name, tipp: def.tipp || '', W, H, fest: new Uint8Array(W * H), stachel: new Uint8Array(W * H), aepfel: [], portal: null, start: [] };
+  const koerper = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const c = z[y][x] || '.';
+    if (c === '#') L.fest[y * W + x] = 1;
+    else if (c === '^') L.stachel[y * W + x] = 1;
+    else if (c === 'A') L.aepfel.push([x, y]);
+    else if (c === 'P') L.portal = [x, y];
+    else if (c === 'H') koerper[0] = [x, y];
+    else if (/[1-9a-z]/.test(c)) koerper[parseInt(c, 36)] = [x, y];
+  }
+  L.start = koerper.filter(Boolean);
+  return L;
+}
+const istFest = (L, x, y) => x < 0 || x >= L.W ? true : y < 0 || y >= L.H ? false : L.fest[y * L.W + x] === 1;
+const istStachel = (L, x, y) => x >= 0 && x < L.W && y >= 0 && y < L.H && L.stachel[y * L.W + x] === 1;
+const frei = (L, x, y) => x >= 0 && x < L.W && y >= 0 && !istFest(L, x, y);
+
+function analyse(L, s) {
+  let n = s.length, c = 0, minU = Infinity, maxU = -Infinity, rechts = null, links = null;
+  const unten = [];
+  for (const [x, y] of s) {
+    c += x + 0.5;
+    if (istFest(L, x, y + 1)) {
+      if (x < minU || (x === minU && links[1] < y)) { minU = x; links = [x, y]; }
+      if (x + 1 > maxU || (x + 1 === maxU && rechts[1] < y)) { maxU = x + 1; rechts = [x, y]; }
+    }
+    if (y > 0 && istFest(L, x, y - 1)) unten.push(x);
+  }
+  c /= n;
+  if (!rechts) return { art: 'frei', c };
+  let lo = minU, hi = maxU;
+  for (const x of unten) { if (x < maxU) hi = Infinity; if (x + 1 > minU) lo = -Infinity; }
+  const e = 1e-9;
+  if (c >= lo - e && c <= hi + e) return { art: 'stabil', c, lo, hi };
+  return c > hi
+    ? { art: 'kippt', dir: 1, P: maxU, Q: rechts[1] + 1, c }
+    : { art: 'kippt', dir: -1, P: minU, Q: links[1] + 1, c };
+}
+
+// Viertelumdrehung um die Kante (P, Q): dir 1 kippt nach rechts, -1 nach links
+function drehe(s, P, Q, dir) {
+  return s.map(([x, y]) => dir > 0 ? [P + Q - y - 1, Q + x - P] : [P + y - Q, Q + P - x - 1]);
+}
+const passt = (L, s) => s.every(([x, y]) => x >= 0 && x < L.W && !istFest(L, x, y));
+// Prüft auch den Weg dazwischen: Beim Kippen darf kein Glied durchs Holz schwenken
+function schwenktFrei(L, s, P, Q, dir) {
+  for (let k = 1; k <= 9; k++) {
+    const w = dir * k * Math.PI / 20, co = Math.cos(w), si = Math.sin(w);
+    for (const [x, y] of s) for (const [ox, oy] of [[0, 0], [-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]]) {
+      const dx = x + 0.5 + ox - P, dy = y + 0.5 + oy - Q;
+      const px = P + dx * co - dy * si, py = Q + dx * si + dy * co;
+      if (istFest(L, Math.floor(px), Math.floor(py))) return false;
+    }
+  }
+  return true;
+}
+
+// Lässt die Schlange fallen und kippen, bis sie ruht. Gibt die einzelnen Schritte für die Anzeige zurück.
+function setze(L, s) {
+  const schritte = [];
+  for (let i = 0; i < 80; i++) {
+    if (s.some(([x, y]) => istStachel(L, x, y))) return { s, schritte, ende: 'tot' };
+    if (L.portal && s[0][0] === L.portal[0] && s[0][1] === L.portal[1]) return { s, schritte, ende: 'ziel' };
+    if (s.some(([, y]) => y >= L.H)) return { s, schritte, ende: 'raus' };
+    const a = analyse(L, s);
+    if (a.art === 'stabil') return { s, schritte, ende: 'ok' };
+    if (a.art === 'frei') {
+      const n = s.map(([x, y]) => [x, y + 1]);
+      schritte.push({ art: 'fall', von: s, nach: n }); s = n; continue;
+    }
+    const n = drehe(s, a.P, a.Q, a.dir);
+    if (!passt(L, n) || !schwenktFrei(L, s, a.P, a.Q, a.dir)) return { s, schritte, ende: 'klemmt' };
+    schritte.push({ art: 'kipp', von: s, nach: n, P: a.P, Q: a.Q, dir: a.dir }); s = n;
+  }
+  return { s, schritte, ende: 'klemmt' };
+}
+
+// Ein Zug: Kopf ein Feld weiter, der Körper folgt. Ein Apfel lässt die Schlange um ein Glied wachsen.
+// zustand: { s: [[x,y], ...] Kopf zuerst, weg: Text mit '1' für jeden gegessenen Apfel }
+function zug(L, zustand, dx, dy) {
+  const s = zustand.s, [kx, ky] = s[0], nx = kx + dx, ny = ky + dy;
+  if (!frei(L, nx, ny)) return null;
+  const ai = L.aepfel.findIndex(([x, y], i) => x === nx && y === ny && zustand.weg[i] !== '1');
+  const waechst = ai >= 0;
+  const rest = waechst ? s : s.slice(0, -1);
+  if (rest.some(([x, y]) => x === nx && y === ny)) return null;
+  const n = [[nx, ny], ...rest];
+  const weg = waechst ? zustand.weg.slice(0, ai) + '1' + zustand.weg.slice(ai + 1) : zustand.weg;
+  const r = setze(L, n);
+  if (r.ende === 'klemmt') return null;
+  return { schritte: [{ art: 'zug', von: s, nach: n, apfel: ai }, ...r.schritte], ende: r.ende, zustand: { s: r.s, weg } };
+}
+const anfang = (L) => ({ s: L.start.map((p) => p.slice()), weg: '0'.repeat(L.aepfel.length) });
+// ===================== LOGIK-ENDE =====================
+
+// LEVEL-ANFANG
+const LEVEL = [
+  { name: 'Losschlängeln', tipp: 'Äpfel lassen dich wachsen. Ab ins Portal!', karte: `
+................
+................
+................
+................
+................
+..321H....A...P.
+################` },
+  { name: 'Die Stufe', tipp: 'Solange ein Stück Körper unten liegt, kannst du den Kopf heben.', karte: `
+..............
+..............
+..............
+..........P...
+.........#####
+.321H....#####
+##############` },
+  { name: 'Über den Graben', tipp: 'Zu kurz für die Lücke? Erst Äpfel fressen.', karte: `
+................
+................
+................
+.............P..
+.321HA.A........
+######...#######
+######...#######` },
+  { name: 'Runter kommen', tipp: 'Lehn dich über die Kante, bis du kippst.', karte: `
+...............
+.4321H.........
+#######........
+#######........
+#######........
+#######.....P..
+###############` },
+  { name: 'Hochhaus', tipp: 'Kopf hoch, dann zur Seite. Der Schwerpunkt muss über dem Boden bleiben.', karte: `
+..............
+..............
+...........P..
+..........####
+..A.......####
+.21H....A.####
+##############` },
+  { name: 'Unterm Brett', tipp: 'Halte dich oben am Brett fest und schlängel dich drunter durch.', karte: `
+................
+....54321HAA....
+..##########....
+........P.......
+................
+................` },
+  { name: 'Stachelweg', tipp: 'Stacheln stechen. Klettere drüber weg.', karte: `
+................
+................
+..A.............
+.......A......P.
+......##...#####
+.4321H##^^^#####
+################` },
+  { name: 'Die Kiste', tipp: 'Raus aus der Kiste, außen rum und rein ins Portal.', karte: `
+..................
+..................
+.....P............
+..^^^#....A.......
+..########....A...
+..#............#..
+..#.321H.......#..
+..#............#..
+..##############..
+..................` },
+  { name: 'Apfelernte', tipp: 'Friss dich lang genug, dann um die Kante und unter dem Boden zum Portal.', karte: `
+..................
+.....^^^^^^^^^^#..
+.....###########..
+......A.A.A.A.A#..
+.......A.A.A.A.#..
+#A.......H.....#..
+##A......1.....#..
+.##A.....2........
+..##A.########....
+...##.A.A.A.A.....
+....############..
+.............P....` },
+];
+// LEVEL-ENDE
+
+// ===================== Grundlagen =====================
+const PARAM = new URLSearchParams(location.search);
+const BILD = PARAM.has('bild'), STUMM = PARAM.has('stumm');
+const leinwand = document.getElementById('leinwand');
+const g = leinwand.getContext('2d');
+let B = 300, H = 300, DPR = 1, RAND = { o: 0, u: 0, l: 0, r: 0 }, E = 1, uhr = 0;
+const SCHRIFT = 'system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif';
+const FARBE = {
+  papier: '#f3e7cf', himmel: '#cfe6f0', wolke: '#fffaf0', stadt: '#b5cdd9', stadt2: '#a3bfcd', tinte: '#2d2a32',
+  holz: '#a8713d', holzHell: '#c99459', holzDunkel: '#7e5229', schlange: '#5aae46', schlangeHell: '#8fd16f', kopf: '#4f9d3d',
+  apfel: '#e5483a', blatt: '#58a03c', stachel: '#c4c8cf', portal: '#3b2a5c', portal2: '#7a5bb5', gold: '#f2b632', weiss: '#fffaf0', rot: '#e5483a',
+};
+const kl = (v, a, b) => v < a ? a : v > b ? b : v;
+const mix = (a, b, t) => a + (b - a) * t;
+function rausch(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+function zufallMit(s) { s = s >>> 0 || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+
+function groesse() {
+  DPR = Math.min(window.devicePixelRatio || 1, 3);
+  B = Math.max(100, window.innerWidth); H = Math.max(100, window.innerHeight);
+  leinwand.width = Math.round(B * DPR); leinwand.height = Math.round(H * DPR);
+  try {
+    const s = getComputedStyle(document.getElementById('sicher'));
+    RAND = { o: parseFloat(s.paddingTop) || 0, r: parseFloat(s.paddingRight) || 0, u: parseFloat(s.paddingBottom) || 0, l: parseFloat(s.paddingLeft) || 0 };
+  } catch (e) { RAND = { o: 0, u: 0, l: 0, r: 0 }; }
+  cache = {};
+}
+
+// ===================== Papier-Werkzeuge (wie beim Tipp-Duell) =====================
+let KORN = null;
+function kornMachen() {
+  const c = document.createElement('canvas'); c.width = c.height = 160;
+  const k = c.getContext('2d'), r = zufallMit(7);
+  for (let i = 0; i < 2600; i++) {
+    const a = r() * 0.16;
+    k.fillStyle = r() < 0.5 ? `rgba(255,255,255,${a})` : `rgba(70,45,20,${a})`;
+    k.fillRect(r() * 160, r() * 160, 1 + r() * 1.3, 1 + r() * 1.3);
+  }
+  k.lineWidth = 0.6;
+  for (let i = 0; i < 80; i++) {
+    const x = r() * 160, y = r() * 160, l = 4 + r() * 12, w = r() * 6.28;
+    k.strokeStyle = `rgba(90,60,30,${0.05 + r() * 0.08})`;
+    k.beginPath(); k.moveTo(x, y);
+    k.quadraticCurveTo(x + Math.cos(w) * l * 0.5 + r() * 3, y + Math.sin(w) * l * 0.5 + r() * 3, x + Math.cos(w) * l, y + Math.sin(w) * l);
+    k.stroke();
+  }
+  KORN = g.createPattern(c, 'repeat');
+}
+function schatten(st = 1) {
+  const p = E;
+  g.shadowColor = `rgba(55,35,15,${0.3 * Math.min(1.4, st)})`;
+  g.shadowBlur = 4 * p * st; g.shadowOffsetX = 1.2 * p * st; g.shadowOffsetY = 2 * p * st;
+}
+function papier(pfad, farbe, opt = {}) {
+  g.save(); if (opt.hoehe !== 0) schatten(opt.hoehe ?? 1);
+  g.fillStyle = farbe; g.fill(pfad); g.restore();
+  if (opt.korn !== 0 && KORN) { g.save(); g.globalAlpha = opt.korn ?? 0.9; g.fillStyle = KORN; g.fill(pfad); g.restore(); }
+}
+function zacken(punkte, amp, schritt, seed) {
+  const p = new Path2D(); let k = 0; const n = punkte.length;
+  for (let i = 0; i < n; i++) {
+    const [x0, y0] = punkte[i], [x1, y1] = punkte[(i + 1) % n];
+    const L = Math.hypot(x1 - x0, y1 - y0) || 1, m = Math.max(1, Math.min(60, Math.round(L / schritt)));
+    const nx = -(y1 - y0) / L, ny = (x1 - x0) / L;
+    for (let j = 0; j < m; j++) {
+      const t = j / m, o = (rausch(seed + k++) - 0.5) * amp;
+      const x = x0 + (x1 - x0) * t + nx * o, y = y0 + (y1 - y0) * t + ny * o;
+      if (i === 0 && j === 0) p.moveTo(x, y); else p.lineTo(x, y);
+    }
+  }
+  p.closePath(); return p;
+}
+function zackRechteck(x, y, w, h, seed, amp, schritt) {
+  return zacken([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], amp ?? Math.min(w, h) * 0.04 + 0.6, schritt ?? Math.max(3, Math.min(w, h) * 0.15), seed);
+}
+function zackKreis(x, y, r, seed, amp) {
+  const n = kl(Math.round(r * 0.9), 14, 90), p = new Path2D();
+  for (let i = 0; i < n; i++) {
+    const a = i / n * Math.PI * 2, rr = r + (rausch(seed + i) - 0.5) * (amp ?? r * 0.06);
+    const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr;
+    i ? p.lineTo(px, py) : p.moveTo(px, py);
+  }
+  p.closePath(); return p;
+}
+function klebe(x, y, l, b, w, seed) {
+  g.save(); g.translate(x, y); g.rotate(w);
+  const p = zacken([[-l / 2, -b / 2], [l / 2, -b / 2], [l / 2, b / 2], [-l / 2, b / 2]], b * 0.22, b * 0.25, seed);
+  g.fillStyle = 'rgba(250,240,205,0.72)'; g.fill(p);
+  g.restore();
+}
+function text(t, x, y, groesse, farbe, opt = {}) {
+  g.save();
+  g.font = `${opt.gewicht || 800} ${groesse}px ${SCHRIFT}`;
+  g.textAlign = opt.ausr || 'center'; g.textBaseline = 'middle'; g.fillStyle = farbe;
+  if (opt.breite) { const m = g.measureText(t).width; if (m > opt.breite) g.font = `${opt.gewicht || 800} ${groesse * opt.breite / m}px ${SCHRIFT}`; }
+  g.fillText(t, x, y); g.restore();
+}
+
+// ===================== Töne =====================
+let ac = null;
+function tonAn() {
+  if (STUMM) return;
+  try { if (!ac) { const K = window.AudioContext || window.webkitAudioContext; if (K) ac = new K(); } if (ac && ac.state === 'suspended') ac.resume().catch(() => {}); } catch (e) { /* kein Ton */ }
+}
+function ton(f, dauer = 0.08, o = {}) {
+  if (!ac || ac.state !== 'running') return;
+  const t = ac.currentTime + (o.nach || 0), osz = ac.createOscillator(), lt = ac.createGain();
+  osz.type = o.art || 'triangle'; osz.frequency.setValueAtTime(f, t);
+  if (o.bis) osz.frequency.exponentialRampToValueAtTime(o.bis, t + dauer);
+  lt.gain.setValueAtTime(o.laut ?? 0.08, t); lt.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
+  osz.connect(lt).connect(ac.destination); osz.start(t); osz.stop(t + dauer + 0.02);
+}
+const TON = {
+  zug: () => ton(300 + Math.random() * 40, 0.05, { laut: 0.04 }),
+  apfel: () => { ton(660, 0.07); ton(990, 0.1, { nach: 0.07 }); },
+  plumps: () => ton(140, 0.14, { bis: 70, art: 'sine', laut: 0.14 }),
+  kipp: () => ton(420, 0.22, { bis: 160, laut: 0.05 }),
+  nein: () => ton(180, 0.09, { art: 'square', laut: 0.03 }),
+  aua: () => ton(220, 0.35, { bis: 60, art: 'sawtooth', laut: 0.06 }),
+  ziel: () => [523, 659, 784, 1047].forEach((f, i) => ton(f, 0.14, { nach: i * 0.1 })),
+};
+
+// ===================== Spielzustand =====================
+let modus = BILD ? 'bild' : 'titel', wahl = 0, nr = 0, L = null, zustand = null, verlauf = [];
+let anim = null, puffer = null, meldung = null, wackel = 0, fertig = null, konfetti = [], blinzeln = 0, cache = {};
+let bestand = [];   // je Level: -1 = nicht geschafft, sonst Zahl der Äpfel beim besten Versuch
+try { bestand = JSON.parse(localStorage.getItem('bestand') || '[]'); } catch (e) { bestand = []; }
+LEVEL.forEach((_, i) => { if (typeof bestand[i] !== 'number') bestand[i] = -1; });
+const offen = (i) => i === 0 || bestand[i - 1] >= 0;
+function sichern() { try { localStorage.setItem('bestand', JSON.stringify(bestand)); } catch (e) { /* voll */ } }
+
+function starte(i) {
+  nr = i; L = ladeLevel(LEVEL[i]); zustand = anfang(L); verlauf = []; anim = null; puffer = null; fertig = null; konfetti = [];
+  meldung = { text: L.tipp, zeit: 5, tipp: true }; modus = 'spiel'; cache = {};
+}
+const gegessen = (z) => [...z.weg].filter((c) => c === '1').length;
+
+function versuche(dx, dy) {
+  if (modus !== 'spiel' || fertig) return;
+  if (anim) { puffer = [dx, dy]; return; }
+  const r = zug(L, zustand, dx, dy);
+  if (!r) {
+    // Schräg gegen Holz ist normal, zu wackelig verdient einen Hinweis
+    const [kx, ky] = zustand.s[0];
+    wackel = 1; TON.nein();
+    if (frei(L, kx + dx, ky + dy) && !zustand.s.slice(0, -1).some(([x, y]) => x === kx + dx && y === ky + dy)) meldung = { text: 'Zu wackelig, da kippst du nicht hin', zeit: 1.4 };
+    return;
+  }
+  if (meldung && meldung.tipp) meldung.zeit = Math.min(meldung.zeit, 0.4);
+  verlauf.push(zustand);
+  if (verlauf.length > 300) verlauf.shift();
+  const vorher = zustand;
+  zustand = r.zustand;
+  anim = { schritte: r.schritte, i: 0, t: 0, ende: r.ende, vorher };
+  if (r.schritte[0].apfel >= 0) TON.apfel(); else TON.zug();
+}
+function zurueck() {
+  if (modus !== 'spiel' || fertig || anim || !verlauf.length) return;
+  zustand = verlauf.pop(); TON.zug();
+}
+function neu() { if (modus === 'spiel' && !anim) { verlauf.push(zustand); zustand = anfang(L); fertig = null; TON.kipp(); } }
+
+const DAUER = { zug: 0.11, fall: 0.06, kipp: 0.28 };
+function animiere(dt) {
+  if (!anim) return;
+  const s = anim.schritte[anim.i];
+  anim.t += dt / DAUER[s.art];
+  if (anim.t < 1) return;
+  anim.t = 0; anim.i++;
+  const naechster = anim.schritte[anim.i];
+  if (s.art === 'fall' && (!naechster || naechster.art !== 'fall')) TON.plumps();
+  if (naechster && naechster.art === 'kipp') TON.kipp();
+  if (anim.i < anim.schritte.length) return;
+  const ende = anim.ende, vorher = anim.vorher;
+  anim = null;
+  if (ende === 'ziel') {
+    const a = gegessen(zustand);
+    bestand[nr] = Math.max(bestand[nr], a); sichern();
+    fertig = { zeit: 0, aepfel: a }; TON.ziel(); puffer = null;
+    const r = zufallMit(nr * 31 + 5);
+    konfetti = Array.from({ length: 70 }, () => ({ x: r(), y: -r() * 0.3, vx: (r() - 0.5) * 0.25, vy: 0.1 + r() * 0.25, w: r() * 6, f: ['#e5483a', '#2b74d6', '#f2b632', '#58b9a6', '#e46b8f', '#7cc05a'][Math.floor(r() * 6)] }));
+  } else if (ende === 'tot' || ende === 'raus') {
+    TON.aua(); puffer = null;
+    meldung = { text: ende === 'tot' ? 'Aua, Stacheln! Noch mal von vorher.' : 'Abgestürzt! Noch mal von vorher.', zeit: 1.6 };
+    anim = { schritte: [{ art: 'warten', von: zustand.s, nach: zustand.s }], i: 0, t: 0, ende: 'zurueck', vorher };
+  } else if (puffer) { const p = puffer; puffer = null; versuche(...p); }
+}
+DAUER.warten = 0.9;
+// Nach einem Absturz kommt die Schlange zurück an die Stelle vor dem Zug
+const altAnimiere = animiere;
+function schritt(dt) {
+  if (anim && anim.ende === 'zurueck') {
+    anim.t += dt / DAUER.warten;
+    if (anim.t >= 1) { zustand = verlauf.pop() || anim.vorher; anim = null; }
+    return;
+  }
+  altAnimiere(dt);
+}
+
+// Position jedes Glieds in Feldern (Mitte), mitten in der Bewegung
+function glieder() {
+  if (!anim || anim.ende === 'zurueck') {
+    const s = anim ? anim.schritte[0].nach : zustand.s;
+    return s.map(([x, y]) => [x + 0.5, y + 0.5]);
+  }
+  const s = anim.schritte[anim.i], t = anim.t;
+  if (s.art === 'kipp') {
+    const w = s.dir * (t * t * (3 - 2 * t)) * Math.PI / 2, co = Math.cos(w), si = Math.sin(w);
+    return s.von.map(([x, y]) => { const dx = x + 0.5 - s.P, dy = y + 0.5 - s.Q; return [s.P + dx * co - dy * si, s.Q + dx * si + dy * co]; });
+  }
+  const e = s.art === 'fall' ? t : 1 - (1 - t) * (1 - t);
+  return s.nach.map(([x, y], i) => { const v = s.von[Math.min(i, s.von.length - 1)]; return [mix(v[0], x, e) + 0.5, mix(v[1], y, e) + 0.5]; });
+}
+const apfelWeg = (i) => {
+  if (zustand.weg[i] !== '1') return false;
+  // Der Apfel verschwindet erst, wenn der Kopf ihn erreicht hat
+  if (anim && anim.i === 0 && anim.schritte[0].apfel === i && anim.t < 0.6) return false;
+  return true;
+};
+
+// ===================== Eingabe =====================
+const TASTEN = { ArrowUp: [0, -1], w: [0, -1], W: [0, -1], ArrowDown: [0, 1], s: [0, 1], S: [0, 1], ArrowLeft: [-1, 0], a: [-1, 0], A: [-1, 0], ArrowRight: [1, 0], d: [1, 0], D: [1, 0] };
+addEventListener('keydown', (e) => {
+  tonAn();
+  const r = TASTEN[e.key];
+  if (r) { e.preventDefault(); if (modus === 'titel') waehle(r[0], r[1]); else versuche(...r); return; }
+  if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); bestaetige(); }
+  else if (e.key === 'z' || e.key === 'Z' || e.key === 'Backspace' || e.key === 'x' || e.key === 'X') { e.preventDefault(); zurueck(); }
+  else if (e.key === 'r' || e.key === 'R') neu();
+  else if (e.key === 'Escape' && !e.shiftKey) menue();
+});
+function bestaetige() {
+  if (modus === 'titel') { if (offen(wahl)) { starte(wahl); TON.zug(); } else TON.nein(); }
+  else if (fertig && fertig.zeit > 0.5) weiter();
+}
+function weiter() {
+  if (nr + 1 < LEVEL.length) starte(nr + 1); else { modus = 'titel'; wahl = 0; }
+}
+function menue() { if (modus === 'spiel') { modus = 'titel'; wahl = nr; anim = null; fertig = null; } }
+function waehle(dx, dy) {
+  const sp = layoutTitel().spalten;
+  wahl = kl(wahl + dx + dy * sp, 0, LEVEL.length - 1); TON.zug();
+}
+
+let pads = {};
+function leseController() {
+  let liste = [];
+  try { liste = [...(navigator.getGamepads?.() || [])]; } catch (e) { /* keine */ }
+  for (const p of liste) {
+    if (!p) continue;
+    const alt = pads[p.index] || {}, neu = {};
+    const k = (i) => !!(p.buttons[i] && p.buttons[i].pressed), ax = p.axes[0] || 0, ay = p.axes[1] || 0;
+    neu.o = k(12) || ay < -0.6; neu.u = k(13) || ay > 0.6; neu.l = k(14) || ax < -0.6; neu.r = k(15) || ax > 0.6;
+    neu.a = k(0); neu.b = k(1); neu.y = k(3) || k(2); neu.st = k(9);
+    const d = (n) => neu[n] && !alt[n];
+    if (d('a') || d('b') || d('o') || d('u') || d('l') || d('r')) tonAn();
+    const dir = d('o') ? [0, -1] : d('u') ? [0, 1] : d('l') ? [-1, 0] : d('r') ? [1, 0] : null;
+    if (dir) { if (modus === 'titel') waehle(...dir); else versuche(...dir); }
+    if (d('a')) bestaetige();
+    if (d('b')) zurueck();
+    if (d('y')) neu();
+    if (d('st')) { if (modus === 'spiel') menue(); else bestaetige(); }
+    pads[p.index] = neu;
+  }
+}
+
+let finger = null;
+leinwand.addEventListener('pointerdown', (e) => { e.preventDefault(); tonAn(); finger = { x: e.clientX, y: e.clientY, id: e.pointerId }; });
+leinwand.addEventListener('pointerup', (e) => {
+  if (!finger || finger.id !== e.pointerId) return;
+  const dx = e.clientX - finger.x, dy = e.clientY - finger.y; finger = null;
+  if (Math.hypot(dx, dy) > 24) {
+    const d = Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
+    if (modus === 'spiel') versuche(...d); else if (modus === 'titel') waehle(...d);
+    return;
+  }
+  tippe(e.clientX, e.clientY);
+});
+leinwand.addEventListener('pointercancel', () => { finger = null; });
+
+function tippe(x, y) {
+  const in_ = (k) => k && x >= k.x && x <= k.x + k.w && y >= k.y && y <= k.y + k.h;
+  if (modus === 'titel') {
+    const t = layoutTitel();
+    t.kacheln.forEach((k, i) => { if (in_(k)) { wahl = i; bestaetige(); } });
+    return;
+  }
+  if (modus !== 'spiel') return;
+  if (fertig) { if (fertig.zeit > 0.5) weiter(); return; }
+  const h = layoutSpiel();
+  if (in_(h.knopfZurueck)) return zurueck();
+  if (in_(h.knopfNeu)) return neu();
+  if (in_(h.knopfMenue)) return menue();
+  // Tippen neben den Kopf: in diese Richtung kriechen
+  const [kx, ky] = zustand.s[0];
+  const mx = h.ox + (kx + 0.5) * h.z, my = h.oy + (ky + 0.5) * h.z, ddx = x - mx, ddy = y - my;
+  if (Math.hypot(ddx, ddy) < h.z * 0.45) return;
+  versuche(...(Math.abs(ddx) > Math.abs(ddy) ? [Math.sign(ddx), 0] : [0, Math.sign(ddy)]));
+}
+
+// ===================== Aufteilung des Bildschirms =====================
+function layoutSpiel() {
+  const kopf = kl(H * 0.075, 46, 70), o = RAND.o + 8, l = RAND.l + 10, r = RAND.r + 10, u = RAND.u + 10;
+  const fuss = kl(H * 0.06, 34, 54);
+  const verf = { x: l, y: o + kopf + 8, w: B - l - r, h: H - o - kopf - 8 - u - fuss };
+  const z = Math.min(verf.w / (L.W + 0.8), verf.h / (L.H + 0.9));
+  const ox = verf.x + (verf.w - L.W * z) / 2, oy = verf.y + (verf.h - (L.H + 0.5) * z) / 2;
+  const k = kopf * 0.82;
+  return {
+    z, ox, oy, kopf, o, fuss, u,
+    knopfZurueck: { x: l, y: o, w: k, h: k }, knopfNeu: { x: l + k + 8, y: o, w: k, h: k }, knopfMenue: { x: B - r - k, y: o, w: k, h: k },
+  };
+}
+function layoutTitel() {
+  const quer = B > H * 1.1, spalten = quer ? 4 : 2, zeilen = Math.ceil(LEVEL.length / spalten);
+  const top = RAND.o + (quer ? H * 0.34 : H * 0.36), unten = H - RAND.u - H * 0.1, links = RAND.l + 16, rechts = B - RAND.r - 16;
+  const gap = 12, w = Math.min(190, (rechts - links - gap * (spalten - 1)) / spalten), h = Math.min(w * 0.62, (unten - top - gap * (zeilen - 1)) / zeilen);
+  const x0 = (B - (w * spalten + gap * (spalten - 1))) / 2;
+  return { spalten, kacheln: LEVEL.map((_, i) => ({ x: x0 + (i % spalten) * (w + gap), y: top + Math.floor(i / spalten) * (h + gap), w, h })) };
+}
+
+// ===================== Zeichnen =====================
+function hintergrund() {
+  g.fillStyle = FARBE.papier; g.fillRect(0, 0, B, H);
+  if (KORN) { g.save(); g.globalAlpha = 0.9; g.fillStyle = KORN; g.fillRect(0, 0, B, H); g.restore(); }
+}
+function blatt(x, y, w, h, seed) {
+  // Himmel aus hellblauem Tonpapier mit Wolken und einer Stadt aus Pappe
+  const p = zackRechteck(x, y, w, h, seed, Math.min(w, h) * 0.012 + 1.2, Math.min(w, h) * 0.05);
+  papier(p, FARBE.himmel, { hoehe: 1.2 });
+  g.save(); g.clip(p);
+  const r = zufallMit(seed);
+  for (let i = 0; i < 2; i++) {
+    const hs = h * (0.18 + i * 0.1), farbe = i ? FARBE.stadt2 : FARBE.stadt;
+    let px = x - 10;
+    while (px < x + w) {
+      const bw = w * (0.05 + r() * 0.07), bh = hs * (0.5 + r() * 0.7);
+      papier(zackRechteck(px, y + h - bh, bw, bh + 4, seed + px | 0, 1.2, 6), farbe, { hoehe: 0.4, korn: 0.6 });
+      if (!i) for (let fy = y + h - bh + 6; fy < y + h - 6; fy += 9) for (let fx = px + 4; fx < px + bw - 5; fx += 8) if (r() < 0.5) { g.fillStyle = 'rgba(255,250,235,0.45)'; g.fillRect(fx, fy, 3, 4); }
+      px += bw + w * 0.008;
+    }
+  }
+  for (let i = 0; i < 3; i++) {
+    const cx = x + w * (0.15 + i * 0.33 + r() * 0.1), cy = y + h * (0.12 + r() * 0.15), s = Math.min(w, h) * (0.05 + r() * 0.03);
+    const wp = new Path2D();
+    wp.addPath(zackKreis(cx, cy, s, seed + i * 9)); wp.addPath(zackKreis(cx + s * 1.1, cy + s * 0.2, s * 0.8, seed + i * 9 + 3)); wp.addPath(zackKreis(cx - s * 1.1, cy + s * 0.25, s * 0.7, seed + i * 9 + 6));
+    papier(wp, FARBE.wolke, { hoehe: 0.5, korn: 0.5 });
+  }
+  g.restore();
+}
+
+function holzPfad(h) {
+  if (cache.holz) return cache.holz;
+  const p = new Path2D(), oben = [], z = h.z;
+  for (let y = 0; y < L.H; y++) for (let x = 0; x < L.W; x++) if (L.fest[y * L.W + x]) {
+    const fx = h.ox + x * z, fy = h.oy + y * z;
+    p.addPath(zackRechteck(fx - z * 0.05, fy - z * 0.05, z * 1.1, z * 1.1, x * 13 + y * 7, z * 0.05, z * 0.25));
+    if (y === 0 || !L.fest[(y - 1) * L.W + x]) oben.push([fx, fy]);
+  }
+  cache.holz = { p, oben };
+  return cache.holz;
+}
+function zeichneHolz(h) {
+  const { p, oben } = holzPfad(h), z = h.z;
+  papier(p, FARBE.holz, { hoehe: 1.1 });
+  g.save(); g.clip(p);
+  // Maserung und eine hellere Kante oben, wie bei einem Brett aus Karton
+  g.strokeStyle = 'rgba(80,45,15,0.28)'; g.lineWidth = Math.max(1, z * 0.04); g.lineCap = 'round';
+  for (let y = 0; y < L.H; y++) for (let x = 0; x < L.W; x++) if (L.fest[y * L.W + x]) {
+    const fx = h.ox + x * z, fy = h.oy + y * z;
+    for (let k = 0; k < 2; k++) {
+      const yy = fy + z * (0.4 + k * 0.32 + (rausch(x * 3 + y * 5 + k) - 0.5) * 0.12);
+      g.beginPath(); g.moveTo(fx + z * rausch(x + k) * 0.3, yy); g.quadraticCurveTo(fx + z * 0.5, yy + z * 0.06, fx + z * (0.7 + rausch(y + k) * 0.3), yy); g.stroke();
+    }
+  }
+  for (const [fx, fy] of oben) { g.fillStyle = FARBE.holzHell; g.fillRect(fx - z * 0.1, fy - z * 0.1, z * 1.2, z * 0.26); }
+  g.restore();
+}
+function zeichneStacheln(h) {
+  const z = h.z;
+  for (let y = 0; y < L.H; y++) for (let x = 0; x < L.W; x++) if (L.stachel[y * L.W + x]) {
+    const fx = h.ox + x * z, fy = h.oy + y * z, p = new Path2D();
+    for (let k = 0; k < 3; k++) { const a = fx + z * (0.04 + k * 0.31); p.moveTo(a, fy + z); p.lineTo(a + z * 0.155, fy + z * (0.2 + rausch(x * 7 + k) * 0.15)); p.lineTo(a + z * 0.31, fy + z); p.closePath(); }
+    papier(p, FARBE.stachel, { hoehe: 0.6 });
+    g.save(); g.strokeStyle = 'rgba(45,42,50,0.45)'; g.lineWidth = Math.max(1, z * 0.03); g.stroke(p); g.restore();
+  }
+}
+function zeichneApfel(cx, cy, r, seed) {
+  papier(zackKreis(cx, cy + r * 0.08, r, seed), FARBE.apfel, { hoehe: 0.8 });
+  g.save(); g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.ellipse(cx - r * 0.35, cy - r * 0.25, r * 0.22, r * 0.3, -0.5, 0, 6.3); g.fill(); g.restore();
+  g.save(); g.strokeStyle = FARBE.holzDunkel; g.lineWidth = Math.max(1.2, r * 0.14); g.lineCap = 'round';
+  g.beginPath(); g.moveTo(cx, cy - r * 0.75); g.lineTo(cx + r * 0.08, cy - r * 1.15); g.stroke(); g.restore();
+  const b = new Path2D(); b.ellipse(cx + r * 0.42, cy - r * 1.0, r * 0.38, r * 0.17, -0.5, 0, 6.3);
+  papier(b, FARBE.blatt, { hoehe: 0.4, korn: 0.5 });
+}
+function zeichnePortal(cx, cy, r) {
+  for (let k = 0; k < 4; k++) papier(zackKreis(cx, cy, r * (1 - k * 0.22), 40 + k), k % 2 ? FARBE.portal2 : FARBE.portal, { hoehe: k ? 0.3 : 1, korn: 0.6 });
+  g.save(); g.translate(cx, cy); g.rotate(-uhr * 2.2);
+  g.strokeStyle = 'rgba(255,250,240,0.75)'; g.lineWidth = Math.max(1.5, r * 0.09); g.lineCap = 'round';
+  g.beginPath();
+  for (let i = 0; i <= 60; i++) { const a = i / 60 * Math.PI * 4.5, rr = r * 0.88 * i / 60; i ? g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : g.moveTo(0, 0); }
+  g.stroke(); g.restore();
+}
+
+// Die Schlange: ein dicker Papierstreifen durch die Mitten der Glieder, vorne ein Kopf mit Wackelaugen
+function zeichneSchlange(pts, z, opt = {}) {
+  const w = z * 0.78;
+  const pfad = () => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); if (pts.length === 1) g.lineTo(pts[0][0] + 0.01, pts[0][1]); };
+  g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+  schatten(1.1); g.strokeStyle = FARBE.schlange; g.lineWidth = w; pfad(); g.stroke();
+  g.shadowColor = 'transparent';
+  g.strokeStyle = FARBE.schlangeHell; g.lineWidth = w * 0.34; g.setLineDash([z * 0.22, z * 0.3]); pfad(); g.stroke(); g.setLineDash([]);
+  if (KORN) { g.globalAlpha = 0.85; g.strokeStyle = KORN; g.lineWidth = w; pfad(); g.stroke(); }
+  g.restore();
+  // Kopf
+  const [hx, hy] = pts[0], [nx, ny] = pts[1] || [hx - 1, hy];
+  let fx = hx - nx, fy = hy - ny; const fl = Math.hypot(fx, fy) || 1; fx /= fl; fy /= fl;
+  const qx = -fy, qy = fx, wk = (opt.wackel || 0) * Math.sin(uhr * 60) * z * 0.08;
+  const kx = hx + qx * wk, ky = hy + qy * wk;
+  papier(zackKreis(kx + fx * z * 0.08, ky + fy * z * 0.08, z * 0.47, 77), FARBE.kopf, { hoehe: 0.9 });
+  const zu = opt.blinzeln;
+  for (const s of [-1, 1]) {
+    const ax = kx + fx * z * 0.2 + qx * s * z * 0.2, ay = ky + fy * z * 0.2 + qy * s * z * 0.2 - z * 0.05;
+    papier(zackKreis(ax, ay, z * 0.17, 90 + s), FARBE.weiss, { hoehe: 0.5, korn: 0.3 });
+    g.fillStyle = FARBE.tinte;
+    if (zu) g.fillRect(ax - z * 0.12, ay - z * 0.02, z * 0.24, z * 0.04);
+    else { g.beginPath(); g.arc(ax + fx * z * 0.06, ay + fy * z * 0.06, z * 0.075, 0, 6.3); g.fill(); }
+  }
+  if (opt.zunge) {
+    g.save(); g.strokeStyle = FARBE.rot; g.lineWidth = Math.max(1.2, z * 0.06); g.lineCap = 'round';
+    const tx = kx + fx * z * 0.55, ty = ky + fy * z * 0.55;
+    g.beginPath(); g.moveTo(kx + fx * z * 0.4, ky + fy * z * 0.4); g.lineTo(tx, ty);
+    g.lineTo(tx + fx * z * 0.1 + qx * z * 0.08, ty + fy * z * 0.1 + qy * z * 0.08); g.moveTo(tx, ty); g.lineTo(tx + fx * z * 0.1 - qx * z * 0.08, ty + fy * z * 0.1 - qy * z * 0.08);
+    g.stroke(); g.restore();
+  }
+}
+
+function knopf(k, zeichen, an = true) {
+  const p = zackRechteck(k.x, k.y, k.w, k.h, k.x | 0, 1.5, 5);
+  papier(p, an ? FARBE.weiss : '#e6dccb', { hoehe: an ? 0.8 : 0.3 });
+  g.save(); g.globalAlpha = an ? 1 : 0.35; g.strokeStyle = FARBE.tinte; g.fillStyle = FARBE.tinte; g.lineWidth = Math.max(2, k.w * 0.07); g.lineCap = 'round'; g.lineJoin = 'round';
+  const cx = k.x + k.w / 2, cy = k.y + k.h / 2, r = k.w * 0.24;
+  g.beginPath();
+  if (zeichen === 'zurueck') { g.arc(cx + r * 0.1, cy + r * 0.15, r, Math.PI * 1.05, Math.PI * 0.45, false); g.stroke(); g.beginPath(); g.moveTo(cx - r * 1.25, cy - r * 0.55); g.lineTo(cx - r * 0.85, cy + r * 0.25); g.lineTo(cx - r * 0.05, cy - r * 0.15); g.stroke(); }
+  else if (zeichen === 'neu') { g.arc(cx, cy, r, -Math.PI * 0.35, Math.PI * 1.5); g.stroke(); g.beginPath(); g.moveTo(cx + r * 0.2, cy - r * 1.35); g.lineTo(cx + r * 0.05, cy - r * 0.95); g.lineTo(cx + r * 0.5, cy - r * 0.65); g.stroke(); }
+  else { for (const d of [-0.55, 0, 0.55]) { g.moveTo(cx - r, cy + d * r * 1.2); g.lineTo(cx + r, cy + d * r * 1.2); } g.stroke(); }
+  g.restore();
+}
+
+function zeichneSpiel(dt) {
+  const h = layoutSpiel(), z = h.z;
+  E = Math.max(0.6, z / 16);
+  hintergrund();
+  blatt(h.ox - z * 0.4, h.oy - z * 0.4, L.W * z + z * 0.8, (L.H + 0.5) * z + z * 0.4, 11 + nr);
+  zeichneHolz(h); zeichneStacheln(h);
+  L.aepfel.forEach(([x, y], i) => { if (!apfelWeg(i)) zeichneApfel(h.ox + (x + 0.5) * z, h.oy + (y + 0.55) * z + Math.sin(uhr * 2.5 + i) * z * 0.04, z * 0.32, 20 + i); });
+  if (L.portal) zeichnePortal(h.ox + (L.portal[0] + 0.5) * z, h.oy + (L.portal[1] + 0.5) * z, z * 0.46);
+  const pts = glieder().map(([x, y]) => [h.ox + x * z, h.oy + y * z]);
+  g.save(); g.beginPath(); g.rect(h.ox - z * 0.4, 0, L.W * z + z * 0.8, h.oy + (L.H + 0.5) * z); g.clip();
+  zeichneSchlange(pts, z, { wackel: wackel, blinzeln: blinzeln > 0, zunge: !anim && Math.sin(uhr * 1.3) > 0.93 });
+  g.restore();
+
+  // Kopfzeile
+  knopf(h.knopfZurueck, 'zurueck', verlauf.length > 0 && !fertig);
+  knopf(h.knopfNeu, 'neu', !fertig);
+  knopf(h.knopfMenue, 'menue');
+  const mitteL = h.knopfNeu.x + h.knopfNeu.w + 10, mitteR = h.knopfMenue.x - 10, ky = h.o + h.knopfMenue.h / 2;
+  const n = L.aepfel.length;
+  text(`${nr + 1} · ${L.name}`, (mitteL + mitteR) / 2 - (n ? h.kopf * 0.55 : 0), ky, Math.min(h.kopf * 0.38, 26), FARBE.tinte, { breite: mitteR - mitteL - (n ? h.kopf * 1.3 : 0) });
+  if (n) { zeichneApfel(mitteR - h.kopf * 0.95, ky, h.kopf * 0.16, 3); text(`${gegessen(zustand)}/${n}`, mitteR - h.kopf * 0.72, ky, h.kopf * 0.3, FARBE.tinte, { ausr: 'left' }); }
+
+  // Hinweis unten auf einem Zettel
+  if (meldung && meldung.zeit > 0) {
+    meldung.zeit -= dt;
+    const a = kl(meldung.zeit / 0.35, 0, 1), gr = kl(h.fuss * 0.4, 13, 20);
+    g.save(); g.font = `700 ${gr}px ${SCHRIFT}`; const tw = Math.min(B - 40, g.measureText(meldung.text).width + gr * 2); g.restore();
+    const my = H - h.u - h.fuss * 0.5;
+    g.save(); g.globalAlpha = a; g.translate(B / 2, my); g.rotate(-0.015);
+    papier(zackRechteck(-tw / 2, -h.fuss * 0.38, tw, h.fuss * 0.76, 5, 1.5, 7), meldung.tipp ? FARBE.weiss : '#ffe9a8', { hoehe: 0.7 });
+    klebe(-tw / 2 + 10, -h.fuss * 0.36, 36, 12, -0.4, 3);
+    text(meldung.text, 0, 1, gr, FARBE.tinte, { gewicht: 700, breite: tw - gr });
+    g.restore();
+  }
+  if (fertig) zeichneGeschafft(dt);
+}
+
+function zeichneGeschafft(dt) {
+  fertig.zeit += dt;
+  for (const k of konfetti) {
+    k.x += k.vx * dt; k.y += k.vy * dt; k.vy += 0.05 * dt;
+    g.save(); g.translate(k.x * B, k.y * H); g.rotate(k.w + uhr * 3); g.fillStyle = k.f; g.fillRect(-4, -2.5, 8, 5); g.restore();
+  }
+  const a = kl(fertig.zeit / 0.3, 0, 1), w = Math.min(B * 0.8, 420), hh = Math.min(H * 0.36, 240);
+  g.save(); g.globalAlpha = a; g.translate(B / 2, H / 2); g.rotate(-0.02);
+  papier(zackRechteck(-w / 2, -hh / 2, w, hh, 9, 2, 9), FARBE.weiss, { hoehe: 1.6 });
+  klebe(-w * 0.35, -hh / 2, 70, 20, -0.25, 4); klebe(w * 0.35, -hh / 2, 70, 20, 0.3, 6);
+  const letzte = nr + 1 >= LEVEL.length;
+  text(letzte ? 'Alles geschafft!' : 'Geschafft!', 0, -hh * 0.22, hh * 0.2, FARBE.tinte, { breite: w * 0.85 });
+  const n = L.aepfel.length;
+  if (n > 6) {
+    zeichneApfel(-hh * 0.42, hh * 0.06, hh * 0.08, 50);
+    text(`${fertig.aepfel} von ${n} Äpfeln`, hh * 0.08, hh * 0.06, hh * 0.1, FARBE.tinte, { gewicht: 700, breite: w * 0.6 });
+  } else if (n) {
+    for (let i = 0; i < n; i++) {
+      const x = (i - (n - 1) / 2) * hh * 0.2, ja = i < fertig.aepfel;
+      g.save(); g.globalAlpha = a * (ja ? 1 : 0.25); zeichneApfel(x, hh * 0.06, hh * 0.07, 50 + i); g.restore();
+    }
+  } else text('Ohne Umweg ins Portal', 0, hh * 0.06, hh * 0.08, FARBE.tinte, { gewicht: 600 });
+  if (fertig.zeit > 0.5 && Math.sin(uhr * 5) > -0.4) text(letzte ? 'A oder Tippen: zur Auswahl' : 'A oder Tippen: nächstes Level', 0, hh * 0.32, hh * 0.085, FARBE.tinte, { gewicht: 600, breite: w * 0.85 });
+  g.restore();
+}
+
+// Titel: Banner, eine kletternde Schlange und die Levelkarten
+function banner(cx, cy, w, gr) {
+  g.save(); g.translate(cx, cy); g.rotate(-0.035);
+  const hh = gr * 1.55;
+  papier(zackRechteck(-w / 2, -hh / 2, w, hh, 3, 2.5, 10), FARBE.schlange, { hoehe: 1.5 });
+  papier(zackRechteck(-w / 2 + gr * 0.15, -hh / 2 + gr * 0.15, w - gr * 0.3, hh - gr * 0.3, 8, 2, 10), FARBE.schlangeHell, { hoehe: 0.4, korn: 0.5 });
+  text('KRAXEL', -w * 0.03, -gr * 0.33, gr * 0.62, FARBE.tinte, { gewicht: 900, breite: w * 0.8 });
+  text('SCHLANGE', w * 0.03, gr * 0.36, gr * 0.62, FARBE.weiss, { gewicht: 900, breite: w * 0.85 });
+  klebe(-w / 2 + gr * 0.2, -hh / 2 + gr * 0.05, gr * 0.9, gr * 0.28, -0.6, 2); klebe(w / 2 - gr * 0.2, -hh / 2 + gr * 0.05, gr * 0.9, gr * 0.28, 0.6, 5);
+  g.restore();
+}
+function titelSzene(x, y, w, h) {
+  // Kleine Kletterwand: Die Schlange hängt mit dem Kopf über einem Brett, unten wartet ein Apfel
+  const z = Math.min(w / 9, h / 5.2);
+  const ox = x + (w - 9 * z) / 2, oy = y + (h - 5.2 * z) / 2;
+  blatt(ox - z * 0.2, oy - z * 0.2, 9.4 * z, 5.6 * z, 21);
+  const holz = new Path2D();
+  for (const [a, b] of [[0, 4], [1, 4], [2, 4], [3, 4], [4, 4], [5, 4], [6, 4], [7, 4], [8, 4], [5, 1], [6, 1], [7, 1], [8, 1], [8, 2], [8, 3]]) holz.addPath(zackRechteck(ox + a * z - z * 0.05, oy + b * z - z * 0.05, z * 1.1, z * 1.1, a * 13 + b * 7, z * 0.05, z * 0.25));
+  papier(holz, FARBE.holz, { hoehe: 1.1 });
+  zeichnePortal(ox + 7.5 * z, oy + 0.5 * z - z * 0.02, z * 0.42);
+  zeichneApfel(ox + 1.5 * z, oy + 3.55 * z, z * 0.3, 5);
+  const s = [[5.5, 0.5], [4.5, 0.5], [4.5, 1.5], [4.5, 2.5], [4.5, 3.5], [3.5, 3.5], [2.5, 3.5]].map(([a, b]) => [ox + a * z, oy + b * z]);
+  zeichneSchlange(s, z, { blinzeln: Math.sin(uhr * 0.9) > 0.97 });
+}
+function zeichneTitel() {
+  E = Math.max(0.7, Math.min(B, H) / 400);
+  hintergrund();
+  const quer = B > H * 1.1;
+  const t = layoutTitel(), top = t.kacheln[0].y;
+  const bw = Math.min(B * 0.8, quer ? H * 0.75 : 420), gr = Math.min(bw * 0.2, top * 0.2);
+  banner(B / 2, RAND.o + top * 0.18 + gr * 0.4, bw, gr);
+  titelSzene(B * 0.08, RAND.o + top * 0.18 + gr * 1.4, B * 0.84, top - (RAND.o + top * 0.18 + gr * 1.4) - 14);
+  t.kacheln.forEach((k, i) => {
+    const auf = offen(i), gew = bestand[i] >= 0, sel = i === wahl;
+    g.save(); g.translate(k.x + k.w / 2, k.y + k.h / 2); g.rotate((rausch(i * 3) - 0.5) * 0.06); if (sel) g.scale(1.06, 1.06);
+    papier(zackRechteck(-k.w / 2, -k.h / 2, k.w, k.h, 30 + i, 1.5, 7), auf ? (gew ? '#e3f2d2' : FARBE.weiss) : '#e2d8c6', { hoehe: sel ? 1.6 : 0.8 });
+    if (sel) { g.strokeStyle = FARBE.tinte; g.lineWidth = 3; g.strokeRect(-k.w / 2 + 4, -k.h / 2 + 4, k.w - 8, k.h - 8); }
+    g.globalAlpha = auf ? 1 : 0.4;
+    text(String(i + 1), -k.w * 0.3, -k.h * 0.08, k.h * 0.45, FARBE.tinte, { gewicht: 900 });
+    text(LEVEL[i].name, k.w * 0.1, -k.h * 0.12, k.h * 0.17, FARBE.tinte, { gewicht: 700, breite: k.w * 0.5 });
+    const n = (LEVEL[i].karte.match(/A/g) || []).length;
+    if (gew) text(n ? `✓  ${bestand[i]}/${n} Äpfel` : '✓  geschafft', k.w * 0.1, k.h * 0.2, k.h * 0.15, '#3c7a2c', { gewicht: 700, breite: k.w * 0.5 });
+    else if (!auf) text('noch zu', k.w * 0.1, k.h * 0.2, k.h * 0.15, FARBE.tinte, { gewicht: 600 });
+    g.restore();
+  });
+  const unten = H - RAND.u - H * 0.05;
+  text('Steuerkreuz wählen, A spielen. Im Spiel: B zurück, Y neu', B / 2, unten, kl(H * 0.022, 11, 17), FARBE.tinte, { gewicht: 600, breite: B - 30 });
+}
+
+function zeichneBild() {
+  // Nur das Kartenbild für die Presse (?bild)
+  E = Math.max(0.7, Math.min(B, H) / 400);
+  hintergrund();
+  const bw = B * 0.84, gr = bw * 0.19;
+  banner(B / 2, H * 0.16, bw, gr);
+  titelSzene(B * 0.06, H * 0.3, B * 0.88, H * 0.64);
+}
+
+// ===================== Hauptschleife =====================
+let zuletzt = performance.now();
+function lauf(jetzt) {
+  const dt = Math.min(0.05, (jetzt - zuletzt) / 1000); zuletzt = jetzt; uhr += dt;
+  leseController();
+  if (modus === 'spiel') schritt(dt);
+  wackel = Math.max(0, wackel - dt * 3);
+  blinzeln -= dt; if (blinzeln < -2.5 - Math.random() * 3) blinzeln = 0.13;
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (modus === 'spiel') zeichneSpiel(dt); else if (modus === 'bild') zeichneBild(); else zeichneTitel();
+  requestAnimationFrame(lauf);
+}
+groesse(); kornMachen();
+addEventListener('resize', groesse);
+requestAnimationFrame(lauf);
+</script>
+</body>
+</html>
