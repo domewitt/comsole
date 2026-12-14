@@ -36,6 +36,7 @@ Das Netz macht die CoMsole. Das Spiel schreibt `"runde": true` in die `spiel.jso
 const runde = window.CoMsoleRunde || { ich: 0, spieler: [0], sende() {}, funke() {} }; // ohne CoMsole: allein
 runde.ich                 // mein Platz. Platz 0 ist der Gastgeber und immer dabei
 runde.spieler             // die Plätze aller, die gerade mitspielen, z. B. [0, 1, 3]
+runde.namen               // Platz -> Name, den sich jeder Spieler gegeben hat, z. B. { 0: 'Anna', 1: 'Ben' }
 runde.sende(daten)        // an alle anderen. Kommt sicher und in der richtigen Reihenfolge an
 runde.sende(daten, platz) // nur an einen Platz
 runde.funke(daten)        // für Dinge, die ständig neu kommen (Positionen): schnell, darf verloren gehen

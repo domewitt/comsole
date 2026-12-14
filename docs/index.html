@@ -138,6 +138,8 @@ button, label { font: inherit; }
 #ziffern { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 8px; }
 #ziffern:empty { display: none; }
 .pult #ziffern .taste { justify-content: center; font-size: 22px; }
+#nameFeld { font: inherit; font-size: 22px; font-weight: 700; padding: 12px 14px; border-radius: 12px; border: 3px solid #2a2a2f; background: #fffdf6; color: #10140c; width: 100%; box-sizing: border-box; }
+#treffNamen { font-size: 15px; font-weight: 700; color: #3c3a35; text-align: center; line-height: 1.5; }
 
 /* Touch-Steuerung: Stick links, Knöpfe rechts – kommt im Spiel als ganz normaler Controller an */
 #kreuz { position: fixed; z-index: 3; left: 0; right: 0; bottom: 0; height: 0; pointer-events: none; }
@@ -242,6 +244,8 @@ body.zieht #schacht { box-shadow: inset 0 0 0 4px #ff3d7f, inset 0 4px 14px #000
   <div class="pult" role="dialog" aria-label="Runde">
     <span class="lcd-rahmen"><canvas id="treff-lcd"></canvas></span>
     <div id="sicht" hidden><canvas id="qr" role="img" aria-label="QR-Code der Runde"></canvas><video id="kamera" playsinline muted autoplay hidden></video></div>
+    <input id="nameFeld" type="text" maxlength="12" autocomplete="nickname" enterkeyhint="done" placeholder="Name" aria-label="Dein Name in der Runde" hidden>
+    <div id="treffNamen" hidden></div>
     <div id="ziffern"></div>
     <div class="liste" id="treffListe"></div>
   </div>
@@ -460,7 +464,7 @@ function zeigeAnzeige() {
     if (!r) return [titel(k), u ? (u.url ? 'UPDATE: ' : 'NEU BEI DER PRESSE: ') + 'VERSION ' + u.version : werte(k, n), zeile(`${sel + 1}/${liste.length}`, `${s.a} SPIELEN`, n)];
     // In einer Runde: Karten für Runden startet der Gastgeber für alle
     const tun = !k.info.runde ? `${s.a} SPIELEN` : Runde.rolle() === 'gastgeber' ? (r.plaetze.length > 1 ? `${s.a} FÜR ALLE` : `${s.a} SPIELEN`)
-      : r.laeuft === k.id ? `${s.a} EINSTEIGEN` : `PLATZ ${Runde.ich() + 1}`;
+      : r.laeuft === k.id ? `${s.a} EINSTEIGEN` : Runde.name(Runde.ich()).toUpperCase();
     return [titel(k), werte(k, n), zeile(`RUNDE ${r.plaetze.length}`, tun, n)];
   }, { mindest: 22 });
 }
@@ -784,7 +788,7 @@ let loeschFrage = false;
 function zeigePause() {
   const k = karten.find((x) => x.id === spielId), s = stand(spielId), sc = SCHEMA[schema];
   lcd($('#pause-lcd'), 3, (n) => [zeile('PAUSE', '', n), k ? titel(k) : '',
-    imRundenspiel() ? (Runde.stand().pause == null || Runde.stand().pause === Runde.ich() ? 'RUNDE: PAUSE FÜR ALLE' : `RUNDE: PAUSE VON PLATZ ${Runde.stand().pause + 1}`) : Object.keys(s.daten).length ? `SPIELSTAND ${Math.max(1, Math.round(s.groesse / 1024))} KB${s.zeit ? ' · ' + zeitText(s.zeit) : ''}` : 'NOCH KEIN SPIELSTAND'], { mindest: 28 });
+    imRundenspiel() ? (Runde.stand().pause == null || Runde.stand().pause === Runde.ich() ? 'RUNDE: PAUSE FÜR ALLE' : `PAUSE VON ${Runde.name(Runde.stand().pause).toUpperCase()}`) : Object.keys(s.daten).length ? `SPIELSTAND ${Math.max(1, Math.round(s.groesse / 1024))} KB${s.zeit ? ' · ' + zeitText(s.zeit) : ''}` : 'NOCH KEIN SPIELSTAND'], { mindest: 28 });
   const w = (t) => $(`#pauseListe [data-tun="${t}"] .wert`);
   $('#pauseListe [data-a]').textContent = sc.b === 'ESC' ? 'Esc' : sc.b;
   w('ton').textContent = einst.ton && !STUMM ? 'AN' : 'AUS';
@@ -843,13 +847,14 @@ $('#stand-datei').onchange = async (e) => {
 // Der Gastgeber zeigt eine Einladung als QR-Code, der Gast scannt sie und zeigt seine Antwort, der Gastgeber scannt die.
 // Danach wählt der Gastgeber eine Karte für Runden (spiel.json "runde": true) und startet sie mit A für alle.
 let treff = null, strom = null, scanAus = null, kameraFehlt = false, treffHinweis = null, gezeigt = '', eingabe = '';
-// treff: 'wahl' | 'einladung' | 'antwortScan' (Gastgeber) | 'scan' | 'antwort' | 'zahl' | 'verbindet' (Gast) | 'drin'
+// treff: 'name' (vor allem anderen) | 'wahl' | 'einladung' | 'antwortScan' (Gastgeber) | 'scan' | 'antwort' | 'zahl' | 'verbindet' (Gast) | 'drin'
 // Ohne Kamera koppelt der Zahlencode: Der Gastgeber zeigt vier Ziffern, der Gast tippt sie ein (braucht dabei Internet).
 const imRundenspiel = () => { const r = Runde.stand(); return !!(r && spielId && r.laeuft === spielId); };
 // Was das Spiel von der Runde sieht. Allein gespielt (oder in einer Karte außerhalb der Runde) ist man Platz 0 und einziger Spieler.
 function rundenStand() {
   if (!imRundenspiel()) return '{"ich":0,"spieler":[0]}';
-  return JSON.stringify({ ich: Runde.ich(), spieler: Runde.stand().plaetze.filter((x) => x.da === spielId).map((x) => x.p) });
+  const r = Runde.stand();
+  return JSON.stringify({ ich: Runde.ich(), spieler: r.plaetze.filter((x) => x.da === spielId).map((x) => x.p), namen: Object.fromEntries(r.plaetze.map((x) => [x.p, Runde.name(x.p)])) });
 }
 function starte(k) {
   const r = Runde.stand(), u = update(k);
@@ -869,11 +874,12 @@ function zeigeLade(text) {
   if (text) lcd(lade.querySelector('canvas'), 1, (n) => mitte(text, n), { mindest: Math.max(20, text.length) });
 }
 $('#lade').addEventListener('click', () => { if (Runde.brichAb()) melde('Start abgebrochen'); });
+Runde.setzeName(einst.name || '');
 Object.assign(Runde.bei, {
   aenderung() {
     $('.led').classList.toggle('gruen', Runde.drin());
-    if ((treff === 'antwort' || treff === 'verbindet') && Runde.drin()) { schliesseTreff(); ton('start'); melde(`Du bist in der Runde: Platz ${Runde.ich() + 1}`); }
-    else if (treff && !['wahl', 'zahl', 'verbindet'].includes(treff) && !Runde.rolle()) schliesseTreff();
+    if ((treff === 'antwort' || treff === 'verbindet') && Runde.drin()) { schliesseTreff(); ton('start'); melde(`Du bist in der Runde als ${Runde.name(Runde.ich())}`); }
+    else if (treff && !['name', 'wahl', 'zahl', 'verbindet'].includes(treff) && !Runde.rolle()) schliesseTreff();
     else if (treff) zeigeTreff();
     if (!$('#geraet').hidden) zeigeAnzeige();
     if (spielId) spielFenster()?.CoMsoleSpiel?.rundeStand?.(rundenStand());
@@ -914,6 +920,7 @@ function kameraAus() {
 function zeigeTreff() {
   const r = Runde.stand(), n = r ? r.plaetze.length : 1, zahl = Runde.zahl();
   const text = {
+    name: ['DEIN NAME', 'DAMIT ALLE WISSEN,', 'WER DU BIST'],
     wahl: ['GEMEINSAM SPIELEN', 'JEDER AM EIGENEN GERÄT', 'ALLE IM SELBEN WLAN'],
     einladung: [`RUNDE: ${n} SPIELER`, !gezeigt ? 'EINLADUNG KOMMT …' : zahl ? `ZAHLENCODE: ${zahl}` : 'GAST SCANNT DIESEN', !gezeigt ? '' : zahl ? 'ODER QR-CODE SCANNEN' : 'CODE, DANN DU SEINEN'],
     antwortScan: [`RUNDE: ${n} SPIELER`, 'ANTWORT DES GASTES', kameraFehlt ? 'EINFÜGEN (OHNE KAMERA)' : 'VOR DIE KAMERA HALTEN'],
@@ -921,11 +928,12 @@ function zeigeTreff() {
     antwort: ['FAST DRIN', 'GASTGEBER SCANNT', 'JETZT DIESEN CODE'],
     zahl: ['RUNDE BEITRETEN', 'ZAHLENCODE:', [...eingabe.padEnd(4, '_')].join(' ')],
     verbindet: ['RUNDE ' + eingabe, 'VERBINDE …', ''],
-    drin: [`RUNDE: ${n} SPIELER`, `DU BIST PLATZ ${Runde.ich() + 1}`, r && r.laeuft ? 'SPIEL LÄUFT SCHON' : 'GASTGEBER STARTET'],
+    drin: [`RUNDE: ${n} SPIELER`, `DU BIST ${Runde.name(Runde.ich()).toUpperCase()}`, r && r.laeuft ? 'SPIEL LÄUFT SCHON' : 'GASTGEBER STARTET'],
   }[treff];
   lcd($('#treff-lcd'), 3, (sp) => (treffHinweis ? treffHinweis.split('\n').flatMap((z) => umbrechen(z, sp)).slice(0, 3) : text).map((t) => mitte(t, sp)), { mindest: 22 });
   const zuFuss = kameraFehlt || matchMedia('(pointer: fine)').matches; // ohne Kamera geht der Code auch über die Zwischenablage
   const tasten = {
+    name: [['nameOk', 'Weiter', '', 'dunkel'], ['zu', 'Zurück zum Regal']],
     wahl: [['eroeffnen', 'Runde eröffnen', 'ich lade ein', 'dunkel'], ['beitreten', 'Runde beitreten', 'QR-Code scannen'], Runde.mitZahl() && ['zahl', 'Runde beitreten', 'Zahlencode tippen'], ['zu', 'Zurück zum Regal']],
     einladung: [!kameraFehlt && ['antwortScan', 'Antwort scannen', 'Kamera', 'dunkel'], zuFuss && !zahl && ['kopieren', 'Einladung kopieren'], zuFuss && !zahl && ['einfuegen', 'Antwort einfügen'],
       ['zu', n > 1 ? 'Fertig: Karte wählen' : 'Zurück zum Regal', n > 1 ? 'A startet für alle' : ''], ['verlassen', 'Runde auflösen', '', 'warn']],
@@ -945,7 +953,24 @@ function zeigeTreff() {
   }
   const bild = treff === 'einladung' || treff === 'antwort', film = (treff === 'antwortScan' || treff === 'scan') && !kameraFehlt;
   $('#sicht').hidden = !(bild && gezeigt) && !film; $('#qr').hidden = !bild; $('#kamera').hidden = !film;
+  // Name eingeben, und wer schon in der Runde ist
+  const feld = $('#nameFeld'), warVersteckt = feld.hidden;
+  feld.hidden = treff !== 'name';
+  if (!feld.hidden && warVersteckt) { feld.value = einst.name || ''; feld.focus(); feld.select(); }
+  const namen = $('#treffNamen');
+  namen.hidden = !r || !['einladung', 'antwortScan', 'drin'].includes(treff);
+  if (!namen.hidden) namen.textContent = r.plaetze.map((x) => Runde.name(x.p) + (x.p === 0 ? ' (Gastgeber)' : '') + (x.p === Runde.ich() ? ' · du' : '')).join('  ·  ');
 }
+function nameFertig() {
+  const n = $('#nameFeld').value.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 12);
+  if (!n) { hinweis('Bitte gib deinen Namen ein'); $('#nameFeld').focus(); return; }
+  einst.name = n; merke(); Runde.setzeName(n);
+  $('#nameFeld').blur(); setzeTreff('wahl');
+}
+$('#nameFeld').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); nameFertig(); }
+  if (e.key === 'Escape') { e.preventDefault(); schliesseTreff(); }
+});
 function hinweis(text) {
   treffHinweis = text; clearTimeout(hinweis.t); zeigeTreff();
   hinweis.t = setTimeout(() => { treffHinweis = null; if (treff) zeigeTreff(); }, 3500);
@@ -956,7 +981,7 @@ function oeffneTreff() {
   if (!Runde.geht()) return melde('Dieser Browser kann keine Runde aufbauen');
   frage = null; treffHinweis = null;
   if (Runde.rolle() === 'gastgeber') zeigeEinladung();
-  else setzeTreff(Runde.drin() ? 'drin' : 'wahl');
+  else setzeTreff(Runde.drin() ? 'drin' : 'name'); // vor dem Verbinden: Wie heißt du?
 }
 function schliesseTreff() {
   if (!treff) return;
@@ -1052,6 +1077,7 @@ async function fuegeEin() {
 $('#treffListe').addEventListener('click', async (e) => {
   const tun = e.target.closest('[data-tun]')?.dataset.tun; if (!tun) return;
   if (tun === 'zu' || tun === 'abbrechen') schliesseTreff();
+  if (tun === 'nameOk') nameFertig();
   if (tun === 'eroeffnen') { Runde.eroeffne(); zeigeEinladung(); }
   if (tun === 'einladung') zeigeEinladung();
   if (tun === 'antwortScan') scanneCode('antwortScan', nimmAntwort, Runde.antwortPasst);
