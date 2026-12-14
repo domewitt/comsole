@@ -518,7 +518,7 @@ const Runde = (() => {
   }
   // Sucht im Kamerabild nach einem Code der Runde (und nur nach einem, für den passt(code) gilt).
   // Gibt eine Funktion zurück, die die Suche beendet.
-  function scanne(video, gefunden, passt = () => true) {
+  function scanne(video, gefunden, passt = (t) => t.startsWith('CR1|')) {
     const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
     let an = true, kenner = null; // kenner: der Leser des Browsers, wo es einen gibt. Er liest auch unscharfe Bilder gut.
     try {
@@ -536,7 +536,7 @@ const Runde = (() => {
         const texte = [];
         if (kenner) try { for (const f of await kenner.detect(c)) texte.push(f.rawValue); } catch { /* dann der eigene Leser */ }
         if (!texte.length) try { texte.push(QR.lies(x.getImageData(0, 0, g, g))); } catch { /* in diesem Bild war kein Code */ }
-        const text = texte.find((t) => t && t.startsWith('CR1|') && passt(t));
+        const text = texte.find((t) => t && passt(t)); // Codes der Runde (CR1|…) oder ein Internet-Link, je nach passt
         if (text && an) { an = false; return gefunden(text); }
       }
       setTimeout(lauf, 120);
