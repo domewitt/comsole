@@ -52,7 +52,7 @@ const Runde = (() => {
 
   // Was die CoMsole dazu tut, trägt index.html hier ein
   const bei = {
-    aenderung() {}, melde() {}, fortschritt() {},
+    aenderung() {}, melde() {}, fortschritt() {}, nameVorDerTuer() {},
     hatKarte: () => false, nimmKarte: async () => {}, starte() {}, beende() {}, daten() {},
     frage: async () => false, // frage(name): beim Gastgeber, lässt er diesen Gast herein? (true/false)
     draussen() {},            // draussen(grund): beim Gast, der Gastgeber hat ihn nicht hereingelassen
@@ -67,8 +67,8 @@ const Runde = (() => {
   const gastgeberName = () => (stand && stand.plaetze.find((x) => x.p === 0)?.name) || 'Der Gastgeber';
   function setzeName(n) {
     meinName = sauber(n);
+    if (rolle === 'gast' && leitung && (drin || wartet)) return steuere(leitung, { k: 'name', name: meinName }); // auch vor der Tür
     if (!drin || !stand) return;
-    if (rolle === 'gast') return steuere(leitung, { k: 'name', name: meinName });
     stand.plaetze[0].name = meinName; verkuende();
   }
 
@@ -233,21 +233,23 @@ const Runde = (() => {
   }
   // Gast über Zahlencode oder Link: erst nach seinem Namen fragen, dann entscheidet der Gastgeber. Wirft, wenn nicht.
   async function lassHerein(v) {
-    const gastName = await new Promise((ok) => {
-      const fertig = (n) => { v.sicher.removeEventListener('message', hoer); clearTimeout(uhr); ok(n); };
-      const hoer = (e) => { // nur den Namen, sonst nichts, solange er vor der Tür steht
-        if (typeof e.data !== 'string' || e.data[0] !== 'K') return;
-        try { const k = JSON.parse(e.data.slice(1)); if (k && k.k === 'name') fertig(sauber(k.name)); } catch { /* weiter warten */ }
-      };
-      const uhr = setTimeout(() => fertig(''), 5000); // ältere CoMsolen nennen keinen Namen
-      v.sicher.addEventListener('message', hoer);
-      steuere(v, { k: 'warte' });
-    });
+    // Auf den Namen höchstens 5 Sekunden warten (ältere CoMsolen nennen keinen). Kommt er später, solange der
+    // Gastgeber noch überlegt (übers Internet dauert es manchmal), steht er danach trotzdem in der Frage.
+    let gastName = '', erst = null;
+    const hoer = (e) => { // nur den Namen, sonst nichts, solange er vor der Tür steht
+      if (typeof e.data !== 'string' || e.data[0] !== 'K') return;
+      let k; try { k = JSON.parse(e.data.slice(1)); } catch { return; }
+      if (!k || k.k !== 'name' || !sauber(k.name)) return;
+      gastName = sauber(k.name);
+      if (erst) { const f = erst; erst = null; f(); } else bei.nameVorDerTuer(gastName);
+    };
+    v.sicher.addEventListener('message', hoer);
+    await new Promise((ok) => { erst = ok; setTimeout(() => { if (erst) { erst = null; ok(); } }, 5000); steuere(v, { k: 'warte' }); });
     let weg = false;
     const zu = () => { weg = true; };
     v.sicher.addEventListener('close', zu, { once: true });
     const ja = !weg && await bei.frage(gastName);
-    v.sicher.removeEventListener('close', zu);
+    v.sicher.removeEventListener('close', zu); v.sicher.removeEventListener('message', hoer);
     if (rolle !== 'gastgeber') { schliesse(v); throw new Error('Multiplayer beendet.'); }
     if (!ja || weg || v.sicher.readyState !== 'open') {
       steuere(v, { k: 'abgelehnt' });
@@ -385,7 +387,11 @@ const Runde = (() => {
     }
     if (was[0] !== 'K') return;
     let k; try { k = JSON.parse(was.slice(1)) || {}; } catch { return; }
-    if (k.k === 'warte') { wartet = true; steuere(v, { k: 'name', name: meinName }); bei.aenderung(); }
+    if (k.k === 'warte') { // den Namen schicken, sobald die eigene Leitung offen ist (sonst ginge er verloren)
+      wartet = true; const sag = () => steuere(v, { k: 'name', name: meinName });
+      if (v.sicher.readyState === 'open') sag(); else v.sicher.addEventListener('open', sag, { once: true });
+      bei.aenderung();
+    }
     else if (k.k === 'abgelehnt') { const wer = gastgeberName(); raeumeAuf(); bei.draussen(`${wer} hat dich nicht reingelassen`); bei.aenderung(); }
     else if (k.k === 'hallo') { ich = +k.platz; drin = true; wartet = false; steuere(v, { k: 'name', name: meinName }); }
     else if (k.k === 'stand' && k.stand && Array.isArray(k.stand.plaetze)) { stand = k.stand; meldeAbgaenge(stand); bei.aenderung(); }
