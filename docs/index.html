@@ -78,14 +78,29 @@ button, label { font: inherit; }
 .k3d > .flaeche:not(.deckel) { clip-path: inset(0 0 var(--steckt, 0px) 0); transition: clip-path .45s ease; }
 .k3d img { width: 100%; height: 100%; display: block; object-fit: fill; pointer-events: none; }
 .k3d:focus-visible { outline: none; }
-#tastenfeld { position: absolute; inset: 0; padding: 16px; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 12px 14px;
+/* Passt das Feld nicht in den Schacht (Querformat, kleines Handy), lässt es sich mit dem Finger schieben. margin: auto hält es mittig, solange es passt */
+#tastenfeld { position: absolute; inset: 0; padding: 16px; display: flex; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch;
   background: radial-gradient(circle at 30% 40%, #0000000d .5px, transparent 1px) 0 0 / 3px 3px, linear-gradient(#dcd8cd, #c9c4b8); box-shadow: inset 0 4px 12px #0005; }
+#tastenfeld .innen { margin: auto; width: 100%; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 12px 14px; }
+@media (max-height: 560px), (max-width: 420px) { #tastenfeld { padding: 10px; } #tastenfeld .innen { gap: 6px 10px; } #tastenfeld .reihe { gap: 8px; } #tastenfeld .taste { min-height: 38px; padding: 0 11px; font-size: 13px; border-radius: 10px; } }
 #tastenfeld .reihe { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: center; width: 100%; }
 #tastenfeld .titel { font-weight: 800; font-size: 12px; letter-spacing: .16em; color: #5a564d; width: 100%; text-align: center; }
 
 .bedienung { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .gruppe { display: flex; gap: 14px; align-items: center; }
 @media (max-width: 480px) { .bedienung .gruppe { gap: 8px; } .bedienung .taste:not(.rund) { padding: 0 9px; font-size: 13px; white-space: nowrap; letter-spacing: .03em; } }
+/* Handy quer: wenig Höhe. Alles rückt zusammen, damit die Tasten unten im Bild bleiben */
+@media (max-height: 520px) and (orientation: landscape) {
+  #geraet { gap: 8px; }
+  #anzeige { height: 62px; }
+  #schacht { min-height: 90px; }
+  .bedienung { flex-wrap: nowrap; gap: 8px; }
+  .bedienung .gruppe { gap: 8px; }
+  .bedienung .taste { margin-bottom: 5px; }
+  .bedienung .taste.rund { width: 46px; height: 46px; font-size: 18px; }
+  .bedienung .taste:not(.rund) { min-height: 40px; padding: 0 9px; font-size: 13px; white-space: nowrap; letter-spacing: .03em; }
+  .mit-schrift small { display: none; }
+}
 
 /* Im Spiel */
 #spiel { position: fixed; inset: 0; background: #000; display: flex; flex-direction: column; }
@@ -159,14 +174,14 @@ body.zieht #schacht { box-shadow: inset 0 0 0 4px #ff3d7f, inset 0 4px 14px #000
   <div class="lcd-rahmen" id="anzeige"><canvas id="lcd" role="status" aria-live="polite"></canvas></div>
   <div id="schacht">
     <div id="szene"><div id="schiene"></div></div>
-    <div id="tastenfeld" hidden>
+    <div id="tastenfeld" hidden><div class="innen">
       <div class="titel">SORTIEREN</div>
       <div class="reihe" id="sorten"></div>
       <div class="titel">FILTERN</div>
       <div class="reihe" id="filter"></div>
       <div class="titel">WERKSTATT</div>
       <div class="reihe"><button class="taste" id="zurPresse">✎ PRESSE</button></div>
-    </div>
+    </div></div>
   </div>
   <div class="bedienung">
     <div class="gruppe">
@@ -543,7 +558,7 @@ function zeigeTastenfeld() {
     .map(([k, n]) => `<button class="taste" data-filter="${k}" aria-pressed="${!!einst[k]}"><span class="led-klein"></span>${n}</button>`).join('');
 }
 $('#tastenfeld').addEventListener('click', (e) => {
-  const t = e.target.closest('.taste'); if (!t) return;
+  const t = e.target.closest('.taste'); if (!t || !(t.dataset.sort || t.dataset.filter)) return;
   if (t.dataset.sort) einst.sort = t.dataset.sort; else einst[t.dataset.filter] = !einst[t.dataset.filter];
   merke(); const fokus = t.dataset.sort ? `[data-sort="${t.dataset.sort}"]` : `[data-filter="${t.dataset.filter}"]`;
   ordne(); $('#tastenfeld ' + fokus)?.focus();
@@ -551,7 +566,7 @@ $('#tastenfeld').addEventListener('click', (e) => {
 function schalte(an = !panel) {
   panel = an; frage = null;
   $('#schalter').setAttribute('aria-pressed', panel); $('#tastenfeld').hidden = !panel;
-  zeigeAnzeige(); if (panel) $('#tastenfeld .taste')?.focus();
+  zeigeAnzeige(); if (panel) { $('#tastenfeld').scrollTop = 0; $('#tastenfeld .taste')?.focus({ preventScroll: true }); }
 }
 $('#geraet').addEventListener('pointerdown', () => { if (meldung) { meldung = null; clearTimeout(melde.t); zeigeAnzeige(); } }, true);
 $('#schalter').onclick = () => schalte();
@@ -1006,10 +1021,10 @@ for (const g of ['gesturestart', 'gesturechange']) document.addEventListener(g, 
 document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 // Notausgang: Ist doch hineingezoomt (Bedienungshilfen, alter Browser), erscheint „Alles zeigen“ und setzt den Zoom zurück.
 const zoomMeta = document.querySelector('meta[name=viewport]');
+const zoomInhalt = zoomMeta.content;
 function zoomZurueck() {
-  const inhalt = zoomMeta.content;
   zoomMeta.content = 'width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover';
-  setTimeout(() => { zoomMeta.content = inhalt; window.scrollTo(0, 0); pruefeZoom(); }, 300);
+  setTimeout(() => { zoomMeta.content = zoomInhalt; window.scrollTo(0, 0); pruefeZoom(); }, 300);
 }
 function pruefeZoom() {
   const v = window.visualViewport, k = $('#allesZeigen');
@@ -1020,6 +1035,15 @@ function pruefeZoom() {
 }
 if (window.visualViewport) { visualViewport.addEventListener('resize', pruefeZoom); visualViewport.addEventListener('scroll', pruefeZoom); }
 $('#allesZeigen').addEventListener('click', zoomZurueck);
+// Nach dem Drehen misst iOS die Seite manchmal nicht neu aus: Zurück im Hochformat bleibt alles so groß wie im Querformat
+// und ragt aus dem Bild. Die Ansicht einmal neu setzen zwingt das Handy zum Nachmessen, danach baut sich alles frisch auf.
+let gedreht = 0;
+function nachDrehen() {
+  clearTimeout(gedreht);
+  gedreht = setTimeout(() => { zoomZurueck(); setTimeout(() => dispatchEvent(new Event('resize')), 400); }, 250);
+}
+addEventListener('orientationchange', nachDrehen);
+if (screen.orientation) screen.orientation.addEventListener('change', nachDrehen);
 
 // Kein Doppeltipp-Zoom auf dem Steuerkreuz (iOS-Safari zoomt sonst trotz touch-action)
 for (const f of document.querySelectorAll('#kreuz .feld')) f.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
