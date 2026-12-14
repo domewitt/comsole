@@ -19,7 +19,7 @@ Spiele bauen kann jeder, zum Beispiel mit Claude oder einer anderen KI. In jeder
 
 **Gemeinsam spielen, jeder auf seinem Gerät:** Alle gehen ins selbe WLAN (oder in den Hotspot eines Handys). Einer drückt im Regal **⇄ RUNDE → Runde eröffnen** und zeigt den QR-Code. Die anderen drücken **⇄ RUNDE → Runde beitreten**, scannen ihn und zeigen ihren Antwort-Code, den der Gastgeber scannt. Danach wählt der Gastgeber eine Karte für Runden (zum Beispiel das Rennen „Flitzer“) und startet sie mit A für alle. Wer die Karte noch nicht hat, bekommt sie dabei geschickt. Internet braucht es dafür nicht. Geräte ohne Kamera (Computer) treten stattdessen mit dem vierstelligen **Zahlencode** bei, den der Gastgeber anzeigt. Das braucht beim Koppeln Internet und einen eingerichteten Vermittler ([werkzeug/vermittler](werkzeug/vermittler)).
 
-Nach dem ersten Öffnen läuft alles auch ohne Internet. Karten bleiben im Gerät gespeichert, nichts wird hochgeladen.
+Nach dem ersten Öffnen läuft alles auch ohne Internet, außer Karten, die es ausdrücklich brauchen (`"internet": true`, z. B. Handshake). Karten bleiben im Gerät gespeichert, nichts wird hochgeladen.
 
 ## Was in diesem Projekt liegt
 

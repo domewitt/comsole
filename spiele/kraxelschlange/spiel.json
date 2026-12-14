@@ -5,7 +5,7 @@
   "version": "0.1",
   "von": "CoMsole",
   "serie": "Minispiele",
-  "nummer": 7,
+  "nummer": 16,
   "spieler": [1, 1],
   "art": "Puzzle",
   "controller": true,
