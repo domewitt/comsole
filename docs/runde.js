@@ -114,22 +114,22 @@ const Runde = (() => {
     try { v.pc.close(); } catch { /* schon zu */ }
   }
   // Ruft weg() genau einmal, wenn die Verbindung abreißt.
-  // Der Browser merkt einen Abriss manchmal erst nach einer halben Minute (oder nie, wenn ein Handy die Seite nur
-  // schlafen legt). Deshalb schicken sich beide Seiten jede Sekunde ein Lebenszeichen. Kam von einer Seite schon
-  // eins und dann STILLE lang nichts mehr, gilt sie als weg. Ältere CoMsolen schicken keins: Bei ihnen bleibt es
-  // beim Abriss, den der Browser meldet.
-  const STILLE = 6000;
+  // Der Browser meldet einen Abriss als „failed“ manchmal erst nach einer halben Minute (oder nie, wenn ein Handy die
+  // Seite nur schlafen legt). Vorher steht die Verbindung schon auf „disconnected“: Die andere Seite antwortet nicht
+  // mehr auf die Prüfpakete, die der Browser selbst verschickt. Bleibt das ABRISS lang so, gilt sie als weg.
+  // (Kein eigenes Lebenszeichen per Nachricht: Ein Handy, das gerade eine Karte prüft und das Spiel lädt, kommt ein
+  // paar Sekunden lang nicht zum Antworten und flöge sonst raus. Die Prüfpakete beantwortet der Browser auch dann.)
+  const ABRISS = 5000;
   function horche(v, weg) {
     const pruefe = () => { if (!v.zu && (v.sicher.readyState === 'closed' || ['failed', 'closed'].includes(v.pc.connectionState))) { schliesse(v); weg(); } };
     v.sicher.addEventListener('close', pruefe);
     v.pc.addEventListener('connectionstatechange', pruefe);
-    v.gehoert = 0; // wann zuletzt etwas von der anderen Seite kam (0 = noch kein Lebenszeichen)
-    const hoert = (e) => { if (v.gehoert || e.data === 'P') v.gehoert = Date.now(); };
-    v.sicher.addEventListener('message', hoert); v.schnell.addEventListener('message', hoert);
+    let seit = 0; // seit wann „disconnected“
     const uhr = setInterval(() => {
       if (v.zu) return clearInterval(uhr);
-      schicke(v.sicher, 'P');
-      if (v.gehoert && Date.now() - v.gehoert > STILLE) { clearInterval(uhr); schliesse(v); weg(); }
+      if (v.pc.connectionState !== 'disconnected' && v.pc.iceConnectionState !== 'disconnected') { seit = 0; return; }
+      seit = seit || Date.now();
+      if (Date.now() - seit > ABRISS) { clearInterval(uhr); schliesse(v); weg(); }
     }, 1000);
   }
 
