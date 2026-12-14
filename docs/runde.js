@@ -29,7 +29,7 @@ const Runde = (() => {
   const MEISTE = 8, STUECK = 16384;
   // Adresse des Vermittlers für den Zahlencode, z. B. 'https://comsole-vermittler.NAME.workers.dev'.
   // Leer = kein Zahlencode, gekoppelt wird nur per QR-Code. Einrichten: werkzeug/vermittler/README.md
-  const VERMITTLER = '';
+  const VERMITTLER = 'https://comsole-vermittler.comsole-vermittler.workers.dev';
   let nummer = null;         // beim Gastgeber: { zahl, schluessel, einladung } der Runde beim Vermittler
   let rolle = null;          // null | 'gastgeber' | 'gast'
   let ich = 0, drin = false; // mein Platz; als Gast: hat mich der Gastgeber schon begrüßt?
