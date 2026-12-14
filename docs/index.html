@@ -264,6 +264,9 @@ const $ = (s) => document.querySelector(s);
 const anfrage = new URLSearchParams(location.search);
 const kamGeteilt = anfrage.has('eingang');
 anfrage.delete('eingang');
+// Einladung zu einer Runde übers Internet: …/comsole/?runde=123456 (siehe Runde)
+let linkRunde = /^\d{6}$/.test(anfrage.get('runde') || '') ? anfrage.get('runde') : null;
+anfrage.delete('runde');
 const zusatz = anfrage.toString() ? '?' + anfrage : ''; // z. B. ?stumm wird ans Spiel weitergereicht
 const STUMM = anfrage.has('stumm');
 const bereit = 'serviceWorker' in navigator
@@ -897,6 +900,10 @@ $('#stand-datei').onchange = async (e) => {
 // Der Gastgeber zeigt eine Einladung als QR-Code, der Gast scannt sie und zeigt seine Antwort, der Gastgeber scannt die.
 // Danach wählt der Gastgeber eine Karte für Runden (spiel.json "runde": true) und startet sie mit A für alle.
 let treff = null, strom = null, scanAus = null, kameraFehlt = false, treffHinweis = null, gezeigt = '', eingabe = '';
+let zahlLaenge = 4; // Zahlencode im WLAN: vier Ziffern. Übers Internet: sechs.
+// Übers Internet: Der Gastgeber zeigt statt der Einladung einen Link mit sechsstelliger Zahl (als QR-Code und zum
+// Verschicken). Wer ihn öffnet, gibt seinen Namen ein und ist drin. Gekoppelt wird über den Vermittler.
+const rundenLink = (zahl) => location.origin + location.pathname + '?runde=' + zahl;
 // treff: 'name' (vor allem anderen) | 'wahl' | 'einladung' | 'antwortScan' (Gastgeber) | 'scan' | 'antwort' | 'zahl' | 'verbindet' (Gast) | 'drin'
 // Ohne Kamera koppelt der Zahlencode: Der Gastgeber zeigt vier Ziffern, der Gast tippt sie ein (braucht dabei Internet).
 const imRundenspiel = () => { const r = Runde.stand(); return !!(r && spielId && r.laeuft === spielId); };
@@ -971,12 +978,12 @@ function zeigeTreff() {
   const r = Runde.stand(), n = r ? r.plaetze.length : 1, zahl = Runde.zahl();
   const text = {
     name: ['DEIN NAME', 'DAMIT ALLE WISSEN,', 'WER DU BIST'],
-    wahl: ['GEMEINSAM SPIELEN', 'JEDER AM EIGENEN GERÄT', 'ALLE IM SELBEN WLAN'],
-    einladung: [`RUNDE: ${n} SPIELER`, !gezeigt ? 'EINLADUNG KOMMT …' : zahl ? `ZAHLENCODE: ${zahl}` : 'GAST SCANNT DIESEN', !gezeigt ? '' : zahl ? 'ODER QR-CODE SCANNEN' : 'CODE, DANN DU SEINEN'],
+    wahl: ['GEMEINSAM SPIELEN', 'JEDER AM EIGENEN GERÄT', Runde.mitZahl() ? 'IM WLAN ODER INTERNET' : 'ALLE IM SELBEN WLAN'],
+    einladung: Runde.fern() ? [`RUNDE: ${n} SPIELER`, zahl ? `INTERNET-CODE: ${zahl}` : 'EINLADUNG KOMMT …', zahl ? 'LINK SCHICKEN' : ''] : [`RUNDE: ${n} SPIELER`, !gezeigt ? 'EINLADUNG KOMMT …' : zahl ? `ZAHLENCODE: ${zahl}` : 'GAST SCANNT DIESEN', !gezeigt ? '' : zahl ? 'ODER QR-CODE SCANNEN' : 'CODE, DANN DU SEINEN'],
     antwortScan: [`RUNDE: ${n} SPIELER`, 'ANTWORT DES GASTES', kameraFehlt ? 'EINFÜGEN (OHNE KAMERA)' : 'VOR DIE KAMERA HALTEN'],
     scan: ['RUNDE BEITRETEN', 'CODE DES GASTGEBERS', kameraFehlt ? 'EINFÜGEN (OHNE KAMERA)' : 'VOR DIE KAMERA HALTEN'],
     antwort: ['FAST DRIN', 'GASTGEBER SCANNT', 'JETZT DIESEN CODE'],
-    zahl: ['RUNDE BEITRETEN', 'ZAHLENCODE:', [...eingabe.padEnd(4, '_')].join(' ')],
+    zahl: [zahlLaenge === 6 ? 'ÜBERS INTERNET' : 'RUNDE BEITRETEN', zahlLaenge === 6 ? 'INTERNET-CODE:' : 'ZAHLENCODE:', [...eingabe.padEnd(zahlLaenge, '_')].join(' ')],
     verbindet: ['RUNDE ' + eingabe, 'VERBINDE …', ''],
     drin: [`RUNDE: ${n} SPIELER`, `DU BIST ${Runde.name(Runde.ich()).toUpperCase()}`, r && r.laeuft ? 'SPIEL LÄUFT SCHON' : 'GASTGEBER STARTET'],
   }[treff];
@@ -984,8 +991,10 @@ function zeigeTreff() {
   const zuFuss = kameraFehlt || matchMedia('(pointer: fine)').matches; // ohne Kamera geht der Code auch über die Zwischenablage
   const tasten = {
     name: [['nameOk', 'Weiter', '', 'dunkel'], ['zu', 'Zurück zum Regal']],
-    wahl: [['eroeffnen', 'Runde eröffnen', 'ich lade ein', 'dunkel'], ['beitreten', 'Runde beitreten', 'QR-Code scannen'], Runde.mitZahl() && ['zahl', 'Runde beitreten', 'Zahlencode tippen'], ['zu', 'Zurück zum Regal']],
-    einladung: [!kameraFehlt && ['antwortScan', 'Antwort scannen', 'Kamera', 'dunkel'], zuFuss && !zahl && ['kopieren', 'Einladung kopieren'], zuFuss && !zahl && ['einfuegen', 'Antwort einfügen'],
+    wahl: [['eroeffnen', 'Runde eröffnen', 'ich lade ein', 'dunkel'], ['beitreten', 'Runde beitreten', 'QR-Code scannen'], Runde.mitZahl() && ['zahl', 'Runde beitreten', 'Zahlencode tippen'],
+      Runde.mitZahl() && ['internet', 'Übers Internet', 'Freunde woanders einladen'], Runde.mitZahl() && ['zahlNetz', 'Internet-Runde beitreten', 'Code tippen'], ['zu', 'Zurück zum Regal']],
+    einladung: Runde.fern() ? [zahl && ['linkTeilen', 'Link schicken', 'WhatsApp & Co.', 'dunkel'],
+      ['zu', n > 1 ? 'Fertig: Karte wählen' : 'Zurück zum Regal', n > 1 ? 'A startet für alle' : ''], ['verlassen', 'Runde auflösen', '', 'warn']] : [!kameraFehlt && ['antwortScan', 'Antwort scannen', 'Kamera', 'dunkel'], zuFuss && !zahl && ['kopieren', 'Einladung kopieren'], zuFuss && !zahl && ['einfuegen', 'Antwort einfügen'],
       ['zu', n > 1 ? 'Fertig: Karte wählen' : 'Zurück zum Regal', n > 1 ? 'A startet für alle' : ''], ['verlassen', 'Runde auflösen', '', 'warn']],
     antwortScan: [zuFuss && ['einfuegen', 'Antwort einfügen'], ['einladung', 'Zurück zur Einladung']],
     scan: [zuFuss && ['einfuegen', 'Einladung einfügen'], ['abbrechen', 'Abbrechen']],
@@ -994,13 +1003,14 @@ function zeigeTreff() {
     drin: [['zu', 'Zurück zum Regal', '', 'dunkel'], ['verlassen', 'Runde verlassen', '', 'warn']],
   }[treff].filter(Boolean);
   const wahl = document.activeElement?.closest('#treffListe')?.dataset.tun, liste = $('#treffListe');
-  const art = [treff, zuFuss, n, !!zahl, kameraFehlt].join();
+  const art = [treff, zuFuss, n, !!zahl, kameraFehlt, Runde.fern(), zahlLaenge].join();
   if (liste.dataset.art !== art) {
     liste.dataset.art = art;
     liste.innerHTML = tasten.map(([tun, name, wert = '', klasse = '']) => `<button class="taste ${klasse}" data-tun="${tun}"><span>${name}</span><span class="wert">${wert}</span></button>`).join('');
     $('#ziffern').innerHTML = treff !== 'zahl' ? '' : [1, 2, 3, 4, 5, 6, 7, 8, 9, 'weg', 0].map((z) => `<button class="taste${z === 'weg' ? ' dunkel' : ''}" data-z="${z}" aria-label="${z === 'weg' ? 'Ziffer löschen' : z}">${z === 'weg' ? '⌫' : z}</button>`).join('');
     ($('#ziffern .taste') || liste.querySelector(`[data-tun="${wahl}"]`) || liste.querySelector('.taste')).focus({ preventScroll: true });
   }
+  if (treff === 'einladung' && Runde.fern() && zahl && gezeigt !== rundenLink(zahl)) { gezeigt = rundenLink(zahl); Runde.maleQr($('#qr'), gezeigt); }
   const bild = treff === 'einladung' || treff === 'antwort', film = (treff === 'antwortScan' || treff === 'scan') && !kameraFehlt;
   $('#sicht').hidden = !(bild && gezeigt) && !film; $('#qr').hidden = !bild; $('#kamera').hidden = !film;
   // Name eingeben, und wer schon in der Runde ist
@@ -1015,7 +1025,9 @@ function nameFertig() {
   const n = $('#nameFeld').value.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 12);
   if (!n) { hinweis('Bitte gib deinen Namen ein'); $('#nameFeld').focus(); return; }
   einst.name = n; merke(); Runde.setzeName(n);
-  $('#nameFeld').blur(); setzeTreff('wahl');
+  $('#nameFeld').blur();
+  if (linkRunde && Runde.mitZahl()) { zahlLaenge = 6; eingabe = linkRunde; linkRunde = null; return betrittMitZahl(eingabe); } // kam über einen Link
+  setzeTreff('wahl');
 }
 $('#nameFeld').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { e.preventDefault(); nameFertig(); }
@@ -1035,7 +1047,7 @@ function oeffneTreff() {
 }
 function schliesseTreff() {
   if (!treff) return;
-  const war = treff; treff = null; gezeigt = ''; treffHinweis = null; eingabe = '';
+  const war = treff; treff = null; gezeigt = ''; treffHinweis = null; eingabe = ''; linkRunde = null;
   clearTimeout(horcheZahl.t); clearTimeout(betrittMitZahl.t);
   kameraAus(); $('#treff').hidden = true; $('#treffListe').dataset.art = '';
   if (['scan', 'antwort', 'zahl', 'verbindet'].includes(war) && !Runde.drin()) { Runde.lassZahl(); Runde.verlasse(); } // halb beigetreten: wieder raus
@@ -1046,11 +1058,12 @@ function schliesseTreff() {
 async function zeigeEinladung() {
   scanAus?.(); scanAus = null; gezeigt = '';
   setzeTreff('einladung');
-  await kameraAn();
+  if (!Runde.fern()) await kameraAn(); // übers Internet braucht es keine Kamera
   try {
     const code = await Runde.einladung();
     if (treff !== 'einladung') return;
-    Runde.maleQr($('#qr'), code); gezeigt = code; zeigeTreff();
+    if (!Runde.fern()) { Runde.maleQr($('#qr'), code); gezeigt = code; }
+    zeigeTreff();
   } catch (e) { if (treff === 'einladung') hinweis(e.message); return; }
   horcheZahl();
 }
@@ -1072,9 +1085,9 @@ async function horcheZahl() {
 // Gast: Ziffern tippen, bei der vierten geht es los
 function tippe(z) {
   if (treff !== 'zahl') return;
-  eingabe = z === 'weg' ? eingabe.slice(0, -1) : (eingabe + z).slice(0, 4);
+  eingabe = z === 'weg' ? eingabe.slice(0, -1) : (eingabe + z).slice(0, zahlLaenge);
   treffHinweis = null; zeigeTreff();
-  if (eingabe.length === 4) betrittMitZahl(eingabe);
+  if (eingabe.length === zahlLaenge) betrittMitZahl(eingabe);
 }
 async function betrittMitZahl(zahl) {
   setzeTreff('verbindet');
@@ -1083,7 +1096,8 @@ async function betrittMitZahl(zahl) {
   catch (e) { return zurueck(e.message === 'abgebrochen' ? '' : e.message); }
   // Die Antwort liegt beim Vermittler. Jetzt holt der Gastgeber sie ab, dann geht die Verbindung auf (siehe bei.aenderung).
   clearTimeout(betrittMitZahl.t);
-  betrittMitZahl.t = setTimeout(() => { if (treff === 'verbindet' && !Runde.drin()) { Runde.verlasse(); zurueck('Keine Verbindung. Sind beide im selben WLAN?'); } }, 25000);
+  const weit = zahl.length === 6;
+  betrittMitZahl.t = setTimeout(() => { if (treff === 'verbindet' && !Runde.drin()) { Runde.verlasse(); zurueck(weit ? 'Keine Verbindung übers Internet. Ist die Einladung beim Gastgeber noch offen?' : 'Keine Verbindung. Sind beide im selben WLAN?'); } }, weit ? 45000 : 25000);
 }
 $('#ziffern').addEventListener('click', (e) => { const z = e.target.closest('[data-z]')?.dataset.z; if (z != null) tippe(z); });
 function treffLauf(dx, dy) { // im Ziffernfeld geht hoch/runter eine Reihe weiter
@@ -1131,7 +1145,13 @@ $('#treffListe').addEventListener('click', async (e) => {
   if (tun === 'eroeffnen') { Runde.eroeffne(); zeigeEinladung(); }
   if (tun === 'einladung') zeigeEinladung();
   if (tun === 'antwortScan') scanneCode('antwortScan', nimmAntwort, Runde.antwortPasst);
-  if (tun === 'zahl') { eingabe = ''; setzeTreff('zahl'); }
+  if (tun === 'zahl' || tun === 'zahlNetz') { eingabe = ''; zahlLaenge = tun === 'zahl' ? 4 : 6; setzeTreff('zahl'); }
+  if (tun === 'internet') { Runde.eroeffne(true); zeigeEinladung(); }
+  if (tun === 'linkTeilen' && Runde.zahl()) {
+    const url = rundenLink(Runde.zahl()), text = `Spiel mit mir auf der CoMsole! Internet-Code ${Runde.zahl()}`;
+    try { await navigator.share({ title: 'CoMsole-Runde', text, url }); }
+    catch (f) { if (f.name !== 'AbortError') { try { await navigator.clipboard.writeText(text + ': ' + url); hinweis('Link kopiert'); } catch { prompt('Link kopieren:', url); } } }
+  }
   if (tun === 'beitreten') scanneCode('scan', nimmEinladung, (code) => code.startsWith('CR1|o'));
   if (tun === 'einfuegen') fuegeEin();
   if (tun === 'kopieren') { try { await navigator.clipboard.writeText(gezeigt); hinweis('Kopiert'); } catch { prompt('Code kopieren:', gezeigt); } }
@@ -1313,7 +1333,10 @@ if (kamGeteilt) history.replaceState(null, '', location.pathname + zusatz);
 $('#zurPresse').addEventListener('click', () => { location.href = 'presse.html'; });
 lcd($('#logo'), 1, () => 'CoMsole', { klein: true });
 zeigeTastenfeld();
-ladeRegal().then(() => { $('#tasteA').focus({ preventScroll: true }); pruefeUpdates(); });
+ladeRegal().then(() => {
+  $('#tasteA').focus({ preventScroll: true }); pruefeUpdates();
+  if (linkRunde) { history.replaceState(null, '', location.pathname + zusatz); oeffneTreff(); } // Einladung per Link: erst der Name, dann rein
+});
 holeEingang();
 </script>
 </body>
