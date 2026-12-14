@@ -85,11 +85,20 @@ const Runde = (() => {
     pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') ok(); });
     setTimeout(ok, 3000);
   });
-  const geoeffnet = (v) => new Promise((ok, nein) => {
+  const geoeffnet = (v, fern) => new Promise((ok, nein) => {
     if (v.sicher.readyState === 'open') return ok();
     v.sicher.addEventListener('open', ok, { once: true });
-    setTimeout(() => nein(new Error('Keine Verbindung. Sind beide im selben WLAN?')), 15000);
+    setTimeout(() => nein(new Error('KEINE VERBINDUNG\n' + netzVon('ICH', v.code) + '\n' + netzVon('GAST', fern))), 20000);
   });
+  // Für die Fehlermeldung: In welchem Netz meldet sich ein Gerät? Liegen die beiden in verschiedenen Netzen
+  // (192.168.178 und 192.168.0 etwa) oder kommen nur Decknamen (.local), finden sie sich nicht.
+  function netzVon(wer, code) {
+    const adressen = String(code || '').trim().split('|')[5]?.split(',') || [];
+    const v4 = adressen.map((a) => a.slice(0, a.lastIndexOf(':'))).find((h) => /^\d+\.\d+\.\d+\.\d+$/.test(h));
+    if (v4) return wer + ' ' + v4.split('.').slice(0, 3).join('.') + '.X';
+    if (adressen.some((a) => /\.local:/i.test(a))) return wer + ' NUR DECKNAME';
+    return wer + (adressen.length ? ' NUR IPV6' : ' OHNE ADRESSE');
+  }
   function schicke(kanal, was) {
     if (!kanal || kanal.readyState !== 'open') return;
     if (kanal.label === 'schnell' && kanal.bufferedAmount > 65536) return; // staut es sich, fällt Altes weg
@@ -136,7 +145,7 @@ const Runde = (() => {
     if (!v) throw new Error('Keine Einladung offen.');
     if (!antwortPasst(code)) throw new Error('Diese Antwort gehört zu einer älteren Einladung.');
     offen = null;
-    try { await v.pc.setRemoteDescription(antwort); await geoeffnet(v); }
+    try { await v.pc.setRemoteDescription(antwort); await geoeffnet(v, code); }
     catch (e) { schliesse(v); throw e; }
     if (rolle !== 'gastgeber') { schliesse(v); throw new Error('Runde aufgelöst.'); }
     let platz = 1;
