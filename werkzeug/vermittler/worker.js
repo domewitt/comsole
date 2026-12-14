@@ -127,17 +127,35 @@ export async function bediene(runden, anfrage, env) {
 
 // Alle Runden liegen in einem einzigen Durable Object, damit Gastgeber und Gast sicher dieselben Daten sehen.
 // Cloudflare legt ein Durable Object schlafen, wenn eine Weile niemand fragt (etwa während Gastgeber und Gast sich
-// verbinden). Damit dabei keine Runde verloren geht, liegen die Runden zusätzlich in seinem Speicher.
+// verbinden). Damit dabei keine Runde verloren geht, liegt jede Runde zusätzlich als eigener Eintrag („r:<zahl>“) in
+// seinem Speicher. Einzeln, weil ein einziger Wert für alle Runden zusammen zu groß werden kann.
 export class Vermittler {
-  constructor(state, env) { this.state = state; this.env = env; this.runden = null; }
+  constructor(state, env) { this.state = state; this.env = env; this.runden = null; this.gesichert = new Map(); }
+  async lade() {
+    const speicher = this.state.storage;
+    this.runden = new Map([...(await speicher.list({ prefix: 'r:' }))].map(([k, r]) => [k.slice(2), r]));
+    const alt = await speicher.get('runden'); // frühere Fassung: alle Runden in einem Wert
+    if (alt) {
+      for (const [z, r] of Object.entries(alt)) if (!this.runden.has(z)) { this.runden.set(z, r); await speicher.put('r:' + z, r); }
+      await speicher.delete('runden');
+    }
+  }
   async fetch(anfrage) {
-    if (!this.runden) this.runden = new Map(Object.entries((await this.state.storage.get('runden')) || {}));
+    if (!this.runden) await this.lade();
+    const vorher = new Set(this.runden.keys());
     const antwort = await bediene(this.runden, anfrage, this.env);
-    // Jede Änderung sofort sichern. Das Nachfragen des Gastgebers (verlängert nur die Frist) höchstens einmal pro Minute.
+    const jetzt = Date.now(), pfad = new URL(anfrage.url).pathname, zahl = pfad.split('/')[2];
     const aendert = anfrage.method !== 'GET' && anfrage.method !== 'OPTIONS';
-    if (aendert || (/\/antwort$/.test(new URL(anfrage.url).pathname) && Date.now() - (this.gesichert || 0) > 60000)) {
-      await this.state.storage.put('runden', Object.fromEntries(this.runden));
-      this.gesichert = Date.now();
+    // Weg sind abgelaufene und gelöschte Runden, neu ist höchstens eine. Die Runde aus der Adresse wird bei jeder
+    // Änderung gesichert, beim Nachfragen des Gastgebers (verlängert nur die Frist) höchstens einmal pro Minute.
+    const weg = [...vorher].filter((z) => !this.runden.has(z));
+    const sichern = [...this.runden.keys()].filter((z) => !vorher.has(z));
+    if (zahl && this.runden.has(zahl) && (aendert || (/\/antwort$/.test(pfad) && jetzt - (this.gesichert.get(zahl) || 0) > 60000))) sichern.push(zahl);
+    for (let i = 0; i < weg.length; i += 128) await this.state.storage.delete(weg.slice(i, i + 128).map((z) => 'r:' + z));
+    for (const z of weg) this.gesichert.delete(z);
+    if (sichern.length) {
+      await this.state.storage.put(Object.fromEntries(sichern.map((z) => ['r:' + z, this.runden.get(z)])));
+      for (const z of sichern) this.gesichert.set(z, jetzt);
     }
     return antwort;
   }
