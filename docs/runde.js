@@ -94,11 +94,11 @@ const Runde = (() => {
   }
   function ausCode(code) {
     const [kopf, art, kennung, kennwort, finger, adressen] = String(code).trim().split('|');
-    if (kopf !== 'CR1' || !adressen || !/^[oa]p?i?$/.test(art)) throw new Error('Das ist kein Code einer Runde.');
+    if (kopf !== 'CR1' || !adressen || !/^[oa]p?i?$/.test(art)) throw new Error('Das ist kein Multiplayer-Code.');
     const einladung = art[0] === 'o';
     let fp;
     try { fp = [...atob(finger)].map((c) => c.charCodeAt(0).toString(16).padStart(2, '0').toUpperCase()).join(':'); }
-    catch { throw new Error('Das ist kein Code einer Runde.'); }
+    catch { throw new Error('Das ist kein Multiplayer-Code.'); }
     const zeilen = ['v=0', 'o=- 1 2 IN IP4 127.0.0.1', 's=-', 't=0 0', 'a=group:BUNDLE 0',
       'm=application 9 UDP/DTLS/SCTP webrtc-datachannel', 'c=IN IP4 0.0.0.0',
       'a=ice-ufrag:' + kennung, 'a=ice-pwd:' + kennwort, 'a=fingerprint:sha-256 ' + fp,
@@ -179,16 +179,16 @@ const Runde = (() => {
   }
   // Der Text der Einladung für den nächsten Gast. Bleibt gleich, bis jemand darüber hereingekommen ist.
   async function einladung() {
-    if (rolle !== 'gastgeber') throw new Error('Erst eine Runde eröffnen.');
-    if (gaeste.size + 1 >= MEISTE) throw new Error(`Die Runde ist voll (${MEISTE} Spieler).`);
+    if (rolle !== 'gastgeber') throw new Error('Erst den Multiplayer eröffnen.');
+    if (gaeste.size + 1 >= MEISTE) throw new Error(`Der Multiplayer ist voll (${MEISTE} Spieler).`);
     if (!offen) {
       if (fern) await vorbereiteFern();
-      if (rolle !== 'gastgeber') throw new Error('Runde aufgelöst.');
+      if (rolle !== 'gastgeber') throw new Error('Multiplayer beendet.');
       const v = neueVerbindung();
       await v.pc.setLocalDescription(await v.pc.createOffer());
       await gesammelt(v.pc);
       v.code = alsCode(v.pc.localDescription.sdp, 'o');
-      if (rolle !== 'gastgeber') { schliesse(v); throw new Error('Runde aufgelöst.'); }
+      if (rolle !== 'gastgeber') { schliesse(v); throw new Error('Multiplayer beendet.'); }
       offen = offen || v;
     }
     return offen.code;
@@ -202,7 +202,7 @@ const Runde = (() => {
     offen = null;
     try { await v.pc.setRemoteDescription(antwort); await geoeffnet(v, code); }
     catch (e) { schliesse(v); throw e; }
-    if (rolle !== 'gastgeber') { schliesse(v); throw new Error('Runde aufgelöst.'); }
+    if (rolle !== 'gastgeber') { schliesse(v); throw new Error('Multiplayer beendet.'); }
     let platz = 1;
     while (gaeste.has(platz)) platz++;
     v.platz = platz; gaeste.set(platz, v);
@@ -239,7 +239,7 @@ const Runde = (() => {
       if (x.p === ich || x.p === 0) continue;
       const jetzt = neu.plaetze.find((y) => y.p === x.p);
       const wer = x.name || `Platz ${x.p + 1}`;
-      if (!jetzt) bei.melde(`${wer} hat die Runde verlassen`);
+      if (!jetzt) bei.melde(`${wer} hat den Multiplayer verlassen`);
       else if (x.da && x.da === alt.laeuft && neu.laeuft === alt.laeuft && !jetzt.da) bei.melde(`${wer} hat das Spiel verlassen`);
     }
   }
@@ -320,7 +320,7 @@ const Runde = (() => {
     } catch (e) { if (leitung === v) verlasse(); throw e; }
     v.sicher.addEventListener('message', (e) => vomGastgeber(v, e.data));
     v.schnell.addEventListener('message', (e) => vomGastgeber(v, e.data));
-    horche(v, () => { if (leitung !== v) return; const war = drin, wer = gastgeberName(); raeumeAuf(); if (war) bei.beende(`Verbindung zu ${wer} weg. Die Runde ist zu Ende`, true); bei.aenderung(); });
+    horche(v, () => { if (leitung !== v) return; const war = drin, wer = gastgeberName(); raeumeAuf(); if (war) bei.beende(`Verbindung zu ${wer} weg. Der Multiplayer ist zu Ende`, true); bei.aenderung(); });
     return v.code;
   }
   function vomGastgeber(v, was) {
@@ -353,7 +353,7 @@ const Runde = (() => {
     else if (k.k === 'los') { bei.fortschritt(null); if (stand) stand.laeuft = k.id; if (bei.hatKarte(k.id)) bei.starte(k.id); }
     else if (k.k === 'abbruch') { empfang = null; bei.fortschritt(null); }
     else if (k.k === 'ende') { if (stand) stand.laeuft = null; bei.beende(`${gastgeberName()} hat das Spiel beendet`, false); bei.aenderung(); }
-    else if (k.k === 'aus') { const wer = gastgeberName(); raeumeAuf(); bei.beende(`${wer} hat die Runde aufgelöst`, true); bei.aenderung(); }
+    else if (k.k === 'aus') { const wer = gastgeberName(); raeumeAuf(); bei.beende(`${wer} hat den Multiplayer beendet`, true); bei.aenderung(); }
   }
 
   // ---------- Zahlencode über den Vermittler ----------
@@ -427,7 +427,7 @@ const Runde = (() => {
     const lauf = ++zahlLauf, weiter = () => { if (lauf !== zahlLauf) throw new Error('abgebrochen'); };
     for (let versuch = 0; versuch < 14; versuch++) {
       const a = await frage('GET', '/runde/' + encodeURIComponent(zahl)); weiter();
-      if (a.status === 404) throw new Error('Diese Runde gibt es nicht. Zahl richtig?');
+      if (a.status === 404) throw new Error('Diesen Multiplayer gibt es nicht. Zahl richtig?');
       if (a.status === 204) { await new Promise((ok) => setTimeout(ok, 1500)); weiter(); continue; } // die Einladung kommt gleich
       if (a.status !== 200 || !a.inhalt) throw new Error('Der Vermittler antwortet nicht richtig.');
       if (a.inhalt.einladung !== letzte) {
@@ -440,7 +440,7 @@ const Runde = (() => {
       }
       await new Promise((ok) => setTimeout(ok, 1500)); weiter();
     }
-    throw new Error('Der Gastgeber meldet sich nicht. Ist seine Runde offen?');
+    throw new Error('Der Gastgeber meldet sich nicht. Ist sein Multiplayer offen?');
   }
   function vergissZahl() {
     if (!nummer) return;
