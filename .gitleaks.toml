@@ -1,0 +1,8 @@
+# gitleaks-Einstellungen für den täglichen Sicherheits-Lauf (.github/workflows/sicherheit.yml).
+# Standardregeln von gitleaks, dazu bekannte Fehlalarme:
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Namen für den Browser-Speicher der Roboter Kampf Arena (z. B. 'botschmiede.balance.v1'), keine Schlüssel"
+regexes = ['''^botschmiede\.[a-z0-9._-]+\.v\d+$''']
