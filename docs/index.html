@@ -1071,7 +1071,9 @@ async function zeigeEinladung() {
 // geantwortet hat. Ohne Internet bleibt es still beim QR-Code.
 async function horcheZahl() {
   clearTimeout(horcheZahl.t);
-  const offen = () => Runde.rolle() === 'gastgeber' && (treff === 'einladung' || treff === 'antwortScan');
+  // Immer nur ein Nachfragen zur Zeit: Ein neuer Aufruf löst den alten ab, auch wenn der gerade auf Antwort wartet
+  const lauf = horcheZahl.lauf = (horcheZahl.lauf || 0) + 1;
+  const offen = () => lauf === horcheZahl.lauf && Runde.rolle() === 'gastgeber' && (treff === 'einladung' || treff === 'antwortScan');
   if (!Runde.mitZahl() || !offen()) return;
   let pause = 2000;
   try {
