@@ -2,7 +2,7 @@
 
 **Die Community-Konsole.** Spiele sind Sammelkarten: eine Bilddatei, in der das ganze Spiel steckt. Man verschickt sie per WhatsApp, legt sie in die CoMsole und spielt – mit Controller, am Fernseher, Computer oder Handy.
 
-Spiele bauen kann jeder, zum Beispiel mit Claude oder einer anderen KI. In jeder Karte liegen die Regeln, nach denen sie gebaut ist. **Gepresst werden Karten aber nur in offiziellen Pressen:** Jede Karte trägt ein Siegel, und die CoMsole spielt nur Karten mit echtem Siegel.
+Spiele bauen kann jeder, zum Beispiel mit Claude oder einer anderen KI. Wie das geht und worauf die Presse achtet, steht in der [Bauanleitung](karten/BAUANLEITUNG.md). In jeder Karte liegen die Regeln, nach denen sie gebaut ist. **Gepresst werden Karten aber nur in offiziellen Pressen:** Jede Karte trägt ein Siegel, und die CoMsole spielt nur Karten mit echtem Siegel.
 
 **Spielen:** https://domewitt.github.io/comsole/
 
