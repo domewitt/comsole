@@ -139,15 +139,12 @@ button, label { font: inherit; }
 #ziffern:empty { display: none; }
 .pult #ziffern .taste { justify-content: center; font-size: 22px; }
 
-/* Touch-Steuerkreuz: kommt im Spiel als ganz normaler Controller an */
+/* Touch-Steuerung: Stick links, Knöpfe rechts – kommt im Spiel als ganz normaler Controller an */
 #kreuz { position: fixed; z-index: 3; left: 0; right: 0; bottom: 0; height: 0; pointer-events: none; }
 #kreuz .feld { position: absolute; bottom: calc(var(--sicher-u) + 18px); pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; opacity: .62; }
-#dpad { left: calc(var(--sicher-l) + 18px); width: 150px; height: 150px; }
-#dpad .arm { position: absolute; background: linear-gradient(#3e3d43, #29282d); box-shadow: 0 5px 0 #1a191c, inset 0 2px 0 #ffffff33; }
-#dpad .waag { left: 0; right: 0; top: 50px; height: 50px; border-radius: 10px; }
-#dpad .senk { top: 0; bottom: 0; left: 50px; width: 50px; border-radius: 10px; }
-#dpad .mitte { position: absolute; left: 62px; top: 62px; width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(#29282d, #1a191c); }
-#dpad[data-r] .waag, #dpad[data-l] .waag, #dpad[data-o] .senk, #dpad[data-u] .senk { filter: brightness(1.5); }
+#stick { left: calc(var(--sicher-l) + 18px); width: 150px; height: 150px; border-radius: 50%; background: radial-gradient(circle at 50% 46%, #1a191c 0 56%, #29282d 60% 100%); box-shadow: inset 0 4px 10px #000a, inset 0 -2px 0 #ffffff22, 0 0 0 2px #ffffff40; }
+#stick .knauf { position: absolute; left: 43px; top: 43px; width: 64px; height: 64px; border-radius: 50%; background: radial-gradient(circle at 50% 32%, #56555c, #29282d 72%); box-shadow: 0 5px 0 #1a191c, inset 0 2px 0 #ffffff33; transition: transform .09s ease-out; will-change: transform; }
+#stick[data-zieht] .knauf { transition: none; filter: brightness(1.35); }
 #knoepfe { right: calc(var(--sicher-r) + 18px); width: 170px; height: 170px; }
 #knoepfe .taste { position: absolute; width: 58px; height: 58px; }
 #knoepfe [data-k="0"] { left: 56px; bottom: 6px; } #knoepfe [data-k="1"] { right: 0; top: 56px; }
@@ -217,7 +214,7 @@ body.zieht #schacht { box-shadow: inset 0 0 0 4px #ff3d7f, inset 0 4px 14px #000
   <button class="taste klein dunkel" id="schwebe" aria-label="Pause">❚❚</button>
   <span class="lcd-rahmen" id="hinweis"><canvas></canvas></span>
   <div id="kreuz" hidden>
-    <div class="feld" id="dpad"><span class="arm waag"></span><span class="arm senk"></span><span class="mitte"></span></div>
+    <div class="feld" id="stick"><span class="knauf"></span></div>
     <div class="feld" id="startknopf"><button class="taste klein" data-k="9" tabindex="-1">START</button></div>
     <div class="feld" id="knoepfe">
       <button class="taste rund grau" data-k="3" tabindex="-1">Y</button><button class="taste rund grau" data-k="2" tabindex="-1">X</button>
@@ -233,7 +230,7 @@ body.zieht #schacht { box-shadow: inset 0 0 0 4px #ff3d7f, inset 0 4px 14px #000
         <button class="taste" data-tun="laden"><span>Spielstand laden</span><span class="wert">aus Datei</span></button>
         <button class="taste" data-tun="loeschen"><span>Spielstand löschen</span><span class="wert"></span></button>
         <button class="taste" data-tun="ton"><span>Ton</span><span class="wert"></span></button>
-        <button class="taste" data-tun="kreuz"><span>Touch-Steuerkreuz</span><span class="wert"></span></button>
+        <button class="taste" data-tun="kreuz"><span>Touch-Steuerung</span><span class="wert"></span></button>
         <button class="taste warn" data-tun="ende"><span>Spiel beenden, zurück zum Regal</span><span class="wert"></span></button>
       </div>
     </div>
@@ -751,7 +748,7 @@ async function spiele(id) {
   f.src = `spiel/${encodeURIComponent(id)}/index.html${zusatz}`;
   $('#buehne').replaceChildren(f);
   $('#geraet').hidden = true; $('#spiel').hidden = false; $('#pause').hidden = true;
-  // Bringt das Spiel eine eigene Touch-Steuerung mit (spiel.json "touch": true), bleibt das Steuerkreuz aus
+  // Bringt das Spiel eine eigene Touch-Steuerung mit (spiel.json "touch": true), bleibt die Touch-Steuerung der CoMsole aus
   const kreuz = einst.kreuz[id] ?? (!k?.info?.touch && matchMedia('(pointer: coarse)').matches && !echtePads().length);
   zeigeKreuz(kreuz);
   lcd($('#spiel-lcd'), 1, () => titel(k));
@@ -1057,20 +1054,29 @@ $('#treffListe').addEventListener('click', async (e) => {
   if (tun === 'verlassen') { const gast = Runde.rolle() === 'gast'; Runde.verlasse(); schliesseTreff(); melde(gast ? 'Runde verlassen' : 'Runde aufgelöst'); }
 });
 
-// ---------- Touch-Steuerkreuz als virtueller Controller ----------
+// ---------- Touch-Steuerung als virtueller Controller: Stick links, Knöpfe rechts ----------
 const knopf = new Array(17).fill(false); let achse = [0, 0];
-function zeigeKreuz(an) { $('#kreuz').hidden = !an; if (!an) { knopf.fill(false); achse = [0, 0]; } }
-const dpad = $('#dpad');
-function dpadSetze(e) {
-  const r = dpad.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1;
-  const l = Math.hypot(x, y) > .25;
-  achse = l ? [Math.max(-1, Math.min(1, x * 1.4)), Math.max(-1, Math.min(1, y * 1.4))] : [0, 0];
-  knopf[12] = l && y < -.38; knopf[13] = l && y > .38; knopf[14] = l && x < -.38; knopf[15] = l && x > .38;
-  for (const [k, n] of [['o', 12], ['u', 13], ['l', 14], ['r', 15]]) knopf[n] ? dpad.setAttribute('data-' + k, '') : dpad.removeAttribute('data-' + k);
+const stick = $('#stick'), knauf = stick.firstElementChild;
+// Der Knauf folgt dem Finger in jede Richtung, bis zum Rand der Mulde. Im Spiel kommt das doppelt an:
+// stufenlos als linker Stick (Achsen 0/1) und in acht Richtungen als Steuerkreuz (Knöpfe 12–15), damit jedes Spiel etwas damit anfangen kann.
+function stickLos() {
+  achse = [0, 0]; for (const n of [12, 13, 14, 15]) knopf[n] = false;
+  knauf.style.transform = ''; stick.removeAttribute('data-zieht');
 }
-dpad.addEventListener('pointerdown', (e) => { dpad.setPointerCapture(e.pointerId); dpadSetze(e); klack(true); });
-dpad.addEventListener('pointermove', (e) => { if (dpad.hasPointerCapture(e.pointerId)) dpadSetze(e); });
-for (const ende of ['pointerup', 'pointercancel']) dpad.addEventListener(ende, () => { achse = [0, 0]; for (const n of [12, 13, 14, 15]) knopf[n] = false; for (const k of 'oulr') dpad.removeAttribute('data-' + k); });
+function stickSetze(e) {
+  const r = stick.getBoundingClientRect(), weg = r.width * 43 / 150;
+  let x = (e.clientX - r.left - r.width / 2) / weg, y = (e.clientY - r.top - r.height / 2) / weg;
+  const l = Math.hypot(x, y);
+  if (l > 1) { x /= l; y /= l; }
+  knauf.style.transform = `translate(${x * weg}px, ${y * weg}px)`;
+  const aus = l > .3, rx = aus ? x / Math.min(l, 1) : 0, ry = aus ? y / Math.min(l, 1) : 0; // Richtung ohne Stärke
+  achse = l > .15 ? [x, y] : [0, 0];
+  knopf[12] = ry < -.38; knopf[13] = ry > .38; knopf[14] = rx < -.38; knopf[15] = rx > .38;
+}
+function zeigeKreuz(an) { $('#kreuz').hidden = !an; if (!an) { knopf.fill(false); stickLos(); } }
+stick.addEventListener('pointerdown', (e) => { stick.setPointerCapture(e.pointerId); stick.setAttribute('data-zieht', ''); stickSetze(e); klack(true); });
+stick.addEventListener('pointermove', (e) => { if (stick.hasPointerCapture(e.pointerId)) stickSetze(e); });
+for (const ende of ['pointerup', 'pointercancel', 'lostpointercapture']) stick.addEventListener(ende, stickLos);
 for (const b of document.querySelectorAll('#kreuz [data-k]')) {
   const n = +b.dataset.k;
   b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); knopf[n] = true; b.classList.add('unten'); });
@@ -1107,10 +1113,10 @@ function nachDrehen() {
 addEventListener('orientationchange', nachDrehen);
 if (screen.orientation) screen.orientation.addEventListener('change', nachDrehen);
 
-// Kein Doppeltipp-Zoom auf dem Steuerkreuz (iOS-Safari zoomt sonst trotz touch-action)
+// Kein Doppeltipp-Zoom auf Stick und Knöpfen (iOS-Safari zoomt sonst trotz touch-action)
 for (const f of document.querySelectorAll('#kreuz .feld')) f.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
 const virtuellesPad = () => $('#kreuz').hidden ? null : {
-  id: 'CoMsole Touch-Steuerkreuz (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: performance.now(),
+  id: 'CoMsole Touch-Steuerung (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: performance.now(),
   axes: [achse[0], achse[1], 0, 0], buttons: knopf.map((p) => ({ pressed: p, touched: p, value: p ? 1 : 0 })),
 };
 window.CoMsole = { pause: () => pause(), virtuellesPad, rundeStand: () => rundenStand(), rundeSende: (text, an, schnell) => { if (imRundenspiel()) Runde.sende(String(text), an, schnell); } };
