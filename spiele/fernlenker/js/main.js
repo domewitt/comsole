@@ -685,6 +685,9 @@ function fahrerListe() {
 }
 
 function zeigeMenue() {
+  // Im Rennen gibt es kein Menü (nur das Pausenmenü). Ein Tipp auf „LOS!“ ruft danach noch zeigeMenue() auf:
+  // das hätte eine leere Tafel als Balken mitten ins Bild gelegt.
+  if (modus === 'rennen') { if (!pause) menueAus(); return; }
   menueEl.className = '';
   let html = '<div class="tafel">';
   menuePunkte = [];
