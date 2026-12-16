@@ -1509,6 +1509,13 @@ function zeichneWind() {
 
 // ---------- Anzeige ----------
 function zeigeEbene(was) {
+  // iOS fragt beim Schütteln „Eingabe widerrufen?“, solange es eingetippten Text gibt, und ein Schwung ist
+  // nun mal ein Schütteln. Darum beim Verlassen des Titels die Namensfelder ganz entfernen: Mit ihnen
+  // verschwindet die Liste zum Widerrufen. baueTitel() legt sie beim nächsten Mal neu an.
+  if (was !== 'titel') {
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    $('#namen').replaceChildren();
+  }
   $('#titel').hidden = was !== 'titel';
   $('#spielAnzeige').hidden = was !== 'spiel';
   $('#karteFenster').hidden = was !== 'karte';
