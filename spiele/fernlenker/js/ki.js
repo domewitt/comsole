@@ -22,7 +22,7 @@ export function kiSteuer(auto, st, spiel, dt) {
     }
   }
   for (const g of spiel.waffen.liste) {
-    if (g.art !== 'oel' && g.art !== 'mine') continue;
+    if (g.art !== 'oel' && g.art !== 'mine' && g.art !== 'schleim') continue;
     let d = g.sp - (((auto.s % st.L) + st.L) % st.L); if (d < -st.L / 2) d += st.L;
     if (d > 2 && d < 28) {
       const q = (g.x - st.P[g.i].x) * st.R[g.i].x + (g.z - st.P[g.i].z) * st.R[g.i].z;
@@ -66,14 +66,21 @@ export function kiSteuer(auto, st, spiel, dt) {
     const vorne = naechster(auto, spiel.autos, 1), hinten = naechster(auto, spiel.autos, -1);
     const gerade = kurve < 0.35;
     switch (auto.item) {
-      case 'turbo': ein.feuer = gerade && auto.boden && k.halten > 0.5; break;
-      case 'rakete': ein.feuer = (vorne && vorne.d < 90) || k.halten > 9; break;
+      case 'turbo': case 'nitro': ein.feuer = gerade && auto.boden && k.halten > 0.5; break;
+      case 'rakete': case 'dreirakete': ein.feuer = (vorne && vorne.d < 90) || k.halten > 9; break;
+      case 'blitz': ein.feuer = k.halten > 1.2; break;
+      case 'huepfer': {
+        // springen, wenn etwas Gefährliches kurz vor einem liegt
+        let gefahr = false;
+        for (const g of spiel.waffen.liste) if (g.von !== auto.id && (g.x - auto.x) ** 2 + (g.z - auto.z) ** 2 < 49) gefahr = true;
+        ein.feuer = (gefahr && auto.boden) || k.halten > 10; break;
+      }
       case 'kugel': {
         let gezielt = false;
         if (vorne && vorne.d < 35) { const w = Math.atan2(vorne.a.x - auto.x, vorne.a.z - auto.z) - auto.winkel; gezielt = Math.abs(Math.atan2(Math.sin(w), Math.cos(w))) < 0.2; }
         ein.feuer = gezielt || k.halten > 9; break;
       }
-      case 'oel': case 'mine': ein.feuer = (hinten && hinten.d < 22) || k.halten > 11; break;
+      case 'oel': case 'mine': case 'schleim': ein.feuer = (hinten && hinten.d < 22) || k.halten > 11; break;
       case 'schild': ein.feuer = k.halten > 1.5; break;
       case 'stoer': ein.feuer = !!vorne && k.halten > 1; break;
     }

@@ -9,7 +9,7 @@
 //   sende { t:'lobby', ... }                        Gastgeber -> alle: Einstellungen und Fahrerliste
 //   sende { t:'start', strecke, runden, grid, cup } Gastgeber -> alle: Rennen beginnt
 //   funke { t:'p', a:[[id,x,y,z,w,vx,vz,vy,s,zustand], …] }  20× pro Sekunde: meine Autos (Gastgeber: auch die KI)
-//   sende { t:'w', d } Schuss/Ablage · { t:'h', g, a, art } Treffer · { t:'j', a } Störsender · { t:'k', n } Kiste weg
+//   sende { t:'w', d } Schuss/Ablage · { t:'h', g, a, art } Treffer · { t:'j', a } Störsender · { t:'b', a } Blitz · { t:'k', n } Kiste weg
 //   sende { t:'z', a, zeit, beste } im Ziel · { t:'ende', liste, cup } Ergebnis · { t:'abbruch' } zurück ins Menü
 import * as THREE from 'three';
 import { STRECKEN, baueStrecke, finde, punktBei } from './strecken.js';
@@ -280,16 +280,19 @@ const zeitText = (z) => { if (!z) return '–'; const m = Math.floor(z / 60), s 
 
 // ---------- Ein Schritt im Rennen ----------
 function treffer(a, art, gid, von) {
-  if (art !== 'oel') spiel.waffen.weg(gid);
-  const geschuetzt = a.schild > 0;
+  const liegtWeiter = art === 'oel' || art === 'schleim';
+  if (!liegtWeiter) spiel.waffen.weg(gid);
+  const geschuetzt = a.schild > 0 && art !== 'schleim';
   if (geschuetzt) { a.schild = 0; effekte.ring(a.x, a.y, a.z, '#7fe3ff', 6, 0.4); ton.schild(a); }
   else {
-    a.drehRichtung = Math.random() < 0.5 ? -1 : 1;
-    if (art === 'oel') { a.dreh = 0.9; a.oelSperre = rennen.zeit + 2; ton.dreher(a); }
-    else if (art === 'mine') { a.dreh = 1.4; a.vy = 15; a.boden = false; a.y += 0.1; }
-    else if (art === 'rakete') { a.dreh = 1.3; a.vy = 10; a.boden = false; a.y += 0.1; a.vx *= 0.3; a.vz *= 0.3; }
-    else if (art === 'kugel') { a.dreh = 0.85; a.vx *= 0.5; a.vz *= 0.5; ton.dreher(a); }
-    if (a.mein) meldung(a, art === 'oel' ? 'Ausgerutscht!' : 'Getroffen!', 1, true);
+    // Getroffen: eine schnelle Drehung um sich selbst, danach zeigt das Auto wieder in die alte Richtung
+    const drehen = (dauer, bremsen) => { a.drehen(dauer, Math.random() < 0.5 ? -1 : 1); a.vx *= bremsen; a.vz *= bremsen; };
+    if (art === 'oel') { drehen(0.55, 0.75); a.oelSperre = rennen.zeit + 2; ton.dreher(a); }
+    else if (art === 'schleim') { a.klebe = 1.6; ton.platsch(a); }
+    else if (art === 'mine') { drehen(0.8, 0.45); a.vy = 13; a.boden = false; a.y += 0.1; }
+    else if (art === 'rakete') { drehen(0.8, 0.35); a.vy = 9; a.boden = false; a.y += 0.1; }
+    else if (art === 'kugel') { drehen(0.5, 0.55); ton.dreher(a); }
+    if (a.mein) meldung(a, art === 'oel' ? 'Ausgerutscht!' : art === 'schleim' ? 'Klebt!' : 'Getroffen!', 1, true);
     const schuetze = spiel.autos.find((x) => x.id === von);
     if (schuetze && schuetze.mein && schuetze !== a) meldung(schuetze, 'Treffer!', 1, true);
   }
@@ -444,7 +447,7 @@ function rennSchritt(dt) {
   if (inRunde() && funkZeit <= 0 && !vorschau) {
     funkZeit = 0.05;
     const meine = spiel.autos.filter((a) => spiel.gehoertMir(a));
-    if (meine.length) runde.funke({ t: 'p', a: meine.map((a) => [a.id, r1(a.x), r1(a.y), r1(a.z), r2(a.winkel), r1(a.vx), r1(a.vz), r1(a.vy), r1(a.s), (a.dreh > 0 ? 1 : 0) | (a.turbo > 0 ? 2 : 0) | (a.schild > 0 ? 4 : 0) | (a.stoer > 0 ? 8 : 0) | (a.boden ? 16 : 0)]) });
+    if (meine.length) runde.funke({ t: 'p', a: meine.map((a) => [a.id, r1(a.x), r1(a.y), r1(a.z), r2(a.winkel), r1(a.vx), r1(a.vz), r1(a.vy), r1(a.s), (a.dreh > 0 ? 1 : 0) | (a.turbo > 0 ? 2 : 0) | (a.schild > 0 ? 4 : 0) | (a.stoer > 0 ? 8 : 0) | (a.boden ? 16 : 0) | (a.klein > 0 ? 32 : 0) | (a.klebe > 0 ? 64 : 0)]) });
   }
 
   // Ende des Rennens
@@ -501,7 +504,7 @@ function fremdNachfuehren(a, dt) {
   const info = finde(spiel.strecke, a.x, a.y, a.z, a.i);
   a.i = info.i; a.quer = info.quer; a.hoehe = info.hoehe; a.aufStrasse = Math.abs(info.quer) < spiel.strecke.breite / 2 + 0.7;
   a.boden = n.boden; a.gier = dw * 4;
-  a.dreh = n.zustand & 1 ? 0.2 : 0; a.turbo = n.zustand & 2 ? 0.2 : 0; a.schild = n.zustand & 4 ? 0.2 : 0; a.stoer = n.zustand & 8 ? 0.2 : 0;
+  a.dreh = n.zustand & 1 ? 0.2 : 0; a.turbo = n.zustand & 2 ? 0.2 : 0; a.schild = n.zustand & 4 ? 0.2 : 0; a.stoer = n.zustand & 8 ? 0.2 : 0; a.klein = n.zustand & 32 ? 0.2 : 0; a.klebe = n.zustand & 64 ? 0.2 : 0;
 }
 
 function rekordMerken(a) {
@@ -891,11 +894,12 @@ runde.beiDaten = (d, von) => {
     } break;
     case 'w': if (rennen && !vorschau && d.d) { spiel.waffen.neu(d.d); const a = spiel.autos.find((x) => x.id === d.d.von); ton.schuss(d.d.art, a); } break;
     case 'h': if (rennen && !vorschau) {
-      if (d.art !== 'oel') spiel.waffen.weg(d.g);
+      if (d.art !== 'oel' && d.art !== 'schleim') spiel.waffen.weg(d.g);
       const a = spiel.autos.find((x) => x.id === d.a);
       if (a && d.s) effekte.ring(a.x, a.y, a.z, '#7fe3ff', 6, 0.4);
     } break;
     case 'j': if (rennen && !vorschau) spiel.waffen.stoeren(d.a); break;
+    case 'b': if (rennen && !vorschau) spiel.waffen.blitzen(d.a); break;
     case 'k': if (rennen && !vorschau && spiel.kisten[d.n]) kisteWeg(spiel.kisten[d.n]); break;
     case 'z': if (rennen && !vorschau) {
       const a = spiel.autos.find((x) => x.id === d.a);
