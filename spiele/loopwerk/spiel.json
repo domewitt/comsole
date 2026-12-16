@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "id": "loopwerk",
+  "titel": "Loopwerk",
+  "version": "0.1",
+  "von": "Dominik",
+  "spieler": [1, 4],
+  "art": "Musik",
+  "controller": true,
+  "touch": true,
+  "runde": true,
+  "farbe": "#ff4f8b",
+  "abgeleitet_von": null,
+  "datum": "2026-12-16"
+}
