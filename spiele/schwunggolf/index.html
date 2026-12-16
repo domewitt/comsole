@@ -73,7 +73,7 @@
   #hilfe {
     position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 112px);
     font-size: 13px; background: rgba(9,28,15,.65); padding: 4px 10px; border-radius: 8px; pointer-events: none;
-    white-space: nowrap; transition: opacity .6s;
+    max-width: 80vw; text-align: center; transition: opacity .6s;
   }
   #meldung {
     position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); text-align: center; pointer-events: none;
@@ -506,7 +506,7 @@ let spieler = [];
 let aktiv = 0, ehre = [];
 let saat = 1;
 let wind = { x: 0, y: 0, kmh: 0 };
-let ziel = { h: 0, manuell: false };
+let ziel = { h: 0, manuell: false, weite: 0 };   // weite: Abstand zum angetippten Zielpunkt, 0 = Fahne
 let ueberblick = false;
 let flug = null, rollen = null, weg = [], spur = [];
 let meter = { an: false, wert: 0, phase: 0 };
@@ -573,7 +573,7 @@ function zugBeginnen(nameZeigen) {
   const sp = aktiverSp();
   sp.lage = untergrund(loch, sp.ball.x, sp.ball.y);
   sp.schlaeger = schlaegerWaehlen(sp);
-  ziel.manuell = false;
+  ziel.manuell = false; ziel.weite = 0;
   ziel.h = standardZiel(sp);
   zustand = 'zielen';
   meter.an = false;
@@ -600,7 +600,6 @@ function schlaegerWeite(sp) {
 }
 // Der Putter passt sich der Entfernung an: Ein mittlerer Schlag reicht etwa bis zum Loch (auf ebenem Grün)
 function putterWeite(sp) { return klemme(abstandFahne(sp) * 1.6, 6, 35); }
-const PUTT_MITTE = 1 / 1.6;
 
 // Zielrichtung zu Beginn: zur Fahne, wenn sie in Reichweite ist, sonst entlang der Spielbahn
 function standardZiel(sp) {
@@ -623,7 +622,7 @@ function schlaegerWechseln(richtung) {
     break;
   }
   sp.schlaeger = i;
-  if (!ziel.manuell) ziel.h = standardZiel(sp);
+  if (!ziel.manuell) { ziel.h = standardZiel(sp); ziel.weite = 0; }
   ton('klick');
   aktualisiereAnzeige();
 }
@@ -911,7 +910,8 @@ function schwungMessung(v, t) {
   if (s < 0 && !S.obenZeit) S.obenZeit = t;
   if (-s > S.spitze) { S.spitze = -s; S.spitzeZeit = t; S.spitzeV = v.slice(); }
   // Treffer: Der Abschwung war schnell genug und lässt jetzt nach
-  if (S.spitze > th.min && -s < S.spitze * 0.55 && t - S.spitzeZeit > 25) return schwungFertig(S.spitze, S.spitzeV, S.spitzeZeit);
+  const mindestens = zustand === 'schwung' ? th.min : th.ref * 0.2;
+  if (S.spitze > mindestens && -s < S.spitze * 0.55 && t - S.spitzeZeit > 25) return schwungFertig(S.spitze, S.spitzeV, S.spitzeZeit);
   // Ohne Ausholen gleich nach vorn geschlagen: die erste Bewegung war schon der Schlag
   if (!S.obenZeit && S.vor > th.ref * 0.6 && s < S.vor * 0.45) { S.obenZeit = S.start; return schwungFertig(S.vor, S.vorV, S.vorZeit, true); }
   // Nur gewackelt und wieder still: von vorn
@@ -933,18 +933,32 @@ function schwungFertig(spitze, v, zeit, ohneAusholen) {
   const ausholen = Math.max(1, (S.obenZeit || S.start) - S.start), abschwung = Math.max(1, zeit - (S.obenZeit || S.start));
   S.ergebnis = { kraft: klemme(spitze / th.ref, 0, 1.15), spitze, roll, tempo: ausholen / abschwung, ohneAusholen: !!ohneAusholen, putt: th.putt };
 }
-function schwungBeginnen() {
+// Zwei Arten zu schwingen:
+// - Probeschwung: läuft von selbst, solange man zielt und kein Finger auf dem Display liegt. Er trifft keinen Ball,
+//   meldet aber per Vibration und Ton, wie weit man vom richtigen Schwung weg ist.
+// - Echter Schlag: Finger aufs Display legen und halten (oder SCHWINGEN gedrückt halten), dann schwingen.
+//   Loslassen vor dem Ausholen bricht ab, ein Schwung, der schon läuft, zählt.
+function probeLaeuft() { return steuerung === 'schwingen' && zustand === 'zielen' && sensorErlaubt && !menueOffen(); }
+function schwungZuruecksetzen() {
+  const jetzt = performance.now();
+  Object.assign(schwung, { zustand: 'ruhig', ruheSeit: jetzt, ergebnis: null, signal: null, beginn: jetzt });
+}
+function scharfMachen() {
   if (zustand !== 'zielen') return;
   audioStart();
-  sensorErlauben().then((ok) => {
-    if (!ok) { steuerungSetzen('tippen'); meldung('Kein Bewegungssensor', 'Jetzt mit der Kraftleiste', 2.5); return; }
-    zustand = 'schwung';
-    Object.assign(schwung, { zustand: 'ruhig', ruheSeit: performance.now(), ergebnis: null, signal: null, sensorDa: schwung.sensorDa, beginn: performance.now() });
-    wachBleiben();
-    zeigeSchwung();
-    aktualisiereAnzeige();
-  });
+  if (!sensorErlaubt) { meldung('Bewegungssensor fehlt', 'Einmal kurz aufs Display tippen und erlauben', 2.5); return; }
+  zustand = 'schwung';
+  schwungZuruecksetzen();
+  wachBleiben(); summe(30); ton('scharf');
+  zeigeSchwung();
+  aktualisiereAnzeige();
 }
+function scharfLoslassen() {
+  if (zustand === 'schwung' && schwung.zustand !== 'holt') schwungAbbrechen();
+}
+function keinSensor() { schwungAbbrechen(); steuerungSetzen('tippen'); meldung('Kein Bewegungssensor', 'Jetzt mit der Kraftleiste', 2.5); }
+// Für Tests in der Konsole: echten Schlag scharf machen, ohne Finger
+function schwungBeginnen() { return sensorErlauben().then((ok) => (ok ? scharfMachen() : keinSensor())); }
 function schwungAbbrechen() {
   schwung.zustand = 'aus';
   $('#schwung').hidden = true;
@@ -952,28 +966,81 @@ function schwungAbbrechen() {
 }
 // Läuft in der Bildschleife: Signale geben und das Ergebnis abholen
 function schwungSchritt() {
-  const S = schwung;
-  if (S.signal === 'bereit') { ton('bereit'); summe(60); S.signal = null; }
-  if (S.signal === 'neu') { ton('klick'); S.signal = null; }
+  const S = schwung, echt = zustand === 'schwung';
+  if (!echt && S.zustand === 'aus') schwungZuruecksetzen();   // Probeschwingen beginnt
+  if (S.signal === 'bereit') { if (echt) { ton('bereit'); summe(60); } else ton('probeBereit'); S.signal = null; }
+  if (S.signal === 'neu') { if (echt) ton('klick'); S.signal = null; }
   // Kommt nach 2 Sekunden nichts vom Sensor, gibt es wohl keinen
-  if (!S.sensorDa && performance.now() - S.beginn > 2000) {
-    schwungAbbrechen(); steuerungSetzen('tippen'); meldung('Kein Bewegungssensor', 'Jetzt mit der Kraftleiste', 2.5); return;
-  }
-  zeigeSchwung();
+  if (echt && !S.sensorDa && performance.now() - S.beginn > 2000) { keinSensor(); return; }
+  if (echt) zeigeSchwung();
   if (!S.ergebnis) return;
   const e = S.ergebnis;
-  S.zustand = 'aus'; S.ergebnis = null;
-  $('#schwung').hidden = true;
+  S.ergebnis = null;
   const sp = aktiverSp();
-  if (e.kraft < 0.1) { zustand = 'zielen'; meldung('Zu sanft', 'Nur ein Probeschwung', 1.3); aktualisiereAnzeige(); return; }
-  // Gewohnte Drehung des Spielers abziehen, dann die neue Gewohnheit nachführen
-  const basisFeld = e.putt ? 'puttBasis' : 'basis';
-  const abw = e.roll - sp[basisFeld];
-  sp[basisFeld] = sp[basisFeld] * 0.7 + e.roll * 0.3;
-  const kurve = klemme(abw * 2.5, -1, 1);
+  if (!echt) {
+    // Probeschwung: kein Ball, nur Rückmeldung. Danach wieder ruhig halten für den nächsten.
+    S.zustand = 'ruhig'; S.ruheSeit = performance.now();
+    if (e.kraft >= 0.2) probeRueckmeldung(e, kurveAus(sp, e));
+    return;
+  }
+  S.zustand = 'aus';
+  $('#schwung').hidden = true;
+  if (e.kraft < 0.1) { zustand = 'zielen'; meldung('Zu sanft', 'Noch mal', 1.3); aktualisiereAnzeige(); return; }
+  const kurve = kurveAus(sp, e);
   letzterSchlag = e;
   zeigeSchlagInfo(e, kurve);
   schlagen(e.kraft, kurve);
+}
+// Gewohnte Drehung des Spielers abziehen, dann die neue Gewohnheit nachführen (auch bei Probeschwüngen)
+function kurveAus(sp, e) {
+  const basisFeld = e.putt ? 'puttBasis' : 'basis';
+  const abw = e.roll - sp[basisFeld];
+  sp[basisFeld] = sp[basisFeld] * 0.7 + e.roll * 0.3;
+  return klemme(abw * 2.5, -1, 1);
+}
+// So viel Kraft (0 bis 1) bräuchte der Schlag bis zum Ziel: gesetzter Zielpunkt, sonst die Fahne
+function noetigeKraft(sp) {
+  const s = SCHLAEGER[sp.schlaeger];
+  const d = ziel.weite || abstandFahne(sp);
+  if (s.putter) return klemme(d / putterWeite(sp), 0.05, 1.1);
+  return klemme(d / (schlaegerWeite(sp) * (1 + s.roll)), 0.05, 1);
+}
+// Rückmeldung zum Probeschwung. Vibration:
+//   ein langes Summen = genau richtig,
+//   kurze Stöße = zu schwach, lange Stöße = zu stark (1 bis 3, je weiter daneben, desto mehr),
+//   danach ein Zittern = krumm (Schlagfläche schief).
+// Dasselbe gibt es als Töne, denn iPhones können im Browser nicht vibrieren.
+function probeRueckmeldung(e, kurve) {
+  const sp = aktiverSp();
+  const verh = e.kraft / noetigeKraft(sp);
+  const abw = verh - 1, schwach = abw < 0;
+  const stufe = Math.abs(abw) <= 0.07 ? 0 : Math.abs(abw) <= 0.15 ? 1 : Math.abs(abw) <= 0.3 ? 2 : 3;
+  const krumm = Math.abs(kurve) >= 0.35;
+  const muster = [];
+  if (stufe === 0) muster.push(320);
+  else for (let i = 0; i < stufe; i++) muster.push(schwach ? 45 : 170, 130);
+  if (krumm) {
+    if (muster.length % 2 === 0) muster[muster.length - 1] = 350; else muster.push(350);
+    muster.push(25, 50, 25, 50, 25);
+  }
+  summe(muster);
+  probeTon(stufe, schwach, krumm);
+  const kraftText = stufe === 0 ? 'genau richtig!' : `${['', 'etwas', 'deutlich', 'viel'][stufe]} zu ${schwach ? 'schwach' : 'stark'}`;
+  const krummText = krumm ? ` · krumm nach ${kurve > 0 ? 'rechts' : 'links'}` : Math.abs(kurve) < 0.15 ? ' · gerade' : '';
+  $('#schlagInfo').innerHTML = `Probeschwung: <b>${kraftText}</b>${krummText}<br>${Math.round(verh * 100)} % vom nötigen Schwung`;
+  $('#schlagInfo').style.opacity = 1;
+  schlagInfoBis = performance.now() + 4500;
+}
+function probeTon(stufe, schwach, krumm) {
+  if (!ac || STUMM) return;
+  try {
+    if (stufe === 0) { piep(523, 0.25, 0.25, 'sine'); piep(659, 0.25, 0.25, 'sine', 0.08); piep(784, 0.35, 0.25, 'sine', 0.16); }
+    else for (let i = 0; i < stufe; i++) {
+      if (schwach) piep(330, 0.06, 0.35, 'triangle', i * 0.18);
+      else piep(880, 0.16, 0.25, 'square', i * 0.3);
+    }
+    if (krumm) { const t0 = stufe === 0 ? 0.5 : stufe * (schwach ? 0.18 : 0.3) + 0.3; for (let i = 0; i < 4; i++) piep(i % 2 ? 600 : 750, 0.06, 0.2, 'triangle', t0 + i * 0.07); }
+  } catch (err) { /* Ton ist Beiwerk */ }
 }
 function sensorErlauben() {
   if (sensorErlaubt) return Promise.resolve(true);
@@ -1047,6 +1114,8 @@ function ton(art) {
     if (ac.state === 'suspended') ac.resume();
     switch (art) {
       case 'klick': piep(1400, 0.04, 0.15, 'triangle'); break;
+      case 'probeBereit': piep(1700, 0.025, 0.07, 'sine'); break;
+      case 'scharf': piep(520, 0.09, 0.3, 'triangle'); break;
       case 'bereit': piep(880, 0.12, 0.35); piep(1320, 0.2, 0.35, 'sine', 0.13); break;
       case 'schlag': rausch(0.07, 0.9, 'bandpass', 2500, 0.8); piep(190, 0.14, 0.6, 'sine'); rausch(0.35, 0.18, 'bandpass', 900, 2, 0.03); break;
       case 'putt': piep(1250, 0.05, 0.35, 'triangle'); rausch(0.03, 0.4, 'highpass', 3000); break;
@@ -1426,14 +1495,17 @@ function aktualisiereAnzeige() {
   $('#schlaeger span').textContent = s.putter ? `bis ${Math.round(putterWeite(sp))} m` : `${Math.round(schlaegerWeite(sp))} m`;
   const knopf = $('#schlag');
   knopf.textContent = steuerung === 'schwingen' ? 'SCHWINGEN' : 'SCHLAG';
-  const kannSchlagen = zustand === 'zielen' || zustand === 'laden';
+  const kannSchlagen = zustand === 'zielen' || zustand === 'laden' || zustand === 'schwung';
   knopf.disabled = !kannSchlagen;
   $('#schlaegerMinus').disabled = $('#schlaegerPlus').disabled = zustand !== 'zielen';
   $('#meter').hidden = zustand !== 'laden';
-  $('#hilfe').style.opacity = zustand === 'zielen' && sp.schlaege < 1 && lochNr < 2 ? 1 : 0;
+  $('#hilfe').textContent = steuerung === 'schwingen'
+    ? 'Frei schwingen = üben · Finger halten + schwingen = Schlag'
+    : 'Ziehen zum Zielen · Tippen setzt das Ziel';
+  $('#hilfe').style.opacity = zustand === 'zielen' && (steuerung === 'schwingen' ? lochNr < 3 : sp.schlaege < 1 && lochNr < 2) ? 1 : 0;
   const marke = $('#meterMarke');
   // Hilfsmarke: so viel Kraft bräuchte es bis zur Fahne
-  const noetig = s.putter ? PUTT_MITTE : abstandFahne(sp) / (schlaegerWeite(sp) * (1 + s.roll));
+  const noetig = noetigeKraft(sp);
   marke.hidden = noetig > 1.1;
   marke.style.left = (klemme(noetig, 0, 1.1) / 1.1 * 100) + '%';
 }
@@ -1465,9 +1537,9 @@ function zeigeSchwung() {
   $('#schwungText').textContent = S.zustand === 'ruhig' ? 'Ruhig halten …' : S.zustand === 'holt' ? 'Schwung!' : putt ? 'Jetzt putten!' : 'Jetzt schwingen!';
   const fortschritt = S.zustand === 'ruhig' ? klemme((performance.now() - S.ruheSeit) / 650, 0, 1) : 1;
   $('#schwungBalken div').style.width = (fortschritt * 100) + '%';
-  $('#schwungHinweis').textContent = putt
-    ? 'Handy mit beiden Händen vor dem Körper halten, oben am Rand, wie einen Putter. Beim Piepton ruhig zurück und nach vorn pendeln.'
-    : 'Handy mit beiden Händen fest umgreifen, wie einen Schläger. Kurz still halten, beim Piepton ausholen und kräftig durchschwingen.';
+  $('#schwungHinweis').textContent = (putt
+    ? 'Echter Putt: Finger bleibt auf dem Display. Kurz still halten, beim Piepton ruhig zurück und nach vorn pendeln.'
+    : 'Echter Schlag: Finger bleibt auf dem Display. Kurz still halten, beim Piepton ausholen und durchschwingen.') + ' Loslassen bricht ab.';
 }
 
 // Scorekarte als Tabelle, je neun Löcher
@@ -1582,16 +1654,20 @@ $('#ueberblickKnopf').addEventListener('click', () => { if (zustand === 'zielen'
 $('#karteKnopf').addEventListener('click', () => { ton('klick'); karteAnsehen(); });
 $('#schwungAbbruch').addEventListener('click', () => { ton('klick'); schwungAbbrechen(); });
 const schlagKnopf = $('#schlag');
-// Kraftleiste: drücken lädt, loslassen schlägt
+// Knopf gedrückt halten: Kraftleiste lädt, oder beim Handy-Schwingen ist der echte Schlag scharf
 schlagKnopf.addEventListener('pointerdown', (e) => {
   e.preventDefault();
-  if (steuerung !== 'tippen') return;
-  meterStart(); try { schlagKnopf.setPointerCapture(e.pointerId); } catch (err) { /* egal */ }
+  try { schlagKnopf.setPointerCapture(e.pointerId); } catch (err) { /* egal */ }
+  if (steuerung === 'tippen') meterStart();
+  else if (sensorErlaubt) scharfMachen();
 });
-// Handy schwingen: erst beim vollständigen Tipp (click), nur dann erlaubt iOS den Bewegungssensor
-schlagKnopf.addEventListener('click', () => { if (steuerung === 'schwingen') schwungBeginnen(); });
-schlagKnopf.addEventListener('pointerup', () => { if (steuerung === 'tippen') meterLos(); });
-schlagKnopf.addEventListener('pointercancel', () => meterAbbrechen());
+schlagKnopf.addEventListener('pointerup', () => { if (steuerung === 'tippen') meterLos(); else scharfLoslassen(); });
+schlagKnopf.addEventListener('pointercancel', () => { if (steuerung === 'tippen') meterAbbrechen(); else scharfLoslassen(); });
+// Fehlt die Erlaubnis für den Sensor: Nur ein vollständiger Tipp (click) darf auf iOS danach fragen
+schlagKnopf.addEventListener('click', () => { if (steuerung === 'schwingen' && !sensorErlaubt) sensorFragen(); });
+function sensorFragen() {
+  sensorErlauben().then((ok) => (ok ? meldung('Sensor bereit', 'Frei üben, zum Schlagen Finger aufs Display halten', 2.5) : keinSensor()));
+}
 
 // Auf dem Platz: ziehen dreht die Zielrichtung, kurz tippen setzt das Ziel auf den Punkt
 let zug = null;
@@ -1599,11 +1675,12 @@ leinwand.addEventListener('pointerdown', (e) => {
   audioStart();
   if (zustand === 'intro') { introZeit = 0; return; }
   if (zustand !== 'zielen') return;
-  zug = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), weg: 0 };
+  // Beim Handy-Schwingen macht langes Halten (ohne zu ziehen) den echten Schlag scharf, siehe schritt()
+  zug = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), weg: 0, scharf: false };
   try { leinwand.setPointerCapture(e.pointerId); } catch (err) { /* egal */ }
 });
 leinwand.addEventListener('pointermove', (e) => {
-  if (!zug || e.pointerId !== zug.id || zustand !== 'zielen') return;
+  if (!zug || e.pointerId !== zug.id || zug.scharf || zustand !== 'zielen') return;
   const dx = e.clientX - zug.x;
   zug.weg += Math.hypot(dx, e.clientY - zug.y);
   zug.x = e.clientX; zug.y = e.clientY;
@@ -1617,15 +1694,24 @@ leinwand.addEventListener('pointermove', (e) => {
 });
 leinwand.addEventListener('pointerup', (e) => {
   if (!zug || e.pointerId !== zug.id) return;
+  if (zug.scharf) { zug = null; scharfLoslassen(); return; }
   const kurz = zug.weg < 8 && performance.now() - zug.t < 350;
   zug = null;
   if (!kurz || zustand !== 'zielen') return;
+  if (steuerung === 'schwingen' && !sensorErlaubt) sensorFragen();
   zielAufPunkt(zuWelt(e.clientX, e.clientY));
 });
+leinwand.addEventListener('pointercancel', (e) => {
+  if (!zug || e.pointerId !== zug.id) return;
+  const war = zug.scharf; zug = null;
+  if (war) scharfLoslassen();
+});
+const HALTEN_MS = 350;   // so lange liegt der Finger still, bis der echte Schlag scharf ist
 function zielAufPunkt(p) {
   const sp = aktiverSp();
   if (Math.hypot(p.x - sp.ball.x, p.y - sp.ball.y) < 0.3) return;
   ziel.h = winkel(sp.ball, p); ziel.manuell = true;
+  ziel.weite = Math.hypot(p.x - sp.ball.x, p.y - sp.ball.y);
   // Mit vollem Schläger: passenden Schläger für diese Entfernung nehmen
   const s = SCHLAEGER[sp.schlaeger];
   if (!s.putter) {
@@ -1779,7 +1865,11 @@ function schritt(dt) {
     meter.wert = (p < 1 ? p : 2 - p) * 1.1;
     $('#meterFuell').style.width = (meter.wert / 1.1 * 100) + '%';
   }
-  if (zustand === 'schwung') schwungSchritt();
+  if (zug && !zug.scharf && zustand === 'zielen' && steuerung === 'schwingen' && sensorErlaubt && zug.weg < 12 && performance.now() - zug.t > HALTEN_MS) {
+    zug.scharf = true; scharfMachen();
+  }
+  if (zustand === 'schwung' || probeLaeuft()) schwungSchritt();
+  else if (schwung.zustand !== 'aus') schwung.zustand = 'aus';
   if (zustand === 'flug') flugSchritt(dt);
   if (zustand === 'rollen') rollenSchritt(dt);
   if (zustand === 'warte') { warte.zeit -= dt; if (warte.zeit <= 0) { const d = warte.dann; warte.dann = null; d && d(); } }
@@ -1836,7 +1926,7 @@ if (BILD) {
 // Für Tests von außen (Browser-Konsole): Einblick ins Spiel
 window.schwunggolf = { get zustand() { return zustand; }, get spieler() { return spieler; }, get loch() { return loch; }, get kam() { return kam; },
   vorspulen(sek) { for (let i = 0; i < sek * 60; i++) { schritt(1 / 60); } zeichne(); },
-  schlagen, schwungMessung, schwungBeginnen, get schwung() { return schwung; }, lochStarten, naechster, zielAufPunkt, untergrund: (x, y) => untergrund(loch, x, y), PLATZ };
+  schlagen, schwungMessung, schwungBeginnen, scharfMachen, scharfLoslassen, get sensorErlaubt() { return sensorErlaubt; }, get schwung() { return schwung; }, lochStarten, naechster, zielAufPunkt, untergrund: (x, y) => untergrund(loch, x, y), PLATZ };
 </script>
 </body>
 </html>
