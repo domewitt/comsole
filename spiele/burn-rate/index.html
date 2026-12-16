@@ -38,7 +38,7 @@
 //   ist alles gut, sonst brennt ein Monat.
 // - Reihenfolge: Meilensteine mit 1, 2, 3 müssen in dieser Reihenfolge klappen, Ω als allerletzter.
 //
-// Zwölf Kapitel erzählen den Weg des Startups. Das Büro zieht mit: Garage, WG-Küche, Coworking, Loft, Glasturm, Campus.
+// 60 Kapitel (zehn je Büro) erzählen den Weg des Startups. Das Büro zieht mit: Garage, WG-Küche, Coworking, Loft, Glasturm, Campus.
 //
 // RUNDE (siehe REGELN.md): Der Gastgeber (Platz 0) rechnet alles. Jedes Gerät bekommt nur seine eigene Hand zu sehen.
 //   Gastgeber → ein Platz   sende { t: 'sicht', v }        was dieser Platz sehen darf (öffentlicher Stand + eigene Hand)
@@ -267,44 +267,90 @@ function pitchArt(hand, k) {
 // ===================== Kapitel =====================
 // ort: 0 Garage, 1 WG-Küche, 2 Coworking, 3 Loft, 4 Glasturm, 5 Campus
 const ORTE = ['Garage', 'WG-Küche', 'Coworking', 'Loft', 'Glasturm', 'Campus'];
-const KAPITEL = [
-  { titel: 'Die Idee', ort: 0, n: 1, ordnung: [], rf: 0, runway: 4,
-    story: 'Zwei Uhr nachts in der Garage. Zwischen Pizzakartons und einer Lichterkette entsteht die Idee, die alles verändern soll. Jetzt muss sie nur noch jemand bauen.',
-    neu: 'Wer den Lead-Investor hat, spielt aus. Farbe bedienen, Investoren stechen. Wer einen Meilenstein nimmt, muss den Stich mit dieser Karte gewinnen.' },
-  { titel: 'Der Prototyp', ort: 0, n: 2, ordnung: [], rf: 0, runway: 4,
-    story: 'Der erste Prototyp hält mit Klebeband zusammen. Hauptsache, die Demo läuft. Genau einmal.',
-    neu: 'Pitch: Einmal pro Mission zeigst du zwischen zwei Stichen eine Karte offen. Dazu steht, ob es deine höchste, einzige oder niedrigste dieser Farbe ist.' },
-  { titel: 'Erste Nutzer', ort: 1, n: 2, ordnung: ['1', '2'], rf: 0, runway: 3,
-    story: 'Umzug in die WG-Küche. Die ersten Nutzer sind Mitbewohner, Eltern und der Pizzabote. Zählt trotzdem!',
-    neu: 'Reihenfolge: Meilensteine mit 1 und 2 müssen in dieser Reihenfolge klappen, sonst brennt ein Monat Runway.' },
-  { titel: 'Friends & Family', ort: 1, n: 3, ordnung: [], rf: 0, runway: 3,
-    story: 'Tante Gerda investiert 5.000 Euro. Dafür will sie jeden Sonntag einen Statusbericht. Mit Folien.',
-    neu: 'Due Diligence: Einmal pro Mission fragst du, wenn du dran bist, jemanden nach einer Karte. Hat er sie, liegt sie offen. Wenn nicht, brennt ein Monat.' },
-  { titel: 'Der Inkubator', ort: 2, n: 3, ordnung: [], rf: 1, runway: 3,
-    story: 'Ihr seid im Inkubator! Freier Kaffee, Mentoren mit vielen Meinungen und ein Kicker, der nie frei ist.',
-    neu: 'Red Flags: Eine Karte trägt eine rote Fahne, nur wer sie hält, sieht das. Gewinnt den Stich damit ein Investor, ist alles gut. Sonst brennt ein Monat.' },
-  { titel: 'Seed-Runde', ort: 2, n: 3, ordnung: ['1', '2', '3'], rf: 1, runway: 3,
-    story: 'Zwölf Pitches, elf Absagen, ein Ja. Die Seed-Runde steht, und die Investoren wollen Zahlen sehen.',
-    neu: 'Drei Meilensteine in fester Reihenfolge.' },
-  { titel: 'Product-Market-Fit', ort: 3, n: 4, ordnung: [], rf: 0, runway: 3,
-    story: 'Das eigene Loft! Backstein, große Fenster und endlich Kunden, die wirklich bezahlen.',
-    neu: 'Vier Meilensteine. Sprecht euch über Pitches ab.' },
-  { titel: 'Series A', ort: 3, n: 4, ordnung: ['Ω'], rf: 1, runway: 3,
-    story: 'Die Series A ruft. Ein Meilenstein kommt ganz zum Schluss. Wer zu früh feiert, zahlt.',
-    neu: 'Ω heißt: Dieser Meilenstein muss als allerletzter klappen.' },
-  { titel: 'Ab ins Ausland', ort: 4, n: 4, ordnung: ['1', '2'], rf: 2, runway: 3,
-    story: 'Neues Büro im 30. Stock. Die Expansion klappt nur, wenn alle an einem Strang ziehen, in drei Zeitzonen.',
-    neu: 'Zwei Red Flags sind im Spiel.' },
-  { titel: 'Series B', ort: 4, n: 5, ordnung: [], rf: 1, runway: 3,
-    story: 'Die großen Fonds klopfen an. Jede Zahl wird jetzt dreimal geprüft.',
-    neu: 'Fünf Meilensteine.' },
-  { titel: 'Scale-up', ort: 5, n: 5, ordnung: ['1', '2', 'Ω'], rf: 2, runway: 4,
-    story: 'Der eigene Campus, mit Rutsche, Pflanzenwand und Barista. Jetzt bloß nicht träge werden.',
-    neu: 'Reihenfolge und Ω zugleich.' },
-  { titel: 'Börsengang', ort: 5, n: 6, ordnung: ['1', '2', '3'], rf: 2, runway: 4,
-    story: 'Die Glocke wartet. Ein letzter großer Kraftakt, dann ist aus der Garage ein Weltkonzern geworden.',
-    neu: 'Das Finale: sechs Meilensteine.' },
+// Zehn Kapitel je Büro. K(titel, Meilensteine, Reihenfolge, Red Flags, Runway, Geschichte, Neues)
+// Reihenfolge als Zeichen: '12' = Marken 1 und 2, '1Ω' = 1 und Ω (zuletzt)
+function K(titel, n, ordnung, rf, runway, story, neu) { return { titel, n, ordnung: [...ordnung], rf, runway, story, neu: neu || '' }; }
+const BUEROS = [
+  [ // ---- Garage ----
+    K('Die Idee', 1, '', 0, 4, 'Zwei Uhr nachts in der Garage. Zwischen Pizzakartons und einer Lichterkette entsteht die Idee, die alles verändern soll. Jetzt muss sie nur noch jemand bauen.',
+      'Wer den Lead-Investor hat, spielt aus. Farbe bedienen, Investoren stechen. Wer einen Meilenstein nimmt, muss den Stich mit dieser Karte gewinnen.'),
+    K('Der Prototyp', 2, '', 0, 4, 'Der erste Prototyp hält mit Klebeband zusammen. Hauptsache, die Demo läuft. Genau einmal.',
+      'Pitch: Einmal pro Mission zeigst du zwischen zwei Stichen eine Karte offen. Dazu steht, ob es deine höchste, einzige oder niedrigste dieser Farbe ist.'),
+    K('Das erste Logo', 2, '', 0, 4, 'Ein Logo aus dem Malprogramm, drei Farbverläufe zu viel. Es ist wunderschön.'),
+    K('Der Name', 2, '', 0, 4, 'Nach 200 Vorschlägen auf Pizzakartons steht der Name. Er ist kurz, er ist laut, und niemand kann ihn buchstabieren.'),
+    K('Domain gesichert', 2, '', 0, 3, 'Die Domain kostet 9,99 Euro und ist der größte Posten im Budget.'),
+    K('Gründungsvertrag', 2, '', 0, 3, 'Notartermin um acht Uhr morgens. Wer hat den Ausweis? Wer hat den Kaffee?'),
+    K('Die Demo', 3, '', 0, 4, 'Die Demo für den Uni-Wettbewerb. Das WLAN in der Garage reicht genau bis zur Tür.'),
+    K('Pizza-Finanzierung', 3, '', 0, 4, 'Das Geld reicht noch drei Wochen. Oder für 40 Pizzen. Das ist dieselbe Rechnung.'),
+    K('Der erste Preis', 3, '', 0, 3, 'Platz eins beim Gründerwettbewerb! 2.000 Euro und ein Pokal aus Plexiglas.'),
+    K('Raus aus der Garage', 3, '', 0, 3, 'Die Nachbarn beschweren sich über die Lichterkette. Zeit umzuziehen.'),
+  ],
+  [ // ---- WG-Küche ----
+    K('Erste Nutzer', 2, '12', 0, 3, 'Umzug in die WG-Küche. Die ersten Nutzer sind Mitbewohner, Eltern und der Pizzabote. Zählt trotzdem!',
+      'Reihenfolge: Meilensteine mit 1 und 2 müssen in dieser Reihenfolge klappen, sonst brennt ein Monat Runway.'),
+    K('Feedback', 3, '', 0, 3, 'Die erste Bewertung: zwei Sterne. „App stürzt ab, Pizzabote nett.“'),
+    K('Friends & Family', 3, '', 0, 3, 'Tante Gerda investiert 5.000 Euro. Dafür will sie jeden Sonntag einen Statusbericht. Mit Folien.',
+      'Due Diligence: Einmal pro Mission fragst du, wenn du dran bist, jemanden nach einer Karte. Hat er sie, liegt sie offen. Wenn nicht, brennt ein Monat.'),
+    K('Der Kühlschrank-Plan', 3, '12', 0, 3, 'Die Roadmap klebt am Kühlschrank, zwischen Putzplan und Pizzaflyer.'),
+    K('Nachtschicht', 3, '', 0, 3, 'Release um Mitternacht. Der Wasserkocher läuft heiß, die Nerven auch.'),
+    K('Die erste Rechnung', 3, '12', 0, 3, 'Die erste echte Rechnung geht raus. 49 Euro. Alle machen ein Foto davon.'),
+    K('Der Wasserkocher streikt', 3, '', 0, 3, 'Ohne Tee keine Ideen. Der Wasserkocher gibt nach 4.000 Tassen auf.'),
+    K('Mitbewohner-Krise', 4, '', 0, 4, 'Die Mitbewohner wollen ihre Küche zurück. Verständlich.'),
+    K('Ab in die Zeitung', 4, '12', 0, 3, 'Die Lokalzeitung kommt vorbei. Bitte nicht die Spüle fotografieren.'),
+    K('Bewerbung beim Inkubator', 4, '123', 0, 4, 'Das Bewerbungsvideo ist gedreht. Im Hintergrund läuft die Spülmaschine.', 'Drei Meilensteine in fester Reihenfolge.'),
+  ],
+  [ // ---- Coworking ----
+    K('Der Inkubator', 3, '', 1, 3, 'Ihr seid im Inkubator! Freier Kaffee, Mentoren mit vielen Meinungen und ein Kicker, der nie frei ist.',
+      'Red Flags: Eine Karte trägt eine rote Fahne, nur wer sie hält, sieht das. Gewinnt den Stich damit ein Investor, ist alles gut. Sonst brennt ein Monat.'),
+    K('Mentoren', 3, '12', 1, 3, 'Fünf Mentoren, sieben Meinungen. Alle sind sich ganz sicher.'),
+    K('Hackathon', 4, '', 0, 3, '48 Stunden, 30 Liter Mate, ein Feature. Läuft!'),
+    K('Kaffee-Flatrate', 4, '', 1, 3, 'Freier Kaffee! Das Team schafft doppelt so viel. Und zittert ein bisschen.'),
+    K('Demo Day', 3, '123', 1, 3, 'Drei Minuten auf der Bühne. Das Mikro pfeift, das Publikum lacht an der richtigen Stelle.'),
+    K('Seed-Runde', 4, '', 1, 3, 'Zwölf Pitches, elf Absagen, ein Ja. Die Seed-Runde steht, und die Investoren wollen Zahlen sehen.'),
+    K('Das erste Team', 4, '12', 1, 3, 'Die ersten Angestellten! Jemand muss jetzt pünktlich Gehälter überweisen.'),
+    K('Kickerturnier', 4, '', 1, 3, 'Das Kickerturnier entscheidet, wer den Fensterplatz bekommt.'),
+    K('Teamevent', 4, '12', 1, 3, 'Escape Room mit dem ganzen Team. Ihr kommt raus. Nach drei Stunden.'),
+    K('Eigene Räume', 4, '123', 1, 4, 'Der Mietvertrag fürs eigene Loft liegt auf dem Tisch. Wer unterschreibt?'),
+  ],
+  [ // ---- Loft ----
+    K('Einzug ins Loft', 4, 'Ω', 0, 3, 'Das eigene Loft! Backstein, große Fenster und ein Lastenaufzug, der seltsame Geräusche macht.',
+      'Ω heißt: Dieser Meilenstein muss als allerletzter klappen.'),
+    K('Product-Market-Fit', 4, '', 1, 3, 'Endlich Kunden, die wirklich bezahlen. Und wiederkommen.'),
+    K('Die erste Großkundin', 4, '12', 1, 3, 'Ein Konzern will testen. Die Einkaufsabteilung schickt 80 Seiten Fragebogen.'),
+    K('Pivot', 4, '1Ω', 1, 3, 'Die Daten sagen: Die Nebenfunktion ist das eigentliche Produkt. Also alles umbauen.'),
+    K('Kulturdeck', 5, '', 1, 4, 'Werte an die Wand: Mut, Neugier, und wer zuletzt geht, macht das Licht aus.', 'Fünf Meilensteine.'),
+    K('Series A', 5, 'Ω', 1, 3, 'Die Series A ruft. Ein Meilenstein kommt ganz zum Schluss. Wer zu früh feiert, zahlt.'),
+    K('Wachstumsschmerzen', 5, '12', 2, 3, 'Zwanzig Leute, ein Drucker. Es ist Chaos.', 'Zwei Red Flags sind im Spiel.'),
+    K('Der erste Shitstorm', 5, '', 2, 3, 'Ein Post geht viral, leider nicht im Guten. Ruhig bleiben, ehrlich antworten.'),
+    K('Sommerfest', 5, '1Ω', 1, 4, 'Grill auf dem Dach, Lichterkette wie früher. Und dann fängt es an zu regnen.'),
+    K('Auf nach oben', 5, '12Ω', 1, 4, 'Das Loft platzt aus allen Nähten. Im Glasturm in der City sind noch Etagen frei.'),
+  ],
+  [ // ---- Glasturm ----
+    K('Ab ins Ausland', 5, '12', 2, 3, 'Neues Büro im 30. Stock. Die Expansion klappt nur, wenn alle an einem Strang ziehen, in drei Zeitzonen.'),
+    K('Zeitzonen', 5, '', 2, 3, 'Morgens Tokio, mittags Berlin, abends San Francisco. Schlaf ist überbewertet.'),
+    K('Series B', 5, 'Ω', 1, 3, 'Die großen Fonds klopfen an. Jede Zahl wird jetzt dreimal geprüft.'),
+    K('Aufsichtsrat', 5, '123', 1, 3, 'Die erste Sitzung mit Aufsichtsrat. Krawatte oder Hoodie?'),
+    K('Übernahmeangebot', 5, '1Ω', 2, 3, 'Ein Riese will euch kaufen. Ihr wollt lieber selbst ein Riese werden.'),
+    K('Datenleck', 6, '', 2, 4, 'Ein Server stand offen. Jetzt zählt jede Stunde.', 'Sechs Meilensteine.'),
+    K('Kopiert!', 6, '12', 2, 4, 'Ein Rivale kopiert eure Funktionen. Zeit, schneller zu sein.'),
+    K('Rekordquartal', 6, '12', 2, 4, 'Das beste Quartal aller Zeiten. Die Investoren lächeln zum ersten Mal.'),
+    K('Series C', 6, '123', 2, 4, 'Die Series C bringt genug Geld für einen eigenen Campus.'),
+    K('Der Campus wird gebaut', 6, '12Ω', 2, 4, 'Bagger, Architekten und eine Rutsche im Bauplan. Wer hat das genehmigt?'),
+  ],
+  [ // ---- Campus ----
+    K('Scale-up', 6, '', 2, 4, 'Der eigene Campus, mit Rutsche, Pflanzenwand und Barista. Jetzt bloß nicht träge werden.'),
+    K('Barista-Krise', 6, '12', 2, 4, 'Die Kaffeemaschine ist kaputt. Die Produktivität sinkt um 80 Prozent.'),
+    K('Tausend Leute', 6, 'Ω', 3, 4, 'Der tausendste Mitarbeiter. Niemand kennt mehr alle Namen.', 'Drei Red Flags sind im Spiel.'),
+    K('Die Garage von gestern', 6, '123', 2, 4, 'Ein Startup aus einer Garage kopiert euch. Kommt euch irgendwie bekannt vor.'),
+    K('Weltweit', 7, '', 2, 4, 'Büros auf vier Kontinenten. Die Weltkarte im Foyer hat mehr Nadeln als Platz.', 'Sieben Meilensteine.'),
+    K('Roadshow', 7, '12', 2, 4, 'Zwölf Städte in zehn Tagen. Die Folien müssen sitzen.'),
+    K('Der Börsenprospekt', 7, '12', 3, 4, '500 Seiten Prospekt. Jedes Komma wird geprüft.'),
+    K('Die Ruhe vor dem Sturm', 7, '1Ω', 3, 4, 'Stillhaltefrist: kein Wort an die Presse. Ihr flüstert nur noch.'),
+    K('Die Nacht davor', 7, '12Ω', 2, 4, 'Morgen ist der große Tag. Keiner schläft.'),
+    K('Börsengang', 7, '123Ω', 3, 5, 'Die Glocke wartet. Ein letzter großer Kraftakt, dann ist aus der Garage ein Weltkonzern geworden.', 'Das Finale: sieben Meilensteine, volle Reihenfolge.'),
+  ],
 ];
+const KAPITEL = BUEROS.flatMap((liste, ort) => liste.map((k, i) => ({ ...k, ort, nrImBuero: i + 1 })));
 
 // ===================== Ton =====================
 const ton = {
@@ -354,11 +400,20 @@ const ton = {
 };
 
 // ===================== Speicher =====================
-// fortschritt.frei = höchstes freigeschaltetes Kapitel (0 bis 11), sterne je Kapitel
+// fortschritt.frei = höchstes freigeschaltetes Kapitel (0 bis 59), sterne je Kapitel
 let fortschritt = { frei: 0, sterne: {} };
 let einstellung = { sitze: 3, kap: 0 };
 try { Object.assign(fortschritt, JSON.parse(localStorage.getItem('fortschritt') || '{}')); } catch (e) { /* neu */ }
 try { Object.assign(einstellung, JSON.parse(localStorage.getItem('einstellung') || '{}')); } catch (e) { /* neu */ }
+// Version 0.1 hatte 12 Kapitel (zwei je Büro): auf die neuen zehn je Büro umrechnen
+if (!fortschritt.v) {
+  const neu = (k) => Math.floor(k / 2) * 10 + (k % 2) * 5;
+  fortschritt.frei = neu(fortschritt.frei | 0);
+  const st = {}; for (const k in fortschritt.sterne) st[neu(+k)] = fortschritt.sterne[k];
+  fortschritt.sterne = st;
+  if (einstellung.kap) einstellung.kap = neu(einstellung.kap | 0);
+}
+fortschritt.v = 2;
 fortschritt.frei = kl(fortschritt.frei | 0, 0, KAPITEL.length - 1);
 einstellung.sitze = kl(einstellung.sitze | 0, 3, 5);
 einstellung.kap = kl(einstellung.kap | 0, 0, fortschritt.frei);
@@ -1712,14 +1767,23 @@ function zeichneStory() {
   const w = Math.min(B - 8 * u, 92 * u), h = Math.min(H - 10 * u, 84 * u), x = (B - w) / 2, y = (H - h) / 2;
   papierKarte(x, y, w, h, 1000);
   const p = 5 * u;
-  etikett(`KAPITEL ${V.kap + 1} · ${ORTE[K.ort].toUpperCase()}`, x + w / 2, y + 7 * u, 2.4 * u, SITZFARBE[V.kap % 5], CREME, -0.03, 1001);
+  etikett(`KAPITEL ${V.kap + 1} · ${ORTE[K.ort].toUpperCase()} ${K.nrImBuero}/10`, x + w / 2, y + 7 * u, 2.4 * u, SITZFARBE[V.kap % 5], CREME, -0.03, 1001);
   passend(K.titel, x + w / 2, y + 15 * u, 7 * u, w - 2 * p, TINTE, 'center', 900);
   let yy = y + 21 * u;
   yy += absatz(K.story, x + p, yy, w - 2 * p, h * 0.26, 3.1 * u, TINTE, 600, 'center') + 2.5 * u;
-  // Neu-Kasten
-  g.save(); papier(zackRechteck(x + p, yy, w - 2 * p, h * 0.27, 1002, 0.3 * u, 3 * u), '#fff1b8', { hoehe: 0.7 }); g.restore();
-  schrift('NEU', x + p + 2 * u, yy + 2.6 * u, 2.2 * u, '#b0611a', 'left', 900);
-  absatz(K.neu, x + p + 2 * u, yy + 4.8 * u, w - 2 * p - 4 * u, h * 0.27 - 6 * u, 2.6 * u, TINTE, 600);
+  // Neu-Kasten: neue Regel, sonst ein Tipp
+  const TIPPS = [
+    'Pitcht früh: Wer weiß, wo die hohen Karten liegen, verteilt die Meilensteine besser.',
+    'Hält jemand anderes deinen Meilenstein? Spiel die Farbe hoch an, dann muss er ihn legen.',
+    'Kannst du nicht bedienen, ist das die Gelegenheit, einen Meilenstein beim Richtigen abzuwerfen.',
+    'Investoren sind kostbar. Heb sie dir für Red Flags und eigene Meilensteine auf.',
+    'Due Diligence lohnt sich, wenn ein Pitch schon fast verrät, wo eine Karte liegt.',
+    'Wer als Letzter im Stich spielt, weiß am meisten. Plant eure Meilensteine danach.',
+  ];
+  const kasten = K.neu || TIPPS[V.kap % TIPPS.length];
+  g.save(); papier(zackRechteck(x + p, yy, w - 2 * p, h * 0.27, 1002, 0.3 * u, 3 * u), K.neu ? '#fff1b8' : '#e3f0d8', { hoehe: 0.7 }); g.restore();
+  schrift(K.neu ? 'NEU' : 'TIPP', x + p + 2 * u, yy + 2.6 * u, 2.2 * u, K.neu ? '#b0611a' : '#2f7a3a', 'left', 900);
+  absatz(kasten, x + p + 2 * u, yy + 4.8 * u, w - 2 * p - 4 * u, h * 0.27 - 6 * u, 2.6 * u, TINTE, 600);
   yy += h * 0.27 + 2 * u;
   const info = `${K.n} Meilenstein${K.n > 1 ? 'e' : ''} · ${K.runway} Monate Runway${K.rf ? ' · ' + K.rf + ' Red Flag' + (K.rf > 1 ? 's' : '') : ''}${K.ordnung.length ? ' · Reihenfolge ' + K.ordnung.join(' ') : ''}`;
   passend(info, x + w / 2, yy + 1.5 * u, 2.4 * u, w - 2 * p, '#6b5a44', 'center', 700);
@@ -1795,7 +1859,7 @@ function zeichneDD() {
 }
 
 const REGELN = [
-  ['Worum geht’s?', 'Ihr gründet zusammen ein Startup. Zwölf Kapitel führen von der Garage bis zum Börsengang. Gespielt wird im Team: Ihr gewinnt zusammen oder geht zusammen pleite.\n\nIn jeder Mission gibt es Meilensteine. Jeder zeigt eine Karte. Wer einen Meilenstein nimmt, muss genau den Stich gewinnen, in dem diese Karte liegt.'],
+  ['Worum geht’s?', 'Ihr gründet zusammen ein Startup. 60 Kapitel führen von der Garage bis zum Börsengang, zehn in jedem Büro. Gespielt wird im Team: Ihr gewinnt zusammen oder geht zusammen pleite.\n\nIn jeder Mission gibt es Meilensteine. Jeder zeigt eine Karte. Wer einen Meilenstein nimmt, muss genau den Stich gewinnen, in dem diese Karte liegt.'],
   ['Stiche', 'Es gibt Produkt, Markt, Finanzen und Team, je 1 bis 9, dazu vier Investoren. Wer den Lead-Investor (Investor 4) hat, ist CEO und spielt zuerst aus.\n\nFarbe muss bedient werden. Wer nicht kann, spielt irgendeine Karte. Den Stich gewinnt der höchste Investor, sonst die höchste Karte der ausgespielten Farbe. Wer gewinnt, spielt den nächsten Stich aus.'],
   ['Runway', 'Ihr habt ein paar Monate Geld. Fehler verbrennen Monate:\n✗ Meilenstein verpatzt (jemand anderes gewinnt ihn): −2\n• Falsche Reihenfolge (1, 2, 3 der Reihe nach, Ω zuletzt): −1\n🚩 Red Flag in einem Stich, den kein Investor gewinnt: −1\n? Falsche Due Diligence: −1\nIst kein Geld mehr da, seid ihr pleite.'],
   ['Reden ist Silber', 'Was ihr auf der Hand habt, bleibt geheim. Erlaubt ist nur:\n\nPitch: Einmal pro Mission, zwischen zwei Stichen, legst du eine Karte offen hin. Das Spiel sagt dazu, ob sie deine höchste, einzige oder niedrigste dieser Farbe ist. Karte antippen, dann „Pitch“.\n\nDue Diligence: Einmal pro Mission, wenn du dran bist, fragst du jemanden nach einer Karte. Hat er sie, liegt sie offen vor ihm. Hat er sie nicht, brennt ein Monat.'],
@@ -1897,7 +1961,10 @@ function zeichneTitel() {
   ORTE.forEach((o, i) => {
     const erreicht = KAPITEL.findIndex((kp) => kp.ort === i) <= fortschritt.frei;
     const ox = x + lw * (i + 0.5) / ORTE.length;
-    etikett(o, ox, ly, Math.min(2 * u, lw / ORTE.length / 5), erreicht ? (i === ort ? GOLD : CREME) : 'rgba(255,250,240,0.45)', TINTE, (rausch(i) - 0.5) * 0.1, 1510 + i);
+    const gr = Math.min(2 * u, lw / ORTE.length / 5), bw = lw / ORTE.length * 0.92;
+    if (erreicht) anmelden('ort-' + i, ox - bw / 2, ly - gr * 1.6, bw, gr * 3.2, () => { titelKap = Math.min(fortschritt.frei, i * 10); bueroWechsel = 1; });
+    const fok = navAktiv && fokusId === 'ort-' + i;
+    etikett(o, ox, ly, gr * (fok ? 1.15 : 1), erreicht ? (i === ort ? GOLD : CREME) : 'rgba(255,250,240,0.45)', TINTE, (rausch(i) - 0.5) * 0.1, 1510 + i);
   });
   if (navAktiv && !fokusId) fokusId = 'start';
 }
