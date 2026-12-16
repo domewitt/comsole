@@ -206,6 +206,14 @@ function sichtenAnordnen() {
       const gross = document.createElement('div'); gross.className = 'gross-meldung'; hud.appendChild(gross);
       const stand = document.createElement('div'); stand.className = 'stand'; hud.appendChild(stand);
       s.gross = gross; s.stand = stand;
+      // Minikarte, wenn die Kamera näher dran ist („Von oben“). Sie wird erst gezeichnet, wenn die Blickrichtung feststeht.
+      if (einst.ansicht === 0) {
+        const c = document.createElement('canvas'); c.id = 'karte';
+        if (meine.length <= 1) { c.style.right = '1.5%'; c.style.top = '2%'; } else { c.style.left = '50%'; c.style.bottom = '2%'; c.style.transform = 'translateX(-50%)'; }
+        hud.appendChild(c);
+        karteDaten = { c, warten: true };
+        return;
+      }
     }
     karteDaten = null;
     return;
@@ -244,14 +252,26 @@ function sichtenAnordnen() {
 }
 
 let karteDaten = null;
-function karteVorbereiten(c) {
+// Streckenkarte von oben. oben/rechts: Bodenrichtungen, die auf der Karte nach oben und nach rechts zeigen
+// (bei fester Kamera wie im Bild, sonst wie früher). groesse: längste Seite in CSS-Pixeln.
+function karteVorbereiten(c, oben = { x: 0, z: 1 }, rechts = { x: -1, z: 0 }, groesse = 0) {
   const st = spiel.strecke, gz = st.grenzen;
-  const ausd = Math.max(gz.maxX - gz.minX, gz.maxZ - gz.minZ) + 30;
-  const sk = c.width / ausd;
-  // Draufsicht: x nach rechts, z nach unten gespiegelt, damit die Karte zur Kamera am Start passt
-  const zuBild = (x, z) => [c.width / 2 - (x - gz.mitteX) * sk, c.height / 2 - (z - gz.mitteZ) * sk];
+  const mx = gz.mitteX, mz = gz.mitteZ;
+  let r0 = 1e9, r1 = -1e9, o0 = 1e9, o1 = -1e9;
+  for (const p of st.P) { const dx = p.x - mx, dz = p.z - mz, r = dx * rechts.x + dz * rechts.z, o = dx * oben.x + dz * oben.z; r0 = Math.min(r0, r); r1 = Math.max(r1, r); o0 = Math.min(o0, o); o1 = Math.max(o1, o); }
+  const rand = st.breite + 6;
+  r0 -= rand; r1 += rand; o0 -= rand; o1 += rand;
+  if (groesse) { // Seitenverhältnis wie die Strecke
+    const b = r1 - r0, h = o1 - o0, f = groesse / Math.max(b, h);
+    c.style.width = Math.round(b * f) + 'px'; c.style.height = Math.round(h * f) + 'px';
+    c.width = Math.round(b * f * pixel); c.height = Math.round(h * f * pixel);
+  }
+  const sk = Math.min(c.width / (r1 - r0), c.height / (o1 - o0));
+  const cx = c.width / 2 - ((r0 + r1) / 2) * sk, cy = c.height / 2 + ((o0 + o1) / 2) * sk;
+  const zuBild = (x, z) => { const dx = x - mx, dz = z - mz; return [cx + (dx * rechts.x + dz * rechts.z) * sk, cy - (dx * oben.x + dz * oben.z) * sk]; };
   const hinten = document.createElement('canvas'); hinten.width = c.width; hinten.height = c.height;
   const g = hinten.getContext('2d');
+  if (groesse) { g.fillStyle = '#0a0c14b8'; g.beginPath(); g.roundRect?.(0, 0, c.width, c.height, 12 * pixel); g.fill(); }
   g.lineJoin = 'round'; g.lineCap = 'round';
   for (const [farbe, breite] of [['#000000aa', st.breite * sk + 6 * pixel], ['#ffffffdd', st.breite * sk + 2 * pixel], ['#3a3f4f', st.breite * sk - 1 * pixel]]) {
     g.strokeStyle = farbe; g.lineWidth = breite; g.beginPath();
@@ -262,11 +282,30 @@ function karteVorbereiten(c) {
   g.fillStyle = '#fff'; g.fillRect(sx - 3 * pixel, sy - 3 * pixel, 6 * pixel, 6 * pixel);
   karteDaten = { c, g: c.getContext('2d'), hinten, zuBild };
 }
+const ecke = new THREE.Vector3();
 function karteZeichnen() {
   if (!karteDaten) return;
+  if (karteDaten.warten) { // feste Kamera: Karte so drehen, dass oben auf der Karte oben im Bild ist
+    const f = sichten[0] && sichten[0].fest;
+    if (!f) return;
+    const ox = -f.richtung.x, oz = -f.richtung.z, l = Math.hypot(ox, oz) || 1;
+    karteVorbereiten(karteDaten.c, { x: ox / l, z: oz / l }, { x: -oz / l, z: ox / l }, Math.round(Math.min(innerWidth, innerHeight) * 0.3));
+    karteDaten.fest = true;
+  }
   const { c, g, hinten, zuBild } = karteDaten;
   g.clearRect(0, 0, c.width, c.height);
   g.drawImage(hinten, 0, 0);
+  if (karteDaten.fest) { // was die Kamera gerade zeigt
+    const cam = sichten[0].kamera;
+    g.strokeStyle = '#ffffff99'; g.lineWidth = 1.5 * pixel; g.beginPath();
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([x, y], k) => {
+      ecke.set(x, y, 0.5).unproject(cam).sub(cam.position);
+      const t = ecke.y < -1e-3 ? -cam.position.y / ecke.y : 1e4;
+      const [px, py] = zuBild(cam.position.x + ecke.x * t, cam.position.z + ecke.z * t);
+      k ? g.lineTo(px, py) : g.moveTo(px, py);
+    });
+    g.closePath(); g.stroke();
+  }
   const sortiert = [...spiel.autos].sort((a, b) => (a.mein ? 1 : 0) - (b.mein ? 1 : 0));
   for (const a of sortiert) {
     const [x, y] = zuBild(a.x, a.z), r = (a.mein ? 5.5 : 3.8) * pixel;
