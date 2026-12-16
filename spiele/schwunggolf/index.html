@@ -68,6 +68,26 @@
     display: flex; flex-direction: column; gap: 6px; pointer-events: none;
   }
   #seite .k { width: 46px; height: 46px; border-radius: 23px; font-size: 18px; }
+  #seite .k.an { box-shadow: inset 0 0 0 2px #ffd84f; color: #ffd84f; }
+  #spinKnopf { font-size: 12px !important; font-weight: 800; }
+  #spinWahl {
+    position: fixed; right: calc(env(safe-area-inset-right) + 62px); bottom: calc(env(safe-area-inset-bottom) + 84px);
+    display: flex; flex-direction: column; gap: 4px; background: rgba(9,28,15,.94); padding: 6px; border-radius: 14px;
+    box-shadow: 0 4px 16px rgba(0,0,0,.4);
+  }
+  #spinWahl button { pointer-events: auto; text-align: left; padding: 7px 12px; border-radius: 10px; font-size: 15px; font-weight: 700;
+    display: flex; flex-direction: column; line-height: 1.2; }
+  #spinWahl button small { font-size: 11px; font-weight: 400; opacity: .8; }
+  #spinWahl button.an { background: #ffd84f; color: #2b1a00; }
+  /* Zweites Gerät als Bildschirm: nur zuschauen, nichts bedienen */
+  .fern #schlaegerMinus, .fern #schlaegerPlus, .fern #probe, .fern #schlag, .fern #seite, .fern #hilfe, .fern #spinWahl,
+  .fern #karteWeiter, .fern #karteTitelKnopf { display: none !important; }
+  .fern #schlaeger { pointer-events: none; }
+  #fernSchwung {
+    position: fixed; right: calc(env(safe-area-inset-right) + 12px); bottom: calc(env(safe-area-inset-bottom) + 12px);
+    width: min(44vw, 62vh, 480px); aspect-ratio: 1 / 1.12; border-radius: 22px; background: rgba(8,20,12,.86);
+    box-shadow: 0 6px 24px rgba(0,0,0,.4); pointer-events: none;
+  }
   #meter {
     position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 84px);
     width: min(70vw, 420px); height: 20px; border-radius: 10px; background: rgba(9,28,15,.8); overflow: hidden;
@@ -183,6 +203,8 @@
   <div id="hilfe">Ziehen zum Zielen · Tippen setzt das Ziel</div>
   <div id="meter" hidden><div id="meterFuell"></div><div id="meterVoll"></div><div id="meterMarke"></div></div>
   <div id="seite">
+    <button class="k" id="spinKnopf" type="button" title="Spin">Spin</button>
+    <button class="k" id="sichtKnopf" type="button" title="Sicht beim Putten: von oben oder aus Augenhöhe">👁</button>
     <button class="k" id="ueberblickKnopf" type="button" title="Überblick">⤢</button>
     <button class="k" id="karteKnopf" type="button" title="Scorekarte">▦</button>
   </div>
@@ -193,7 +215,15 @@
     <button id="probe" type="button" hidden>PROBE</button>
     <button id="schlag" type="button">SCHLAG</button>
   </div>
+  <div id="spinWahl" hidden>
+    <button type="button" data-spin="2">Topspin +<small>flach, rollt sehr weit</small></button>
+    <button type="button" data-spin="1">Topspin<small>flacher, rollt weiter</small></button>
+    <button type="button" data-spin="0">Ohne Spin</button>
+    <button type="button" data-spin="-1">Backspin<small>höher, bleibt eher liegen</small></button>
+    <button type="button" data-spin="-2">Backspin +<small>zieht auf Grün und Fairway zurück</small></button>
+  </div>
   <div id="meldung"><b></b><span></span></div>
+  <canvas id="fernSchwung" hidden></canvas>
 </div>
 
 <div id="schwung" hidden>
@@ -227,11 +257,25 @@
         <button type="button" data-staerke="kraeftig">Kräftig</button>
       </div>
     </div>
+    <div class="zeile" id="geraetZeile" hidden><span>Dieses Gerät</span>
+      <div class="wahl">
+        <button type="button" data-geraet="schlaeger">Schläger</button>
+        <button type="button" data-geraet="bildschirm">Bildschirm</button>
+      </div>
+    </div>
+    <p class="unter" id="geraetText" hidden style="font-size:13px"></p>
   </div>
   <button class="gross" id="neueRunde" type="button">Neue Runde</button>
   <button class="gross zwei" id="fortsetzen" type="button" hidden>Runde fortsetzen</button>
   <p class="sicherheit" id="sicherheitText">Handy mit beiden Händen fest umgreifen, am besten mit Handschlaufe. Rundum 2&nbsp;m Platz lassen, drinnen „Sanft“ wählen.</p>
   <p class="rekord" id="rekordText"></p>
+</div>
+
+<div id="fernTitel" class="menue" hidden>
+  <h1>Schwung<span>golf</span></h1>
+  <p class="unter"><b>Dieses Gerät ist der Bildschirm</b></p>
+  <p class="unter" id="fernText"></p>
+  <button class="gross zwei" id="alsSchlaeger" type="button">Doch als Schläger nehmen</button>
 </div>
 
 <div id="karteFenster" class="menue" hidden>
@@ -288,6 +332,14 @@ const SCHLAEGER = [
   { id: 'P', name: 'Putter', putter: true },
 ];
 const PUTTER = SCHLAEGER.length - 1;
+// Spin: -2 starker Backspin … 0 ohne … +2 starker Topspin. Gilt für volle Schläge, nicht beim Putten.
+// Topspin fliegt flacher und rollt weiter, Backspin steigt höher, fliegt etwas kürzer und bleibt liegen,
+// starker Backspin zieht den Ball nach der Landung auf Grün und Fairway sogar zurück.
+const SPIN_KURZ = { '-2': 'Back+', '-1': 'Back', 0: 'Spin', 1: 'Top', 2: 'Top+' };
+const SPIN_NAME = { '-2': 'Backspin +', '-1': 'Backspin', 0: '', 1: 'Topspin', 2: 'Topspin +' };
+function spinWerte(spin) {
+  return { carry: spin < 0 ? 1 + 0.03 * spin : 1, apex: 1 - 0.13 * spin, roll: { '-2': -0.45, '-1': 0.3, 0: 1, 1: 1.7, 2: 2.5 }[spin] };
+}
 
 // ---------- Untergrund ----------
 const LAGE_NAME = { abschlag: 'Abschlag', fairway: 'Fairway', vorgruen: 'Vorgrün', gruen: 'Grün', rough: 'Rough', bunker: 'Bunker', wasser: 'Wasser', aus: 'Aus' };
@@ -523,7 +575,7 @@ let spieler = [];
 let aktiv = 0, ehre = [];
 let saat = 1;
 let wind = { x: 0, y: 0, kmh: 0 };
-let ziel = { h: 0, manuell: false, weite: 0 };   // weite: Abstand zum angetippten Zielpunkt, 0 = Fahne
+let ziel = { h: 0, manuell: false, weite: 0, spin: 0 };   // weite: Abstand zum angetippten Zielpunkt, 0 = Fahne
 let ueberblick = false;
 let flug = null, rollen = null, weg = [], spur = [];
 let meter = { an: false, wert: 0, phase: 0 };
@@ -549,12 +601,15 @@ function neueRunde() {
   lochStarten(start);
 }
 
+function windFuer(saatWert, nr) {
+  const zf = zufallsQuelle(saatWert * 31 + nr * 7919);
+  const ms = zf() * 5.5, r = zf() * ZWEI_PI;
+  return { x: Math.cos(r) * ms, y: Math.sin(r) * ms, kmh: Math.round(ms * 3.6) };
+}
 function lochStarten(nr) {
   lochNr = nr;
   loch = baueLoch(PLATZ.loecher[nr], nr);
-  const zf = zufallsQuelle(saat * 31 + nr * 7919);
-  const ms = zf() * 5.5, r = zf() * ZWEI_PI;
-  wind = { x: Math.cos(r) * ms, y: Math.sin(r) * ms, kmh: Math.round(ms * 3.6) };
+  wind = windFuer(saat, nr);
   for (const sp of spieler) {
     sp.ball = { x: loch.abschlag.x, y: loch.abschlag.y, z: 0 };
     sp.schlaege = 0; sp.fertig = false; sp.lage = 'abschlag'; sp.vorher = null; sp.schlaeger = 0;
@@ -562,7 +617,7 @@ function lochStarten(nr) {
   // Ehre: Wer am vorigen Loch am besten war, schlägt zuerst ab
   ehre = spieler.map((s, i) => i);
   if (nr > 0) ehre.sort((a, b) => ((spieler[a].karte[nr - 1] ?? 99) - (spieler[b].karte[nr - 1] ?? 99)) || a - b);
-  flug = null; rollen = null; spur = [];
+  flug = null; rollen = null; spur = []; letzterPutt = false;
   zeigeEbene('spiel');
   zustand = 'intro'; introZeit = TEST ? 0.3 : 2.8; ueberblick = false;
   const k = kameraUeberblick(); Object.assign(kam, k);
@@ -590,8 +645,10 @@ function zugBeginnen(nameZeigen) {
   const sp = aktiverSp();
   sp.lage = untergrund(loch, sp.ball.x, sp.ball.y);
   sp.schlaeger = schlaegerWaehlen(sp);
-  ziel.manuell = false; ziel.weite = 0;
+  ziel.manuell = false; ziel.weite = 0; ziel.spin = 0;
   ziel.h = standardZiel(sp);
+  pk.neu = true;
+  $('#spinWahl').hidden = true;
   zustand = 'zielen';
   meter.an = false;
   if (nameZeigen) meldung(`${sp.name} ist dran`, '', 1.4);
@@ -653,6 +710,8 @@ function schlagen(kraft, kurve) {
   sp.vorher = { x: sp.ball.x, y: sp.ball.y };
   sp.schlaege++;
   ueberblick = false;
+  letzterPutt = !!s.putter;
+  $('#spinWahl').hidden = true;
   weg = [{ x: sp.ball.x, y: sp.ball.y }];
   spur = [];
   const h = ziel.h;
@@ -667,10 +726,11 @@ function schlagen(kraft, kurve) {
   } else {
     const ueber = Math.max(0, kraft - 1);
     const k = klemme(kurve * s.streu + (Math.random() * 2 - 1) * ueber * 2.5 * s.streu, -1.5, 1.5);
-    const carry = s.weite * lageFaktor(sp.lage, s) * kraft * (sp.lage === 'bunker' && s.id !== 'SW' ? 0.85 + Math.random() * 0.15 : 1);
-    const apex = s.hoehe * klemme(kraft, 0.2, 1.1);
+    const sw = spinWerte(ziel.spin);
+    const carry = s.weite * lageFaktor(sp.lage, s) * kraft * sw.carry * (sp.lage === 'bunker' && s.id !== 'SW' ? 0.85 + Math.random() * 0.15 : 1);
+    const apex = s.hoehe * klemme(kraft, 0.2, 1.1) * sw.apex;
     const T = Math.max(0.8, Math.sqrt(8 * apex / 9.81));
-    flug = { x0: sp.ball.x, y0: sp.ball.y, h, carry, apex, T, t: 0, k, drift: { x: wind.x * T * 0.45, y: wind.y * T * 0.45 }, schlaeger: s };
+    flug = { x0: sp.ball.x, y0: sp.ball.y, h, carry, apex, T, t: 0, k, drift: { x: wind.x * T * 0.45, y: wind.y * T * 0.45 }, schlaeger: s, spin: ziel.spin };
     zustand = 'flug';
     ton('schlag');
     summe(25);
@@ -719,11 +779,16 @@ function landen(p, baum) {
     auslauf = 1 + Math.random() * 3; dx = -dx; dy = -dy;
     ton('baum'); meldung('Baum!', '', 1.2);
   } else {
-    auslauf = f.carry * f.schlaeger.roll * AUFPRALL[u];
+    auslauf = f.carry * f.schlaeger.roll * AUFPRALL[u] * spinWerte(f.spin || 0).roll;
+    if (auslauf < 0) {
+      // Starker Backspin: Auf kurzem Gras zieht der Ball zurück, sonst bleibt er liegen
+      if (u === 'gruen' || u === 'vorgruen' || u === 'fairway' || u === 'abschlag') { dx = -dx; dy = -dy; auslauf = -auslauf; }
+      else auslauf = 0.2;
+    }
     ton(u === 'bunker' ? 'sand' : 'aufprall');
   }
   v0 = Math.sqrt(2 * REIBUNG[u] * auslauf);
-  rollen = { vx: dx * v0, vy: dy * v0, t: 0, hopf: baum ? 0 : klemme(f.carry / 120, 0.2, 1.6), tempo: 1.6, putt: false };
+  rollen = { vx: dx * v0, vy: dy * v0, t: 0, hopf: baum ? 0 : klemme(f.carry / 120, 0.2, 1.6) * (f.spin < 0 ? 0.6 : 1), tempo: 1.6, putt: false };
   zustand = 'rollen';
 }
 // Ein kleiner Rechenschritt beim Rollen
@@ -858,9 +923,7 @@ function standFortsetzen() {
   if (st.neu) { lochStarten(st.lochNr); return; }
   lochNr = st.lochNr;
   loch = baueLoch(PLATZ.loecher[lochNr], lochNr);
-  const zf = zufallsQuelle(saat * 31 + lochNr * 7919);
-  const ms = zf() * 5.5, r = zf() * ZWEI_PI;
-  wind = { x: Math.cos(r) * ms, y: Math.sin(r) * ms, kmh: Math.round(ms * 3.6) };
+  wind = windFuer(saat, lochNr);
   ehre = st.ehre; aktiv = st.aktiv;
   zeigeEbene('spiel');
   Object.assign(kam, kameraUeberblick());
@@ -942,6 +1005,7 @@ function schwungMessung(v, t) {
   if (S.zustand === 'aus' || S.ergebnis) return;
   const th = schwungSchwellen();
   const betrag = Math.hypot(v[0], v[1], v[2]);
+  S.aktuell = betrag;
   if (S.zustand === 'ruhig') {
     if (betrag > th.ruhe) S.ruheSeit = t;
     else if (t - S.ruheSeit > 500) { S.zustand = 'bereit'; S.signal = 'bereit'; }
@@ -1061,6 +1125,7 @@ function schwungSchritt() {
   $('#schwung').hidden = true;
   if (e.kraft < 0.05) { zustand = 'zielen'; meldung('Zu sanft', 'Noch mal', 1.3); aktualisiereAnzeige(); return; }
   const kurve = kurveAus(sp, e);
+  if (sendet()) { const b = bewertung(e, kurve); runde.sende({ t: 'p', echt: true, verh: b.verh, stufe: b.stufe, wort: b.kraftWort, richtung: b.richtung }); }
   letzterSchlag = e;
   zeigeSchlagInfo(e, kurve);
   schlagen(e.kraft, kurve);
@@ -1080,7 +1145,8 @@ function noetigeKraft(sp) {
   const s = SCHLAEGER[sp.schlaeger];
   const d = ziel.weite || abstandFahne(sp);
   if (s.putter) return klemme(d / putterWeite(sp), 0.05, 1.1);
-  return klemme(d / (schlaegerWeite(sp) * (1 + s.roll)), 0.05, 1);
+  const sw = spinWerte(ziel.spin);
+  return klemme(d / (schlaegerWeite(sp) * sw.carry * (1 + s.roll * sw.roll)), 0.05, 1);
 }
 // Rückmeldung zum Probeschwung:
 // - sofort ein Ton: Dreiklang = genau richtig, tiefes „Dumpf“ = zu schwach, hohes „Dit“ = zu stark
@@ -1088,13 +1154,18 @@ function noetigeKraft(sp) {
 // - Vibration (nur Android, iPhones können im Browser nicht vibrieren): ein langes Summen = richtig,
 //   kurze Stöße = zu schwach, lange Stöße = zu stark (1 bis 3), danach ein Zittern = krumm
 // - im Schwung-Fenster groß: Prozent vom nötigen Schwung und die Richtung
-function probeRueckmeldung(e, kurve) {
-  const sp = aktiverSp();
-  const verh = e.kraft / noetigeKraft(sp);
+function bewertung(e, kurve) {
+  const verh = e.kraft / noetigeKraft(aktiverSp());
   const abw = verh - 1, schwach = abw < 0;
   const stufe = Math.abs(abw) <= 0.07 ? 0 : Math.abs(abw) <= 0.15 ? 1 : Math.abs(abw) <= 0.3 ? 2 : 3;
   const krumm = Math.abs(kurve) >= 0.35;
   const richtung = krumm ? `nach ${kurve > 0 ? 'rechts' : 'links'}` : Math.abs(kurve) < 0.15 ? 'gerade' : `leicht ${kurve > 0 ? 'rechts' : 'links'}`;
+  const kraftWort = stufe === 0 ? 'Perfekt' : `${['', 'Etwas', 'Deutlich', 'Viel'][stufe]} zu ${schwach ? 'schwach' : 'stark'}`;
+  return { verh, stufe, schwach, krumm, richtung, kraftWort };
+}
+function probeRueckmeldung(e, kurve) {
+  const { verh, stufe, schwach, krumm, richtung, kraftWort } = bewertung(e, kurve);
+  if (sendet()) runde.sende({ t: 'p', verh, stufe, wort: kraftWort, richtung });
   const muster = [];
   if (stufe === 0) muster.push(320);
   else for (let i = 0; i < stufe; i++) muster.push(schwach ? 45 : 170, 130);
@@ -1104,14 +1175,11 @@ function probeRueckmeldung(e, kurve) {
   }
   summe(muster);
   probeTon(stufe, schwach);
-  const kraftWort = stufe === 0 ? 'Perfekt' : `${['', 'Etwas', 'Deutlich', 'Viel'][stufe]} zu ${schwach ? 'schwach' : 'stark'}`;
   setTimeout(() => sage(krumm ? `${kraftWort}, ${richtung}` : kraftWort), 260);
   schwung.letztesErgebnis = { verh, stufe };
   $('#schwungErgebnis').textContent = `${Math.round(verh * 100)} % · ${richtung}`;
   $('#schwungErgebnis').style.color = stufe === 0 ? '#9dff9d' : stufe === 1 ? '#ffe680' : '#ffab8f';
-  $('#schlagInfo').innerHTML = `Probeschwung: <b>${kraftWort}</b> · ${richtung}<br>${Math.round(verh * 100)} % vom nötigen Schwung · ${Math.round(e.spitze)}°/s · ausgeholt ${Math.round(e.oben)}°`;
-  $('#schlagInfo').style.opacity = 1;
-  schlagInfoBis = performance.now() + 6000;
+  infoSetzen(`Probeschwung: <b>${kraftWort}</b> · ${richtung}<br>${Math.round(verh * 100)} % vom nötigen Schwung · ${Math.round(e.spitze)}°/s · ausgeholt ${Math.round(e.oben)}°`, 6000);
 }
 function probeTon(stufe, schwach) {
   if (!ac || STUMM) return;
@@ -1231,7 +1299,9 @@ function wuschAus() {
   try { wusch.gn.gain.setTargetAtTime(0, ac.currentTime, 0.03); wusch.src.stop(ac.currentTime + 0.3); } catch (err) { /* egal */ }
   wusch = null;
 }
+const FERN_TOENE = new Set(['schlag', 'putt', 'aufprall', 'sand', 'baum', 'platsch', 'aus', 'lippe', 'loch', 'jubel']);
 function ton(art) {
+  if (FERN_TOENE.has(art) && sendet()) runde.sende({ t: 't', a: art });
   if (!ac || STUMM) return;
   try {
     switch (art) {
@@ -1490,7 +1560,8 @@ function zeichneZiel(px) {
     g.setLineDash([]);
     return;
   }
-  const weite = schlaegerWeite(sp) * (zustand === 'laden' ? meter.wert : 1);
+  const sw = spinWerte(ziel.spin);
+  const weite = schlaegerWeite(sp) * sw.carry * (zustand === 'laden' ? meter.wert : 1);
   const ex = b.x + dx * weite, ey = b.y + dy * weite;
   g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = px * 2.5;
   g.setLineDash([px * 10, px * 8]);
@@ -1501,11 +1572,12 @@ function zeichneZiel(px) {
   g.fillStyle = 'rgba(255,255,255,0.16)'; g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = px * 2;
   g.beginPath(); g.arc(ex, ey, r, 0, ZWEI_PI); g.fill(); g.stroke();
   // Auslauf
-  const roll = weite * s.roll;
-  g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = px * 2;
-  g.beginPath(); g.moveTo(ex + dx * r, ey + dy * r); g.lineTo(ex + dx * (r + roll), ey + dy * (r + roll)); g.stroke();
+  // Auslauf, mit Spin länger oder kürzer, bei starkem Backspin zurück
+  const roll = weite * s.roll * sw.roll, rs = roll < 0 ? -r : r;
+  g.strokeStyle = ziel.spin ? 'rgba(255,216,79,0.75)' : 'rgba(255,255,255,0.35)'; g.lineWidth = px * 2;
+  g.beginPath(); g.moveTo(ex + dx * rs, ey + dy * rs); g.lineTo(ex + dx * (rs + roll), ey + dy * (rs + roll)); g.stroke();
   // Wind verschiebt den Landepunkt: als kleiner Pfeil
-  const T = Math.sqrt(8 * s.hoehe / 9.81);
+  const T = Math.sqrt(8 * s.hoehe * sw.apex / 9.81);
   const wx = wind.x * T * 0.45, wy = wind.y * T * 0.45;
   if (Math.hypot(wx, wy) > 1.5) {
     g.strokeStyle = 'rgba(160,220,255,0.9)'; g.lineWidth = px * 2.5;
@@ -1593,6 +1665,270 @@ function zeichneWind() {
   m.restore();
 }
 
+// ---------- Sicht aus Augenhöhe beim Putten ----------
+// Statt von oben schaut die Kamera wie ein Spieler, der hinter dem Ball in die Hocke geht, Richtung Ziel.
+// Der Boden ist ein Netz aus kleinen Vierecken (nah fein, fern grob). Das Grün bekommt Höhe nach seinem Gefälle,
+// dreifach übertrieben, damit man es sieht; feine Linien und wandernde Punkte zeigen, wohin es abfällt.
+let sicht = lade('sicht', 'oben') === 'unten' ? 'unten' : 'oben';
+let letzterPutt = false;
+const pk = { x: 0, y: 0, z: 1.1, h: 0, phi: 0.2, focal: 600, cx: 0, cy: 0, an: false, neu: true };
+const PK_HINTEN = 1.8, PK_HOCH = 1.05, PK_NAH = 0.15;
+function perspAktiv() {
+  if (sicht !== 'unten' || !loch || !spieler.length || ueberblick) return false;
+  const sp = aktiverSp();
+  if (!sp) return false;
+  if (zustand === 'zielen' || zustand === 'laden' || zustand === 'schwung') return !!SCHLAEGER[sp.schlaeger].putter;
+  if (zustand === 'rollen' || zustand === 'warte') return letzterPutt;
+  return false;
+}
+// Höhe des Bodens (nur zum Zeichnen): ums Grün geneigt nach dem Gefälle, nach außen auslaufend
+function hoeheBei(x, y) {
+  const v = loch.vorgruen, dx = x - v.x, dy = y - v.y, c = Math.cos(v.w), s = Math.sin(v.w);
+  const laengs = dx * c + dy * s, quer = dx * s - dy * c;
+  const n = Math.sqrt((quer * quer) / (v.a * v.a) + (laengs * laengs) / (v.b * v.b));
+  const w = klemme((1.8 - n) / 0.8, 0, 1);
+  if (!w) return 0;
+  const gf = loch.gefaelle;
+  return -((x - loch.gruen.x) * gf.x + (y - loch.gruen.y) * gf.y) / 9.81 * 3 * w;
+}
+function perspKamera(dt) {
+  if (!pk.an) { pk.an = true; pk.neu = true; }
+  pk.cx = W / 2; pk.cy = H * nutzMitte();
+  if ((zustand === 'rollen' || zustand === 'warte') && !pk.neu) return;   // beim Rollen bleibt die Kamera stehen
+  const sp = aktiverSp(), b = sp.ball, h = ziel.h;
+  const D = Math.max(1, ziel.weite || abstandFahne(sp));
+  const ez = hoeheBei(b.x, b.y) + PK_HOCH;
+  const k = pk.neu ? 1 : 1 - Math.exp(-dt * 6);
+  pk.x += (b.x - Math.cos(h) * PK_HINTEN - pk.x) * k;
+  pk.y += (b.y - Math.sin(h) * PK_HINTEN - pk.y) * k;
+  pk.z += (ez - pk.z) * k;
+  pk.h += winkelDiff(pk.h, h) * k;
+  // Neigung: das Ziel liegt knapp über der Bildmitte, der Ball unten im Bild
+  const zz = hoeheBei(b.x + Math.cos(h) * D, b.y + Math.sin(h) * D);
+  const phi = Math.atan2(ez - zz, D + PK_HINTEN) + 0.05;
+  pk.phi += (phi - pk.phi) * k;
+  const zumBall = Math.atan2(PK_HOCH, PK_HINTEN);
+  const platz = Math.max(60, H - RAND.unten - 40 - pk.cy);
+  const f = klemme(platz / Math.tan(Math.max(0.05, zumBall - pk.phi)), Math.min(W, H) * 0.8, H * 1.8);
+  pk.focal += (f - pk.focal) * k;
+  pk.neu = false;
+}
+let PB = null;   // Achsen der Kamera: rechts, oben, vorn
+function perspBasis() {
+  const c = Math.cos(pk.h), s = Math.sin(pk.h), cp = Math.cos(pk.phi), sp = Math.sin(pk.phi);
+  PB = { R: [s, -c, 0], U: [c * sp, s * sp, cp], F: [c * cp, s * cp, -sp] };
+}
+function kamPunkt(x, y, z) {
+  const dx = x - pk.x, dy = y - pk.y, dz = z - pk.z;
+  return [dx * PB.R[0] + dy * PB.R[1], dx * PB.U[0] + dy * PB.U[1] + dz * PB.U[2], dx * PB.F[0] + dy * PB.F[1] + dz * PB.F[2]];
+}
+function aufSchirm(c) { return { x: pk.cx + c[0] / c[2] * pk.focal, y: pk.cy - c[1] / c[2] * pk.focal, t: c[2] }; }
+function zuSchirmP(x, y, z) {
+  const c = kamPunkt(x, y, z === undefined ? hoeheBei(x, y) : z);
+  return c[2] < PK_NAH ? null : aufSchirm(c);
+}
+function zuWeltP(sx, sy) {
+  perspBasis();
+  const a = (sx - pk.cx) / pk.focal, b = -(sy - pk.cy) / pk.focal;
+  const d = [0, 1, 2].map((i) => PB.R[i] * a + PB.U[i] * b + PB.F[i]);
+  if (d[2] > -1e-4) return null;   // über dem Horizont
+  let z = 0, p = null;
+  for (let i = 0; i < 3; i++) {
+    const t = (z - pk.z) / d[2];
+    p = { x: pk.x + d[0] * t, y: pk.y + d[1] * t };
+    z = hoeheBei(p.x, p.y);
+  }
+  return p;
+}
+// Vieleck aus Weltpunkten zeichnen, hinter der Kamera abgeschnitten
+function perspVieleck(welt) {
+  const ein = welt.map((p) => kamPunkt(p.x, p.y, p.z));
+  const aus = [];
+  for (let i = 0; i < ein.length; i++) {
+    const a = ein[i], b = ein[(i + 1) % ein.length];
+    const ai = a[2] >= PK_NAH, bi = b[2] >= PK_NAH;
+    if (ai) aus.push(a);
+    if (ai !== bi) {
+      const t = (PK_NAH - a[2]) / (b[2] - a[2]);
+      aus.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, PK_NAH]);
+    }
+  }
+  if (aus.length < 3) return false;
+  g.beginPath();
+  aus.forEach((c, i) => { const q = aufSchirm(c); if (i) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); });
+  g.closePath();
+  return true;
+}
+function ellipsenPunkte(e, mehr, n) {
+  const pts = [], c = Math.cos(e.w), s = Math.sin(e.w);
+  for (let i = 0; i < n; i++) {
+    const t = i / n * ZWEI_PI, l = Math.cos(t) * (e.b + mehr), q = Math.sin(t) * (e.a + mehr);
+    const x = e.x + l * c + q * s, y = e.y + l * s - q * c;
+    pts.push({ x, y, z: hoeheBei(x, y) });
+  }
+  return pts;
+}
+const BODEN_FARBE = { rough: [63, 138, 60], fairway: [100, 194, 87], abschlag: [109, 204, 93], vorgruen: [111, 202, 94], gruen: [128, 217, 107],
+  bunker: [236, 220, 170], wasser: [42, 124, 180], aus: [40, 98, 42] };
+const DUNST = [118, 162, 112];
+function zeichnePersp(zeit) {
+  perspBasis();
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const hy = pk.cy - Math.tan(pk.phi) * pk.focal;   // Horizont
+  const himmel = g.createLinearGradient(0, Math.min(0, hy - 200), 0, hy);
+  himmel.addColorStop(0, '#6fb3ec'); himmel.addColorStop(1, '#d8ecf7');
+  g.fillStyle = himmel; g.fillRect(0, 0, W, Math.max(0, hy + 2));
+  g.fillStyle = 'rgb(118,162,112)'; g.fillRect(0, hy, W, H - hy);
+  // Boden als Netz: Reihen nach Entfernung (nah dicht), Spalten nach Blickwinkel
+  const A = Math.min(1.25, Math.atan(W / 2 / pk.focal) * 1.2);
+  const N = 36, M = 28, r0 = 0.3, r1 = 140;
+  const rad = [], ecken = [];
+  for (let i = 0; i <= N; i++) rad.push(r0 * Math.pow(r1 / r0, i / N));
+  for (let i = 0; i <= N; i++) {
+    const zeile = [];
+    for (let j = 0; j <= M; j++) {
+      const a = pk.h + (j / M * 2 - 1) * A, x = pk.x + Math.cos(a) * rad[i], y = pk.y + Math.sin(a) * rad[i];
+      const c = kamPunkt(x, y, hoeheBei(x, y));
+      zeile.push(c[2] < 0.05 ? null : aufSchirm(c));
+    }
+    ecken.push(zeile);
+  }
+  g.lineWidth = 1;
+  for (let i = N - 1; i >= 0; i--) {
+    const rm = (rad[i] + rad[i + 1]) / 2, dunst = klemme((rm - 25) / 110, 0, 0.65);
+    for (let j = 0; j < M; j++) {
+      const p1 = ecken[i][j], p2 = ecken[i][j + 1], p3 = ecken[i + 1][j + 1], p4 = ecken[i + 1][j];
+      if (!p1 || !p2 || !p3 || !p4) continue;
+      if (Math.max(p1.y, p2.y) < -50 || Math.min(p3.y, p4.y) > H + 50) continue;
+      const a = pk.h + ((j + 0.5) / M * 2 - 1) * A;
+      const f = BODEN_FARBE[untergrund(loch, pk.x + Math.cos(a) * rm, pk.y + Math.sin(a) * rm)];
+      const hell = rm < 25 ? 1 + ((i + j) % 2) * 0.025 : 1;
+      const farbe = `rgb(${Math.round((f[0] * hell) * (1 - dunst) + DUNST[0] * dunst)},${Math.round((f[1] * hell) * (1 - dunst) + DUNST[1] * dunst)},${Math.round((f[2] * hell) * (1 - dunst) + DUNST[2] * dunst)})`;
+      g.fillStyle = farbe; g.strokeStyle = farbe;
+      g.beginPath(); g.moveTo(p1.x, p1.y); g.lineTo(p2.x, p2.y); g.lineTo(p3.x, p3.y); g.lineTo(p4.x, p4.y); g.closePath();
+      g.fill(); g.stroke();
+    }
+  }
+  // Waldrand am Horizont
+  g.fillStyle = '#2b5a30';
+  g.beginPath(); g.moveTo(0, hy + 1);
+  for (let x = 0; x <= W + 12; x += 12) {
+    const a = pk.h - Math.atan((x - pk.cx) / pk.focal);
+    g.lineTo(x, hy - pk.focal * (0.012 + 0.012 * (Math.sin(a * 37) + Math.sin(a * 91 + 1) * 0.6 + 1.6) / 3.2));
+  }
+  g.lineTo(W, hy + 1); g.closePath(); g.fill();
+  // scharfe Ränder: Wasser, Vorgrün, Grün, Bunker
+  for (const w of loch.wasser) if (perspVieleck(ellipsenPunkte(w, 0, 40))) { g.fillStyle = '#2a7cb4'; g.fill(); }
+  if (perspVieleck(ellipsenPunkte(loch.vorgruen, 0, 72))) { g.fillStyle = '#6fca5e'; g.fill(); }
+  const gruenDa = perspVieleck(ellipsenPunkte(loch.gruen, 0, 72));
+  if (gruenDa) {
+    g.fillStyle = '#80d96b'; g.fill();
+    g.save(); g.clip();
+    // Linien im Meterabstand: Durch die Höhe sieht man, wie das Grün kippt
+    const gr = loch.gruen, c = Math.cos(gr.w), sn = Math.sin(gr.w), m = Math.ceil(Math.max(gr.a, gr.b)) + 1;
+    g.strokeStyle = 'rgba(255,255,255,0.16)'; g.lineWidth = 1;
+    for (const quer of [false, true]) {
+      for (let u = -m; u <= m; u++) {
+        g.beginPath();
+        let auf = false;
+        for (let v = -m; v <= m; v += 0.5) {
+          const l = quer ? u : v, q = quer ? v : u;
+          const x = gr.x + l * c + q * sn, y = gr.y + l * sn - q * c;
+          const pt = zuSchirmP(x, y);
+          if (!pt) { auf = false; continue; }
+          if (auf) g.lineTo(pt.x, pt.y); else { g.moveTo(pt.x, pt.y); auf = true; }
+        }
+        g.stroke();
+      }
+    }
+    // wandernde Punkte bergab
+    const gf = loch.gefaelle, st = Math.hypot(gf.x, gf.y);
+    if (st > 0.02) {
+      const ux = gf.x / st, uy = gf.y / st, versatz = (zeit * 0.5) % 2;
+      g.fillStyle = `rgba(255,255,255,${0.25 + st * 0.6})`;
+      for (let a = -m; a <= m; a += 2) for (let b = -m; b <= m; b += 2) {
+        const x = gr.x + a + ux * versatz, y = gr.y + b + uy * versatz;
+        const pt = zuSchirmP(x, y);
+        if (!pt) continue;
+        g.beginPath(); g.arc(pt.x, pt.y, klemme(0.045 * pk.focal / pt.t, 0.8, 4), 0, ZWEI_PI); g.fill();
+      }
+    }
+    g.restore();
+  }
+  for (const bk of loch.bunker) if (perspVieleck(ellipsenPunkte(bk, 0, 40))) { g.fillStyle = '#e3d19c'; g.fill(); }
+  // Loch: Mindestgröße, damit man es auch von weitem sieht
+  const fz = hoeheBei(loch.fahne.x, loch.fahne.y), fp = zuSchirmP(loch.fahne.x, loch.fahne.y, fz);
+  if (fp) {
+    const rr = Math.max(0.054, 5 * fp.t / pk.focal);
+    const rand = [];
+    for (let i = 0; i < 24; i++) { const t = i / 24 * ZWEI_PI; rand.push({ x: loch.fahne.x + Math.cos(t) * rr, y: loch.fahne.y + Math.sin(t) * rr, z: fz }); }
+    if (perspVieleck(rand)) { g.fillStyle = '#10200f'; g.fill(); g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = 1.5; g.stroke(); }
+  }
+  // Ziellinie
+  if (zustand === 'zielen' || zustand === 'laden' || zustand === 'schwung') {
+    const sp = aktiverSp(), b = sp.ball;
+    const L = zustand === 'laden' ? putterWeite(sp) * meter.wert : (ziel.weite || abstandFahne(sp));
+    g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineCap = 'round';
+    for (let d = 0.15; d < L; d += 0.5) {
+      const e = Math.min(L, d + 0.28);
+      const a1 = zuSchirmP(b.x + Math.cos(ziel.h) * d, b.y + Math.sin(ziel.h) * d), a2 = zuSchirmP(b.x + Math.cos(ziel.h) * e, b.y + Math.sin(ziel.h) * e);
+      if (!a1 || !a2) continue;
+      g.lineWidth = Math.max(1, 0.03 * pk.focal / a1.t);
+      g.beginPath(); g.moveTo(a1.x, a1.y); g.lineTo(a2.x, a2.y); g.stroke();
+    }
+  }
+  // Bäume, Fahne und Bälle von hinten nach vorn
+  const dinge = [];
+  for (const bm of loch.baeume) {
+    const c = kamPunkt(bm.x, bm.y, 0);
+    if (c[2] < 1 || c[2] > r1 || Math.abs(c[0] / c[2]) > Math.tan(A) + bm.r / c[2]) continue;
+    dinge.push({ t: c[2], art: 'baum', bm });
+  }
+  if (fp) dinge.push({ t: fp.t, art: 'fahne' });
+  spieler.forEach((sp, i) => {
+    if (sp.fertig && !(i === aktiv && zustand === 'warte')) return;
+    const c = kamPunkt(sp.ball.x, sp.ball.y, hoeheBei(sp.ball.x, sp.ball.y));
+    if (c[2] >= PK_NAH) dinge.push({ t: c[2] - 0.01, art: 'ball', sp, i });
+  });
+  dinge.sort((a, b) => b.t - a.t);
+  for (const d of dinge) {
+    if (d.art === 'baum') {
+      const bm = d.bm, fuss = zuSchirmP(bm.x, bm.y, 0), krone = zuSchirmP(bm.x, bm.y, bm.h * 0.62);
+      if (!fuss || !krone) continue;
+      const r = bm.r * pk.focal / d.t;
+      g.fillStyle = '#5a3d22'; g.fillRect(fuss.x - r * 0.09, krone.y, r * 0.18, fuss.y - krone.y);
+      g.drawImage(baumBilder[bm.art], krone.x - r, krone.y - r * 1.1, r * 2, r * 2.1);
+    } else if (d.art === 'fahne') {
+      const oben = zuSchirmP(loch.fahne.x, loch.fahne.y, fz + 2.3);
+      if (!oben) continue;
+      const seite = (wind.x * PB.R[0] + wind.y * PB.R[1]) >= 0 ? 1 : -1, fl = 0.55 * pk.focal / d.t;
+      const flattern = Math.sin(zeit * (3 + wind.kmh / 4)) * fl * 0.08;
+      g.strokeStyle = '#f4f4f4'; g.lineWidth = Math.max(1.2, 0.03 * pk.focal / d.t);
+      g.beginPath(); g.moveTo(fp.x, fp.y); g.lineTo(oben.x, oben.y); g.stroke();
+      g.fillStyle = '#ff3b3b';
+      g.beginPath(); g.moveTo(oben.x, oben.y); g.lineTo(oben.x + seite * fl, oben.y + fl * 0.3 + flattern); g.lineTo(oben.x, oben.y + fl * 0.6); g.closePath(); g.fill();
+    } else {
+      const sp = d.sp, b = sp.ball, gz = hoeheBei(b.x, b.y);
+      const boden = zuSchirmP(b.x, b.y, gz), mitte = zuSchirmP(b.x, b.y, gz + 0.0215 + (b.z || 0));
+      if (!boden || !mitte) continue;
+      const r = Math.max(2.5, 0.0215 * pk.focal / d.t);
+      g.fillStyle = 'rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(boden.x, boden.y, r * 1.1, r * 0.4, 0, 0, ZWEI_PI); g.fill();
+      if (d.i === aktiv && (zustand === 'zielen' || zustand === 'laden' || zustand === 'schwung')) {
+        const puls = 1 + 0.25 * Math.sin(performance.now() / 220);
+        g.strokeStyle = 'rgba(255,255,255,0.7)'; g.lineWidth = 2;
+        g.beginPath(); g.ellipse(boden.x, boden.y, r * 2.2 * puls, r * 0.9 * puls, 0, 0, ZWEI_PI); g.stroke();
+      }
+      g.fillStyle = sp.farbe; g.strokeStyle = 'rgba(0,0,0,0.55)'; g.lineWidth = 1;
+      g.beginPath(); g.arc(mitte.x, mitte.y, r, 0, ZWEI_PI); g.fill(); g.stroke();
+      if (spieler.length > 1 && d.i !== aktiv) {
+        g.font = '700 12px system-ui, sans-serif'; g.textAlign = 'center';
+        g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillText(sp.name, mitte.x + 1, mitte.y - r - 5);
+        g.fillStyle = '#fff'; g.fillText(sp.name, mitte.x, mitte.y - r - 6);
+      }
+    }
+  }
+}
+
 // ---------- Anzeige ----------
 function zeigeEbene(was) {
   // iOS fragt beim Schütteln „Eingabe widerrufen?“, solange es eingetippten Text gibt, und ein Schwung ist
@@ -1605,7 +1941,8 @@ function zeigeEbene(was) {
   $('#titel').hidden = was !== 'titel';
   $('#spielAnzeige').hidden = was !== 'spiel';
   $('#karteFenster').hidden = was !== 'karte';
-  if (was !== 'spiel') $('#schwung').hidden = true;
+  $('#fernTitel').hidden = was !== 'fern';
+  if (was !== 'spiel') { $('#schwung').hidden = true; $('#fernSchwung').hidden = true; }
   requestAnimationFrame(randMessen);
   fokusSetzen(0);
 }
@@ -1624,7 +1961,18 @@ function aktualisiereAnzeige() {
   $('#windWert').textContent = wind.kmh;
   $('#abstand').textContent = `Fahne ${dezimal(abstandFahne(sp))} m`;
   $('#schlaeger b').textContent = s.name;
-  $('#schlaeger span').textContent = s.putter ? `bis ${Math.round(putterWeite(sp))} m` : `${Math.round(schlaegerWeite(sp))} m`;
+  $('#schlaeger span').textContent = s.putter ? `bis ${Math.round(putterWeite(sp))} m`
+    : `${Math.round(schlaegerWeite(sp) * spinWerte(ziel.spin).carry)} m${ziel.spin ? ' · ' + SPIN_KURZ[ziel.spin] : ''}`;
+  const spinK = $('#spinKnopf');
+  spinK.hidden = !!s.putter;
+  spinK.textContent = SPIN_KURZ[ziel.spin];
+  spinK.classList.toggle('an', ziel.spin !== 0);
+  spinK.disabled = zustand !== 'zielen';
+  if (s.putter || zustand !== 'zielen') $('#spinWahl').hidden = true;
+  for (const b of document.querySelectorAll('[data-spin]')) b.classList.toggle('an', +b.dataset.spin === ziel.spin);
+  const sichtK = $('#sichtKnopf');
+  sichtK.hidden = !s.putter;
+  sichtK.classList.toggle('an', sicht === 'unten');
   const knopf = $('#schlag');
   knopf.textContent = 'SCHLAG';
   const kannSchlagen = zustand === 'zielen' || zustand === 'laden';
@@ -1650,16 +1998,23 @@ function meldung(titel, unter, dauer) {
   m.querySelector('span').textContent = unter || '';
   m.style.opacity = 1;
   meldungBis = performance.now() + (dauer || 1.5) * 1000;
+  if (sendet()) runde.sende({ t: 'm', b: titel, u: unter || '', d: dauer || 1.5 });
 }
 function zeigeSchlagInfo(e, kurve) {
   const kmh = Math.round(e.spitze * GRAD * 2.0 * 3.6);
   const fl = Math.abs(kurve) < 0.15 ? 'gerade' : `${Math.abs(kurve) < 0.5 ? 'leicht ' : ''}nach ${kurve > 0 ? 'rechts' : 'links'}`;
   const tempo = `ausgeholt ${Math.round(e.oben)}° · Tempo ${dezimal(klemme(e.tempo, 0, 9))} : 1`;
-  $('#schlagInfo').innerHTML = e.putt
+  infoSetzen(e.putt
     ? `Putt · Kraft <b>${Math.round(e.kraft * 100)} %</b><br>${fl}`
-    : `Schwung <b>${kmh} km/h</b> · Kraft <b>${Math.round(e.kraft * 100)} %</b><br>${tempo} · ${fl}`;
+    : `Schwung <b>${kmh} km/h</b> · Kraft <b>${Math.round(e.kraft * 100)} %</b><br>${tempo} · ${fl}`, 5000);
+}
+// Schlaginfo zeigen (und an den Bildschirm geben). Erlaubt sind nur <b> und <br>.
+function infoSetzen(html, ms) {
+  html = String(html).replace(/<(?!\/?b>|br>)[^>]*>/gi, '');
+  $('#schlagInfo').innerHTML = html;
   $('#schlagInfo').style.opacity = 1;
-  schlagInfoBis = performance.now() + 5000;
+  schlagInfoBis = performance.now() + ms;
+  if (sendet()) runde.sende({ t: 'i', h: html, ms });
 }
 let schlagInfoBis = 0;
 function zeigeSchwung() {
@@ -1771,6 +2126,12 @@ function baueTitel() {
   const fort = $('#fortsetzen');
   fort.hidden = !(st && st.v === 1);
   if (st && st.v === 1) fort.textContent = `Runde fortsetzen (Loch ${st.lochNr + 1})`;
+  $('#geraetZeile').hidden = $('#geraetText').hidden = !verbunden();
+  for (const b of document.querySelectorAll('[data-geraet]')) b.classList.toggle('an', b.dataset.geraet === geraet);
+  const schirme = Object.keys(andere).filter((pl) => andere[pl] === 'bildschirm').map(platzName);
+  $('#geraetText').textContent = schirme.length
+    ? `Bildschirm: ${schirme.join(', ')}. Dort siehst du den Platz groß und deinen Schwung.`
+    : 'Ein zweites Gerät kann der Bildschirm sein: dort „Bildschirm“ wählen.';
   const rekord = lade('rekord', null);
   $('#rekordText').textContent = rekord ? `Bestes Ergebnis: ${rekord.schlaege} Schläge (${rekord.schlaege - PAR_GESAMT >= 0 ? '+' : ''}${rekord.schlaege - PAR_GESAMT}) von ${rekord.name}` : '';
 }
@@ -1796,6 +2157,8 @@ $('#neueRunde').addEventListener('click', () => {
 });
 $('#fortsetzen').addEventListener('click', () => { audioStart(); ton('klick'); if (steuerung === 'schwingen') sensorErlauben(); wachBleiben(); standFortsetzen(); });
 $('#karteWeiter').addEventListener('click', () => { ton('klick'); karteWeiter(); });
+for (const b of document.querySelectorAll('[data-geraet]')) b.addEventListener('click', () => { audioStart(); ton('klick'); geraetSetzen(b.dataset.geraet, true); });
+$('#alsSchlaeger').addEventListener('click', () => { audioStart(); ton('klick'); geraetSetzen('schlaeger', true); });
 $('#karteTitelKnopf').addEventListener('click', () => { ton('klick'); titelZeigen(); });
 
 // ---------- Eingaben im Spiel ----------
@@ -1804,6 +2167,21 @@ $('#schlaegerPlus').addEventListener('click', () => schlaegerWechseln(-1));
 $('#schlaeger').addEventListener('click', () => schlaegerWechseln(1));
 $('#ueberblickKnopf').addEventListener('click', () => { if (zustand === 'zielen') { ueberblick = !ueberblick; ton('klick'); } });
 $('#karteKnopf').addEventListener('click', () => { ton('klick'); karteAnsehen(); });
+$('#spinKnopf').addEventListener('click', () => { if (zustand !== 'zielen') return; ton('klick'); $('#spinWahl').hidden = !$('#spinWahl').hidden; });
+for (const b of document.querySelectorAll('[data-spin]')) b.addEventListener('click', () => { spinSetzen(+b.dataset.spin); $('#spinWahl').hidden = true; });
+function spinSetzen(v) {
+  if (zustand !== 'zielen' || SCHLAEGER[aktiverSp().schlaeger].putter) return;
+  ziel.spin = klemme(v, -2, 2);
+  ton('klick');
+  aktualisiereAnzeige();
+}
+$('#sichtKnopf').addEventListener('click', () => sichtWechseln());
+function sichtWechseln() {
+  sicht = sicht === 'unten' ? 'oben' : 'unten';
+  speichere('sicht', sicht); pk.neu = true; ton('klick');
+  meldung(sicht === 'unten' ? 'Sicht aus Augenhöhe' : 'Sicht von oben', '', 1);
+  aktualisiereAnzeige();
+}
 $('#schwungAbbruch').addEventListener('click', () => { ton('klick'); schwungAbbrechen(); });
 const schlagKnopf = $('#schlag');
 // Kraftleiste: SCHLAG gedrückt halten lädt, loslassen schlägt.
@@ -1824,6 +2202,7 @@ $('#schwungEcht').addEventListener('click', () => schwingenStarten('schlag'));
 let zug = null;
 leinwand.addEventListener('pointerdown', (e) => {
   audioStart();
+  if (fern.an) return;
   if (zustand === 'intro') { introZeit = 0; return; }
   if (zustand !== 'zielen') return;
   zug = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), weg: 0 };
@@ -1837,7 +2216,7 @@ leinwand.addEventListener('pointermove', (e) => {
   if (zug.weg < 8) return;
   // Das Ziel folgt dem Finger: Drehwinkel = Weg / Abstand zum Zielpunkt
   const sp = aktiverSp();
-  const b = zuSchirm(sp.ball.x, sp.ball.y);
+  const b = (perspAktiv() && zuSchirmP(sp.ball.x, sp.ball.y)) || zuSchirm(sp.ball.x, sp.ball.y);
   const r = Math.max(90, Math.hypot(zug.x - b.x, zug.y - b.y));
   ziel.h -= dx / r * (ueberblick ? 1 : 0.8);
   ziel.manuell = true;
@@ -1847,7 +2226,8 @@ leinwand.addEventListener('pointerup', (e) => {
   const kurz = zug.weg < 8 && performance.now() - zug.t < 350;
   zug = null;
   if (!kurz || zustand !== 'zielen') return;
-  zielAufPunkt(zuWelt(e.clientX, e.clientY));
+  const p = perspAktiv() ? zuWeltP(e.clientX, e.clientY) : zuWelt(e.clientX, e.clientY);
+  if (p) zielAufPunkt(p);
 });
 leinwand.addEventListener('pointercancel', (e) => { if (zug && e.pointerId === zug.id) zug = null; });
 function zielAufPunkt(p) {
@@ -1877,6 +2257,7 @@ const tasten = {};
 window.addEventListener('keydown', (e) => {
   if (e.target && e.target.tagName === 'INPUT') return;
   if (e.repeat && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); return; }
+  if (fern.an && !menueOffen()) return;
   tasten[e.code] = true;
   if (menueOffen()) {
     if (e.code === 'ArrowDown' || e.code === 'ArrowRight') { fokusBewegen(1); e.preventDefault(); }
@@ -1891,6 +2272,9 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyO') { if (zustand === 'zielen') ueberblick = !ueberblick; }
   if (e.code === 'KeyK') karteAnsehen();
   if (e.code === 'KeyP' && steuerung === 'schwingen') schwingenStarten('probe');
+  if (e.code === 'KeyR') spinSetzen(ziel.spin + 1);
+  if (e.code === 'KeyF') spinSetzen(ziel.spin - 1);
+  if (e.code === 'KeyV' && zustand === 'zielen' && SCHLAEGER[aktiverSp().schlaeger].putter) sichtWechseln();
   if (e.code === 'Backspace' || e.code === 'KeyX') zurueck();
 });
 window.addEventListener('keyup', (e) => {
@@ -1911,9 +2295,9 @@ function zurueck() {
 }
 
 // Menüs mit Controller und Tastatur bedienen
-function menueOffen() { return !$('#titel').hidden || !$('#karteFenster').hidden; }
+function menueOffen() { return !$('#titel').hidden || !$('#karteFenster').hidden || !$('#fernTitel').hidden; }
 function fokusListe() {
-  const m = !$('#titel').hidden ? $('#titel') : !$('#karteFenster').hidden ? $('#karteFenster') : null;
+  const m = !$('#titel').hidden ? $('#titel') : !$('#karteFenster').hidden ? $('#karteFenster') : !$('#fernTitel').hidden ? $('#fernTitel') : null;
   if (!m) return [];
   return [...m.querySelectorAll('button')].filter((b) => !b.disabled && b.offsetParent !== null);
 }
@@ -1928,7 +2312,7 @@ function fokusSetzen(i) {
 function fokusBewegen(d) { benutztTasten = true; fokusSetzen(fokusIndex + d); ton('klick'); }
 function fokusDruecken() { const l = fokusListe(); if (l[fokusIndex]) l[fokusIndex].click(); }
 let benutztPad = false, benutztTasten = false;
-window.addEventListener('pointerdown', () => { benutztPad = benutztTasten = false; for (const b of document.querySelectorAll('.fokus')) b.classList.remove('fokus'); }, true);
+window.addEventListener('pointerdown', () => { audioStart(); benutztPad = benutztTasten = false; for (const b of document.querySelectorAll('.fokus')) b.classList.remove('fokus'); }, true);
 
 // Gamepad (Standardbelegung): Stick/Steuerkreuz zielen, hoch/runter Schläger, A halten und loslassen schlägt,
 // B zurück, X Überblick, Y Scorekarte
@@ -1974,6 +2358,9 @@ function gamepadLesen(dt) {
   if (neu(1)) zurueck();
   if (neu(2) && zustand === 'zielen') { ueberblick = !ueberblick; ton('klick'); }
   if (neu(3)) karteAnsehen();
+  if (neu(4)) spinSetzen(ziel.spin - 1);   // LB: mehr Backspin
+  if (neu(5)) spinSetzen(ziel.spin + 1);   // RB: mehr Topspin
+  if (neu(8) && zustand === 'zielen' && SCHLAEGER[aktiverSp().schlaeger].putter) sichtWechseln();   // Select: Sicht beim Putten
   if (schritt && zustand === 'zielen') schlaegerWechseln(schritt);
   padVorher = Object.assign({}, k, { richtung: richtungJetzt });
   // Zielen: Stick oder Steuerkreuz links/rechts
@@ -1981,6 +2368,264 @@ function gamepadLesen(dt) {
   if (k[14]) drehen = -1;
   if (k[15]) drehen = 1;
   return drehen;
+}
+
+// ---------- Zweites Gerät als Bildschirm ----------
+// In einer Runde der CoMsole (mehrere Geräte im selben WLAN) kann ein zweites Gerät der Bildschirm sein:
+// Fernseher, Tablet oder Laptop. Gespielt wird nur auf dem Handy, dem Schläger. Es rechnet alles und schickt
+// laufend, was zu sehen ist. Der Bildschirm zeigt den Platz groß und beim Schwingen den Schwung als Bild.
+// Nachrichten über window.CoMsoleRunde:
+//   rolle {r, wahl}  wer welches Gerät ist (wahl: von Hand gewählt)   hallo  Bildschirm bittet um den Stand
+//   s {…}            Stand des Spiels, sicher, nur bei Änderung, höchstens 20-mal pro Sekunde
+//   b {x, y, z}      Ball unterwegs (schnell)                           w {…}  Schwung live (schnell)
+//   p {…}            Ergebnis eines Probeschwungs oder Schlags          m, i, t  Meldung, Schlaginfo, Ton
+const runde = window.CoMsoleRunde || { ich: 0, spieler: [0], namen: {}, sende() {}, funke() {} };
+// Vorschlag, bis jemand wählt: Handys sind Schläger, alles Große ist Bildschirm
+const GROSSES_GERAET = (() => { try { return !matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) >= 700; } catch (e) { return false; } })();
+let geraet = GROSSES_GERAET ? 'bildschirm' : 'schlaeger';
+let geraetGewaehlt = false;
+const andere = {};   // Platz -> 'schlaeger' | 'bildschirm'
+const fern = { an: false, alt: '', altZeit: 0, sZeit: 0, bZeit: 0, wZeit: 0, ball: null, w: null, wAnkunft: 0, spur: [],
+  proben: [], ergebnis: null, ergebnisZeit: 0, karteArt: null };
+function verbunden() { return Array.isArray(runde.spieler) && runde.spieler.length > 1; }
+function sendet() { return !fern.an && geraet === 'schlaeger' && verbunden() && Object.values(andere).includes('bildschirm'); }
+function platzName(pl) { return (runde.namen && runde.namen[pl]) || `Platz ${+pl + 1}`; }
+function rolleMelden() { if (verbunden()) runde.sende({ t: 'rolle', r: geraet, wahl: geraetGewaehlt }); }
+function geraetSetzen(r, gewaehlt) {
+  geraet = r; geraetGewaehlt = gewaehlt;
+  rolleMelden();
+  fernModus(geraet === 'bildschirm' && verbunden());
+}
+function fernModus(an) {
+  if (an === fern.an) { if (!an && zustand === 'titel') baueTitel(); else if (an && zustand === 'titel') fernTitelZeigen(); return; }
+  fern.an = an;
+  document.body.classList.toggle('fern', an);
+  if (an) {
+    if (zustand === 'schwung') schwungAbbrechen();
+    meter.an = false;
+    zustand = 'titel'; loch = null; spieler = []; flug = null; rollen = null; spur = [];
+    fernTitelZeigen();
+    wachBleiben();
+    runde.sende({ t: 'hallo' });
+  } else {
+    loch = null; spieler = [];
+    titelZeigen();
+  }
+}
+function fernTitelZeigen() {
+  zustand = 'titel';
+  zeigeEbene('fern');
+  const schlaeger = Object.keys(andere).find((pl) => andere[pl] === 'schlaeger');
+  $('#fernText').textContent = schlaeger !== undefined
+    ? `Starte die Runde auf dem Schläger (${platzName(schlaeger)}). Hier siehst du dann den Platz und deinen Schwung.`
+    : 'Wähle auf dem Handy „Schläger“ und starte dort die Runde.';
+}
+runde.beiSpielern = (liste) => {
+  for (const pl of Object.keys(andere)) if (!liste.includes(+pl)) delete andere[pl];
+  if (verbunden()) {
+    // Läuft hier schon ein Spiel, bleibt dieses Gerät der Schläger
+    if (!geraetGewaehlt && geraet === 'bildschirm' && !fern.an && zustand !== 'titel') geraet = 'schlaeger';
+    rolleMelden();
+    fernModus(geraet === 'bildschirm');
+  } else fernModus(false);
+  fern.alt = '';
+  if (zustand === 'titel' && !fern.an) baueTitel();
+};
+runde.beiDaten = (d, von) => {
+  if (!d || typeof d !== 'object') return;
+  if (d.t === 'rolle') {
+    andere[von] = d.r === 'bildschirm' ? 'bildschirm' : 'schlaeger';
+    if (d.r !== 'bildschirm' && geraet === 'schlaeger') {
+      // Zwei Schläger: Wer zuletzt von Hand gewählt hat, gewinnt; sonst bleibt der kleinere Platz Schläger
+      if (d.wahl || (!geraetGewaehlt && von < runde.ich)) { geraet = 'bildschirm'; geraetGewaehlt = false; rolleMelden(); fernModus(true); }
+      else rolleMelden();
+    }
+    fern.alt = '';
+    if (zustand === 'titel') { if (fern.an) fernTitelZeigen(); else baueTitel(); }
+    return;
+  }
+  if (d.t === 'hallo') { if (geraet === 'schlaeger') { rolleMelden(); fern.alt = ''; } return; }
+  if (!fern.an) return;
+  if (d.t === 's') fernStand(d);
+  else if (d.t === 'b') fern.ball = d;
+  else if (d.t === 'w') {
+    fern.w = d; fern.wAnkunft = performance.now();
+    if (d.z !== 'holt') fern.spur = [];
+    else { fern.spur.push({ a: +d.w || 0, v: +d.v || 0 }); if (fern.spur.length > 60) fern.spur.shift(); }
+  } else if (d.t === 'p') {
+    fern.ergebnis = d; fern.ergebnisZeit = performance.now();
+    if (!d.echt) { fern.proben.push(d); if (fern.proben.length > 8) fern.proben.shift(); }
+  } else if (d.t === 'm') meldung(String(d.b || ''), String(d.u || ''), +d.d || 1.5);
+  else if (d.t === 'i') infoSetzen(String(d.h || ''), +d.ms || 5000);
+  else if (d.t === 't' && FERN_TOENE.has(d.a)) ton(d.a);
+};
+
+// Auf dem Schläger: Stand und Live-Daten schicken
+function schnappschuss() {
+  const ebene = !$('#titel').hidden ? 'titel' : !$('#karteFenster').hidden ? 'karte' : 'spiel';
+  if (ebene === 'titel' || !loch || !spieler.length) return { t: 's', ebene: 'titel' };
+  const unterwegs = zustand === 'flug' || zustand === 'rollen';
+  const r3 = (v) => Math.round(v * 1000) / 1000;
+  return {
+    t: 's', ebene, karte: $('#karteWeiter').dataset.art || '', lochNr, saat, zustand, aktiv, ueberblick, sicht, putt: letzterPutt, modus: schwungModus,
+    ziel: { h: r3(ziel.h), weite: r3(ziel.weite), spin: ziel.spin },
+    meter: zustand === 'laden' ? Math.round(meter.wert * 100) / 100 : 0,
+    flug: flug && zustand === 'flug' ? { x0: flug.x0, y0: flug.y0, h: flug.h, carry: flug.carry, apex: flug.apex, T: flug.T, k: flug.k, drift: flug.drift } : null,
+    spieler: spieler.map((sp, i) => ({ name: sp.name, karte: sp.karte, schlaege: sp.schlaege, fertig: sp.fertig, lage: sp.lage, schlaeger: sp.schlaeger,
+      ball: unterwegs && i === aktiv ? null : { x: r3(sp.ball.x), y: r3(sp.ball.y) } })),
+  };
+}
+function schwungBild() {
+  const S = schwung, th = schwungSchwellen(), w = S.zustand === 'holt' ? S.winkel || 0 : 0;
+  // Nach dem Treffmoment (Winkel wächst wieder) zeigt der Schläger zur anderen Seite: Durchschwung
+  const durch = S.zustand === 'holt' && S.abschwung && w > S.tief + 0.5;
+  return { t: 'w', z: S.zustand, w: Math.round((durch ? w : -w) * 10) / 10, o: S.zustand === 'holt' ? Math.round(S.oben) : 0,
+    v: Math.round(S.aktuell || 0), sp: S.zustand === 'holt' ? Math.round(S.runterSpitze || 0) : 0,
+    ziel: Math.round(th.ref * noetigeKraft(aktiverSp())), m: schwungModus, putt: th.putt,
+    ruhe: S.zustand === 'ruhig' ? Math.round(klemme((performance.now() - S.ruheSeit) / 500, 0, 1) * 100) / 100 : 1 };
+}
+function fernSenden() {
+  const jetzt = performance.now();
+  if (jetzt - fern.sZeit >= 50) {
+    fern.sZeit = jetzt;
+    const st = schnappschuss(), text = JSON.stringify(st);
+    if (text !== fern.alt || jetzt - fern.altZeit > 2000) { fern.alt = text; fern.altZeit = jetzt; runde.sende(st); }
+  }
+  if ((zustand === 'flug' || zustand === 'rollen') && jetzt - fern.bZeit >= 33) {
+    fern.bZeit = jetzt;
+    const b = aktiverSp().ball;
+    runde.funke({ t: 'b', i: aktiv, x: Math.round(b.x * 1000) / 1000, y: Math.round(b.y * 1000) / 1000, z: Math.round((b.z || 0) * 100) / 100 });
+  }
+  if (zustand === 'schwung' && jetzt - fern.wZeit >= 33) { fern.wZeit = jetzt; runde.funke(schwungBild()); }
+}
+
+// Auf dem Bildschirm: Stand übernehmen und zeigen
+const ZUSTAENDE = ['intro', 'zielen', 'laden', 'schwung', 'flug', 'rollen', 'warte', 'lochende', 'ende'];
+function fernStand(st) {
+  if (st.ebene !== 'spiel' && st.ebene !== 'karte') { if ($('#fernTitel').hidden) fernTitelZeigen(); return; }
+  if (!PLATZ.loecher[st.lochNr] || !Array.isArray(st.spieler) || !st.spieler.length) return;
+  const neuesLoch = !loch || st.lochNr !== lochNr || st.saat !== saat;
+  if (neuesLoch) { lochNr = st.lochNr; saat = st.saat; loch = baueLoch(PLATZ.loecher[lochNr], lochNr); wind = windFuer(saat, lochNr); spur = []; }
+  const vorher = zustand;
+  spieler = st.spieler.slice(0, 4).map((n, i) => {
+    const alt = !neuesLoch && spieler[i] ? spieler[i].ball : null;
+    const ball = n.ball ? { x: +n.ball.x || 0, y: +n.ball.y || 0, z: 0 } : (alt || { x: 0, y: 0, z: 0 });
+    return { name: String(n.name || `Spieler ${i + 1}`).slice(0, 12), farbe: FARBEN[i], karte: Array.isArray(n.karte) ? n.karte.slice(0, 18) : Array(18).fill(null),
+      schlaege: n.schlaege | 0, fertig: !!n.fertig, lage: LAGE_NAME[n.lage] ? n.lage : 'rough', schlaeger: klemme(n.schlaeger | 0, 0, PUTTER), ball };
+  });
+  aktiv = klemme(st.aktiv | 0, 0, spieler.length - 1);
+  zustand = ZUSTAENDE.includes(st.zustand) ? st.zustand : 'warte';
+  if (st.ziel) { ziel.h = +st.ziel.h || 0; ziel.weite = +st.ziel.weite || 0; ziel.spin = klemme(st.ziel.spin | 0, -2, 2); ziel.manuell = true; }
+  ueberblick = !!st.ueberblick; sicht = st.sicht === 'unten' ? 'unten' : 'oben'; letzterPutt = !!st.putt;
+  schwungModus = st.modus === 'probe' ? 'probe' : 'schlag';
+  meter.wert = +st.meter || 0;
+  if (zustand === 'flug' && vorher !== 'flug') { spur = []; fern.ball = null; }
+  if (zustand === 'zielen' && vorher !== 'zielen') { pk.neu = true; fern.ball = null; }
+  flug = st.flug ? Object.assign({}, st.flug, { schlaeger: SCHLAEGER[0] }) : null;
+  rollen = zustand === 'rollen' ? { putt: letzterPutt } : null;
+  if (st.ebene === 'karte') {
+    const art = ['lochende', 'ende', 'ansicht'].includes(st.karte) ? st.karte : 'ansicht';
+    if (fern.karteArt !== art || $('#karteFenster').hidden) { fern.karteArt = art; zeigeKarte(art); }
+  } else {
+    fern.karteArt = null;
+    if ($('#spielAnzeige').hidden) { zeigeEbene('spiel'); groesse(); }
+    if (neuesLoch) Object.assign(kam, kameraUeberblick());
+  }
+  aktualisiereAnzeige();
+}
+function fernSchritt(dt) {
+  const sp = spieler[aktiv];
+  if (sp && fern.ball && fern.ball.i === aktiv && (zustand === 'flug' || zustand === 'rollen')) {
+    const k = 1 - Math.exp(-dt * 18);
+    sp.ball.x += ((+fern.ball.x || 0) - sp.ball.x) * k; sp.ball.y += ((+fern.ball.y || 0) - sp.ball.y) * k; sp.ball.z = +fern.ball.z || 0;
+    if (zustand === 'flug') { spur.push({ x: sp.ball.x, y: sp.ball.y, z: sp.ball.z }); if (spur.length > 140) spur.shift(); }
+  }
+  if (zustand === 'laden') $('#meterFuell').style.width = (meter.wert / 1.1 * 100) + '%';
+}
+// Der Schwung als Bild: Schläger am Bogen (unten = Ansprechen, links = Ausholen, rechts = Durchschwung),
+// Spur in den Farben des Tempos, Tempo-Balken mit Zielmarke, Ergebnis und die letzten Probeschwünge.
+function tempoFarbe(anteil) { return anteil >= 1.15 ? '#ff8a6b' : anteil >= 0.93 ? '#9dff9d' : anteil >= 0.6 ? '#ffe680' : '#ffffff'; }
+function zeichneFernSchwung() {
+  const el = $('#fernSchwung'), jetzt = performance.now();
+  const e = fern.ergebnis, eFrisch = e && jetzt - fern.ergebnisZeit < (e.echt ? 2500 : 6000);
+  const zeigen = !$('#spielAnzeige').hidden && (zustand === 'schwung' || (e && e.echt && eFrisch));
+  el.hidden = !zeigen;
+  if (!zeigen) return;
+  const box = el.getBoundingClientRect(), Wp = box.width, Hp = box.height;
+  if (el.width !== Math.round(Wp * dpr) || el.height !== Math.round(Hp * dpr)) { el.width = Math.round(Wp * dpr); el.height = Math.round(Hp * dpr); }
+  const c = el.getContext('2d');
+  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, Wp, Hp);
+  const w = fern.w && jetzt - fern.wAnkunft < 800 && zustand === 'schwung' ? fern.w : null;
+  const probe = (w ? w.m : schwungModus) === 'probe', putt = w ? !!w.putt : SCHLAEGER[(spieler[aktiv] || {}).schlaeger | 0].putter;
+  const skala = putt ? 4 : 1, zielV = w && w.ziel > 0 ? w.ziel : 1;
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillStyle = probe ? '#8fd0ff' : '#ffd84f'; c.font = `900 ${Wp * 0.045}px system-ui, sans-serif`;
+  c.fillText(zustand !== 'schwung' ? 'TREFFER' : probe ? (putt ? 'PROBEPUTT · OHNE BALL' : 'PROBESCHWUNG · OHNE BALL') : (putt ? 'ECHTER PUTT' : 'ECHTER SCHLAG'), Wp / 2, Hp * 0.065);
+  const z = w ? w.z : 'ruhig';
+  const text = zustand !== 'schwung' ? '' : z === 'ruhig' ? 'Ruhig halten …' : z === 'bereit' ? (putt ? 'Jetzt putten!' : 'Jetzt schwingen!') : z === 'holt' ? (putt ? 'Putt!' : 'Schwung!') : '';
+  c.fillStyle = z === 'bereit' ? '#9dff9d' : '#fff'; c.font = `900 ${Wp * 0.075}px system-ui, sans-serif`;
+  c.fillText(text, Wp / 2, Hp * 0.145);
+  // Bogen
+  const cx = Wp / 2, cy = Hp * 0.39, R = Math.min(Wp * 0.34, Hp * 0.2);
+  const winkelZu = (a) => (90 - klemme(a * skala, -300, 200)) * GRAD;
+  c.lineCap = 'round';
+  c.strokeStyle = 'rgba(255,255,255,0.13)'; c.lineWidth = R * 0.1;
+  c.beginPath(); c.arc(cx, cy, R, -10 * GRAD, 280 * GRAD); c.stroke();
+  // Ruhe-Kreis beim Ansprechen
+  if (zustand === 'schwung' && z === 'ruhig' && w) {
+    c.strokeStyle = '#ffffff'; c.lineWidth = R * 0.05;
+    c.beginPath(); c.arc(cx, cy, R * 0.25, -Math.PI / 2, -Math.PI / 2 + ZWEI_PI * (+w.ruhe || 0)); c.stroke();
+  }
+  for (let i = 0; i < fern.spur.length; i++) {
+    const p = fern.spur[i], t = winkelZu(p.a);
+    c.globalAlpha = 0.25 + 0.75 * i / fern.spur.length;
+    c.fillStyle = tempoFarbe(p.v / zielV);
+    c.beginPath(); c.arc(cx + Math.cos(t) * R, cy + Math.sin(t) * R, R * 0.05, 0, ZWEI_PI); c.fill();
+  }
+  c.globalAlpha = 1;
+  if (w && w.o) {
+    const t = winkelZu(-w.o);
+    c.strokeStyle = '#ffd84f'; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(cx + Math.cos(t) * R * 0.82, cy + Math.sin(t) * R * 0.82); c.lineTo(cx + Math.cos(t) * R * 1.18, cy + Math.sin(t) * R * 1.18); c.stroke();
+    c.fillStyle = '#ffd84f'; c.font = `700 ${Wp * 0.035}px system-ui, sans-serif`;
+    c.fillText(`${w.o}°`, cx + Math.cos(t) * R * 1.36, cy + Math.sin(t) * R * 1.36);
+  }
+  // Ball und Schläger
+  c.fillStyle = '#fff'; c.beginPath(); c.arc(cx + R * 0.1, cy + R * 1.12, R * 0.06, 0, ZWEI_PI); c.fill();
+  const ts = winkelZu(w ? +w.w || 0 : 0), farbe = tempoFarbe((w ? w.v : 0) / zielV);
+  c.strokeStyle = farbe; c.lineWidth = R * 0.07;
+  c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(ts) * R, cy + Math.sin(ts) * R); c.stroke();
+  c.fillStyle = farbe; c.beginPath(); c.arc(cx + Math.cos(ts) * R, cy + Math.sin(ts) * R, R * 0.11, 0, ZWEI_PI); c.fill();
+  c.fillStyle = '#fff'; c.beginPath(); c.arc(cx, cy, R * 0.06, 0, ZWEI_PI); c.fill();
+  // Tempo-Balken: 0 bis 130 % des nötigen Tempos, gelbe Marke = genau richtig
+  const bx = Wp * 0.08, bw = Wp * 0.84, by = Hp * 0.66, bh = Hp * 0.05;
+  c.fillStyle = 'rgba(255,255,255,0.15)'; c.fillRect(bx, by, bw, bh);
+  const jetztV = w ? (z === 'holt' ? Math.max(w.v, w.sp) : 0) : 0;
+  const anteil = e && eFrisch && (!w || z !== 'holt') ? e.verh : jetztV / zielV;
+  c.fillStyle = tempoFarbe(anteil); c.fillRect(bx, by, bw * klemme(anteil, 0, 1.3) / 1.3, bh);
+  c.fillStyle = '#ffd84f'; c.fillRect(bx + bw / 1.3 - 2, by - 4, 4, bh + 8);
+  c.fillStyle = 'rgba(255,255,255,0.8)'; c.font = `600 ${Wp * 0.035}px system-ui, sans-serif`;
+  c.fillText('Tempo · gelb = nötige Kraft', Wp / 2, by + bh + Hp * 0.035);
+  // Ergebnis
+  if (e && eFrisch) {
+    c.fillStyle = e.stufe === 0 ? '#9dff9d' : e.stufe === 1 ? '#ffe680' : '#ffab8f';
+    c.font = `900 ${Wp * 0.065}px system-ui, sans-serif`;
+    c.fillText(`${Math.round((+e.verh || 0) * 100)} % · ${String(e.richtung || '')}`, Wp / 2, Hp * 0.8);
+    c.font = `700 ${Wp * 0.045}px system-ui, sans-serif`;
+    c.fillText(String(e.wort || ''), Wp / 2, Hp * 0.86);
+  }
+  // Die letzten Probeschwünge: Punkte über und unter der 100-%-Linie
+  if (probe && fern.proben.length) {
+    const y0 = Hp * 0.94, hoch = Hp * 0.04, x0 = Wp * 0.2, xw = Wp * 0.6;
+    c.strokeStyle = 'rgba(255,216,79,0.6)'; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(x0 - 10, y0); c.lineTo(x0 + xw + 10, y0); c.stroke();
+    fern.proben.forEach((pr, i) => {
+      const x = x0 + (fern.proben.length === 1 ? xw / 2 : xw * i / (fern.proben.length - 1));
+      const y = y0 - klemme(((+pr.verh || 0) - 1) / 0.3, -1, 1) * hoch;
+      c.fillStyle = pr.stufe === 0 ? '#9dff9d' : pr.stufe === 1 ? '#ffe680' : '#ffab8f';
+      c.beginPath(); c.arc(x, y, i === fern.proben.length - 1 ? 6 : 4, 0, ZWEI_PI); c.fill();
+    });
+  }
 }
 
 // ---------- Bildschleife ----------
@@ -1994,6 +2639,18 @@ function schleife(t) {
   requestAnimationFrame(schleife);
 }
 function schritt(dt) {
+  if (fern.an) fernSchritt(dt); else spielSchritt(dt);
+  if (loch) kameraNachfuehren(dt);
+  if (perspAktiv()) perspKamera(dt); else pk.an = false;
+  const jetzt = performance.now();
+  if (meldungBis && jetzt > meldungBis) { $('#meldung').style.opacity = 0; meldungBis = 0; }
+  if (schlagInfoBis && jetzt > schlagInfoBis) { $('#schlagInfo').style.opacity = 0; schlagInfoBis = 0; }
+  if (loch && spieler.length && (zustand === 'flug' || zustand === 'rollen' || zustand === 'zielen' || zustand === 'laden')) {
+    $('#abstand').textContent = `Fahne ${dezimal(abstandFahne(aktiverSp()))} m`;
+  }
+  if (sendet()) fernSenden();
+}
+function spielSchritt(dt) {
   let drehen = gamepadLesen(dt);
   if (tasten.ArrowLeft || tasten.KeyA) drehen = -1;
   if (tasten.ArrowRight || tasten.KeyD) drehen = 1;
@@ -2014,18 +2671,12 @@ function schritt(dt) {
   if (zustand === 'flug') flugSchritt(dt);
   if (zustand === 'rollen') rollenSchritt(dt);
   if (zustand === 'warte') { warte.zeit -= dt; if (warte.zeit <= 0) { const d = warte.dann; warte.dann = null; d && d(); } }
-  if (loch) kameraNachfuehren(dt);
-  const jetzt = performance.now();
-  if (meldungBis && jetzt > meldungBis) { $('#meldung').style.opacity = 0; meldungBis = 0; }
-  if (schlagInfoBis && jetzt > schlagInfoBis) { $('#schlagInfo').style.opacity = 0; schlagInfoBis = 0; }
-  if (loch && (zustand === 'flug' || zustand === 'rollen' || zustand === 'zielen' || zustand === 'laden')) {
-    $('#abstand').textContent = `Fahne ${dezimal(abstandFahne(aktiverSp()))} m`;
-  }
 }
 function zeichne() {
   if (!loch) { g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#173d22'; g.fillRect(0, 0, W, H); return; }
-  zeichneLoch(spielZeit);
+  if (perspAktiv()) zeichnePersp(spielZeit); else zeichneLoch(spielZeit);
   if (!$('#spielAnzeige').hidden) zeichneWind();
+  if (fern.an) zeichneFernSchwung();
 }
 
 // ---------- Standbild für die Karte ----------
@@ -2062,11 +2713,13 @@ if (BILD) {
   zeichneBild();
 } else {
   if (TEST) { steuerung = 'tippen'; neueRunde(); } else titelZeigen();
+  if (verbunden()) runde.beiSpielern(runde.spieler);
   requestAnimationFrame(schleife);
 }
 // Für Tests von außen (Browser-Konsole): Einblick ins Spiel
 window.schwunggolf = { get zustand() { return zustand; }, get spieler() { return spieler; }, get loch() { return loch; }, get kam() { return kam; },
   vorspulen(sek) { for (let i = 0; i < sek * 60; i++) { schritt(1 / 60); } zeichne(); },
+  set spin(v) { ziel.spin = v; }, get ziel() { return ziel; }, noetigeKraft: () => noetigeKraft(aktiverSp()),
   schlagen, schwungMessung, schwungBeginnen, schwingenStarten, get sensorErlaubt() { return sensorErlaubt; }, get schwung() { return schwung; }, lochStarten, naechster, zielAufPunkt, untergrund: (x, y) => untergrund(loch, x, y), PLATZ };
 </script>
 </body>
