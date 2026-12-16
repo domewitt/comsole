@@ -24,6 +24,29 @@
   .meldung { position: absolute; left: 0; right: 0; top: 34%; text-align: center; font-weight: 900; font-style: italic; font-size: clamp(30px, 11vmin, 120px); text-shadow: 0 4px 0 #000b, 0 0 24px #000a; transition: transform 0.15s; }
   .meldung.klein { font-size: clamp(18px, 5vmin, 54px); }
   .name { position: absolute; left: 3%; bottom: 3%; font-weight: 800; font-size: clamp(12px, 2.6vmin, 22px); padding: 0.2em 0.6em; border-radius: 0.5em; text-shadow: 0 1px 0 #0008; }
+  /* Gesamtansicht: Tafeln in den Ecken, Marken über den Autos, Rangliste */
+  .tafelchen { position: absolute; display: grid; grid-template-columns: auto auto; grid-template-areas: "kopf item" "z2 item"; gap: 0.2em 0.7em; align-items: center; padding: 0.55em 0.75em; border-radius: 16px; background: linear-gradient(160deg, #10131df0, #0a0c14d8); border: 2px solid var(--f); box-shadow: 0 6px 20px #0009, inset 0 0 0 1px #ffffff14; font-size: clamp(12px, 2.2vmin, 20px); }
+  .tafelchen.lo { left: 1.5%; top: 2%; } .tafelchen.ro { right: 1.5%; top: 2%; } .tafelchen.lu { left: 1.5%; bottom: 2%; } .tafelchen.ru { right: 1.5%; bottom: 2%; }
+  .tafelchen .kopf { grid-area: kopf; display: flex; align-items: baseline; gap: 0.6em; }
+  .tafelchen .kopf b { color: var(--f); font-weight: 900; font-size: 1.05em; text-shadow: 0 1px 0 #000; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tafelchen .platz { position: static; font-size: 2.4em; line-height: 0.9; }
+  .tafelchen .zeile2 { grid-area: z2; display: flex; gap: 0.8em; font-weight: 800; font-style: italic; opacity: 0.9; }
+  .tafelchen .runde { position: static; font-size: 1em; }
+  .tafelchen .zeit { position: static; font-size: 0.95em; }
+  .tafelchen .item { grid-area: item; position: relative; right: auto; top: auto; width: 3.4em; height: 3.4em; font-size: 1.2em; }
+  .tafelchen .item b { font-size: 45%; }
+  .tafelchen .meldung { position: absolute; top: 100%; left: 0; right: auto; margin-top: 0.3em; white-space: nowrap; text-align: left; font-size: 1.7em; }
+  .tafelchen.lu .meldung, .tafelchen.ru .meldung { top: auto; bottom: 100%; margin: 0 0 0.3em; }
+  .tafelchen.ro .meldung, .tafelchen.ru .meldung { left: auto; right: 0; text-align: right; }
+  .tafelchen .meldung.klein { font-size: 1.15em; }
+  .marke { position: absolute; left: 0; top: 0; padding: 0.15em 0.5em; border-radius: 0.6em; background: var(--f); color: #fff; font-weight: 900; font-size: clamp(11px, 1.8vmin, 16px); text-shadow: 0 1px 0 #0009; box-shadow: 0 2px 8px #000a, 0 0 0 2px #fff; will-change: transform; }
+  .marke::after { content: ''; position: absolute; left: 50%; bottom: -7px; margin-left: -6px; border: 6px solid transparent; border-top-color: #fff; border-bottom: 0; }
+  .gross-meldung { position: absolute; left: 0; right: 0; top: 38%; text-align: center; font-weight: 900; font-style: italic; font-size: clamp(50px, 16vmin, 180px); color: #fff; text-shadow: 0 5px 0 #000b, 0 0 40px #ff8a00aa; }
+  .stand { position: absolute; left: 1.2%; top: 50%; transform: translateY(-50%); display: grid; gap: 2px; font-weight: 800; font-size: clamp(10px, 1.6vmin, 14px); opacity: 0.92; }
+  .stand div { padding: 0.15em 0.6em 0.15em 0.3em; border-radius: 0.5em; background: #0a0c14b0; white-space: nowrap; }
+  .stand div.ich { background: #ffb020d0; color: #111; }
+  .stand i { display: inline-block; width: 0.7em; height: 0.7em; border-radius: 50%; margin-right: 0.4em; vertical-align: -0.05em; box-shadow: 0 0 0 1px #000a; }
+  @media (max-aspect-ratio: 1/1) { .stand { display: none; } }
   #karte { position: absolute; opacity: 0.92; filter: drop-shadow(0 3px 6px #000a); }
 
   #menue { display: grid; place-items: center; background: radial-gradient(ellipse at center, #0000 30%, #000a 100%); }
@@ -50,7 +73,7 @@
   #laden { display: grid; place-items: center; font-weight: 900; font-style: italic; font-size: 5vmin; background: #0d0f16; }
   .bild .logo { font-size: 13.5vmin; }
 </style>
-<script type="importmap">{ "imports": { "three": "./three.module.min.js" } }</script>
+<script type="importmap">{ "imports": { "three": "./three.module.min.js", "three/addons/": "./addons/" } }</script>
 </head>
 <body>
 <canvas id="bild"></canvas>

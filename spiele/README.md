@@ -48,13 +48,16 @@ In einer Runde rechnet die Arena nur beim Gastgeber. Jedes andere Gerät wird zu
 
 ## Fernlenker
 
-`fernlenker/` ist ein 3D-Rennen mit ferngesteuerten Buggys (Werkstatt 3), schräg von oben gesehen, mit three.js (liegt als `three.module.min.js` bei, Lizenz in `three.LIZENZ.txt`). Kein Bauschritt: Die Module unter `js/` laufen so, wie sie sind.
+`fernlenker/` ist ein 3D-Rennen mit ferngesteuerten Buggys (Werkstatt 3), mit three.js (liegt als `three.module.min.js` bei, dazu unter `addons/` die Nachbearbeitung aus three.js, Lizenz in `three.LIZENZ.txt`). Kein Bauschritt: Die Module unter `js/` laufen so, wie sie sind.
 
-- **Fünf Strecken:** Hinterhof-Ring (Asphalt), Dünensprung (Sand mit Schanzen), Baustellen-Acht (mit Brücke über die Kreuzung), Eiskanal (rutschig), Neonhafen (nachts). Einzelrennen oder Meisterschaft über alle fünf mit Punkten.
+- **Feste Kamera:** Eine Kamera schaut schräg von oben auf die ganze Strecke und bewegt sich nur ein wenig. Alle Fahrer an einem Gerät fahren auf demselben Bild, jeder hat eine Tafel in einer Ecke und eine Marke über seinem Auto. In den Optionen gibt es stattdessen „Hinter dem Auto“ und „Folgen von oben“ (dann mit geteiltem Bildschirm).
+- **Grafik:** Jede Strecke ist ein kleines Diorama mit 3D-Banden (Reifenstapel, Strohballen, Betonelemente, Schneewälle, Leitplanken mit Neon), Tribüne mit Publikum, Startampel, Fahrbahn mit Relief, Reifenspuren, Spiegelungen auf Lack, Wasser und nassem Asphalt. Bei „Schön“ und „Ultra“ kommen Leuchten, Miniatur-Unschärfe oben und unten und eine Farbabstimmung dazu (`js/grafik.js`), „Schnell“ lässt das und die Schatten weg.
+
+- **Fünf Strecken:** Hinterhof-Ring (Asphalt), Dünensprung (Sand mit Schanzen), Baustellen-Acht (mit Brücke über die Kreuzung), Eiskanal (rutschig), Neonhafen (nachts). Eine Runde dauert 20 bis 30 Sekunden, gefahren werden 1 bis 20 Runden (Vorgabe 5). Einzelrennen oder Meisterschaft über alle fünf mit Punkten.
 - **Kisten** geben je nach Platz einen Gegenstand: Turbo (3×), Rakete (sucht das Auto vor einem), Funkenkugeln (3×, prallen von der Bande ab), Ölfleck, Minen (2×), Schild, Störsender (alle vor einem stottern kurz). Dazu Turbo-Felder auf der Strecke.
-- **Mehrspieler an einem Gerät:** bis zu 4 Controller, geteilter Bildschirm. Im Auswahlmenü A drücken zum Mitfahren, B zum Aussteigen. Computer-Fahrer füllen auf bis zu 8 auf.
+- **Mehrspieler an einem Gerät:** bis zu 4 Controller auf einem gemeinsamen Bild. Im Auswahlmenü A drücken zum Mitfahren, B zum Aussteigen. Computer-Fahrer füllen auf bis zu 8 auf.
 - **Runde:** Jedes Gerät fährt seine eigenen Autos (auch mehrere Controller je Gerät), der Gastgeber fährt die KI, wählt Strecke und startet. Treffer entscheidet das Gerät, dem das getroffene Auto gehört.
-- **Steuerung:** Stick/Steuerkreuz lenkt, A oder Stick hoch = Gas, B oder Stick runter = Bremse/Rückwärts, X/LB/RB = Gegenstand (mit runter nach hinten), Y = zurück auf die Strecke, START = Pause. Tastatur: Pfeile/WASD, Leertaste = Gegenstand, R = zurück. In den Optionen gibt es automatisches Gas, Kamera „hoch von oben“, Grafikstufen und Musik an/aus.
+- **Steuerung:** Stick/Steuerkreuz lenkt, A oder Stick hoch = Gas, B oder Stick runter = Bremse/Rückwärts, X/LB/RB = Gegenstand (mit runter nach hinten), Y = zurück auf die Strecke, START = Pause. Tastatur: Pfeile/WASD, Leertaste = Gegenstand, R = zurück. In den Optionen gibt es automatisches Gas, die Kamera, Grafikstufen und Musik an/aus.
 - **Prüfen:** `?test&strecke=2&ki=5&spieler=2` (gleich ins Rennen), `?autopilot` (eigene Autos fährt die KI), `?draufsicht&strecke=n` (Strecke von oben), `?bild` (Kartenbild). Im Runde-Prüfstand: `runde-pruefstand.html?spiel=fernlenker&n=3&ms=0`, dann `lauf(sekunden)`.
 - **Kartenbild:** `karte-bild.png` (mit `?bild` und WebGL aufgenommen). `presse.sh` nimmt es statt des Bildschirmfotos, weil Chrome ohne Grafikkarte kein 3D zeichnet.
 
