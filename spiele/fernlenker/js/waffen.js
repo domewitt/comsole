@@ -12,12 +12,17 @@ export const ITEMS = {
   mine: { name: 'Mine', zeichen: '💣', farbe: '#e03a3a', munition: 2 },
   schild: { name: 'Schild', zeichen: '🛡', farbe: '#7fe3ff', munition: 1 },
   stoer: { name: 'Störsender', zeichen: '📡', farbe: '#c77dff', munition: 1 },
+  nitro: { name: 'Nitro', zeichen: '🔥', farbe: '#ff3a1a', munition: 1 },           // langer Turbo
+  dreirakete: { name: 'Dreifachrakete', zeichen: '🎯', farbe: '#ff2a6a', munition: 1 }, // drei Raketen auf die drei vor einem
+  schleim: { name: 'Schleim', zeichen: '🧪', farbe: '#6bdc3a', munition: 1 },       // klebt, bremst, dreht aber nicht
+  huepfer: { name: 'Hüpfer', zeichen: '🦘', farbe: '#ffd23f', munition: 2 },        // Sprung über Öl, Minen und Geschosse
+  blitz: { name: 'Blitz', zeichen: '🌩', farbe: '#fff35a', munition: 1 },           // alle anderen schrumpfen kurz
 };
 
 // Wer weiter hinten liegt, bekommt die besseren Sachen. anteil: 0 = vorne, 1 = ganz hinten
 export function zieheItem(anteil, zufall = Math.random) {
-  const vorne = { oel: 24, mine: 20, kugel: 26, schild: 16, turbo: 14 };
-  const hinten = { rakete: 28, turbo: 30, stoer: 22, kugel: 14, schild: 6 };
+  const vorne = { oel: 20, mine: 18, kugel: 24, schild: 14, turbo: 12, schleim: 16, huepfer: 12 };
+  const hinten = { rakete: 22, turbo: 22, stoer: 16, kugel: 12, schild: 6, nitro: 18, dreirakete: 14, blitz: 7, huepfer: 6 };
   const t = Math.max(0, Math.min(1, anteil));
   const gewicht = {};
   for (const k of Object.keys(ITEMS)) gewicht[k] = (vorne[k] || 2) * (1 - t) + (hinten[k] || 2) * t;
@@ -35,7 +40,8 @@ function modelle() {
   geo.spitze = new THREE.ConeGeometry(0.16, 0.4, 10); geo.spitze.rotateX(Math.PI / 2); geo.spitze.translate(0, 0, 0.75);
   geo.flosse = new THREE.BoxGeometry(0.6, 0.04, 0.25); geo.flosse.translate(0, 0, -0.45);
   geo.kugel = new THREE.SphereGeometry(0.5, 14, 10);
-  geo.oel = new THREE.CircleGeometry(2.3, 24); geo.oel.rotateX(-Math.PI / 2);
+  geo.oel = new THREE.CircleGeometry(1.3, 24); geo.oel.rotateX(-Math.PI / 2);
+  geo.tropfen = new THREE.SphereGeometry(0.28, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2);
   geo.mine = new THREE.SphereGeometry(0.5, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2);
   geo.licht = new THREE.SphereGeometry(0.13, 8, 6); geo.licht.translate(0, 0.48, 0);
   geo.dorn = new THREE.ConeGeometry(0.08, 0.3, 5);
@@ -56,6 +62,10 @@ function baue(art) {
   } else if (art === 'oel') {
     const m = new THREE.Mesh(geo.oel, new THREE.MeshStandardMaterial({ color: '#16120e', roughness: 0.05, metalness: 0.6, transparent: true, opacity: 0.92 }));
     m.scale.set(1, 1, 0.8); m.renderOrder = 1; g.add(m);
+  } else if (art === 'schleim') {
+    const mat = new THREE.MeshStandardMaterial({ color: '#58c42a', emissive: '#2f8a10', emissiveIntensity: 0.5, roughness: 0.15, transparent: true, opacity: 0.9 });
+    const m = new THREE.Mesh(geo.oel, mat); m.scale.set(1.1, 1, 0.9); m.renderOrder = 1; g.add(m);
+    for (let k = 0; k < 5; k++) { const t = new THREE.Mesh(geo.tropfen, mat); const w = k * 1.3; t.position.set(Math.cos(w) * 0.7, 0, Math.sin(w) * 0.6); t.scale.setScalar(0.6 + (k % 3) * 0.3); g.add(t); }
   } else if (art === 'mine') {
     g.add(new THREE.Mesh(geo.mine, new THREE.MeshStandardMaterial({ color: '#2a2c31', metalness: 0.6, roughness: 0.4 })));
     const l = new THREE.Mesh(geo.licht, new THREE.MeshBasicMaterial({ color: '#ff2a2a' })); l.name = 'licht'; g.add(l);
@@ -82,10 +92,23 @@ export class Waffen {
     if (art === 'turbo') { auto.turbo = 1.25; sp.ton.turbo(auto); return; }
     if (art === 'schild') { auto.schild = 9; sp.ton.schild(auto); return; }
     if (art === 'stoer') { this.stoeren(auto.id); sp.netz.sende({ t: 'j', a: auto.id }); return; }
+    if (art === 'nitro') { auto.turbo = 3.2; sp.ton.turbo(auto); return; }
+    if (art === 'huepfer') { if (auto.boden) { auto.vy = 17; auto.boden = false; auto.y += 0.1; } auto.huepf = 1.2; sp.ton.huepf(auto); return; }
+    if (art === 'blitz') { this.blitzen(auto.id); sp.netz.sende({ t: 'b', a: auto.id }); return; }
+    if (art === 'dreirakete') {
+      // Drei Raketen, leicht gefächert, auf die drei Autos vor einem (sonst auf das nächste)
+      const ziele = this.zieleVor(auto, 3);
+      [-0.22, 0, 0.22].forEach((dw, k) => {
+        const w = auto.winkel + dw, d = { id: sp.netz.ich + '-' + (++this.zaehler), art: 'rakete', von: auto.id, x: auto.x + Math.sin(w) * 2, z: auto.z + Math.cos(w) * 2, w, v: Math.max(56, auto.vorwaerts + 20), ziel: ziele[k] ?? ziele[0] ?? null };
+        this.neu(d); sp.netz.sende({ t: 'w', d });
+      });
+      sp.ton.schuss('rakete', auto);
+      return;
+    }
     const fx = Math.sin(auto.winkel), fz = Math.cos(auto.winkel);
     const id = sp.netz.ich + '-' + (++this.zaehler);
     let d;
-    if (art === 'oel' || art === 'mine') {
+    if (art === 'oel' || art === 'mine' || art === 'schleim') {
       d = { id, art, von: auto.id, x: auto.x - fx * 2.6, z: auto.z - fz * 2.6, w: auto.winkel, v: 0 };
       if (rueck === 'vorne') { d.x = auto.x + fx * 6; d.z = auto.z + fz * 6; }
     } else {
@@ -97,6 +120,11 @@ export class Waffen {
     this.neu(d);
     sp.netz.sende({ t: 'w', d });
     sp.ton.schuss(art, auto);
+  }
+
+  // Die n nächsten Autos vor einem
+  zieleVor(auto, n) {
+    return this.spiel.autos.filter((a) => a !== auto && !a.fertig && a.s > auto.s).sort((a, b) => a.s - b.s).slice(0, n).map((a) => a.id);
   }
 
   // Das nächste Auto vor einem (nach Weg auf der Strecke)
@@ -128,7 +156,7 @@ export class Waffen {
     const g = this.liste[k];
     this.spiel.szene.remove(g.mesh);
     this.liste.splice(k, 1);
-    if (knall && g.art !== 'oel') { this.spiel.effekte.knall(g.x, g.y, g.z, g.art === 'kugel' ? 0.6 : 1); this.spiel.ton.knall(g.art === 'kugel' ? 0.6 : 1, g); }
+    if (knall && g.art !== 'oel' && g.art !== 'schleim') { this.spiel.effekte.knall(g.x, g.y, g.z, g.art === 'kugel' ? 0.6 : 1); this.spiel.ton.knall(g.art === 'kugel' ? 0.6 : 1, g); }
     return g;
   }
 
@@ -144,6 +172,20 @@ export class Waffen {
       if (a.schild > 0) { a.schild = 0; continue; }
       a.stoer = 2.6;
     }
+  }
+
+  // Blitz: alle anderen (nicht der Absender, nicht mit Schild) werden kurz klein und langsam
+  blitzen(vonId) {
+    const sp = this.spiel, von = sp.autos.find((a) => a.id === vonId);
+    sp.ton.blitz();
+    for (const a of sp.autos) {
+      if (a.id === vonId || a.fertig) continue;
+      sp.effekte.blitze(a.x, a.y + 1, a.z); sp.effekte.blitze(a.x, a.y + 2, a.z);
+      if (!sp.gehoertMir(a)) continue;
+      if (a.schild > 0) { a.schild = 0; continue; }
+      a.klein = 4; a.vx *= 0.6; a.vz *= 0.6;
+    }
+    if (von) sp.effekte.ring(von.x, von.y, von.z, '#fff35a', 50, 0.8);
   }
 
   schritt(dt, zeit) {
@@ -188,23 +230,26 @@ export class Waffen {
         const l = g.mesh.getObjectByName('licht');
         if (l) l.visible = Math.floor(zeit * 4) % 2 === 0;
         if (g.t > 45) { this.weg(g.id); continue; }
-      } else if (g.art === 'oel') {
+      } else if (g.art === 'oel' || g.art === 'schleim') {
         if (g.t > 30) { this.weg(g.id, false); continue; }
         g.mesh.children[0].material.opacity = Math.min(0.92, (30 - g.t) / 2);
       }
-      g.mesh.position.set(g.x, g.art === 'oel' ? g.y + 0.06 : g.art === 'mine' ? g.y + 0.02 : g.y, g.z);
+      g.mesh.position.set(g.x, g.art === 'oel' || g.art === 'schleim' ? g.y + 0.06 : g.art === 'mine' ? g.y + 0.02 : g.y, g.z);
       g.mesh.rotation.y = g.w;
       if (g.art === 'kugel') g.mesh.rotation.x += dt * 10;
 
       // Treffer bei meinen Autos
       for (const a of sp.autos) {
         if (!sp.gehoertMir(a) || a.schutz > 0) continue;
-        if (a.id === g.von && g.t < (g.art === 'oel' || g.art === 'mine' ? 1.2 : 0.35)) continue;
+        const liegt = g.art === 'oel' || g.art === 'mine' || g.art === 'schleim';
+        if (a.id === g.von && g.t < (liegt ? 1.2 : 0.35)) continue;
         if (g.art === 'oel' && (a.dreh > 0 || (a.oelSperre || 0) > zeit)) continue;
-        const r = g.art === 'oel' ? 2.2 : g.art === 'mine' ? 1.7 : 1.6;
+        if (g.art === 'schleim' && (a.klebe || 0) > 0.5) continue;
+        if (a.huepf > 0 && !a.boden) continue; // im Sprung drüber weg
+        const r = g.art === 'oel' ? 1.5 : g.art === 'schleim' ? 1.6 : g.art === 'mine' ? 1.7 : 1.6;
         if ((a.x - g.x) ** 2 + (a.z - g.z) ** 2 > r * r || Math.abs(a.y - g.y) > 3) continue;
         sp.treffer(a, g.art, g.id, g.von);
-        if (g.art !== 'oel') break;
+        if (g.art !== 'oel' && g.art !== 'schleim') break;
       }
     }
   }

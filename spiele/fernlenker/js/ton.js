@@ -94,6 +94,9 @@ export class Ton {
   knall(staerke = 1, ort) { this.geraeusch(0.8 * staerke + 0.3, { laut: 0.7 * staerke, von: 1800, bis: 60, ort }); this.ton(90, 0.5, { typ: 'sine', bis: 35, laut: 0.4 * staerke, ort }); }
   dreher(ort) { this.ton(700, 0.6, { typ: 'triangle', bis: 180, laut: 0.1, ort }); this.geraeusch(0.5, { laut: 0.2, von: 4000, bis: 1500, typ: 'bandpass', q: 4, ort }); }
   bande(staerke, ort) { this.geraeusch(0.18, { laut: Math.min(0.4, staerke / 40), von: 900, bis: 120, ort }); }
+  huepf(ort) { this.ton(260, 0.3, { typ: 'triangle', bis: 900, laut: 0.12, ort }); }
+  platsch(ort) { this.geraeusch(0.3, { laut: 0.25, von: 700, bis: 150, typ: 'bandpass', q: 3, ort }); this.ton(160, 0.25, { typ: 'sine', bis: 70, laut: 0.15, ort }); }
+  blitz() { this.geraeusch(0.9, { laut: 0.45, von: 6000, bis: 200 }); this.ton(1800, 0.4, { typ: 'sawtooth', bis: 120, laut: 0.06 }); }
   landung(ort) { this.ton(110, 0.2, { typ: 'sine', bis: 50, laut: 0.25, ort }); }
   stoer() { for (let i = 0; i < 6; i++) this.ton(400 + Math.random() * 1400, 0.09, { typ: 'square', laut: 0.06, nach: i * 0.07 }); }
   gestoert(ort) { this.geraeusch(0.4, { laut: 0.18, von: 3000, bis: 2500, typ: 'bandpass', q: 8, ort }); }

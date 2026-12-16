@@ -185,7 +185,7 @@ export class Auto {
     this.x = p.x; this.y = p.y; this.z = p.z; this.winkel = p.winkel;
     this.vx = this.vz = this.vy = 0; this.boden = true; this.gier = 0;
     this.i = p.i; this.s = s; this.zuletztS = s; this.runde = 0; this.fertig = false; this.zielZeit = 0;
-    this.item = null; this.munition = 0; this.dreh = this.turbo = this.schild = this.stoer = this.schutz = 0;
+    this.item = null; this.munition = 0; this.dreh = this.turbo = this.schild = this.stoer = this.schutz = 0; this.klebe = this.klein = this.huepf = 0;
     this.besteRunde = 0; this.letzteRunde = 0; this.rundenStart = 0; this.falsch = 0; this.steckt = 0;
     const info = finde(st, this.x, this.y, this.z, this.i); this.bodenVorher = info.hoehe;
   }
@@ -195,8 +195,14 @@ export class Auto {
     const sMod = ((this.s % st.L) + st.L) % st.L;
     const p = punktBei(st, sMod, 0);
     this.x = p.x; this.y = p.y + 0.3; this.z = p.z; this.winkel = p.winkel; this.i = p.i;
-    this.vx = this.vz = this.vy = 0; this.gier = 0; this.dreh = 0; this.stoer = 0; this.schutz = 1.5;
+    this.vx = this.vz = this.vy = 0; this.gier = 0; this.dreh = 0; this.stoer = 0; this.klebe = this.klein = 0; this.schutz = 1.5;
     this.bodenVorher = p.y; this.steckt = 0; this.falsch = 0;
+  }
+
+  // Getroffen: in „dauer“ Sekunden genau einmal um sich selbst, dann weiter in die alte Richtung
+  drehen(dauer, richtung) {
+    if (this.dreh <= 0) this.drehStart = this.winkel;
+    this.dreh = dauer; this.drehDauer = dauer; this.drehRichtung = richtung;
   }
 
   get tempo() { return Math.hypot(this.vx, this.vz); }
@@ -215,7 +221,13 @@ export class Auto {
       const flacker = Math.sin(spielZeit * 23 + this.nummer) > 0.1;
       if (flacker) { gas *= 0.25; lenk = lenk * 0.3 + Math.sin(spielZeit * 9 + this.nummer * 2) * 0.7; }
     }
-    if (this.dreh > 0) { this.dreh -= dt; gas = 0; bremse = 0; lenk = 0; }
+    if (this.dreh > 0) {
+      this.dreh -= dt; gas = 0; bremse = 0; lenk = 0;
+      if (this.dreh <= 0) { this.winkel = this.drehStart; this.gier = 0; } // ganze Runde gedreht: wieder die alte Richtung
+    }
+    if (this.klebe > 0) this.klebe -= dt;
+    if (this.klein > 0) this.klein -= dt;
+    if (this.huepf > 0) this.huepf -= dt;
     if (this.fertig && !this.mein && !this.ki) gas = Math.min(gas, 0.5);
     if (this.schutz > 0) this.schutz -= dt;
     if (this.turbo > 0) this.turbo -= dt;
@@ -228,6 +240,8 @@ export class Auto {
     let vmax = this.turbo > 0 ? P.turboMax : P.vmax * (this.tempoFaktor || 1);
     if (neben && this.turbo <= 0) vmax *= 0.55;
     if (this.stoer > 0) vmax *= 0.7;
+    if (this.klebe > 0 && this.turbo <= 0) vmax *= 0.45;
+    if (this.klein > 0) vmax *= 0.62;
 
     if (this.boden) {
       if (this.turbo > 0) gas = 1;
@@ -251,7 +265,7 @@ export class Auto {
       this.gier *= Math.exp(-2 * dt);
       this.gier += -lenk * 0.8 * dt;
     }
-    if (this.dreh > 0) this.gier = 11 * this.drehRichtung;
+    if (this.dreh > 0) this.gier = (Math.PI * 2 / this.drehDauer) * this.drehRichtung;
     this.winkel += this.gier * dt;
 
     const nfx = Math.sin(this.winkel), nfz = Math.cos(this.winkel);
@@ -351,5 +365,8 @@ export class Auto {
     m.schild.visible = this.schild > 0;
     if (m.schild.visible) { m.schild.rotation.y += dt * 2; m.schild.material.opacity = 0.22 + Math.sin(performance.now() / 90) * 0.06; }
     w.visible = !(this.schutz > 0 && Math.floor(this.schutz * 10) % 2 === 0);
+    // Blitz: klein geschrumpft
+    const gross = 1.15 * (this.klein > 0 ? 0.55 : 1);
+    w.scale.setScalar(w.scale.x + (gross - w.scale.x) * Math.min(1, dt * 8));
   }
 }
