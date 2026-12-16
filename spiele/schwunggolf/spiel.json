@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "id": "schwunggolf",
+  "titel": "Schwunggolf",
+  "version": "0.1",
+  "von": "CoMsole",
+  "spieler": [1, 4],
+  "art": "Sport",
+  "controller": true,
+  "touch": true,
+  "farbe": "#2f7d3a",
+  "abgeleitet_von": null,
+  "datum": "2026-12-16"
+}

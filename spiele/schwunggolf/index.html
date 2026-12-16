@@ -1,0 +1,1838 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Schwunggolf</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; height: 100%; overflow: hidden;
+    background: #173d22; color: #fff;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+    -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+  canvas#leinwand { position: fixed; left: 0; top: 0; display: block; touch-action: none; }
+  button { font: inherit; color: inherit; border: 0; cursor: pointer; background: none; padding: 0; }
+  [hidden] { display: none !important; }
+  .fokus { outline: 3px solid #ffd84f; outline-offset: 2px; }
+
+  /* ---------- Anzeige im Spiel ---------- */
+  #oben {
+    position: fixed; left: 0; right: 0; top: 0; display: flex; gap: 6px; justify-content: space-between; align-items: flex-start;
+    padding: calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 8px) 0 calc(env(safe-area-inset-left) + 8px);
+    pointer-events: none;
+  }
+  .feld {
+    background: rgba(9, 28, 15, .74); border-radius: 14px; padding: 6px 11px; line-height: 1.2;
+    display: flex; flex-direction: column; box-shadow: 0 2px 10px rgba(0,0,0,.25); min-width: 0;
+  }
+  .feld b { font-size: 16px; white-space: nowrap; }
+  .feld span { font-size: 12px; opacity: .85; white-space: nowrap; }
+  #spielerInfo { align-items: center; text-align: center; }
+  #windInfo { flex-direction: row; align-items: center; gap: 6px; }
+  #windInfo canvas { width: 30px; height: 30px; }
+  #abstand {
+    position: fixed; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top) + 62px);
+    background: rgba(255,255,255,.92); color: #123; font-weight: 800; font-size: 15px;
+    padding: 4px 12px; border-radius: 99px; pointer-events: none; white-space: nowrap;
+  }
+  #unten {
+    position: fixed; left: 0; right: 0; bottom: 0; display: flex; align-items: flex-end; gap: 6px;
+    padding: 0 calc(env(safe-area-inset-right) + 8px) calc(env(safe-area-inset-bottom) + 10px) calc(env(safe-area-inset-left) + 8px);
+    pointer-events: none;
+  }
+  .k {
+    pointer-events: auto; background: rgba(9, 28, 15, .8); border-radius: 14px; height: 52px; min-width: 40px;
+    font-size: 20px; box-shadow: 0 2px 10px rgba(0,0,0,.25); display: flex; align-items: center; justify-content: center;
+  }
+  .k:active { background: rgba(40, 80, 50, .9); }
+  #schlaeger { flex-direction: column; min-width: 92px; padding: 0 8px; line-height: 1.15; }
+  #schlaeger b { font-size: 15px; white-space: nowrap; }
+  #schlaeger span { font-size: 12px; opacity: .85; }
+  #schlag {
+    margin-left: auto; height: 64px; min-width: 118px; padding: 0 18px; border-radius: 32px;
+    background: linear-gradient(#ffe066, #f0a020); color: #2b1a00; font-weight: 900; font-size: 17px; letter-spacing: .03em;
+  }
+  #schlag:disabled { filter: grayscale(.8) brightness(.7); }
+  #seite {
+    position: fixed; right: calc(env(safe-area-inset-right) + 8px); bottom: calc(env(safe-area-inset-bottom) + 84px);
+    display: flex; flex-direction: column; gap: 6px; pointer-events: none;
+  }
+  #seite .k { width: 46px; height: 46px; border-radius: 23px; font-size: 18px; }
+  #meter {
+    position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 84px);
+    width: min(70vw, 420px); height: 20px; border-radius: 10px; background: rgba(9,28,15,.8); overflow: hidden;
+    box-shadow: 0 0 0 2px rgba(255,255,255,.7); pointer-events: none;
+  }
+  #meterFuell { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg, #7ee07a, #ffe066 75%, #ff6b4a 91%); }
+  #meterMarke { position: absolute; top: -2px; bottom: -2px; width: 3px; background: #fff; box-shadow: 0 0 4px #000; }
+  #meterVoll { position: absolute; top: 0; bottom: 0; width: 2px; left: 90.9%; background: rgba(255,255,255,.5); }
+  #hilfe {
+    position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 112px);
+    font-size: 13px; background: rgba(9,28,15,.65); padding: 4px 10px; border-radius: 8px; pointer-events: none;
+    white-space: nowrap; transition: opacity .6s;
+  }
+  #meldung {
+    position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); text-align: center; pointer-events: none;
+    text-shadow: 0 2px 8px rgba(0,0,0,.7); transition: opacity .35s; opacity: 0;
+  }
+  #meldung b { display: block; font-size: clamp(28px, 8vw, 54px); font-weight: 900; }
+  #meldung span { display: block; font-size: 17px; margin-top: 4px; }
+  #schlagInfo {
+    position: fixed; left: calc(env(safe-area-inset-left) + 8px); top: calc(env(safe-area-inset-top) + 100px);
+    background: rgba(9,28,15,.74); border-radius: 12px; padding: 6px 10px; font-size: 13px; line-height: 1.35;
+    pointer-events: none; transition: opacity .6s;
+  }
+
+  /* ---------- Schwung-Fenster: groß und gut zu sehen, auch aus dem Augenwinkel ---------- */
+  #schwung {
+    position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    background: rgba(8, 20, 12, .86); text-align: center; padding: 24px; box-sizing: border-box; transition: background .2s;
+  }
+  #schwung.bereit { background: rgba(30, 150, 60, .92); }
+  #schwungText { font-size: clamp(30px, 9vw, 64px); font-weight: 900; line-height: 1.1; }
+  #schwungHinweis { font-size: 16px; max-width: 460px; opacity: .9; line-height: 1.4; }
+  #schwungAbbruch { pointer-events: auto; position: absolute; top: calc(env(safe-area-inset-top) + 12px); right: calc(env(safe-area-inset-right) + 12px);
+    background: rgba(255,255,255,.15); padding: 10px 16px; border-radius: 12px; font-size: 15px; }
+  #schwungBalken { width: min(60vw, 320px); height: 10px; border-radius: 5px; background: rgba(255,255,255,.2); overflow: hidden; }
+  #schwungBalken div { height: 100%; width: 0; background: #fff; }
+
+  /* ---------- Menüs ---------- */
+  .menue {
+    position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 12px); box-sizing: border-box;
+    background: radial-gradient(ellipse at 50% 30%, rgba(30,90,45,.86), rgba(6,22,12,.96)); overflow: auto; gap: 10px;
+  }
+  /* Ist der Platz zu knapp, rutscht nichts oben aus dem Bild: oben und unten automatischer Rand statt Zentrieren */
+  .menue { justify-content: flex-start; }
+  .menue > :first-child { margin-top: auto; }
+  .menue > :last-child { margin-bottom: auto; }
+  @media (max-height: 520px) {
+    .menue { gap: 6px; }
+    .menue h1 { font-size: 34px !important; }
+    .unter { font-size: 13px; }
+    .tafel { padding: 6px 12px; gap: 5px; }
+    .gross { padding: 9px 28px; font-size: 17px; }
+    .sicherheit { font-size: 12px; }
+  }
+  .menue h1 { margin: 0; font-size: clamp(38px, 11vw, 68px); font-weight: 900; letter-spacing: -.02em; line-height: 1; text-shadow: 0 3px 0 #0b2a14; }
+  .menue h1 span { color: #ffd84f; }
+  .menue h2 { margin: 0; font-size: 26px; }
+  .unter { margin: 0; opacity: .85; font-size: 15px; text-align: center; }
+  .tafel { background: rgba(0,0,0,.28); border-radius: 18px; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; width: min(92vw, 460px); box-sizing: border-box; }
+  .zeile { display: flex; align-items: center; gap: 8px; justify-content: space-between; flex-wrap: wrap; }
+  .zeile > span { font-size: 14px; opacity: .85; }
+  .wahl { display: flex; gap: 6px; }
+  .wahl button, .klein {
+    pointer-events: auto; background: rgba(255,255,255,.12); padding: 8px 12px; border-radius: 10px; font-size: 14px;
+  }
+  .wahl button.an { background: #ffd84f; color: #2b1a00; font-weight: 800; }
+  #namen { display: flex; flex-wrap: wrap; gap: 6px; }
+  #namen input {
+    width: 92px; font: inherit; font-size: 14px; padding: 6px 8px; border-radius: 8px; border: 2px solid transparent;
+    background: rgba(255,255,255,.9); color: #123; box-sizing: border-box;
+  }
+  .gross {
+    pointer-events: auto; background: linear-gradient(#ffe066, #f0a020); color: #2b1a00; font-weight: 900; font-size: 19px;
+    padding: 14px 34px; border-radius: 30px; box-shadow: 0 4px 0 #9a5d06;
+  }
+  .gross.zwei { background: rgba(255,255,255,.14); color: #fff; box-shadow: none; font-size: 16px; padding: 10px 24px; }
+  .sicherheit { font-size: 13px; max-width: 460px; text-align: center; margin: 0; color: #ffe8a8; line-height: 1.35; }
+  .rekord { font-size: 14px; margin: 0; opacity: .85; }
+
+  /* ---------- Scorekarte ---------- */
+  .tabelle { overflow-x: auto; max-width: 96vw; }
+  table { border-collapse: collapse; font-size: 13px; background: #f6f1e1; color: #1d2b1f; border-radius: 10px; overflow: hidden; }
+  th, td { padding: 4px 5px; text-align: center; min-width: 20px; border: 1px solid #d9d0b4; }
+  th { background: #2f7d3a; color: #fff; font-weight: 700; }
+  td.name { text-align: left; font-weight: 700; white-space: nowrap; }
+  td.summe, th.summe { background: #e6dcc0; font-weight: 800; }
+  th.summe { background: #1f5a29; }
+  td .unter-par { display: inline-block; min-width: 18px; border: 2px solid #c62828; border-radius: 50%; }
+  td .ueber-par { display: inline-block; min-width: 18px; border: 2px solid #1d2b1f; }
+  td.jetzt { background: #fff3b0; }
+</style>
+</head>
+<body>
+<canvas id="leinwand"></canvas>
+
+<div id="spielAnzeige" hidden>
+  <div id="oben">
+    <div class="feld" id="lochInfo"><b>Loch 1</b><span>Par 4 · 360 m</span></div>
+    <div class="feld" id="spielerInfo"><b>Spieler 1</b><span>Schlag 1</span></div>
+    <div class="feld" id="windInfo"><canvas id="windPfeil" width="60" height="60"></canvas><div style="display:flex;flex-direction:column"><b id="windWert">0</b><span>km/h</span></div></div>
+  </div>
+  <div id="abstand">Fahne 0 m</div>
+  <div id="schlagInfo" style="opacity:0"></div>
+  <div id="hilfe">Ziehen zum Zielen · Tippen setzt das Ziel</div>
+  <div id="meter" hidden><div id="meterFuell"></div><div id="meterVoll"></div><div id="meterMarke"></div></div>
+  <div id="seite">
+    <button class="k" id="ueberblickKnopf" type="button" title="Überblick">⤢</button>
+    <button class="k" id="karteKnopf" type="button" title="Scorekarte">▦</button>
+  </div>
+  <div id="unten">
+    <button class="k" id="schlaegerMinus" type="button" aria-label="kleinerer Schläger">‹</button>
+    <button class="k" id="schlaeger" type="button"><b>Eisen 7</b><span>145 m</span></button>
+    <button class="k" id="schlaegerPlus" type="button" aria-label="größerer Schläger">›</button>
+    <button id="schlag" type="button">SCHLAG</button>
+  </div>
+  <div id="meldung"><b></b><span></span></div>
+</div>
+
+<div id="schwung" hidden>
+  <button id="schwungAbbruch" type="button">✕ Abbrechen</button>
+  <div id="schwungText">Ruhig halten</div>
+  <div id="schwungBalken"><div></div></div>
+  <div id="schwungHinweis"></div>
+</div>
+
+<div id="titel" class="menue" hidden>
+  <h1>Schwung<span>golf</span></h1>
+  <p class="unter">Golfplatz Lindenhain · 18 Löcher · Par 72<br>Dein Handy ist der Schläger.</p>
+  <div class="tafel">
+    <div class="zeile"><span>Spieler</span>
+      <div class="wahl"><button type="button" id="wenigerSpieler">−</button><button type="button" id="anzahl" disabled style="background:none;font-weight:800;min-width:24px">1</button><button type="button" id="mehrSpieler">+</button></div>
+    </div>
+    <div id="namen"></div>
+    <div class="zeile"><span>Schlagen</span>
+      <div class="wahl" id="steuerungWahl">
+        <button type="button" data-steuerung="schwingen">Handy schwingen</button>
+        <button type="button" data-steuerung="tippen">Kraftleiste</button>
+      </div>
+    </div>
+    <div class="zeile" id="staerkeZeile"><span>Schwungkraft</span>
+      <div class="wahl" id="staerkeWahl">
+        <button type="button" data-staerke="sanft">Sanft</button>
+        <button type="button" data-staerke="normal">Normal</button>
+        <button type="button" data-staerke="kraeftig">Kräftig</button>
+      </div>
+    </div>
+  </div>
+  <button class="gross" id="neueRunde" type="button">Neue Runde</button>
+  <button class="gross zwei" id="fortsetzen" type="button" hidden>Runde fortsetzen</button>
+  <p class="sicherheit" id="sicherheitText">Handy mit beiden Händen fest umgreifen, am besten mit Handschlaufe. Rundum 2&nbsp;m Platz lassen, drinnen „Sanft“ wählen.</p>
+  <p class="rekord" id="rekordText"></p>
+</div>
+
+<div id="karteFenster" class="menue" hidden>
+  <h2 id="karteTitel">Scorekarte</h2>
+  <div class="tabelle" id="karteTabelle"></div>
+  <p class="unter" id="karteUnter"></p>
+  <button class="gross" id="karteWeiter" type="button">Weiter</button>
+  <button class="gross zwei" id="karteTitelKnopf" type="button" hidden>Zum Titel</button>
+</div>
+
+<script>
+'use strict';
+// Schwunggolf: Golf auf einem erfundenen Platz mit 18 Löchern. Das Handy ist der Schläger:
+// Der Kreisel (Gyroskop) misst, wie schnell man schwingt (= Kraft) und wie sehr sich das Handy
+// im Treffmoment um die eigene Längsachse dreht (= offene oder geschlossene Schlagfläche, also Kurve).
+// Ohne Sensor (Computer, Fernseher, Controller) schlägt man mit einer Kraftleiste.
+//
+// Welt: Meter. Jedes Loch hat eigene Koordinaten, der Abschlag liegt bei (0, 0), x nach rechts, y nach vorn.
+// Die Kamera dreht die Welt so, dass die Zielrichtung auf dem Bildschirm immer nach oben zeigt.
+
+const suche = new URLSearchParams(location.search);
+const BILD = suche.has('bild');    // Standbild für die Karte
+const TEST = suche.has('test');    // gleich ins Spiel, ?test&loch=5 startet an Loch 5
+const STUMM = suche.has('stumm');
+const $ = (s) => document.querySelector(s);
+const klemme = (v, a, b) => Math.max(a, Math.min(b, v));
+const GRAD = Math.PI / 180;
+const ZWEI_PI = Math.PI * 2;
+
+// Gleichbleibender Zufall mit Startwert: Bäume und Wind sehen bei jedem Spiel gleich aus
+function zufallsQuelle(saat) {
+  let s = (saat >>> 0) || 1;
+  return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+}
+function lade(k, standard) { try { const v = localStorage.getItem(k); return v === null ? standard : JSON.parse(v); } catch (e) { return standard; } }
+function speichere(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* Speicher voll oder gesperrt: egal */ } }
+function loesche(k) { try { localStorage.removeItem(k); } catch (e) { /* egal */ } }
+
+// ---------- Schläger ----------
+// weite: Flug bei voller Kraft (m), roll: Anteil, den der Ball danach auf dem Fairway läuft,
+// hoehe: Gipfel der Flugbahn (m), streu: wie stark eine schiefe Schlagfläche den Ball krümmt
+const SCHLAEGER = [
+  { id: 'D', name: 'Driver', weite: 230, roll: 0.14, hoehe: 26, streu: 1.0 },
+  { id: 'H3', name: 'Holz 3', weite: 205, roll: 0.12, hoehe: 26, streu: 0.9 },
+  { id: 'HY', name: 'Hybrid', weite: 185, roll: 0.10, hoehe: 27, streu: 0.8 },
+  { id: 'E5', name: 'Eisen 5', weite: 170, roll: 0.08, hoehe: 28, streu: 0.75 },
+  { id: 'E6', name: 'Eisen 6', weite: 158, roll: 0.07, hoehe: 29, streu: 0.7 },
+  { id: 'E7', name: 'Eisen 7', weite: 145, roll: 0.06, hoehe: 30, streu: 0.65 },
+  { id: 'E8', name: 'Eisen 8', weite: 132, roll: 0.05, hoehe: 31, streu: 0.6 },
+  { id: 'E9', name: 'Eisen 9', weite: 120, roll: 0.045, hoehe: 32, streu: 0.55 },
+  { id: 'PW', name: 'Pitching-Wedge', weite: 105, roll: 0.04, hoehe: 32, streu: 0.5 },
+  { id: 'GW', name: 'Gap-Wedge', weite: 85, roll: 0.03, hoehe: 30, streu: 0.45 },
+  { id: 'SW', name: 'Sand-Wedge', weite: 65, roll: 0.02, hoehe: 26, streu: 0.4 },
+  { id: 'P', name: 'Putter', putter: true },
+];
+const PUTTER = SCHLAEGER.length - 1;
+
+// ---------- Untergrund ----------
+const LAGE_NAME = { abschlag: 'Abschlag', fairway: 'Fairway', vorgruen: 'Vorgrün', gruen: 'Grün', rough: 'Rough', bunker: 'Bunker', wasser: 'Wasser', aus: 'Aus' };
+// Bremsen beim Rollen (m/s²)
+const REIBUNG = { abschlag: 1.8, fairway: 1.8, vorgruen: 2.4, gruen: 1.0, rough: 5.5, bunker: 14, wasser: 30, aus: 3 };
+// Wie viel vom geplanten Auslauf nach der Landung übrig bleibt
+const AUFPRALL = { abschlag: 1, fairway: 1, vorgruen: 0.8, gruen: 0.7, rough: 0.25, bunker: 0.02, aus: 0.5, wasser: 0 };
+function lageFaktor(lage, s) {
+  if (s.putter) return 1;
+  const wedge = s.id === 'SW' || s.id === 'GW' || s.id === 'PW';
+  if (lage === 'bunker') return s.id === 'SW' ? 0.92 : 0.6;
+  if (lage === 'rough') return wedge ? 0.9 : 0.8;
+  if (s.id === 'D' && lage !== 'abschlag') return lage === 'fairway' ? 0.88 : 0.7;
+  if (lage === 'vorgruen' || lage === 'gruen') return 0.95;
+  return 1;
+}
+
+// ---------- Der Platz ----------
+// Jedes Loch: beine = [Länge, Knick in Grad] (Knick > 0: nach rechts), fw = Fairwaybreite,
+// fwStart = ab hier beginnt das Fairway (sonst 55 m), gruen = [halbe Breite, halbe Länge],
+// fahne = [vor/zurück, rechts/links] vom Grünmittelpunkt, gefaelle = [nach vorn, nach rechts] in m/s².
+// Hindernisse: s = Meter ab Abschlag entlang der Spielbahn, sg = Meter ab Grünmitte (negativ: davor),
+// q = seitlich (positiv: rechts), a = halbe Breite, b = halbe Länge.
+const PLATZ = {
+  name: 'Lindenhain',
+  loecher: [
+    { par: 4, beine: [[230, 0], [135, 14]], fw: 34, gruen: [13, 15], fahne: [4, -3], gefaelle: [-0.2, 0.15], hin: [
+      { t: 'bunker', s: 240, q: -24, a: 10, b: 6 }, { t: 'bunker', sg: -14, q: 15, a: 5, b: 8 }, { t: 'bunker', sg: -12, q: -15, a: 4, b: 7 }] },
+    { par: 3, beine: [[155, 0]], fw: 26, fwStart: 112, gruen: [14, 12], fahne: [-3, 4], gefaelle: [0.15, -0.25], hin: [
+      { t: 'wasser', s: 72, q: -4, a: 32, b: 25 }, { t: 'bunker', sg: -6, q: -16, a: 5, b: 7 }, { t: 'bunker', sg: 14, q: 4, a: 9, b: 4 }] },
+    { par: 5, beine: [[255, 0], [150, -18], [100, 12]], fw: 36, gruen: [12, 16], fahne: [5, 2], gefaelle: [0.1, 0.3], hin: [
+      { t: 'bunker', s: 250, q: 21, a: 9, b: 6 }, { t: 'bach', s: 318, breite: 7 }, { t: 'bunker', sg: -20, q: -12, a: 6, b: 5 },
+      { t: 'bunker', sg: 4, q: 15, a: 4, b: 9 }, { t: 'baum', s: 400, q: -17, r: 6 }] },
+    { par: 4, beine: [[220, 0], [165, -34]], fw: 32, gruen: [14, 13], fahne: [-4, -3], gefaelle: [-0.3, 0], hin: [
+      { t: 'wasser', s: 228, q: -42, a: 22, b: 36 }, { t: 'bunker', s: 215, q: 25, a: 10, b: 6 }, { t: 'bunker', sg: -10, q: 15, a: 5, b: 7 }] },
+    { par: 4, beine: [[330, 0]], fw: 26, gruen: [12, 14], fahne: [2, 3], gefaelle: [0.2, -0.2], hin: [
+      { t: 'bunker', s: 205, q: -15, a: 6, b: 9 }, { t: 'bunker', s: 212, q: 16, a: 6, b: 9 }, { t: 'bunker', s: 258, q: 0, a: 6, b: 4 },
+      { t: 'bunker', sg: -18, q: 0, a: 9, b: 4 }, { t: 'baum', s: 120, q: 23, r: 7 }] },
+    { par: 3, beine: [[185, 4]], fw: 28, fwStart: 145, gruen: [15, 13], fahne: [-4, -4], gefaelle: [-0.25, 0.2], hin: [
+      { t: 'bunker', sg: -17, q: -2, a: 14, b: 4 }, { t: 'bunker', sg: 3, q: -16, a: 4, b: 8 }, { t: 'bunker', sg: 6, q: 16, a: 4, b: 7 }] },
+    { par: 4, beine: [[250, 8], [160, -12]], fw: 32, gruen: [13, 15], fahne: [5, -3], gefaelle: [0.15, 0.25], hin: [
+      { t: 'wasser', s: 225, q: 46, a: 20, b: 72 }, { t: 'bunker', s: 245, q: -21, a: 9, b: 6 }, { t: 'bunker', sg: -8, q: -15, a: 5, b: 8 }] },
+    { par: 5, beine: [[240, -10], [200, 24], [80, 0]], fw: 34, gruen: [12, 15], fahne: [-3, 3], gefaelle: [-0.2, -0.25], hin: [
+      { t: 'bunker', s: 235, q: 22, a: 10, b: 6 }, { t: 'bach', s: 380, breite: 6 }, { t: 'bunker', s: 432, q: -17, a: 7, b: 10 },
+      { t: 'bunker', sg: -12, q: 14, a: 5, b: 8 }, { t: 'baum', s: 250, q: -19, r: 7 }] },
+    { par: 4, beine: [[270, 0], [130, -24]], fw: 34, gruen: [14, 13], fahne: [3, 4], gefaelle: [0.25, 0.1], hin: [
+      { t: 'bach', s: 345, breite: 7 }, { t: 'bunker', s: 262, q: 20, a: 9, b: 7 }, { t: 'bunker', sg: -6, q: -16, a: 5, b: 8 },
+      { t: 'bunker', sg: 13, q: 6, a: 9, b: 4 }] },
+    { par: 4, beine: [[200, 18], [175, -14]], fw: 32, gruen: [13, 14], fahne: [-4, 2], gefaelle: [-0.15, -0.3], hin: [
+      { t: 'bunker', s: 205, q: -22, a: 10, b: 7 }, { t: 'wasser', s: 120, q: 40, a: 18, b: 30 },
+      { t: 'bunker', sg: -12, q: 15, a: 5, b: 8 }, { t: 'bunker', sg: -12, q: -15, a: 5, b: 8 }] },
+    { par: 3, beine: [[135, -3]], fw: 24, fwStart: 100, gruen: [12, 11], fahne: [2, -3], gefaelle: [0.3, 0], hin: [
+      { t: 'bunker', sg: -2, q: -15, a: 4, b: 9 }, { t: 'bunker', sg: -2, q: 15, a: 4, b: 9 }, { t: 'bunker', sg: -15, q: 0, a: 10, b: 4 },
+      { t: 'bunker', sg: 14, q: 0, a: 9, b: 3 }] },
+    { par: 5, beine: [[235, 0], [245, -14]], fw: 36, gruen: [13, 16], fahne: [-5, -2], gefaelle: [0.2, 0.2], hin: [
+      { t: 'wasser', s: 330, q: -44, a: 20, b: 85 }, { t: 'bunker', s: 245, q: 22, a: 10, b: 7 }, { t: 'bunker', sg: -16, q: 13, a: 6, b: 6 },
+      { t: 'baum', s: 160, q: -21, r: 8 }] },
+    { par: 4, beine: [[200, -24], [145, 20]], fw: 30, gruen: [13, 13], fahne: [3, 3], gefaelle: [-0.3, -0.15], hin: [
+      { t: 'bunker', s: 200, q: 20, a: 10, b: 7 }, { t: 'bunker', s: 195, q: -24, a: 7, b: 7 }, { t: 'bunker', sg: -12, q: -14, a: 5, b: 7 }] },
+    { par: 4, beine: [[420, 0]], fw: 34, gruen: [13, 16], fahne: [-5, 3], gefaelle: [0.1, -0.3], hin: [
+      { t: 'bach', s: 250, breite: 8 }, { t: 'bunker', s: 225, q: 18, a: 8, b: 8 }, { t: 'bunker', s: 330, q: -17, a: 7, b: 10 },
+      { t: 'bunker', sg: -16, q: -13, a: 6, b: 6 }] },
+    { par: 4, beine: [[230, -6], [140, 16]], fw: 32, gruen: [14, 13], fahne: [4, -4], gefaelle: [-0.2, 0.3], hin: [
+      { t: 'bunker', s: 236, q: -22, a: 10, b: 6 }, { t: 'baum', s: 300, q: -15, r: 7 }, { t: 'bunker', sg: -12, q: 15, a: 5, b: 8 }] },
+    { par: 3, beine: [[165, 0]], fw: 26, fwStart: 148, gruen: [14, 13], fahne: [-3, 3], gefaelle: [0.2, -0.2], hin: [
+      { t: 'wasser', s: 92, q: 4, a: 40, b: 44 }, { t: 'bunker', sg: 10, q: -16, a: 5, b: 7 }, { t: 'bunker', sg: -4, q: 17, a: 4, b: 7 }] },
+    { par: 5, beine: [[280, 10], [250, -10]], fw: 36, gruen: [12, 16], fahne: [5, -3], gefaelle: [-0.25, -0.2], hin: [
+      { t: 'bunker', s: 270, q: 22, a: 10, b: 7 }, { t: 'bach', s: 300, breite: 7 }, { t: 'bunker', s: 440, q: 17, a: 7, b: 10 },
+      { t: 'bunker', s: 455, q: -18, a: 7, b: 8 }, { t: 'bunker', sg: -19, q: 0, a: 7, b: 4 }] },
+    { par: 4, beine: [[240, 0], [190, 28]], fw: 34, gruen: [14, 15], fahne: [-4, -4], gefaelle: [0.25, -0.2], hin: [
+      { t: 'wasser', s: 275, q: 50, a: 32, b: 70 }, { t: 'bunker', s: 245, q: -24, a: 10, b: 7 }, { t: 'bunker', sg: -12, q: -16, a: 5, b: 8 }] },
+  ],
+};
+const PAR_GESAMT = PLATZ.loecher.reduce((s, l) => s + l.par, 0);
+
+// ---------- Geometrie ----------
+function abstandStrecke(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+  let t = l2 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0;
+  t = klemme(t, 0, 1);
+  return Math.hypot(px - ax - dx * t, py - ay - dy * t);
+}
+function abstandLinie(pts, x, y) {
+  let m = Infinity;
+  for (let i = 0; i < pts.length - 1; i++) m = Math.min(m, abstandStrecke(x, y, pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y));
+  return m;
+}
+function inEllipse(e, x, y) {
+  const dx = x - e.x, dy = y - e.y, c = Math.cos(e.w), s = Math.sin(e.w);
+  const laengs = dx * c + dy * s, quer = dx * s - dy * c;
+  return (quer * quer) / (e.a * e.a) + (laengs * laengs) / (e.b * e.b) <= 1;
+}
+const winkel = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
+function winkelDiff(a, b) { let d = (b - a) % ZWEI_PI; if (d > Math.PI) d -= ZWEI_PI; if (d < -Math.PI) d += ZWEI_PI; return d; }
+
+// Baut aus der Beschreibung ein Loch mit allen Flächen in Weltkoordinaten
+function baueLoch(def, nr) {
+  const P = [{ x: 0, y: 0 }];
+  let h = Math.PI / 2, x = 0, y = 0;
+  for (const [laenge, knick] of def.beine) {
+    h -= knick * GRAD; x += Math.cos(h) * laenge; y += Math.sin(h) * laenge; P.push({ x, y });
+  }
+  const L = [0];
+  for (let i = 1; i < P.length; i++) L.push(L[i - 1] + Math.hypot(P[i].x - P[i - 1].x, P[i].y - P[i - 1].y));
+  const total = L[L.length - 1];
+  // Stelle auf der Spielbahn: Punkt und Richtung. Vor dem Abschlag und hinter dem Grün geht es geradeaus weiter.
+  function stelle(s) {
+    let i = 0;
+    while (i < P.length - 2 && s > L[i + 1]) i++;
+    const seg = L[i + 1] - L[i];
+    const dx = (P[i + 1].x - P[i].x) / seg, dy = (P[i + 1].y - P[i].y) / seg;
+    return { x: P[i].x + dx * (s - L[i]), y: P[i].y + dy * (s - L[i]), dx, dy };
+  }
+  function punktBei(s, q) { const p = stelle(s); return { x: p.x + p.dy * q, y: p.y - p.dx * q, w: Math.atan2(p.dy, p.dx) }; }
+  function teilLinie(s0, s1) {
+    const pts = [punktBei(s0, 0)];
+    for (let i = 1; i < P.length - 1; i++) if (L[i] > s0 && L[i] < s1) pts.push({ x: P[i].x, y: P[i].y });
+    pts.push(punktBei(s1, 0));
+    return pts;
+  }
+  const loch = { nr, par: def.par, P, L, total, stelle, punktBei, fw: def.fw, korridor: def.korridor || 48 };
+  const gr = punktBei(total, 0);
+  loch.gruen = { x: gr.x, y: gr.y, a: def.gruen[0], b: def.gruen[1], w: gr.w };
+  loch.vorgruen = { x: gr.x, y: gr.y, a: def.gruen[0] + 2.5, b: def.gruen[1] + 2.5, w: gr.w };
+  const vor = { x: Math.cos(gr.w), y: Math.sin(gr.w) }, rechts = { x: Math.sin(gr.w), y: -Math.cos(gr.w) };
+  loch.fahne = { x: gr.x + vor.x * def.fahne[0] + rechts.x * def.fahne[1], y: gr.y + vor.y * def.fahne[0] + rechts.y * def.fahne[1] };
+  loch.gefaelle = { x: vor.x * def.gefaelle[0] + rechts.x * def.gefaelle[1], y: vor.y * def.gefaelle[0] + rechts.y * def.gefaelle[1] };
+  const fwStart = def.fwStart !== undefined ? def.fwStart : 55;
+  loch.fwPts = teilLinie(fwStart, total - def.gruen[1] * 0.5);
+  loch.abschlag = { x: 0, y: 0, w: Math.atan2(P[1].y - P[0].y, P[1].x - P[0].x) };
+  loch.richtung = winkel(P[0], gr);   // grobe Richtung vom Abschlag zum Grün, für Streifen und Überblick
+
+  // Hindernisse. Bunker und Teiche bekommen Ausbuchtungen, damit sie nicht wie Eier aussehen.
+  const zf = zufallsQuelle(nr * 977 + 13);
+  loch.bunker = []; loch.wasser = []; loch.baeche = []; loch.baeume = [];
+  for (const hd of def.hin) {
+    const s = hd.sg !== undefined ? total + hd.sg : hd.s;
+    if (hd.t === 'bach') {
+      const pts = [];
+      const mitte = stelle(s);
+      for (let q = -(loch.korridor + 60); q <= loch.korridor + 60; q += 6) {
+        const welle = Math.sin(q * 0.07 + nr) * 4;
+        pts.push({ x: mitte.x + mitte.dy * q + mitte.dx * welle, y: mitte.y - mitte.dx * q + mitte.dy * welle });
+      }
+      loch.baeche.push({ pts, breite: hd.breite });
+      continue;
+    }
+    if (hd.t === 'baum') {
+      const p = punktBei(s, hd.q);
+      loch.baeume.push({ x: p.x, y: p.y, r: hd.r, h: 15, art: Math.floor(zf() * 3) });
+      continue;
+    }
+    let p = punktBei(s, hd.q);
+    const w = p.w;
+    if (hd.t === 'bunker' && hd.sg !== undefined) p = wegVomGruen(loch.gruen, p, hd.a, hd.b);
+    const teile = [{ x: p.x, y: p.y, a: hd.a, b: hd.b, w }];
+    // zwei kleinere Ausbuchtungen
+    const v = { x: Math.cos(w), y: Math.sin(w) }, r = { x: Math.sin(w), y: -Math.cos(w) };
+    const lappen = [[0.45, 0.3, 0.62], [-0.4, -0.28, 0.58]];
+    for (const [l, qq, gr2] of lappen) {
+      const j = zf() * 0.2;
+      teile.push({ x: p.x + v.x * l * hd.b + r.x * qq * hd.a, y: p.y + v.y * l * hd.b + r.y * qq * hd.a, a: hd.a * (gr2 + j), b: hd.b * (gr2 + j), w: w + (zf() - 0.5) * 0.6 });
+    }
+    (hd.t === 'bunker' ? loch.bunker : loch.wasser).push(...teile);
+  }
+
+  // Bäume säumen die Spielbahn; je weiter draußen, desto dichter der Wald
+  for (let s = -45; s < total + 45; s += 6 + zf() * 6) {
+    for (const seite of [-1, 1]) {
+      for (let reihe = 0; reihe < 4; reihe++) {
+        const q = seite * (loch.korridor - 7 + reihe * 11 + zf() * 9);
+        const p = punktBei(s + zf() * 5, q);
+        const baum = { x: p.x, y: p.y, r: 3.5 + zf() * 4, h: 10 + zf() * 9, art: Math.floor(zf() * 3) };
+        if (baumPasst(loch, baum)) loch.baeume.push(baum);
+      }
+    }
+  }
+  return loch;
+}
+// Grünbunker dürfen nicht im Grün liegen: so weit nach außen schieben, bis sie am Rand sitzen
+function wegVomGruen(gruen, p, a, b) {
+  const c = Math.cos(gruen.w), s = Math.sin(gruen.w);
+  const dx = p.x - gruen.x, dy = p.y - gruen.y;
+  let laengs = dx * c + dy * s, quer = dx * s - dy * c;
+  const ga = gruen.a + 3.5 + a * 0.9, gb = gruen.b + 3.5 + b * 0.9;
+  const n = Math.sqrt((quer * quer) / (ga * ga) + (laengs * laengs) / (gb * gb));
+  if (n < 1) {
+    if (n < 0.01) { quer = ga; laengs = 0; } else { quer /= n; laengs /= n; }
+  }
+  return { x: gruen.x + laengs * c + quer * s, y: gruen.y + laengs * s - quer * c, w: p.w };
+}
+function baumPasst(loch, b) {
+  const u = untergrund(loch, b.x, b.y);
+  if (u !== 'rough' && u !== 'aus') return false;
+  if (abstandLinie(loch.fwPts, b.x, b.y) < loch.fw / 2 + b.r + 2) return false;
+  if (Math.hypot(b.x - loch.gruen.x, b.y - loch.gruen.y) < Math.max(loch.gruen.a, loch.gruen.b) + b.r + 8) return false;
+  if (Math.hypot(b.x, b.y) < 14) return false;
+  for (const w of loch.wasser) if (Math.hypot(b.x - w.x, b.y - w.y) < Math.max(w.a, w.b) + b.r) return false;
+  for (const bach of loch.baeche) if (abstandLinie(bach.pts, b.x, b.y) < bach.breite / 2 + b.r) return false;
+  return true;
+}
+function untergrund(loch, x, y) {
+  for (const w of loch.wasser) if (inEllipse(w, x, y)) return 'wasser';
+  for (const b of loch.baeche) if (abstandLinie(b.pts, x, y) < b.breite / 2) return 'wasser';
+  if (abstandLinie(loch.P, x, y) > loch.korridor) return 'aus';
+  if (inEllipse(loch.gruen, x, y)) return 'gruen';
+  if (inEllipse(loch.vorgruen, x, y)) return 'vorgruen';
+  for (const b of loch.bunker) if (inEllipse(b, x, y)) return 'bunker';
+  const t = loch.abschlag, c = Math.cos(t.w), s = Math.sin(t.w);
+  const laengs = x * c + y * s, quer = x * s - y * c;
+  if (Math.abs(laengs) < 5 && Math.abs(quer) < 6) return 'abschlag';
+  if (abstandLinie(loch.fwPts, x, y) < loch.fw / 2) return 'fairway';
+  return 'rough';
+}
+function projektion(loch, x, y) {
+  let best = { s: 0, d: Infinity };
+  for (let i = 0; i < loch.P.length - 1; i++) {
+    const a = loch.P[i], b = loch.P[i + 1], len = loch.L[i + 1] - loch.L[i];
+    const dx = (b.x - a.x) / len, dy = (b.y - a.y) / len;
+    const t = klemme((x - a.x) * dx + (y - a.y) * dy, 0, len);
+    const d = Math.hypot(x - a.x - dx * t, y - a.y - dy * t);
+    if (d < best.d) best = { s: loch.L[i] + t, d };
+  }
+  return best;
+}
+
+// ---------- Spielstand ----------
+const FARBEN = ['#ffffff', '#ffd84f', '#ff7a6b', '#6fd6ff'];
+const MAX_SCHLAEGE = 10;
+let zustand = 'titel'; // titel | intro | zielen | laden | schwung | flug | rollen | warte | lochende | ende
+let lochNr = 0, loch = null;
+let spieler = [];
+let aktiv = 0, ehre = [];
+let saat = 1;
+let wind = { x: 0, y: 0, kmh: 0 };
+let ziel = { h: 0, manuell: false };
+let ueberblick = false;
+let flug = null, rollen = null, weg = [], spur = [];
+let meter = { an: false, wert: 0, phase: 0 };
+let warte = { zeit: 0, dann: null };
+let introZeit = 0;
+let steuerung = lade('steuerung', 'schwingen') === 'tippen' ? 'tippen' : 'schwingen';
+let staerke = ['sanft', 'normal', 'kraeftig'].includes(lade('staerke', 'normal')) ? lade('staerke', 'normal') : 'normal';
+let anzahl = klemme(lade('anzahl', 1) | 0, 1, 4);
+let namen = lade('namen', ['Spieler 1', 'Spieler 2', 'Spieler 3', 'Spieler 4']);
+let letzterSchlag = null;   // Werte des letzten Schwungs für die Anzeige
+
+const aktiverSp = () => spieler[aktiv];
+const abstandFahne = (sp) => Math.hypot(sp.ball.x - loch.fahne.x, sp.ball.y - loch.fahne.y);
+
+function neueRunde() {
+  saat = (Date.now() % 100000) + 1;
+  spieler = [];
+  for (let i = 0; i < anzahl; i++) {
+    spieler.push({ name: (namen[i] || `Spieler ${i + 1}`).trim() || `Spieler ${i + 1}`, farbe: FARBEN[i], karte: Array(18).fill(null),
+      ball: { x: 0, y: 0, z: 0 }, schlaege: 0, fertig: false, lage: 'abschlag', vorher: null, schlaeger: 0, basis: 0, puttBasis: 0 });
+  }
+  const start = TEST ? klemme((parseInt(suche.get('loch'), 10) || 1) - 1, 0, 17) : 0;
+  lochStarten(start);
+}
+
+function lochStarten(nr) {
+  lochNr = nr;
+  loch = baueLoch(PLATZ.loecher[nr], nr);
+  const zf = zufallsQuelle(saat * 31 + nr * 7919);
+  const ms = zf() * 5.5, r = zf() * ZWEI_PI;
+  wind = { x: Math.cos(r) * ms, y: Math.sin(r) * ms, kmh: Math.round(ms * 3.6) };
+  for (const sp of spieler) {
+    sp.ball = { x: loch.abschlag.x, y: loch.abschlag.y, z: 0 };
+    sp.schlaege = 0; sp.fertig = false; sp.lage = 'abschlag'; sp.vorher = null; sp.schlaeger = 0;
+  }
+  // Ehre: Wer am vorigen Loch am besten war, schlägt zuerst ab
+  ehre = spieler.map((s, i) => i);
+  if (nr > 0) ehre.sort((a, b) => ((spieler[a].karte[nr - 1] ?? 99) - (spieler[b].karte[nr - 1] ?? 99)) || a - b);
+  flug = null; rollen = null; spur = [];
+  zeigeEbene('spiel');
+  zustand = 'intro'; introZeit = TEST ? 0.3 : 2.8; ueberblick = false;
+  const k = kameraUeberblick(); Object.assign(kam, k);
+  meldung(`Loch ${nr + 1}`, `Par ${loch.par} · ${Math.round(loch.total)} m`, 2.6);
+  speichereStand();
+  aktualisiereAnzeige();
+}
+
+// Wer am weitesten von der Fahne weg ist, ist dran
+function naechster() {
+  if (spieler.every((s) => s.fertig)) return lochBeendet();
+  let best = -1, bestD = -1;
+  for (const i of ehre) {
+    const sp = spieler[i];
+    if (sp.fertig) continue;
+    const d = abstandFahne(sp);
+    if (d > bestD + 0.01) { bestD = d; best = i; }
+  }
+  const wechsel = best !== aktiv;
+  aktiv = best;
+  zugBeginnen(wechsel && spieler.length > 1);
+}
+
+function zugBeginnen(nameZeigen) {
+  const sp = aktiverSp();
+  sp.lage = untergrund(loch, sp.ball.x, sp.ball.y);
+  sp.schlaeger = schlaegerWaehlen(sp);
+  ziel.manuell = false;
+  ziel.h = standardZiel(sp);
+  zustand = 'zielen';
+  meter.an = false;
+  if (nameZeigen) meldung(`${sp.name} ist dran`, '', 1.4);
+  speichereStand();
+  aktualisiereAnzeige();
+}
+
+// Kleinster Schläger, der die Fahne erreicht. Den Driver gibt es nur vom Abschlag.
+function schlaegerWaehlen(sp) {
+  const d = abstandFahne(sp);
+  if (sp.lage === 'gruen' || (sp.lage === 'vorgruen' && d < 14)) return PUTTER;
+  let gewaehlt = sp.lage === 'abschlag' ? 0 : 1;
+  for (let i = PUTTER - 1; i >= 0; i--) {
+    const s = SCHLAEGER[i];
+    if (s.id === 'D' && sp.lage !== 'abschlag') continue;
+    if (s.weite * lageFaktor(sp.lage, s) * (1 + s.roll * 0.5) >= d) { gewaehlt = i; break; }
+  }
+  return gewaehlt;
+}
+function schlaegerWeite(sp) {
+  const s = SCHLAEGER[sp.schlaeger];
+  return s.putter ? putterWeite(sp) : s.weite * lageFaktor(sp.lage, s);
+}
+// Der Putter passt sich der Entfernung an: Ein mittlerer Schlag reicht etwa bis zum Loch (auf ebenem Grün)
+function putterWeite(sp) { return klemme(abstandFahne(sp) * 1.6, 6, 35); }
+const PUTT_MITTE = 1 / 1.6;
+
+// Zielrichtung zu Beginn: zur Fahne, wenn sie in Reichweite ist, sonst entlang der Spielbahn
+function standardZiel(sp) {
+  const s = SCHLAEGER[sp.schlaeger];
+  const d = abstandFahne(sp);
+  const weite = schlaegerWeite(sp);
+  if (s.putter || d <= weite * 1.1) return winkel(sp.ball, loch.fahne);
+  const pr = projektion(loch, sp.ball.x, sp.ball.y);
+  const p = loch.punktBei(Math.min(pr.s + weite, loch.total), 0);
+  return winkel(sp.ball, p);
+}
+
+function schlaegerWechseln(richtung) {
+  if (zustand !== 'zielen') return;
+  const sp = aktiverSp();
+  let i = sp.schlaeger;
+  for (let n = 0; n < SCHLAEGER.length; n++) {
+    i = (i + richtung + SCHLAEGER.length) % SCHLAEGER.length;
+    if (SCHLAEGER[i].id === 'D' && sp.lage !== 'abschlag') continue;
+    break;
+  }
+  sp.schlaeger = i;
+  if (!ziel.manuell) ziel.h = standardZiel(sp);
+  ton('klick');
+  aktualisiereAnzeige();
+}
+
+// ---------- Schlagen ----------
+// kraft: 0 bis 1,15 (über 1 wird es ungenau), kurve: -1 (stark links) bis 1 (stark rechts)
+function schlagen(kraft, kurve) {
+  if (zustand !== 'zielen' && zustand !== 'laden' && zustand !== 'schwung') return;
+  const sp = aktiverSp();
+  const s = SCHLAEGER[sp.schlaeger];
+  sp.vorher = { x: sp.ball.x, y: sp.ball.y };
+  sp.schlaege++;
+  ueberblick = false;
+  weg = [{ x: sp.ball.x, y: sp.ball.y }];
+  spur = [];
+  const h = ziel.h;
+  if (s.putter) {
+    // Gerollt wird gleich: Weite auf ebenem Grün = v² / (2 · Reibung)
+    const weite = putterWeite(sp) * kraft;
+    const v0 = Math.sqrt(2 * REIBUNG.gruen * weite);
+    const abw = kurve * 0.05;   // beim Putten verzieht eine schiefe Fläche nur wenig
+    rollen = { vx: Math.cos(h - abw) * v0, vy: Math.sin(h - abw) * v0, t: 0, hopf: 0, tempo: 1, putt: true };
+    zustand = 'rollen';
+    ton('putt');
+  } else {
+    const ueber = Math.max(0, kraft - 1);
+    const k = klemme(kurve * s.streu + (Math.random() * 2 - 1) * ueber * 2.5 * s.streu, -1.5, 1.5);
+    const carry = s.weite * lageFaktor(sp.lage, s) * kraft * (sp.lage === 'bunker' && s.id !== 'SW' ? 0.85 + Math.random() * 0.15 : 1);
+    const apex = s.hoehe * klemme(kraft, 0.2, 1.1);
+    const T = Math.max(0.8, Math.sqrt(8 * apex / 9.81));
+    flug = { x0: sp.ball.x, y0: sp.ball.y, h, carry, apex, T, t: 0, k, drift: { x: wind.x * T * 0.45, y: wind.y * T * 0.45 }, schlaeger: s };
+    zustand = 'flug';
+    ton('schlag');
+    summe(25);
+  }
+  aktualisiereAnzeige();
+}
+function flugPos(f, u) {
+  const v = { x: Math.cos(f.h), y: Math.sin(f.h) }, r = { x: Math.sin(f.h), y: -Math.cos(f.h) };
+  const vor = f.carry * u, seit = f.k * f.carry * 0.14 * u * u;
+  return {
+    x: f.x0 + v.x * vor + r.x * seit + f.drift.x * u * u,
+    y: f.y0 + v.y * vor + r.y * seit + f.drift.y * u * u,
+    z: 4 * f.apex * u * (1 - u),
+  };
+}
+function flugSchritt(dt) {
+  const sp = aktiverSp();
+  flug.t += dt * 1.25;
+  const u = Math.min(1, flug.t / flug.T);
+  const p = flugPos(flug, u);
+  sp.ball.x = p.x; sp.ball.y = p.y; sp.ball.z = p.z;
+  weg.push({ x: p.x, y: p.y });
+  spur.push({ x: p.x, y: p.y, z: p.z });
+  if (spur.length > 140) spur.shift();
+  // Bäume: Ist der Ball tiefer als die Krone, bleibt er hängen und fällt herunter
+  for (const b of loch.baeume) {
+    if (p.z > b.h * 0.9) continue;
+    const dx = p.x - b.x, dy = p.y - b.y;
+    if (dx * dx + dy * dy < b.r * b.r * 0.7) { landen(p, true); return; }
+  }
+  if (u >= 1) landen(p, false);
+}
+function landen(p, baum) {
+  const sp = aktiverSp();
+  sp.ball.z = 0;
+  const u = untergrund(loch, p.x, p.y);
+  if (u === 'wasser' || u === 'aus') { ballRuht(u); return; }
+  // Richtung beim Aufkommen aus der Ableitung der Flugbahn
+  const f = flug, a = Math.min(1, f.t / f.T);
+  const v = { x: Math.cos(f.h), y: Math.sin(f.h) }, r = { x: Math.sin(f.h), y: -Math.cos(f.h) };
+  let dx = v.x * f.carry + r.x * 2 * f.k * f.carry * 0.14 * a + f.drift.x * 2 * a;
+  let dy = v.y * f.carry + r.y * 2 * f.k * f.carry * 0.14 * a + f.drift.y * 2 * a;
+  const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+  let auslauf, v0;
+  if (baum) {
+    auslauf = 1 + Math.random() * 3; dx = -dx; dy = -dy;
+    ton('baum'); meldung('Baum!', '', 1.2);
+  } else {
+    auslauf = f.carry * f.schlaeger.roll * AUFPRALL[u];
+    ton(u === 'bunker' ? 'sand' : 'aufprall');
+  }
+  v0 = Math.sqrt(2 * REIBUNG[u] * auslauf);
+  rollen = { vx: dx * v0, vy: dy * v0, t: 0, hopf: baum ? 0 : klemme(f.carry / 120, 0.2, 1.6), tempo: 1.6, putt: false };
+  zustand = 'rollen';
+}
+// Ein kleiner Rechenschritt beim Rollen
+function rollSchritt(b, dt) {
+  const u = untergrund(loch, b.x, b.y);
+  if (u === 'wasser' || u === 'aus') return u;
+  let ax = 0, ay = 0;
+  if (u === 'gruen' || u === 'vorgruen') { ax = loch.gefaelle.x; ay = loch.gefaelle.y; }
+  const mu = REIBUNG[u];
+  const v = Math.hypot(rollen.vx, rollen.vy);
+  if (v < 0.04 && Math.hypot(ax, ay) < 0.6 * mu) { rollen.vx = rollen.vy = 0; return lochPruefen(b, 0) ? 'drin' : 'steht'; }
+  if (v > 0) { const br = Math.min(v, mu * dt); rollen.vx -= rollen.vx / v * br; rollen.vy -= rollen.vy / v * br; }
+  rollen.vx += ax * dt; rollen.vy += ay * dt;
+  b.x += rollen.vx * dt; b.y += rollen.vy * dt;
+  const vn = Math.hypot(rollen.vx, rollen.vy);
+  if (lochPruefen(b, vn)) return 'drin';
+  // Baumstämme
+  for (const t of loch.baeume) {
+    const dx = b.x - t.x, dy = b.y - t.y, d = Math.hypot(dx, dy), stamm = Math.max(0.5, t.r * 0.18);
+    if (d < stamm && d > 0) {
+      const nx = dx / d, ny = dy / d, dot = rollen.vx * nx + rollen.vy * ny;
+      if (dot < 0) { rollen.vx = (rollen.vx - 2 * dot * nx) * 0.4; rollen.vy = (rollen.vy - 2 * dot * ny) * 0.4; ton('baum'); }
+      b.x = t.x + nx * stamm; b.y = t.y + ny * stamm;
+    }
+  }
+  return 'rollt';
+}
+// Langsam genug über dem Loch: drin. Zu schnell: Er springt über den Rand und wird abgelenkt.
+function lochPruefen(b, v) {
+  const d = Math.hypot(b.x - loch.fahne.x, b.y - loch.fahne.y);
+  if (d < 0.1 && v < 1.6) return true;
+  if (d < 0.06 && v >= 1.6 && !rollen.lippe) {
+    rollen.lippe = true;
+    const w = (Math.random() - 0.5) * 0.9, c = Math.cos(w), s = Math.sin(w);
+    const vx = rollen.vx, vy = rollen.vy;
+    rollen.vx = (vx * c - vy * s) * 0.65; rollen.vy = (vx * s + vy * c) * 0.65;
+    ton('lippe');
+  }
+  return false;
+}
+function rollenSchritt(dt) {
+  const sp = aktiverSp();
+  rollen.t += dt;
+  const schritte = Math.ceil(dt * rollen.tempo * 240);
+  const h = dt * rollen.tempo / Math.max(1, schritte);
+  let erg = 'rollt';
+  for (let i = 0; i < schritte && erg === 'rollt'; i++) erg = rollSchritt(sp.ball, h);
+  weg.push({ x: sp.ball.x, y: sp.ball.y });
+  // Kleine Hüpfer nach der Landung
+  sp.ball.z = rollen.hopf * Math.exp(-rollen.t * 3.5) * Math.abs(Math.sin(rollen.t * 11));
+  if (erg !== 'rollt') { sp.ball.z = 0; ballRuht(erg); }
+}
+
+function ballRuht(erg) {
+  const sp = aktiverSp();
+  flug = null; rollen = null;
+  if (erg === 'drin') {
+    sp.fertig = true; sp.karte[lochNr] = sp.schlaege;
+    sp.ball.x = loch.fahne.x; sp.ball.y = loch.fahne.y;
+    const name = ergebnisName(sp.schlaege, loch.par);
+    ton('loch');
+    if (sp.schlaege - loch.par < 0) { setTimeout(() => ton('jubel'), 350); summe([40, 60, 40]); }
+    meldung(name, `${sp.name}: ${sp.schlaege} ${sp.schlaege === 1 ? 'Schlag' : 'Schläge'}`, 2.4);
+    warten(2.6, naechster);
+    return;
+  }
+  if (erg === 'wasser') {
+    sp.schlaege++;
+    // Zurück entlang des Wegs bis zum letzten trockenen Punkt, dort droppen
+    let p = sp.vorher;
+    for (let i = weg.length - 1; i >= 0; i--) {
+      const u = untergrund(loch, weg[i].x, weg[i].y);
+      if (u !== 'wasser' && u !== 'aus') {
+        const j = Math.max(0, i - 3);
+        p = untergrund(loch, weg[j].x, weg[j].y) === 'wasser' ? weg[i] : weg[j];
+        break;
+      }
+    }
+    sp.ball.x = p.x; sp.ball.y = p.y;
+    ton('platsch');
+    meldung('Wasser!', '1 Strafschlag', 1.8);
+  } else if (erg === 'aus') {
+    sp.schlaege++;
+    sp.ball.x = sp.vorher.x; sp.ball.y = sp.vorher.y;
+    ton('aus');
+    meldung('Aus!', '1 Strafschlag, noch mal von dort', 1.8);
+  } else {
+    const lage = untergrund(loch, sp.ball.x, sp.ball.y);
+    const d = abstandFahne(sp);
+    meldung(LAGE_NAME[lage], d < 10 ? `noch ${d.toFixed(1).replace('.', ',')} m` : `noch ${Math.round(d)} m`, 1.3);
+  }
+  sp.lage = untergrund(loch, sp.ball.x, sp.ball.y);
+  if (sp.schlaege >= MAX_SCHLAEGE) {
+    sp.fertig = true; sp.karte[lochNr] = MAX_SCHLAEGE;
+    meldung('Aufgenommen', `${sp.name}: ${MAX_SCHLAEGE} Schläge`, 1.8);
+  }
+  warten(1.5, naechster);
+}
+function warten(zeit, dann) { zustand = 'warte'; warte.zeit = zeit; warte.dann = dann; aktualisiereAnzeige(); }
+
+function ergebnisName(s, par) {
+  if (s === 1) return 'Hole-in-One!';
+  const d = s - par;
+  const namen = { '-3': 'Albatros!', '-2': 'Eagle!', '-1': 'Birdie!', 0: 'Par', 1: 'Bogey', 2: 'Doppel-Bogey', 3: 'Triple-Bogey' };
+  return namen[d] || (d < 0 ? 'Wahnsinn!' : `+${d}`);
+}
+
+function lochBeendet() {
+  zustand = 'lochende';
+  const letztes = lochNr === 17;
+  if (!letztes) speichereStand(lochNr + 1);
+  else { loesche('stand'); rekordPruefen(); }
+  zeigeKarte(letztes ? 'ende' : 'lochende');
+}
+
+// ---------- Speichern und Laden ----------
+function speichereStand(neuesLoch) {
+  if (BILD) return;
+  const st = {
+    v: 1, saat, lochNr: neuesLoch !== undefined ? neuesLoch : lochNr, neu: neuesLoch !== undefined || zustand === 'intro',
+    aktiv, ehre,
+    spieler: spieler.map((s) => ({ name: s.name, farbe: s.farbe, karte: s.karte, ball: { x: s.ball.x, y: s.ball.y }, schlaege: s.schlaege,
+      fertig: s.fertig, vorher: s.vorher, basis: s.basis, puttBasis: s.puttBasis })),
+  };
+  speichere('stand', st);
+}
+function standFortsetzen() {
+  const st = lade('stand', null);
+  if (!st || st.v !== 1) return neueRunde();
+  saat = st.saat;
+  spieler = st.spieler.map((s) => Object.assign({ lage: 'abschlag', schlaeger: 0, ball: { x: 0, y: 0 } }, s, { ball: { x: s.ball.x, y: s.ball.y, z: 0 } }));
+  if (st.neu) { lochStarten(st.lochNr); return; }
+  lochNr = st.lochNr;
+  loch = baueLoch(PLATZ.loecher[lochNr], lochNr);
+  const zf = zufallsQuelle(saat * 31 + lochNr * 7919);
+  const ms = zf() * 5.5, r = zf() * ZWEI_PI;
+  wind = { x: Math.cos(r) * ms, y: Math.sin(r) * ms, kmh: Math.round(ms * 3.6) };
+  ehre = st.ehre; aktiv = st.aktiv;
+  zeigeEbene('spiel');
+  Object.assign(kam, kameraUeberblick());
+  naechster();
+}
+function rekordPruefen() {
+  const rekord = lade('rekord', null);
+  for (const sp of spieler) {
+    const summeSp = sp.karte.reduce((a, b) => a + (b || 0), 0);
+    if (!rekord || summeSp < rekord.schlaege) speichere('rekord', { schlaege: summeSp, name: sp.name, datum: new Date().toISOString().slice(0, 10) });
+  }
+}
+
+// ---------- Schwung mit dem Handy ----------
+// Gemessen wird die Drehgeschwindigkeit des Handys (Grad pro Sekunde). Ablauf:
+// ruhig halten (Ansprechen) → Signal → ausholen → durchschwingen. Der Treffmoment ist der schnellste
+// Augenblick des Abschwungs. Die Ausholrichtung legt fest, was „vor“ und „zurück“ ist, so klappt es
+// egal wie man das Handy hält. Die Drehung um die Längsachse im Treffmoment krümmt den Ball.
+// Weil jeder anders greift, lernt das Spiel deine normale Drehung und zählt nur die Abweichung davon.
+const SCHWUNG_REF = { sanft: 550, normal: 950, kraeftig: 1400 };   // °/s für volle Kraft
+const PUTT_REF = { sanft: 160, normal: 230, kraeftig: 320 };
+const schwung = { zustand: 'aus', ruheSeit: 0, bereitSeit: 0, start: 0, summe: [0, 0, 0], richtung: null, spitze: 0, spitzeZeit: 0,
+  spitzeV: null, vor: 0, vorZeit: 0, vorV: null, obenZeit: 0, leiseSeit: 0, ergebnis: null, sensorDa: false, letzteMeldung: 0 };
+let sensorErlaubt = false;
+
+function schwungSchwellen() {
+  const putt = aktiverSp() && SCHLAEGER[aktiverSp().schlaeger].putter;
+  const ref = putt ? PUTT_REF[staerke] : SCHWUNG_REF[staerke];
+  return { putt, ref, ruhe: putt ? 14 : 35, start: putt ? 22 : 70, min: ref * 0.1 };
+}
+window.addEventListener('devicemotion', (e) => {
+  const r = e.rotationRate;
+  if (!r || r.alpha === null || r.alpha === undefined) return;
+  schwung.sensorDa = true;
+  schwungMessung([r.alpha || 0, r.beta || 0, r.gamma || 0], performance.now());
+});
+function schwungMessung(v, t) {
+  const S = schwung;
+  if (S.zustand === 'aus' || S.ergebnis) return;
+  const th = schwungSchwellen();
+  const betrag = Math.hypot(v[0], v[1], v[2]);
+  if (S.zustand === 'ruhig') {
+    if (betrag > th.ruhe) S.ruheSeit = t;
+    else if (t - S.ruheSeit > 650) { S.zustand = 'bereit'; S.bereitSeit = t; S.signal = 'bereit'; }
+    return;
+  }
+  if (S.zustand === 'bereit') {
+    if (betrag <= th.start) return;
+    S.zustand = 'holt'; S.start = t; S.summe = [0, 0, 0]; S.richtung = null;
+    S.spitze = 0; S.vor = 0; S.obenZeit = 0; S.leiseSeit = 0;
+  }
+  // Ausholen läuft
+  if (!S.richtung) {
+    S.summe[0] += v[0]; S.summe[1] += v[1]; S.summe[2] += v[2];
+    if (t - S.start > 80) {
+      const l = Math.hypot(S.summe[0], S.summe[1], S.summe[2]) || 1;
+      S.richtung = S.summe.map((x) => x / l);
+    }
+    return;
+  }
+  const d = S.richtung;
+  const s = v[0] * d[0] + v[1] * d[1] + v[2] * d[2];   // > 0: weiter ausholen, < 0: Abschwung
+  if (s > S.vor) { S.vor = s; S.vorZeit = t; S.vorV = v.slice(); }
+  if (s < 0 && !S.obenZeit) S.obenZeit = t;
+  if (-s > S.spitze) { S.spitze = -s; S.spitzeZeit = t; S.spitzeV = v.slice(); }
+  // Treffer: Der Abschwung war schnell genug und lässt jetzt nach
+  if (S.spitze > th.min && -s < S.spitze * 0.55 && t - S.spitzeZeit > 25) return schwungFertig(S.spitze, S.spitzeV, S.spitzeZeit);
+  // Ohne Ausholen gleich nach vorn geschlagen: die erste Bewegung war schon der Schlag
+  if (!S.obenZeit && S.vor > th.ref * 0.6 && s < S.vor * 0.45) { S.obenZeit = S.start; return schwungFertig(S.vor, S.vorV, S.vorZeit, true); }
+  // Nur gewackelt und wieder still: von vorn
+  if (betrag < th.ruhe) { if (!S.leiseSeit) S.leiseSeit = t; else if (t - S.leiseSeit > 700) { S.zustand = 'bereit'; S.bereitSeit = t; } }
+  else S.leiseSeit = 0;
+  if (t - S.start > 4000) { S.zustand = 'ruhig'; S.ruheSeit = t; S.signal = 'neu'; }
+}
+function schwungFertig(spitze, v, zeit, ohneAusholen) {
+  const S = schwung, th = schwungSchwellen();
+  let d = S.richtung;
+  if (ohneAusholen) d = d.map((x) => -x);
+  // Drehung um die Längsachse (gamma), ohne den Anteil, der zur Schwungrichtung gehört
+  const proj = v[0] * d[0] + v[1] * d[1] + v[2] * d[2];
+  const o = [v[0] - proj * d[0], v[1] - proj * d[1], v[2] - proj * d[2]];
+  let achse = [-d[2] * d[0], -d[2] * d[1], 1 - d[2] * d[2]];
+  let la = Math.hypot(achse[0], achse[1], achse[2]);
+  if (la < 0.3) { achse = [-d[1] * d[0], 1 - d[1] * d[1], -d[1] * d[2]]; la = Math.hypot(achse[0], achse[1], achse[2]); }
+  const roll = (o[0] * achse[0] + o[1] * achse[1] + o[2] * achse[2]) / la / Math.max(1, spitze);
+  const ausholen = Math.max(1, (S.obenZeit || S.start) - S.start), abschwung = Math.max(1, zeit - (S.obenZeit || S.start));
+  S.ergebnis = { kraft: klemme(spitze / th.ref, 0, 1.15), spitze, roll, tempo: ausholen / abschwung, ohneAusholen: !!ohneAusholen, putt: th.putt };
+}
+function schwungBeginnen() {
+  if (zustand !== 'zielen') return;
+  audioStart();
+  sensorErlauben().then((ok) => {
+    if (!ok) { steuerungSetzen('tippen'); meldung('Kein Bewegungssensor', 'Jetzt mit der Kraftleiste', 2.5); return; }
+    zustand = 'schwung';
+    Object.assign(schwung, { zustand: 'ruhig', ruheSeit: performance.now(), ergebnis: null, signal: null, sensorDa: schwung.sensorDa, beginn: performance.now() });
+    wachBleiben();
+    zeigeSchwung();
+    aktualisiereAnzeige();
+  });
+}
+function schwungAbbrechen() {
+  schwung.zustand = 'aus';
+  $('#schwung').hidden = true;
+  if (zustand === 'schwung') { zustand = 'zielen'; aktualisiereAnzeige(); }
+}
+// Läuft in der Bildschleife: Signale geben und das Ergebnis abholen
+function schwungSchritt() {
+  const S = schwung;
+  if (S.signal === 'bereit') { ton('bereit'); summe(60); S.signal = null; }
+  if (S.signal === 'neu') { ton('klick'); S.signal = null; }
+  // Kommt nach 2 Sekunden nichts vom Sensor, gibt es wohl keinen
+  if (!S.sensorDa && performance.now() - S.beginn > 2000) {
+    schwungAbbrechen(); steuerungSetzen('tippen'); meldung('Kein Bewegungssensor', 'Jetzt mit der Kraftleiste', 2.5); return;
+  }
+  zeigeSchwung();
+  if (!S.ergebnis) return;
+  const e = S.ergebnis;
+  S.zustand = 'aus'; S.ergebnis = null;
+  $('#schwung').hidden = true;
+  const sp = aktiverSp();
+  if (e.kraft < 0.1) { zustand = 'zielen'; meldung('Zu sanft', 'Nur ein Probeschwung', 1.3); aktualisiereAnzeige(); return; }
+  // Gewohnte Drehung des Spielers abziehen, dann die neue Gewohnheit nachführen
+  const basisFeld = e.putt ? 'puttBasis' : 'basis';
+  const abw = e.roll - sp[basisFeld];
+  sp[basisFeld] = sp[basisFeld] * 0.7 + e.roll * 0.3;
+  const kurve = klemme(abw * 2.5, -1, 1);
+  letzterSchlag = e;
+  zeigeSchlagInfo(e, kurve);
+  schlagen(e.kraft, kurve);
+}
+function sensorErlauben() {
+  if (sensorErlaubt) return Promise.resolve(true);
+  if (typeof DeviceMotionEvent === 'undefined') return Promise.resolve(false);
+  // iOS fragt nur aus einem Tipp heraus
+  if (typeof DeviceMotionEvent.requestPermission === 'function') {
+    try {
+      return DeviceMotionEvent.requestPermission().then((r) => (sensorErlaubt = r === 'granted')).catch(() => false);
+    } catch (e) { return Promise.resolve(false); }
+  }
+  sensorErlaubt = true;
+  return Promise.resolve(true);
+}
+let wachSperre = null;
+function wachBleiben() {
+  try { if (navigator.wakeLock && !wachSperre) navigator.wakeLock.request('screen').then((w) => { wachSperre = w; w.addEventListener('release', () => (wachSperre = null)); }).catch(() => {}); } catch (e) { /* egal */ }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && zustand !== 'titel') wachBleiben(); });
+function summe(muster) { try { if (navigator.vibrate) navigator.vibrate(muster); } catch (e) { /* egal */ } }
+
+// ---------- Kraftleiste ----------
+function meterStart() {
+  if (zustand !== 'zielen') return;
+  audioStart();
+  zustand = 'laden'; meter.an = true; meter.phase = 0; meter.wert = 0;
+  aktualisiereAnzeige();
+}
+function meterLos() {
+  if (zustand !== 'laden') return;
+  meter.an = false;
+  // Etwas Streuung, je kräftiger desto mehr
+  const g = (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
+  const kurve = g * (0.18 + Math.max(0, meter.wert - 1) * 3);
+  letzterSchlag = null;
+  $('#schlagInfo').style.opacity = 0;
+  schlagen(Math.max(0.03, meter.wert), kurve);
+}
+function meterAbbrechen() { if (zustand === 'laden') { meter.an = false; zustand = 'zielen'; aktualisiereAnzeige(); } }
+
+// ---------- Töne (alle im Code erzeugt) ----------
+let ac = null, hauptLaut = null, rauschen = null;
+function audioStart() {
+  if (STUMM || ac) return;
+  try {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    hauptLaut = ac.createGain(); hauptLaut.gain.value = 0.7; hauptLaut.connect(ac.destination);
+    rauschen = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    const d = rauschen.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  } catch (e) { ac = null; }
+}
+function piep(f, dauer, laut, art, wann) {
+  const t = ac.currentTime + (wann || 0);
+  const o = ac.createOscillator(), gn = ac.createGain();
+  o.type = art || 'sine'; o.frequency.setValueAtTime(f, t);
+  gn.gain.setValueAtTime(laut, t); gn.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
+  o.connect(gn); gn.connect(hauptLaut); o.start(t); o.stop(t + dauer + 0.02);
+  return o;
+}
+function rausch(dauer, laut, filterArt, f, q, wann) {
+  const t = ac.currentTime + (wann || 0);
+  const s = ac.createBufferSource(); s.buffer = rauschen;
+  const fl = ac.createBiquadFilter(); fl.type = filterArt; fl.frequency.setValueAtTime(f, t); fl.Q.value = q || 1;
+  const gn = ac.createGain(); gn.gain.setValueAtTime(laut, t); gn.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
+  s.connect(fl); fl.connect(gn); gn.connect(hauptLaut); s.start(t, Math.random() * 0.5); s.stop(t + dauer + 0.02);
+  return fl;
+}
+function ton(art) {
+  if (!ac || STUMM) return;
+  try {
+    if (ac.state === 'suspended') ac.resume();
+    switch (art) {
+      case 'klick': piep(1400, 0.04, 0.15, 'triangle'); break;
+      case 'bereit': piep(880, 0.12, 0.35); piep(1320, 0.2, 0.35, 'sine', 0.13); break;
+      case 'schlag': rausch(0.07, 0.9, 'bandpass', 2500, 0.8); piep(190, 0.14, 0.6, 'sine'); rausch(0.35, 0.18, 'bandpass', 900, 2, 0.03); break;
+      case 'putt': piep(1250, 0.05, 0.35, 'triangle'); rausch(0.03, 0.4, 'highpass', 3000); break;
+      case 'aufprall': piep(110, 0.12, 0.35); rausch(0.08, 0.2, 'lowpass', 600); break;
+      case 'sand': rausch(0.3, 0.45, 'bandpass', 1800, 0.6); break;
+      case 'baum': rausch(0.4, 0.4, 'highpass', 2500); piep(320, 0.06, 0.3, 'triangle'); break;
+      case 'platsch': { const f = rausch(0.7, 0.8, 'lowpass', 1800); f.frequency.exponentialRampToValueAtTime(250, ac.currentTime + 0.6); break; }
+      case 'aus': piep(330, 0.18, 0.3, 'square'); piep(220, 0.3, 0.3, 'square', 0.18); break;
+      case 'lippe': piep(900, 0.05, 0.3, 'triangle'); piep(700, 0.05, 0.3, 'triangle', 0.06); break;
+      case 'loch': piep(600, 0.05, 0.4, 'triangle'); piep(450, 0.06, 0.4, 'triangle', 0.07); piep(300, 0.12, 0.5, 'triangle', 0.15); piep(784, 0.3, 0.25, 'sine', 0.35); piep(1046, 0.4, 0.25, 'sine', 0.5); break;
+      case 'jubel': for (let i = 0; i < 14; i++) rausch(0.12, 0.25, 'bandpass', 1500 + Math.random() * 1500, 1.5, i * 0.07 + Math.random() * 0.05); break;
+    }
+  } catch (e) { /* Ton ist Beiwerk */ }
+}
+
+// ---------- Kamera ----------
+const kam = { x: 0, y: 0, h: Math.PI / 2, z: 1, anker: 0.5 };
+let W = 0, H = 0, dpr = 1;
+const RAND = { oben: 100, unten: 100 };   // von der Anzeige verdeckt
+function nutzMitte() { return (RAND.oben + (H - RAND.unten)) / 2 / H; }
+function nutzHoehe() { return Math.max(100, H - RAND.oben - RAND.unten); }
+function kameraUeberblick() {
+  const h = loch.richtung, th = Math.PI / 2 - h, c = Math.cos(th), s = Math.sin(th);
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const p of loch.P) {
+    const rx = p.x * c - p.y * s, ry = p.x * s + p.y * c;
+    x0 = Math.min(x0, rx); x1 = Math.max(x1, rx); y0 = Math.min(y0, ry); y1 = Math.max(y1, ry);
+  }
+  x0 -= 30; x1 += 30; y0 -= 20; y1 += 25;
+  const z = Math.min(W / (x1 - x0), nutzHoehe() / (y1 - y0));
+  const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+  return { x: mx * c + my * s, y: -mx * s + my * c, h, z, anker: nutzMitte() };
+}
+function kameraZiel() {
+  if (!loch) return null;
+  if (ueberblick || zustand === 'intro' || zustand === 'lochende' || zustand === 'ende') return kameraUeberblick();
+  const sp = aktiverSp();
+  if (zustand === 'zielen' || zustand === 'laden' || zustand === 'schwung') {
+    const s = SCHLAEGER[sp.schlaeger];
+    const d = s.putter ? Math.max(abstandFahne(sp), 1.2) * 1.15 : schlaegerWeite(sp) * 1.12;
+    const mx = sp.ball.x + Math.cos(ziel.h) * d * 0.5, my = sp.ball.y + Math.sin(ziel.h) * d * 0.5;
+    return { x: mx, y: my, h: ziel.h, z: klemme(nutzHoehe() * 0.8 / d, 0.4, 160), anker: nutzMitte() };
+  }
+  // Fliegt oder rollt der Ball: hinterher, beim Flug zwischen Ball und Landepunkt
+  let x = sp.ball.x, y = sp.ball.y;
+  if (zustand === 'flug' && flug) { const e = flugPos(flug, 1); x = (x + e.x) / 2; y = (y + e.y) / 2; }
+  return { x, y, h: kam.h, z: kam.z, anker: nutzMitte() };
+}
+function kameraNachfuehren(dt) {
+  const z = kameraZiel();
+  if (!z) return;
+  const k = 1 - Math.exp(-dt * (zustand === 'flug' ? 4 : 3));
+  kam.x += (z.x - kam.x) * k; kam.y += (z.y - kam.y) * k;
+  kam.h += winkelDiff(kam.h, z.h) * k;
+  kam.z = Math.exp(Math.log(kam.z) + (Math.log(z.z) - Math.log(kam.z)) * k);
+  kam.anker += (z.anker - kam.anker) * k;
+}
+function zuSchirm(x, y) {
+  const dx = x - kam.x, dy = y - kam.y, th = Math.PI / 2 - kam.h, c = Math.cos(th), s = Math.sin(th);
+  return { x: W / 2 + (dx * c - dy * s) * kam.z, y: H * kam.anker - (dx * s + dy * c) * kam.z };
+}
+function zuWelt(sx, sy) {
+  const rx = (sx - W / 2) / kam.z, ry = -(sy - H * kam.anker) / kam.z, th = Math.PI / 2 - kam.h, c = Math.cos(th), s = Math.sin(th);
+  return { x: kam.x + rx * c + ry * s, y: kam.y - rx * s + ry * c };
+}
+function weltTransform() {
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.translate(W / 2, H * kam.anker);
+  g.scale(kam.z, -kam.z);
+  g.rotate(Math.PI / 2 - kam.h);
+  g.translate(-kam.x, -kam.y);
+}
+
+// ---------- Zeichnen ----------
+const leinwand = $('#leinwand');
+const g = leinwand.getContext('2d');
+function groesse() {
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  W = window.innerWidth; H = window.innerHeight;
+  // Nur bei echter Änderung neu anlegen: Das leert die Leinwand
+  if (leinwand.width !== Math.round(W * dpr) || leinwand.height !== Math.round(H * dpr)) {
+    leinwand.width = Math.round(W * dpr); leinwand.height = Math.round(H * dpr);
+    leinwand.style.width = W + 'px'; leinwand.style.height = H + 'px';
+  }
+  randMessen();
+}
+// Wie viel vom Bild oben und unten unter der Anzeige liegt
+function randMessen() {
+  const o = $('#oben'), u = $('#unten');
+  RAND.oben = BILD ? 0 : Math.min(H * 0.3, (o.getBoundingClientRect().bottom || 60) + 40);
+  RAND.unten = BILD ? 0 : Math.min(H * 0.3, H - (u.getBoundingClientRect().top || H - 80) + 10);
+}
+window.addEventListener('resize', () => { groesse(); if (BILD) zeichneBild(); });
+
+// Muster: Mähstreifen und Grasrauschen. Sie werden in Weltkoordinaten gelegt, drehen also mit.
+function muster(groesse, maler) {
+  const c = document.createElement('canvas'); c.width = c.height = groesse;
+  maler(c.getContext('2d'), groesse);
+  return c;
+}
+const streifenBild = muster(64, (m, n) => { m.fillStyle = 'rgba(255,255,255,0.075)'; m.fillRect(0, 0, n / 2, n); });
+const grasBild = muster(128, (m, n) => {
+  const zf = zufallsQuelle(7);
+  for (let i = 0; i < 900; i++) {
+    m.fillStyle = zf() < 0.5 ? `rgba(0,0,0,${0.05 + zf() * 0.08})` : `rgba(255,255,255,${0.03 + zf() * 0.05})`;
+    m.fillRect(zf() * n, zf() * n, 1 + zf() * 2, 1 + zf() * 2);
+  }
+});
+const sandBild = muster(64, (m, n) => {
+  const zf = zufallsQuelle(9);
+  for (let i = 0; i < 300; i++) { m.fillStyle = `rgba(120,90,40,${0.06 + zf() * 0.1})`; m.fillRect(zf() * n, zf() * n, 1, 1); }
+});
+let streifen = null, gras = null, sand = null;
+function musterHolen() {
+  streifen = g.createPattern(streifenBild, 'repeat');
+  gras = g.createPattern(grasBild, 'repeat');
+  sand = g.createPattern(sandBild, 'repeat');
+}
+function musterLegen(p, metrisch, drehung) {
+  if (!p || !p.setTransform || typeof DOMMatrix === 'undefined') return false;
+  const m = new DOMMatrix();
+  m.rotateSelf(0, 0, (drehung || 0) / GRAD);
+  m.scaleSelf(metrisch, metrisch);
+  p.setTransform(m);
+  return true;
+}
+// Baumkronen als fertige Bildchen, drei Sorten
+const BAUM_FARBEN = [['#3f8f3a', '#2c6b2a', '#1d4a1d'], ['#4e9a3c', '#357a2c', '#22521f'], ['#2f7a45', '#215c33', '#143d22']];
+const baumBilder = BAUM_FARBEN.map((f, i) => muster(96, (m, n) => {
+  const zf = zufallsQuelle(100 + i);
+  const r = n / 2 - 2;
+  const gr = m.createRadialGradient(n * 0.4, n * 0.38, r * 0.1, n / 2, n / 2, r);
+  gr.addColorStop(0, f[0]); gr.addColorStop(0.7, f[1]); gr.addColorStop(1, f[2]);
+  m.fillStyle = gr;
+  m.beginPath();
+  // Krone aus Blättertupfen
+  for (let k = 0; k < 9; k++) {
+    const a = k / 9 * ZWEI_PI, rr = r * (0.62 + zf() * 0.1);
+    m.moveTo(n / 2 + Math.cos(a) * rr + r * 0.36, n / 2 + Math.sin(a) * rr);
+    m.arc(n / 2 + Math.cos(a) * rr, n / 2 + Math.sin(a) * rr, r * 0.36, 0, ZWEI_PI);
+  }
+  m.moveTo(n / 2 + r * 0.7, n / 2); m.arc(n / 2, n / 2, r * 0.7, 0, ZWEI_PI);
+  m.fill();
+  for (let k = 0; k < 7; k++) {
+    m.fillStyle = `rgba(255,255,200,${0.06 + zf() * 0.07})`;
+    m.beginPath(); m.arc(n * (0.3 + zf() * 0.3), n * (0.28 + zf() * 0.3), r * (0.12 + zf() * 0.15), 0, ZWEI_PI); m.fill();
+  }
+}));
+
+function linie(pts) { g.beginPath(); g.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y); }
+function ellipsenPfad(liste, mehr) {
+  g.beginPath();
+  for (const e of liste) { g.moveTo(e.x + Math.cos(e.w) * (e.b + mehr), e.y + Math.sin(e.w) * (e.b + mehr)); g.ellipse(e.x, e.y, e.b + mehr, e.a + mehr, e.w, 0, ZWEI_PI); }
+}
+
+function zeichneLoch(zeit) {
+  const px = 1 / kam.z;   // ein Bildschirmpunkt in Metern
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.fillStyle = '#1c4423'; g.fillRect(0, 0, W, H);
+  weltTransform();
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  const dreh = loch.richtung - Math.PI / 2;
+  // Rough (der bespielbare Streifen)
+  linie(loch.P); g.strokeStyle = '#3f8a3c'; g.lineWidth = loch.korridor * 2; g.stroke();
+  if (musterLegen(gras, 0.07, 0)) { g.strokeStyle = gras; g.stroke(); }
+  // Fairway mit Mähstreifen
+  linie(loch.fwPts); g.strokeStyle = '#5db650'; g.lineWidth = loch.fw + 2.4; g.stroke();
+  g.strokeStyle = '#64c257'; g.lineWidth = loch.fw; g.stroke();
+  if (musterLegen(streifen, 0.25, dreh)) { g.strokeStyle = streifen; g.stroke(); }
+  // Abschlag
+  g.save(); g.translate(loch.abschlag.x, loch.abschlag.y); g.rotate(loch.abschlag.w);
+  g.fillStyle = '#6dcc5d'; g.fillRect(-5, -6, 10, 12);
+  g.fillStyle = '#e8e8e8'; g.beginPath(); g.arc(1, -4, 0.35, 0, ZWEI_PI); g.arc(1, 4, 0.35, 0, ZWEI_PI); g.fill();
+  g.restore();
+  // Bach
+  for (const b of loch.baeche) {
+    linie(b.pts); g.strokeStyle = '#2f6b2c'; g.lineWidth = b.breite + 2.5; g.stroke();
+    g.strokeStyle = '#2a7cb4'; g.lineWidth = b.breite; g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,0.18)'; g.lineWidth = b.breite * 0.18; g.setLineDash([3, 5]); g.lineDashOffset = -zeit * 2; g.stroke(); g.setLineDash([]);
+  }
+  // Teiche
+  if (loch.wasser.length) {
+    ellipsenPfad(loch.wasser, 1.4); g.fillStyle = '#2f6b2c'; g.fill();
+    ellipsenPfad(loch.wasser, 0); g.fillStyle = '#2a7cb4'; g.fill();
+    ellipsenPfad(loch.wasser, -2); g.fillStyle = '#3289c2'; g.fill();
+    g.save(); ellipsenPfad(loch.wasser, -1); g.clip();
+    g.strokeStyle = 'rgba(255,255,255,0.16)'; g.lineWidth = 0.4;
+    for (const w of loch.wasser) {
+      for (let i = -2; i <= 2; i++) {
+        const o = Math.sin(zeit * 0.8 + i * 1.7 + w.x) * 1.5;
+        g.beginPath(); g.moveTo(w.x - w.a * 0.4 + o, w.y + i * w.b * 0.25); g.lineTo(w.x + w.a * 0.2 + o, w.y + i * w.b * 0.25 + 0.5); g.stroke();
+      }
+    }
+    g.restore();
+  }
+  // Vorgrün und Grün
+  ellipsenPfad([loch.vorgruen], 0); g.fillStyle = '#6fca5e'; g.fill();
+  ellipsenPfad([loch.gruen], 0); g.fillStyle = '#80d96b'; g.fill();
+  if (musterLegen(streifen, 0.1, loch.gruen.w - Math.PI / 4)) { g.fillStyle = streifen; g.fill(); }
+  // Gefälle auf dem Grün als feine Pfeile, sobald man nah genug ist
+  if (kam.z > 4) {
+    g.save(); ellipsenPfad([loch.gruen], 0); g.clip();
+    const gf = loch.gefaelle, st = Math.hypot(gf.x, gf.y);
+    if (st > 0.02) {
+      const ux = gf.x / st, uy = gf.y / st;
+      g.strokeStyle = `rgba(255,255,255,${0.1 + st * 0.3})`; g.lineWidth = 0.06;
+      const versatz = (zeit * 0.6 * st) % 2;
+      for (let a = -18; a <= 18; a += 2) for (let b = -18; b <= 18; b += 2) {
+        const cx = loch.gruen.x + a + ux * versatz, cy = loch.gruen.y + b + uy * versatz;
+        g.beginPath(); g.moveTo(cx - uy * 0.22 - ux * 0.22, cy + ux * 0.22 - uy * 0.22); g.lineTo(cx, cy); g.lineTo(cx + uy * 0.22 - ux * 0.22, cy - ux * 0.22 - uy * 0.22); g.stroke();
+      }
+    }
+    g.restore();
+  }
+  // Bunker
+  if (loch.bunker.length) {
+    ellipsenPfad(loch.bunker, 0.9); g.fillStyle = '#4c9a43'; g.fill();
+    ellipsenPfad(loch.bunker, 0); g.fillStyle = '#c9b47a'; g.fill();
+    ellipsenPfad(loch.bunker, -0.6); g.fillStyle = '#ecdcaa'; g.fill();
+    if (musterLegen(sand, 0.05, 0)) { g.fillStyle = sand; g.fill(); }
+  }
+  // Loch
+  g.fillStyle = '#10200f'; g.beginPath(); g.arc(loch.fahne.x, loch.fahne.y, Math.max(0.054, px * 2), 0, ZWEI_PI); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,0.6)'; g.lineWidth = Math.max(0.01, px * 0.8); g.stroke();
+  // Ziellinie
+  if (zustand === 'zielen' || zustand === 'laden' || zustand === 'schwung') zeichneZiel(px);
+  // ab hier in Bildschirmpunkten
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  zeichneBaeume(true);
+  zeichneSpur();
+  zeichneBaelle();
+  zeichneBaeume(false);
+  zeichneFahne(zeit);
+}
+function zeichneZiel(px) {
+  const sp = aktiverSp();
+  const s = SCHLAEGER[sp.schlaeger];
+  const b = sp.ball;
+  const dx = Math.cos(ziel.h), dy = Math.sin(ziel.h);
+  g.lineCap = 'round';
+  if (s.putter) {
+    const voll = putterWeite(sp);
+    const laenge = zustand === 'laden' ? voll * meter.wert : abstandFahne(sp);
+    g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = Math.max(0.03, px * 2.5);
+    g.setLineDash([px * 8, px * 6]);
+    g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(b.x + dx * laenge, b.y + dy * laenge); g.stroke();
+    g.setLineDash([]);
+    return;
+  }
+  const weite = schlaegerWeite(sp) * (zustand === 'laden' ? meter.wert : 1);
+  const ex = b.x + dx * weite, ey = b.y + dy * weite;
+  g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = px * 2.5;
+  g.setLineDash([px * 10, px * 8]);
+  g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(ex, ey); g.stroke();
+  g.setLineDash([]);
+  // Landezone: je länger der Schläger, desto größer die Streuung
+  const r = Math.max(px * 10, weite * 0.05 * s.streu + 2);
+  g.fillStyle = 'rgba(255,255,255,0.16)'; g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = px * 2;
+  g.beginPath(); g.arc(ex, ey, r, 0, ZWEI_PI); g.fill(); g.stroke();
+  // Auslauf
+  const roll = weite * s.roll;
+  g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = px * 2;
+  g.beginPath(); g.moveTo(ex + dx * r, ey + dy * r); g.lineTo(ex + dx * (r + roll), ey + dy * (r + roll)); g.stroke();
+  // Wind verschiebt den Landepunkt: als kleiner Pfeil
+  const T = Math.sqrt(8 * s.hoehe / 9.81);
+  const wx = wind.x * T * 0.45, wy = wind.y * T * 0.45;
+  if (Math.hypot(wx, wy) > 1.5) {
+    g.strokeStyle = 'rgba(160,220,255,0.9)'; g.lineWidth = px * 2.5;
+    g.beginPath(); g.moveTo(ex, ey); g.lineTo(ex + wx, ey + wy); g.stroke();
+    g.beginPath(); g.arc(ex + wx, ey + wy, px * 4, 0, ZWEI_PI); g.fillStyle = 'rgba(160,220,255,0.9)'; g.fill();
+  }
+}
+function zeichneBaeume(schatten) {
+  const rand = 60;
+  for (const b of loch.baeume) {
+    const p = zuSchirm(b.x, b.y);
+    const r = b.r * kam.z;
+    if (r < 0.7 || p.x < -r - rand || p.x > W + r + rand || p.y < -r - rand || p.y > H + r + rand) continue;
+    if (schatten) {
+      g.fillStyle = 'rgba(0,25,0,0.28)';
+      g.beginPath(); g.ellipse(p.x + r * 0.35, p.y + r * 0.3, r * 1.05, r * 0.95, 0, 0, ZWEI_PI); g.fill();
+    } else {
+      g.drawImage(baumBilder[b.art], p.x - r, p.y - r, r * 2, r * 2);
+    }
+  }
+}
+function ballBild(b) {
+  const p = zuSchirm(b.x, b.y);
+  // Höhe: Ball wandert auf dem Bildschirm nach oben links, der Schatten bleibt am Boden
+  const hoch = Math.min(b.z * Math.max(kam.z, 2.5) * 0.6, 90 + b.z * 2);
+  return { boden: p, ball: { x: p.x - hoch * 0.25, y: p.y - hoch }, r: Math.max(3.2, 0.0215 * kam.z) * (1 + b.z / 25) };
+}
+function zeichneBaelle() {
+  for (let i = 0; i < spieler.length; i++) {
+    const sp = spieler[i];
+    if (sp.fertig && i !== aktiv) continue;
+    if (sp.fertig && zustand !== 'warte') continue;
+    const bb = ballBild(sp.ball);
+    if (sp.ball.z > 0.05) { g.fillStyle = 'rgba(0,0,0,0.3)'; g.beginPath(); g.arc(bb.boden.x, bb.boden.y, bb.r * 0.9, 0, ZWEI_PI); g.fill(); }
+    if (i === aktiv && (zustand === 'zielen' || zustand === 'laden' || zustand === 'schwung')) {
+      // pulsierender Ring um den Ball, der dran ist
+      const puls = 1 + 0.25 * Math.sin(performance.now() / 220);
+      g.strokeStyle = 'rgba(255,255,255,0.7)'; g.lineWidth = 2;
+      g.beginPath(); g.arc(bb.ball.x, bb.ball.y, bb.r + 8 * puls, 0, ZWEI_PI); g.stroke();
+    }
+    g.fillStyle = sp.farbe; g.strokeStyle = 'rgba(0,0,0,0.55)'; g.lineWidth = 1.2;
+    g.beginPath(); g.arc(bb.ball.x, bb.ball.y, bb.r, 0, ZWEI_PI); g.fill(); g.stroke();
+    if (spieler.length > 1 && kam.z > 2) {
+      g.font = '700 11px system-ui, sans-serif'; g.textAlign = 'center';
+      g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillText(sp.name, bb.ball.x + 1, bb.ball.y - bb.r - 5);
+      g.fillStyle = '#fff'; g.fillText(sp.name, bb.ball.x, bb.ball.y - bb.r - 6);
+    }
+  }
+}
+function zeichneSpur() {
+  if (spur.length < 2) return;
+  g.lineCap = 'round';
+  for (let i = 1; i < spur.length; i++) {
+    const a = ballBild(spur[i - 1]).ball, b = ballBild(spur[i]).ball;
+    g.strokeStyle = `rgba(255,255,255,${0.55 * i / spur.length})`; g.lineWidth = 2.5;
+    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+  }
+}
+function zeichneFahne(zeit) {
+  const p = zuSchirm(loch.fahne.x, loch.fahne.y);
+  const hoehe = klemme(2.3 * kam.z, 24, 70);
+  // Die Fahne weht mit dem Wind (auf dem Bildschirm gedreht)
+  const wz = zuSchirm(loch.fahne.x + wind.x, loch.fahne.y + wind.y);
+  let seite = Math.sign(wz.x - p.x) || 1;
+  if (wind.kmh < 2) seite = 1;
+  const flattern = Math.sin(zeit * (3 + wind.kmh / 4)) * 2;
+  g.fillStyle = 'rgba(0,0,0,0.25)';
+  g.beginPath(); g.ellipse(p.x + hoehe * 0.3, p.y + 1, hoehe * 0.3, 2, 0, 0, ZWEI_PI); g.fill();
+  g.strokeStyle = '#f4f4f4'; g.lineWidth = 2.2;
+  g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x, p.y - hoehe); g.stroke();
+  const fl = hoehe * 0.42;
+  g.fillStyle = '#ff3b3b';
+  g.beginPath(); g.moveTo(p.x, p.y - hoehe); g.lineTo(p.x + seite * fl, p.y - hoehe + fl * 0.32 + flattern); g.lineTo(p.x, p.y - hoehe + fl * 0.62); g.closePath(); g.fill();
+}
+function zeichneWind() {
+  const c = $('#windPfeil'), m = c.getContext('2d');
+  m.clearRect(0, 0, 60, 60);
+  if (wind.kmh < 1) { m.fillStyle = '#fff'; m.beginPath(); m.arc(30, 30, 5, 0, ZWEI_PI); m.fill(); return; }
+  // Bildschirmwinkel: Die Blickrichtung zeigt nach oben
+  const w = Math.atan2(wind.y, wind.x) - kam.h + Math.PI / 2;
+  m.save(); m.translate(30, 30); m.rotate(-w);
+  m.fillStyle = '#9fdcff'; m.strokeStyle = '#fff'; m.lineWidth = 2;
+  m.beginPath(); m.moveTo(22, 0); m.lineTo(4, -12); m.lineTo(6, -5); m.lineTo(-20, -5); m.lineTo(-20, 5); m.lineTo(6, 5); m.lineTo(4, 12); m.closePath();
+  m.fill(); m.stroke();
+  m.restore();
+}
+
+// ---------- Anzeige ----------
+function zeigeEbene(was) {
+  $('#titel').hidden = was !== 'titel';
+  $('#spielAnzeige').hidden = was !== 'spiel';
+  $('#karteFenster').hidden = was !== 'karte';
+  if (was !== 'spiel') $('#schwung').hidden = true;
+  requestAnimationFrame(randMessen);
+  fokusSetzen(0);
+}
+function dezimal(v) { return v < 10 ? v.toFixed(1).replace('.', ',') : String(Math.round(v)); }
+function aktualisiereAnzeige() {
+  if (!loch || !spieler.length) return;
+  const sp = aktiverSp();
+  const s = SCHLAEGER[sp.schlaeger];
+  $('#lochInfo b').textContent = `Loch ${lochNr + 1}`;
+  $('#lochInfo span').textContent = `Par ${loch.par} · ${Math.round(loch.total)} m`;
+  $('#spielerInfo b').textContent = sp.name;
+  $('#spielerInfo b').style.color = spieler.length > 1 ? sp.farbe : '#fff';
+  const unterwegs = zustand === 'flug' || zustand === 'rollen' || zustand === 'warte';
+  const naechsterSchlag = Math.max(1, Math.min(MAX_SCHLAEGE, sp.schlaege + (sp.fertig || unterwegs ? 0 : 1)));
+  $('#spielerInfo span').textContent = `Schlag ${naechsterSchlag} · ${LAGE_NAME[sp.lage] || ''}`;
+  $('#windWert').textContent = wind.kmh;
+  $('#abstand').textContent = `Fahne ${dezimal(abstandFahne(sp))} m`;
+  $('#schlaeger b').textContent = s.name;
+  $('#schlaeger span').textContent = s.putter ? `bis ${Math.round(putterWeite(sp))} m` : `${Math.round(schlaegerWeite(sp))} m`;
+  const knopf = $('#schlag');
+  knopf.textContent = steuerung === 'schwingen' ? 'SCHWINGEN' : 'SCHLAG';
+  const kannSchlagen = zustand === 'zielen' || zustand === 'laden';
+  knopf.disabled = !kannSchlagen;
+  $('#schlaegerMinus').disabled = $('#schlaegerPlus').disabled = zustand !== 'zielen';
+  $('#meter').hidden = zustand !== 'laden';
+  $('#hilfe').style.opacity = zustand === 'zielen' && sp.schlaege < 1 && lochNr < 2 ? 1 : 0;
+  const marke = $('#meterMarke');
+  // Hilfsmarke: so viel Kraft bräuchte es bis zur Fahne
+  const noetig = s.putter ? PUTT_MITTE : abstandFahne(sp) / (schlaegerWeite(sp) * (1 + s.roll));
+  marke.hidden = noetig > 1.1;
+  marke.style.left = (klemme(noetig, 0, 1.1) / 1.1 * 100) + '%';
+}
+let meldungBis = 0;
+function meldung(titel, unter, dauer) {
+  const m = $('#meldung');
+  m.querySelector('b').textContent = titel;
+  m.querySelector('span').textContent = unter || '';
+  m.style.opacity = 1;
+  meldungBis = performance.now() + (dauer || 1.5) * 1000;
+}
+function zeigeSchlagInfo(e, kurve) {
+  const kmh = Math.round(e.spitze * GRAD * 2.0 * 3.6);
+  const fl = Math.abs(kurve) < 0.15 ? 'gerade' : `${Math.abs(kurve) < 0.5 ? 'leicht ' : ''}nach ${kurve > 0 ? 'rechts' : 'links'}`;
+  const tempo = e.ohneAusholen ? 'ohne Ausholen' : `Tempo ${dezimal(klemme(e.tempo, 0, 9))} : 1`;
+  $('#schlagInfo').innerHTML = e.putt
+    ? `Putt · Kraft <b>${Math.round(e.kraft * 100)} %</b><br>${fl}`
+    : `Schwung <b>${kmh} km/h</b> · Kraft <b>${Math.round(e.kraft * 100)} %</b><br>${tempo} · ${fl}`;
+  $('#schlagInfo').style.opacity = 1;
+  schlagInfoBis = performance.now() + 5000;
+}
+let schlagInfoBis = 0;
+function zeigeSchwung() {
+  const el = $('#schwung');
+  el.hidden = false;
+  const S = schwung, putt = schwungSchwellen().putt;
+  const bereit = S.zustand === 'bereit' || S.zustand === 'holt';
+  el.classList.toggle('bereit', bereit);
+  $('#schwungText').textContent = S.zustand === 'ruhig' ? 'Ruhig halten …' : S.zustand === 'holt' ? 'Schwung!' : putt ? 'Jetzt putten!' : 'Jetzt schwingen!';
+  const fortschritt = S.zustand === 'ruhig' ? klemme((performance.now() - S.ruheSeit) / 650, 0, 1) : 1;
+  $('#schwungBalken div').style.width = (fortschritt * 100) + '%';
+  $('#schwungHinweis').textContent = putt
+    ? 'Handy mit beiden Händen vor dem Körper halten, oben am Rand, wie einen Putter. Beim Piepton ruhig zurück und nach vorn pendeln.'
+    : 'Handy mit beiden Händen fest umgreifen, wie einen Schläger. Kurz still halten, beim Piepton ausholen und kräftig durchschwingen.';
+}
+
+// Scorekarte als Tabelle, je neun Löcher
+function zeigeKarte(art) {
+  const ende = art === 'ende';
+  zeigeEbene('karte');
+  $('#karteTitel').textContent = ende ? 'Endergebnis' : art === 'lochende' ? `Loch ${lochNr + 1} geschafft` : 'Scorekarte';
+  let html = '';
+  for (const haelfte of [0, 9]) {
+    html += '<table><tr><th>Loch</th>';
+    for (let i = haelfte; i < haelfte + 9; i++) html += `<th>${i + 1}</th>`;
+    html += `<th class="summe">${haelfte ? 'In' : 'Out'}</th></tr><tr><td class="name">Par</td>`;
+    let parSumme = 0;
+    for (let i = haelfte; i < haelfte + 9; i++) { parSumme += PLATZ.loecher[i].par; html += `<td>${PLATZ.loecher[i].par}</td>`; }
+    html += `<td class="summe">${parSumme}</td></tr>`;
+    for (const sp of spieler) {
+      html += `<tr><td class="name">${textSicher(sp.name)}</td>`;
+      let su = 0;
+      for (let i = haelfte; i < haelfte + 9; i++) {
+        const w = sp.karte[i], par = PLATZ.loecher[i].par;
+        su += w || 0;
+        const klasse = w === null ? '' : w < par ? 'unter-par' : w > par ? 'ueber-par' : '';
+        html += `<td class="${i === lochNr && !ende ? 'jetzt' : ''}">${w === null ? '' : `<span class="${klasse}">${w}</span>`}</td>`;
+      }
+      html += `<td class="summe">${su || ''}</td></tr>`;
+    }
+    html += '</table><div style="height:6px"></div>';
+  }
+  $('#karteTabelle').innerHTML = html;
+  const zeilen = spieler.map((sp) => {
+    const gespielt = sp.karte.map((w, i) => (w === null ? 0 : PLATZ.loecher[i].par)).reduce((a, b) => a + b, 0);
+    const su = sp.karte.reduce((a, b) => a + (b || 0), 0);
+    const d = su - gespielt;
+    return `${sp.name}: ${su} (${d === 0 ? 'Par' : d > 0 ? '+' + d : d})`;
+  });
+  const rekord = lade('rekord', null);
+  $('#karteUnter').textContent = zeilen.join(' · ') + (ende && rekord ? ` — Bestes Ergebnis: ${rekord.schlaege} von ${rekord.name}` : '');
+  $('#karteWeiter').textContent = ende ? 'Neue Runde' : art === 'lochende' ? `Weiter zu Loch ${lochNr + 2}` : 'Zurück';
+  $('#karteWeiter').dataset.art = art;
+  $('#karteTitelKnopf').hidden = !(ende || art === 'lochende' || art === 'ansicht');
+  fokusSetzen(0);
+}
+function textSicher(t) { return String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function karteAnsehen() {
+  if (zustand !== 'zielen') return;
+  zeigeKarte('ansicht');
+}
+function karteWeiter() {
+  const art = $('#karteWeiter').dataset.art;
+  if (art === 'ende') { titelZeigen(); return; }
+  if (art === 'lochende') { lochStarten(lochNr + 1); return; }
+  zeigeEbene('spiel'); aktualisiereAnzeige();
+}
+
+// ---------- Titel ----------
+function titelZeigen() {
+  zustand = 'titel';
+  schwung.zustand = 'aus';
+  zeigeEbene('titel');
+  baueTitel();
+}
+function baueTitel() {
+  $('#anzahl').textContent = anzahl;
+  const box = $('#namen');
+  box.innerHTML = '';
+  for (let i = 0; i < anzahl; i++) {
+    const inp = document.createElement('input');
+    inp.value = namen[i] || `Spieler ${i + 1}`; inp.maxLength = 12; inp.style.borderColor = FARBEN[i];
+    inp.addEventListener('input', () => { namen[i] = inp.value; speichere('namen', namen); });
+    box.appendChild(inp);
+  }
+  for (const b of document.querySelectorAll('[data-steuerung]')) b.classList.toggle('an', b.dataset.steuerung === steuerung);
+  for (const b of document.querySelectorAll('[data-staerke]')) b.classList.toggle('an', b.dataset.staerke === staerke);
+  $('#staerkeZeile').hidden = steuerung !== 'schwingen';
+  $('#sicherheitText').hidden = steuerung !== 'schwingen';
+  const st = lade('stand', null);
+  const fort = $('#fortsetzen');
+  fort.hidden = !(st && st.v === 1);
+  if (st && st.v === 1) fort.textContent = `Runde fortsetzen (Loch ${st.lochNr + 1})`;
+  const rekord = lade('rekord', null);
+  $('#rekordText').textContent = rekord ? `Bestes Ergebnis: ${rekord.schlaege} Schläge (${rekord.schlaege - PAR_GESAMT >= 0 ? '+' : ''}${rekord.schlaege - PAR_GESAMT}) von ${rekord.name}` : '';
+}
+function steuerungSetzen(s) {
+  steuerung = s; speichere('steuerung', s);
+  if (zustand === 'titel') baueTitel(); else aktualisiereAnzeige();
+}
+$('#wenigerSpieler').addEventListener('click', () => { anzahl = Math.max(1, anzahl - 1); speichere('anzahl', anzahl); ton('klick'); baueTitel(); });
+$('#mehrSpieler').addEventListener('click', () => { anzahl = Math.min(4, anzahl + 1); speichere('anzahl', anzahl); ton('klick'); baueTitel(); });
+for (const b of document.querySelectorAll('[data-steuerung]')) b.addEventListener('click', () => {
+  audioStart(); ton('klick');
+  // Auf iOS muss der Sensor aus einem Tipp heraus erlaubt werden: am besten gleich hier
+  if (b.dataset.steuerung === 'schwingen') sensorErlauben();
+  steuerungSetzen(b.dataset.steuerung);
+});
+for (const b of document.querySelectorAll('[data-staerke]')) b.addEventListener('click', () => { staerke = b.dataset.staerke; speichere('staerke', staerke); ton('klick'); baueTitel(); });
+$('#neueRunde').addEventListener('click', () => {
+  audioStart(); ton('klick');
+  if (steuerung === 'schwingen') sensorErlauben();
+  wachBleiben();
+  loesche('stand');
+  neueRunde();
+});
+$('#fortsetzen').addEventListener('click', () => { audioStart(); ton('klick'); if (steuerung === 'schwingen') sensorErlauben(); wachBleiben(); standFortsetzen(); });
+$('#karteWeiter').addEventListener('click', () => { ton('klick'); karteWeiter(); });
+$('#karteTitelKnopf').addEventListener('click', () => { ton('klick'); titelZeigen(); });
+
+// ---------- Eingaben im Spiel ----------
+$('#schlaegerMinus').addEventListener('click', () => schlaegerWechseln(1));    // ‹ = kürzerer Schläger (weiter hinten in der Liste)
+$('#schlaegerPlus').addEventListener('click', () => schlaegerWechseln(-1));
+$('#schlaeger').addEventListener('click', () => schlaegerWechseln(1));
+$('#ueberblickKnopf').addEventListener('click', () => { if (zustand === 'zielen') { ueberblick = !ueberblick; ton('klick'); } });
+$('#karteKnopf').addEventListener('click', () => { ton('klick'); karteAnsehen(); });
+$('#schwungAbbruch').addEventListener('click', () => { ton('klick'); schwungAbbrechen(); });
+const schlagKnopf = $('#schlag');
+schlagKnopf.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  if (steuerung === 'schwingen') schwungBeginnen();
+  else { meterStart(); try { schlagKnopf.setPointerCapture(e.pointerId); } catch (err) { /* egal */ } }
+});
+schlagKnopf.addEventListener('pointerup', () => { if (steuerung === 'tippen') meterLos(); });
+schlagKnopf.addEventListener('pointercancel', () => meterAbbrechen());
+
+// Auf dem Platz: ziehen dreht die Zielrichtung, kurz tippen setzt das Ziel auf den Punkt
+let zug = null;
+leinwand.addEventListener('pointerdown', (e) => {
+  audioStart();
+  if (zustand === 'intro') { introZeit = 0; return; }
+  if (zustand !== 'zielen') return;
+  zug = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), weg: 0 };
+  try { leinwand.setPointerCapture(e.pointerId); } catch (err) { /* egal */ }
+});
+leinwand.addEventListener('pointermove', (e) => {
+  if (!zug || e.pointerId !== zug.id || zustand !== 'zielen') return;
+  const dx = e.clientX - zug.x;
+  zug.weg += Math.hypot(dx, e.clientY - zug.y);
+  zug.x = e.clientX; zug.y = e.clientY;
+  if (zug.weg < 8) return;
+  // Das Ziel folgt dem Finger: Drehwinkel = Weg / Abstand zum Zielpunkt
+  const sp = aktiverSp();
+  const b = zuSchirm(sp.ball.x, sp.ball.y);
+  const r = Math.max(90, Math.hypot(zug.x - b.x, zug.y - b.y));
+  ziel.h -= dx / r * (ueberblick ? 1 : 0.8);
+  ziel.manuell = true;
+});
+leinwand.addEventListener('pointerup', (e) => {
+  if (!zug || e.pointerId !== zug.id) return;
+  const kurz = zug.weg < 8 && performance.now() - zug.t < 350;
+  zug = null;
+  if (!kurz || zustand !== 'zielen') return;
+  zielAufPunkt(zuWelt(e.clientX, e.clientY));
+});
+function zielAufPunkt(p) {
+  const sp = aktiverSp();
+  if (Math.hypot(p.x - sp.ball.x, p.y - sp.ball.y) < 0.3) return;
+  ziel.h = winkel(sp.ball, p); ziel.manuell = true;
+  // Mit vollem Schläger: passenden Schläger für diese Entfernung nehmen
+  const s = SCHLAEGER[sp.schlaeger];
+  if (!s.putter) {
+    const d = Math.hypot(p.x - sp.ball.x, p.y - sp.ball.y);
+    let wahl = sp.lage === 'abschlag' ? 0 : 1;
+    for (let i = PUTTER - 1; i >= 0; i--) {
+      const k = SCHLAEGER[i];
+      if (k.id === 'D' && sp.lage !== 'abschlag') continue;
+      if (k.weite * lageFaktor(sp.lage, k) >= d * 0.97) { wahl = i; break; }
+    }
+    sp.schlaeger = wahl;
+  }
+  ueberblick = false;
+  ton('klick');
+  aktualisiereAnzeige();
+}
+
+// Tastatur (willkommen, aber nie Pflicht)
+const tasten = {};
+window.addEventListener('keydown', (e) => {
+  if (e.target && e.target.tagName === 'INPUT') return;
+  if (e.repeat && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); return; }
+  tasten[e.code] = true;
+  if (menueOffen()) {
+    if (e.code === 'ArrowDown' || e.code === 'ArrowRight') { fokusBewegen(1); e.preventDefault(); }
+    if (e.code === 'ArrowUp' || e.code === 'ArrowLeft') { fokusBewegen(-1); e.preventDefault(); }
+    if (e.code === 'Enter' || e.code === 'Space') { audioStart(); fokusDruecken(); e.preventDefault(); }
+    if (e.code === 'Backspace' || e.code === 'KeyX') zurueck();
+    return;
+  }
+  if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); knopfA(true); }
+  if (e.code === 'ArrowUp' || e.code === 'KeyW') schlaegerWechseln(-1);
+  if (e.code === 'ArrowDown' || e.code === 'KeyS') schlaegerWechseln(1);
+  if (e.code === 'KeyO') { if (zustand === 'zielen') ueberblick = !ueberblick; }
+  if (e.code === 'KeyK') karteAnsehen();
+  if (e.code === 'Backspace' || e.code === 'KeyX') zurueck();
+});
+window.addEventListener('keyup', (e) => {
+  tasten[e.code] = false;
+  if ((e.code === 'Space' || e.code === 'Enter') && !menueOffen()) knopfA(false);
+});
+function knopfA(runter) {
+  audioStart();
+  if (zustand === 'intro') { if (runter) introZeit = 0; return; }
+  if (runter && zustand === 'zielen') meterStart();
+  else if (!runter && zustand === 'laden') meterLos();
+}
+function zurueck() {
+  if (zustand === 'schwung') schwungAbbrechen();
+  else if (zustand === 'laden') meterAbbrechen();
+  else if (ueberblick) ueberblick = false;
+  else if (!$('#karteFenster').hidden && $('#karteWeiter').dataset.art === 'ansicht') karteWeiter();
+}
+
+// Menüs mit Controller und Tastatur bedienen
+function menueOffen() { return !$('#titel').hidden || !$('#karteFenster').hidden; }
+function fokusListe() {
+  const m = !$('#titel').hidden ? $('#titel') : !$('#karteFenster').hidden ? $('#karteFenster') : null;
+  if (!m) return [];
+  return [...m.querySelectorAll('button')].filter((b) => !b.disabled && b.offsetParent !== null);
+}
+let fokusIndex = 0;
+function fokusSetzen(i) {
+  for (const b of document.querySelectorAll('.fokus')) b.classList.remove('fokus');
+  const l = fokusListe();
+  if (!l.length) return;
+  fokusIndex = (i + l.length) % l.length;
+  if (benutztPad || benutztTasten) l[fokusIndex].classList.add('fokus');
+}
+function fokusBewegen(d) { benutztTasten = true; fokusSetzen(fokusIndex + d); ton('klick'); }
+function fokusDruecken() { const l = fokusListe(); if (l[fokusIndex]) l[fokusIndex].click(); }
+let benutztPad = false, benutztTasten = false;
+window.addEventListener('pointerdown', () => { benutztPad = benutztTasten = false; for (const b of document.querySelectorAll('.fokus')) b.classList.remove('fokus'); }, true);
+
+// Gamepad (Standardbelegung): Stick/Steuerkreuz zielen, hoch/runter Schläger, A halten und loslassen schlägt,
+// B zurück, X Überblick, Y Scorekarte
+let padVorher = {};
+let padWiederholung = 0;
+function gamepadLesen(dt) {
+  let pads = [];
+  try { pads = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { return 0; }
+  const k = {};
+  let ax = 0, ay = 0;
+  for (const p of pads) {
+    if (!p) continue;
+    p.buttons.forEach((b, i) => { if (b && b.pressed) k[i] = true; });
+    const x = p.axes[0] || 0, y = p.axes[1] || 0;
+    if (Math.abs(x) > Math.abs(ax)) ax = x;
+    if (Math.abs(y) > Math.abs(ay)) ay = y;
+  }
+  if (Math.abs(ax) < 0.2) ax = 0;
+  if (Math.abs(ay) < 0.2) ay = 0;
+  const neu = (i) => k[i] && !padVorher[i];
+  const los = (i) => !k[i] && padVorher[i];
+  if (Object.keys(k).length || ax || ay) benutztPad = true;
+  // Stick wie ein Steuerkreuz, mit Wiederholung
+  const hoch = k[12] || ay < -0.5, runter = k[13] || ay > 0.5;
+  const richtungJetzt = hoch ? -1 : runter ? 1 : 0;
+  let schritt = 0;
+  if (richtungJetzt) {
+    padWiederholung -= dt;
+    if (padVorher.richtung !== richtungJetzt || padWiederholung <= 0) { schritt = richtungJetzt; padWiederholung = padVorher.richtung === richtungJetzt ? 0.15 : 0.4; }
+  }
+  if (menueOffen()) {
+    const links = k[14] || ax < -0.5, rechts = k[15] || ax > 0.5;
+    const quer = links ? -1 : rechts ? 1 : 0;
+    if (quer && padVorher.quer !== quer) schritt = quer;
+    if (schritt) { fokusSetzen(fokusIndex + schritt); ton('klick'); }
+    if (neu(0)) { audioStart(); fokusDruecken(); }
+    if (neu(1)) zurueck();
+    padVorher = Object.assign({}, k, { richtung: richtungJetzt, quer });
+    return 0;
+  }
+  if (neu(0)) knopfA(true);
+  if (los(0)) knopfA(false);
+  if (neu(1)) zurueck();
+  if (neu(2) && zustand === 'zielen') { ueberblick = !ueberblick; ton('klick'); }
+  if (neu(3)) karteAnsehen();
+  if (schritt && zustand === 'zielen') schlaegerWechseln(schritt);
+  padVorher = Object.assign({}, k, { richtung: richtungJetzt });
+  // Zielen: Stick oder Steuerkreuz links/rechts
+  let drehen = ax;
+  if (k[14]) drehen = -1;
+  if (k[15]) drehen = 1;
+  return drehen;
+}
+
+// ---------- Bildschleife ----------
+let letzteZeit = 0, spielZeit = 0;
+function schleife(t) {
+  const dt = letzteZeit ? Math.min(0.05, (t - letzteZeit) / 1000) : 0;
+  letzteZeit = t;
+  spielZeit += dt;
+  schritt(dt);
+  zeichne();
+  requestAnimationFrame(schleife);
+}
+function schritt(dt) {
+  let drehen = gamepadLesen(dt);
+  if (tasten.ArrowLeft || tasten.KeyA) drehen = -1;
+  if (tasten.ArrowRight || tasten.KeyD) drehen = 1;
+  if (zustand === 'zielen' && drehen && loch) {
+    const putt = SCHLAEGER[aktiverSp().schlaeger].putter;
+    ziel.h -= drehen * dt * (putt ? 0.35 : 0.55) * (Math.abs(drehen) < 0.6 ? 0.4 : 1);
+    ziel.manuell = true;
+  }
+  if (zustand === 'intro') { introZeit -= dt; if (introZeit <= 0) naechster(); }
+  if (zustand === 'laden') {
+    meter.phase += dt / 1.15;
+    const p = meter.phase % 2;
+    meter.wert = (p < 1 ? p : 2 - p) * 1.1;
+    $('#meterFuell').style.width = (meter.wert / 1.1 * 100) + '%';
+  }
+  if (zustand === 'schwung') schwungSchritt();
+  if (zustand === 'flug') flugSchritt(dt);
+  if (zustand === 'rollen') rollenSchritt(dt);
+  if (zustand === 'warte') { warte.zeit -= dt; if (warte.zeit <= 0) { const d = warte.dann; warte.dann = null; d && d(); } }
+  if (loch) kameraNachfuehren(dt);
+  const jetzt = performance.now();
+  if (meldungBis && jetzt > meldungBis) { $('#meldung').style.opacity = 0; meldungBis = 0; }
+  if (schlagInfoBis && jetzt > schlagInfoBis) { $('#schlagInfo').style.opacity = 0; schlagInfoBis = 0; }
+  if (loch && (zustand === 'flug' || zustand === 'rollen' || zustand === 'zielen' || zustand === 'laden')) {
+    $('#abstand').textContent = `Fahne ${dezimal(abstandFahne(aktiverSp()))} m`;
+  }
+}
+function zeichne() {
+  if (!loch) { g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#173d22'; g.fillRect(0, 0, W, H); return; }
+  zeichneLoch(spielZeit);
+  if (!$('#spielAnzeige').hidden) zeichneWind();
+}
+
+// ---------- Standbild für die Karte ----------
+function zeichneBild() {
+  groesse();
+  musterHolen();
+  saat = 4;
+  spieler = [{ name: 'Bild', farbe: '#fff', karte: [], ball: { x: 0, y: 0, z: 0 }, schlaege: 0, fertig: false, lage: 'abschlag', schlaeger: 6 }];
+  aktiv = 0;
+  lochNr = 15;
+  loch = baueLoch(PLATZ.loecher[lochNr], lochNr);
+  wind = { x: 2, y: 1, kmh: 8 };
+  zustand = 'flug';
+  // Kamera: Blick über den Teich aufs Grün
+  kam.h = loch.richtung + 0.45; kam.z = Math.min(W / 100, H / 150); kam.anker = 0.5;
+  kam.x = loch.gruen.x - 10; kam.y = loch.gruen.y - 58;
+  flug = { x0: 0, y0: 0, h: winkel({ x: 0, y: 0 }, loch.fahne) + 0.01, carry: 168, apex: 32, T: 3.6, t: 0, k: -0.25, drift: { x: 0, y: 0 }, schlaeger: SCHLAEGER[6] };
+  spur = [];
+  for (let u = 0.25; u <= 0.66; u += 0.006) spur.push(flugPos(flug, u));
+  const ende = flugPos(flug, 0.66);
+  spieler[0].ball = { x: ende.x, y: ende.y, z: ende.z };
+  zeichneLoch(1.3);
+  // weiches Licht von oben
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const licht = g.createLinearGradient(0, 0, 0, H);
+  licht.addColorStop(0, 'rgba(255,240,200,0.18)'); licht.addColorStop(0.5, 'rgba(255,255,255,0)'); licht.addColorStop(1, 'rgba(0,20,0,0.25)');
+  g.fillStyle = licht; g.fillRect(0, 0, W, H);
+}
+
+// ---------- Start ----------
+groesse();
+musterHolen();
+if (BILD) {
+  zeichneBild();
+} else {
+  if (TEST) { steuerung = 'tippen'; neueRunde(); } else titelZeigen();
+  requestAnimationFrame(schleife);
+}
+// Für Tests von außen (Browser-Konsole): Einblick ins Spiel
+window.schwunggolf = { get zustand() { return zustand; }, get spieler() { return spieler; }, get loch() { return loch; }, get kam() { return kam; },
+  vorspulen(sek) { for (let i = 0; i < sek * 60; i++) { schritt(1 / 60); } zeichne(); },
+  schlagen, schwungMessung, schwungBeginnen, get schwung() { return schwung; }, lochStarten, naechster, zielAufPunkt, untergrund: (x, y) => untergrund(loch, x, y), PLATZ };
+</script>
+</body>
+</html>
