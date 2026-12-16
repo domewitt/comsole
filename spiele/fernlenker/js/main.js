@@ -33,9 +33,12 @@ const MAX_LOKAL = 4;
 // ---------- Speicher ----------
 const laden = (k, v) => { try { const s = localStorage.getItem(k); return s ? JSON.parse(s) : v; } catch { return v; } };
 const sichern = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* voll oder verboten */ } };
-const einst = Object.assign({ runden: 5, ki: 5, grafik: 1, ansicht: 0, autoGas: false, musik: true, strecke: 0 }, laden('einst', {}));
+const einst = Object.assign({ runden: 5, ki: 5, grafik: 1, ansicht: 0, lenkung: 0, autoGas: false, musik: true, strecke: 0 }, laden('einst', {}));
 if ((einst.stand || 0) < 2) { einst.stand = 2; einst.runden = Math.max(einst.runden, 5); delete einst.kamera; } // Version 1.1: mehr Runden, feste Kamera
-const ANSICHTEN = ['Ganze Strecke', 'Hinter dem Auto', 'Folgen von oben'];
+if (einst.stand < 3) { einst.stand = 3; einst.ansicht = 0; einst.lenkung = 0; } // Version 1.2: Kamera mit Zoom, Himmelsrichtungs-Lenkung
+// 0 und 1: feste Blickrichtung (näher dran oder die ganze Strecke), 2 und 3: hinter dem Auto mit geteiltem Bildschirm
+const ANSICHTEN = ['Von oben', 'Ganze Strecke', 'Hinter dem Auto', 'Folgen von oben'];
+const LENKUNGEN = ['Himmelsrichtung', 'Wie im Auto'];
 const rekorde = laden('rekorde', {});
 
 // ---------- Netz ----------
@@ -176,7 +179,7 @@ function eigeneSichtAutos() { return spiel.autos.filter((a) => a.mein); }
 
 // ---------- Sichten ----------
 // „Ganze Strecke“: eine feste Kamera für alle Fahrer an diesem Gerät. Sonst: geteilter Bildschirm, jede Sicht folgt einem Auto.
-const festeAnsicht = () => einst.ansicht === 0 || vorschau || !rennen;
+const festeAnsicht = () => einst.ansicht <= 1 || vorschau || !rennen;
 function sichtenAnordnen() {
   const hud = document.getElementById('hud');
   hud.innerHTML = '';
@@ -323,7 +326,7 @@ function rennSchritt(dt) {
   const befehle = new Map();
   for (const a of spiel.autos) {
     if (a.mein && !a.fertig && !autopilot) {
-      const e = pause ? { lenk: 0, gas: 0, bremse: 0 } : ein.fahren(a.quelle, einst.autoGas);
+      const e = pause ? { lenk: 0, gas: 0, bremse: 0 } : kompass() ? kompassFahren(a) : ein.fahren(a.quelle, einst.autoGas);
       befehle.set(a, laeuft ? e : { lenk: 0, gas: 0, bremse: 0 });
       if (!laeuft || pause) continue;
       if (e.feuer && a.item && !(a.itemRoll > 0)) spiel.waffen.benutze(a, e.rueck);
@@ -522,32 +525,71 @@ function rennenEnde(liste) {
   zeigeMenue();
 }
 
+// ---------- Himmelsrichtungs-Lenkung ----------
+// Stick oder Pfeile zeigen auf dem Bildschirm, wohin das Auto fahren soll (hoch = nach oben im Bild).
+// Das Auto dreht sich dorthin und gibt Gas, je weiter der Stick gedrückt ist. A/RT gibt zusätzlich Gas, B/LT bremst.
+const kompass = () => einst.lenkung === 0 && festeAnsicht();
+function kompassFahren(a) {
+  const e = ein.fahren(a.quelle, false, true);
+  const r = ein.richtung(a.quelle), s = sichten[0];
+  e.lenk = 0;
+  if (r.m > 0 && s && s.fest) {
+    const hx = -s.fest.richtung.x, hz = -s.fest.richtung.z, l = Math.hypot(hx, hz) || 1; // „oben im Bild“ auf dem Boden
+    const ox = hx / l, oz = hz / l, rx = -oz, rz = ox;
+    const dx = rx * r.x + ox * r.y, dz = rz * r.x + oz * r.y;
+    let d = Math.atan2(dx, dz) - a.winkel;
+    while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+    e.lenk = Math.max(-1, Math.min(1, -d * 2.4));
+    if (!e.bremse) e.gas = Math.max(e.gas, r.m * (Math.abs(d) > 2.2 ? 0.6 : 1));
+    e.rueck = Math.abs(d) > 2.3; // Stick zeigt nach hinten: Gegenstand nach hinten
+    // An der Bande festgefahren und die Richtung zeigt weg: kurz zurücksetzen und dabei die Nase zur Richtung drehen
+    a.kompStau = a.tempo < 2.5 && Math.abs(d) > 0.9 && e.gas > 0 ? (a.kompStau || 0) + 1 / 60 : 0;
+    if (a.kompStau > 0.35) { a.kompRueck = 0.75; a.kompStau = 0; }
+    if (a.kompRueck > 0) { a.kompRueck -= 1 / 60; e.gas = 0; e.bremse = 1; e.lenk = Math.max(-1, Math.min(1, d * 2.4)); }
+  }
+  if (einst.autoGas && !e.bremse) e.gas = 1;
+  return e;
+}
+
 // ---------- Kamera ----------
 // Feste Kamera schräg von oben über der ganzen Strecke. Sie atmet ein wenig und lehnt sich leicht zu den eigenen Autos.
 function festeKamera(s, t, dt) {
   const cam = s.kamera, st = spiel.strecke;
   const aspect = s.b / Math.max(1, s.h);
   if (!s.fest || s.fest.aspect !== aspect || s.fest.st !== st) {
-    s.fest = { ...uebersichtBerechnen(st, aspect), aspect, st, zug: new THREE.Vector3() };
-    cam.fov = s.fest.fov; cam.aspect = aspect; cam.near = s.fest.abstand * 0.3; cam.far = s.fest.abstand * 3 + 400; cam.updateProjectionMatrix();
+    s.fest = { ...uebersichtBerechnen(st, aspect), aspect, st, mitte: null, zoom: 1 };
+    cam.fov = s.fest.fov; cam.aspect = aspect; cam.near = 2; cam.far = s.fest.abstand * 3 + 400; cam.updateProjectionMatrix();
   }
-  const f = s.fest, groesse = Math.max(st.grenzen.maxX - st.grenzen.minX, st.grenzen.maxZ - st.grenzen.minZ);
-  // Zug zu den eigenen Autos (höchstens 4 % der Streckengröße)
+  const f = s.fest;
+  // Bodenachsen des Bildes: oben (weg von der Kamera) und rechts
+  const ox = -f.richtung.x, oz = -f.richtung.z, ol = Math.hypot(ox, oz) || 1, oben = { x: ox / ol, z: oz / ol }, rechts = { x: -oben.z, z: oben.x };
+  const neig = Math.asin(Math.min(1, f.richtung.y));
+  const halbH0 = f.abstand * Math.tan((f.fov * Math.PI) / 360), halbB0 = halbH0 * aspect, halbT0 = halbH0 / Math.sin(neig);
+  // Näher dran („Von oben“): so weit hinein, dass alle eigenen Autos mit Rand ins Bild passen, höchstens 1,8-fach
   const autos = (s.autos || []).filter((a) => !a.fertig);
-  const ziel = new THREE.Vector3();
-  if (autos.length) {
-    for (const a of autos) ziel.x += a.x, ziel.z += a.z;
-    ziel.multiplyScalar(1 / autos.length).sub(f.ziel).setY(0);
-    const l = ziel.length(), max = groesse * 0.04;
-    if (l > max) ziel.multiplyScalar(max / l);
+  const nah = einst.ansicht === 0 && rennen && !vorschau && autos.length;
+  let zoomZiel = 1, mx = f.ziel.x, mz = f.ziel.z;
+  if (nah) {
+    let r0 = 1e9, r1 = -1e9, o0 = 1e9, o1 = -1e9;
+    for (const a of autos) {
+      const dx = a.x - f.ziel.x, dz = a.z - f.ziel.z, r = dx * rechts.x + dz * rechts.z, o = dx * oben.x + dz * oben.z;
+      r0 = Math.min(r0, r); r1 = Math.max(r1, r); o0 = Math.min(o0, o); o1 = Math.max(o1, o);
+    }
+    const rand = 22;
+    zoomZiel = Math.min(1, Math.max(0.56, ((r1 - r0) / 2 + rand) / halbB0, ((o1 - o0) / 2 + rand) / halbT0));
+    // Mitte zu den Autos, aber nie über den Rand der Gesamtansicht hinaus
+    const z = f.zoom, rm = Math.max(-halbB0 * (1 - z), Math.min(halbB0 * (1 - z), (r0 + r1) / 2)), om = Math.max(-halbT0 * (1 - z), Math.min(halbT0 * (1 - z), (o0 + o1) / 2));
+    mx = f.ziel.x + rechts.x * rm + oben.x * om; mz = f.ziel.z + rechts.z * rm + oben.z * om;
   }
-  f.zug.lerp(ziel, 1 - Math.exp(-dt * 0.8));
-  const atmen = Math.sin(t * 0.21) * 0.012, wiegen = Math.sin(t * 0.13) * 0.012;
-  const d = f.abstand * (1.0 + atmen);
+  if (!f.mitte) f.mitte = new THREE.Vector3(mx, f.ziel.y, mz);
+  const k = 1 - Math.exp(-dt * 2.2);
+  f.zoom += (zoomZiel - f.zoom) * (1 - Math.exp(-dt * 1.5));
+  f.mitte.x += (mx - f.mitte.x) * k; f.mitte.z += (mz - f.mitte.z) * k;
+  const atmen = Math.sin(t * 0.21) * 0.01, wiegen = nah ? 0 : Math.sin(t * 0.13) * 0.012; // beim Lenken nach Himmelsrichtung nicht drehen
+  const d = f.abstand * f.zoom * (1 + atmen);
   const richtung = f.richtung.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), wiegen);
-  const blick = f.ziel.clone().add(f.zug);
-  cam.position.copy(blick).addScaledVector(richtung, d);
-  cam.lookAt(blick);
+  cam.position.copy(f.mitte).addScaledVector(richtung, d);
+  cam.lookAt(f.mitte);
 }
 
 function kameraFuehren(s, dt, t = performance.now() / 1000) {
@@ -564,7 +606,7 @@ function kameraFuehren(s, dt, t = performance.now() / 1000) {
   }
   if (s.pos === null) { s.w = a.winkel; s.pos = new THREE.Vector3(); }
   if (a.dreh <= 0) { let dw = a.winkel - s.w; while (dw > Math.PI) dw -= 2 * Math.PI; while (dw < -Math.PI) dw += 2 * Math.PI; s.w += dw * Math.min(1, dt * 3.2); }
-  const hoch = einst.ansicht === 2;
+  const hoch = einst.ansicht === 3;
   const abstand = hoch ? 9 : 10, hoehe = hoch ? 22 : 10.5;
   const ziel = new THREE.Vector3(a.x - Math.sin(s.w) * abstand, Math.max(a.y, a.hoehe) + hoehe, a.z - Math.cos(s.w) * abstand);
   if (s.pos.lengthSq() === 0) s.pos.copy(ziel);
@@ -658,10 +700,13 @@ function zeigeMenue() {
     html += '<h2>Optionen</h2>';
     punkt('Grafik', ['Schnell', 'Schön', 'Ultra'][einst.grafik], (r) => { einst.grafik = (einst.grafik + (r || 1) + 3) % 3; groesse(); }, { werte: true });
     punkt('Kamera', ANSICHTEN[einst.ansicht], (r) => { einst.ansicht = (einst.ansicht + (r || 1) + ANSICHTEN.length) % ANSICHTEN.length; }, { werte: true });
-    punkt('Gas', einst.autoGas ? 'Automatisch' : 'Knopf A / Stick hoch', () => { einst.autoGas = !einst.autoGas; }, { werte: true });
+    punkt('Lenkung', einst.ansicht <= 1 ? LENKUNGEN[einst.lenkung] : 'Wie im Auto', () => { einst.lenkung = 1 - einst.lenkung; }, { werte: true, aus: einst.ansicht > 1 });
+    punkt('Gas', einst.autoGas ? 'Automatisch' : kompass() ? 'Stick / Knopf A' : 'Knopf A / Stick hoch', () => { einst.autoGas = !einst.autoGas; }, { werte: true });
     punkt('Musik', einst.musik ? 'An' : 'Aus', () => { einst.musik = !einst.musik; ton.starten(); ton.musik(einst.musik); }, { werte: true });
     punkt('Fertig', null, () => { sichern('einst', einst); modus = 'titel'; wahl = 2; zeigeMenue(); }, { gross: true });
-    html += `<div class="info">Lenken: Stick oder Steuerkreuz · Gas: A, Stick hoch oder rechter Trigger · Bremse/Rückwärts: B oder Stick runter<br>Gegenstand: X, LB oder RB (mit runter nach hinten) · Y: zurück auf die Strecke · START: Pause<br>Tastatur: Pfeile oder WASD, Leertaste = Gegenstand, R = zurück auf die Strecke</div>`;
+    html += kompass()
+      ? `<div class="info">Himmelsrichtung: Stick oder Steuerkreuz zeigt, wohin im Bild das Auto fahren soll, und gibt Gas · A/RT: Gas · B/LT: Bremse<br>Gegenstand: X, LB oder RB (Stick nach hinten: nach hinten) · Y: zurück auf die Strecke · START: Pause<br>Tastatur: Pfeile oder WASD = Richtung, X = Bremse, Leertaste = Gegenstand, R = zurück</div>`
+      : `<div class="info">Lenken: Stick oder Steuerkreuz · Gas: A, Stick hoch oder rechter Trigger · Bremse/Rückwärts: B oder Stick runter<br>Gegenstand: X, LB oder RB (mit runter nach hinten) · Y: zurück auf die Strecke · START: Pause<br>Tastatur: Pfeile oder WASD, Leertaste = Gegenstand, R = zurück auf die Strecke</div>`;
   } else if (modus === 'auswahl') {
     const gast = inRunde() && !chef();
     const st = STRECKEN[gast && lobby ? lobby.strecke : einst.strecke];
@@ -959,4 +1004,4 @@ start();
 // Für den Runde-Prüfstand (spiele/runde-pruefstand.html): lauf(sekunden) rechnet alle Instanzen im Gleichschritt
 window.schritt = (dt) => { ein.aktualisieren(); menueEingabe(dt); if (rennen) rennSchritt(dt); };
 // Für Prüfungen von außen (Konsole, Playwright)
-window.fernlenker = { spiel, einst, get rennen() { return rennen; }, get modus() { return modus; }, rennSchritt, lokale: () => lokale, losFahren, zurAuswahl, mitmachen, set autopilot(v) { autopilot = v; } };
+window.fernlenker = { spiel, einst, kamera: () => sichten[0] && sichten[0].kamera, kameraSchritt: (dt) => sichten[0] && sichten[0].festAn && festeKamera(sichten[0], 0, dt), get rennen() { return rennen; }, get modus() { return modus; }, rennSchritt, lokale: () => lokale, losFahren, zurAuswahl, mitmachen, set autopilot(v) { autopilot = v; } };

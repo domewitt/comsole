@@ -48,27 +48,39 @@ export class Ton {
     s.connect(f); f.connect(g); g.connect(this.haupt); s.start(t, Math.random()); s.stop(t + dauer + 0.05);
   }
 
-  // ---- Motor: je eigenem Auto ein surrender Elektromotor ----
+  // ---- Motor: je eigenem Auto ein kleiner Elektromotor ----
+  // Weiches Surren (Dreieck + leiser Oberton), dazu ein Hauch Zahnrad-Rauschen. Im Stand fast still,
+  // die Tonhöhe folgt dem Tempo, unter Last (Gas) etwas lauter und heller. Kein Rechteck, kein Sägezahn: die klangen hart.
   motor(auto, an) {
     if (!this.bereit) return;
     let m = this.motoren.get(auto.id);
-    if (!an) { if (m) { m.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05); } return; }
+    if (!an) { if (m) { m.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08); } return; }
+    const c = this.ctx;
     if (!m) {
-      const c = this.ctx;
-      m = { o1: c.createOscillator(), o2: c.createOscillator(), f: c.createBiquadFilter(), g: c.createGain() };
-      m.o1.type = 'sawtooth'; m.o2.type = 'square'; m.f.type = 'lowpass'; m.f.Q.value = 3; m.g.gain.value = 0;
-      m.o1.connect(m.f); m.o2.connect(m.f); m.f.connect(m.g); m.g.connect(this.haupt);
-      m.o1.start(); m.o2.start();
+      m = { o1: c.createOscillator(), o2: c.createOscillator(), og: c.createGain(), lfo: c.createOscillator(), lfoG: c.createGain(),
+        f: c.createBiquadFilter(), n: c.createBufferSource(), nf: c.createBiquadFilter(), ng: c.createGain(), g: c.createGain(), alt: 0 };
+      m.o1.type = 'triangle'; m.o2.type = 'sine'; m.og.gain.value = 0.18;
+      m.lfo.frequency.value = 7; m.lfoG.gain.value = 4; m.lfo.connect(m.lfoG); m.lfoG.connect(m.o1.frequency);
+      m.f.type = 'lowpass'; m.f.Q.value = 0.5;
+      m.n.buffer = this.rauschen; m.n.loop = true; m.nf.type = 'bandpass'; m.nf.Q.value = 6; m.ng.gain.value = 0;
+      m.o1.connect(m.f); m.o2.connect(m.og); m.og.connect(m.f); m.f.connect(m.g);
+      m.n.connect(m.nf); m.nf.connect(m.ng); m.ng.connect(m.g);
+      m.g.gain.value = 0; m.g.connect(this.haupt);
+      m.o1.start(); m.o2.start(); m.lfo.start(); m.n.start();
       this.motoren.set(auto.id, m);
     }
-    const t = this.ctx.currentTime, v = Math.abs(auto.vorwaerts);
-    const f = 150 + v * 19 + (auto.turbo > 0 ? 160 : 0) + (auto.boden ? 0 : 120);
-    m.o1.frequency.setTargetAtTime(f, t, 0.05); m.o2.frequency.setTargetAtTime(f * 0.501, t, 0.05);
-    m.f.frequency.setTargetAtTime(500 + v * 70, t, 0.05);
-    const laut = (0.028 + Math.min(1, v / 30) * 0.045) / Math.max(1, this.hoerer.length * 0.7);
-    m.g.gain.setTargetAtTime(laut, t, 0.06);
+    const t = c.currentTime, v = Math.min(1.6, Math.abs(auto.vorwaerts) / 30);
+    const last = Math.max(0, Math.min(1, (auto.laengs || 0) / 25)) + (auto.turbo > 0 ? 0.6 : 0);
+    m.alt += (last - m.alt) * 0.15;
+    const f = 210 + v * 520 + m.alt * 40 + (auto.boden ? 0 : 90);
+    m.o1.frequency.setTargetAtTime(f, t, 0.09); m.o2.frequency.setTargetAtTime(f * 2, t, 0.09);
+    m.f.frequency.setTargetAtTime(900 + v * 1400 + m.alt * 800, t, 0.1);
+    m.nf.frequency.setTargetAtTime(f * 3.2, t, 0.1);
+    m.ng.gain.setTargetAtTime(0.05 + m.alt * 0.12, t, 0.1);
+    const laut = (Math.min(1, v * 1.4) * 0.03 + m.alt * 0.012) / Math.max(1, this.hoerer.length * 0.8);
+    m.g.gain.setTargetAtTime(laut, t, 0.1);
   }
-  motorenAus() { for (const m of this.motoren.values()) { try { m.o1.stop(); m.o2.stop(); m.g.disconnect(); } catch { /* schon aus */ } } this.motoren.clear(); }
+  motorenAus() { for (const m of this.motoren.values()) { try { m.o1.stop(); m.o2.stop(); m.lfo.stop(); m.n.stop(); m.g.disconnect(); } catch { /* schon aus */ } } this.motoren.clear(); }
 
   // ---- Geräusche ----
   kiste(a) { [880, 1175, 1568].forEach((f, i) => this.ton(f, 0.12, { typ: 'triangle', laut: 0.12, nach: i * 0.05, ort: a })); }

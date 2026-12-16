@@ -4,6 +4,7 @@
 // Im Rennen: Stick/Steuerkreuz lenkt, A oder Stick hoch = Gas, B oder Stick runter = Bremse/Rückwärts,
 // X, LB oder RB = Gegenstand (mit runter: nach hinten), Y = zurück auf die Strecke, START = Pause.
 // Tastatur: Pfeile oder WASD, Leertaste = Gegenstand, R = zurück auf die Strecke, Esc/P = Pause.
+// Lenkung „Himmelsrichtung“: Stick/Pfeile zeigen die Fahrtrichtung im Bild, Gas kommt vom Stick, X (Tastatur) bremst.
 
 const TOT = 0.22;
 
@@ -63,10 +64,11 @@ export class Eingabe {
     return {
       hoch: k(12) || ay < -0.5, runter: k(13) || ay > 0.5, links: k(14) || ax < -0.5, rechts: k(15) || ax > 0.5,
       a: k(0), b: k(1), x: k(2) || k(4) || k(5), y: k(3), start: k(9),
+      gasRT: w(7), bremsLT: w(6),
       lenkAchse: Math.abs(ax) > TOT ? Math.sign(ax) * ((Math.abs(ax) - TOT) / (1 - TOT)) : 0,
       gasAchse: Math.max(w(7), ay < -0.35 ? Math.min(1, (-ay - 0.35) / 0.45) : 0),
       bremsAchse: Math.max(w(6), ay > 0.45 ? Math.min(1, (ay - 0.45) / 0.4) : 0),
-      stickHoch: ay < -0.35, stickRunter: ay > 0.45,
+      stickHoch: ay < -0.35, stickRunter: ay > 0.45, stickX: ax, stickY: ay,
     };
   }
 
@@ -83,9 +85,26 @@ export class Eingabe {
     return false;
   }
 
-  // Fahrbefehle einer Quelle
-  fahren(q, autoGas) {
+  // Richtung von Stick oder Steuerkreuz/Pfeilen: x nach rechts, y nach oben, m = Stärke 0..1
+  richtung(q) {
     const e = this.jetzt.get(q) || {};
+    let x = (e.rechts ? 1 : 0) - (e.links ? 1 : 0), y = (e.hoch ? 1 : 0) - (e.runter ? 1 : 0);
+    const sx = e.stickX || 0, sy = -(e.stickY || 0), sl = Math.hypot(sx, sy);
+    if (sl > TOT) { x = sx / sl; y = sy / sl; return { x, y, m: Math.min(1, (sl - TOT) / (0.9 - TOT)) }; }
+    const l = Math.hypot(x, y);
+    return l ? { x: x / l, y: y / l, m: 1 } : { x: 0, y: 0, m: 0 };
+  }
+
+  // Fahrbefehle einer Quelle (kompass: Richtungen lenken, Gas und Bremse nur über Knöpfe)
+  fahren(q, autoGas, kompass = false) {
+    const e = this.jetzt.get(q) || {};
+    if (kompass) {
+      const taste = q === 'tastatur';
+      return {
+        lenk: 0, gas: taste ? 0 : Math.max(e.a ? 1 : 0, e.gasRT || 0), bremse: taste ? (e.b ? 1 : 0) : Math.max(e.b ? 1 : 0, e.bremsLT || 0),
+        feuer: this.gedrueckt(q, 'x'), rueck: false, zurueck: this.gedrueckt(q, 'y'),
+      };
+    }
     let lenk = (e.rechts ? 1 : 0) - (e.links ? 1 : 0);
     if (e.lenkAchse) lenk = e.lenkAchse;
     const taste = q === 'tastatur';
