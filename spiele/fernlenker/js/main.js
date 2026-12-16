@@ -1,0 +1,856 @@
+// Fernlenker: Rennen mit ferngesteuerten Buggys. Schräg von oben, fünf Strecken, Kisten mit Gegenständen.
+// Mehrspieler auf zwei Arten, auch gemischt:
+//   - an einem Gerät: bis zu 4 Controller (oder Tastatur), geteilter Bildschirm
+//   - in einer Runde der CoMsole: jedes Gerät fährt seine eigenen Autos, der Gastgeber (Platz 0) fährt die KI,
+//     wählt Strecke und startet. Wer getroffen wird, entscheidet das Gerät, dem das Auto gehört.
+//
+// Nachrichten in der Runde (siehe REGELN.md, „Runde“):
+//   sende { t:'meld', fahrer:[{name}] }            Gast -> Gastgeber: meine Fahrer an diesem Gerät
+//   sende { t:'lobby', ... }                        Gastgeber -> alle: Einstellungen und Fahrerliste
+//   sende { t:'start', strecke, runden, grid, cup } Gastgeber -> alle: Rennen beginnt
+//   funke { t:'p', a:[[id,x,y,z,w,vx,vz,vy,s,zustand], …] }  20× pro Sekunde: meine Autos (Gastgeber: auch die KI)
+//   sende { t:'w', d } Schuss/Ablage · { t:'h', g, a, art } Treffer · { t:'j', a } Störsender · { t:'k', n } Kiste weg
+//   sende { t:'z', a, zeit, beste } im Ziel · { t:'ende', liste, cup } Ergebnis · { t:'abbruch' } zurück ins Menü
+import * as THREE from 'three';
+import { STRECKEN, baueStrecke, finde, punktBei } from './strecken.js';
+import { Auto, PHYSIK } from './auto.js';
+import { Effekte } from './effekte.js';
+import { Waffen, ITEMS, zieheItem } from './waffen.js';
+import { kiSteuer } from './ki.js';
+import { Eingabe } from './eingabe.js';
+import { Ton } from './ton.js';
+import * as T from './textur.js';
+
+const runde = window.CoMsoleRunde || { ich: 0, spieler: [0], namen: {}, sende() {}, funke() {} };
+const PARAM = new URLSearchParams(location.search);
+const FARBEN = ['#e63946', '#2a8cf4', '#2ecc71', '#ffbe0b', '#9b5de5', '#ff7b00', '#00c2b8', '#f15bb5', '#e8e8e8', '#8d6e63', '#3d5afe', '#c0ca33'];
+const KI_NAMEN = ['Brummer', 'Zündi', 'Kabel-Kalle', 'Rennsemmel', 'Frequenz', 'Wackel', 'Akku-Anni', 'Servo', 'Turbolotte', 'Antenne'];
+const PUNKTE = [10, 8, 6, 5, 4, 3, 2, 1];
+const MAX_LOKAL = 4;
+
+// ---------- Speicher ----------
+const laden = (k, v) => { try { const s = localStorage.getItem(k); return s ? JSON.parse(s) : v; } catch { return v; } };
+const sichern = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* voll oder verboten */ } };
+const einst = Object.assign({ runden: 3, ki: 5, grafik: 1, kamera: 0, autoGas: false, musik: true, strecke: 0 }, laden('einst', {}));
+const rekorde = laden('rekorde', {});
+
+// ---------- Netz ----------
+const chef = () => runde.ich === 0;
+const inRunde = () => runde.spieler.length > 1;
+const netzName = (p) => (runde.namen && runde.namen[p]) || (p === 0 ? 'Gastgeber' : 'Gast ' + p);
+
+// ---------- Bild ----------
+const leinwand = document.getElementById('bild');
+const renderer = new THREE.WebGLRenderer({ canvas: leinwand, antialias: einst.grafik > 0, powerPreference: 'high-performance', preserveDrawingBuffer: PARAM.has('bild') });
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+T.setzeAnisotropie(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
+const szene = new THREE.Scene();
+let pixel = 1;
+function groesse() {
+  pixel = Math.min(window.devicePixelRatio || 1, einst.grafik === 0 ? 1 : einst.grafik === 1 ? 1.5 : 2);
+  renderer.setPixelRatio(pixel);
+  renderer.setSize(innerWidth, innerHeight, false);
+  sichtenAnordnen();
+}
+addEventListener('resize', groesse);
+
+const ton = new Ton();
+const ein = new Eingabe();
+ein.beiAktivitaet = () => { ton.starten(); if (einst.musik && !ton.musikLaeuft) ton.musik(true); };
+
+// ---------- Spielzustand ----------
+const effekte = new Effekte(szene, einst.grafik > 0);
+const spiel = {
+  szene, strecke: null, autos: [], kisten: [], effekte, ton,
+  netz: { ich: runde.ich, sende: (d) => runde.sende(d) },
+  gehoertMir: (a) => a.mein || (a.ki && chef()),
+  treffer: (a, art, gid, von) => treffer(a, art, gid, von),
+};
+spiel.waffen = new Waffen(spiel);
+
+let modus = 'laden';       // laden | titel | auswahl | optionen | rennen | ergebnis | cup
+let rennen = null;         // laufendes Rennen
+let vorschau = false;      // Rennen nur mit KI hinter dem Titel
+let lokale = [];           // [{ quelle, name }] Fahrer an diesem Gerät
+const fremde = new Map();  // Platz -> [{ name }] Fahrer an anderen Geräten (nur beim Gastgeber)
+let lobby = null;          // was der Gastgeber zuletzt geschickt hat (bei Gästen)
+let cup = null;            // { nr, punkte: { id: n }, namen } Meisterschaft
+let wahl = 0, pauseWahl = 0, pause = false;
+let sichten = [];          // [{ x, y, b, h, kamera, auto, el }]
+let zeitAlt = performance.now(), funkZeit = 0;
+let autopilot = PARAM.has('autopilot'); // zum Prüfen: eigene Autos fährt die KI
+
+// ---------- Strecke laden ----------
+function aufraeumen(obj) {
+  obj.traverse((o) => {
+    if (o.geometry && !o.geometry.userData.geteilt) o.geometry.dispose();
+    const m = o.material; if (!m) return;
+    for (const mm of Array.isArray(m) ? m : [m]) { for (const k of ['map', 'emissiveMap']) if (mm[k]) mm[k].dispose(); mm.dispose(); }
+  });
+}
+function streckeLaden(nr) {
+  if (spiel.strecke) { szene.remove(spiel.strecke.gruppe); aufraeumen(spiel.strecke.gruppe); }
+  const st = baueStrecke(STRECKEN[nr], einst.grafik);
+  spiel.strecke = st;
+  szene.add(st.gruppe);
+  szene.background = st.himmel;
+  szene.fog = st.nebel;
+  renderer.shadowMap.enabled = einst.grafik > 0;
+  // Kisten
+  for (const k of spiel.kisten) szene.remove(k.mesh);
+  const kGeo = new THREE.BoxGeometry(1.5, 1.5, 1.5);
+  const kMat = new THREE.MeshStandardMaterial({ map: T.kistenSeite(), emissive: '#ff9a20', emissiveIntensity: 0.25, roughness: 0.4, transparent: true, opacity: 0.95 });
+  spiel.kisten = st.kisten.map((k, n) => {
+    const mesh = new THREE.Mesh(kGeo, kMat); mesh.position.set(k.x, k.y, k.z); mesh.castShadow = einst.grafik > 0;
+    szene.add(mesh);
+    return { ...k, n, mesh, da: true, zurueck: 0 };
+  });
+  return st;
+}
+
+// ---------- Rennen ----------
+function autoFarbe(n) { return FARBEN[n % FARBEN.length]; }
+
+// Startaufstellung bauen (nur Gastgeber oder allein): erst die KI, dahinter die Menschen
+function aufstellung() {
+  const grid = [];
+  const menschen = [];
+  lokale.forEach((l, k) => menschen.push({ id: `m${runde.ich}_${k}`, name: l.name, platz: runde.ich }));
+  if (chef()) for (const [p, liste] of fremde) if (runde.spieler.includes(p)) liste.forEach((f, k) => menschen.push({ id: `m${p}_${k}`, name: f.name, platz: p }));
+  const kiZahl = Math.max(0, Math.min(8 - Math.min(8, menschen.length), einst.ki));
+  const namen = [...KI_NAMEN].sort(() => Math.random() - 0.5);
+  for (let k = 0; k < kiZahl; k++) grid.push({ id: 'k' + k, name: namen[k], platz: 0, ki: true });
+  // Meisterschaft: wer vorne liegt, startet hinten
+  if (cup && cup.nr > 0) menschen.sort((a, b) => (cup.punkte[a.id] || 0) - (cup.punkte[b.id] || 0));
+  grid.push(...menschen);
+  let farbe = 0;
+  for (const g of grid.filter((g) => !g.ki)) g.farbe = autoFarbe(farbe++);
+  for (const g of grid.filter((g) => g.ki)) g.farbe = autoFarbe(farbe++);
+  grid.forEach((g, n) => { g.nummer = n + 1; });
+  return grid;
+}
+
+function rennenStarten(cfg) {
+  pause = false;
+  vorschau = !!cfg.vorschau;
+  for (const a of spiel.autos) { szene.remove(a.modell.wurzel, a.modell.fleck); aufraeumen(a.modell.wurzel); }
+  spiel.waffen.leeren(); effekte.leeren(); ton.motorenAus();
+  const st = streckeLaden(cfg.strecke);
+  spiel.autos = cfg.grid.map((g, n) => {
+    const lokal = !g.ki && g.platz === runde.ich && !vorschau;
+    const a = new Auto({ ...g, mein: lokal, qualitaet: einst.grafik });
+    if (lokal) a.quelle = (lokale[+g.id.split('_')[1]] || {}).quelle;
+    a.tempoFaktor = g.ki ? 0.93 + Math.random() * 0.05 : 1;
+    const reihe = Math.floor(n / 2);
+    a.aufstellen(st, -6 - reihe * 5.5, (n % 2 ? 1 : -1) * st.breite * 0.2);
+    szene.add(a.modell.wurzel, a.modell.fleck);
+    a.zeige(0.016, st);
+    return a;
+  });
+  rennen = { strecke: cfg.strecke, runden: cfg.runden, zeit: 0, phase: 'zaehlen', zaehler: vorschau ? 0 : 3.8, ersterImZiel: 0, ende: false, meldungen: new Map() };
+  if (vorschau) rennen.phase = 'laeuft';
+  modus = vorschau ? modus : 'rennen';
+  sichtenAnordnen();
+  if (!vorschau) menueAus();
+}
+
+function eigeneSichtAutos() { return spiel.autos.filter((a) => a.mein); }
+
+// ---------- Sichten (geteilter Bildschirm) ----------
+function sichtenAnordnen() {
+  const hud = document.getElementById('hud');
+  hud.innerHTML = '';
+  for (const s of sichten) s.el = null;
+  const B = innerWidth, H = innerHeight;
+  const meine = vorschau || !rennen ? [] : eigeneSichtAutos();
+  const n = Math.max(1, meine.length);
+  let felder;
+  if (n === 1) felder = [[0, 0, B, H]];
+  else if (n === 2) felder = B >= H ? [[0, 0, B / 2, H], [B / 2, 0, B / 2, H]] : [[0, 0, B, H / 2], [0, H / 2, B, H / 2]];
+  else felder = [[0, 0, B / 2, H / 2], [B / 2, 0, B / 2, H / 2], [0, H / 2, B / 2, H / 2], [B / 2, H / 2, B / 2, H / 2]];
+  const alt = sichten;
+  sichten = felder.slice(0, Math.max(n, n === 3 ? 4 : n)).map(([x, y, b, h], k) => {
+    const s = alt[k] || { kamera: new THREE.PerspectiveCamera(55, 1, 0.5, 900), w: 0, pos: null };
+    Object.assign(s, { x, y, b, h, auto: meine[k] || null, uebersicht: n === 3 && k === 3 });
+    if (s.auto !== alt[k]?.auto) s.pos = null;
+    if (rennen && !vorschau && (modus === 'rennen' || modus === 'ergebnis' || modus === 'cup')) {
+      const el = document.createElement('div'); el.className = 'sicht';
+      Object.assign(el.style, { left: x + 'px', top: y + 'px', width: b + 'px', height: h + 'px' });
+      if (s.auto) {
+        el.innerHTML = `<div class="platz"></div><div class="runde"></div><div class="item leer"></div><div class="zeit"></div><div class="tempo"></div><div class="meldung"></div>` +
+          (n > 1 ? `<div class="name" style="background:${s.auto.farbe}">${esc(s.auto.name)}</div>` : '');
+        s.teile = { platz: el.querySelector('.platz'), runde: el.querySelector('.runde'), item: el.querySelector('.item'), zeit: el.querySelector('.zeit'), tempo: el.querySelector('.tempo'), meldung: el.querySelector('.meldung') };
+      }
+      hud.appendChild(el); s.el = el;
+    }
+    return s;
+  });
+  // Streckenkarte
+  if (rennen && !vorschau && spiel.strecke) {
+    const c = document.createElement('canvas'); c.id = 'karte';
+    const g = Math.round(Math.min(B, H) * (n === 1 ? 0.26 : 0.2));
+    c.width = g * pixel; c.height = g * pixel; c.style.width = c.style.height = g + 'px';
+    if (n === 1) { c.style.left = '2%'; c.style.bottom = '2%'; } else if (n === 3) { c.style.left = (B * 0.75 - g / 2) + 'px'; c.style.top = (H * 0.75 - g / 2) + 'px'; } else { c.style.left = (B / 2 - g / 2) + 'px'; c.style.top = (H / 2 - g / 2) + 'px'; }
+    hud.appendChild(c);
+    karteVorbereiten(c);
+  } else karteDaten = null;
+}
+
+let karteDaten = null;
+function karteVorbereiten(c) {
+  const st = spiel.strecke, gz = st.grenzen;
+  const ausd = Math.max(gz.maxX - gz.minX, gz.maxZ - gz.minZ) + 30;
+  const sk = c.width / ausd;
+  // Draufsicht: x nach rechts, z nach unten gespiegelt, damit die Karte zur Kamera am Start passt
+  const zuBild = (x, z) => [c.width / 2 - (x - gz.mitteX) * sk, c.height / 2 - (z - gz.mitteZ) * sk];
+  const hinten = document.createElement('canvas'); hinten.width = c.width; hinten.height = c.height;
+  const g = hinten.getContext('2d');
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  for (const [farbe, breite] of [['#000000aa', st.breite * sk + 6 * pixel], ['#ffffffdd', st.breite * sk + 2 * pixel], ['#3a3f4f', st.breite * sk - 1 * pixel]]) {
+    g.strokeStyle = farbe; g.lineWidth = breite; g.beginPath();
+    for (let i = 0; i <= st.N; i += 2) { const p = st.P[i % st.N]; const [x, y] = zuBild(p.x, p.z); i ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.closePath(); g.stroke();
+  }
+  const [sx, sy] = zuBild(st.P[0].x, st.P[0].z);
+  g.fillStyle = '#fff'; g.fillRect(sx - 3 * pixel, sy - 3 * pixel, 6 * pixel, 6 * pixel);
+  karteDaten = { c, g: c.getContext('2d'), hinten, zuBild };
+}
+function karteZeichnen() {
+  if (!karteDaten) return;
+  const { c, g, hinten, zuBild } = karteDaten;
+  g.clearRect(0, 0, c.width, c.height);
+  g.drawImage(hinten, 0, 0);
+  const sortiert = [...spiel.autos].sort((a, b) => (a.mein ? 1 : 0) - (b.mein ? 1 : 0));
+  for (const a of sortiert) {
+    const [x, y] = zuBild(a.x, a.z), r = (a.mein ? 5.5 : 3.8) * pixel;
+    g.fillStyle = a.farbe; g.strokeStyle = a.mein ? '#fff' : '#000'; g.lineWidth = (a.mein ? 2.2 : 1.2) * pixel;
+    g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke();
+  }
+}
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const zeitText = (z) => { if (!z) return '–'; const m = Math.floor(z / 60), s = z - m * 60; return `${m}:${s.toFixed(2).padStart(5, '0')}`; };
+
+// ---------- Ein Schritt im Rennen ----------
+function treffer(a, art, gid, von) {
+  if (art !== 'oel') spiel.waffen.weg(gid);
+  const geschuetzt = a.schild > 0;
+  if (geschuetzt) { a.schild = 0; effekte.ring(a.x, a.y, a.z, '#7fe3ff', 6, 0.4); ton.schild(a); }
+  else {
+    a.drehRichtung = Math.random() < 0.5 ? -1 : 1;
+    if (art === 'oel') { a.dreh = 0.9; a.oelSperre = rennen.zeit + 2; ton.dreher(a); }
+    else if (art === 'mine') { a.dreh = 1.4; a.vy = 15; a.boden = false; a.y += 0.1; }
+    else if (art === 'rakete') { a.dreh = 1.3; a.vy = 10; a.boden = false; a.y += 0.1; a.vx *= 0.3; a.vz *= 0.3; }
+    else if (art === 'kugel') { a.dreh = 0.85; a.vx *= 0.5; a.vz *= 0.5; ton.dreher(a); }
+    if (a.mein) meldung(a, art === 'oel' ? 'Ausgerutscht!' : 'Getroffen!', 1, true);
+    const schuetze = spiel.autos.find((x) => x.id === von);
+    if (schuetze && schuetze.mein && schuetze !== a) meldung(schuetze, 'Treffer!', 1, true);
+  }
+  runde.sende({ t: 'h', g: gid, a: a.id, art, s: geschuetzt ? 1 : 0 });
+}
+
+function meldung(auto, text, dauer = 1.5, klein = false) {
+  if (!rennen) return;
+  rennen.meldungen.set(auto.id, { text, bis: rennen.zeit + dauer, klein });
+}
+
+function platzierungen() {
+  const l = [...spiel.autos].sort((a, b) => {
+    if (a.fertig && b.fertig) return a.zielZeit - b.zielZeit;
+    if (a.fertig !== b.fertig) return a.fertig ? -1 : 1;
+    return b.s - a.s;
+  });
+  l.forEach((a, k) => { a.rang = k + 1; });
+  return l;
+}
+
+function rennSchritt(dt) {
+  const st = spiel.strecke, r = rennen;
+  if (r.phase === 'zaehlen') {
+    const vorher = Math.ceil(r.zaehler);
+    r.zaehler -= dt;
+    if (Math.ceil(r.zaehler) !== vorher && vorher <= 3 && vorher > 0) ton.zaehlen(false);
+    if (r.zaehler <= 0) { r.phase = 'laeuft'; ton.zaehlen(true); for (const a of spiel.autos) a.rundenStart = 0; }
+  } else r.zeit += dt;
+  const laeuft = r.phase === 'laeuft';
+  const zeit = r.zeit;
+
+  // Eingaben einmal pro Bild lesen (Knöpfe sollen nur einmal zählen)
+  const befehle = new Map();
+  for (const a of spiel.autos) {
+    if (a.mein && !a.fertig && !autopilot) {
+      const e = pause ? { lenk: 0, gas: 0, bremse: 0 } : ein.fahren(a.quelle, einst.autoGas);
+      befehle.set(a, laeuft ? e : { lenk: 0, gas: 0, bremse: 0 });
+      if (!laeuft || pause) continue;
+      if (e.feuer && a.item && !(a.itemRoll > 0)) spiel.waffen.benutze(a, e.rueck);
+      if (e.zurueck && a.dreh <= 0) { a.zuruecksetzen(st); ton.zurueck(); }
+    } else if ((a.ki && chef()) || (a.mein && (a.fertig || autopilot)) || (vorschau && a.ki)) {
+      const e = laeuft ? kiSteuer(a, st, spiel, dt) : { lenk: 0, gas: 0, bremse: 0 };
+      befehle.set(a, e);
+      if (laeuft && e.feuer && a.item && !(a.itemRoll > 0) && !a.fertig) spiel.waffen.benutze(a, e.rueck);
+      if (laeuft && (a.steckt > 3.5 || a.falsch > 2.5)) a.zuruecksetzen(st);
+    }
+  }
+  // KI näher an die Menschen ranholen (nicht zu weit vorne, nicht abgehängt)
+  const menschen = spiel.autos.filter((a) => !a.ki);
+  if (menschen.length && chef()) {
+    const bester = Math.max(...menschen.map((a) => a.s)), schlechtester = Math.min(...menschen.map((a) => a.s));
+    for (const a of spiel.autos) if (a.ki) {
+      const basis = a.ki_?.koennen ?? 0.95;
+      a.tempoFaktor = basis * (a.s > bester + 60 ? 0.9 : a.s < schlechtester - 50 ? 1.07 : 1);
+    }
+  }
+
+  // Physik in kleinen Schritten
+  const n = Math.ceil(dt / (1 / 90)), h = dt / n;
+  for (let k = 0; k < n; k++) {
+    for (const a of spiel.autos) {
+      const e = befehle.get(a);
+      if (!e) continue; // fremdes Auto: kommt übers Netz
+      const ev = a.schritt(st, e, h, zeit);
+      if (ev.bande) { effekte.funken(a.x, a.y + 0.4, a.z, 6); if (a.mein) ton.bande(ev.bande, a); }
+      if (ev.turbo) ton.turbo(a);
+      if (ev.landung) { effekte.staub(a.x, a.y, a.z, staubFarbe(), 6); ton.landung(a); }
+    }
+    stoesse();
+  }
+  for (const a of spiel.autos) if (!befehle.has(a)) fremdNachfuehren(a, dt);
+
+  // Runden, Ziel
+  for (const a of spiel.autos) {
+    if (!spiel.gehoertMir(a) || a.fertig) continue;
+    const nr = Math.max(0, Math.floor(a.s / st.L) + 1);
+    if (nr > a.runde) {
+      if (a.runde >= 1) {
+        const rz = zeit - a.rundenStart; a.letzteRunde = rz;
+        if (!a.besteRunde || rz < a.besteRunde) a.besteRunde = rz;
+      }
+      a.rundenStart = zeit; a.runde = nr;
+      if (nr > r.runden) {
+        a.fertig = true; a.zielZeit = zeit;
+        runde.sende({ t: 'z', a: a.id, zeit, beste: a.besteRunde });
+        if (a.mein) { ton.ziel(); meldung(a, 'Ziel!', 99); rekordMerken(a); }
+        if (!r.ersterImZiel && !a.ki) r.ersterImZiel = zeit;
+      } else if (a.mein && nr > 1) {
+        if (nr === r.runden) { meldung(a, 'Letzte Runde!', 2); ton.runde(); } else { meldung(a, `Runde ${nr}`, 1.5, true); ton.runde(); }
+      }
+    }
+    if (a.mein && a.falsch > 1.2) meldung(a, 'Falsche Richtung!', 0.3, true);
+  }
+
+  // Kisten
+  for (const k of spiel.kisten) {
+    if (!k.da) { k.zurueck -= dt; if (k.zurueck <= 0) k.da = true; }
+    const ziel = k.da ? 1 : 0;
+    k.mesh.scale.setScalar(k.mesh.scale.x + (ziel - k.mesh.scale.x) * Math.min(1, dt * 8) + 1e-4);
+    k.mesh.visible = k.mesh.scale.x > 0.02;
+    k.mesh.rotation.set(0.5, zeit * 1.6 + k.n, 0.3);
+    k.mesh.position.y = k.y + Math.sin(zeit * 3 + k.n) * 0.18;
+    if (!k.da) continue;
+    for (const a of spiel.autos) {
+      if (!spiel.gehoertMir(a) || a.fertig) continue;
+      if ((a.x - k.x) ** 2 + (a.z - k.z) ** 2 > 2.3 * 2.3 || Math.abs(a.y + 1 - k.y) > 2.5) continue;
+      kisteWeg(k);
+      runde.sende({ t: 'k', n: k.n });
+      if (!a.item) {
+        a.item = zieheItem(((a.rang || 1) - 1) / Math.max(1, spiel.autos.length - 1));
+        a.munition = ITEMS[a.item].munition; a.itemRoll = a.ki ? 0.5 : 0.9;
+      }
+      if (a.mein) ton.kiste(a);
+      break;
+    }
+  }
+  for (const a of spiel.autos) if (a.itemRoll > 0) a.itemRoll -= dt;
+
+  spiel.waffen.schritt(dt, zeit);
+
+  // Teilchen
+  const staub = staubFarbe();
+  for (const a of spiel.autos) {
+    const fx = Math.sin(a.winkel), fz = Math.cos(a.winkel);
+    if (a.boden && a.tempo > 6) {
+      if (!a.aufStrasse && Math.random() < 0.7) effekte.staub(a.x - fx * 1.2, a.y, a.z - fz * 1.2, staub, 1);
+      else if (Math.abs(a.seitlich || 0) > 5 && Math.random() < 0.5) effekte.qualm(a.x - fx, a.y + 0.2, a.z - fz, st.thema.fahrbahn === 'eis' ? '#ffffff' : '#bbbbbb', 0.3);
+      else if (st.thema.fahrbahn !== 'asphalt' && st.thema.fahrbahn !== 'nacht' && Math.random() < 0.25) effekte.staub(a.x - fx * 1.2, a.y, a.z - fz * 1.2, staub, 1);
+    }
+    if (a.turbo > 0) for (const s of [-0.3, 0.3]) effekte.flamme(a.x - fx * 1.35 - fz * s, a.y + 0.55, a.z - fz * 1.35 + fx * s, -a.vx, -a.vz);
+    if (a.stoer > 0 && Math.random() < 0.5) effekte.blitze(a.x, a.y + 0.6, a.z);
+    if (a.dreh > 0 && Math.random() < 0.4) effekte.qualm(a.x, a.y + 0.5, a.z, '#777', 0.5);
+  }
+  effekte.schritt(dt);
+
+  // Plätze, Motorgeräusch, Bild
+  platzierungen();
+  ton.hoerer = spiel.autos.filter((a) => a.mein);
+  for (const a of spiel.autos) { if (a.mein) ton.motor(a, laeuft || r.phase === 'zaehlen'); a.zeige(dt, st); }
+
+  // Funk: meine Autos (Gastgeber: auch die KI)
+  funkZeit -= dt;
+  if (inRunde() && funkZeit <= 0 && !vorschau) {
+    funkZeit = 0.05;
+    const meine = spiel.autos.filter((a) => spiel.gehoertMir(a));
+    if (meine.length) runde.funke({ t: 'p', a: meine.map((a) => [a.id, r1(a.x), r1(a.y), r1(a.z), r2(a.winkel), r1(a.vx), r1(a.vz), r1(a.vy), r1(a.s), (a.dreh > 0 ? 1 : 0) | (a.turbo > 0 ? 2 : 0) | (a.schild > 0 ? 4 : 0) | (a.stoer > 0 ? 8 : 0) | (a.boden ? 16 : 0)]) });
+  }
+
+  // Ende des Rennens
+  if (!vorschau && (chef() || !inRunde()) && !r.ende) {
+    const alleMenschen = spiel.autos.filter((a) => !a.ki);
+    const fertig = alleMenschen.length && alleMenschen.every((a) => a.fertig);
+    const kiAlle = spiel.autos.every((a) => a.fertig);
+    if (fertig || kiAlle || (r.ersterImZiel && zeit - r.ersterImZiel > 30)) {
+      r.ende = true;
+      setTimeout(() => rennenEnde(), fertig ? 2200 : 400);
+    }
+  }
+}
+const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100;
+function staubFarbe() { const f = spiel.strecke.thema.fahrbahn; return { sand: '#d9b77e', erde: '#9a7a55', eis: '#ffffff', asphalt: '#7a8a5a', nacht: '#555a66' }[f] || '#999'; }
+
+function kisteWeg(k) { if (!k.da) return; k.da = false; k.zurueck = 3.5; effekte.funken(k.x, k.y, k.z, 14, '#ffd36a'); }
+
+// Autos stoßen sich gegenseitig weg. Fremde Autos schieben nur, bewegt werden nur eigene.
+function stoesse() {
+  const l = spiel.autos, R = PHYSIK.radius * 2;
+  for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) {
+    const a = l[i], b = l[j];
+    const am = spiel.gehoertMir(a), bm = spiel.gehoertMir(b);
+    if (!am && !bm) continue;
+    const dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz;
+    if (d2 > R * R || d2 < 1e-6 || Math.abs(a.y - b.y) > 1.6) continue;
+    const d = Math.sqrt(d2), nx = dx / d, nz = dz / d, tief = R - d;
+    const wa = am && bm ? 0.5 : am ? 1 : 0, wb = am && bm ? 0.5 : bm ? 1 : 0;
+    a.x -= nx * tief * wa; a.z -= nz * tief * wa; b.x += nx * tief * wb; b.z += nz * tief * wb;
+    const rv = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz;
+    if (rv < 0) {
+      const imp = -rv * 0.9;
+      if (am) { a.vx -= nx * imp * (bm ? 0.5 : 1); a.vz -= nz * imp * (bm ? 0.5 : 1); }
+      if (bm) { b.vx += nx * imp * (am ? 0.5 : 1); b.vz += nz * imp * (am ? 0.5 : 1); }
+      if (imp > 6 && (a.mein || b.mein)) { ton.bande(imp, a); effekte.funken((a.x + b.x) / 2, a.y + 0.5, (a.z + b.z) / 2, 4); }
+    }
+  }
+}
+
+// Autos anderer Geräte: zwischen zwei Funksprüchen weiterrechnen und weich hinziehen
+function fremdNachfuehren(a, dt) {
+  const n = a.netz;
+  if (!n) return;
+  n.x += n.vx * dt; n.z += n.vz * dt; n.alter += dt;
+  if (!n.boden) { n.y += n.vy * dt; n.vy -= PHYSIK.schwere * dt; }
+  const fern = (a.x - n.x) ** 2 + (a.z - n.z) ** 2 > 64;
+  const k = fern ? 1 : Math.min(1, dt * 10);
+  a.x += (n.x - a.x) * k; a.z += (n.z - a.z) * k; a.y += (n.y - a.y) * k;
+  let dw = n.w - a.winkel; while (dw > Math.PI) dw -= 2 * Math.PI; while (dw < -Math.PI) dw += 2 * Math.PI;
+  a.winkel += dw * k;
+  if (n.alter < 1) { a.vx = n.vx; a.vz = n.vz; } else { a.vx = a.vz = 0; }
+  a.s = n.s;
+  const info = finde(spiel.strecke, a.x, a.y, a.z, a.i);
+  a.i = info.i; a.quer = info.quer; a.hoehe = info.hoehe; a.aufStrasse = Math.abs(info.quer) < spiel.strecke.breite / 2 + 0.7;
+  a.boden = n.boden; a.gier = dw * 4;
+  a.dreh = n.zustand & 1 ? 0.2 : 0; a.turbo = n.zustand & 2 ? 0.2 : 0; a.schild = n.zustand & 4 ? 0.2 : 0; a.stoer = n.zustand & 8 ? 0.2 : 0;
+}
+
+function rekordMerken(a) {
+  const id = STRECKEN[rennen.strecke].id;
+  const r = rekorde[id] || {};
+  if (a.besteRunde && (!r.runde || a.besteRunde < r.runde)) r.runde = a.besteRunde;
+  if (rennen.runden === 3 && (!r.rennen || a.zielZeit < r.rennen)) r.rennen = a.zielZeit;
+  rekorde[id] = r; sichern('rekorde', rekorde);
+}
+
+function rennenEnde(liste) {
+  if (!rennen || vorschau) return;
+  const l = liste ? liste.map((id) => spiel.autos.find((a) => a.id === id)).filter(Boolean) : platzierungen();
+  if (!liste) {
+    if (cup) l.forEach((a, k) => { cup.punkte[a.id] = (cup.punkte[a.id] || 0) + (PUNKTE[k] || 0); cup.namen[a.id] = [a.name, a.farbe]; });
+    if (inRunde()) runde.sende({ t: 'ende', liste: l.map((a) => a.id), zeiten: l.map((a) => [a.fertig ? r2(a.zielZeit) : 0, r2(a.besteRunde || 0)]), cup });
+  }
+  rennen.ergebnis = l;
+  modus = 'ergebnis'; wahl = 0;
+  zeigeMenue();
+}
+
+// ---------- Kamera ----------
+function kameraFuehren(s, dt) {
+  const cam = s.kamera, a = s.auto;
+  cam.aspect = s.b / Math.max(1, s.h);
+  cam.fov = cam.aspect < 0.8 ? 70 : 55;
+  cam.updateProjectionMatrix();
+  if (s.uebersicht || !a) { // Blick von oben auf die ganze Strecke
+    const gz = spiel.strecke.grenzen, w = Math.max(gz.maxX - gz.minX, gz.maxZ - gz.minZ);
+    cam.position.set(gz.mitteX, w * 1.05, gz.mitteZ - w * 0.35); cam.lookAt(gz.mitteX, 0, gz.mitteZ);
+    return;
+  }
+  if (s.pos === null) { s.w = a.winkel; s.pos = new THREE.Vector3(); }
+  if (a.dreh <= 0) { let dw = a.winkel - s.w; while (dw > Math.PI) dw -= 2 * Math.PI; while (dw < -Math.PI) dw += 2 * Math.PI; s.w += dw * Math.min(1, dt * 3.2); }
+  const hoch = einst.kamera === 1;
+  const abstand = hoch ? 7 : 10, hoehe = hoch ? 18 : 10.5;
+  const ziel = new THREE.Vector3(a.x - Math.sin(s.w) * abstand, Math.max(a.y, a.hoehe) + hoehe, a.z - Math.cos(s.w) * abstand);
+  if (s.pos.lengthSq() === 0) s.pos.copy(ziel);
+  s.pos.lerp(ziel, 1 - Math.exp(-dt * 7));
+  cam.position.copy(s.pos);
+  cam.lookAt(a.x + Math.sin(s.w) * 4, a.y + 0.6, a.z + Math.cos(s.w) * 4);
+}
+
+// Hinter dem Titel: langsame Fahrt um ein KI-Auto
+function vorschauKamera(s, t) {
+  const a = spiel.autos[0], cam = s.kamera;
+  cam.aspect = s.b / Math.max(1, s.h); cam.fov = cam.aspect < 0.8 ? 72 : 50; cam.updateProjectionMatrix();
+  if (!a) return;
+  const w = t * 0.12;
+  const ziel = new THREE.Vector3(a.x + Math.sin(w) * 16, a.y + 9, a.z + Math.cos(w) * 16);
+  if (!s.pos) s.pos = ziel.clone();
+  s.pos.lerp(ziel, 0.05);
+  cam.position.copy(s.pos);
+  cam.lookAt(a.x, a.y + 1, a.z);
+}
+
+// ---------- HUD ----------
+function hudZeichnen() {
+  if (!rennen || vorschau) return;
+  const n = spiel.autos.length;
+  for (const s of sichten) {
+    const a = s.auto, t = s.teile;
+    if (!a || !t) continue;
+    t.platz.innerHTML = `${a.rang}<small>.</small><small>/${n}</small>`;
+    t.runde.textContent = a.fertig ? 'IM ZIEL' : `RUNDE ${Math.max(1, Math.min(rennen.runden, a.runde))}/${rennen.runden}`;
+    const rz = a.fertig ? a.zielZeit : rennen.zeit;
+    t.zeit.innerHTML = `${zeitText(rz)}${a.besteRunde ? `<br><small>Beste ${zeitText(a.besteRunde)}</small>` : ''}`;
+    t.tempo.innerHTML = `${Math.round(a.tempo * 1.6)}<small> km/h</small>`;
+    if (a.itemRoll > 0) { const ks = Object.keys(ITEMS); t.item.className = 'item rollt'; t.item.innerHTML = ITEMS[ks[Math.floor(rennen.zeit * 14) % ks.length]].zeichen; }
+    else if (a.item) { t.item.className = 'item'; t.item.style.borderColor = ITEMS[a.item].farbe; t.item.innerHTML = ITEMS[a.item].zeichen + (a.munition > 1 ? `<b>×${a.munition}</b>` : ''); }
+    else { t.item.className = 'item leer'; t.item.style.borderColor = ''; t.item.innerHTML = ''; }
+    let text = '', klein = false;
+    if (rennen.phase === 'zaehlen') text = rennen.zaehler > 3 ? 'Bereit?' : String(Math.ceil(rennen.zaehler));
+    else if (rennen.zeit < 1) text = 'LOS!';
+    const m = rennen.meldungen.get(a.id);
+    if (!text && m && m.bis > rennen.zeit) { text = m.text === 'Ziel!' ? `Ziel! ${a.rang}. Platz` : m.text; klein = m.klein; }
+    if (t.meldung.textContent !== text) t.meldung.textContent = text;
+    t.meldung.className = 'meldung' + (klein ? ' klein' : '');
+  }
+  karteZeichnen();
+}
+
+// ---------- Menüs ----------
+const menueEl = document.getElementById('menue');
+function menueAus() { menueEl.className = 'aus'; menueEl.innerHTML = ''; }
+let menuePunkte = [];
+
+function fahrerListe() {
+  // Alle Fahrer, die beim Start dabei wären (für die Anzeige)
+  if (inRunde() && !chef() && lobby) return lobby.fahrer;
+  const l = lokale.map((f) => ({ name: f.name, hier: true }));
+  if (inRunde()) for (const [p, liste] of fremde) if (runde.spieler.includes(p)) for (const f of liste) l.push({ name: f.name });
+  return l;
+}
+
+function zeigeMenue() {
+  menueEl.className = '';
+  let html = '<div class="tafel">';
+  menuePunkte = [];
+  const punkt = (label, wert, aktion, extra = {}) => { menuePunkte.push({ aktion, ...extra }); const k = menuePunkte.length - 1; html += `<div class="zeile${k === wahl ? ' an' : ''}${extra.gross ? ' gross' : ''}${extra.aus ? ' aus' : ''}" data-k="${k}"><span>${label}</span>${wert !== null && wert !== undefined ? `<span class="wert">${wert}</span>` : ''}</div>`; };
+
+  if (modus === 'titel') {
+    html += `<div class="logo">FERNLENKER</div><div class="unterzeile">Funkgesteuerte Buggys · Raketen · Ölflecken · bis 8 Fahrer</div>`;
+    punkt('Einzelrennen', null, () => zurAuswahl(false), { gross: true });
+    punkt('Meisterschaft', '5 Strecken', () => zurAuswahl(true));
+    punkt('Optionen', null, () => { modus = 'optionen'; wahl = 0; zeigeMenue(); });
+    html += `<div class="hinweis">Steuerkreuz/Stick + A · ${inRunde() ? `Runde mit ${runde.spieler.length} Geräten` : 'Mehr Controller anstecken für geteilten Bildschirm'}</div>`;
+  } else if (modus === 'optionen') {
+    html += '<h2>Optionen</h2>';
+    punkt('Grafik', ['Schnell', 'Schön', 'Ultra'][einst.grafik], (r) => { einst.grafik = (einst.grafik + (r || 1) + 3) % 3; groesse(); }, { werte: true });
+    punkt('Kamera', ['Hinter dem Auto', 'Hoch von oben'][einst.kamera], (r) => { einst.kamera = 1 - einst.kamera; }, { werte: true });
+    punkt('Gas', einst.autoGas ? 'Automatisch' : 'Knopf A / Stick hoch', () => { einst.autoGas = !einst.autoGas; }, { werte: true });
+    punkt('Musik', einst.musik ? 'An' : 'Aus', () => { einst.musik = !einst.musik; ton.starten(); ton.musik(einst.musik); }, { werte: true });
+    punkt('Fertig', null, () => { sichern('einst', einst); modus = 'titel'; wahl = 2; zeigeMenue(); }, { gross: true });
+    html += `<div class="info">Lenken: Stick oder Steuerkreuz · Gas: A, Stick hoch oder rechter Trigger · Bremse/Rückwärts: B oder Stick runter<br>Gegenstand: X, LB oder RB (mit runter nach hinten) · Y: zurück auf die Strecke · START: Pause<br>Tastatur: Pfeile oder WASD, Leertaste = Gegenstand, R = zurück auf die Strecke</div>`;
+  } else if (modus === 'auswahl') {
+    const gast = inRunde() && !chef();
+    const st = STRECKEN[gast && lobby ? lobby.strecke : einst.strecke];
+    const cupAn = gast && lobby ? lobby.cup : !!cup;
+    html += `<h2>${cupAn ? 'Meisterschaft' : 'Einzelrennen'}</h2>`;
+    if (!cupAn) {
+      const rek = rekorde[st.id];
+      punkt('Strecke', `◀ ${st.name} ▶`, (r) => { einst.strecke = (einst.strecke + (r || 1) + STRECKEN.length) % STRECKEN.length; vorschauStarten(einst.strecke); lobbySenden(); }, { werte: true, aus: gast });
+      html += `<div class="info">${st.text}${rek ? ` · Rekord: Runde ${zeitText(rek.runde)}${rek.rennen ? `, Rennen ${zeitText(rek.rennen)}` : ''}` : ''}</div>`;
+    } else html += `<div class="info">Alle 5 Strecken nacheinander. Punkte: ${PUNKTE.join(' · ')}</div>`;
+    punkt('Runden', gast && lobby ? lobby.runden : einst.runden, (r) => { einst.runden = Math.max(1, Math.min(9, einst.runden + (r || 1))); if (einst.runden === 9 && !r) einst.runden = 1; lobbySenden(); }, { werte: true, aus: gast });
+    punkt('Computer-Fahrer', gast && lobby ? lobby.ki : einst.ki, (r) => { einst.ki = Math.max(0, Math.min(7, einst.ki + (r || 1))); if (einst.ki === 7 && !r) einst.ki = 0; lobbySenden(); }, { werte: true, aus: gast });
+    const liste = fahrerListe();
+    html += '<div class="fahrer">' + liste.map((f, k) => `<span style="background:${autoFarbe(k)}">${esc(f.name)}${f.hier ? ' ★' : ''}</span>`).join('') +
+      (lokale.length < MAX_LOKAL ? '<span class="frei">+ A drücken zum Mitfahren</span>' : '') + '</div>';
+    if (gast) punkt(lobby ? 'Warte auf den Gastgeber …' : 'Verbinde …', null, () => {}, { gross: true, aus: true });
+    else punkt('LOS!', null, () => losFahren(), { gross: true, aus: lokale.length === 0 });
+    html += `<div class="hinweis">Weitere Controller: A drücken zum Mitmachen, B zum Aussteigen${inRunde() ? ` · ${runde.spieler.length} Geräte in der Runde` : ''}</div>`;
+  } else if (modus === 'ergebnis' || modus === 'cup') {
+    const l = rennen.ergebnis || [];
+    const imCup = !!cup;
+    if (modus === 'ergebnis') {
+      html += `<h2>${STRECKEN[rennen.strecke].name}</h2><table>`;
+      l.forEach((a, k) => {
+        html += `<tr class="${a.mein ? 'ich' : ''}"><td>${k + 1}.</td><td><span class="punkt" style="background:${a.farbe}"></span>${esc(a.name)}</td><td class="r">${a.fertig ? zeitText(a.zielZeit) : '–'}</td><td class="r">${a.besteRunde ? zeitText(a.besteRunde) : ''}</td>${imCup ? `<td class="r">+${PUNKTE[k] || 0}</td>` : ''}</tr>`;
+      });
+      html += '</table>';
+    } else {
+      const stand = Object.entries(cup.punkte).sort((a, b) => b[1] - a[1]);
+      const fertig = cup.nr >= STRECKEN.length - 1;
+      html += `<h2>${fertig ? 'Endstand Meisterschaft' : `Meisterschaft nach Rennen ${cup.nr + 1}/${STRECKEN.length}`}</h2><table>`;
+      stand.forEach(([id, p], k) => { const [nm, f] = cup.namen[id] || [id, '#888']; html += `<tr><td>${fertig && k < 3 ? ['🥇', '🥈', '🥉'][k] : k + 1 + '.'}</td><td><span class="punkt" style="background:${f}"></span>${esc(nm)}</td><td class="r">${p}</td></tr>`; });
+      html += '</table>';
+    }
+    if (chef() || !inRunde()) {
+      if (modus === 'ergebnis' && imCup) punkt('Weiter', null, () => { modus = 'cup'; wahl = 0; zeigeMenue(); runde.sende({ t: 'cupstand' }); }, { gross: true });
+      else if (imCup && cup.nr < STRECKEN.length - 1) punkt('Nächste Strecke', null, () => { cup.nr++; losFahren(); }, { gross: true });
+      else {
+        punkt('Nochmal', null, () => { if (cup) cup = { nr: 0, punkte: {}, namen: {} }; losFahren(); }, { gross: true });
+        punkt('Zur Auswahl', null, () => { cup = null; zurAuswahl(false); runde.sende({ t: 'abbruch' }); });
+      }
+    } else html += '<div class="hinweis">Der Gastgeber geht weiter.</div>';
+  }
+  html += '</div>';
+  menueEl.innerHTML = html;
+  menueEl.querySelectorAll('.zeile').forEach((el) => el.addEventListener('pointerdown', (e) => {
+    const k = +el.dataset.k; wahl = k; ton.starten();
+    const p = menuePunkte[k]; if (p && !p.aus) { const rect = el.getBoundingClientRect(); p.aktion(p.werte ? (e.clientX < rect.left + rect.width / 2 ? -1 : 1) : 0); ton.ok(); zeigeMenue(); }
+  }));
+}
+
+function pauseMenue() {
+  menueEl.className = '';
+  const punkte = [['Weiter', () => { pause = false; menueAus(); }]];
+  if (chef() || !inRunde()) {
+    punkte.push(['Neu starten', () => { losFahren(true); }]);
+    punkte.push(['Zum Menü', () => { runde.sende({ t: 'abbruch' }); cup = null; zurAuswahl(false); }]);
+  }
+  menuePunkte = punkte.map(([, a]) => ({ aktion: a }));
+  menueEl.innerHTML = `<div class="tafel"><h2>Pause</h2>${punkte.map(([l], k) => `<div class="zeile gross${k === pauseWahl ? ' an' : ''}" data-k="${k}">${l}</div>`).join('')}${inRunde() ? '<div class="hinweis">In der Runde fahren die anderen weiter.</div>' : ''}</div>`;
+  menueEl.querySelectorAll('.zeile').forEach((el) => el.addEventListener('pointerdown', () => { menuePunkte[+el.dataset.k].aktion(); }));
+}
+
+function zurAuswahl(alsCup) {
+  cup = alsCup ? { nr: 0, punkte: {}, namen: {} } : null;
+  if (!lokale.length) lokale.push({ quelle: ein.quellen().find((q) => q !== 'tastatur') || 'tastatur', name: fahrerName(0) }); // per Touch/Maus gewählt
+  modus = 'auswahl'; wahl = 0; pause = false;
+  vorschauStarten(cup ? 0 : einst.strecke);
+  zeigeMenue();
+  lobbySenden();
+}
+
+function vorschauStarten(nr) {
+  const namen = [...KI_NAMEN].sort(() => Math.random() - 0.5);
+  const grid = Array.from({ length: 6 }, (_, k) => ({ id: 'v' + k, name: namen[k], ki: true, platz: 0, farbe: autoFarbe(k), nummer: k + 1 }));
+  rennenStarten({ strecke: nr, runden: 999, grid, vorschau: true });
+}
+
+function losFahren(neu = false) {
+  if (inRunde() && !chef()) return;
+  const nr = cup ? cup.nr : einst.strecke;
+  if (neu && cup) { /* Neustart in der Meisterschaft: gleiche Strecke */ }
+  sichern('einst', einst);
+  const cfg = { strecke: nr, runden: einst.runden, grid: aufstellung() };
+  if (inRunde()) runde.sende({ t: 'start', ...cfg, cup: !!cup });
+  rennenStarten(cfg);
+}
+
+function lobbySenden() {
+  if (!inRunde() || !chef()) return;
+  runde.sende({ t: 'lobby', strecke: cup ? cup.nr : einst.strecke, runden: einst.runden, ki: einst.ki, cup: !!cup, fahrer: fahrerListe().map((f) => ({ name: f.name })), plaetze: [...fremde.keys()], laeuft: modus === 'rennen' });
+}
+function meldSenden() { if (inRunde() && !chef()) runde.sende({ t: 'meld', fahrer: lokale.map((l) => ({ name: l.name })) }); }
+
+// Neuer Fahrer an diesem Gerät
+function fahrerName(k) {
+  const grund = netzName(runde.ich);
+  if (inRunde() || (runde.namen && runde.namen[runde.ich])) return k === 0 ? grund : `${grund} ${k + 1}`;
+  return `Spieler ${k + 1}`;
+}
+function mitmachen(quelle) {
+  if (lokale.some((l) => l.quelle === quelle) || lokale.length >= MAX_LOKAL) return false;
+  lokale.push({ quelle, name: fahrerName(lokale.length) });
+  ton.ok(); meldSenden(); lobbySenden();
+  return true;
+}
+
+// ---------- Eingaben im Menü ----------
+function menueEingabe(dt) {
+  const quellen = ein.quellen();
+  if (modus === 'rennen') {
+    for (const q of quellen) {
+      if (!ein.gedrueckt(q, 'start')) continue;
+      if (!lokale.some((l) => l.quelle === q) && q !== 'tastatur') continue;
+      pause = !pause; pauseWahl = 0;
+      if (pause) pauseMenue(); else menueAus();
+      return;
+    }
+    if (pause) {
+      for (const q of quellen) {
+        if (ein.menue(q, 'runter', dt)) { pauseWahl = (pauseWahl + 1) % menuePunkte.length; ton.klick(); pauseMenue(); }
+        if (ein.menue(q, 'hoch', dt)) { pauseWahl = (pauseWahl - 1 + menuePunkte.length) % menuePunkte.length; ton.klick(); pauseMenue(); }
+        if (ein.gedrueckt(q, 'a')) { ton.ok(); menuePunkte[pauseWahl].aktion(); return; }
+        if (ein.gedrueckt(q, 'b')) { pause = false; menueAus(); return; }
+      }
+    }
+    return;
+  }
+  if (modus === 'laden') return;
+  for (const q of quellen) {
+    const dabei = lokale.some((l) => l.quelle === q);
+    // In der Auswahl: neue Controller steigen mit A ein
+    if (modus === 'auswahl' && !dabei && ein.gedrueckt(q, 'a')) { mitmachen(q); zeigeMenue(); continue; }
+    if (modus === 'auswahl' && dabei && lokale[0].quelle !== q && ein.gedrueckt(q, 'b')) {
+      lokale = lokale.filter((l) => l.quelle !== q); lokale.forEach((l, k) => { l.name = fahrerName(k); });
+      ton.zurueck(); meldSenden(); lobbySenden(); zeigeMenue(); continue;
+    }
+    if (modus === 'auswahl' && dabei && lokale[0].quelle !== q && !(inRunde() && !chef())) { /* weitere Fahrer dürfen auch bedienen */ }
+    let neu = false;
+    if (ein.menue(q, 'runter', dt)) { wahl = naechsteWahl(1); neu = true; ton.klick(); }
+    if (ein.menue(q, 'hoch', dt)) { wahl = naechsteWahl(-1); neu = true; ton.klick(); }
+    const p = menuePunkte[wahl];
+    if (p && p.werte && !p.aus) {
+      if (ein.menue(q, 'rechts', dt)) { p.aktion(1); neu = true; ton.klick(); }
+      if (ein.menue(q, 'links', dt)) { p.aktion(-1); neu = true; ton.klick(); }
+    }
+    if (ein.gedrueckt(q, 'a') || (q !== 'tastatur' && ein.gedrueckt(q, 'start') && modus !== 'auswahl')) {
+      if (modus === 'titel' && lokale.length === 0) lokale.push({ quelle: q, name: fahrerName(0) });
+      if (p && !p.aus) { ton.ok(); p.aktion(0); neu = true; }
+    }
+    if (q !== 'tastatur' && ein.gedrueckt(q, 'start') && modus === 'auswahl' && (!inRunde() || chef()) && lokale.length) { ton.ok(); losFahren(); return; }
+    if (ein.gedrueckt(q, 'b')) {
+      if (modus === 'optionen') { sichern('einst', einst); modus = 'titel'; wahl = 2; neu = true; ton.zurueck(); }
+      else if (modus === 'auswahl' && !(inRunde() && !chef())) { modus = 'titel'; lokale = []; cup = null; wahl = 0; neu = true; ton.zurueck(); lobbySenden(); }
+    }
+    if (neu) { zeigeMenue(); return; }
+  }
+}
+function naechsteWahl(r) {
+  let k = wahl;
+  for (let n = 0; n < menuePunkte.length; n++) { k = (k + r + menuePunkte.length) % menuePunkte.length; if (!menuePunkte[k].aus) return k; }
+  return wahl;
+}
+
+// ---------- Netz ----------
+runde.beiDaten = (d, von) => {
+  if (!d || typeof d !== 'object') return;
+  switch (d.t) {
+    case 'meld': if (chef()) { fremde.set(von, (d.fahrer || []).slice(0, MAX_LOKAL).map((f) => ({ name: String(f.name || 'Gast').slice(0, 20) }))); lobbySenden(); if (modus === 'auswahl') zeigeMenue(); } break;
+    case 'lobby': if (von === 0) {
+      lobby = d;
+      // Der Gastgeber kennt mich noch nicht (meine Anmeldung kam zu früh): noch einmal melden
+      if (lokale.length && !(d.plaetze || []).includes(runde.ich)) meldSenden(); if (!chef() && modus !== 'rennen' && modus !== 'ergebnis' && modus !== 'cup') { if (modus !== 'auswahl') { modus = 'auswahl'; wahl = 0; } if (!lokale.length) mitmachenAutomatisch(); if (!vorschau || rennen?.strecke !== d.strecke) vorschauStarten(d.strecke); zeigeMenue(); } } break;
+    case 'start': if (von === 0) { cup = d.cup ? (cup || { nr: 0, punkte: {}, namen: {} }) : null; rennenStarten({ strecke: d.strecke, runden: d.runden, grid: d.grid }); } break;
+    case 'p': if (rennen && !vorschau) for (const z of d.a || []) {
+      const a = spiel.autos.find((x) => x.id === z[0]);
+      if (!a || spiel.gehoertMir(a)) continue;
+      a.netz = { x: z[1], y: z[2], z: z[3], w: z[4], vx: z[5], vz: z[6], vy: z[7], s: z[8], zustand: z[9], boden: !!(z[9] & 16), alter: 0 };
+    } break;
+    case 'w': if (rennen && !vorschau && d.d) { spiel.waffen.neu(d.d); const a = spiel.autos.find((x) => x.id === d.d.von); ton.schuss(d.d.art, a); } break;
+    case 'h': if (rennen && !vorschau) {
+      if (d.art !== 'oel') spiel.waffen.weg(d.g);
+      const a = spiel.autos.find((x) => x.id === d.a);
+      if (a && d.s) effekte.ring(a.x, a.y, a.z, '#7fe3ff', 6, 0.4);
+    } break;
+    case 'j': if (rennen && !vorschau) spiel.waffen.stoeren(d.a); break;
+    case 'k': if (rennen && !vorschau && spiel.kisten[d.n]) kisteWeg(spiel.kisten[d.n]); break;
+    case 'z': if (rennen && !vorschau) {
+      const a = spiel.autos.find((x) => x.id === d.a);
+      if (a && !spiel.gehoertMir(a)) { a.fertig = true; a.zielZeit = +d.zeit || rennen.zeit; a.besteRunde = +d.beste || 0; if (!a.ki && !rennen.ersterImZiel) rennen.ersterImZiel = rennen.zeit; }
+    } break;
+    case 'ende': if (von === 0 && rennen) {
+      (d.liste || []).forEach((id, k) => { const a = spiel.autos.find((x) => x.id === id); if (a && d.zeiten && d.zeiten[k]) { if (d.zeiten[k][0]) { a.fertig = true; a.zielZeit = d.zeiten[k][0]; } a.besteRunde = d.zeiten[k][1] || a.besteRunde; } });
+      if (d.cup) cup = d.cup;
+      rennenEnde(d.liste);
+    } break;
+    case 'cupstand': if (von === 0 && cup) { modus = 'cup'; zeigeMenue(); } break;
+    case 'abbruch': if (von === 0) { pause = false; cup = null; modus = 'auswahl'; wahl = 0; vorschauStarten(lobby ? lobby.strecke : 0); zeigeMenue(); } break;
+  }
+};
+runde.beiSpielern = (spieler) => {
+  for (const p of [...fremde.keys()]) if (!spieler.includes(p)) fremde.delete(p);
+  // Autos von Geräten, die gegangen sind, verschwinden
+  if (rennen && !vorschau) for (const a of [...spiel.autos]) if (!a.ki && !spieler.includes(a.platz)) { szene.remove(a.modell.wurzel, a.modell.fleck); spiel.autos = spiel.autos.filter((x) => x !== a); }
+  if (chef()) lobbySenden(); else meldSenden();
+  if (modus === 'auswahl' || modus === 'titel') zeigeMenue();
+};
+function mitmachenAutomatisch() {
+  // Gäste fahren gleich mit dem ersten Controller (oder Touch) mit
+  const qs = ein.quellen();
+  const q = qs.find((x) => x !== 'tastatur') || 'tastatur';
+  lokale.push({ quelle: q, name: fahrerName(0) });
+  meldSenden();
+}
+
+// ---------- Hauptschleife ----------
+function schleife(t) {
+  requestAnimationFrame(schleife);
+  const dt = Math.min(0.05, Math.max(0.001, (t - zeitAlt) / 1000));
+  zeitAlt = t;
+  ein.aktualisieren();
+  menueEingabe(dt);
+  // Gäste ohne Controller: im Rennen die Quelle nachziehen, falls ein Controller später auftaucht
+  if (rennen) rennSchritt(dt);
+  zeichnen(t / 1000, dt);
+  hudZeichnen();
+}
+
+function zeichnen(t, dt) {
+  if (!spiel.strecke) return;
+  const B = innerWidth, H = innerHeight;
+  renderer.setScissorTest(true);
+  for (const s of sichten) {
+    if (vorschau || !rennen) vorschauKamera(s, t); else kameraFuehren(s, dt);
+    const x = s.x, y = H - s.y - s.h;
+    renderer.setViewport(x, y, s.b, s.h); renderer.setScissor(x, y, s.b, s.h);
+    effekte.skala(s.h * pixel, s.kamera.fov);
+    renderer.render(szene, s.kamera);
+    if (vorschau || !rennen) break;
+  }
+  renderer.setScissorTest(false);
+  if (vorschau || !rennen) { renderer.setViewport(0, 0, B, H); }
+}
+
+// ---------- Start ----------
+async function start() {
+  groesse();
+  document.getElementById('laden').remove();
+  const nr = Math.max(0, Math.min(STRECKEN.length - 1, +(PARAM.get('strecke') ?? einst.strecke) || 0));
+  if (PARAM.has('bild')) {
+    // Kartenbild: Logo über einer Szene mit vier Autos
+    einst.grafik = 2; groesse();
+    vorschauStarten(1);
+    for (let k = 0; k < 200; k++) rennSchritt(1 / 30);
+    menueEl.className = 'bild'; menueEl.innerHTML = '<div class="logo" style="position:absolute;left:0;right:0;bottom:6%">FERNLENKER</div>';
+    const s = sichten[0]; const a = spiel.autos[0];
+    s.pos = new THREE.Vector3(a.x - Math.sin(a.winkel) * 12 + 6, a.y + 10, a.z - Math.cos(a.winkel) * 12);
+    requestAnimationFrame(() => { zeichnen(0, 0.016); });
+    return;
+  }
+  if (PARAM.has('draufsicht')) { // Prüfhilfe: die Strecke von oben
+    vorschauStarten(nr);
+    sichten = [{ x: 0, y: 0, b: innerWidth, h: innerHeight, kamera: new THREE.PerspectiveCamera(50, 1, 1, 2000), uebersicht: true }];
+    rennen.phase = 'laeuft'; vorschau = false;
+    const loop = () => { requestAnimationFrame(loop); rennSchritt(1 / 60); kameraFuehren(sichten[0], 0.016); renderer.render(szene, sichten[0].kamera); };
+    loop();
+    return;
+  }
+  if (PARAM.has('test')) { // gleich ins Rennen, Tastatur ist Spieler 1
+    lokale = [{ quelle: PARAM.get('quelle') || 'tastatur', name: 'Spieler 1' }];
+    for (let k = 1; k < (+PARAM.get('spieler') || 1); k++) lokale.push({ quelle: 'pad' + (k - 1), name: 'Spieler ' + (k + 1) });
+    einst.strecke = nr;
+    if (PARAM.has('ki')) einst.ki = +PARAM.get('ki');
+    if (PARAM.has('runden')) einst.runden = +PARAM.get('runden');
+    losFahren();
+  } else if (inRunde() && !chef()) {
+    modus = 'auswahl'; mitmachenAutomatisch(); vorschauStarten(0); zeigeMenue();
+  } else {
+    modus = 'titel'; wahl = 0; vorschauStarten(nr); zeigeMenue();
+    if (inRunde()) lobbySenden();
+  }
+  requestAnimationFrame(schleife);
+}
+start();
+
+// Für den Runde-Prüfstand (spiele/runde-pruefstand.html): lauf(sekunden) rechnet alle Instanzen im Gleichschritt
+window.schritt = (dt) => { ein.aktualisieren(); menueEingabe(dt); if (rennen) rennSchritt(dt); };
+// Für Prüfungen von außen (Konsole, Playwright)
+window.fernlenker = { spiel, einst, get rennen() { return rennen; }, get modus() { return modus; }, rennSchritt, lokale: () => lokale, losFahren, zurAuswahl, mitmachen, set autopilot(v) { autopilot = v; } };

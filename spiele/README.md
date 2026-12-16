@@ -45,9 +45,21 @@ sh spiele/roboter-kampf-arena/presse.sh
 
 In einer Runde rechnet die Arena nur beim Gastgeber. Jedes andere Gerät wird zur Fernsteuerung (`roboter-kampf-arena/runde.js`): Stick, Waffe und die übrigen Knöpfe, dazu eine Karte der Arena. Beim Gastgeber erscheint jeder Gast als weiterer Controller, im Mehrspieler-Menü schaltet man ihn wie einen Controller dazu.
 
+## Fernlenker
+
+`fernlenker/` ist ein 3D-Rennen mit ferngesteuerten Buggys (Werkstatt 3), schräg von oben gesehen, mit three.js (liegt als `three.module.min.js` bei, Lizenz in `three.LIZENZ.txt`). Kein Bauschritt: Die Module unter `js/` laufen so, wie sie sind.
+
+- **Fünf Strecken:** Hinterhof-Ring (Asphalt), Dünensprung (Sand mit Schanzen), Baustellen-Acht (mit Brücke über die Kreuzung), Eiskanal (rutschig), Neonhafen (nachts). Einzelrennen oder Meisterschaft über alle fünf mit Punkten.
+- **Kisten** geben je nach Platz einen Gegenstand: Turbo (3×), Rakete (sucht das Auto vor einem), Funkenkugeln (3×, prallen von der Bande ab), Ölfleck, Minen (2×), Schild, Störsender (alle vor einem stottern kurz). Dazu Turbo-Felder auf der Strecke.
+- **Mehrspieler an einem Gerät:** bis zu 4 Controller, geteilter Bildschirm. Im Auswahlmenü A drücken zum Mitfahren, B zum Aussteigen. Computer-Fahrer füllen auf bis zu 8 auf.
+- **Runde:** Jedes Gerät fährt seine eigenen Autos (auch mehrere Controller je Gerät), der Gastgeber fährt die KI, wählt Strecke und startet. Treffer entscheidet das Gerät, dem das getroffene Auto gehört.
+- **Steuerung:** Stick/Steuerkreuz lenkt, A oder Stick hoch = Gas, B oder Stick runter = Bremse/Rückwärts, X/LB/RB = Gegenstand (mit runter nach hinten), Y = zurück auf die Strecke, START = Pause. Tastatur: Pfeile/WASD, Leertaste = Gegenstand, R = zurück. In den Optionen gibt es automatisches Gas, Kamera „hoch von oben“, Grafikstufen und Musik an/aus.
+- **Prüfen:** `?test&strecke=2&ki=5&spieler=2` (gleich ins Rennen), `?autopilot` (eigene Autos fährt die KI), `?draufsicht&strecke=n` (Strecke von oben), `?bild` (Kartenbild). Im Runde-Prüfstand: `runde-pruefstand.html?spiel=fernlenker&n=3&ms=0`, dann `lauf(sekunden)`.
+- **Kartenbild:** `karte-bild.png` (mit `?bild` und WebGL aufgenommen). `presse.sh` nimmt es statt des Bildschirmfotos, weil Chrome ohne Grafikkarte kein 3D zeichnet.
+
 ## Runde: Spiele auf mehreren Geräten
 
-Für Runden gebaut (`"runde": true`): Flitzer, Luftkissen, Tipp-Duell, Wortbrücke und die Roboter Kampf Arena (als Fernsteuerung). Bei Luftkissen, Tipp-Duell und Wortbrücke rechnet der Gastgeber (Platz 0), die anderen Geräte schicken ihm ihre Eingaben und zeigen seinen Stand. Allein oder ohne CoMsole laufen alle wie bisher.
+Für Runden gebaut (`"runde": true`): Flitzer, Fernlenker, Luftkissen, Tipp-Duell, Wortbrücke und die Roboter Kampf Arena (als Fernsteuerung). Bei Luftkissen, Tipp-Duell und Wortbrücke rechnet der Gastgeber (Platz 0), die anderen Geräte schicken ihm ihre Eingaben und zeigen seinen Stand. Allein oder ohne CoMsole laufen alle wie bisher.
 
 Ausprobieren ohne zweites Gerät: `runde-pruefstand.html?spiel=luftkissen` über einen Webserver im Repo-Ordner öffnen (z. B. `python3 -m http.server`). Der Prüfstand lädt das Spiel zweimal (`&n=3` dreimal) und verbindet die Instanzen über eine nachgebaute `CoMsoleRunde`. `&namen=Anna,Ben` gibt den Plätzen Namen, `&ms=0` liefert sofort, `lauf(sekunden)` in der Konsole rechnet alle Instanzen im Gleichschritt, wenn das Fenster nicht sichtbar ist.
 
