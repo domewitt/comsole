@@ -6,8 +6,8 @@ Ein Loop-Studio, in dem in fünf Minuten ein Song entsteht, der nach etwas kling
 
 1. **Startbild:** „Mit Starter-Klängen loslegen“ legt Akkorde, Bass, Melodie und Fläche in a-Moll an, verteilt sie auf Intro, Strophe, Refrain, Ende und spielt sofort.
 2. **Kacheln:** Jede Spur ist eine Kachel. Antippen schaltet sie im gewählten Teil an oder aus. ⚙ öffnet Länge, Tonlage, Autotune, Lautstärke.
-3. **● Aufnehmen:** ein Takt Vorzählen, dann singen oder spielen. Nochmal ● beendet am Taktende. So viele Takte man aufgenommen hat, so lang wird der Loop (1, 2, 3, 4 … 16).
-4. **Teile:** Intro, Strophe, Refrain, Bridge, Ende liegen als Kette oben. ＋ fügt an (neu oder „nochmal“ mit gleichem Inhalt), ◀ ▶ verschiebt, Kopie macht eine Variante. Modus **Teil** spielt den gewählten Teil in Schleife (Wechsel am nächsten Takt, wie bei einer Loop-Station), **Song** alles nacheinander.
+3. **● Aufnehmen:** Ein Blatt fragt zwei Dinge: Einzählen (ohne, 1 oder 2 Takte, mit großer Countdown-Zahl) und Länge (1, 2, 4, 8 Takte oder „bis Stopp“). Bei fester Länge hört die Aufnahme von selbst auf. Bei „bis Stopp“ beendet nochmal ● am Taktende, und so viele Takte man aufgenommen hat, so lang wird der Loop. Danach lässt sie sich über mehr Takte strecken.
+4. **Teile:** Intro, Strophe, Refrain, Bridge, Ende liegen als Kette oben. Die letzte Kachel „＋ Teil“ fügt einen Teil hinter dem gewählten an. Den gewählten Teil nochmal antippen öffnet sein Blatt: Art, Länge, Beat, früher/später, Kopie dahinter und Löschen (zweimal tippen). Modus **Teil** spielt den gewählten Teil in Schleife (Wechsel am nächsten Takt, wie bei einer Loop-Station), **Song** alles nacheinander.
 5. **Beat & Pads:** Ein Beat-Stil für den Song (Boom Bap, Pop, House, Trap, Reggaeton, Rock, Lo-Fi, Funk), je Teil Aus/Leicht/Voll. 8 Drum- und 8 DJ-Pads, mit „● Pads aufnehmen“ landen sie im Takt eingerastet im Teil.
 6. **💾 Song als WAV** über das Menü.
 
@@ -36,7 +36,11 @@ Warum Mitschneiden: Die Spieler von YouTube und SoundCloud lassen sich nicht anz
 
 Jeder sieht dasselbe Projekt und darf alles ändern: Spuren aufnehmen, Kacheln schalten, Teile bauen, trommeln. Der Gastgeber gibt den Takt vor und spielt den Ton, die anderen Geräte sind Fernbedienung und Mikrofon. Wer woanders sitzt, schaltet im Menü „Ton auch auf diesem Gerät“ ein, dann folgt sein Gerät dem Takt des Gastgebers. Der Ton neuer Spuren reist in Stücken (24 kHz mono) zu allen.
 
-## Grenzen dieses Entwurfs (0.1)
+## Bedienung am Handy (0.2)
+
+Hochformat: Teile-Kette, darunter umschaltbar „Spuren“ oder „Beat & Pads“, unten Teil/Song, großer Play-Knopf und Aufnahme. Querformat und Tablet zeigen beides nebeneinander. Alle Knöpfe sind mindestens 44 px hoch, Schrift ab 15 px. Tempo öffnet ein eigenes Blatt mit großen ±-Tasten, Regler und Tap.
+
+## Grenzen dieses Entwurfs
 
 - Ausprobiert mit erzeugten Testsignalen, Fake-Mikrofon und dem Runde-Prüfstand. Mit echten YouTube- und SoundCloud-Links und echter Musik noch nicht.
 - Die Verzögerung von Mikrofon und Lautsprecher ist geschätzt. Passt eine Aufnahme nicht genau, hilft „Versatz“ in der Spur oder „Aufnahme-Versatz“ im Menü.

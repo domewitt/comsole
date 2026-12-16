@@ -124,10 +124,10 @@ const KLANG = (() => {
     { id: 'scratch', name: 'Scratch', taste: 'w', art: 'dj' },
     { id: 'riser', name: 'Riser', taste: 'e', art: 'dj' },
     { id: 'laser', name: 'Laser', taste: 'r', art: 'dj' },
-    { id: 'rueck', name: 'Rückspul', taste: 't', art: 'dj' },
+    { id: 'rueck', name: 'Rück\u00ADspul', taste: 't', art: 'dj' },
     { id: 'boom', name: 'Boom', taste: 'z', art: 'dj' },
-    { id: 'sirene', name: 'Sirene', taste: 'u', art: 'dj' },
-    { id: 'reverse', name: 'Reverse', taste: 'i', art: 'dj' },
+    { id: 'sirene', name: 'Si\u00ADrene', taste: 'u', art: 'dj' },
+    { id: 'reverse', name: 'Re\u00ADverse', taste: 'i', art: 'dj' },
   ];
 
   function spiele(ctx, ziel, id, t, v = 0.9, dauer) {
