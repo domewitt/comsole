@@ -51,12 +51,18 @@
   #schlaeger { flex-direction: column; min-width: 92px; padding: 0 8px; line-height: 1.15; }
   #schlaeger b { font-size: 15px; white-space: nowrap; }
   #schlaeger span { font-size: 12px; opacity: .85; }
+  #probe {
+    pointer-events: auto; touch-action: none; margin-left: auto; height: 64px; padding: 0 14px; border-radius: 32px;
+    background: rgba(9, 28, 15, .8); box-shadow: inset 0 0 0 2px #8fd0ff; color: #cfeaff; font-weight: 900; font-size: 15px;
+  }
+  #probe:disabled { opacity: .5; }
   #schlag {
     pointer-events: auto; touch-action: none;
-    margin-left: auto; height: 64px; min-width: 118px; padding: 0 18px; border-radius: 32px;
+    margin-left: auto; height: 64px; min-width: 104px; padding: 0 16px; border-radius: 32px;
     background: linear-gradient(#ffe066, #f0a020); color: #2b1a00; font-weight: 900; font-size: 17px; letter-spacing: .03em;
   }
   #schlag:disabled { filter: grayscale(.8) brightness(.7); }
+  #probe:not([hidden]) + #schlag { margin-left: 0; }
   #seite {
     position: fixed; right: calc(env(safe-area-inset-right) + 8px); bottom: calc(env(safe-area-inset-bottom) + 84px);
     display: flex; flex-direction: column; gap: 6px; pointer-events: none;
@@ -93,12 +99,19 @@
     background: rgba(8, 20, 12, .86); text-align: center; padding: 24px; box-sizing: border-box; transition: background .2s;
   }
   #schwung.bereit { background: rgba(30, 150, 60, .92); }
+  #schwung.probe { background: rgba(10, 30, 50, .88); }
+  #schwung.probe.bereit { background: rgba(25, 95, 160, .92); }
+  #schwungArt { position: absolute; top: calc(env(safe-area-inset-top) + 18px); left: calc(env(safe-area-inset-left) + 16px);
+    font-weight: 900; letter-spacing: .12em; font-size: 14px; opacity: .85; }
+  #schwungErgebnis { font-size: clamp(22px, 6.5vw, 34px); font-weight: 800; min-height: 1.3em; }
+  #schwungEcht { margin-top: 8px; }
   #schwungText { font-size: clamp(30px, 9vw, 64px); font-weight: 900; line-height: 1.1; }
   #schwungHinweis { font-size: 16px; max-width: 460px; opacity: .9; line-height: 1.4; }
   #schwungAbbruch { pointer-events: auto; position: absolute; top: calc(env(safe-area-inset-top) + 12px); right: calc(env(safe-area-inset-right) + 12px);
     background: rgba(255,255,255,.15); padding: 10px 16px; border-radius: 12px; font-size: 15px; }
-  #schwungBalken { width: min(60vw, 320px); height: 10px; border-radius: 5px; background: rgba(255,255,255,.2); overflow: hidden; }
-  #schwungBalken div { height: 100%; width: 0; background: #fff; }
+  #schwungBalken { position: relative; width: min(70vw, 360px); height: 16px; border-radius: 8px; background: rgba(255,255,255,.2); overflow: hidden; }
+  #schwungFuell { height: 100%; width: 0; background: #fff; }
+  #schwungMarke { position: absolute; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: #ffd84f; left: 76.9%; }
 
   /* ---------- Menüs ---------- */
   .menue {
@@ -177,16 +190,20 @@
     <button class="k" id="schlaegerMinus" type="button" aria-label="kleinerer Schläger">‹</button>
     <button class="k" id="schlaeger" type="button"><b>Eisen 7</b><span>145 m</span></button>
     <button class="k" id="schlaegerPlus" type="button" aria-label="größerer Schläger">›</button>
+    <button id="probe" type="button" hidden>PROBE</button>
     <button id="schlag" type="button">SCHLAG</button>
   </div>
   <div id="meldung"><b></b><span></span></div>
 </div>
 
 <div id="schwung" hidden>
+  <div id="schwungArt">ECHTER SCHLAG</div>
   <button id="schwungAbbruch" type="button">✕ Abbrechen</button>
   <div id="schwungText">Ruhig halten</div>
-  <div id="schwungBalken"><div></div></div>
+  <div id="schwungBalken"><div id="schwungFuell"></div><div id="schwungMarke" hidden></div></div>
+  <div id="schwungErgebnis"></div>
   <div id="schwungHinweis"></div>
+  <button id="schwungEcht" class="gross" type="button" hidden>Jetzt echt schlagen</button>
 </div>
 
 <div id="titel" class="menue" hidden>
@@ -934,7 +951,7 @@ function schwungMessung(v, t) {
     if (betrag <= th.start) return;
     // Hier beginnt die Bewegung: Die Haltung eben war die Ansprechhaltung
     Object.assign(S, { zustand: 'holt', q: [1, 0, 0, 0], start: t, winkel: 0, oben: 0, obenZeit: t, abschwung: false,
-      tief: 999, tiefZeit: 0, tiefQ: null, spitze: 0, leiseSeit: 0, proben: [] });
+      tief: 999, tiefZeit: 0, tiefQ: null, spitze: 0, leiseSeit: 0, proben: [], runterSpitze: 0, pingZiel: false, pingZuviel: false });
   }
   // Schwung läuft: Haltung weiterrechnen
   S.q = quatDrehen(S.q, v[1], v[2], v[0], dt);
@@ -942,6 +959,7 @@ function schwungMessung(v, t) {
   S.winkel = w;
   S.proben.push({ t, w, v: betrag });
   if (S.proben.length > 400) S.proben.shift();
+  schwungLive(S, betrag, w, th);
   if (!S.abschwung) {
     if (w > S.oben) { S.oben = w; S.obenZeit = t; }
     // Abschwung erkannt, wenn der Winkel nach dem Ausholen deutlich kleiner wird
@@ -958,8 +976,21 @@ function schwungMessung(v, t) {
   else S.leiseSeit = 0;
   if (t - S.start > 5000) { S.zustand = 'ruhig'; S.ruheSeit = t; S.signal = 'neu'; }
 }
+// Ton schon während des Schwungs: Rauschen folgt der Geschwindigkeit, im Abschwung ein heller Ping,
+// sobald die nötige Kraft erreicht ist, und ein Brummen, wenn es mehr als 15 % zu viel wird.
+function schwungLive(S, betrag, w, th) {
+  const ziel = Math.max(1, th.ref * noetigeKraft(aktiverSp()));
+  S.zielSpeed = ziel;
+  const runter = S.oben >= th.ausholen && w < S.oben - (th.putt ? 0.5 : 3);
+  wuschSetzen(betrag / ziel);
+  if (!runter) return;
+  S.runterSpitze = Math.max(S.runterSpitze, betrag);
+  if (!S.pingZiel && betrag >= ziel * 0.93) { S.pingZiel = true; ton('zielPing'); }
+  if (!S.pingZuviel && betrag >= ziel * 1.15) { S.pingZuviel = true; ton('zuviel'); }
+}
 function schwungFertig(th) {
   const S = schwung;
+  wuschSetzen(0);
   // Schnellste Drehung zwischen oben und kurz nach dem Treffmoment
   let spitze = 0;
   for (const p of S.proben) if (p.t >= S.obenZeit && p.t <= S.tiefZeit + 60) spitze = Math.max(spitze, p.v);
@@ -969,57 +1000,64 @@ function schwungFertig(th) {
     tempo: ausholen / abschwung, putt: th.putt,
   };
 }
-// Zwei Arten zu schwingen:
-// - Probeschwung: läuft von selbst, solange man zielt und kein Finger auf dem Display liegt. Er trifft keinen Ball,
-//   meldet aber per Vibration und Ton, wie weit man vom richtigen Schwung weg ist.
-// - Echter Schlag: Finger aufs Display legen und halten (oder SCHWINGEN gedrückt halten), dann schwingen.
-//   Loslassen vor dem Ausholen bricht ab, ein Schwung, der schon läuft, zählt.
-function probeLaeuft() { return steuerung === 'schwingen' && zustand === 'zielen' && sensorErlaubt && !menueOffen(); }
+// Zwei Arten zu schwingen, beide mit einem Tipp gestartet (danach sind beide Hände frei):
+// - PROBE: Schwingen ohne Ball, so oft man will. Jeder Schwung bekommt Rückmeldung (Ton, Stimme, Vibration).
+//   „Jetzt echt schlagen“ macht den nächsten Schwung zum echten Schlag.
+// - SCHLAG: Der nächste Schwung trifft den Ball.
+// Fingertipps auf das Schwung-Fenster tun nichts, damit Griffe ans Handy nichts auslösen. Nur die Knöpfe zählen.
+let schwungModus = 'schlag';
 function schwungZuruecksetzen() {
   const jetzt = performance.now();
-  Object.assign(schwung, { zustand: 'ruhig', ruheSeit: jetzt, ergebnis: null, signal: null, beginn: jetzt });
+  Object.assign(schwung, { zustand: 'ruhig', ruheSeit: jetzt, ergebnis: null, signal: null, beginn: jetzt, letztesErgebnis: null });
 }
-function scharfMachen() {
-  if (zustand !== 'zielen') return;
+function schwingenStarten(modus) {
+  if (zustand !== 'zielen' && zustand !== 'schwung') return;
   audioStart();
-  if (!sensorErlaubt) { meldung('Bewegungssensor fehlt', 'Einmal kurz aufs Display tippen und erlauben', 2.5); return; }
-  zustand = 'schwung';
-  schwungZuruecksetzen();
-  wachBleiben(); summe(30); ton('scharf');
-  zeigeSchwung();
-  aktualisiereAnzeige();
-}
-function scharfLoslassen() {
-  if (zustand === 'schwung' && schwung.zustand !== 'holt') schwungAbbrechen();
+  spracheFreischalten();
+  // Der Aufruf kommt aus einem Tipp: Nur dann erlaubt iOS den Bewegungssensor
+  sensorErlauben().then((ok) => {
+    if (!ok) { keinSensor(); return; }
+    if (zustand !== 'zielen' && zustand !== 'schwung') return;
+    schwungModus = modus;
+    zustand = 'schwung';
+    schwungZuruecksetzen();
+    wachBleiben(); summe(30);
+    ton(modus === 'probe' ? 'probeAn' : 'scharf');
+    wuschAn();
+    $('#schwungErgebnis').textContent = '';
+    zeigeSchwung();
+    aktualisiereAnzeige();
+  });
 }
 function keinSensor() { schwungAbbrechen(); steuerungSetzen('tippen'); meldung('Kein Bewegungssensor', 'Jetzt mit der Kraftleiste', 2.5); }
-// Für Tests in der Konsole: echten Schlag scharf machen, ohne Finger
-function schwungBeginnen() { return sensorErlauben().then((ok) => (ok ? scharfMachen() : keinSensor())); }
+// Für Tests in der Konsole
+function schwungBeginnen() { return schwingenStarten('schlag'); }
 function schwungAbbrechen() {
   schwung.zustand = 'aus';
+  wuschAus();
   $('#schwung').hidden = true;
   if (zustand === 'schwung') { zustand = 'zielen'; aktualisiereAnzeige(); }
 }
 // Läuft in der Bildschleife: Signale geben und das Ergebnis abholen
 function schwungSchritt() {
-  const S = schwung, echt = zustand === 'schwung';
-  if (!echt && S.zustand === 'aus') schwungZuruecksetzen();   // Probeschwingen beginnt
-  if (S.signal === 'bereit') { if (echt) { ton('bereit'); summe(60); } else ton('probeBereit'); S.signal = null; }
-  if (S.signal === 'neu') { if (echt) ton('klick'); S.signal = null; }
+  const S = schwung, probe = schwungModus === 'probe';
+  if (S.signal === 'bereit') { ton(probe ? 'probeBereit' : 'bereit'); if (!probe) summe(60); S.signal = null; }
+  if (S.signal === 'neu') { ton('klick'); S.signal = null; }
   // Kommt nach 2 Sekunden nichts vom Sensor, gibt es wohl keinen
-  if (echt && !S.sensorDa && performance.now() - S.beginn > 2000) { keinSensor(); return; }
-  if (echt) zeigeSchwung();
+  if (!S.sensorDa && performance.now() - S.beginn > 2000) { keinSensor(); return; }
+  zeigeSchwung();
   if (!S.ergebnis) return;
   const e = S.ergebnis;
   S.ergebnis = null;
   const sp = aktiverSp();
-  if (!echt) {
-    // Probeschwung: kein Ball, nur Rückmeldung. Danach wieder ruhig halten für den nächsten.
+  if (probe) {
+    // Kein Ball, nur Rückmeldung. Danach wieder ruhig halten für den nächsten.
     S.zustand = 'ruhig'; S.ruheSeit = performance.now();
-    if (e.kraft >= 0.08) probeRueckmeldung(e, kurveAus(sp, e));
+    if (e.kraft >= 0.05) probeRueckmeldung(e, kurveAus(sp, e));
     return;
   }
   S.zustand = 'aus';
+  wuschAus();
   $('#schwung').hidden = true;
   if (e.kraft < 0.05) { zustand = 'zielen'; meldung('Zu sanft', 'Noch mal', 1.3); aktualisiereAnzeige(); return; }
   const kurve = kurveAus(sp, e);
@@ -1044,17 +1082,19 @@ function noetigeKraft(sp) {
   if (s.putter) return klemme(d / putterWeite(sp), 0.05, 1.1);
   return klemme(d / (schlaegerWeite(sp) * (1 + s.roll)), 0.05, 1);
 }
-// Rückmeldung zum Probeschwung. Vibration:
-//   ein langes Summen = genau richtig,
-//   kurze Stöße = zu schwach, lange Stöße = zu stark (1 bis 3, je weiter daneben, desto mehr),
-//   danach ein Zittern = krumm (Schlagfläche schief).
-// Dasselbe gibt es als Töne, denn iPhones können im Browser nicht vibrieren.
+// Rückmeldung zum Probeschwung:
+// - sofort ein Ton: Dreiklang = genau richtig, tiefes „Dumpf“ = zu schwach, hohes „Dit“ = zu stark
+// - gleich danach sagt eine Stimme das Ergebnis, z. B. „Etwas zu schwach, nach rechts“
+// - Vibration (nur Android, iPhones können im Browser nicht vibrieren): ein langes Summen = richtig,
+//   kurze Stöße = zu schwach, lange Stöße = zu stark (1 bis 3), danach ein Zittern = krumm
+// - im Schwung-Fenster groß: Prozent vom nötigen Schwung und die Richtung
 function probeRueckmeldung(e, kurve) {
   const sp = aktiverSp();
   const verh = e.kraft / noetigeKraft(sp);
   const abw = verh - 1, schwach = abw < 0;
   const stufe = Math.abs(abw) <= 0.07 ? 0 : Math.abs(abw) <= 0.15 ? 1 : Math.abs(abw) <= 0.3 ? 2 : 3;
   const krumm = Math.abs(kurve) >= 0.35;
+  const richtung = krumm ? `nach ${kurve > 0 ? 'rechts' : 'links'}` : Math.abs(kurve) < 0.15 ? 'gerade' : `leicht ${kurve > 0 ? 'rechts' : 'links'}`;
   const muster = [];
   if (stufe === 0) muster.push(320);
   else for (let i = 0; i < stufe; i++) muster.push(schwach ? 45 : 170, 130);
@@ -1063,23 +1103,44 @@ function probeRueckmeldung(e, kurve) {
     muster.push(25, 50, 25, 50, 25);
   }
   summe(muster);
-  probeTon(stufe, schwach, krumm);
-  const kraftText = stufe === 0 ? 'genau richtig!' : `${['', 'etwas', 'deutlich', 'viel'][stufe]} zu ${schwach ? 'schwach' : 'stark'}`;
-  const krummText = krumm ? ` · krumm nach ${kurve > 0 ? 'rechts' : 'links'}` : Math.abs(kurve) < 0.15 ? ' · gerade' : '';
-  $('#schlagInfo').innerHTML = `Probeschwung: <b>${kraftText}</b>${krummText}<br>${Math.round(verh * 100)} % vom nötigen Schwung · ${Math.round(e.spitze)}°/s · ausgeholt ${Math.round(e.oben)}°`;
+  probeTon(stufe, schwach);
+  const kraftWort = stufe === 0 ? 'Perfekt' : `${['', 'Etwas', 'Deutlich', 'Viel'][stufe]} zu ${schwach ? 'schwach' : 'stark'}`;
+  setTimeout(() => sage(krumm ? `${kraftWort}, ${richtung}` : kraftWort), 260);
+  schwung.letztesErgebnis = { verh, stufe };
+  $('#schwungErgebnis').textContent = `${Math.round(verh * 100)} % · ${richtung}`;
+  $('#schwungErgebnis').style.color = stufe === 0 ? '#9dff9d' : stufe === 1 ? '#ffe680' : '#ffab8f';
+  $('#schlagInfo').innerHTML = `Probeschwung: <b>${kraftWort}</b> · ${richtung}<br>${Math.round(verh * 100)} % vom nötigen Schwung · ${Math.round(e.spitze)}°/s · ausgeholt ${Math.round(e.oben)}°`;
   $('#schlagInfo').style.opacity = 1;
-  schlagInfoBis = performance.now() + 4500;
+  schlagInfoBis = performance.now() + 6000;
 }
-function probeTon(stufe, schwach, krumm) {
+function probeTon(stufe, schwach) {
   if (!ac || STUMM) return;
   try {
-    if (stufe === 0) { piep(523, 0.25, 0.25, 'sine'); piep(659, 0.25, 0.25, 'sine', 0.08); piep(784, 0.35, 0.25, 'sine', 0.16); }
-    else for (let i = 0; i < stufe; i++) {
-      if (schwach) piep(330, 0.06, 0.35, 'triangle', i * 0.18);
-      else piep(880, 0.16, 0.25, 'square', i * 0.3);
-    }
-    if (krumm) { const t0 = stufe === 0 ? 0.5 : stufe * (schwach ? 0.18 : 0.3) + 0.3; for (let i = 0; i < 4; i++) piep(i % 2 ? 600 : 750, 0.06, 0.2, 'triangle', t0 + i * 0.07); }
+    if (stufe === 0) { piep(523, 0.25, 0.25, 'sine'); piep(659, 0.25, 0.25, 'sine', 0.05); piep(784, 0.3, 0.25, 'sine', 0.1); }
+    else if (schwach) piep(196, 0.22, 0.45, 'triangle');
+    else piep(1175, 0.12, 0.22, 'square');
   } catch (err) { /* Ton ist Beiwerk */ }
+}
+// Sprachausgabe des Browsers. Nur wenn der Ton an ist (die CoMsole schaltet Töne über den Audio-Kontext ab).
+let spracheFrei = false, stimme;
+function spracheFreischalten() {
+  // iOS spricht erst, nachdem einmal aus einem Tipp heraus gesprochen wurde
+  if (spracheFrei || !window.speechSynthesis) return;
+  try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); spracheFrei = true; } catch (err) { /* egal */ }
+}
+function sage(text) {
+  if (STUMM || !window.speechSynthesis || !ac || ac.state !== 'running') return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'de-DE'; u.rate = 1.1;
+    if (stimme === undefined || stimme === null) {
+      const alle = speechSynthesis.getVoices();
+      stimme = alle.length ? (alle.find((v) => /^de/i.test(v.lang)) || false) : null;
+    }
+    if (stimme) u.voice = stimme;
+    speechSynthesis.speak(u);
+  } catch (err) { /* Sprache ist Beiwerk */ }
 }
 function sensorErlauben() {
   if (sensorErlaubt) return Promise.resolve(true);
@@ -1147,14 +1208,39 @@ function rausch(dauer, laut, filterArt, f, q, wann) {
   s.connect(fl); fl.connect(gn); gn.connect(hauptLaut); s.start(t, Math.random() * 0.5); s.stop(t + dauer + 0.02);
   return fl;
 }
+// Schwungrauschen: läuft während des Schwung-Fensters, Lautstärke und Höhe folgen der Drehgeschwindigkeit
+let wusch = null;
+function wuschAn() {
+  if (!ac || STUMM || wusch) return;
+  try {
+    const src = ac.createBufferSource(); src.buffer = rauschen; src.loop = true;
+    const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.4; f.frequency.value = 400;
+    const gn = ac.createGain(); gn.gain.value = 0;
+    src.connect(f); f.connect(gn); gn.connect(hauptLaut); src.start();
+    wusch = { src, f, gn };
+  } catch (err) { wusch = null; }
+}
+function wuschSetzen(anteil) {
+  if (!wusch) return;
+  const k = Math.min(1.4, Math.max(0, anteil)), t = ac.currentTime;
+  wusch.f.frequency.setTargetAtTime(250 + 1900 * k, t, 0.02);
+  wusch.gn.gain.setTargetAtTime(k < 0.05 ? 0 : 0.7 * Math.pow(Math.min(1, k), 1.5), t, 0.02);
+}
+function wuschAus() {
+  if (!wusch) return;
+  try { wusch.gn.gain.setTargetAtTime(0, ac.currentTime, 0.03); wusch.src.stop(ac.currentTime + 0.3); } catch (err) { /* egal */ }
+  wusch = null;
+}
 function ton(art) {
   if (!ac || STUMM) return;
   try {
-    if (ac.state === 'suspended') ac.resume();
     switch (art) {
       case 'klick': piep(1400, 0.04, 0.15, 'triangle'); break;
       case 'probeBereit': piep(1700, 0.025, 0.07, 'sine'); break;
       case 'scharf': piep(520, 0.09, 0.3, 'triangle'); break;
+      case 'probeAn': piep(660, 0.07, 0.2, 'sine'); piep(990, 0.07, 0.2, 'sine', 0.08); break;
+      case 'zielPing': piep(1568, 0.18, 0.4, 'sine'); piep(2349, 0.12, 0.15, 'sine'); break;
+      case 'zuviel': piep(110, 0.25, 0.5, 'sawtooth'); break;
       case 'bereit': piep(880, 0.12, 0.35); piep(1320, 0.2, 0.35, 'sine', 0.13); break;
       case 'schlag': rausch(0.07, 0.9, 'bandpass', 2500, 0.8); piep(190, 0.14, 0.6, 'sine'); rausch(0.35, 0.18, 'bandpass', 900, 2, 0.03); break;
       case 'putt': piep(1250, 0.05, 0.35, 'triangle'); rausch(0.03, 0.4, 'highpass', 3000); break;
@@ -1540,15 +1626,17 @@ function aktualisiereAnzeige() {
   $('#schlaeger b').textContent = s.name;
   $('#schlaeger span').textContent = s.putter ? `bis ${Math.round(putterWeite(sp))} m` : `${Math.round(schlaegerWeite(sp))} m`;
   const knopf = $('#schlag');
-  knopf.textContent = steuerung === 'schwingen' ? 'SCHWINGEN' : 'SCHLAG';
-  const kannSchlagen = zustand === 'zielen' || zustand === 'laden' || zustand === 'schwung';
+  knopf.textContent = 'SCHLAG';
+  const kannSchlagen = zustand === 'zielen' || zustand === 'laden';
   knopf.disabled = !kannSchlagen;
   $('#schlaegerMinus').disabled = $('#schlaegerPlus').disabled = zustand !== 'zielen';
   $('#meter').hidden = zustand !== 'laden';
   $('#hilfe').textContent = steuerung === 'schwingen'
-    ? 'Frei schwingen = üben · Finger halten + schwingen = Schlag'
+    ? 'PROBE: üben ohne Ball · SCHLAG: echter Schlag'
     : 'Ziehen zum Zielen · Tippen setzt das Ziel';
   $('#hilfe').style.opacity = zustand === 'zielen' && (steuerung === 'schwingen' ? lochNr < 3 : sp.schlaege < 1 && lochNr < 2) ? 1 : 0;
+  $('#probe').hidden = steuerung !== 'schwingen';
+  $('#probe').disabled = zustand !== 'zielen';
   const marke = $('#meterMarke');
   // Hilfsmarke: so viel Kraft bräuchte es bis zur Fahne
   const noetig = noetigeKraft(sp);
@@ -1577,15 +1665,33 @@ let schlagInfoBis = 0;
 function zeigeSchwung() {
   const el = $('#schwung');
   el.hidden = false;
-  const S = schwung, putt = schwungSchwellen().putt;
-  const bereit = S.zustand === 'bereit' || S.zustand === 'holt';
-  el.classList.toggle('bereit', bereit);
-  $('#schwungText').textContent = S.zustand === 'ruhig' ? 'Ruhig halten …' : S.zustand === 'holt' ? 'Schwung!' : putt ? 'Jetzt putten!' : 'Jetzt schwingen!';
-  const fortschritt = S.zustand === 'ruhig' ? klemme((performance.now() - S.ruheSeit) / 650, 0, 1) : 1;
-  $('#schwungBalken div').style.width = (fortschritt * 100) + '%';
-  $('#schwungHinweis').textContent = (putt
-    ? 'Echter Putt: Finger bleibt auf dem Display. Kurz still halten, beim Piepton zurück und nach vorn pendeln.'
-    : 'Echter Schlag: Finger bleibt auf dem Display. Handy unten umgreifen wie einen Griff, kurz still halten, beim Piepton ausholen und durchschwingen.') + ' Loslassen bricht ab.';
+  const S = schwung, putt = schwungSchwellen().putt, probe = schwungModus === 'probe';
+  el.classList.toggle('probe', probe);
+  el.classList.toggle('bereit', S.zustand === 'bereit' || S.zustand === 'holt');
+  $('#schwungArt').textContent = probe ? (putt ? 'PROBEPUTT · OHNE BALL' : 'PROBESCHWUNG · OHNE BALL') : (putt ? 'ECHTER PUTT' : 'ECHTER SCHLAG');
+  $('#schwungAbbruch').textContent = probe ? '✕ Fertig' : '✕ Abbrechen';
+  $('#schwungEcht').hidden = !probe;
+  $('#schwungText').textContent = S.zustand === 'ruhig' ? 'Ruhig halten …' : S.zustand === 'holt' ? (putt ? 'Putt!' : 'Schwung!') : putt ? 'Jetzt putten!' : 'Jetzt schwingen!';
+  // Balken: erst wie lange still gehalten, im Schwung die Geschwindigkeit; gelbe Marke = nötige Kraft
+  const fuell = $('#schwungFuell'), marke = $('#schwungMarke');
+  const zielSpeed = S.zielSpeed || 1;
+  if (S.zustand === 'holt') {
+    fuell.style.width = (klemme(S.runterSpitze / zielSpeed, 0, 1.3) / 1.3 * 100) + '%';
+    fuell.style.background = S.pingZuviel ? '#ff8a6b' : S.pingZiel ? '#9dff9d' : '#fff';
+    marke.hidden = false;
+  } else if (S.letztesErgebnis && probe) {
+    const v = S.letztesErgebnis;
+    fuell.style.width = (klemme(v.verh, 0, 1.3) / 1.3 * 100) + '%';
+    fuell.style.background = v.stufe === 0 ? '#9dff9d' : v.stufe === 1 ? '#ffe680' : '#ff8a6b';
+    marke.hidden = false;
+  } else {
+    fuell.style.width = (S.zustand === 'ruhig' ? klemme((performance.now() - S.ruheSeit) / 500, 0, 1) * 100 : 100) + '%';
+    fuell.style.background = '#fff';
+    marke.hidden = true;
+  }
+  $('#schwungHinweis').textContent = probe
+    ? `Üben ohne Ball, so oft du willst. Beim Ton ${putt ? 'zurück und nach vorn pendeln' : 'ausholen und durchschwingen'}. Rauschen = Tempo, heller Ping = Kraft erreicht, Brummen = zu viel.`
+    : `Ruhig halten, beim Ton ${putt ? 'zurück und nach vorn pendeln' : 'ausholen und durchschwingen'}. Heller Ping = Kraft erreicht. Handy unten umgreifen wie einen Griff.`;
 }
 
 // Scorekarte als Tabelle, je neun Löcher
@@ -1700,20 +1806,19 @@ $('#ueberblickKnopf').addEventListener('click', () => { if (zustand === 'zielen'
 $('#karteKnopf').addEventListener('click', () => { ton('klick'); karteAnsehen(); });
 $('#schwungAbbruch').addEventListener('click', () => { ton('klick'); schwungAbbrechen(); });
 const schlagKnopf = $('#schlag');
-// Knopf gedrückt halten: Kraftleiste lädt, oder beim Handy-Schwingen ist der echte Schlag scharf
+// Kraftleiste: SCHLAG gedrückt halten lädt, loslassen schlägt.
+// Handy schwingen: SCHLAG oder PROBE antippen (click, nur so erlaubt iOS den Bewegungssensor).
 schlagKnopf.addEventListener('pointerdown', (e) => {
+  if (steuerung !== 'tippen') return;
   e.preventDefault();
   try { schlagKnopf.setPointerCapture(e.pointerId); } catch (err) { /* egal */ }
-  if (steuerung === 'tippen') meterStart();
-  else if (sensorErlaubt) scharfMachen();
+  meterStart();
 });
-schlagKnopf.addEventListener('pointerup', () => { if (steuerung === 'tippen') meterLos(); else scharfLoslassen(); });
-schlagKnopf.addEventListener('pointercancel', () => { if (steuerung === 'tippen') meterAbbrechen(); else scharfLoslassen(); });
-// Fehlt die Erlaubnis für den Sensor: Nur ein vollständiger Tipp (click) darf auf iOS danach fragen
-schlagKnopf.addEventListener('click', () => { if (steuerung === 'schwingen' && !sensorErlaubt) sensorFragen(); });
-function sensorFragen() {
-  sensorErlauben().then((ok) => (ok ? meldung('Sensor bereit', 'Frei üben, zum Schlagen Finger aufs Display halten', 2.5) : keinSensor()));
-}
+schlagKnopf.addEventListener('pointerup', () => { if (steuerung === 'tippen') meterLos(); });
+schlagKnopf.addEventListener('pointercancel', () => { if (steuerung === 'tippen') meterAbbrechen(); });
+schlagKnopf.addEventListener('click', () => { if (steuerung === 'schwingen') schwingenStarten('schlag'); });
+$('#probe').addEventListener('click', () => schwingenStarten('probe'));
+$('#schwungEcht').addEventListener('click', () => schwingenStarten('schlag'));
 
 // Auf dem Platz: ziehen dreht die Zielrichtung, kurz tippen setzt das Ziel auf den Punkt
 let zug = null;
@@ -1721,12 +1826,11 @@ leinwand.addEventListener('pointerdown', (e) => {
   audioStart();
   if (zustand === 'intro') { introZeit = 0; return; }
   if (zustand !== 'zielen') return;
-  // Beim Handy-Schwingen macht langes Halten (ohne zu ziehen) den echten Schlag scharf, siehe schritt()
-  zug = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), weg: 0, scharf: false };
+  zug = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), weg: 0 };
   try { leinwand.setPointerCapture(e.pointerId); } catch (err) { /* egal */ }
 });
 leinwand.addEventListener('pointermove', (e) => {
-  if (!zug || e.pointerId !== zug.id || zug.scharf || zustand !== 'zielen') return;
+  if (!zug || e.pointerId !== zug.id || zustand !== 'zielen') return;
   const dx = e.clientX - zug.x;
   zug.weg += Math.hypot(dx, e.clientY - zug.y);
   zug.x = e.clientX; zug.y = e.clientY;
@@ -1740,19 +1844,12 @@ leinwand.addEventListener('pointermove', (e) => {
 });
 leinwand.addEventListener('pointerup', (e) => {
   if (!zug || e.pointerId !== zug.id) return;
-  if (zug.scharf) { zug = null; scharfLoslassen(); return; }
   const kurz = zug.weg < 8 && performance.now() - zug.t < 350;
   zug = null;
   if (!kurz || zustand !== 'zielen') return;
-  if (steuerung === 'schwingen' && !sensorErlaubt) sensorFragen();
   zielAufPunkt(zuWelt(e.clientX, e.clientY));
 });
-leinwand.addEventListener('pointercancel', (e) => {
-  if (!zug || e.pointerId !== zug.id) return;
-  const war = zug.scharf; zug = null;
-  if (war) scharfLoslassen();
-});
-const HALTEN_MS = 350;   // so lange liegt der Finger still, bis der echte Schlag scharf ist
+leinwand.addEventListener('pointercancel', (e) => { if (zug && e.pointerId === zug.id) zug = null; });
 function zielAufPunkt(p) {
   const sp = aktiverSp();
   if (Math.hypot(p.x - sp.ball.x, p.y - sp.ball.y) < 0.3) return;
@@ -1793,6 +1890,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'ArrowDown' || e.code === 'KeyS') schlaegerWechseln(1);
   if (e.code === 'KeyO') { if (zustand === 'zielen') ueberblick = !ueberblick; }
   if (e.code === 'KeyK') karteAnsehen();
+  if (e.code === 'KeyP' && steuerung === 'schwingen') schwingenStarten('probe');
   if (e.code === 'Backspace' || e.code === 'KeyX') zurueck();
 });
 window.addEventListener('keyup', (e) => {
@@ -1911,11 +2009,8 @@ function schritt(dt) {
     meter.wert = (p < 1 ? p : 2 - p) * 1.1;
     $('#meterFuell').style.width = (meter.wert / 1.1 * 100) + '%';
   }
-  if (zug && !zug.scharf && zustand === 'zielen' && steuerung === 'schwingen' && sensorErlaubt && zug.weg < 12 && performance.now() - zug.t > HALTEN_MS) {
-    zug.scharf = true; scharfMachen();
-  }
-  if (zustand === 'schwung' || probeLaeuft()) schwungSchritt();
-  else if (schwung.zustand !== 'aus') schwung.zustand = 'aus';
+  if (zustand === 'schwung') schwungSchritt();
+  else if (schwung.zustand !== 'aus') { schwung.zustand = 'aus'; wuschAus(); }
   if (zustand === 'flug') flugSchritt(dt);
   if (zustand === 'rollen') rollenSchritt(dt);
   if (zustand === 'warte') { warte.zeit -= dt; if (warte.zeit <= 0) { const d = warte.dann; warte.dann = null; d && d(); } }
@@ -1972,7 +2067,7 @@ if (BILD) {
 // Für Tests von außen (Browser-Konsole): Einblick ins Spiel
 window.schwunggolf = { get zustand() { return zustand; }, get spieler() { return spieler; }, get loch() { return loch; }, get kam() { return kam; },
   vorspulen(sek) { for (let i = 0; i < sek * 60; i++) { schritt(1 / 60); } zeichne(); },
-  schlagen, schwungMessung, schwungBeginnen, scharfMachen, scharfLoslassen, get sensorErlaubt() { return sensorErlaubt; }, get schwung() { return schwung; }, lochStarten, naechster, zielAufPunkt, untergrund: (x, y) => untergrund(loch, x, y), PLATZ };
+  schlagen, schwungMessung, schwungBeginnen, schwingenStarten, get sensorErlaubt() { return sensorErlaubt; }, get schwung() { return schwung; }, lochStarten, naechster, zielAufPunkt, untergrund: (x, y) => untergrund(loch, x, y), PLATZ };
 </script>
 </body>
 </html>
