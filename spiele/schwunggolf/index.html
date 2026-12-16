@@ -52,6 +52,7 @@
   #schlaeger b { font-size: 15px; white-space: nowrap; }
   #schlaeger span { font-size: 12px; opacity: .85; }
   #schlag {
+    pointer-events: auto; touch-action: none;
     margin-left: auto; height: 64px; min-width: 118px; padding: 0 18px; border-radius: 32px;
     background: linear-gradient(#ffe066, #f0a020); color: #2b1a00; font-weight: 900; font-size: 17px; letter-spacing: .03em;
   }
@@ -1581,11 +1582,14 @@ $('#ueberblickKnopf').addEventListener('click', () => { if (zustand === 'zielen'
 $('#karteKnopf').addEventListener('click', () => { ton('klick'); karteAnsehen(); });
 $('#schwungAbbruch').addEventListener('click', () => { ton('klick'); schwungAbbrechen(); });
 const schlagKnopf = $('#schlag');
+// Kraftleiste: drücken lädt, loslassen schlägt
 schlagKnopf.addEventListener('pointerdown', (e) => {
   e.preventDefault();
-  if (steuerung === 'schwingen') schwungBeginnen();
-  else { meterStart(); try { schlagKnopf.setPointerCapture(e.pointerId); } catch (err) { /* egal */ } }
+  if (steuerung !== 'tippen') return;
+  meterStart(); try { schlagKnopf.setPointerCapture(e.pointerId); } catch (err) { /* egal */ }
 });
+// Handy schwingen: erst beim vollständigen Tipp (click), nur dann erlaubt iOS den Bewegungssensor
+schlagKnopf.addEventListener('click', () => { if (steuerung === 'schwingen') schwungBeginnen(); });
 schlagKnopf.addEventListener('pointerup', () => { if (steuerung === 'tippen') meterLos(); });
 schlagKnopf.addEventListener('pointercancel', () => meterAbbrechen());
 
