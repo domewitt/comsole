@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Teekesselchen</title>
+<style>
+/* Optik: Teestube. Tiefes Teegrün mit feinem Karomuster, Karten aus cremigem Papier, Akzente in Honig und Kupfer.
+   Aufbau: Kopfzeile, eine Seite in der Mitte (Titel, Karte, Zähler …), unten die Tasten. */
+:root {
+  color-scheme: dark;
+  --gruen: #2f7d6d; --tief: #1d4f45; --nacht: #143a33; --creme: #fbf3e4; --papier: #f3e6cc; --tinte: #2a2620;
+  --honig: #f2a541; --kupfer: #d9774a; --blass: #a9d3c8; --rot: #e8685a; --gut: #8fdcb0;
+  --plakat: "Avenir Next Condensed", "Roboto Condensed", "sans-serif-condensed", "Arial Narrow", Impact, sans-serif;
+  --text: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: clamp(15px, 1.3vmin + 10px, 28px);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--gruen); color: var(--creme); font: 500 1rem/1.35 var(--text); overflow: hidden;
+  background-image: radial-gradient(rgba(251,243,228,.08) 1.5px, transparent 1.6px);
+  background-size: 1.4rem 1.4rem;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+}
+#app {
+  height: 100%; max-width: 46rem; margin: 0 auto; display: flex; flex-direction: column; gap: .7rem;
+  padding: calc(.8rem + env(safe-area-inset-top)) calc(1rem + env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom)) calc(1rem + env(safe-area-inset-left));
+}
+.kopf { display: flex; justify-content: space-between; align-items: center; gap: 1rem; font: 700 .85rem/1 var(--plakat); letter-spacing: .14em; text-transform: uppercase; color: var(--blass); }
+.kopf b { color: var(--creme); font-size: 1.3rem; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.menueknopf { padding: .35rem .7rem; border: 1.5px solid var(--blass); border-radius: .4rem; background: transparent; color: var(--blass); font: inherit; letter-spacing: .1em; text-transform: uppercase; }
+
+h1 { margin: 0; font: 900 clamp(2.4rem, 11vmin, 5.2rem)/.9 var(--plakat); text-transform: uppercase; letter-spacing: .01em; color: var(--creme); }
+h2 { margin: 0; font: 800 1.8rem/1.05 var(--plakat); text-transform: uppercase; letter-spacing: .03em; text-wrap: balance; }
+button { font: inherit; color: inherit; cursor: pointer; }
+
+.seite { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: safe center; overflow: auto; gap: 1rem; max-width: 32rem; width: 100%; margin: 0 auto; }
+.seite p { margin: 0; text-wrap: balance; }
+.klein { color: var(--blass); font-size: .9rem; }
+.ansage strong { color: var(--honig); }
+.regeln { margin: 0; padding: 0; list-style: none; display: grid; gap: .45rem; counter-reset: r; font-size: .95rem; }
+.regeln li { counter-increment: r; display: grid; grid-template-columns: 1.6rem 1fr; }
+.regeln li::before { content: counter(r); font: 800 1rem/1.35 var(--plakat); color: var(--honig); }
+@media (max-height: 560px) { .regeln { display: none; } .seite { gap: .7rem; } }
+@media (max-height: 480px) { .wegdamit { display: none; } }
+
+/* Tasten */
+.leiste { display: flex; gap: .6rem; flex-wrap: wrap; }
+.taste {
+  flex: 1 1 8rem; padding: .8rem 1rem; border: 2px solid var(--honig); border-radius: .5rem; background: var(--honig); color: var(--tinte);
+  font: 800 1.15rem/1 var(--plakat); letter-spacing: .08em; text-transform: uppercase;
+}
+.taste.leise { flex: 0 1 auto; background: transparent; color: var(--creme); border-color: var(--blass); }
+.taste.gut { background: var(--gut); border-color: var(--gut); }
+.taste.schlecht { background: var(--rot); border-color: var(--rot); }
+.taste.riesig { padding: 1.3rem 1rem; font-size: 1.7rem; }
+.taste:disabled { opacity: .35; cursor: default; }
+body.tasten button:focus { outline: 4px solid #fff; outline-offset: 3px; }
+button:focus:not(:focus-visible) { outline: none; }
+
+/* Spielerzahl (ein Gerät) */
+.zahlen { display: flex; gap: .4rem; }
+.zahl { flex: 1; padding: .55rem 0; border: 2px solid var(--blass); border-radius: .4rem; background: transparent; font: 800 1.3rem/1 var(--plakat); color: var(--creme); }
+.zahl.an { background: var(--creme); border-color: var(--creme); color: var(--tinte); }
+
+/* Die Karte mit der eigenen Bedeutung */
+.karte {
+  background: var(--creme); color: var(--tinte); border-radius: .8rem; padding: 1.1rem 1.2rem; text-align: center;
+  box-shadow: 0 .35rem 0 var(--tief), 0 .8rem 1.6rem rgba(0,0,0,.25); display: flex; flex-direction: column; gap: .35rem; align-items: center;
+}
+.karte .wort { font: 900 clamp(2rem, 9vmin, 3.6rem)/1 var(--plakat); text-transform: uppercase; letter-spacing: .02em; overflow-wrap: anywhere; }
+.karte .bild { font-size: clamp(3rem, 14vmin, 5.5rem); line-height: 1.1; }
+.karte .bedeutung { font-size: 1.15rem; font-weight: 700; }
+.karte .wer { font: 700 .8rem/1 var(--plakat); letter-spacing: .14em; text-transform: uppercase; color: var(--kupfer); }
+.paar { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
+.paar .karte { padding: .8rem .6rem; }
+.paar .karte .bild { font-size: clamp(2.2rem, 10vmin, 4rem); }
+.paar .karte .bedeutung { font-size: 1rem; }
+
+/* Hinweiszähler: kleine Teetassen */
+.zaehler { display: flex; flex-direction: column; align-items: center; gap: .3rem; }
+.zaehler .gross { font: 900 clamp(3.2rem, 16vmin, 6rem)/.9 var(--plakat); color: var(--honig); font-variant-numeric: tabular-nums; }
+.zaehler .klein { text-transform: uppercase; letter-spacing: .12em; font: 700 .8rem/1 var(--plakat); }
+.kessel { display: flex; justify-content: center; gap: .5rem; flex-wrap: wrap; }
+.kessel span { padding: .3rem .7rem; border-radius: 999px; background: var(--tief); font-weight: 700; }
+
+/* Punktestand und Siegerehrung */
+.tabelle { display: grid; gap: .3rem; }
+.zeile { display: grid; grid-template-columns: 2rem 1fr auto; gap: .5rem; align-items: center; padding: .35rem .7rem; border-radius: .4rem; background: var(--tief); }
+.zeile.erster { background: var(--honig); color: var(--tinte); }
+.zeile b { font: 800 1.2rem/1 var(--plakat); font-variant-numeric: tabular-nums; }
+.zeile .platz { font: 800 1rem/1 var(--plakat); }
+.wahl { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: .5rem; }
+
+/* Spielmenü: ☰, START, Esc oder B */
+#spielMenue { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: rgba(20,58,51,.85);
+  padding: calc(1rem + env(safe-area-inset-top)) calc(1rem + env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom)) calc(1rem + env(safe-area-inset-left)); }
+#spielMenue[hidden] { display: none; }
+#spielMenue .blatt { width: min(22rem, 100%); display: flex; flex-direction: column; gap: .6rem; padding: 1.2rem; border: 2px solid var(--creme); border-radius: .6rem; background: var(--gruen); }
+#spielMenue .taste { flex: none; }
+#spielMenue .taste.frage { background: var(--rot); border-color: var(--rot); color: var(--tinte); }
+
+/* Die Kanne nimmt nur den Platz, der übrig ist */
+.kannenplatz { flex: 0 1 30vh; min-height: 4.5rem; display: flex; justify-content: center; }
+.kannenplatz > div { height: 100%; }
+svg.kanne { height: 100%; width: auto; max-width: 100%; display: block; }
+@media (prefers-reduced-motion: no-preference) { .karte { animation: plopp .2s ease-out; } }
+@keyframes plopp { from { transform: scale(.94); opacity: .4; } to { transform: none; opacity: 1; } }
+
+/* ?bild: nur das Kartenbild für die Presse (788 × 860) */
+body.bild #app { justify-content: flex-start; gap: 1.2rem; padding: 3rem 2.4rem; }
+body.bild h1 { font-size: 6.4rem; }
+body.bild svg.kanne { width: 100%; height: auto; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="woerter.js"></script>
+<script>
+// Teekesselchen: ein Partyspiel für 3 bis 8. Ein Wort hat zwei Bedeutungen (Schloss: Burg und Türschloss).
+// Zwei Spieler sind die Kessel, jeder kennt nur SEINE Bedeutung. Abwechselnd sagen sie laut einen Hinweis
+// („Mein Teekesselchen hat Türme“ – „Und meins steckt in der Haustür“), die anderen raten das Wort.
+// Wer früh errät, bekommt viel: 6 − Hinweise, mindestens 1. Wird es vor dem 6. Hinweis erraten, bekommen beide Kessel je 2.
+// Reihum ist jeder zweimal Kessel. Gesprochen wird am Tisch, getippt wird nur gezählt und bestätigt.
+//
+// Zwei Arten zu spielen:
+//  - Runde (jeder auf seinem Gerät, siehe REGELN.md): Der Gastgeber (Platz 0) führt den Stand und schickt jedem Platz nur,
+//    was er sehen darf: Die Kessel bekommen Wort und ihre Bedeutung, die anderen nur, wer die Kessel sind.
+//    Wer es weiß, drückt „Ich weiß es!“ und sagt das Wort laut, einer der Kessel bestätigt.
+//      Gerät → Gastgeber   sende({ t: 'tun', was, x }, 0)   eine Taste
+//      Gastgeber → Platz   sende({ t: 'stand', … }, platz)  der Stand, wie dieser Platz ihn sehen darf
+//  - Ein Gerät reihum (allein, ohne Runde): Das Gerät geht an Kessel 1, dann verdeckt an Kessel 2, dann liegt es offen
+//    auf dem Tisch: Hinweise zählen, „Erraten!“ und antippen, wer es war.
+// Spielmenü: ☰, START, Esc oder B. Adressen: ?bild (Kartenbild), ?test (gleich ins Spiel, ein Gerät, 4 Spieler), ?stumm.
+
+const WOERTER = window.TEEKESSELCHEN || [];
+const app = document.getElementById('app');
+const q = new URLSearchParams(location.search);
+const bildModus = q.has('bild'), testModus = q.has('test'), stumm = q.has('stumm');
+const ZIEL_HINWEISE = 6;          // ab dem 6. Hinweis bekommen die Kessel nichts mehr
+const KESSEL_PUNKTE = 2;
+
+// ---------- Speicher ----------
+function lies(k, vorgabe) { try { const v = localStorage.getItem(k); return v == null ? vorgabe : JSON.parse(v); } catch { return vorgabe; } }
+function merke(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* voll oder gesperrt */ } }
+let rekord = +lies('rekord', 0) || 0;                         // meiste Punkte, die je einer in einem Spiel hatte
+let anzahl = Math.min(8, Math.max(3, +lies('anzahl', 4) || 4)); // Spielerzahl beim Spiel auf einem Gerät
+let zuletzt = lies('zuletzt', []);                             // zuletzt gespielte Wörter, kommen erst später wieder
+if (!Array.isArray(zuletzt)) zuletzt = [];
+
+// ---------- Runde ----------
+const netz = window.CoMsoleRunde || { ich: 0, spieler: [0], sende() {}, funke() {} }; // ohne CoMsole: allein
+const netzAn = () => netz.spieler.length > 1 && netz.spieler.includes(0);
+const gast = () => netzAn() && netz.ich !== 0;
+const netzName = (p) => (netz.namen && netz.namen[p]) || 'Platz ' + (p + 1);
+
+// ---------- Der Stand ----------
+// S gibt es vollständig nur beim Gastgeber (oder allein). Gäste haben in S nur ihre Sicht (siehe sicht()).
+//   seite: titel · zeigen (ein Gerät: Kessel schauen nacheinander) · hinweise · raten (Runde: jemand rät gerade)
+//          · wer (ein Gerät: wer hat's erraten?) · aufloesung · ende
+let S = leererStand();
+let stapel = [];                   // nur beim Gastgeber: Reihenfolge der Wörter
+function leererStand() {
+  return { t: 'stand', seite: 'titel', modus: 'allein', spieler: [], namen: {}, punkte: {}, runde: 0, runden: 0,
+    kessel: [], wort: -1, bed: [0, 1], meine: -1, hinweise: 0, rater: null, gesperrt: [], loeser: null, gewinn: 0,
+    getauscht: false, zeige: 0 };
+}
+const name = (p) => S.namen[p] ?? ('Spieler ' + (p + 1));
+const ichKessel = () => S.modus === 'netz' && S.kessel.includes(netz.ich);
+const istKessel = (p) => S.kessel.includes(p);
+const rater = () => S.spieler.filter((p) => !istKessel(p));
+// Meine Bedeutung: Gäste bekommen sie als S.meine, der Gastgeber kennt sie aus S.bed
+const meine = () => (S.meine >= 0 ? S.meine : S.bed[S.kessel.indexOf(netz.ich)]);
+
+// Was ein Platz sehen darf: Das Wort nur die Kessel (und alle nach der Auflösung), die eigene Bedeutung nur der eigene Kessel.
+function sicht(p) {
+  const offen = S.modus === 'allein' || S.seite === 'aufloesung' || S.seite === 'ende';
+  const k = S.kessel.indexOf(p);
+  return { ...S, wort: offen || k >= 0 ? S.wort : -1, bed: offen ? S.bed : [-1, -1], meine: k >= 0 ? S.bed[k] : -1 };
+}
+function verteile() {
+  if (!netzAn() || netz.ich !== 0 || S.modus !== 'netz') return;
+  for (const p of netz.spieler) if (p !== 0) netz.sende(sicht(p), p);
+}
+
+// ---------- Töne ----------
+let ac = null;
+function ton(f, dauer = 0.1, nach = 0, art = 'triangle') {
+  if (stumm) return;
+  try {
+    if (!ac) { const K = window.AudioContext || window.webkitAudioContext; if (!K) return; ac = new K(); }
+    if (ac.state === 'suspended') ac.resume().catch(() => {});
+    const t = ac.currentTime + nach, o = ac.createOscillator(), l = ac.createGain();
+    o.type = art; o.frequency.setValueAtTime(f, t);
+    l.gain.setValueAtTime(0.09, t); l.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
+    o.connect(l).connect(ac.destination); o.start(t); o.stop(t + dauer + 0.02);
+  } catch { /* kein Ton */ }
+}
+const tonPfeifen = () => { ton(880, 0.12); ton(1175, 0.18, 0.1); };                  // der Kessel pfeift: Hinweis
+const tonTreffer = () => [659, 784, 988, 1319].forEach((f, k) => ton(f, 0.16, k * 0.09));
+const tonDaneben = () => ton(196, 0.28, 0, 'sawtooth');
+
+// ---------- Bauen ----------
+function el(tag, attribute = {}, ...kinder) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attribute)) {
+    if (k === 'klick') e.addEventListener('click', v); else if (k === 'html') e.innerHTML = v; else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
+  }
+  e.append(...kinder.filter((k) => k != null && k !== false));
+  return e;
+}
+const taste = (text, klick, art = '', aus = false) => el('button', { class: 'taste ' + art, disabled: aus, klick }, text);
+const leiste = (...t) => el('div', { class: 'leiste' }, ...t);
+const kopf = () => el('div', { class: 'kopf' },
+  el('span', {}, 'Runde ', el('b', {}, (S.runde + 1) + '/' + S.runden)),
+  el('button', { class: 'menueknopf', 'aria-label': 'Menü', klick: () => menueZeigen() }, '☰ Menü'),
+  el('span', {}, S.modus === 'netz' ? name(netz.ich) + ' ' : 'Hinweise ', el('b', {}, S.modus === 'netz' ? String(S.punkte[netz.ich] || 0) : String(S.hinweise))));
+const wortText = () => (S.wort >= 0 && WOERTER[S.wort] ? WOERTER[S.wort][0] : '?');
+
+// Die Karte eines Kessels: Wort, Bild, Bedeutung
+function karte(bedeutung, wer, mitWort = true) {
+  const w = WOERTER[S.wort], b = w && w[1 + bedeutung];
+  return el('div', { class: 'karte' },
+    wer ? el('div', { class: 'wer' }, wer) : null,
+    mitWort ? el('div', { class: 'wort' }, wortText()) : null,
+    el('div', { class: 'bild', 'aria-hidden': 'true' }, b ? b[1] : '?'),
+    el('div', { class: 'bedeutung' }, b ? b[0] : ''));
+}
+function kesselSchilder() {
+  return el('div', { class: 'kessel' }, ...S.kessel.map((p) => el('span', {}, '🫖 ' + name(p))));
+}
+function zaehler() {
+  return el('div', { class: 'zaehler' }, el('div', { class: 'gross' }, String(S.hinweise)), el('div', { class: 'klein' }, S.hinweise === 1 ? 'Hinweis' : 'Hinweise'));
+}
+
+// Teekanne mit zwei Dampfwolken, für Titel und ?bild. Eigene Zeichnung.
+function kanne(wort = 'SCHLOSS', links = 'Burg', rechts = 'Türschloss') {
+  return el('div', { html: `<svg class="kanne" viewBox="0 0 360 250" role="img" aria-label="Teekanne: ${wort} ist ${links} und ${rechts}">
+    <g font-family="Avenir Next Condensed,Roboto Condensed,Arial Narrow,sans-serif" font-weight="800" text-anchor="middle">
+      <path d="M150 92 q-14 -14 -2 -30 q12 -16 -4 -30" fill="none" stroke="#fbf3e4" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+      <path d="M210 92 q14 -14 2 -30 q-12 -16 4 -30" fill="none" stroke="#fbf3e4" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+      <g transform="translate(70 34)"><ellipse rx="62" ry="27" fill="#fbf3e4"/><text y="7" font-size="20" fill="#2a2620">${links}</text></g>
+      <g transform="translate(290 34)"><ellipse rx="62" ry="27" fill="#fbf3e4"/><text y="7" font-size="20" fill="#2a2620">${rechts}</text></g>
+      <path d="M108 150 q-46 -8 -58 -40 q-4 -10 6 -10 q14 16 52 22" fill="#d9774a"/>
+      <path d="M252 132 q44 -6 44 34 q0 36 -48 34" fill="none" stroke="#d9774a" stroke-width="13" stroke-linecap="round"/>
+      <path d="M100 128 q80 -38 160 0 l6 76 q-86 34 -172 0 z" fill="#f2a541"/>
+      <ellipse cx="180" cy="122" rx="62" ry="12" fill="#d9774a"/>
+      <circle cx="180" cy="104" r="10" fill="#d9774a"/>
+      <path d="M100 204 q86 34 172 0" fill="none" stroke="#d9774a" stroke-width="6"/>
+      <text x="180" y="180" font-size="30" letter-spacing="2" fill="#2a2620">${wort}</text>
+    </g></svg>` });
+}
+
+// ---------- Spielmenü: aus jeder Runde zurück ----------
+// Im Spiel läuft keine Uhr, also muss nichts angehalten werden. In der Runde entscheidet der Gastgeber:
+// Nur er (oder wer allein spielt) kann ein neues Wort ziehen oder alle zum Titel bringen.
+const menue = el('div', { id: 'spielMenue', hidden: true });
+document.body.append(menue);
+menue.addEventListener('click', (e) => { if (e.target === menue) menueSchliessen(); });
+let menueFrage = null;
+const menueOffen = () => !menue.hidden;
+const darfLenken = () => !gast();
+function menueZeigen() {
+  if (bildModus || S.seite === 'titel') return;
+  menueFrage = null; menue.hidden = false; ton(520, 0.05);
+  menueBauen();
+}
+function menueBauen() {
+  const kostet = S.seite !== 'ende';
+  const knopf = (was, text, tun) => {
+    const frag = menueFrage === was;
+    return el('button', { class: 'taste' + (was === 'weiter' ? '' : ' leise') + (frag ? ' frage' : ''), klick: () => {
+      if (kostet && was !== 'weiter' && !frag) { menueFrage = was; ton(330, 0.06); menueBauen(); return; }
+      menueSchliessen(); tun();
+    } }, frag ? 'Wirklich? Noch mal drücken' : text);
+  };
+  const mitten = ['zeigen', 'hinweise', 'raten', 'wer'].includes(S.seite);
+  menue.replaceChildren(el('div', { class: 'blatt' },
+    el('h2', {}, 'Menü'),
+    el('p', { class: 'klein' }, S.seite === 'ende' ? 'Siegerehrung' : `Runde ${S.runde + 1} von ${S.runden} · ${S.hinweise} ${S.hinweise === 1 ? 'Hinweis' : 'Hinweise'}`),
+    knopf('weiter', 'Weiterspielen', () => {}),
+    darfLenken() && mitten ? knopf('wort', 'Neues Wort (Runde neu)', () => tu('neuesWort')) : null,
+    darfLenken() ? knopf('titel', 'Zum Titel', () => tu('titel'))
+      : el('p', { class: 'klein' }, `Neues Wort und Zum Titel: Das macht ${netzName(0)} für alle.`)));
+  if (document.body.classList.contains('tasten')) (menue.querySelector('.frage') || menue.querySelector('button'))?.focus();
+}
+function menueSchliessen() {
+  if (!menueOffen()) return;
+  menueFrage = null; menue.hidden = true; ton(440, 0.05);
+  if (menue.contains(document.activeElement)) document.activeElement.blur();
+  fokus();
+}
+
+// ---------- Seiten ----------
+function zeige() {
+  app.replaceChildren();
+  const s = S.seite;
+  if (s === 'titel') seiteTitel();
+  else if (s === 'zeigen') seiteZeigen();
+  else if (s === 'hinweise' && S.modus === 'allein') seiteHinweiseAllein();
+  else if (s === 'hinweise') seiteHinweiseNetz();
+  else if (s === 'raten') seiteRaten();
+  else if (s === 'wer') seiteWer();
+  else if (s === 'aufloesung') seiteAufloesung();
+  else if (s === 'ende') seiteEnde();
+  if (menueOffen()) { if (s === 'titel') menueSchliessen(); else menueBauen(); return; }
+  fokus();
+}
+// Mit Controller oder Tastatur liegt der Zeiger gleich auf der wichtigsten Taste
+function fokus() {
+  if (document.body.classList.contains('tasten')) (app.querySelector('.taste:not(.leise):not(:disabled)') || app.querySelector('button:not(:disabled)'))?.focus();
+}
+
+function seiteTitel() {
+  const regeln = el('ol', { class: 'regeln' },
+    el('li', {}, 'Zwei sind die Kessel. Beide kennen dasselbe Wort, aber jeder nur seine Bedeutung.'),
+    el('li', {}, 'Abwechselnd sagen sie laut: „Mein Teekesselchen …“. Das Wort selbst bleibt geheim.'),
+    el('li', {}, 'Wer es weiß, ruft es. Je früher, desto mehr Punkte. Reihum ist jeder zweimal Kessel.'));
+  const rek = el('p', { class: 'klein' }, rekord ? `Rekord: ${rekord} Punkte in einem Spiel` : `${WOERTER.length} Teekesselchen im Kessel`);
+  if (netzAn()) {
+    const sp = [...netz.spieler].sort((a, b) => a - b), genug = sp.length >= 3;
+    app.append(el('div', { class: 'seite' }, el('h1', {}, 'Tee', el('br'), 'kesselchen'), el('div', { class: 'kannenplatz wegdamit' }, kanne()), regeln,
+      el('div', { class: 'kessel' }, ...sp.map((p) => el('span', {}, netzName(p)))),
+      gast() ? el('p', {}, `Ihr spielt in einer Runde, jeder an seinem Gerät. ${netzName(0)} startet das Spiel.`)
+        : leiste(taste(genug ? `Runde starten (${sp.length})` : 'Mindestens 3 Spieler', () => tu('start'), '', !genug)),
+      !genug ? el('p', { class: 'klein' }, 'Teekesselchen braucht zwei Kessel und mindestens einen, der rät.') : null, rek));
+    return;
+  }
+  app.append(el('div', { class: 'seite' }, el('h1', {}, 'Tee', el('br'), 'kesselchen'), el('div', { class: 'kannenplatz wegdamit' }, kanne()), regeln,
+    el('p', { class: 'klein' }, 'Ein Gerät für alle, es geht reihum. Wie viele spielen mit?'),
+    el('div', { class: 'zahlen' }, ...[3, 4, 5, 6, 7, 8].map((n) => el('button', { class: 'zahl' + (n === anzahl ? ' an' : ''), 'aria-pressed': String(n === anzahl),
+      klick: () => { anzahl = n; merke('anzahl', n); ton(520 + n * 30, 0.05); zeige(); } }, String(n)))),
+    leiste(taste('Spiel starten', () => tu('start'))), rek));
+}
+
+// Ein Gerät: erst Kessel 1, dann Kessel 2, jeder sieht nur seine Bedeutung
+function seiteZeigen() {
+  const k = S.zeige >> 1, offen = S.zeige % 2 === 1, p = S.kessel[k];
+  if (!offen) {
+    app.append(kopf(), el('div', { class: 'seite' },
+      el('h2', {}, `Gerät an ${name(p)}`),
+      el('p', {}, `${name(p)} ist ${k === 0 ? 'der erste' : 'der zweite'} Kessel. Nur ${name(p)} schaut jetzt hin, alle anderen sehen weg.`),
+      leiste(taste(`Ich bin ${name(p)}: zeigen`, () => tu('gezeigt')))));
+  } else {
+    app.append(kopf(), el('div', { class: 'seite' },
+      karte(S.bed[k], 'Dein Teekesselchen, ' + name(p)),
+      el('p', { class: 'klein' }, k === 0 ? `Gleich sieht ${name(S.kessel[1])} die andere Bedeutung.` : `${name(S.kessel[0])} hat die andere Bedeutung.`),
+      leiste(S.hinweise === 0 && !S.getauscht ? taste('Kenn ich nicht', () => tu('tauschen'), 'leise') : null,
+        taste(k === 0 ? 'Verdecken und weitergeben' : 'Verdecken', () => tu('gezeigt')))));
+  }
+}
+
+function seiteHinweiseAllein() {
+  app.append(kopf(), el('div', { class: 'seite' },
+    kesselSchilder(),
+    el('p', { class: 'ansage', html: `Sagt abwechselnd einen Hinweis: <strong>„Mein Teekesselchen …“</strong>. Nach jedem Hinweis antippen.` }),
+    zaehler(),
+    leiste(taste('Hinweis gegeben', () => tu('hinweis'), 'leise'), taste('Erraten!', () => tu('erraten'))),
+    leiste(taste('Keiner kommt drauf: auflösen', () => tu('aufloesen'), 'leise'))));
+}
+
+function seiteHinweiseNetz() {
+  if (ichKessel()) {
+    const anderer = S.kessel.find((p) => p !== netz.ich);
+    app.append(kopf(), el('div', { class: 'seite' },
+      karte(meine(), 'Dein Teekesselchen'),
+      el('p', { class: 'ansage', html: `Abwechselnd mit <strong>${name(anderer)}</strong>: „Mein Teekesselchen …“. Das Wort nicht sagen!` }),
+      zaehler(),
+      leiste(taste('Hinweis gegeben', () => tu('hinweis'))),
+      leiste(S.hinweise === 0 && !S.getauscht ? taste('Kenn ich nicht', () => tu('tauschen'), 'leise') : null,
+        taste('Auflösen', () => tu('aufloesen'), 'leise'))));
+    return;
+  }
+  const gesperrt = S.gesperrt.includes(netz.ich);
+  app.append(kopf(), el('div', { class: 'seite' },
+    el('p', { class: 'klein' }, 'Die Kessel sind'), kesselSchilder(),
+    zaehler(),
+    leiste(taste(gesperrt ? 'Erst nach dem nächsten Hinweis' : 'Ich weiß es!', () => tu('weissEs'), 'riesig', gesperrt)),
+    el('p', { class: 'klein' }, S.hinweise < ZIEL_HINWEISE ? `Jetzt erraten bringt ${gewinnFuer(S.hinweise)} ${gewinnFuer(S.hinweise) === 1 ? 'Punkt' : 'Punkte'}.` : 'Jetzt erraten bringt noch 1 Punkt.')));
+}
+
+// Runde: jemand hat „Ich weiß es!“ gedrückt und sagt das Wort laut. Die Kessel bestätigen.
+function seiteRaten() {
+  const r = S.rater;
+  if (ichKessel()) {
+    app.append(kopf(), el('div', { class: 'seite' },
+      el('h2', {}, `${name(r)} rät!`),
+      el('p', { class: 'ansage', html: `Hat ${name(r)} <strong>${wortText()}</strong> gesagt?` }),
+      leiste(taste('Daneben', () => tu('falsch'), 'schlecht'), taste('Richtig!', () => tu('richtig'), 'gut'))));
+  } else if (r === netz.ich) {
+    app.append(kopf(), el('div', { class: 'seite' }, el('h2', {}, 'Sag das Wort laut!'), el('p', {}, 'Die Kessel sagen gleich, ob es stimmt.')));
+  } else {
+    app.append(kopf(), el('div', { class: 'seite' }, el('h2', {}, `${name(r)} rät …`), el('p', {}, 'Ob es stimmt, sagen die Kessel.')));
+  }
+}
+
+// Ein Gerät: wer hat's erraten?
+function seiteWer() {
+  app.append(kopf(), el('div', { class: 'seite' },
+    el('h2', {}, 'Wer hat’s erraten?'),
+    el('p', { class: 'klein' }, `Nach ${S.hinweise} ${S.hinweise === 1 ? 'Hinweis' : 'Hinweisen'}: ${gewinnFuer(S.hinweise)} ${gewinnFuer(S.hinweise) === 1 ? 'Punkt' : 'Punkte'}.`),
+    el('div', { class: 'wahl' }, ...rater().map((p) => taste(name(p), () => tu('loeser', p)))),
+    leiste(taste('Zurück', () => tu('zurueck'), 'leise'))));
+}
+
+function seiteAufloesung() {
+  const l = S.loeser;
+  const text = l == null ? 'Diesmal hat es keiner erraten.'
+    : `<strong>${name(l)}</strong> hat es nach ${S.hinweise} ${S.hinweise === 1 ? 'Hinweis' : 'Hinweisen'}: +${S.gewinn}` +
+      (S.hinweise < ZIEL_HINWEISE ? `. Die Kessel bekommen je +${KESSEL_PUNKTE}.` : '.');
+  const letzte = S.runde + 1 >= S.runden;
+  app.append(kopf(), el('div', { class: 'seite' },
+    el('h2', {}, wortText()),
+    el('div', { class: 'paar' }, karte(S.bed[0], name(S.kessel[0]), false), karte(S.bed[1], name(S.kessel[1]), false)),
+    el('p', { class: 'ansage', html: text }),
+    stand(false),
+    leiste(taste(letzte ? 'Zur Siegerehrung' : 'Nächste Runde', () => tu('weiter')))));
+}
+
+function stand(gross) {
+  const liste = [...S.spieler].sort((a, b) => (S.punkte[b] || 0) - (S.punkte[a] || 0));
+  const beste = S.punkte[liste[0]] || 0;
+  return el('div', { class: 'tabelle' + (gross ? '' : ' wegdamit') }, ...liste.map((p, i) => {
+    const pkt = S.punkte[p] || 0, platz = liste.findIndex((x) => (S.punkte[x] || 0) === pkt) + 1;
+    return el('div', { class: 'zeile' + (gross && pkt === beste && beste > 0 ? ' erster' : '') },
+      el('span', { class: 'platz' }, gross ? (['🥇', '🥈', '🥉'][platz - 1] || platz + '.') : platz + '.'),
+      el('span', {}, name(p) + (S.modus === 'netz' && p === netz.ich ? ' (du)' : '')), el('b', {}, String(pkt)));
+  }));
+}
+
+function seiteEnde() {
+  const liste = [...S.spieler].sort((a, b) => (S.punkte[b] || 0) - (S.punkte[a] || 0));
+  const beste = S.punkte[liste[0]] || 0, sieger = liste.filter((p) => (S.punkte[p] || 0) === beste);
+  app.append(el('div', { class: 'seite' },
+    el('h2', {}, 'Siegerehrung'),
+    el('p', { class: 'ansage', html: sieger.length > 1 ? `Gleichstand ganz oben: <strong>${sieger.map(name).join(' und ')}</strong>.` : `<strong>${name(sieger[0])}</strong> ist Meisterkessel!` }),
+    stand(true),
+    S.neuerRekord ? el('p', { class: 'klein' }, `Neuer Rekord: ${beste} Punkte.`) : el('p', { class: 'klein' }, `Rekord: ${rekord} Punkte`),
+    gast() ? el('p', {}, `${netzName(0)} kann gleich noch einmal starten.`)
+      : leiste(taste('Nochmal', () => tu('start')), taste('Zum Titel', () => tu('titel'), 'leise'))));
+}
+
+// ---------- Spielablauf (nur beim Gastgeber oder allein) ----------
+const gewinnFuer = (hinweise) => Math.max(1, ZIEL_HINWEISE - hinweise);
+function mische(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function ziehWort() {
+  if (!stapel.length) {
+    // Frische Wörter zuerst, die zuletzt gespielten ans Ende
+    const alle = mische([...WOERTER.keys()]), alt = new Set(zuletzt);
+    stapel = [...alle.filter((i) => !alt.has(i)), ...alle.filter((i) => alt.has(i))];
+  }
+  const i = stapel.shift();
+  zuletzt = [...zuletzt.filter((x) => x !== i), i].slice(-60); merke('zuletzt', zuletzt);
+  return i;
+}
+function neueRunde() {
+  const n = S.spieler.length;
+  S.kessel = [S.spieler[S.runde % n], S.spieler[(S.runde + 1) % n]];
+  S.wort = ziehWort(); S.bed = Math.random() < 0.5 ? [0, 1] : [1, 0];
+  S.hinweise = 0; S.rater = null; S.gesperrt = []; S.loeser = null; S.gewinn = 0; S.getauscht = false; S.zeige = 0;
+  S.seite = S.modus === 'allein' ? 'zeigen' : 'hinweise';
+}
+function starte() {
+  const netzSpiel = netzAn();
+  S = leererStand();
+  S.modus = netzSpiel ? 'netz' : 'allein';
+  S.spieler = netzSpiel ? [...netz.spieler].sort((a, b) => a - b) : [...Array(anzahl).keys()];
+  for (const p of S.spieler) { S.namen[p] = netzSpiel ? netzName(p) : 'Spieler ' + (p + 1); S.punkte[p] = 0; }
+  S.runden = S.spieler.length;    // reihum ist jeder zweimal Kessel
+  neueRunde();
+}
+function loese(p) {
+  S.loeser = p;
+  if (p != null) {
+    S.gewinn = gewinnFuer(S.hinweise);
+    S.punkte[p] = (S.punkte[p] || 0) + S.gewinn;
+    if (S.hinweise < ZIEL_HINWEISE) for (const k of S.kessel) S.punkte[k] = (S.punkte[k] || 0) + KESSEL_PUNKTE;
+  }
+  S.seite = 'aufloesung';
+}
+function weiter() {
+  if (++S.runde < S.runden) { neueRunde(); return; }
+  S.runde = S.runden - 1; S.seite = 'ende';
+  const beste = Math.max(0, ...S.spieler.map((p) => S.punkte[p] || 0));
+  S.neuerRekord = beste > rekord;
+  if (S.neuerRekord) { rekord = beste; merke('rekord', rekord); }
+}
+
+// Eine Taste. In der Runde entscheidet der Gastgeber, die anderen Geräte schicken ihm nur, was gedrückt wurde.
+function tu(was, x, von = netz.ich) {
+  if (gast()) { netz.sende({ t: 'tun', was, x }, 0); return; }
+  const netzSpiel = S.modus === 'netz', s = S.seite;
+  const kessel = !netzSpiel || istKessel(von), lenker = !netzSpiel || von === 0;
+  const vorher = { seite: s, hinweise: S.hinweise, loeser: S.loeser, gesperrt: S.gesperrt.length };
+  if (was === 'start' && lenker && (s === 'titel' || s === 'ende')) { if (netzAn() && netz.spieler.length < 3) return; starte(); }
+  else if (was === 'titel' && lenker) S = leererStand();
+  else if (was === 'neuesWort' && lenker && s !== 'titel' && s !== 'ende') { neueRunde(); }
+  else if (was === 'gezeigt' && s === 'zeigen' && !netzSpiel) { if (++S.zeige >= 4) S.seite = 'hinweise'; }
+  else if (was === 'tauschen' && kessel && (s === 'zeigen' || s === 'hinweise') && S.hinweise === 0 && !S.getauscht) {
+    S.wort = ziehWort(); S.bed = Math.random() < 0.5 ? [0, 1] : [1, 0]; S.getauscht = true; S.zeige = 0;
+    if (!netzSpiel) S.seite = 'zeigen';
+  }
+  else if (was === 'hinweis' && s === 'hinweise' && kessel) { S.hinweise++; S.gesperrt = []; }
+  else if (was === 'weissEs' && netzSpiel && s === 'hinweise' && !istKessel(von) && !S.gesperrt.includes(von)) { S.rater = von; S.seite = 'raten'; }
+  else if (was === 'richtig' && netzSpiel && s === 'raten' && istKessel(von)) loese(S.rater);
+  else if (was === 'falsch' && netzSpiel && s === 'raten' && istKessel(von)) { S.gesperrt.push(S.rater); S.rater = null; S.seite = 'hinweise'; }
+  else if (was === 'erraten' && !netzSpiel && s === 'hinweise') S.seite = 'wer';
+  else if (was === 'zurueck' && !netzSpiel && s === 'wer') S.seite = 'hinweise';
+  else if (was === 'loeser' && !netzSpiel && s === 'wer' && rater().includes(x)) loese(x);
+  else if (was === 'aufloesen' && (s === 'hinweise' || s === 'raten') && (kessel || lenker)) loese(null);
+  else if (was === 'weiter' && s === 'aufloesung') weiter();
+  else return;    // nichts passiert
+  klang(vorher);
+  verteile();
+  zeige();
+}
+// Töne passend zur Änderung, auf jedem Gerät gleich
+function klang(v) {
+  if (S.seite === 'aufloesung' && v.seite !== 'aufloesung') { S.loeser != null ? tonTreffer() : ton(330, 0.25, 0, 'sine'); }
+  else if (S.seite === 'hinweise' && v.seite === 'raten' && S.gesperrt.length > v.gesperrt) tonDaneben();
+  else if (S.hinweise > v.hinweise) tonPfeifen();
+  else if (S.seite === 'ende' && v.seite !== 'ende') [523, 659, 784, 1047, 784, 1047].forEach((f, k) => ton(f, 0.18, k * 0.12));
+  else if (S.seite !== v.seite) ton(440, 0.06);
+  else ton(520, 0.04);
+}
+
+// ---------- Runde: Daten und Spieler ----------
+netz.beiDaten = (d, von) => {
+  if (!d || typeof d !== 'object') return;
+  if (netz.ich === 0) { if (d.t === 'tun' && netzAn()) tu(String(d.was), d.x, von); return; }
+  if (von !== 0 || d.t !== 'stand') return;
+  const vorher = { seite: S.seite, hinweise: S.hinweise, loeser: S.loeser, gesperrt: S.gesperrt.length };
+  S = d;
+  if (S.seite === 'ende' && vorher.seite !== 'ende') {
+    // Rekord merkt sich jedes Gerät selbst
+    const beste = Math.max(0, ...S.spieler.map((p) => S.punkte[p] || 0));
+    S.neuerRekord = beste > rekord;
+    if (S.neuerRekord) { rekord = beste; merke('rekord', rekord); }
+  }
+  if (S.seite !== vorher.seite || S.hinweise !== vorher.hinweise) klang(vorher);
+  zeige();
+};
+netz.beiSpielern = () => {
+  if (netz.ich !== 0) { if (!netzAn()) { S = leererStand(); zeige(); } return; }
+  if (S.modus !== 'netz' || S.seite === 'titel') { zeige(); return; }   // Titel: Liste der Spieler neu zeigen
+  // Neue Spieler machen ab jetzt mit, Gegangene fallen raus
+  const jetzt = [...netz.spieler].sort((a, b) => a - b);
+  for (const p of jetzt) if (!(p in S.punkte)) { S.punkte[p] = 0; S.namen[p] = netzName(p); }
+  S.spieler = jetzt;
+  if (jetzt.length < 3 && S.seite !== 'ende') { weiterZumEnde(); }
+  else if (S.seite !== 'ende' && S.seite !== 'aufloesung' && !S.kessel.every((p) => jetzt.includes(p))) neueRunde();   // ein Kessel ist weg
+  else if (S.seite === 'raten' && !jetzt.includes(S.rater)) { S.rater = null; S.seite = 'hinweise'; }
+  verteile(); zeige();
+};
+function weiterZumEnde() { S.runde = S.runden - 1; S.seite = 'aufloesung'; weiter(); }
+
+// ---------- Controller und Tastatur: Steuerkreuz wandert über die Tasten, A drückt ----------
+function wandere(dx, dy) {
+  document.body.classList.add('tasten');
+  const bereich = menueOffen() ? menue : app;
+  const alle = [...bereich.querySelectorAll('button:not(:disabled)')], von = document.activeElement;
+  if (!alle.includes(von)) { alle[0]?.focus(); return; }
+  const r = von.getBoundingClientRect(), ax = r.left + r.width / 2, ay = r.top + r.height / 2;
+  let ziel = null, bester = Infinity;
+  for (const b of alle) {
+    if (b === von) continue;
+    const q = b.getBoundingClientRect(), x = q.left + q.width / 2 - ax, y = q.top + q.height / 2 - ay;
+    const vor = dx ? x * dx : y * dy, quer = dx ? Math.abs(y) : Math.abs(x);
+    if (vor <= 4) continue;
+    const weit = vor + quer * 2.5;
+    if (weit < bester) { bester = weit; ziel = b; }
+  }
+  ziel?.focus();
+}
+addEventListener('keydown', (e) => {
+  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (d) { e.preventDefault(); wandere(...d); }
+  // Esc allein: Spielmenü auf und zu. Umschalt+Esc und Pos1 gehören der CoMsole.
+  if (e.key === 'Escape' && !e.shiftKey) { e.preventDefault(); menueOffen() ? menueSchliessen() : menueZeigen(); }
+});
+addEventListener('pointerdown', () => document.body.classList.remove('tasten'));
+let vorher = new Set();
+function controller() {
+  const jetzt = new Set();
+  let pads = [];
+  try { pads = [...(navigator.getGamepads?.() || [])]; } catch { /* keine */ }
+  for (const p of pads) {
+    if (!p) continue;
+    const k = (i) => !!(p.buttons[i] && p.buttons[i].pressed), ax = p.axes[0] || 0, ay = p.axes[1] || 0;
+    if (k(12) || ay < -0.6) jetzt.add('hoch'); if (k(13) || ay > 0.6) jetzt.add('runter');
+    if (k(14) || ax < -0.6) jetzt.add('links'); if (k(15) || ax > 0.6) jetzt.add('rechts');
+    if (k(0)) jetzt.add('a');
+    if (k(1)) jetzt.add('b');
+    if (k(9)) jetzt.add('start');
+  }
+  const neu = (n) => jetzt.has(n) && !vorher.has(n);
+  if (neu('links')) wandere(-1, 0); if (neu('rechts')) wandere(1, 0); if (neu('hoch')) wandere(0, -1); if (neu('runter')) wandere(0, 1);
+  if (neu('a')) { document.body.classList.add('tasten'); const b = document.activeElement; if (b && b.tagName === 'BUTTON' && (menueOffen() ? menue : app).contains(b)) b.click(); else wandere(0, 1); }
+  // START öffnet und schließt das Spielmenü. B hat sonst nichts zu tun, also auch: B öffnet es, B schließt es.
+  if (neu('start') || neu('b')) { document.body.classList.add('tasten'); menueOffen() ? menueSchliessen() : menueZeigen(); }
+  vorher = jetzt;
+  requestAnimationFrame(controller);
+}
+
+if (bildModus) {
+  document.body.classList.add('bild');
+  app.append(el('h1', {}, 'Tee', el('br'), 'kesselchen'), kanne(), el('p', { class: 'klein', style: 'font-size:1.6rem' }, 'Ein Wort, zwei Bedeutungen. Für 3 bis 8.'));
+} else {
+  if (testModus && !gast()) { if (!netzAn()) anzahl = +q.get('spieler') || 4; starte(); verteile(); }
+  zeige(); requestAnimationFrame(controller);
+}
+</script>
+</body>
+</html>

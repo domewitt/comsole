@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "id": "teekesselchen",
+  "titel": "Teekesselchen",
+  "version": "0.1",
+  "von": "CoMsole",
+  "spieler": [3, 8],
+  "art": "Party",
+  "runde": true,
+  "controller": true,
+  "touch": true,
+  "farbe": "#2f7d6d",
+  "abgeleitet_von": null,
+  "datum": "2026-12-17"
+}
