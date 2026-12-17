@@ -67,7 +67,17 @@
   const schlaeft = (k) => k.comsoleWill && k.state !== 'running' && k.state !== 'closed';
   const wecke = () => {
     if (angehalten || stumm) return;
+    // Auch die CoMsole muss den Tipp sehen: Auf iOS hält sie den Ton auf „Wiedergabe“ (sonst gilt der Stummschalter),
+    // und das geht nur aus einem Tipp heraus. Tipps im Spiel erreichen sie sonst nicht.
+    try { konsole && konsole.tonSitzung && konsole.tonSitzung(); } catch { /* ältere CoMsole */ }
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* egal */ }
     for (const k of kontexte) if (schlaeft(k)) k.comsoleWeck().catch(() => {});
+  };
+  // Geht das Spiel (Beenden, Neu starten), gibt es seinen Ton sofort frei. iOS hat nur wenige Ton-Kanäle,
+  // und ein liegen gebliebener AudioContext kann das nächste Spiel stumm machen.
+  const schliesse = () => {
+    for (const k of kontexte) if (k.state !== 'closed') k.close().catch(() => {});
+    for (const m of document.querySelectorAll('audio,video')) { try { m.pause(); } catch { /* egal */ } }
   };
   for (const art of ['pointerdown', 'touchend', 'keydown', 'click']) addEventListener(art, wecke, true);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) wecke(); });
@@ -144,5 +154,6 @@
     stumm(an) { stumm = !!an; toene(); },
     // Die CoMsole ruft das aus einem Tipp heraus auf (gleicher Ursprung: der Tipp zählt auch hier)
     tonWecken() { wecke(); },
+    schliessen() { schliesse(); },
   };
 })();
