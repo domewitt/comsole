@@ -4,19 +4,23 @@
 import * as THREE from 'three';
 import { finde, punktBei, BANDE_ABSTAND } from './strecken.js';
 
+// Wie viele Gegenstände ein Auto gleichzeitig dabeihaben kann
+export const MAX_ITEMS = 3;
+
+// Die Symbole zeichnet js/symbole.js (eigene Zeichnungen statt Emojis)
 export const ITEMS = {
-  turbo: { name: 'Turbo', zeichen: '⏩', farbe: '#ffb020', munition: 3 },
-  rakete: { name: 'Rakete', zeichen: '🚀', farbe: '#ff5a3a', munition: 1 },
-  kugel: { name: 'Funkenkugeln', zeichen: '⚡', farbe: '#5fd7ff', munition: 3 },
-  oel: { name: 'Ölfleck', zeichen: '🛢', farbe: '#7a6a5a', munition: 1 },
-  mine: { name: 'Mine', zeichen: '💣', farbe: '#e03a3a', munition: 2 },
-  schild: { name: 'Schild', zeichen: '🛡', farbe: '#7fe3ff', munition: 1 },
-  stoer: { name: 'Störsender', zeichen: '📡', farbe: '#c77dff', munition: 1 },
-  nitro: { name: 'Nitro', zeichen: '🔥', farbe: '#ff3a1a', munition: 1 },           // langer Turbo
-  dreirakete: { name: 'Dreifachrakete', zeichen: '🎯', farbe: '#ff2a6a', munition: 1 }, // drei Raketen auf die drei vor einem
-  schleim: { name: 'Schleim', zeichen: '🧪', farbe: '#6bdc3a', munition: 1 },       // klebt, bremst, dreht aber nicht
-  huepfer: { name: 'Hüpfer', zeichen: '🦘', farbe: '#ffd23f', munition: 2 },        // Sprung über Öl, Minen und Geschosse
-  blitz: { name: 'Blitz', zeichen: '🌩', farbe: '#fff35a', munition: 1 },           // alle anderen schrumpfen kurz
+  turbo: { name: 'Turbo', farbe: '#ffb020', munition: 3 },
+  rakete: { name: 'Rakete', farbe: '#ff5a3a', munition: 1 },
+  kugel: { name: 'Funkenkugeln', farbe: '#5fd7ff', munition: 3 },
+  oel: { name: 'Ölfleck', farbe: '#7a6a5a', munition: 1 },
+  mine: { name: 'Mine', farbe: '#e03a3a', munition: 2 },
+  schild: { name: 'Schild', farbe: '#7fe3ff', munition: 1 },
+  stoer: { name: 'Störsender', farbe: '#c77dff', munition: 1 },
+  nitro: { name: 'Nitro', farbe: '#ff3a1a', munition: 1 },           // langer Turbo
+  dreirakete: { name: 'Dreifachrakete', farbe: '#ff2a6a', munition: 1 }, // drei Raketen auf die drei vor einem
+  schleim: { name: 'Schleim', farbe: '#6bdc3a', munition: 1 },       // klebt, bremst, dreht aber nicht
+  huepfer: { name: 'Hüpfer', farbe: '#ffd23f', munition: 2 },        // Sprung über Öl, Minen und Geschosse
+  blitz: { name: 'Blitz', farbe: '#fff35a', munition: 1 },           // alle anderen schrumpfen kurz
 };
 
 // Wer weiter hinten liegt, bekommt die besseren Sachen. anteil: 0 = vorne, 1 = ganz hinten
@@ -85,9 +89,10 @@ export class Waffen {
 
   // Ein Auto setzt seinen Gegenstand ein. rueck = nach hinten (Steuerkreuz runter beim Feuern)
   benutze(auto, rueck = false) {
-    const art = auto.item;
-    if (!art) return;
-    if (--auto.munition <= 0) { auto.item = null; auto.munition = 0; }
+    const it = auto.items[0];
+    if (!it) return;
+    const art = it.art;
+    if (--it.munition <= 0) auto.items.shift();
     const sp = this.spiel;
     if (art === 'turbo') { auto.turbo = 1.25; sp.ton.turbo(auto); return; }
     if (art === 'schild') { auto.schild = 9; sp.ton.schild(auto); return; }

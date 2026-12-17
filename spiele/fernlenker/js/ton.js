@@ -1,9 +1,23 @@
-// Alle Töne entstehen im Browser (Web Audio): surrende Elektromotoren, Knalle, Kisten-Klingeln und eine kleine Musik.
-// Keine Tondateien, die Karte bleibt klein. Die CoMsole schaltet Web Audio bei Pause und „stumm“ selbst ab.
+// Töne im Browser (Web Audio): Knalle, Kisten-Klingeln und eine kleine Musik entstehen hier.
+// Die Elektromotoren kommen von echten Aufnahmen unter ton/ (siehe ton/QUELLEN.md), die Tonhöhe folgt dem Tempo.
+// Fehlt eine Aufnahme oder lässt sie sich nicht lesen, surrt ein nachgebauter Motor wie bis Version 1.6.
+// Die CoMsole schaltet Web Audio bei Pause und „stumm“ selbst ab.
+
+// Aufnahmen: Name -> Datei. Die Schleife wird ohne den Rand (Knackser) wiederholt.
+const PROBEN = { motor: 'ton/motor.opus', motorHoch: 'ton/motor-hoch.opus' };
 
 export class Ton {
   constructor() {
-    this.ctx = null; this.motoren = new Map(); this.hoerer = []; this.musikAn = true; this.musikLaeuft = false;
+    this.ctx = null; this.motoren = new Map(); this.hoerer = []; this.musikAn = true; this.musikLaeuft = false; this.proben = {};
+  }
+  async probenLaden() {
+    if (this.probenGeladen) return; this.probenGeladen = true;
+    await Promise.all(Object.entries(PROBEN).map(async ([name, datei]) => {
+      try {
+        const r = await fetch(datei); if (!r.ok) return;
+        this.proben[name] = await this.ctx.decodeAudioData(await r.arrayBuffer());
+      } catch { /* dann eben nachgebaut */ }
+    }));
   }
   starten() {
     if (!this.ctx) {
@@ -17,6 +31,7 @@ export class Ton {
         this.rauschen = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
         const d = this.rauschen.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       } catch { this.ctx = null; return; }
+      this.probenLaden();
     }
     if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
   }
@@ -55,6 +70,7 @@ export class Ton {
     if (!this.bereit) return;
     let m = this.motoren.get(auto.id);
     if (!an) { if (m) { m.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08); } return; }
+    if (this.proben.motor) { this.motorEcht(auto, m); return; }
     const c = this.ctx;
     if (!m) {
       m = { o1: c.createOscillator(), o2: c.createOscillator(), og: c.createGain(), lfo: c.createOscillator(), lfoG: c.createGain(),
@@ -80,7 +96,60 @@ export class Ton {
     const laut = (Math.min(1, v * 1.4) * 0.03 + m.alt * 0.012) / Math.max(1, this.hoerer.length * 0.8);
     m.g.gain.setTargetAtTime(laut, t, 0.1);
   }
-  motorenAus() { for (const m of this.motoren.values()) { try { m.o1.stop(); m.o2.stop(); m.lfo.stop(); m.n.stop(); m.g.disconnect(); } catch { /* schon aus */ } } this.motoren.clear(); }
+  // Echter Elektromotor: Aufnahme in der Schleife, schneller abgespielt = höher. Zwei Lagen (gemütlich und
+  // hochgedreht) werden nach Tempo überblendet. Jeder Autotyp hat seine eigene Grundhöhe.
+  motorEcht(auto, m) {
+    const c = this.ctx;
+    if (!m) {
+      const lage = (buf) => {
+        const s = c.createBufferSource(); s.buffer = buf; s.loop = true;
+        s.loopStart = Math.min(0.08, buf.duration * 0.1); s.loopEnd = buf.duration - Math.min(0.08, buf.duration * 0.1);
+        const g = c.createGain(); g.gain.value = 0; s.connect(g); s.start(c.currentTime, Math.random() * buf.duration * 0.5);
+        return { s, g };
+      };
+      m = { echt: true, f: c.createBiquadFilter(), g: c.createGain(), alt: 0, a: lage(this.proben.motor) };
+      m.b = this.proben.motorHoch ? lage(this.proben.motorHoch) : null;
+      m.f.type = 'lowpass'; m.f.Q.value = 0.7;
+      m.a.g.connect(m.f); if (m.b) m.b.g.connect(m.f);
+      m.f.connect(m.g); m.g.gain.value = 0; m.g.connect(this.haupt);
+      this.motoren.set(auto.id, m);
+    }
+    const t = c.currentTime, v = Math.min(1.7, Math.abs(auto.vorwaerts) / 29);
+    const last = Math.max(0, Math.min(1, (auto.laengs || 0) / 25)) + (auto.turbo > 0 ? 0.6 : 0);
+    m.alt += (last - m.alt) * 0.15;
+    const grund = { buggy: 1, pfeil: 1.12, kart: 1.28, schlitten: 1.05, brummer: 0.72 }[auto.typ?.id] || 1;
+    const rate = grund * (0.55 + v * 0.9 + m.alt * 0.12 + (auto.boden ? 0 : 0.18) + (auto.drift || 0) * 0.08);
+    m.a.s.playbackRate.setTargetAtTime(rate, t, 0.07);
+    if (m.b) {
+      m.b.s.playbackRate.setTargetAtTime(rate * 0.8, t, 0.07);
+      const mix = Math.max(0, Math.min(1, (v - 0.35) / 0.6));
+      m.a.g.gain.setTargetAtTime(1 - mix * 0.8, t, 0.1); m.b.g.gain.setTargetAtTime(mix, t, 0.1);
+    } else m.a.g.gain.setTargetAtTime(1, t, 0.1);
+    m.f.frequency.setTargetAtTime(1400 + v * 3200 + m.alt * 1500, t, 0.1);
+    const laut = (0.05 + Math.min(1, v * 1.3) * 0.16 + m.alt * 0.06) / Math.max(1, this.hoerer.length * 0.8);
+    m.g.gain.setTargetAtTime(laut, t, 0.1);
+  }
+  motorenAus() {
+    for (const m of this.motoren.values()) {
+      try { if (m.quietsch) m.n.stop(); else if (m.echt) { m.a.s.stop(); if (m.b) m.b.s.stop(); } else { m.o1.stop(); m.o2.stop(); m.lfo.stop(); m.n.stop(); } m.g.disconnect(); } catch { /* schon aus */ }
+    }
+    this.motoren.clear();
+  }
+  driftTurbo(a) { this.geraeusch(0.5, { laut: 0.3, von: 800, bis: 4000, typ: 'bandpass', q: 2, ort: a }); this.ton(500, 0.3, { typ: 'triangle', bis: 1400, laut: 0.07, ort: a }); }
+  // Quietschen beim Driften: schmales Rauschband, lauter je querer
+  quietschen(auto, staerke) {
+    if (!this.bereit) return;
+    let q = this.motoren.get(auto.id + '#q');
+    const c = this.ctx, t = c.currentTime;
+    if (!q) {
+      q = { n: c.createBufferSource(), f: c.createBiquadFilter(), g: c.createGain(), echt: false, quietsch: true };
+      q.n.buffer = this.rauschen; q.n.loop = true; q.f.type = 'bandpass'; q.f.Q.value = 9; q.f.frequency.value = 2300;
+      q.g.gain.value = 0; q.n.connect(q.f); q.f.connect(q.g); q.g.connect(this.haupt); q.n.start();
+      this.motoren.set(auto.id + '#q', q);
+    }
+    q.f.frequency.setTargetAtTime(1900 + staerke * 900, t, 0.05);
+    q.g.gain.setTargetAtTime(Math.max(0, staerke - 0.35) * 0.09 / Math.max(1, this.hoerer.length * 0.8), t, 0.06);
+  }
 
   // ---- Geräusche ----
   kiste(a) { [880, 1175, 1568].forEach((f, i) => this.ton(f, 0.12, { typ: 'triangle', laut: 0.12, nach: i * 0.05, ort: a })); }

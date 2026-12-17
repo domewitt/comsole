@@ -2,9 +2,25 @@
 // weichen Ölflecken und Minen aus, holen sich Kisten und setzen ihre Gegenstände halbwegs schlau ein.
 import { punktBei } from './strecken.js';
 import { PHYSIK } from './auto.js';
+import { MAX_ITEMS } from './waffen.js';
+
+// Fünf Schwierigkeitsstufen. koennen: Grundtempo der KI (1 = so schnell wie ein Mensch mit gleichem Auto),
+// kurve: wie mutig sie in Kurven bleibt, vorne/hinten: Tempo, wenn sie weit vor oder hinter den Menschen liegt
+// (Gummiband), reaktion: wie lange sie Gegenstände hält, ausweichen: ob sie Ölflecken und Minen sieht,
+// itemBonus: wie viel bessere Sachen sie aus den Kisten zieht.
+export const STUFEN = [
+  { name: 'Leicht', koennen: 0.86, streu: 0.06, kurve: 0.94, vorne: 0.84, hinten: 1.04, reaktion: 1.8, ausweichen: false, itemBonus: 0 },
+  { name: 'Normal', koennen: 0.96, streu: 0.04, kurve: 1.0, vorne: 0.92, hinten: 1.08, reaktion: 1.1, ausweichen: true, itemBonus: 0 },
+  { name: 'Schwer', koennen: 1.01, streu: 0.03, kurve: 1.05, vorne: 0.97, hinten: 1.11, reaktion: 0.75, ausweichen: true, itemBonus: 0.1 },
+  { name: 'Profi', koennen: 1.05, streu: 0.02, kurve: 1.09, vorne: 1.0, hinten: 1.14, reaktion: 0.5, ausweichen: true, itemBonus: 0.2 },
+  { name: 'Wahnsinn', koennen: 1.09, streu: 0.015, kurve: 1.13, vorne: 1.02, hinten: 1.2, reaktion: 0.3, ausweichen: true, itemBonus: 0.35 },
+];
+export const stufe = (n) => STUFEN[Math.max(0, Math.min(STUFEN.length - 1, n | 0))];
 
 export function kiSteuer(auto, st, spiel, dt) {
-  const k = auto.ki_ || (auto.ki_ = { versatz: 0, ziel: 0, wechsel: 0, rueck: 0, halten: 0, koennen: 0.92 + Math.random() * 0.08 });
+  const S = stufe(spiel.stufe);
+  const k = auto.ki_ || (auto.ki_ = { versatz: 0, ziel: 0, wechsel: 0, rueck: 0, halten: 0, koennen: S.koennen - S.streu + Math.random() * S.streu * 2 });
+  const r = S.reaktion;
   const tempo = auto.tempo, halb = st.breite / 2;
   const ein = { lenk: 0, gas: 1, bremse: 0, feuer: false, rueck: false };
 
@@ -12,7 +28,7 @@ export function kiSteuer(auto, st, spiel, dt) {
   k.wechsel -= dt;
   if (k.wechsel <= 0) { k.ziel = (Math.random() - 0.5) * halb * 1.1; k.wechsel = 2 + Math.random() * 3; }
   let ziel = k.ziel;
-  if (!auto.item) {
+  if (auto.items.length < MAX_ITEMS) {
     let best = 1e9;
     for (const kiste of spiel.kisten) {
       if (!kiste.da) continue;
@@ -22,7 +38,7 @@ export function kiSteuer(auto, st, spiel, dt) {
     }
   }
   for (const g of spiel.waffen.liste) {
-    if (g.art !== 'oel' && g.art !== 'mine' && g.art !== 'schleim') continue;
+    if (!S.ausweichen || (g.art !== 'oel' && g.art !== 'mine' && g.art !== 'schleim')) continue;
     let d = g.sp - (((auto.s % st.L) + st.L) % st.L); if (d < -st.L / 2) d += st.L;
     if (d > 2 && d < 28) {
       const q = (g.x - st.P[g.i].x) * st.R[g.i].x + (g.z - st.P[g.i].z) * st.R[g.i].z;
@@ -51,7 +67,9 @@ export function kiSteuer(auto, st, spiel, dt) {
   const weit = Math.min(30, 6 + Math.floor(tempo * 0.7));
   for (let j = 2; j < weit; j += 2) kurve = Math.max(kurve, Math.abs(st.kruemmung[(auto.i + j) % st.N]));
   const grip = st.thema.grip;
-  const vsoll = PHYSIK.vmax * (auto.tempoFaktor || 1) * Math.max(0.42, Math.min(1.05, 1.08 - Math.max(0, kurve - 0.3) * (1.05 - grip * 0.35) * 1.15));
+  const ty = auto.typ;
+  const kurvenTempo = Math.min(1.05, (1.08 - Math.max(0, kurve - 0.3) * (1.05 - grip * ty.grip * 0.35) * 1.15) * S.kurve);
+  const vsoll = PHYSIK.vmax * ty.vmax * (auto.tempoFaktor || 1) * Math.max(0.42, kurvenTempo);
   ein.gas = tempo < vsoll ? 1 : 0.2;
   ein.bremse = tempo > vsoll + 4 ? 1 : 0;
   if (Math.abs(dw) > 1.3 && tempo > 8) { ein.gas = 0.3; }
@@ -66,23 +84,23 @@ export function kiSteuer(auto, st, spiel, dt) {
     const vorne = naechster(auto, spiel.autos, 1), hinten = naechster(auto, spiel.autos, -1);
     const gerade = kurve < 0.35;
     switch (auto.item) {
-      case 'turbo': case 'nitro': ein.feuer = gerade && auto.boden && k.halten > 0.5; break;
-      case 'rakete': case 'dreirakete': ein.feuer = (vorne && vorne.d < 90) || k.halten > 9; break;
-      case 'blitz': ein.feuer = k.halten > 1.2; break;
+      case 'turbo': case 'nitro': ein.feuer = gerade && auto.boden && k.halten > 0.5 * r; break;
+      case 'rakete': case 'dreirakete': ein.feuer = (vorne && vorne.d < 90) || k.halten > 9 * r; break;
+      case 'blitz': ein.feuer = k.halten > 1.2 * r; break;
       case 'huepfer': {
         // springen, wenn etwas Gefährliches kurz vor einem liegt
         let gefahr = false;
         for (const g of spiel.waffen.liste) if (g.von !== auto.id && (g.x - auto.x) ** 2 + (g.z - auto.z) ** 2 < 49) gefahr = true;
-        ein.feuer = (gefahr && auto.boden) || k.halten > 10; break;
+        ein.feuer = (gefahr && auto.boden) || k.halten > 10 * r; break;
       }
       case 'kugel': {
         let gezielt = false;
         if (vorne && vorne.d < 35) { const w = Math.atan2(vorne.a.x - auto.x, vorne.a.z - auto.z) - auto.winkel; gezielt = Math.abs(Math.atan2(Math.sin(w), Math.cos(w))) < 0.2; }
-        ein.feuer = gezielt || k.halten > 9; break;
+        ein.feuer = gezielt || k.halten > 9 * r; break;
       }
-      case 'oel': case 'mine': case 'schleim': ein.feuer = (hinten && hinten.d < 22) || k.halten > 11; break;
-      case 'schild': ein.feuer = k.halten > 1.5; break;
-      case 'stoer': ein.feuer = !!vorne && k.halten > 1; break;
+      case 'oel': case 'mine': case 'schleim': ein.feuer = (hinten && hinten.d < 22) || k.halten > 11 * r; break;
+      case 'schild': ein.feuer = k.halten > 1.5 * r; break;
+      case 'stoer': ein.feuer = !!vorne && k.halten > r; break;
     }
     if (ein.feuer) k.halten = 0;
   } else k.halten = 0;
