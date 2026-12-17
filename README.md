@@ -32,7 +32,7 @@ Nach dem ersten Öffnen läuft alles auch ohne Internet, außer Karten, die es a
 | `karten/` | Das Kartenformat und die `REGELN.md`, die in jede Karte gehört |
 | `werkzeug/` | Karte pressen und Töne verkleinern, dazu der Vermittler für den Zahlencode |
 | `hardware/` | Was man für die CoMsole zum Anfassen kauft |
-| `spiele/` | Minispiele: Schlange, Blockfall, Summflug, Wort-Trow als fertige Karten, dazu das Rennen Flitzer für Runden |
+| `spiele/` | Minispiele: Schlange, Blockfall, Summflug, Wort-Trow als fertige Karten, dazu das Rennen Flitzer für Runden und Fernlenker (3D-Rennen mit ferngesteuerten Buggys) |
 | `KARTEN.md` | Liste aller gepressten Karten |
 
 ## Eine Karte bauen
