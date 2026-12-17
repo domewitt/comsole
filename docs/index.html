@@ -156,6 +156,7 @@ button, label { font: inherit; }
 #schwebe:hover, #schwebe:focus-visible { opacity: 1; }
 @media (hover: hover) and (pointer: fine) { .leiste { display: none; } }
 @media not ((hover: hover) and (pointer: fine)) { #schwebe { display: none; } }
+#tonKnopf { position: fixed; z-index: 4; left: 50%; bottom: calc(var(--sicher-u) + 18px); transform: translateX(-50%); white-space: nowrap; }
 #hinweis { position: fixed; z-index: 4; left: 50%; top: calc(var(--sicher-o) + 14px); transform: translateX(-50%); width: min(440px, 86vw); height: 44px; opacity: 0; transition: opacity .6s; pointer-events: none; }
 
 #pause, #treff, #menue { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; padding: calc(var(--sicher-o) + 12px) 12px calc(var(--sicher-u) + 12px); background: #000000a6; }
@@ -254,6 +255,7 @@ body.zieht #schacht { box-shadow: inset 0 0 0 4px var(--akzent), inset 0 4px 14p
   <div class="fuss"></div>
   <button class="taste klein dunkel" id="schwebe" aria-label="Pause">❚❚</button>
   <span class="lcd-rahmen" id="hinweis"><canvas></canvas></span>
+  <button class="taste klein" id="tonKnopf" hidden>🔈 Ton an: hier tippen</button>
   <div id="kreuz" hidden>
     <div class="feld" id="stick"><span class="knauf"></span></div>
     <div class="feld" id="startknopf"><button class="taste klein" data-k="9" tabindex="-1">START</button></div>
@@ -267,6 +269,7 @@ body.zieht #schacht { box-shadow: inset 0 0 0 4px var(--akzent), inset 0 4px 14p
       <span class="lcd-rahmen"><canvas id="pause-lcd"></canvas></span>
       <div class="liste" id="pauseListe">
         <button class="taste dunkel" data-tun="weiter"><span>Weiterspielen</span><span class="wert" data-a></span></button>
+        <button class="taste" data-tun="neu"><span>Spiel neu starten</span><span class="wert">Spielstand bleibt</span></button>
         <button class="taste" data-tun="sichern"><span>Spielstand sichern</span><span class="wert">als Datei</span></button>
         <button class="taste" data-tun="laden"><span>Spielstand laden</span><span class="wert">aus Datei</span></button>
         <button class="taste" data-tun="loeschen"><span>Spielstand löschen</span><span class="wert"></span></button>
@@ -995,7 +998,7 @@ function beende() {
     localStorage.setItem('comsole:teiltipp:' + spielId, '1'); teilTipp = spielId;
     setTimeout(() => melde(`Gefallen? Mit ${tasteName('x')} die Karte an Freunde schicken`), 500);
   }
-  $('#buehne').replaceChildren(); spielId = null; pausiert = false;
+  $('#buehne').replaceChildren(); spielId = null; pausiert = false; $('#tonKnopf').hidden = true;
   rundenSpielId = null; Runde.da(null); // als Gastgeber endet damit das Spiel für alle
   $('#spiel').hidden = true; $('#geraet').hidden = false; $('#hinweis').style.opacity = 0;
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -1027,6 +1030,8 @@ function zeigePause() {
   w('ton').textContent = einst.ton && !STUMM ? 'AN' : 'AUS';
   w('kreuz').textContent = $('#kreuz').hidden ? 'AUS' : 'AN';
   w('loeschen').textContent = loeschFrage ? 'Nochmal drücken = weg' : '';
+  // Neu starten lädt das Spiel nur auf diesem Gerät neu: im Spiel der Runde liefe es den anderen davon
+  $('#pauseListe [data-tun="neu"]').hidden = imRundenspiel();
   w('ende').textContent = imRundenspiel() && Runde.rolle() === 'gastgeber' ? 'für alle' : '';
 }
 // Pause. Im Spiel der Runde gilt sie für alle: Wer anhält oder weiterspielt, tut das für alle (siehe Runde.pausiere).
@@ -1047,6 +1052,7 @@ $('#pauseListe').addEventListener('click', (e) => {
   const tun = t.dataset.tun;
   if (tun !== 'loeschen') loeschFrage = false;
   if (tun === 'weiter') pause(false);
+  if (tun === 'neu') { ton('tipp'); neuStarten(); }
   if (tun === 'ende') beende();
   if (tun === 'ton') { einst.ton = !einst.ton; merke(); spielFenster()?.CoMsoleSpiel?.stumm(STUMM || !einst.ton); zeigePause(); }
   if (tun === 'kreuz') { zeigeKreuz($('#kreuz').hidden); einst.kreuz[spielId] = !$('#kreuz').hidden; merke(); zeigePause(); }
@@ -1466,7 +1472,16 @@ const virtuellesPad = () => $('#kreuz').hidden ? null : {
   id: 'CoMsole Touch-Steuerung (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: performance.now(),
   axes: [achse[0], achse[1], 0, 0], buttons: knopf.map((p) => ({ pressed: p, touched: p, value: p ? 1 : 0 })),
 };
-window.CoMsole = { pause: () => pause(), virtuellesPad, rundeStand: () => rundenStand(), rundeSende: (text, an, schnell) => { if (imRundenspiel()) Runde.sende(String(text), an, schnell); } };
+// Ton: Browser spielen Ton erst nach einem Tipp, und nach dem Zurückkehren aus dem Hintergrund bleibt er oft aus.
+// Jede Berührung oder Taste in der CoMsole weckt den Ton des Spiels mit (gleicher Ursprung: der Tipp gilt auch im Spiel).
+// Bleibt der Ton trotzdem blockiert (z. B. nur Controller, der zählt für den Browser nicht), bittet die CoMsole um einen Tipp.
+const tonWecken = () => {
+  if (tonwerk && tonwerk.state !== 'running') tonwerk.resume().catch(() => {});
+  try { spielFenster()?.CoMsoleSpiel?.tonWecken?.(); } catch { /* Spiel lädt noch */ }
+};
+for (const art of ['pointerdown', 'touchend', 'keydown', 'click']) addEventListener(art, tonWecken, true);
+$('#tonKnopf').onclick = () => { tonWecken(); $('#tonKnopf').hidden = true; rahmen()?.focus(); };
+window.CoMsole = { pause: () => pause(), virtuellesPad, tonAus: () => STUMM || !einst.ton, tonBlockiert: (an) => { $('#tonKnopf').hidden = !an || !spielId || pausiert; }, rundeStand: () => rundenStand(), rundeSende: (text, an, schnell) => { if (imRundenspiel()) Runde.sende(String(text), an, schnell); } };
 
 // ---------- Controller und Tastatur ----------
 const echtePads = () => { try { return [...(navigator.getGamepads?.() || [])].filter(Boolean); } catch { return []; } };
@@ -1517,7 +1532,7 @@ function schleife() {
   requestAnimationFrame(schleife);
 }
 function fokusLauf(wo, schritt) {
-  const l = [...document.querySelectorAll(wo + ' .taste')];
+  const l = [...document.querySelectorAll(wo + ' .taste')].filter((b) => !b.hidden);
   const i = l.indexOf(document.activeElement);
   l[(i + schritt + l.length) % l.length]?.focus(); ton('tipp');
 }
