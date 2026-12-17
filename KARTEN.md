@@ -23,7 +23,7 @@ Jedes Spiel, das als CoMsole-Karte gepresst wurde, mit dem neuesten Stand. Wer e
 | Kraxelschlange | `kraxelschlange` | 0.1 | CoMsole | Minispiele 16 | 1 | Puzzle | 1,4 MB (Light) | eigene | [spiele/karten/kraxelschlange.spiel.png](spiele/karten/kraxelschlange.spiel.png) (Entwurf) |
 | Malzeit | `malzeit` | 0.1 | CoMsole | Minispiele 17 | 1 | Action | 1,9 MB (Light) | eigene | [spiele/karten/malzeit.spiel.png](spiele/karten/malzeit.spiel.png) (Entwurf) |
 | Flitzer | `flitzer` | 1.1 | CoMsole | Minispiele 18 | 1–8 (Runde) | Rennen | 0,5 MB (Light) | Steuerkreuz | [spiele/karten/flitzer.spiel.png](spiele/karten/flitzer.spiel.png) |
-| Wortschwall | `wortschwall` | 0.1 | CoMsole | Minispiele 19 | 1 | Wortspiel | 0,5 MB (Light) | eigene | [spiele/karten/wortschwall.spiel.png](spiele/karten/wortschwall.spiel.png) (Entwurf) |
+| Wortschwall | `wortschwall` | 0.2 | CoMsole | Minispiele 19 | 1 | Wortspiel | 0,8 MB (Light) | eigene | [spiele/karten/wortschwall.spiel.png](spiele/karten/wortschwall.spiel.png) (Entwurf) |
 | Teekesselchen | `teekesselchen` | 0.1 | CoMsole | Minispiele 20 | 3–8 (Runde) | Party | 0,6 MB (Light) | eigene | [spiele/karten/teekesselchen.spiel.png](spiele/karten/teekesselchen.spiel.png) (Entwurf) |
 | Handshake | `handshake` | 1.0 | Dominik | Werkstatt 2 | 1 | Musik (braucht Internet) | 0,9 MB (Light) | eigene | [spiele/karten/handshake.spiel.png](spiele/karten/handshake.spiel.png) |
 | Fernlenker | `fernlenker` | 1.8 | Dominik | Werkstatt 3 | 1–8 (Runde) | Rennen | 2,9 MB (Light) | Steuerkreuz | [spiele/karten/fernlenker.spiel.png](spiele/karten/fernlenker.spiel.png) (Quelltext: [spiele/fernlenker](spiele/fernlenker)) |
