@@ -951,9 +951,11 @@ function bildAufbauen() {
 }
 function bildZeichnen() {
   hintergrund();
-  // Großer Kasten ohne Anzeigen, damit das Bild die Karte füllt
-  const z = Math.floor(Math.min(W / (SP + 0.8), H / (ZE + 0.8)));
-  L = { quer: false, z, x: Math.round((W - SP * z) / 2), y: Math.round((H - ZE * z) / 2) };
+  // Großer Kasten ohne Anzeigen, damit das Bild die Karte füllt. Unten bleibt ein Streifen frei:
+  // Dort legt die Presse den Spieltitel darüber, und SCHWALL soll lesbar bleiben.
+  const unten = H * 0.17;
+  const z = Math.floor(Math.min(W / (SP + 0.8), (H - unten) / (ZE + 0.6)));
+  L = { quer: false, z, x: Math.round((W - SP * z) / 2), y: Math.round((H - unten - ZE * z) / 2) };
   kasten(); steineZeichnen(); paarZeichnen();
 }
 
@@ -980,9 +982,11 @@ function zeichnen() {
   if (zustand === 'ende') endeZeichnen();
 }
 
-window.addEventListener('resize', groesse);
+// Eine neue Größe leert die Leinwand. Im Spiel zeichnet die Schleife gleich neu, das Standbild hat keine Schleife:
+// Es zeichnet nach jeder Größenänderung und beim Laden selbst neu (Chrome ohne Fenster ändert die Größe nach dem Start noch einmal).
+window.addEventListener('resize', () => { groesse(); if (BILD) zeichnen(); });
 groesse();
-if (BILD) { bildAufbauen(); zeichnen(); }
+if (BILD) { bildAufbauen(); zeichnen(); window.addEventListener('load', () => { groesse(); zeichnen(); }); }
 else {
   titelFeld();
   if (TEST) neuesSpiel();
