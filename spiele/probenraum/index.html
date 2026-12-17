@@ -90,6 +90,11 @@ input::placeholder { color: var(--dunkelgrau); }
 #video { width: 100%; max-height: 30vh; aspect-ratio: 16/9; background: #000; border-radius: var(--rund); overflow: hidden; border: 1px solid var(--linie); }
 #video iframe { width: 100%; height: 100%; border: 0; }
 #video[hidden] { display: none; }
+#orig-bild { width: 15rem; max-width: 100%; aspect-ratio: 16/9; background: #000; border-radius: var(--rund); overflow: hidden; border: 1px solid var(--linie); }
+#orig-bild iframe { width: 100%; height: 100%; border: 0; }
+#orig-bild[hidden], #orig-zeile[hidden] { display: none; }
+#orig-zeile { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
+#orig-zeile input { flex: 1; min-width: 10rem; }
 .wahlen { display: flex; gap: 1.6rem; flex-wrap: wrap; }
 .buehne { flex: 1; min-height: 8rem; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6rem; border: 1px solid var(--linie); border-radius: var(--rund); background: rgba(0,0,0,.35); overflow: hidden; }
 #ohr { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -271,7 +276,16 @@ body.bild #app { display: none; }
         <button id="echt">Timing · echt</button>
         <button id="klang">Klang · neu</button>
         <button id="text-knopf">Songtext</button>
+        <button id="orig">Original · aus</button>
       </div>
+      <div id="orig-zeile" hidden>
+        <input type="text" id="orig-link" inputmode="url" placeholder="YouTube-Link zum Song" autocomplete="off">
+        <button id="orig-ok">Übernehmen</button>
+        <button id="orig-frueher" aria-label="Original früher">Original ‹</button>
+        <button id="orig-spaeter" aria-label="Original später">Original ›</button>
+        <span id="orig-info" class="etikett"></span>
+      </div>
+      <div id="orig-bild" hidden><div id="yt-band"></div></div>
     </div>
   </section>
 
@@ -1371,14 +1385,17 @@ const Band = {
     if (abTakt === undefined) abTakt = this.schleife ? this.schleife.von : 0;
     this.schritt = abTakt * 16; this.zeit = ac.currentTime + 0.08; this.laeuft = true;
     this.einzaehlen = this.einst.einzaehlen ? 4 : 0;
+    this.mitOriginal = !Vorsingen.aktiv && Original.geht();
+    if (this.mitOriginal) { this.einzaehlen = 0; Original.los(this.schritt, this.einst.einzaehlen); }
     // Melodie nach Startschritt sortiert nachschlagen
     const index = (noten) => { const m = new Map(); for (const n of noten || []) { if (!m.has(n.p)) m.set(n.p, []); m.get(n.p).push(n); } return m; };
     this.melodieIndex = index(this.song.mel); this.bassIndex = index(this.song.bass); this.notenIndex = index(this.song.noten);
   },
-  stopp() { this.laeuft = false; for (const id in this.busse) { const g = this.busse[id]; g.gain.cancelScheduledValues(ac.currentTime); g.gain.setValueAtTime(0, ac.currentTime); g.disconnect(); } this.busse = {}; },
+  stopp() { this.laeuft = false; Original.halt(); for (const id in this.busse) { const g = this.busse[id]; g.gain.cancelScheduledValues(ac.currentTime); g.gain.setValueAtTime(0, ac.currentTime); g.disconnect(); } this.busse = {}; },
   // Bildschleife ruft das auf: alles bis 0,25 s voraus planen
   plane() {
     if (!this.laeuft || !ac) return;
+    if (this.mitOriginal) return this.planeMitOriginal();
     if (this.zeit < ac.currentTime - 0.1) this.zeit = ac.currentTime + 0.05;   // nach einem Hänger: nicht nachholen
     const d = this.sechzehntel();
     while (this.zeit < ac.currentTime + 0.25) {
@@ -1387,6 +1404,29 @@ const Band = {
       if (this.schritt >= ende) { if (this.schleife) this.schritt = this.schleife.von * 16; else { this.zeit += 0; zeigeStopp(); return; } }
       this.spieleSchritt(this.schritt, this.zeit, d);
       this.schritt++; this.zeit += d;
+    }
+  },
+  // Mit dem Original im Hintergrund gibt das Video den Takt vor: Jeder Schritt klingt dann, wenn das Video an seiner
+  // Stelle ist. So bleibt die Band auch bei einem Song ohne festes Tempo auf dem Original.
+  planeMitOriginal() {
+    const jetzt = Original.folge(); if (jetzt === null) return;   // Video lädt oder steht
+    const ende = this.schleife ? (this.schleife.bis + 1) * 16 : this.song.takte.length * 16, rate = Original.rate;
+    if (Original.neu) {   // frisch geankert (Start, Sprung im Video): beim nächsten Schritt einsteigen
+      Original.neu = false; let k = this.schleife ? this.schleife.von * 16 : 0;
+      while (k < ende && Original.zeitVon(k) < jetzt + 0.03) k++;
+      this.schritt = k;
+    }
+    while (true) {
+      if (this.schritt >= ende) {
+        if (!this.schleife) { if (jetzt > Original.zeitVon(ende) + 0.2) { Original.halt(); zeigeStopp(); } return; }
+        if (jetzt < Original.zeitVon(ende) - 0.02) return;   // die Schleife erst zu Ende klingen lassen
+        this.schritt = this.schleife.von * 16; Original.springe(this.schritt, 0.35); return;   // etwas Anlauf, damit die Eins nicht fehlt
+      }
+      const tv = Original.zeitVon(this.schritt), t = ac.currentTime + (tv - jetzt) / rate;
+      if (t > ac.currentTime + 0.25) return;
+      const d = (Original.zeitVon(this.schritt + 1) - tv) / rate;
+      if (t > ac.currentTime - 0.03) this.spieleSchritt(this.schritt, Math.max(t, ac.currentTime), d);
+      this.zeit = t + d; this.schritt++;
     }
   },
   spieleSchritt(schritt, t, d) {
@@ -1499,6 +1539,85 @@ $('#namen').onclick = () => { international = !international; sichere('internati
 
 // --- Band ---
 let gewaehlt = -1, schlag = 0;   // gewählter Takt und Schlag darin (0–3) zum Bearbeiten
+/* =====================================================================================
+   Original dazu: Das YouTube-Video läuft leise im Hintergrund mit. Die Karte nimmt davon nichts auf.
+   Geht nur in Originaltonart und bei den Geschwindigkeiten, die YouTube kann.
+   ===================================================================================== */
+const Original = {
+  spieler: null, bereit: false, video: null, raten: [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2], rate: 1,
+  ankerV: 0, ankerT: 0, letzte: -1, ziel: null, zielBis: 0, gilt: false, neu: false, laeuft: false,
+  laut() { return { leise: 30, laut: 75 }[Band.einst.original] || 0; },
+  // Warum es gerade nicht geht (oder null)
+  grund() {
+    const s = Band.song, e = Band.einst;
+    if (!e.original || e.original === 'aus') return 'aus';
+    if (!s.video || !s.zeiten) return 'Link fehlt';
+    if (location.protocol === 'file:') return 'nur in der CoMsole';
+    if (e.transpo !== 0) return 'nur in Originaltonart';
+    if (!this.raten.includes(e.tempo)) return 'nur bei ' + this.raten.filter((r) => r >= 0.4 && r <= 1.6).map((r) => Math.round(r * 100)).join(', ') + ' %';
+    if (!this.bereit || this.video !== s.video) return 'lädt';
+    return null;
+  },
+  geht() { return this.grund() === null; },
+  // Videozeit eines Schritts (Sechzehntel), aus den gehörten Schlagzeiten
+  zeitVon(schritt) {
+    const z = Band.song.zeiten, i = Math.floor(schritt / 4), n = z.length - 1, v = (Band.einst.origVersatz || 0) / 1000;
+    if (i >= n) return z[n] + (schritt / 4 - n) * (z[n] - z[n - 1]) + v;
+    return z[i] + (schritt % 4) / 4 * (z[i + 1] - z[i]) + v;
+  },
+  async lade() {
+    const s = Band.song; if (!s.video || location.protocol === 'file:') return;
+    $('#orig-bild').hidden = false;
+    try { await youtubeApi(); } catch { melde('YouTube ist gerade nicht erreichbar.'); return; }
+    if (this.spieler) { if (this.video !== s.video && this.bereit) { this.video = s.video; this.spieler.cueVideoById(s.video); } return; }
+    this.video = s.video;
+    this.spieler = new YT.Player('yt-band', {
+      videoId: s.video, playerVars: { playsinline: 1, rel: 0 },
+      events: {
+        onReady: () => { this.bereit = true; const r = this.spieler.getAvailablePlaybackRates?.(); if (r && r.length > 1) this.raten = r; zeichneBand(); },
+        onStateChange: (e) => { this.laeuft = e.data === 1; this.gilt = false; if (e.data === 0 && Band.laeuft && Band.mitOriginal) { Band.stopp(); zeigeStopp(); } },
+        onError: () => melde('Dieses Video lässt sich hier nicht abspielen.'),
+      },
+    });
+  },
+  los(schritt, vorlauf) {
+    this.rate = Band.einst.tempo; this.spieler.setPlaybackRate(this.rate); this.spieler.setVolume(this.laut()); this.spieler.unMute?.();
+    this.springe(schritt, vorlauf ? 4 * (this.zeitVon(4) - this.zeitVon(0)) : 0); this.spieler.playVideo();
+  },
+  // vorlauf: so viele Sekunden früher einsteigen (ein Takt Anlauf statt Einzählen)
+  springe(schritt, vorlauf = 0) { this.gilt = false; this.letzte = -1; this.ziel = Math.max(0, this.zeitVon(schritt) - vorlauf); this.zielBis = performance.now() + 4000; this.spieler.seekTo(this.ziel, true); },
+  halt() { if (this.spieler && this.bereit) this.spieler.pauseVideo(); this.gilt = false; },
+  // Wo ist das Video jetzt? YouTube meldet die Zeit nur ab und zu neu; dazwischen läuft die eigene Uhr weiter
+  // und wird sanft nachgeführt. null: Video spielt (noch) nicht.
+  folge() {
+    if (!this.laeuft) return null;
+    const v = this.spieler.getCurrentTime(), t = ac.currentTime;
+    if (!this.gilt) {
+      if (this.ziel !== null && performance.now() < this.zielBis && (v < this.ziel - 0.3 || v > this.ziel + 1.5)) return null;   // der Sprung ist noch nicht angekommen
+      this.ziel = null;
+      if (v === this.letzte) return null; this.letzte = v; this.ankerV = v; this.ankerT = t; this.gilt = true; this.neu = true; return v;
+    }
+    let jetzt = this.ankerV + (t - this.ankerT) * this.rate;
+    if (v !== this.letzte) {
+      this.letzte = v; const fehler = v - jetzt;
+      if (Math.abs(fehler) > 0.25) { this.neu = true; jetzt = v; } else jetzt += fehler * 0.08;
+      this.ankerV = jetzt; this.ankerT = t;
+    }
+    return jetzt;
+  },
+  zeichne() {
+    const e = Band.einst, s = Band.song, g = this.grund(), an = e.original && e.original !== 'aus';
+    $('#orig').textContent = 'Original · ' + (!an ? 'aus' : g && g !== 'lädt' ? g : e.original);
+    $('#orig').classList.toggle('an', !!an && !g);
+    $('#orig-zeile').hidden = !an; $('#orig-bild').hidden = !an || !s.video || location.protocol === 'file:';
+    $('#orig-link').hidden = $('#orig-ok').hidden = !!s.video;
+    $('#orig-frueher').hidden = $('#orig-spaeter').hidden = !s.video;
+    $('#orig-info').textContent = !s.video ? '' : (e.origVersatz ? (e.origVersatz > 0 ? '+' : '−') + Math.abs(e.origVersatz) + ' ms' : '');
+    if (an && s.video) this.lade();
+    if (!an && this.laeuft) this.halt();
+    if (this.spieler && this.bereit) this.spieler.setVolume(this.laut());
+  },
+};
 function oeffneBand(i) {
   aktuell = i; Band.song = i < 0 ? demoSong() : songs[i]; Band.schleife = null; gewaehlt = -1;
   baueSpuren(); zeichneBand(); zeige('s-band');
@@ -1514,6 +1633,7 @@ function zeichneBand() {
   $('#stil').textContent = 'Stil · ' + (STILE[s.stil] || STILE.gerade).name;
   $('#einzaehlen').classList.toggle('an', Band.einst.einzaehlen);
   $('#klang').textContent = 'Klang · ' + (Band.einst.klang === 'schlicht' ? 'schlicht' : 'neu'); if (hall) hall.gain.value = Band.einst.klang === 'schlicht' ? 0 : 0.16;
+  Original.zeichne();
   $('#echt').textContent = 'Timing · ' + (Band.einst.echt !== false ? 'echt' : 'gerade');
   $('#schleife').textContent = Band.schleife ? `Schleife ${Band.schleife.von + 1}–${Band.schleife.bis + 1}` : 'Schleife';
   $('#schleife').classList.toggle('an', !!Band.schleife);
@@ -1559,7 +1679,7 @@ function baueSpuren() {
     neu(); z.append(b);
   }
 }
-function zeigeStopp() { if (Vorsingen.aktiv) return Vorsingen.fertig(); const b = $('#spielen'); b.innerHTML = SYMBOL.spielen; b.setAttribute('aria-label', 'Spielen'); $('#b-lampe').classList.remove('an'); Band.laeuft = false; }
+function zeigeStopp() { if (Vorsingen.aktiv) return Vorsingen.fertig(); Original.halt(); const b = $('#spielen'); b.innerHTML = SYMBOL.spielen; b.setAttribute('aria-label', 'Spielen'); $('#b-lampe').classList.remove('an'); Band.laeuft = false; }
 function spielenUmschalten(abTakt) {
   if (Vorsingen.aktiv && Band.laeuft) return Vorsingen.fertig();
   if (Band.laeuft && abTakt === undefined) { Band.stopp(); zeigeStopp(); return; }
@@ -1569,12 +1689,17 @@ function spielenUmschalten(abTakt) {
 $('#spielen').onclick = () => spielenUmschalten();
 $('#b-zurueck').onclick = () => zeigeStart();
 const einstellen = (f) => { f(); sichere('einst', Band.einst); zeichneBand(); };
-$('#t-runter').onclick = () => einstellen(() => { Band.einst.tempo = Math.max(0.4, Math.round((Band.einst.tempo - 0.05) * 100) / 100); });
-$('#t-hoch').onclick = () => einstellen(() => { Band.einst.tempo = Math.min(1.6, Math.round((Band.einst.tempo + 0.05) * 100) / 100); });
-$('#k-runter').onclick = () => einstellen(() => { Band.einst.transpo = Math.max(-7, Band.einst.transpo - 1); });
-$('#k-hoch').onclick = () => einstellen(() => { Band.einst.transpo = Math.min(7, Band.einst.transpo + 1); });
+$('#t-runter').onclick = () => { einstellen(() => { Band.einst.tempo = Math.max(0.4, Math.round((Band.einst.tempo - 0.05) * 100) / 100); }); if (Band.laeuft && (Band.mitOriginal || Original.geht())) neuStarten(); };
+$('#t-hoch').onclick = () => { einstellen(() => { Band.einst.tempo = Math.min(1.6, Math.round((Band.einst.tempo + 0.05) * 100) / 100); }); if (Band.laeuft && (Band.mitOriginal || Original.geht())) neuStarten(); };
+$('#k-runter').onclick = () => { einstellen(() => { Band.einst.transpo = Math.max(-7, Band.einst.transpo - 1); }); if (Band.laeuft && (Band.mitOriginal || Original.geht())) neuStarten(); };
+$('#k-hoch').onclick = () => { einstellen(() => { Band.einst.transpo = Math.min(7, Band.einst.transpo + 1); }); if (Band.laeuft && (Band.mitOriginal || Original.geht())) neuStarten(); };
 $('#einzaehlen').onclick = () => einstellen(() => { Band.einst.einzaehlen = !Band.einst.einzaehlen; });
 $('#klang').onclick = () => einstellen(() => { Band.einst.klang = Band.einst.klang === 'schlicht' ? 'neu' : 'schlicht'; });
+const neuStarten = () => { if (Band.laeuft) { const t = Math.max(0, Band.taktJetzt()); Band.stopp(); Band.start(t); } };
+$('#orig').onclick = () => { einstellen(() => { Band.einst.original = { aus: 'leise', leise: 'laut', laut: 'aus' }[Band.einst.original || 'aus']; }); if (Band.laeuft && (Band.mitOriginal !== Original.geht())) neuStarten(); };
+$('#orig-ok').onclick = () => { const id = videoId($('#orig-link').value); if (!id) return melde('Das ist kein YouTube-Link.'); Band.song.video = id; speichereSong(); zeichneBand(); };
+$('#orig-frueher').onclick = () => einstellen(() => { Band.einst.origVersatz = Math.max(-400, (Band.einst.origVersatz || 0) + 20); });   // Band später = Original wirkt früher
+$('#orig-spaeter').onclick = () => einstellen(() => { Band.einst.origVersatz = Math.min(400, (Band.einst.origVersatz || 0) - 20); });
 $('#echt').onclick = () => einstellen(() => { Band.einst.echt = Band.einst.echt === false; });
 // Halbes oder doppeltes Tempo erkannt? Takte, Akkorde, Bass und Melodie umrechnen
 $('#doppelt').onclick = () => {
@@ -2095,7 +2220,7 @@ async function fertig() {
   if (ansicht !== 's-hoeren') return;   // inzwischen weggegangen
   const song = werteAus(ytTitel);
   if (!song) { melde('Das war zu kurz oder zu leise. Lass den Song länger laufen.'); return; }
-  if (yt && ytBereit) { song.quelle = 'video'; song.dauer = Math.round(yt.getDuration?.() || 0) || undefined; } else song.quelle = 'mikro';
+  if (yt && ytBereit) { song.quelle = 'video'; song.dauer = Math.round(yt.getDuration?.() || 0) || undefined; song.video = yt.getVideoData?.().video_id || videoId($('#link').value) || undefined; } else song.quelle = 'mikro';
   songs.push(song); sichere('songs', songs);
   oeffneBand(songs.length - 1);
   melde(`${song.takte.length} Takte erkannt. Falsche Akkorde: Takt antippen und korrigieren.`);
