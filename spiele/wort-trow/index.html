@@ -104,6 +104,19 @@ body.pad button.fokus { background: var(--gelb); color: var(--schwarz); transfor
   background: var(--schwarz); color: var(--papier); font: 900 1.1rem/1 var(--plakat);
 }
 
+/* Spielmenü: ☰ neben den Zetteln, das Menü als Zettel über dem Plakat */
+.stand .menueKnopf { flex: none; width: 2.9rem; min-height: 0; padding: 0; font: 900 1.5rem/1 system-ui, sans-serif; box-shadow: .2rem .2rem 0 var(--schwarz); }
+#spielMenue {
+  position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; background: rgba(23, 21, 18, .55);
+  padding: calc(1rem + env(safe-area-inset-top)) calc(1rem + env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom)) calc(1rem + env(safe-area-inset-left));
+}
+#spielMenue .zettelMenue {
+  width: min(22rem, 100%); max-height: 100%; overflow: auto; display: grid; gap: .75rem; padding: 1rem 1.1rem 1.3rem; text-align: center;
+  background: var(--papier); border: 3px solid var(--schwarz); box-shadow: .45rem .45rem 0 var(--schwarz); transform: rotate(-1deg);
+}
+#spielMenue h2 { margin: 0; font: 900 2.2rem/.95 var(--plakat); text-transform: uppercase; text-shadow: .055em .055em 0 var(--gelb); }
+#spielMenue p { margin: 0; font-size: .9rem; }
+
 /* Kartenbild für die Presse: index.html?bild */
 body.bild #app { max-width: none; padding: 3vh 6vw 13vh; justify-content: center; gap: 0; }
 body.bild .logo { font-size: 33vw; text-align: center; margin: 0; }
@@ -118,7 +131,8 @@ body.bild #kopf { flex: 1; max-height: none; }
 <script>
 // Wort-Trow: Spieler 1 spricht ein Wort ins Mikrofon. Spieler 2 hört es rückwärts, spricht dieses Kauderwelsch nach,
 // und die CoMsole dreht seinen Versuch wieder um. Daraus muss er das Wort erraten.
-// Bedienung: antippen, oder mit Steuerkreuz/Pfeiltasten wählen und mit A bestätigen. Braucht Mikrofon und Ton.
+// Bedienung: antippen, oder mit Steuerkreuz/Pfeiltasten wählen und mit A bestätigen. ☰, START oder Esc öffnen das Spielmenü.
+// Braucht Mikrofon und Ton.
 const MAXS = 10;        // längste Aufnahme in Sekunden
 const BALKEN = 48;      // Balken in der Wellen-Anzeige
 const FARBE = ['#ff4d8d', '#2b50ff'];   // Druckfarbe je Spieler
@@ -130,6 +144,7 @@ let wort = null, versuch = null;     // Aufnahmen: { vor, rueck, wellen, wellenR
 let aufn = null, spielt = null, hinweis = '';
 let welle = null;                    // was im Wellenfeld steht: { wellen, farbe, name }
 let knoepfe = [], fokus = 0, wer = null;   // wer: welcher Spieler gerade dran ist
+let menue = false, menueFrage = null;      // Spielmenü offen? menueFrage: welcher Punkt gerade „Wirklich?“ fragt
 const rater = () => 1 - geber;
 const N = (i) => `<b class="c${i}">Spieler ${i + 1}</b>`;
 
@@ -305,7 +320,7 @@ const W = {
   versuch: () => ({ wellen: versuch.wellenRueck, farbe: FARBE[rater()], name: 'Dein Versuch, wieder umgedreht' }),
 };
 
-function geh(neu) { szene = neu; hinweis = ''; fokus = 0; zeige(); }
+function geh(neu) { szene = neu; hinweis = ''; fokus = 0; menueFrage = null; zeige(); }
 function aufnahmeWort() { nimmAuf((clip) => { wort = clip; geh('wort'); }); }
 function aufnahmeVersuch() {
   nimmAuf((clip) => { versuch = clip; versuche++; geh('rater'); spiele('versuch', clip.rueck, W.versuch()); });
@@ -322,7 +337,7 @@ function naechste() { geber = rater(); wort = versuch = null; versuche = 0; geh(
 
 // Baut die Seite für die aktuelle Szene. k: Knöpfe als [Text, Funktion, 'haupt'?]
 function zeige() {
-  const g = geber, r = rater();
+  const g = geber, r = rater(), fokusMenue = fokus;
   let dran = '', kopf = '', text = '', oben = '', unten = '', k = [];
   wer = null; welle = null;
 
@@ -386,13 +401,14 @@ function zeige() {
     wer = r; dran = gewinn ? 'Richtig!' : 'Leider nein';
     oben = `<div class="punkte">${gewinn ? '+' + gewinn : '0'}</div>`;
     text = gewinn ? `${gewinn === 1 ? 'Punkt' : 'Punkte'} für ${N(r)}` + (versuche > 1 ? ` nach ${versuche} Versuchen.` : ' im ersten Versuch.') : `Kein Punkt für ${N(r)}.`;
-    k = [['Nächste Runde', naechste, 'haupt']];
+    // Zum Titel setzt den Stand zurück, darum einmal nachfragen
+    k = [['Nächste Runde', naechste, 'haupt'], [menueFrage === 'titel' ? 'Wirklich? Noch mal drücken' : 'Zum Titel', nachfrage('titel', zumTitel)]];
   }
 
   document.body.dataset.wer = wer ?? '';
   const zwei = aufn || k.some(([, , art]) => art === 'breit');
   const stand = szene === 'titel' ? '' : `<div class="stand">${[0, 1].map((i) =>
-    `<div class="zettel c${i} ${i === wer ? 'dran' : ''}"><span>Spieler ${i + 1}</span><b>${punkte[i]}</b></div>`).join('')}</div>`;
+    `<div class="zettel c${i} ${i === wer ? 'dran' : ''}"><span>Spieler ${i + 1}</span><b>${punkte[i]}</b></div>`).join('')}<button class="menueKnopf" title="Menü" aria-label="Menü">☰</button></div>`;
   app.innerHTML = `${stand}<div class="blatt">
     ${dran ? `<p class="dran-zeile">${dran}</p>` : ''}
     ${kopf ? `<h1>${kopf}</h1>` : ''}
@@ -403,12 +419,69 @@ function zeige() {
     ${text ? `<p class="text">${text}</p>` : ''}
     <p class="hinweis">${hinweis}</p>
     <div class="knoepfe ${zwei ? 'zwei' : ''}">${k.map(([t, , art]) => `<button class="${art === 'haupt' && zwei && !aufn && szene !== 'urteil' ? 'haupt breit' : art || ''}">${t}</button>`).join('')}</div>
-  </div>`;
-  knoepfe = [...app.querySelectorAll('button')];
-  knoepfe.forEach((b, i) => { b.onclick = () => { hinweis = ''; k[i][1](); }; });
+  </div>${menue ? menueHtml() : ''}`;
+  const mk = app.querySelector('.menueKnopf');
+  if (mk) mk.onclick = () => (menue ? menueZu() : menueAuf());
+  if (menue) {
+    // Solange das Menü offen ist, gelten nur seine Knöpfe
+    const mp = menuePunkte();
+    fokus = fokusMenue;   // die Szene darunter soll den Fokus im Menü nicht verstellen
+    knoepfe = [...app.querySelectorAll('#spielMenue button')];
+    knoepfe.forEach((b, i) => { b.onclick = () => mp[i][1](); });
+    app.querySelector('#spielMenue').onclick = (e) => { if (e.target.id === 'spielMenue') menueZu(); };   // daneben tippen schließt
+  } else {
+    knoepfe = [...app.querySelectorAll('.knoepfe button')];
+    knoepfe.forEach((b, i) => { b.onclick = () => { hinweis = ''; k[i][1](); }; });
+  }
   if (fokus >= knoepfe.length) fokus = 0;
   setzeFokus(fokus);
   marke = null;
+}
+
+// ---------- Spielmenü: aus jeder Lage zurück ----------
+// ☰, START oder Esc öffnen es (B auch, wenn es nichts abzubrechen gibt). Solange es offen ist, steht alles:
+// eine laufende Aufnahme wird abgebrochen und das Mikrofon freigegeben, der Ton verstummt.
+let menueFokusVorher = 0;
+function menueAuf() {
+  if (menue || szene === 'titel') return;
+  brichAb(); stoppTon();
+  menue = true; menueFrage = null; menueFokusVorher = fokus; fokus = 0;
+  zeige();
+}
+function menueZu() {
+  if (!menue) return;
+  menue = false; menueFrage = null; fokus = menueFokusVorher;
+  zeige();
+}
+// Was Fortschritt kostet, fragt einmal nach: erst „Wirklich? Noch mal drücken“, beim zweiten Mal gilt es.
+function nachfrage(art, los) {
+  return () => {
+    if (menueFrage !== art) { menueFrage = art; zeige(); return; }
+    menue = false; menueFrage = null; los();
+  };
+}
+// Runde neu beginnen: dieselbe Runde von vorn, derselbe Spieler spricht ein neues Wort ein. Der Punktestand bleibt.
+function rundeNeu() { wort = versuch = null; versuche = 0; geh('wort'); }
+// Neues Spiel: Punkte auf 0 : 0, Spieler 1 fängt an. Zum Titel setzt ebenso zurück.
+function neuesSpiel() { punkte = [0, 0]; geber = 0; wort = versuch = null; versuche = 0; geh('wort'); }
+function zumTitel() { stoppTon(); brichAb(); menue = false; punkte = [0, 0]; geber = 0; wort = versuch = null; versuche = 0; geh('titel'); }
+function menuePunkte() {
+  const frag = (art, text) => (menueFrage === art ? 'Wirklich? Noch mal drücken' : text);
+  const imGange = !!(wort || versuch || versuche), stand = punkte[0] + punkte[1] > 0;
+  return [
+    ['Weiterspielen', menueZu, 'haupt'],
+    // Nach der Auflösung ist die Runde schon gewertet: dann geht es mit „Nächste Runde“ weiter, nicht von vorn
+    ...(szene === 'ergebnis' ? [] : [[frag('runde', 'Runde neu beginnen'), imGange ? nachfrage('runde', rundeNeu) : () => { menue = false; rundeNeu(); }]]),
+    [frag('spiel', 'Neues Spiel'), stand || imGange ? nachfrage('spiel', neuesSpiel) : () => { menue = false; neuesSpiel(); }],
+    [frag('titel', 'Zum Titel'), stand || imGange ? nachfrage('titel', zumTitel) : zumTitel],
+  ];
+}
+function menueHtml() {
+  return `<div id="spielMenue"><div class="zettelMenue">
+    <h2>Menü</h2>
+    <p>Stand ${punkte[0]} : ${punkte[1]} · Spieler ${geber + 1} gibt das Wort</p>
+    ${menuePunkte().map(([t, , art]) => `<button class="${art || ''}">${t}</button>`).join('')}
+  </div></div>`;
 }
 
 // ---------- Eingabe: Steuerkreuz, Tastatur ----------
@@ -422,14 +495,21 @@ function eingabe(n) {
   if (n === 'hoch' || n === 'links') setzeFokus(fokus - 1);
   else if (n === 'runter' || n === 'rechts') setzeFokus(fokus + 1);
   else if (n === 'a') knoepfe[fokus]?.click();
-  else if (n === 'b') { if (aufn) brichAb(); else stoppTon(); }
+  else if (n === 'menue') { if (menue) menueZu(); else menueAuf(); }
+  else if (n === 'b') {
+    if (menue) menueZu();
+    else if (aufn) brichAb();
+    else if (spielt) stoppTon();
+    else menueAuf();   // nichts mehr abzubrechen: B öffnet das Menü
+  }
 }
 const TASTEN = {
   ArrowUp: 'hoch', w: 'hoch', ArrowDown: 'runter', s: 'runter', ArrowLeft: 'links', a: 'links', ArrowRight: 'rechts', d: 'rechts',
   ' ': 'a', Enter: 'a', k: 'a', x: 'b', j: 'b', Backspace: 'b',
 };
 addEventListener('keydown', (e) => {
-  const n = TASTEN[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+  // Esc allein ist das Spielmenü. Umschalt+Esc und Pos1 gehören der CoMsole.
+  const n = e.key === 'Escape' ? (e.shiftKey ? null : 'menue') : TASTEN[e.key.length === 1 ? e.key.toLowerCase() : e.key];
   if (!n) return;
   e.preventDefault();
   if (!e.repeat) eingabe(n);
@@ -449,9 +529,12 @@ function leseController() {
     if (k(13) || ay > 0.5) n.add('runter');
     if (k(14) || ax < -0.5) n.add('links');
     if (k(15) || ax > 0.5) n.add('rechts');
-    if (k(0) || k(9)) n.add('a');
+    if (k(0)) n.add('a');
     if (k(1)) n.add('b');
+    if (k(9)) n.add('menue');
+    if (k(8)) n.add('select');   // Select+Start gehört der CoMsole
   }
+  if (n.has('select')) n.delete('menue');
   for (const x of n) if (!padVorher.has(x)) eingabe(x);
   padVorher = n;
 }
@@ -513,6 +596,7 @@ function gesicht(c, o) {
 let marke = null, mAuf = 0, mWinkel = 0;
 function bild(t) {
   leseController();
+  if (menue) { requestAnimationFrame(bild); return; }   // Menü offen: das Bild steht
   const c = document.getElementById('bild');
   const anteil = spielt ? Math.max(0, Math.min(1, (ac.currentTime - spielt.start) / spielt.dauer)) : null;
   // Was das Gesicht gerade tut

@@ -504,10 +504,24 @@ function menuWaehlen(i) {
   menu = null;
   e.aktion();
 }
-function oeffneFeierabend() {
-  oeffneMenu({ titel: 'Kleine Pause?', unter: 'Heute geerntet: ' + (stand.heute.tag === heuteText() ? stand.heute.ernten : 0), eintraege: [
+// Spielmenü: START, Esc, ☰ oben rechts oder B (wenn es nichts anderes abzubrechen gibt).
+// Solange es offen ist, stehen Falter, Regen und alles Gewackel still. Nur der Garten selbst wächst in echter Zeit weiter,
+// so wie er es auch tut, wenn die Karte zu ist.
+function oeffneSpielmenue() {
+  if (zustand !== 'garten') return;
+  laden = null; kanneModus = false;
+  oeffneMenu({ spiel: true, titel: 'Kleine Pause?', unter: 'Heute geerntet: ' + (stand.heute.tag === heuteText() ? stand.heute.ernten : 0), eintraege: [
     { text: 'Weitergärtnern', aktion: () => {} },
+    { text: 'Garten neu anlegen', icon: '@neu', aktion: () => frageNeuAnlegen() },
     { text: 'Zum Titelbild', aktion: () => { zustand = 'titel'; kanneModus = false; speichere(); } },
+  ] });
+}
+const spielmenueOffen = () => !!(menu && menu.spiel);
+// Neu anlegen kostet alles, darum fragt es einmal nach
+function frageNeuAnlegen() {
+  oeffneMenu({ spiel: true, titel: 'Wirklich neu anfangen?', unter: 'Beete, Münzen und Deko sind dann weg.', eintraege: [
+    { text: 'Nein, weitergärtnern', aktion: () => {} },
+    { text: 'Ja, neu anlegen', aktion: () => { stand = neuerStand(); speichere(); laden = null; cursor = 0; layout(); zeige('Ein frischer Garten!'); } },
   ] });
 }
 
@@ -531,13 +545,7 @@ function schliesseLaden() { laden = null; klang.zu(); }
 function ladenKaufen(i) {
   const e = laden.liste[i];
   if (!e || e.kopf) return;
-  if (e.neu) {
-    oeffneMenu({ titel: 'Wirklich neu anfangen?', unter: 'Beete, Münzen und Deko sind dann weg.', eintraege: [
-      { text: 'Nein, weitergärtnern', aktion: () => {} },
-      { text: 'Ja, neu anlegen', aktion: () => { stand = neuerStand(); speichere(); laden = null; cursor = 0; layout(); zeige('Ein frischer Garten!'); } },
-    ] });
-    return;
-  }
+  if (e.neu) { frageNeuAnlegen(); return; }
   if (e.hat) { klang.nein(); return; }
   if (stand.muenzen < e.preis) { klang.nein(); zeige('Nicht genug Münzen', '#b0563a'); return; }
   if (e.beet) { kaufeBeet(); }
@@ -634,8 +642,9 @@ function druck(k) {
   if (k === 'hoch' || k === 'runter' || k === 'links' || k === 'rechts') bewegeCursor(k);
   else if (k === 'a') { if (kanneModus && cursor < stand.anzahl) giesse(cursor); else beetAktion(cursor); }
   else if (k === 'x') giesse(cursor);
-  else if (k === 'y' || k === 'start') oeffneLaden();
-  else if (k === 'b') { if (kanneModus) kanneModus = false; else oeffneFeierabend(); }
+  else if (k === 'y') oeffneLaden();
+  else if (k === 'start') oeffneSpielmenue();
+  else if (k === 'b') { if (kanneModus) kanneModus = false; else oeffneSpielmenue(); }
 }
 function bewegeCursor(k) {
   const n = anzahlSichtbar(), a = beetRect(cursor);
@@ -659,12 +668,12 @@ function starte() {
   if (stand.ernten === 0 && stand.beete.every((b) => !b.sorte)) zeige('Tippe ein Beet an und säe Radieschen!');
 }
 
-// Tastatur: Escape, Pos1 und Umschalt+Esc gehören der CoMsole
+// Tastatur: Esc allein öffnet und schließt das Spielmenü (wie START). Pos1 und Umschalt+Esc gehören der CoMsole.
 const TASTEN = { ArrowUp: 'hoch', ArrowDown: 'runter', ArrowLeft: 'links', ArrowRight: 'rechts', w: 'hoch', s: 'runter', a: 'links', d: 'rechts',
   ' ': 'a', Enter: 'a', x: 'b', Backspace: 'b', g: 'x', q: 'x', l: 'y', Tab: 'y' };
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' || e.key === 'Home') return;
-  const k = TASTEN[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+  if (e.key === 'Home' || (e.key === 'Escape' && e.shiftKey)) return;
+  const k = e.key === 'Escape' ? 'start' : TASTEN[e.key.length === 1 ? e.key.toLowerCase() : e.key];
   if (!k) return;
   e.preventDefault();
   if (e.repeat && !['hoch', 'runter', 'links', 'rechts'].includes(k)) return;
@@ -753,6 +762,7 @@ function tippen(x, y) {
     case 'ladenKasten': break;
     case 'kanne': kanneModus = !kanneModus; klang.tick(); if (kanneModus) zeige('Wische über die Beete zum Gießen', '#3a83c4'); break;
     case 'laden': oeffneLaden(); break;
+    case 'spielmenue': oeffneSpielmenue(); break;
     case 'falter': fangeFalter(f.falter); break;
     case 'beet': cursor = f.i; if (kanneModus && f.i < stand.anzahl) giesse(f.i); else beetAktion(f.i); break;
   }
@@ -1502,10 +1512,16 @@ function zeichneAnzeige() {
   pille(x, y, w, h);
   korb(x + h * 0.52, y + h * 0.55, h * 0.36);
   text(et, x + h * 0.95, y + h * 0.52, h * 0.55, '#3f7d2a', 'left', 800);
-  // Uhrzeit rechts
+  // ganz rechts: ☰ öffnet das Spielmenü
+  const mx = W - L.sr - ui * 0.6 - h;
+  pille(mx, y, h, h);
+  g.fillStyle = '#5a8a3a';
+  for (let i = -1; i <= 1; i++) { rr(mx + h * 0.28, y + h * (0.5 + i * 0.17) - h * 0.04, h * 0.44, h * 0.08, h * 0.04); g.fill(); }
+  flaechen.push({ art: 'spielmenue', x: mx - ui * 0.3, y: y - ui * 0.3, w: h + ui * 0.6, h: h + ui * 0.6 });
+  // Uhrzeit daneben
   const st = stunde(), zt = String(Math.floor(st)).padStart(2, '0') + ':' + String(Math.floor((st % 1) * 60 + 1e-6)).padStart(2, '0');
   w = h * 1.0 + textBreite(zt, h * 0.45, 700) + ui * 0.6;
-  x = W - L.sr - ui * 0.6 - w;
+  x = mx - ui * 0.4 - w;
   pille(x, y, w, h);
   const tag = tageslicht() > 0.5;
   if (tag) { g.fillStyle = '#ffc21a'; kreis(x + h * 0.48, y + h * 0.5, h * 0.2); g.fill(); }
@@ -1540,8 +1556,8 @@ function zeichneLeiste() {
   text('Gießen', kx, ky + r * 1.28, klein, '#ffffff', 'center', 700, 'rgba(40,80,20,0.5)');
   text('Laden', lx, ky + r * 1.28, klein, '#ffffff', 'center', 700, 'rgba(40,80,20,0.5)');
   let hilfe = kanneModus ? 'Über die Beete wischen' : 'Beet antippen';
-  if (eingabeArt === 'pad') hilfe = 'A Aktion · X Gießen · Y Laden';
-  if (eingabeArt === 'tastatur') hilfe = 'Leertaste · G gießen · L Laden';
+  if (eingabeArt === 'pad') hilfe = 'A Aktion · X Gießen · Y Laden · START Menü';
+  if (eingabeArt === 'tastatur') hilfe = 'Leertaste · G gießen · L Laden · Esc Menü';
   const hb = lx - kx - r * 2.6;
   if (hb > ui * 4) {
     let gr = ui * 0.85;
@@ -1770,13 +1786,15 @@ function zeichneAlles(dt) {
 let letzteZeit = null;
 function bild(jetzt) {
   requestAnimationFrame(bild);
-  const dt = letzteZeit === null ? 0 : Math.min(1 / 30, Math.max(0, (jetzt - letzteZeit) / 1000));
+  const echtDt = letzteZeit === null ? 0 : Math.min(1 / 30, Math.max(0, (jetzt - letzteZeit) / 1000));
   letzteZeit = jetzt;
+  leseGamepads(echtDt);
+  // Spielmenü offen: Die Zeit im Bild steht (dt = 0), nur das Wachsen nach der echten Uhr geht weiter
+  const dt = spielmenueOffen() ? 0 : echtDt;
   zeit += dt;
   windStoss = Math.max(0, Math.sin(zeit * 0.21) * Math.sin(zeit * 0.13)) * 1.2;
-  leseGamepads(dt);
   simuliere();
-  if (zustand === 'garten') {
+  if (zustand === 'garten' && !spielmenueOffen()) {
     // Ereignisse: Regen und Schmetterlinge
     if (Date.now() > stand.naechsterRegen && !regen) { starteRegen(); stand.naechsterRegen = Date.now() + zwischen(360, 1100) * 1000 / TEMPO; speichere(); }
     if (tageslicht() > 0.4 && !regen) {

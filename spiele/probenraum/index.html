@@ -145,6 +145,9 @@ input::placeholder { color: var(--dunkelgrau); }
 }
 #bearbeiten button { min-height: 2.3rem; padding: .35rem .9rem; }
 #bearbeiten button.rund { width: 2.3rem; padding: 0; }
+.menue { margin: auto; width: min(19rem, 100%); display: flex; flex-direction: column; gap: .9rem; text-align: center; }
+.menue h2 { margin-bottom: .8rem; white-space: normal; font-size: 1.6rem; }
+.menue button { min-height: 3rem; }
 #mehr { display: flex; gap: .6rem; flex-wrap: wrap; }
 #mehr[hidden] { display: none; }
 
@@ -180,7 +183,7 @@ body.bild #app { display: none; }
 
   <!-- Zuhören -->
   <section id="s-hoeren" hidden>
-    <div class="kopf"><button class="rund" id="h-zurueck" aria-label="Zurück">‹</button><h2>Zuhören</h2></div>
+    <div class="kopf"><button class="rund" id="h-zurueck" aria-label="Zurück">‹</button><h2>Zuhören</h2><button class="rund" id="h-menue" aria-label="Menü">☰</button></div>
     <form class="zeile fest" id="link-form">
       <input type="text" id="link" inputmode="url" placeholder="YouTube-Link" autocomplete="off">
       <button type="button" id="einfuegen">Einfügen</button>
@@ -211,6 +214,7 @@ body.bild #app { display: none; }
       <button class="rund" id="b-zurueck" aria-label="Zurück">‹</button>
       <h2 id="b-titel">Song</h2>
       <span class="werte"><span class="lampe" id="b-lampe"></span>&nbsp; <b id="b-bpm">–</b> BPM · <b id="b-tonart">–</b></span>
+      <button class="rund" id="b-menue" aria-label="Menü">☰</button>
     </div>
     <div id="takte"></div>
     <div id="bearbeiten" hidden>
@@ -242,6 +246,17 @@ body.bild #app { display: none; }
         <button id="doppelt">Tempo ×2</button>
         <button id="halb">Tempo ÷2</button>
       </div>
+    </div>
+  </section>
+
+  <!-- Spielmenü: START, Esc oder ☰ -->
+  <section id="s-menue" hidden>
+    <div class="menue">
+      <span class="etikett">Menü</span>
+      <h2 id="m-titel"></h2>
+      <button class="haupt" id="m-weiter">Weiterspielen</button>
+      <button id="m-neu">Von Takt 1</button>
+      <button id="m-start">Zur Songliste</button>
     </div>
   </section>
 </div>
@@ -1294,13 +1309,53 @@ function springe(dx, dy) {
   }
   if (best) { best.focus(); best.scrollIntoView({ block: 'nearest' }); }
 }
+/* Spielmenü: hält Band und Video an, führt zurück zur Songliste oder von vorn */
+let vorMenue = null, menueTakt = null, menueVideo = false;
+function menueAuf() {
+  if (ansicht !== 's-band' && ansicht !== 's-hoeren') return;
+  vorMenue = ansicht; menueTakt = null; menueVideo = false;
+  if (ansicht === 's-band') {
+    if (Vorsingen.aktiv) { Band.protokoll = null; Vorsingen.aufraeumen(); }
+    if (Band.laeuft) { menueTakt = Math.max(0, Band.taktJetzt()); Band.stopp(); zeigeStopp(); }
+    $('#m-titel').textContent = Band.song.titel;
+  } else {
+    if (hoertZu && yt && ytBereit && yt.getPlayerState() === 1) { yt.pauseVideo(); menueVideo = true; }
+    $('#m-titel').textContent = 'Zuhören';
+  }
+  for (const b of [$('#m-neu'), $('#m-start')]) delete b.dataset.sicher;
+  menueTexte();
+  zeige('s-menue');
+}
+function menueTexte() {
+  const band = vorMenue === 's-band';
+  $('#m-neu').textContent = $('#m-neu').dataset.sicher ? 'Wirklich? Noch mal drücken' : band ? 'Von Takt 1' : 'Neu anhören';
+  $('#m-start').textContent = $('#m-start').dataset.sicher ? 'Wirklich? Noch mal drücken' : 'Zur Songliste';
+}
+// Was Gehörtes verwirft, fragt einmal nach
+function sicher(b) { if (vorMenue !== 's-hoeren' || !hoertZu || b.dataset.sicher) return true; b.dataset.sicher = 1; menueTexte(); return false; }
+function menueZu() {
+  zeige(vorMenue);
+  if (vorMenue === 's-band' && menueTakt !== null) spielenUmschalten(menueTakt);
+  if (menueVideo) yt.playVideo();   // onStateChange ankert neu
+}
+$('#b-menue').onclick = $('#h-menue').onclick = () => menueAuf();
+$('#m-weiter').onclick = () => menueZu();
+$('#m-neu').onclick = (e) => {
+  if (!sicher(e.currentTarget)) return;
+  if (vorMenue === 's-band') { zeige('s-band'); spielenUmschalten(0); }
+  else { hoerAuf(); zeigeHoeren(); }
+};
+$('#m-start').onclick = (e) => { if (!sicher(e.currentTarget)) return; if (vorMenue === 's-hoeren') hoerAuf(); zeigeStart(); };
+
 function zurueck() {
-  if (ansicht === 's-band') { if (gewaehlt >= 0) { gewaehlt = -1; zeichneBand(); } else zeigeStart(); }
-  else if (ansicht === 's-hoeren') { hoerAuf(); zeigeStart(); }
+  if (ansicht === 's-menue') menueZu();
+  else if (ansicht === 's-band' && gewaehlt >= 0) { gewaehlt = -1; zeichneBand(); }
+  else menueAuf();   // nichts abzubrechen: B öffnet das Menü
 }
 function taste(name) {
   if (name === 'A') { document.activeElement?.click?.(); return; }
   if (name === 'B') return zurueck();
+  if (name === 'START') return ansicht === 's-menue' ? menueZu() : menueAuf();
   if (ansicht !== 's-band') return;
   if (name === 'X') spielenUmschalten();
   if (name === 'Y') $('#schleife').click();
@@ -1314,8 +1369,8 @@ addEventListener('keydown', (e) => {
   const richtung = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
   if (richtung && !(tippt && richtung[0])) { e.preventDefault(); springe(...richtung); return; }
   if (tippt) return;
-  if (e.key === 'Escape' && !e.shiftKey) zurueck();
-  if (e.key === 'x' || e.key === 'Backspace') zurueck();
+  if (e.key === 'Escape' && !e.shiftKey) taste('START');
+  if (e.key === 'Backspace') zurueck();
   if (e.key === 'p') taste('X');
 });
 // Gamepad: abfragen in der Bildschleife, jede Taste nur beim Drücken auslösen, Richtungen mit Wiederholung
@@ -1324,7 +1379,7 @@ function pads(dt) {
   const pad = [...(navigator.getGamepads?.() || [])].find((p) => p && p.connected);
   if (!pad) return;
   const gedrueckt = (i) => !!pad.buttons[i]?.pressed;
-  const KNOEPFE = { 0: 'A', 1: 'B', 2: 'X', 3: 'Y', 4: 'L', 5: 'R', 6: 'LT', 7: 'RT' };
+  const KNOEPFE = { 0: 'A', 1: 'B', 2: 'X', 3: 'Y', 4: 'L', 5: 'R', 6: 'LT', 7: 'RT', 9: 'START' };
   for (const i in KNOEPFE) { const g = gedrueckt(+i); if (g && !vorher[i]) taste(KNOEPFE[i]); vorher[i] = g; }
   const sx = pad.axes[0] || 0, sy = pad.axes[1] || 0;
   const dx = gedrueckt(14) || sx < -0.5 ? -1 : gedrueckt(15) || sx > 0.5 ? 1 : 0;

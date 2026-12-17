@@ -29,7 +29,15 @@ body {
 .kopf { display: flex; justify-content: space-between; align-items: center; gap: 1rem; font: 700 .85rem/1 var(--plakat); letter-spacing: .14em; text-transform: uppercase; color: var(--blass); }
 .kopf b { color: var(--linie); font-size: 1.3rem; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
 .neu { padding: .35rem .7rem; border: 1.5px solid var(--blass); border-radius: .3rem; background: transparent; color: var(--blass); font: inherit; letter-spacing: .1em; text-transform: uppercase; }
-.neu.frage { border-color: var(--rot); background: var(--rot); color: var(--tief); }
+.mitte { display: flex; align-items: center; gap: .6rem; }
+
+/* Spielmenü: ☰, START, Esc oder B. Ein Blatt Blaupause über dem Spiel */
+#spielMenue { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: rgba(15,38,88,.82);
+  padding: calc(1rem + env(safe-area-inset-top)) calc(1rem + env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom)) calc(1rem + env(safe-area-inset-left)); }
+#spielMenue[hidden] { display: none; }
+#spielMenue .blatt { width: min(22rem, 100%); display: flex; flex-direction: column; gap: .6rem; padding: 1.2rem; border: 2px solid var(--linie); border-radius: .4rem; background: var(--blau);
+  background-image: linear-gradient(rgba(233,241,255,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(233,241,255,.07) 1px, transparent 1px); background-size: 1.5rem 1.5rem; }
+#spielMenue .taste.frage { background: var(--rot); border-color: var(--rot); }
 .ansage { margin: 0; min-height: 2.7em; font-size: 1rem; text-wrap: balance; }
 .ansage strong { color: var(--gelb); font-weight: 700; }
 h1 { margin: 0; font: 900 clamp(2.6rem, 13vmin, 6rem)/.9 var(--plakat); text-transform: uppercase; letter-spacing: .01em; }
@@ -88,7 +96,8 @@ body.bild h1 { font-size: 7.2rem; }
 // Zwölf Wörter liegen aus. Wer den Tipp gibt, sieht als Einziger, welche davon gesucht sind, und sagt laut EIN Wort,
 // das sie verbindet. Die anderen tippen die Wörter an, die gemeint sein könnten. Jeder Treffer zählt einen Punkt,
 // wer alle findet, bekommt einen dazu. Ein falsches Wort beendet die Runde. Acht Runden, die Brücken werden länger.
-// Gesprochen wird am Tisch, das Spiel braucht weder Tastatur noch Mikrofon. Oben in der Mitte: Neu starten (zweimal tippen).
+// Gesprochen wird am Tisch, das Spiel braucht weder Tastatur noch Mikrofon. Oben in der Mitte: ☰ Menü (auch START, Esc oder B)
+// mit Weiterspielen, Neu starten und Zum Titel.
 //
 // Runde (mehrere Geräte, siehe REGELN.md): Der Gastgeber (Platz 0) führt den Stand. Wer den Tipp gibt, geht reihum über die Plätze.
 // Nur sein Gerät zeigt die gesuchten Wörter, alle anderen raten auf ihrem eigenen Gerät. Niemand muss mehr wegsehen.
@@ -161,17 +170,50 @@ function el(tag, attribute = {}, ...kinder) {
 }
 const taste = (text, klick, leise) => el('button', { class: 'taste' + (leise ? ' leise' : ''), klick }, text);
 const kopf = () => el('div', { class: 'kopf' }, el('span', {}, 'Runde ', el('b', {}, (runde + 1) + '/' + RUNDEN.length)),
-  netzAn() && netz.ich !== 0 ? el('span', {}, netz.ich === geberPlatz ? 'Du gibst den Tipp' : netzName(netz.ich))
-    : el('button', { class: 'neu' + (frage ? ' frage' : ''), klick: neustart }, frage ? 'Wirklich neu?' : 'Neu starten'),
+  el('span', { class: 'mitte' },
+    netzAn() && netz.ich !== 0 ? el('span', {}, netz.ich === geberPlatz ? 'Du gibst den Tipp' : netzName(netz.ich)) : null,
+    el('button', { class: 'neu', 'aria-label': 'Menü', klick: () => menueZeigen() }, '☰ Menü')),
   el('span', {}, 'Punkte ', el('b', {}, String(punkte))));
 
-// Neu starten braucht zwei Tipper, damit mitten im Spiel nichts aus Versehen verloren geht
-let frage = false, frageUhr = 0;
-function neustart() {
-  clearTimeout(frageUhr);
-  if (frage) { frage = false; start(); return; }
-  frage = true; zeige();
-  frageUhr = setTimeout(() => { frage = false; zeige(); }, 3000);
+// ---------- Spielmenü: aus jeder Runde zurück ----------
+// Es gibt keine Uhr im Spiel, also muss nichts angehalten werden. Im Netzspiel entscheidet der Gastgeber:
+// Nur er (oder wer allein spielt) kann neu starten oder alle zum Titel bringen, der neue Stand geht dann an alle.
+// Gäste können im Menü nur weiterspielen.
+const menue = el('div', { id: 'spielMenue', hidden: true });
+document.body.append(menue);
+menue.addEventListener('click', (e) => { if (e.target === menue) menueSchliessen(); });   // daneben tippen: weiter
+let menueFrage = null;   // 'neu' oder 'titel', wenn eine Rückfrage läuft
+const menueOffen = () => !menue.hidden;
+const darfLenken = () => !netzAn() || netz.ich === 0;
+function menueZeigen() {
+  if (bildModus || seite === 'titel') return;
+  menueFrage = null; menue.hidden = false; ton(520, 0.05);
+  menueBauen();
+}
+function menueBauen() {
+  const kostet = seite !== 'ende';   // mitten im Spiel geht der Stand verloren: einmal nachfragen
+  const knopf = (was, text, tun) => {
+    const frag = menueFrage === was;
+    return el('button', { class: 'taste' + (was === 'weiter' ? '' : ' leise') + (frag ? ' frage' : ''), klick: () => {
+      if (kostet && was !== 'weiter' && !frag) { menueFrage = was; ton(330, 0.06); menueBauen(); return; }
+      menueSchliessen(); tun();
+    } }, frag ? 'Wirklich? Noch mal drücken' : text);
+  };
+  menue.replaceChildren(el('div', { class: 'blatt' },
+    el('h2', {}, 'Menü'),
+    el('p', { class: 'klein' }, seite === 'ende' ? 'Abrechnung' : `Runde ${runde + 1} von ${RUNDEN.length} · ${punkte} ${punkte === 1 ? 'Punkt' : 'Punkte'}`),
+    knopf('weiter', 'Weiterspielen', () => {}),
+    darfLenken() ? knopf('neu', 'Neu starten', start) : null,
+    darfLenken() ? knopf('titel', 'Zum Titel', () => geh('titel'))
+      : el('p', { class: 'klein' }, `Neu starten und zum Titel: Das macht ${netzName(0)} für alle.`)));
+  // Mit Controller oder Tastatur liegt der Zeiger gleich auf der passenden Taste
+  if (document.body.classList.contains('tasten')) (menue.querySelector('.frage') || menue.querySelector('button'))?.focus();
+}
+function menueSchliessen() {
+  if (!menueOffen()) return;
+  menueFrage = null; menue.hidden = true; ton(440, 0.05);
+  if (menue.contains(document.activeElement)) document.activeElement.blur();
+  if (document.body.classList.contains('tasten')) (app.querySelector('.taste:not(.leise):not(:disabled)') || app.querySelector('button:not(:disabled)'))?.focus();
 }
 
 function brueckenbild(links, mitte, rechts) {
@@ -263,8 +305,9 @@ function zeige() {
       gast ? el('p', {}, `${netzName(0)} kann gleich noch einmal starten.`)
         : el('div', { class: 'leiste' }, taste('Noch einmal', start), taste('Zum Titel', () => geh('titel'), true))));
   }
+  if (menueOffen()) { if (seite === 'titel') menueSchliessen(); else { menueBauen(); return; } }   // der Gastgeber hat etwas geändert
   // Mit Controller oder Tastatur liegt der Zeiger gleich auf der wichtigsten Taste
-  if (document.body.classList.contains('tasten')) ((frage && app.querySelector('.neu')) || app.querySelector('.taste:not(.leise):not(:disabled)') || app.querySelector('button:not(:disabled)'))?.focus();
+  if (document.body.classList.contains('tasten')) (app.querySelector('.taste:not(.leise):not(:disabled)') || app.querySelector('button:not(:disabled)'))?.focus();
 }
 
 function geh(wohin) { seite = wohin; ton(440, 0.06); zeige(); }
@@ -307,7 +350,7 @@ netz.beiSpielern = () => {
   if (netzAn() && seite !== 'titel' && seite !== 'ende' && !netz.spieler.includes(geberPlatz)) { gemischt = false; neueAuslage(); geh('uebergabe'); return; }
   if (netzAn()) netz.sende(stand());
 };
-function start() { clearTimeout(frageUhr); frage = false; runde = 0; punkte = 0; stapel = []; gemischt = false; neueAuslage(); geh('uebergabe'); }
+function start() { runde = 0; punkte = 0; stapel = []; gemischt = false; neueAuslage(); geh('uebergabe'); }
 
 function tippe(i) {
   if (seite !== 'raten' || ergebnis || getippt.has(i)) return;
@@ -331,7 +374,8 @@ function weiter() {
 // ---------- Controller und Tastatur: Steuerkreuz wandert über die Tasten, A drückt ----------
 function wandere(dx, dy) {
   document.body.classList.add('tasten');
-  const alle = [...app.querySelectorAll('button:not(:disabled)')], von = document.activeElement;
+  const bereich = menueOffen() ? menue : app;
+  const alle = [...bereich.querySelectorAll('button:not(:disabled)')], von = document.activeElement;
   if (!alle.includes(von)) { alle[0]?.focus(); return; }
   const r = von.getBoundingClientRect(), ax = r.left + r.width / 2, ay = r.top + r.height / 2;
   let ziel = null, bester = Infinity;
@@ -348,6 +392,8 @@ function wandere(dx, dy) {
 addEventListener('keydown', (e) => {
   const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
   if (d) { e.preventDefault(); wandere(...d); }
+  // Esc allein: Spielmenü auf und zu. Umschalt+Esc und Pos1 gehören der CoMsole.
+  if (e.key === 'Escape' && !e.shiftKey) { e.preventDefault(); menueOffen() ? menueSchliessen() : menueZeigen(); }
 });
 addEventListener('pointerdown', () => document.body.classList.remove('tasten'));
 let vorher = new Set();
@@ -361,10 +407,14 @@ function controller() {
     if (k(12) || ay < -0.6) jetzt.add('hoch'); if (k(13) || ay > 0.6) jetzt.add('runter');
     if (k(14) || ax < -0.6) jetzt.add('links'); if (k(15) || ax > 0.6) jetzt.add('rechts');
     if (k(0)) jetzt.add('a');
+    if (k(1)) jetzt.add('b');
+    if (k(9)) jetzt.add('start');
   }
   const neu = (n) => jetzt.has(n) && !vorher.has(n);
   if (neu('links')) wandere(-1, 0); if (neu('rechts')) wandere(1, 0); if (neu('hoch')) wandere(0, -1); if (neu('runter')) wandere(0, 1);
-  if (neu('a')) { document.body.classList.add('tasten'); const b = document.activeElement; if (b && b.tagName === 'BUTTON' && app.contains(b)) b.click(); else wandere(0, 1); }
+  if (neu('a')) { document.body.classList.add('tasten'); const b = document.activeElement; if (b && b.tagName === 'BUTTON' && (menueOffen() ? menue : app).contains(b)) b.click(); else wandere(0, 1); }
+  // START öffnet und schließt das Spielmenü. B hat sonst nichts zu tun, also auch: B öffnet es, B schließt es.
+  if (neu('start') || neu('b')) { document.body.classList.add('tasten'); menueOffen() ? menueSchliessen() : menueZeigen(); }
   vorher = jetzt;
   requestAnimationFrame(controller);
 }

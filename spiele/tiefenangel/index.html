@@ -12,6 +12,7 @@
 // beendet das Sinken. Auf dem Weg nach oben so viele Fische einsammeln wie möglich. Quallen meiden: Beim Sinken
 // stoppen sie den Haken ohne Fang, beim Aufholen kosten sie den letzten Fisch. Ganz unten liegt eine Perle.
 // Drei Würfe, jeder tiefer als der letzte. Links/rechts lenkt, am Handy die linke oder rechte Bildhälfte halten.
+// START, Esc, B oder ☰ öffnen das Spielmenü: Weiter, Wurf neu, Neues Spiel, Zum Titel.
 const B = 64, H = 96, OBEN = -18, BOOT_X = 24, SPITZE_X = BOOT_X + 8, SPITZE_Y = -11;
 const WURF_TIEFE = [420, 620, 820];
 const WERT = { klein: 1, mittel: 3, gross: 8, perle: 10 };
@@ -44,12 +45,92 @@ function lenkung(ein) {
 
 const zufall = (a, b) => a + Math.random() * (b - a);
 
+// ---------- Spielmenü: aus jedem Wurf zurück ----------
+// START, Esc, B oder der Knopf ☰ oben rechts öffnen es. Solange es offen ist, rechnet schritt() nichts weiter:
+// Fische, Haken und Meldungen stehen still. Die Tafel liegt über dem LCD und geht mit Steuerkreuz, Pfeilen, A/Enter und Tippen.
+const menue = { offen: false, wahl: 0, frage: null, punkte: [] };
+const menueEl = document.createElement('div'), menueKnopf = document.createElement('button');
+menueEl.id = 'spielMenue'; menueEl.hidden = true;
+menueKnopf.id = 'menueKnopf'; menueKnopf.type = 'button'; menueKnopf.textContent = '☰'; menueKnopf.title = 'Menü'; menueKnopf.hidden = true;
+menueKnopf.setAttribute('aria-label', 'Menü');
+const menueStil = document.createElement('style');
+menueStil.textContent = `
+  #menueKnopf { position: fixed; z-index: 2; top: calc(env(safe-area-inset-top, 0px) + 10px); right: calc(env(safe-area-inset-right, 0px) + 10px);
+    width: 44px; height: 44px; padding: 0; border: 0; border-radius: 10px; background: #1e1f22; color: #c3d1a5; font: 700 24px/44px system-ui, sans-serif;
+    box-shadow: inset 0 0 0 2px #45464c; opacity: .8; cursor: pointer; touch-action: manipulation; }
+  #spielMenue { position: fixed; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; background: #2b2c30b0; touch-action: manipulation; }
+  #spielMenue .tafel { width: min(280px, calc(100vw - 40px)); padding: 14px; display: flex; flex-direction: column; gap: 4px; border-radius: 6px;
+    background: #c3d1a5; color: #1b2416; box-shadow: inset 0 0 0 4px #1b2416, 0 0 0 8px #1e1f22;
+    font: 700 18px/1.2 ui-monospace, Menlo, Consolas, monospace; text-transform: uppercase; letter-spacing: .06em; }
+  #spielMenue b { text-align: center; padding: 4px 0 8px; font-size: 20px; }
+  #spielMenue button { position: relative; padding: 9px 10px 9px 28px; border: 0; border-radius: 3px; background: none; color: inherit; text-align: left;
+    font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+  #spielMenue button.wahl { background: #1b2416; color: #c3d1a5; }
+  #spielMenue button.wahl::before { content: '▶'; position: absolute; left: 9px; top: 50%; transform: translateY(-50%); font-size: 12px; }
+  #spielMenue[hidden], #menueKnopf[hidden] { display: none; }`;
+if (!new URLSearchParams(location.search).has('bild')) document.body.append(menueStil, menueKnopf, menueEl);   // ?bild: das Standbild bleibt ohne Knopf
+// Tippen auf Knopf und Tafel soll nicht zugleich den Haken lenken
+for (const art of ['pointerdown', 'pointerup']) { menueKnopf.addEventListener(art, (e) => e.stopPropagation()); menueEl.addEventListener(art, (e) => e.stopPropagation()); }
+menueKnopf.addEventListener('click', () => menueZeigen());
+menueEl.addEventListener('click', (e) => { if (e.target === menueEl) menueSchliessen(); });   // daneben tippen: weiter
+
+const menueMoeglich = () => zustand !== 'titel';
+function menuePunkte() {
+  const laeuft = zustand === 'sinkt' || zustand === 'steigt', vorbei = zustand === 'ende';
+  const p = [{ id: 'weiter', text: 'Weiter', tun: () => {} }];
+  if (laeuft) p.push({ id: 'wurf', text: 'Wurf neu', frage: true, tun: () => neuerWurf() });
+  p.push({ id: 'neu', text: vorbei ? 'Nochmal' : 'Neues Spiel', frage: !vorbei, tun: () => neuesSpiel() });
+  p.push({ id: 'titel', text: 'Zum Titel', frage: !vorbei, tun: () => { zustand = 'titel'; } });
+  return p;
+}
+function menueZeigen() {
+  if (!menueMoeglich() || menue.offen) return;
+  Object.assign(menue, { offen: true, wahl: 0, frage: null });
+  menueBauen(); LCD.ton(660, 0.05, { laut: 0.04 });
+}
+function menueSchliessen() { menue.offen = false; menue.frage = null; menueEl.hidden = true; }
+function menueBauen() {
+  menue.punkte = menuePunkte();
+  const tafel = document.createElement('div'), kopf = document.createElement('b');
+  tafel.className = 'tafel'; kopf.textContent = 'Menü'; tafel.append(kopf);
+  menue.punkte.forEach((p, i) => {
+    const k = document.createElement('button');
+    k.type = 'button'; k.tabIndex = -1; k.className = i === menue.wahl ? 'wahl' : '';
+    k.textContent = menue.frage === p.id ? 'Wirklich? Noch mal' : p.text;
+    k.addEventListener('click', () => { menue.wahl = i; menueWaehlen(i); });
+    tafel.append(k);
+  });
+  menueEl.replaceChildren(tafel); menueEl.hidden = false;
+}
+function menueWaehlen(i) {
+  const p = menue.punkte[i]; if (!p) return;
+  if (p.frage && menue.frage !== p.id) { menue.frage = p.id; menueBauen(); LCD.ton(330, 0.08, { laut: 0.04 }); return; }   // Was Fortschritt kostet: einmal nachfragen
+  menueSchliessen(); p.tun();
+}
+function menueSteuern(ein) {
+  const r = (ein.gedrueckt('runter') ? 1 : 0) - (ein.gedrueckt('hoch') ? 1 : 0), n = menue.punkte.length;
+  if (r) { menue.wahl = (menue.wahl + r + n) % n; menue.frage = null; menueBauen(); LCD.ton(520, 0.03, { laut: 0.03 }); }
+  if (ein.gedrueckt('a')) menueWaehlen(menue.wahl);
+  else if (ein.gedrueckt('b') || ein.gedrueckt('start')) menueSchliessen();
+}
+// Esc allein öffnet und schließt. Umschalt+Esc und Pos1 gehören der CoMsole: Umschalt zählt bei lcd.js als B,
+// darum zählt B hier nur, wenn Umschalt weder gehalten noch seit dem letzten Schritt gedrückt wurde.
+let umschalt = false, umschaltNeu = false;
+function echtesB(ein) { const b = ein.gedrueckt('b') && !umschalt && !umschaltNeu; umschaltNeu = false; return b; }
+addEventListener('keydown', (e) => {
+  umschalt = e.shiftKey; if (e.key === 'Shift') umschaltNeu = true;
+  if (e.key !== 'Escape' || e.shiftKey) return;
+  e.preventDefault(); menue.offen ? menueSchliessen() : menueZeigen();
+});
+addEventListener('keyup', (e) => { umschalt = e.shiftKey; });
+
 function tier(typ, y) {
   const bild = BILD[typ], b = bild[0].length, h = bild.length;
   const v = zufall(...TEMPO[typ]) * (Math.random() < 0.5 ? -1 : 1);
   return { typ, x: zufall(0, B - b), y, v, b, h, lebt: true };
 }
 
+function neuesSpiel() { wurf = 0; gesamt = 0; neuerWurf(); }
 function neuerWurf() {
   maxT = WURF_TIEFE[wurf]; hx = 32; tiefe = 4; fang = []; punkte = 0; meldung = null; tiere = [];
   // Je tiefer, desto dichter und wertvoller
@@ -76,9 +157,13 @@ function fange(f) {
 function zapp() { LCD.ton(180, 0.25, { bis: 70, art: 'sawtooth', laut: 0.05 }); }
 
 function schritt(ein) {
-  const los = ein.gedrueckt('a') || ein.gedrueckt('start');
+  const b = echtesB(ein);
+  menueKnopf.hidden = menue.offen || !menueMoeglich();
+  if (menue.offen) { menueSteuern(ein); return; }   // Menü offen: alles steht
+  if (zustand === 'titel') { if (ein.gedrueckt('a') || ein.gedrueckt('start')) neuesSpiel(); return; }
+  if (ein.gedrueckt('start') || (b && zustand !== 'ende')) { menueZeigen(); return; }
+  const los = ein.gedrueckt('a');
   if (meldung && --meldung.zeit <= 0) meldung = null;
-  if (zustand === 'titel') { if (los) { wurf = 0; gesamt = 0; neuerWurf(); } return; }
   if (zustand === 'bilanz') {
     if (--warten <= 0 && los) {
       if (++wurf < WURF_TIEFE.length) neuerWurf();
@@ -89,7 +174,12 @@ function schritt(ein) {
     }
     return;
   }
-  if (zustand === 'ende') { if (--warten <= 0 && los) zustand = 'titel'; return; }
+  if (zustand === 'ende') {
+    if (--warten > 0) return;
+    if (los) neuesSpiel();
+    else if (b) zustand = 'titel';
+    return;
+  }
 
   for (const f of tiere) {
     if (!f.lebt) continue;
@@ -192,11 +282,12 @@ function zeichne(g, t) {
     if (warten <= 0 && t % 60 < 40) g.textMitte('A: WEITER', 67);
   }
   if (zustand === 'ende') {
-    g.kasten(4, 30, 56, 50);
+    g.kasten(4, 30, 56, 56);
     g.textMitte('FEIERABEND', 34);
     g.textMitte(gesamt, 44, 2, 2);
     g.textMitte(neuerRekord ? 'NEUER REKORD' : 'REKORD ' + rekord, 58, neuerRekord ? 2 : 1);
-    if (warten <= 0 && t % 60 < 40) g.textMitte('A: NOCHMAL', 70);
+    if (warten <= 0 && t % 60 < 40) g.textMitte('A: NOCHMAL', 69);
+    if (warten <= 0) g.textMitte('B: TITEL', 77, 1);
   }
 }
 
