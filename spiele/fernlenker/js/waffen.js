@@ -23,17 +23,28 @@ export const ITEMS = {
   blitz: { name: 'Blitz', farbe: '#fff35a', munition: 1 },           // alle anderen schrumpfen kurz
 };
 
-// Wer weiter hinten liegt, bekommt die besseren Sachen. anteil: 0 = vorne, 1 = ganz hinten
-export function zieheItem(anteil, zufall = Math.random) {
-  const vorne = { oel: 20, mine: 18, kugel: 24, schild: 14, turbo: 12, schleim: 16, huepfer: 12 };
-  const hinten = { rakete: 22, turbo: 22, stoer: 16, kugel: 12, schild: 6, nitro: 18, dreirakete: 14, blitz: 7, huepfer: 6 };
-  const t = Math.max(0, Math.min(1, anteil));
+// Je weiter vorne, desto schlechter der Gegenstand. anteil: 0 = Erster, 1 = Letzter.
+// Drei Töpfe, dazwischen wird gemischt: Der Erste bekommt nur Abwehr und Kleinkram (kein Turbo, keine Rakete),
+// das Mittelfeld die normalen Sachen, die Letzten fast nur die dicken Dinger.
+// Die Kurve ist nach vorne gedrückt (hoch 1,5): Schon der Zweite von acht ist noch nah am Topf des Ersten.
+const TOPF = {
+  vorne: { oel: 26, mine: 22, schleim: 20, huepfer: 16, schild: 10, kugel: 6 },
+  mitte: { kugel: 22, turbo: 20, rakete: 14, schild: 12, oel: 7, mine: 7, schleim: 7, huepfer: 7, stoer: 6, nitro: 4 },
+  hinten: { nitro: 24, dreirakete: 20, rakete: 18, blitz: 14, stoer: 14, turbo: 10 },
+};
+export function itemGewichte(anteil) {
+  const t = Math.max(0, Math.min(1, anteil)) ** 1.5 * 2; // 0 = vorne, 1 = Mitte, 2 = hinten
+  const [von, nach, m] = t < 1 ? [TOPF.vorne, TOPF.mitte, t] : [TOPF.mitte, TOPF.hinten, t - 1];
   const gewicht = {};
-  for (const k of Object.keys(ITEMS)) gewicht[k] = (vorne[k] || 2) * (1 - t) + (hinten[k] || 2) * t;
+  for (const k of Object.keys(ITEMS)) gewicht[k] = (von[k] || 0) * (1 - m) + (nach[k] || 0) * m;
+  return gewicht;
+}
+export function zieheItem(anteil, zufall = Math.random) {
+  const gewicht = itemGewichte(anteil);
   let summe = 0; for (const k in gewicht) summe += gewicht[k];
   let r = zufall() * summe;
-  for (const k in gewicht) { r -= gewicht[k]; if (r <= 0) return k; }
-  return 'turbo';
+  for (const k in gewicht) { r -= gewicht[k]; if (r < 0) return k; }
+  return 'kugel';
 }
 
 // ---------- Modelle ----------
