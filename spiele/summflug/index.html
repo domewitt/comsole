@@ -5,10 +5,37 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Summflug</title>
 <script src="lcd.js"></script>
+<style>
+  /* Spielmenü im Look des LCD-Displays */
+  #menueKnopf { position: fixed; z-index: 2; top: calc(env(safe-area-inset-top, 0px) + 10px); right: calc(env(safe-area-inset-right, 0px) + 10px);
+    width: 44px; height: 44px; padding: 0; border: 3px solid #1e1f22; border-radius: 10px; background: #c3d1a5; color: #1b2416;
+    font: 700 22px/1 system-ui, sans-serif; cursor: pointer; opacity: .85; touch-action: manipulation; }
+  #spielMenue { position: fixed; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; background: rgba(20, 21, 24, .55); }
+  #spielMenue[hidden], #menueKnopf[hidden] { display: none; }
+  #spielMenue .tafel { display: flex; flex-direction: column; gap: 8px; min-width: 220px; max-width: calc(100vw - 40px); padding: 16px;
+    background: #c3d1a5; color: #1b2416; border: 4px solid #1e1f22; border-radius: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, .5);
+    font: 700 16px/1.2 ui-monospace, Menlo, Consolas, monospace; text-transform: uppercase; letter-spacing: .06em; }
+  #spielMenue h2 { margin: 0 0 4px; text-align: center; font-size: 22px; letter-spacing: .2em; }
+  #spielMenue button { font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; background: transparent;
+    border: 2px solid #1b2416; border-radius: 6px; padding: 10px 12px; text-align: left; cursor: pointer; touch-action: manipulation; }
+  #spielMenue button.wahl { background: #1b2416; color: #c3d1a5; }
+  #spielMenue .hinweis { margin: 2px 0 0; font-size: 11px; text-align: center; color: #7b8a60; }
+</style>
 </head>
 <body>
+<button id="menueKnopf" type="button" tabindex="-1" title="Menü" aria-label="Menü" hidden>☰</button>
+<div id="spielMenue" hidden>
+  <div class="tafel">
+    <h2>Menü</h2>
+    <button id="menueWeiter" type="button" tabindex="-1">Weiterspielen</button>
+    <button id="menueNeu" type="button" tabindex="-1">Neu starten</button>
+    <button id="menueTitel" type="button" tabindex="-1">Zum Titel</button>
+    <p class="hinweis">▲▼ wählen · A ok · B zurück</p>
+  </div>
+</div>
 <script>
 // Summflug: Eine Biene fliegt durch die Lücken in den Hecken. Jeder Druck auf A (oder Tippen) gibt Schwung nach oben.
+// START, B, Esc oder ☰ öffnen das Spielmenü.
 const B = 64, H = 96, BODEN = 88, BX = 16;
 const BREIT = 10, LUECKE = 30, ABSTAND = 38;
 
@@ -26,6 +53,7 @@ neu();
 function flattern() { vy = -1.85; schwung = 8; LCD.ton(520, 0.06, { bis: 780, laut: 0.04 }); }
 
 function schritt(ein) {
+  if (menueSchritt(ein)) return; // Spielmenü offen: alles steht
   const drueckt = ein.gedrueckt('a') || ein.gedrueckt('hoch') || ein.gedrueckt('start');
   for (const w of wolken) { w.x -= zustand === 'spiel' ? 0.15 : 0.08; if (w.x < -12) { w.x = B + 4; w.y = 4 + Math.random() * 30; } }
   if (schwung) schwung--;
@@ -34,7 +62,10 @@ function schritt(ein) {
   if (zustand === 'faellt' || zustand === 'aus') {
     if (y < BODEN - 5) { vy = Math.min(vy + 0.15, 3); y = Math.min(y + vy, BODEN - 5); }
     else if (zustand === 'faellt') { zustand = 'aus'; warten = 40; }
-    if (zustand === 'aus' && --warten <= 0 && drueckt) { neu(); zustand = 'spiel'; flattern(); }
+    if (zustand === 'aus' && --warten <= 0) {
+      if (ein.gedrueckt('b')) zustand = 'titel';
+      else if (drueckt) { neu(); zustand = 'spiel'; flattern(); }
+    }
     return;
   }
 
@@ -117,10 +148,11 @@ function zeichne(g, t) {
   g.rechteck(Math.round((B - g.textBreite(p, 2)) / 2) - 1, 3, g.textBreite(p, 2) + 2, 12, 0);
   g.textMitte(p, 4, 2, 2);
   if (zustand === 'aus') {
-    g.kasten(6, 30, 52, 32);
+    g.kasten(6, 30, 52, 39);
     g.textMitte('AUTSCH!', 34);
     g.textMitte(neuerRekord ? 'NEUER REKORD' : 'REKORD ' + rekord, 43, neuerRekord ? 2 : 1);
     if (warten <= 0 && t % 60 < 40) g.textMitte('A: NOCHMAL', 53);
+    if (warten <= 0) g.textMitte('B: TITEL', 61, 1);
   }
 }
 
@@ -148,6 +180,66 @@ function bildspeicher2() {
   for (let i = 0; i < 33; i += 4) { k.px(i, H2 + 2, 1); k.px(i + 1, H2 + 3, 1); }
   return k;
 }
+
+// ---------- Spielmenü: aus jeder Lage zurück ----------
+// START, Esc, ☰ oder B (B hat hier sonst nichts zu tun) öffnen es. Solange es offen ist, läuft schritt() nicht weiter.
+const $ = (s) => document.querySelector(s);
+let menueWahl = 0, menueFrage = null, escGedrueckt = false;
+const menuePunkte = () => [$('#menueWeiter'), $('#menueNeu'), $('#menueTitel')];
+function spielMenueOffen() { return !$('#spielMenue').hidden; }
+function spielMenueZeigen() {
+  if (zustand === 'titel' || spielMenueOffen()) return;
+  menueWahl = 0; menueFrage = null;
+  $('#spielMenue').hidden = false;
+  spielMenueBauen();
+  LCD.ton(660, 0.04, { laut: 0.04 });
+}
+function spielMenueBauen() {
+  const vorbei = zustand !== 'spiel'; // beim Fallen ist der Flug schon vorbei
+  $('#menueWeiter').textContent = vorbei ? 'Zurück' : 'Weiterspielen';
+  $('#menueNeu').textContent = menueFrage === 'neu' ? 'Wirklich? Noch mal drücken' : vorbei ? 'Nochmal' : 'Neu starten';
+  $('#menueTitel').textContent = menueFrage === 'titel' ? 'Wirklich? Noch mal drücken' : 'Zum Titel';
+  menuePunkte().forEach((b, i) => b.classList.toggle('wahl', i === menueWahl));
+}
+function spielMenueSchliessen() {
+  menueFrage = null;
+  $('#spielMenue').hidden = true;
+}
+function menueWaehle(was) {
+  LCD.ton(520, 0.03, { laut: 0.04 });
+  if (was === 'weiter') return spielMenueSchliessen();
+  // Mitten im Flug kostet das die Punkte: einmal nachfragen
+  if (zustand === 'spiel' && menueFrage !== was) { menueFrage = was; menueWahl = menuePunkte().indexOf($(was === 'neu' ? '#menueNeu' : '#menueTitel')); spielMenueBauen(); return; }
+  spielMenueSchliessen();
+  if (was === 'neu') { neu(); zustand = 'spiel'; flattern(); } else zustand = 'titel';
+}
+// Select (Taste 8) + START gehört der CoMsole
+function selectGehalten() {
+  try { return [...(navigator.getGamepads?.() || [])].some((p) => p && p.buttons[8] && p.buttons[8].pressed); } catch { return false; }
+}
+// Läuft zu Beginn jedes Schritts. Gibt true zurück, solange das Menü offen ist (dann steht das Spiel).
+function menueSchritt(ein) {
+  const esc = escGedrueckt; escGedrueckt = false;
+  const start = ein.gedrueckt('start') && !selectGehalten();
+  if (spielMenueOffen()) {
+    const l = menuePunkte();
+    if (ein.gedrueckt('hoch') || ein.gedrueckt('runter')) {
+      menueWahl = (menueWahl + (ein.gedrueckt('hoch') ? l.length - 1 : 1)) % l.length;
+      menueFrage = null; spielMenueBauen(); LCD.ton(440, 0.02, { laut: 0.03 });
+    } else if (ein.gedrueckt('a')) l[menueWahl].click();
+    else if (ein.gedrueckt('b') || start || esc) { LCD.ton(520, 0.03, { laut: 0.04 }); spielMenueSchliessen(); }
+    $('#menueKnopf').hidden = true;
+    return true; // auch im Schritt, in dem es zugeht, nichts weiter auslösen
+  }
+  if (zustand !== 'titel' && (start || esc || (zustand !== 'aus' && ein.gedrueckt('b')))) { spielMenueZeigen(); return true; }
+  $('#menueKnopf').hidden = zustand === 'titel';
+  return false;
+}
+$('#menueKnopf').addEventListener('click', () => spielMenueZeigen());
+$('#menueWeiter').addEventListener('click', () => menueWaehle('weiter'));
+$('#menueNeu').addEventListener('click', () => menueWaehle('neu'));
+$('#menueTitel').addEventListener('click', () => menueWaehle('titel'));
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.shiftKey) { escGedrueckt = true; e.preventDefault(); } });
 
 LCD.spiel({ breite: B, hoehe: H, touch: 'tipp', schritt, zeichne, titelbild });
 </script>

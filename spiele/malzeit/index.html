@@ -25,7 +25,7 @@
 // Holzkisten in den Spuren geben Boni (Turbo, Doppelrohr, Riese), Pulverfässer fegen zerschossen die Roten weg,
 // und wird die Burg schwach, macht sie einen Ausfall.
 // Steuerung: Steuerkreuz/Pfeiltasten oder wischen bzw. links/rechts tippen wechselt die Spur.
-// A/B/Leertaste oder der Riesen-Knopf ruft den Riesen. START/Esc: Levelauswahl.
+// A/B/Leertaste oder der Riesen-Knopf ruft den Riesen. START/Esc/☰: Spielmenü (Weiterspielen, Burg neu, Zum Titel).
 
 // ===================== Grundlagen =====================
 const PARAM = new URLSearchParams(location.search);
@@ -198,6 +198,8 @@ const KISTE = { turbo: { name: 'TURBO', farbe: '#e8812f' }, doppel: { name: 'DOP
 
 // ===================== Zustand =====================
 let modus = BILD ? 'bild' : 'titel', wahl = 0, nr = 0, lv = null;
+let pause = null;      // Spielmenü: null oder { wahl, frage }. Solange es offen ist, steht das Spiel.
+let endWahl = 0;       // gewählter Knopf auf der Endkarte
 let wir = [], rote = [], fetzen = [], reihen = [], riesen = [], kisten = [], schilder = [], rauch = [];
 let spur = 1, kanoneX = 50, feuerUhr = 0, ladung = 0, zaunHP = 0, burgHP = 0, zeit = 0, ende = null, roteUhr = 0, brockenUhr = 0;
 let turbo = 0, doppel = 0, rueck = 0, muendung = 0, beben = 0, fassUhr = 0, ausfaelle = 0, stat = {};
@@ -216,6 +218,7 @@ function starte(i) {
   spur = 1; kanoneX = 50; feuerUhr = 0.3; ladung = 0; zaunHP = ZAUN; burgHP = lv.burg; zeit = 0; ende = null; roteUhr = 1.5; brockenUhr = lv.rote.brocken || 0;
   turbo = 0; doppel = 0; rueck = 0; muendung = 0; beben = 0; fassUhr = (lv.faesser || 0) * 0.7; ausfaelle = 0;
   stat = { schuss: 0, max: 0, kisten: 0, faesser: 0 };
+  pause = null; endWahl = 0; finger = null;
 }
 
 // ===================== Ablauf =====================
@@ -405,15 +408,61 @@ addEventListener('keydown', (e) => {
     else if (e.key === ' ' || e.key === 'Enter') bestaetige();
     return;
   }
+  const o = e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W', u = e.key === 'ArrowDown' || e.key === 's' || e.key === 'S';
+  const esc = e.key === 'Escape' && !e.shiftKey;   // Umschalt+Esc gehört der CoMsole
+  if (pause) {
+    if (o || l) pauseWaehle(-1); else if (u || r) pauseWaehle(1);
+    else if (e.key === ' ' || e.key === 'Enter') pauseDruecke();
+    else if (esc || e.key === 'Backspace' || e.key === 'x' || e.key === 'X') pauseZu();
+    return;
+  }
+  if (ende) {
+    if (o || l) endWaehle(-1); else if (u || r) endWaehle(1);
+    else if (e.key === ' ' || e.key === 'Enter' || e.key === 'x' || e.key === 'X' || e.key === 'Shift') bestaetige();
+    else if (esc) zumTitel();
+    return;
+  }
   if (l) wechsle(-1); else if (r) wechsle(1);
-  else if (e.key === ' ' || e.key === 'Enter' || e.key === 'x' || e.key === 'X' || e.key === 'Shift') { if (ende) bestaetige(); else rufeRiesen(); }
-  else if (e.key === 'Escape' && !e.shiftKey) menue();
+  else if (e.key === ' ' || e.key === 'Enter' || e.key === 'x' || e.key === 'X' || e.key === 'Shift') rufeRiesen();
+  else if (esc) menue();
 });
 function bestaetige() {
   if (modus === 'titel') { if (offen(wahl)) starte(wahl); else TON.zaun(); }
-  else if (ende && ende.zeit > 0.8) { if (ende.sieg && nr + 1 < LEVEL.length) starte(nr + 1); else if (ende.sieg) { modus = 'titel'; wahl = nr; } else starte(nr); }
+  else if (ende && ende.zeit > 0.8) { const k = endKnoepfe()[endWahl]; if (k) k.tu(); }
 }
-function menue() { if (modus === 'spiel') { modus = 'titel'; wahl = nr; } }
+function zumTitel() { modus = 'titel'; wahl = nr; pause = null; }
+
+// ===================== Spielmenü: aus jeder Burg zurück =====================
+// ☰, START oder Esc öffnen es. Solange es offen ist, steht das Spiel still.
+// B bleibt der Riese, darum öffnet B das Menü nicht, schließt es aber.
+function menue() {
+  if (modus !== 'spiel' || ende || pause) return;
+  pause = { wahl: 0, frage: null }; finger = null;
+  ton(420, 0.04, { laut: 0.04 });
+}
+function pauseZu() { pause = null; ton(420, 0.04, { laut: 0.04 }); }
+const PAUSE_KNOEPFE = [
+  { name: 'Weiterspielen', tu: pauseZu },
+  { name: 'Burg neu beginnen', frage: 'neu', tu: () => starte(nr) },
+  { name: 'Zum Titel', frage: 'titel', tu: zumTitel },
+];
+function pauseWaehle(d) { pause.wahl = (pause.wahl + d + PAUSE_KNOEPFE.length) % PAUSE_KNOEPFE.length; ton(420, 0.04, { laut: 0.04 }); }
+function pauseDruecke(i = pause.wahl) {
+  const k = PAUSE_KNOEPFE[i];
+  pause.wahl = i;
+  // Was den Fortschritt dieser Burg kostet, fragt einmal nach
+  if (k.frage && pause.frage !== k.frage) { pause.frage = k.frage; TON.halb(); return; }
+  k.tu();
+}
+// Knöpfe auf der Endkarte: immer Nochmal und Zum Titel, nach einem Sieg zuerst die nächste Burg
+function endKnoepfe() {
+  const l = [];
+  if (ende && ende.sieg && nr + 1 < LEVEL.length) l.push({ name: 'Nächste Burg', tu: () => starte(nr + 1) });
+  l.push({ name: 'Nochmal', tu: () => starte(nr) });
+  l.push({ name: 'Zum Titel', tu: zumTitel });
+  return l;
+}
+function endWaehle(d) { const n = endKnoepfe().length; endWahl = (endWahl + d + n) % n; ton(420, 0.04, { laut: 0.04 }); }
 function waehle(dx, dy) { const sp = layoutTitel().spalten; wahl = kl(wahl + dx + dy * sp, 0, LEVEL.length - 1); ton(420, 0.04, { laut: 0.04 }); }
 
 let pads = {};
@@ -431,9 +480,16 @@ function leseController() {
     if (modus === 'titel') {
       if (d('l')) waehle(-1, 0); if (d('r')) waehle(1, 0); if (d('o')) waehle(0, -1); if (d('u')) waehle(0, 1);
       if (d('a') || d('st')) bestaetige();
+    } else if (modus === 'spiel' && pause) {
+      if (d('o') || d('l')) pauseWaehle(-1); if (d('u') || d('r')) pauseWaehle(1);
+      if (d('a')) pauseDruecke(); else if (d('b') || d('st')) pauseZu();
+    } else if (modus === 'spiel' && ende) {
+      if (d('o') || d('l')) endWaehle(-1); if (d('u') || d('r')) endWaehle(1);
+      if (d('a') || d('b')) bestaetige();
+      if (d('st')) zumTitel();
     } else if (modus === 'spiel') {
       if (d('l')) wechsle(-1); if (d('r')) wechsle(1);
-      if (d('a') || d('b')) { if (ende) bestaetige(); else rufeRiesen(); }
+      if (d('a') || d('b')) rufeRiesen();
       if (d('st')) menue();
     }
     pads[p.index] = n;
@@ -446,10 +502,17 @@ leinwand.addEventListener('pointerdown', (e) => {
   e.preventDefault(); tonAn();
   if (modus === 'titel') { const t = layoutTitel(); t.kacheln.forEach((k, i) => { if (e.clientX >= k.x && e.clientX <= k.x + k.w && e.clientY >= k.y && e.clientY <= k.y + k.h) { wahl = i; bestaetige(); } }); return; }
   if (modus !== 'spiel') return;
-  if (ende) { bestaetige(); return; }
+  const drin = (k) => e.clientX >= k.x && e.clientX <= k.x + k.w && e.clientY >= k.y && e.clientY <= k.y + k.h;
+  if (pause) { layoutPause().knoepfe.forEach((k, i) => { if (drin(k)) pauseDruecke(i); }); return; }
+  if (ende) {
+    // Ein Knopf der Endkarte, sonst wie bisher: Tippen nimmt den ersten
+    const i = layoutEnde().knoepfe.findIndex(drin);
+    if (i >= 0) endWahl = i;
+    bestaetige(); return;
+  }
   const h = layoutSpiel(), k = h.knopfRiese, m = h.knopfMenue;
   if ((e.clientX - k.x) ** 2 + (e.clientY - k.y) ** 2 <= k.r * k.r) { rufeRiesen(); return; }
-  if (e.clientX >= m.x && e.clientX <= m.x + m.w && e.clientY >= m.y && e.clientY <= m.y + m.h) { menue(); return; }
+  if (drin(m)) { menue(); return; }
   finger = { id: e.pointerId, x: e.clientX, y: e.clientY, gewischt: false };
 });
 leinwand.addEventListener('pointermove', (e) => {
@@ -485,6 +548,18 @@ function layoutSpiel() {
     knopfRiese: { x: B - RAND.r - kr - 12, y: H - RAND.u - kr - 14, r: kr },
     knopfMenue: { x: B - RAND.r - kopf * 0.85 - 8, y: o, w: kopf * 0.85, h: kopf * 0.85 },
   };
+}
+function layoutPause() {
+  const w = Math.min(B * 0.82, 360), bh = kl(H * 0.085, 38, 52), gap = bh * 0.25, kopf = bh * 1.7;
+  const hh = kopf + PAUSE_KNOEPFE.length * (bh + gap) + gap, x = (B - w) / 2, y = (H - hh) / 2;
+  return { x, y, w, hh, kopf, knoepfe: PAUSE_KNOEPFE.map((_, i) => ({ x: x + w * 0.1, y: y + kopf + gap + i * (bh + gap), w: w * 0.8, h: bh })) };
+}
+function endKarte() { return { w: Math.min(B * 0.82, 420), hh: Math.min(H * 0.36, 250) }; }
+function layoutEnde() {
+  // Die Knöpfe stehen nebeneinander unter der Karte
+  const { w, hh } = endKarte(), n = endKnoepfe().length, gap = 8, bh = kl(H * 0.075, 34, 46);
+  const bw = (w - gap * (n - 1)) / n, y = H / 2 + hh / 2 + 12;
+  return { knoepfe: endKnoepfe().map((_, i) => ({ x: B / 2 - w / 2 + i * (bw + gap), y, w: bw, h: bh })) };
 }
 function layoutTitel() {
   const quer = B > H * 1.1, spalten = quer ? 3 : 2, zeilen = Math.ceil(LEVEL.length / spalten);
@@ -973,7 +1048,7 @@ function zeichneSpiel() {
   E = Math.max(0.7, Math.min(B, H) / 400);
   schicht('himmel', himmel); wolken(); schicht('boden', boden);
   g.save();
-  if (beben > 0) { const st = beben * beben * Math.min(B, H) * 0.02; g.translate((Math.random() - 0.5) * st, (Math.random() - 0.5) * st); }
+  if (beben > 0 && !pause) { const st = beben * beben * Math.min(B, H) * 0.02; g.translate((Math.random() - 0.5) * st, (Math.random() - 0.5) * st); }
   zaunAnzeige(); burgZeichnen(); welt(); kanoneZeichnen();
   g.restore();
   korn();
@@ -984,7 +1059,7 @@ function zeichneSpiel() {
   for (let i = 0; i < 3; i++) herzZeichnen(RAND.l + 20 + i * hr * 2.6, ky, hr, i < sterne() && zaunHP > 0);
   text(`${nr + 1} · ${lv.name}`, B / 2, ky, Math.min(h.kopf * 0.36, 24), FARBE.tinte, { breite: B * 0.5 });
   text(`Zaun ${Math.max(0, zaunHP)} · ${wir.length} unterwegs`, B / 2, h.o + h.kopf * 0.8, Math.min(h.kopf * 0.24, 14), 'rgba(45,42,50,0.75)', { gewicht: 700, breite: B * 0.5 });
-  knopfMenue(h.knopfMenue);
+  if (!ende) knopfMenue(h.knopfMenue);
   boniZeichnen(h);
   if (zeit < 4.5 && !ende) {
     g.save(); g.globalAlpha = kl((4.5 - zeit) / 0.5, 0, 1);
@@ -994,9 +1069,10 @@ function zeichneSpiel() {
     g.restore();
   }
   if (ende) endeZeichnen();
+  if (pause) pauseZeichnen();
 }
 function endeZeichnen() {
-  const a = kl((ende.zeit - (ende.sieg ? 0.9 : 0.2)) / 0.3, 0, 1), w = Math.min(B * 0.82, 420), hh = Math.min(H * 0.36, 250);
+  const a = kl((ende.zeit - (ende.sieg ? 0.9 : 0.2)) / 0.3, 0, 1), { w, hh } = endKarte();
   if (a <= 0) return;
   g.save(); g.globalAlpha = a; g.translate(B / 2, H / 2); g.rotate(-0.02); g.scale(0.9 + a * 0.1, 0.9 + a * 0.1);
   papier(zackRechteck(-w / 2, -hh / 2, w, hh, 9, 2, 9), FARBE.weiss, { hoehe: 1.6 });
@@ -1008,8 +1084,35 @@ function endeZeichnen() {
   const zahl = (n) => n.toLocaleString('de-DE');
   text(`${zahl(stat.schuss)} Schüsse · bis zu ${zahl(stat.max)} unterwegs`, 0, hh * 0.15, hh * 0.065, 'rgba(45,42,50,0.75)', { gewicht: 700, breite: w * 0.85 });
   text(`${stat.kisten} ${stat.kisten === 1 ? 'Kiste' : 'Kisten'} · ${stat.faesser} ${stat.faesser === 1 ? 'Fass' : 'Fässer'} gesprengt`, 0, hh * 0.25, hh * 0.065, 'rgba(45,42,50,0.75)', { gewicht: 700, breite: w * 0.85 });
-  if (ende.zeit > 1.4 && Math.sin(uhr * 5) > -0.4) text(ende.sieg ? (letzte ? 'A oder Tippen: zur Auswahl' : 'A oder Tippen: nächste Burg') : 'A oder Tippen: noch mal', 0, hh * 0.39, hh * 0.075, FARBE.tinte, { gewicht: 600, breite: w * 0.85 });
+  if (ende.zeit > 1.4 && Math.sin(uhr * 5) > -0.4) text('A oder Tippen: ' + endKnoepfe()[endWahl].name, 0, hh * 0.39, hh * 0.075, FARBE.tinte, { gewicht: 600, breite: w * 0.85 });
   g.restore();
+  g.save(); g.globalAlpha = a;
+  const l = endKnoepfe();
+  layoutEnde().knoepfe.forEach((k, i) => papierKnopf(k, l[i].name, i === endWahl ? FARBE.gold : FARBE.weiss, i === endWahl, 20 + i));
+  g.restore();
+}
+// Ein Papierknopf wie die Kacheln im Titel; der gewählte ist größer und umrandet
+function papierKnopf(k, name, farbe, gewaehlt, seed, schrift = FARBE.tinte) {
+  g.save(); g.translate(k.x + k.w / 2, k.y + k.h / 2); g.rotate((rausch(seed) - 0.5) * 0.05); if (gewaehlt) g.scale(1.05, 1.05);
+  papier(zackRechteck(-k.w / 2, -k.h / 2, k.w, k.h, seed, 1.5, 7), farbe, { hoehe: gewaehlt ? 1.4 : 0.8 });
+  if (gewaehlt) { g.strokeStyle = FARBE.tinte; g.lineWidth = 2.5; g.strokeRect(-k.w / 2 + 4, -k.h / 2 + 4, k.w - 8, k.h - 8); }
+  text(name, 0, 1, Math.min(k.h * 0.42, 20), schrift, { gewicht: 800, breite: k.w - 16 });
+  g.restore();
+}
+function pauseZeichnen() {
+  const p = layoutPause();
+  g.fillStyle = 'rgba(45,42,50,0.38)'; g.fillRect(0, 0, B, H);
+  g.save(); g.translate(B / 2, p.y + p.hh / 2); g.rotate(0.015);
+  papier(zackRechteck(-p.w / 2, -p.hh / 2, p.w, p.hh, 41, 2, 9), FARBE.weiss, { hoehe: 1.6 });
+  klebe(-p.w * 0.36, -p.hh / 2, 64, 18, -0.3, 7); klebe(p.w * 0.36, -p.hh / 2, 64, 18, 0.28, 8);
+  g.restore();
+  text('Pause', B / 2, p.y + p.kopf * 0.38, p.kopf * 0.36, FARBE.tinte, { gewicht: 900 });
+  text(`Burg ${nr + 1} · ${lv.name}`, B / 2, p.y + p.kopf * 0.78, p.kopf * 0.17, 'rgba(45,42,50,0.75)', { gewicht: 700, breite: p.w * 0.85 });
+  p.knoepfe.forEach((k, i) => {
+    const kn = PAUSE_KNOEPFE[i], fragt = pause.frage && pause.frage === kn.frage;
+    const farbe = fragt ? FARBE.rot : i === pause.wahl ? FARBE.gold : FARBE.weiss;
+    papierKnopf(k, fragt ? 'Wirklich? Noch mal drücken' : kn.name, farbe, i === pause.wahl, 50 + i, fragt ? FARBE.weiss : FARBE.tinte);
+  });
 }
 
 function banner(cx, cy, w, gr) {
@@ -1080,9 +1183,10 @@ function zeichneBild() {
 // ===================== Hauptschleife =====================
 let zuletzt = performance.now();
 function lauf(jetzt) {
-  const dt = Math.min(0.04, (jetzt - zuletzt) / 1000); zuletzt = jetzt; uhr += dt;
+  const dt = Math.min(0.04, (jetzt - zuletzt) / 1000); zuletzt = jetzt;
+  if (!pause) uhr += dt;   // Spielmenü offen: auch Fahnen und Wolken stehen still
   leseController();
-  if (modus === 'spiel') schrittSpiel(dt);
+  if (modus === 'spiel' && !pause) schrittSpiel(dt);
   g.setTransform(DPR, 0, 0, DPR, 0, 0);
   if (modus === 'spiel') zeichneSpiel(); else if (modus === 'bild') zeichneBild(); else zeichneTitel();
   requestAnimationFrame(lauf);
