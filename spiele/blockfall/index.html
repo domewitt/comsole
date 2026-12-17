@@ -5,12 +5,39 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Blockfall</title>
 <script src="lcd.js"></script>
+<style>
+  /* Spielmenü im Look des LCD-Displays */
+  #menueKnopf { position: fixed; z-index: 2; top: calc(env(safe-area-inset-top, 0px) + 10px); right: calc(env(safe-area-inset-right, 0px) + 10px);
+    width: 44px; height: 44px; padding: 0; border: 3px solid #1e1f22; border-radius: 10px; background: #c3d1a5; color: #1b2416;
+    font: 700 22px/1 system-ui, sans-serif; cursor: pointer; opacity: .85; touch-action: manipulation; }
+  #spielMenue { position: fixed; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; background: rgba(20, 21, 24, .55); }
+  #spielMenue[hidden], #menueKnopf[hidden] { display: none; }
+  #spielMenue .tafel { display: flex; flex-direction: column; gap: 8px; min-width: 220px; max-width: calc(100vw - 40px); padding: 16px;
+    background: #c3d1a5; color: #1b2416; border: 4px solid #1e1f22; border-radius: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, .5);
+    font: 700 16px/1.2 ui-monospace, Menlo, Consolas, monospace; text-transform: uppercase; letter-spacing: .06em; }
+  #spielMenue h2 { margin: 0 0 4px; text-align: center; font-size: 22px; letter-spacing: .2em; }
+  #spielMenue button { font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; background: transparent;
+    border: 2px solid #1b2416; border-radius: 6px; padding: 10px 12px; text-align: left; cursor: pointer; touch-action: manipulation; }
+  #spielMenue button.wahl { background: #1b2416; color: #c3d1a5; }
+  #spielMenue .hinweis { margin: 2px 0 0; font-size: 11px; text-align: center; color: #7b8a60; }
+</style>
 </head>
 <body>
+<button id="menueKnopf" type="button" tabindex="-1" title="Menü" aria-label="Menü" hidden>☰</button>
+<div id="spielMenue" hidden>
+  <div class="tafel">
+    <h2>Menü</h2>
+    <button id="menueWeiter" type="button" tabindex="-1">Weiterspielen</button>
+    <button id="menueNeu" type="button" tabindex="-1">Neu starten</button>
+    <button id="menueTitel" type="button" tabindex="-1">Zum Titel</button>
+    <p class="hinweis">▲▼ wählen · A ok · B zurück</p>
+  </div>
+</div>
 <script>
 // Blockfall: Fallende Steine zu vollen Reihen stapeln. Volle Reihen verschwinden.
 // Links/rechts schieben, runter = schneller, hoch = ganz runter, A/B = drehen.
 // Auf dem Handy: ziehen schiebt, nach oben wischen lässt fallen, tippen dreht.
+// START, Esc oder ☰ öffnen das Spielmenü (B dreht, darum öffnet B es hier nicht).
 const BR = 10, HO = 18, Z = 4, X0 = 2, Y0 = 2;
 const FORMEN = [
   { n: 4, z: [[0, 1], [1, 1], [2, 1], [3, 1]] },  // Stange
@@ -83,8 +110,14 @@ function ende() {
 }
 
 function schritt(ein) {
+  if (menueSchritt(ein)) return; // Spielmenü offen: alles steht
   if (zustand === 'titel') { if (ein.irgendwas()) neu(); return; }
-  if (zustand === 'aus') { if (--warten <= 0 && ein.irgendwas()) neu(); return; }
+  if (zustand === 'aus') {
+    if (--warten > 0) return;
+    if (ein.gedrueckt('b')) zustand = 'titel';
+    else if (ein.gedrueckt('a')) neu();
+    return;
+  }
 
   if (blitz) {
     if (--blitz === 0) {
@@ -168,10 +201,11 @@ function zeichne(g, t) {
   wert(g, 'STUFE', stufe + 1, 49);
   wert(g, 'REKORD', Math.max(rekord, punkte), 62);
   if (zustand === 'aus') {
-    g.kasten(2, 24, 40, 30);
+    g.kasten(2, 24, 40, 37);
     g.text('ENDE', 6, 28, 2, 2);
     g.text(neuerRekord ? 'REKORD!' : punkte + '', 22 - g.textBreite(neuerRekord ? 'REKORD!' : punkte + '') / 2, 40);
     if (warten <= 0 && t % 60 < 40) g.text('A: NEU', 22 - g.textBreite('A: NEU') / 2, 47, 1);
+    if (warten <= 0) g.text('B: TITEL', 22 - g.textBreite('B: TITEL') / 2, 54, 1);
   }
 }
 
@@ -201,6 +235,66 @@ function titelbild(g) {
   g.rechteck(x0 + 5 * Zb + 2, 9 * Zb - 1, 1, 1, 1); g.rechteck(x0 + 6 * Zb + 2, 9 * Zb - 1, 1, 1, 1);
   for (let i = 0; i < 10; i++) g.rechteck(x0 + i * Zb, 10 * Zb - 3, Zb - 1, Zb - 1, i % 2 ? 2 : 1);
 }
+
+// ---------- Spielmenü: aus jeder Lage zurück ----------
+// START, Esc oder ☰ öffnen es (B dreht die Steine und bleibt dabei). Solange es offen ist, läuft schritt() nicht weiter.
+const $ = (s) => document.querySelector(s);
+let menueWahl = 0, menueFrage = null, escGedrueckt = false;
+const menuePunkte = () => [$('#menueWeiter'), $('#menueNeu'), $('#menueTitel')];
+function spielMenueOffen() { return !$('#spielMenue').hidden; }
+function spielMenueZeigen() {
+  if (zustand === 'titel' || spielMenueOffen()) return;
+  menueWahl = 0; menueFrage = null;
+  $('#spielMenue').hidden = false;
+  spielMenueBauen();
+  LCD.ton(660, 0.04, { laut: 0.04 });
+}
+function spielMenueBauen() {
+  const vorbei = zustand === 'aus';
+  $('#menueWeiter').textContent = vorbei ? 'Zurück' : 'Weiterspielen';
+  $('#menueNeu').textContent = menueFrage === 'neu' ? 'Wirklich? Noch mal drücken' : vorbei ? 'Nochmal' : 'Neu starten';
+  $('#menueTitel').textContent = menueFrage === 'titel' ? 'Wirklich? Noch mal drücken' : 'Zum Titel';
+  menuePunkte().forEach((b, i) => b.classList.toggle('wahl', i === menueWahl));
+}
+function spielMenueSchliessen() {
+  menueFrage = null;
+  $('#spielMenue').hidden = true;
+}
+function menueWaehle(was) {
+  LCD.ton(520, 0.03, { laut: 0.04 });
+  if (was === 'weiter') return spielMenueSchliessen();
+  // Mitten im Spiel kostet das den Stapel: einmal nachfragen
+  if (zustand !== 'aus' && menueFrage !== was) { menueFrage = was; menueWahl = menuePunkte().indexOf($(was === 'neu' ? '#menueNeu' : '#menueTitel')); spielMenueBauen(); return; }
+  spielMenueSchliessen();
+  if (was === 'neu') neu(); else { zustand = 'titel'; stein = null; }
+}
+// Select (Taste 8) + START gehört der CoMsole
+function selectGehalten() {
+  try { return [...(navigator.getGamepads?.() || [])].some((p) => p && p.buttons[8] && p.buttons[8].pressed); } catch { return false; }
+}
+// Läuft zu Beginn jedes Schritts. Gibt true zurück, solange das Menü offen ist (dann steht das Spiel).
+function menueSchritt(ein) {
+  const esc = escGedrueckt; escGedrueckt = false;
+  const start = ein.gedrueckt('start') && !selectGehalten();
+  if (spielMenueOffen()) {
+    const l = menuePunkte();
+    if (ein.gedrueckt('hoch') || ein.gedrueckt('runter')) {
+      menueWahl = (menueWahl + (ein.gedrueckt('hoch') ? l.length - 1 : 1)) % l.length;
+      menueFrage = null; spielMenueBauen(); LCD.ton(440, 0.02, { laut: 0.03 });
+    } else if (ein.gedrueckt('a')) l[menueWahl].click();
+    else if (ein.gedrueckt('b') || start || esc) { LCD.ton(520, 0.03, { laut: 0.04 }); spielMenueSchliessen(); }
+    $('#menueKnopf').hidden = true;
+    return true; // auch im Schritt, in dem es zugeht, nichts weiter auslösen
+  }
+  if (zustand !== 'titel' && (start || esc)) { spielMenueZeigen(); return true; }
+  $('#menueKnopf').hidden = zustand === 'titel';
+  return false;
+}
+$('#menueKnopf').addEventListener('click', () => spielMenueZeigen());
+$('#menueWeiter').addEventListener('click', () => menueWaehle('weiter'));
+$('#menueNeu').addEventListener('click', () => menueWaehle('neu'));
+$('#menueTitel').addEventListener('click', () => menueWaehle('titel'));
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.shiftKey) { escGedrueckt = true; e.preventDefault(); } });
 
 LCD.spiel({ breite: 72, hoehe: 76, touch: 'wisch', schritt, zeichne, titelbild });
 </script>
