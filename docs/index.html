@@ -998,6 +998,7 @@ function beende() {
     localStorage.setItem('comsole:teiltipp:' + spielId, '1'); teilTipp = spielId;
     setTimeout(() => melde(`Gefallen? Mit ${tasteName('x')} die Karte an Freunde schicken`), 500);
   }
+  try { spielFenster()?.CoMsoleSpiel?.schliessen?.(); } catch { /* egal */ }
   $('#buehne').replaceChildren(); spielId = null; pausiert = false; $('#tonKnopf').hidden = true; tonSitzung();
   rundenSpielId = null; Runde.da(null); // als Gastgeber endet damit das Spiel für alle
   $('#spiel').hidden = true; $('#geraet').hidden = false; $('#hinweis').style.opacity = 0;
@@ -1047,7 +1048,7 @@ function haltAn(an) {
   if (pausiert) { zeigePause(); $('#pauseListe .taste').focus(); } else rahmen()?.focus();
   tonSitzung();
 }
-function neuStarten() { const f = rahmen(); if (f) { f.src = f.src; f.addEventListener('load', () => f.focus(), { once: true }); } pause(false); }
+function neuStarten() { const f = rahmen(); try { spielFenster()?.CoMsoleSpiel?.schliessen?.(); } catch { /* egal */ } if (f) { f.src = f.src; f.addEventListener('load', () => f.focus(), { once: true }); } pause(false); }
 $('#pauseListe').addEventListener('click', (e) => {
   const t = e.target.closest('[data-tun]'); if (!t) return;
   const tun = t.dataset.tun;
@@ -1476,13 +1477,16 @@ const virtuellesPad = () => $('#kreuz').hidden ? null : {
 // Ton: Browser spielen Ton erst nach einem Tipp, und nach dem Zurückkehren aus dem Hintergrund bleibt er oft aus.
 // Jede Berührung oder Taste in der CoMsole weckt den Ton des Spiels mit (gleicher Ursprung: der Tipp gilt auch im Spiel).
 // Bleibt der Ton trotzdem blockiert (z. B. nur Controller, der zählt für den Browser nicht), bittet die CoMsole um einen Tipp.
-// iOS: Web Audio folgt sonst dem Stummschalter am Handy (lautlos = kein Ton im Spiel). Ab iOS 17 sagt man der Seite,
-// dass sie Wiedergabe ist. Ältere iOS schaltet ein stummes <audio> in Schleife um, das läuft nur, solange ein Spiel mit Ton läuft.
+// iOS: Web Audio folgt sonst dem Stummschalter am Handy (lautlos = kein Ton im Spiel). Die Seite meldet sich als Wiedergabe
+// (navigator.audioSession, ab iOS 17). Das allein hält nicht: Nach dem Hintergrund oder beim nächsten Spiel greift der
+// Stummschalter wieder. Darum läuft zusätzlich ein stummes <audio> in Schleife, solange ein Spiel mit Ton läuft.
+// Es braucht einen Tipp zum Starten: jeder Tipp in der CoMsole und im Spiel (über CoMsole.tonSitzung) stößt es neu an.
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* ältere Browser */ }
 let stilleSchleife = null;
 function tonSitzung() {
-  if (!IOS || navigator.audioSession) return;
+  if (!IOS) return;
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* egal */ }
   if (!stilleSchleife) {
     const n = 4000, b = new Uint8Array(44 + n), v = new DataView(b.buffer), txt = (o, t) => [...t].forEach((c, i) => (b[o + i] = c.charCodeAt(0)));
     txt(0, 'RIFF'); v.setUint32(4, 36 + n, true); txt(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
@@ -1491,7 +1495,7 @@ function tonSitzung() {
     stilleSchleife = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' })));
     stilleSchleife.loop = true; stilleSchleife.setAttribute('playsinline', '');
   }
-  if (spielId && !pausiert && einst.ton && !STUMM) stilleSchleife.play().catch(() => {}); else stilleSchleife.pause();
+  if (spielId && !pausiert && einst.ton && !STUMM) { if (stilleSchleife.paused) stilleSchleife.play().catch(() => {}); } else stilleSchleife.pause();
 }
 const tonWecken = () => {
   tonSitzung();
@@ -1500,7 +1504,7 @@ const tonWecken = () => {
 };
 for (const art of ['pointerdown', 'touchend', 'keydown', 'click']) addEventListener(art, tonWecken, true);
 $('#tonKnopf').onclick = () => { tonWecken(); $('#tonKnopf').hidden = true; rahmen()?.focus(); };
-window.CoMsole = { pause: () => pause(), virtuellesPad, tonAus: () => STUMM || !einst.ton, tonBlockiert: (an) => { $('#tonKnopf').hidden = !an || !spielId || pausiert; }, rundeStand: () => rundenStand(), rundeSende: (text, an, schnell) => { if (imRundenspiel()) Runde.sende(String(text), an, schnell); } };
+window.CoMsole = { pause: () => pause(), virtuellesPad, tonSitzung: () => { tonSitzung(); if (tonwerk && tonwerk.state !== 'running') tonwerk.resume().catch(() => {}); }, tonAus: () => STUMM || !einst.ton, tonBlockiert: (an) => { $('#tonKnopf').hidden = !an || !spielId || pausiert; }, rundeStand: () => rundenStand(), rundeSende: (text, an, schnell) => { if (imRundenspiel()) Runde.sende(String(text), an, schnell); } };
 
 // ---------- Controller und Tastatur ----------
 const echtePads = () => { try { return [...(navigator.getGamepads?.() || [])].filter(Boolean); } catch { return []; } };
