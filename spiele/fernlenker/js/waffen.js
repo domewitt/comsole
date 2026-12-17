@@ -265,7 +265,7 @@ export class Waffen {
         const r = g.art === 'oel' ? 1.5 : g.art === 'schleim' ? 1.6 : g.art === 'mine' ? 1.7 : 1.6;
         if ((a.x - g.x) ** 2 + (a.z - g.z) ** 2 > r * r || Math.abs(a.y - g.y) > 3) continue;
         sp.treffer(a, g.art, g.id, g.von);
-        if (g.art !== 'oel' && g.art !== 'schleim') break;
+        break;
       }
     }
   }
