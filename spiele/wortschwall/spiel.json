@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "id": "wortschwall",
+  "titel": "Wortschwall",
+  "version": "0.1",
+  "von": "CoMsole",
+  "spieler": [1, 1],
+  "art": "Wortspiel",
+  "controller": true,
+  "touch": true,
+  "farbe": "#d8452f",
+  "abgeleitet_von": null,
+  "datum": "2026-12-17"
+}
