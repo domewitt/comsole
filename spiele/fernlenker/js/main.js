@@ -7,7 +7,7 @@
 // Nachrichten in der Runde (siehe REGELN.md, „Runde“):
 //   sende { t:'meld', fahrer:[{name}] }            Gast -> Gastgeber: meine Fahrer an diesem Gerät
 //   sende { t:'lobby', ... }                        Gastgeber -> alle: Einstellungen und Fahrerliste
-//   sende { t:'start', strecke, runden, grid, cup } Gastgeber -> alle: Rennen beginnt
+//   sende { t:'start', strecke, runden, stufe, grid, cup } Gastgeber -> alle: Rennen beginnt (stufe: Klasse, alle Geräte rechnen damit)
 //   funke { t:'p', a:[[id,x,y,z,w,vx,vz,vy,s,zustand], …] }  20× pro Sekunde: meine Autos (Gastgeber: auch die KI)
 //   sende { t:'w', d } Schuss/Ablage · { t:'h', g, a, art } Treffer · { t:'j', a } Störsender · { t:'b', a } Blitz · { t:'k', n } Kiste weg
 //   sende { t:'z', a, zeit, beste } im Ziel · { t:'ende', liste, cup } Ergebnis · { t:'abbruch' } zurück ins Menü
@@ -163,7 +163,8 @@ function rennenStarten(cfg) {
     const lokal = !g.ki && g.platz === runde.ich && !vorschau;
     const a = new Auto({ ...g, mein: lokal, qualitaet: einst.grafik });
     if (lokal) a.quelle = (lokale[+g.id.split('_')[1]] || {}).quelle;
-    a.tempoFaktor = g.ki ? stufe(einst.stufe).koennen : 1;
+    a.tempoFaktor = g.ki ? stufe(cfg.stufe ?? einst.stufe).koennen : 1;
+    a.klasse = stufe(cfg.stufe ?? einst.stufe).tempo;
     const reihe = Math.floor(n / 2);
     a.aufstellen(st, -6 - reihe * 5.5, (n % 2 ? 1 : -1) * st.breite * 0.2);
     szene.add(a.modell.wurzel, a.modell.fleck);
@@ -172,7 +173,7 @@ function rennenStarten(cfg) {
     a.zeige(0.016, st);
     return a;
   });
-  rennen = { strecke: cfg.strecke, runden: cfg.runden, zeit: 0, phase: 'zaehlen', zaehler: vorschau ? 0 : 3.8, ersterImZiel: 0, ende: false, meldungen: new Map() };
+  rennen = { strecke: cfg.strecke, runden: cfg.runden, stufe: cfg.stufe ?? einst.stufe, zeit: 0, phase: 'zaehlen', zaehler: vorschau ? 0 : 3.8, ersterImZiel: 0, ende: false, meldungen: new Map() };
   if (vorschau) rennen.phase = 'laeuft';
   modus = vorschau ? modus : 'rennen';
   sichtenAnordnen();
@@ -561,7 +562,7 @@ function fremdNachfuehren(a, dt) {
 }
 
 function rekordMerken(a) {
-  const id = STRECKEN[rennen.strecke].id;
+  const id = STRECKEN[rennen.strecke].id + '@' + rennen.stufe; // Rekorde je Schwierigkeit: die Klassen sind verschieden schnell
   const r = rekorde[id] || {};
   if (a.besteRunde && (!r.runde || a.besteRunde < r.runde)) r.runde = a.besteRunde;
   const k = 'rennen' + rennen.runden;
@@ -790,7 +791,7 @@ function zeigeMenue() {
     const cupAn = gast && lobby ? lobby.cup : !!cup;
     html += `<h2>${cupAn ? 'Meisterschaft' : 'Einzelrennen'}</h2>`;
     if (!cupAn) {
-      const rek = rekorde[st.id];
+      const rek = rekorde[st.id + '@' + einst.stufe];
       punkt('Strecke', `◀ ${st.name} ▶`, (r) => { einst.strecke = (einst.strecke + (r || 1) + STRECKEN.length) % STRECKEN.length; vorschauStarten(einst.strecke); lobbySenden(); }, { werte: true, aus: gast });
       html += `<div class="info">${st.text}${rek ? ` · Rekord: Runde ${zeitText(rek.runde)}${rek['rennen' + einst.runden] ? `, ${einst.runden} Runden ${zeitText(rek['rennen' + einst.runden])}` : ''}` : ''}</div>`;
     } else html += `<div class="info">Alle 5 Strecken nacheinander. Punkte: ${PUNKTE.join(' · ')}</div>`;
@@ -798,6 +799,7 @@ function zeigeMenue() {
     punkt('Computer-Fahrer', gast && lobby ? lobby.ki : einst.ki, (r) => { einst.ki = Math.max(0, Math.min(7, einst.ki + (r || 1))); if (einst.ki === 7 && !r) einst.ki = 0; lobbySenden(); }, { werte: true, aus: gast });
     const stNr = gast && lobby ? (lobby.stufe ?? 1) : einst.stufe;
     punkt('Schwierigkeit', `<span class="stufe s${stNr}">◀ ${STUFEN[stNr].name} ${'●'.repeat(stNr + 1)}${'○'.repeat(STUFEN.length - 1 - stNr)} ▶</span>`, (r) => { einst.stufe = (einst.stufe + (r || 1) + STUFEN.length) % STUFEN.length; lobbySenden(); }, { werte: true, aus: gast });
+    html += `<div class="info">Klasse: alle fahren ${Math.round(STUFEN[stNr].tempo * 100)} % Tempo${stNr >= 3 ? ' · die KI fährt die Ideallinie und hält nie an' : ''}</div>`;
     // Autowahl: je Fahrer an diesem Gerät eine Zeile. Jeder Controller kann sein Auto auch mit X wechseln.
     let garage = null;
     lokale.forEach((l, k) => {
@@ -898,7 +900,7 @@ function losFahren(neu = false) {
   const nr = cup ? cup.nr : einst.strecke;
   if (neu && cup) { /* Neustart in der Meisterschaft: gleiche Strecke */ }
   sichern('einst', einst);
-  const cfg = { strecke: nr, runden: einst.runden, grid: aufstellung() };
+  const cfg = { strecke: nr, runden: einst.runden, stufe: einst.stufe, grid: aufstellung() };
   if (inRunde()) runde.sende({ t: 'start', ...cfg, cup: !!cup });
   rennenStarten(cfg);
 }
@@ -988,7 +990,7 @@ runde.beiDaten = (d, von) => {
       lobby = d;
       // Der Gastgeber kennt mich noch nicht (meine Anmeldung kam zu früh): noch einmal melden
       if (lokale.length && !(d.plaetze || []).includes(runde.ich)) meldSenden(); if (!chef() && modus !== 'rennen' && modus !== 'ergebnis' && modus !== 'cup') { if (modus !== 'auswahl') { modus = 'auswahl'; wahl = 0; } if (!lokale.length) mitmachenAutomatisch(); if (!vorschau || rennen?.strecke !== d.strecke) vorschauStarten(d.strecke); zeigeMenue(); } } break;
-    case 'start': if (von === 0) { cup = d.cup ? (cup || { nr: 0, punkte: {}, namen: {} }) : null; rennenStarten({ strecke: d.strecke, runden: d.runden, grid: d.grid }); } break;
+    case 'start': if (von === 0) { cup = d.cup ? (cup || { nr: 0, punkte: {}, namen: {} }) : null; rennenStarten({ strecke: d.strecke, runden: d.runden, stufe: d.stufe, grid: d.grid }); } break;
     case 'p': if (rennen && !vorschau) for (const z of d.a || []) {
       const a = spiel.autos.find((x) => x.id === z[0]);
       if (!a || spiel.gehoertMir(a)) continue;

@@ -247,6 +247,9 @@ export class Auto {
   // ein = { lenk -1..1 (rechts +), gas 0..1, bremse 0..1 }. Gibt Ereignisse zurück (Bande, Turbo, Landung)
   schritt(st, ein, dt, spielZeit) {
     const P = PHYSIK, ev = {}, ty = this.typ;
+    // Klasse der Schwierigkeitsstufe (wie die Hubraum-Klassen bei Kart-Rennen): alles schneller, dafür lenkt
+    // und greift das Auto etwas stärker, damit die Kurven noch zu schaffen sind, wenn man rechtzeitig bremst.
+    const kl = this.klasse || 1, vBasis = P.vmax * kl;
     const fx = Math.sin(this.winkel), fz = Math.cos(this.winkel);
     const rx = -fz, rz = fx; // rechts
     let vf = this.vx * fx + this.vz * fz, vr = this.vx * rx + this.vz * rz;
@@ -274,7 +277,7 @@ export class Auto {
     const neben = Math.abs(this.quer) > halb + 0.7;
     this.aufStrasse = !neben;
     const tf = this.tempoFaktor || 1;
-    let vmax = this.turbo > 0 ? P.turboMax * (0.5 + ty.vmax * 0.5) * Math.max(1, tf) : P.vmax * ty.vmax * tf;
+    let vmax = this.turbo > 0 ? P.turboMax * kl * (0.5 + ty.vmax * 0.5) * Math.max(1, tf) : vBasis * ty.vmax * tf;
     if (neben && this.turbo <= 0) vmax *= ty.gelaende;
     if (this.stoer > 0) vmax *= 0.7;
     if (this.klebe > 0 && this.turbo <= 0) vmax *= 0.45;
@@ -282,10 +285,10 @@ export class Auto {
 
     if (this.boden) {
       if (this.turbo > 0) gas = 1;
-      if (gas > 0 && vf < vmax) vf += P.beschl * ty.beschl * (this.turbo > 0 ? 1.8 : 1) * gas * Math.max(0.08, 1 - (vf / vmax) ** 2) * dt;
+      if (gas > 0 && vf < vmax) vf += P.beschl * kl * ty.beschl * (this.turbo > 0 ? 1.8 : 1) * gas * Math.max(0.08, 1 - (vf / vmax) ** 2) * dt;
       if (vf > vmax) vf -= Math.min(vf - vmax, (vf - vmax) * 1.8 * dt + 4 * dt);
       if (bremse > 0) {
-        if (vf > 0.6) vf -= P.bremse * bremse * dt;
+        if (vf > 0.6) vf -= P.bremse * kl * bremse * dt;
         else vf = Math.max(-P.rueckMax, vf - 16 * bremse * dt);
       }
       if (gas === 0 && bremse === 0) vf -= Math.sign(vf) * Math.min(Math.abs(vf), (2.5 + Math.abs(vf) * 0.45) * dt);
@@ -294,7 +297,7 @@ export class Auto {
       // Das Auto dreht dann deutlich mehr ein, als es fährt, und rutscht quer durch die Kurve.
       // Der Drift hält eine Weile, auch wenn man die Lenkung etwas zurücknimmt, und lädt dabei einen Turbo auf.
       const av = Math.abs(vf);
-      const schnell = Math.min(1, Math.max(0, (av - P.vmax * 0.32) / (P.vmax * 0.3)));
+      const schnell = Math.min(1, Math.max(0, (av - vBasis * 0.32) / (vBasis * 0.3)));
       const willDrift = Math.min(1, schnell * Math.min(1, Math.abs(lenk) * 1.35 + (bremse > 0 && Math.abs(lenk) > 0.25 ? 0.7 : 0)) * ty.drift);
       const halten = Math.abs(lenk) > 0.25 ? 1.1 : 2.6; // mit etwas Lenkung bleibt man länger quer
       this.drift += (willDrift - this.drift) * Math.min(1, dt * (willDrift > this.drift ? 6 : halten));
@@ -306,12 +309,12 @@ export class Auto {
         this.driftZeit = 0;
       }
       // Seitenführung: Eis rutscht, Asphalt klebt
-      const grip = P.grip * thGrip * ty.grip * (neben ? 0.75 : 1) * (this.dreh > 0 ? 0.25 : 1) * (1 - P.drift * this.drift);
+      const grip = P.grip * Math.sqrt(kl) * thGrip * ty.grip * (neben ? 0.75 : 1) * (this.dreh > 0 ? 0.25 : 1) * (1 - P.drift * this.drift);
       vr *= Math.exp(-grip * dt);
       if (this.drift > 0.2) vf -= Math.sign(vf) * Math.abs(vr) * 0.18 * this.drift * dt; // Quertreiben kostet etwas Tempo
       // Lenken: im Stand gar nicht, bei mittlerem Tempo am stärksten
-      const wirkung = Math.min(1, av / 6) * (1 - 0.3 * Math.min(1, av / (P.vmax * ty.vmax)));
-      const soll = -lenk * P.lenkung * ty.lenk * wirkung * Math.sign(vf || 1) * (1 + 0.45 * this.drift);
+      const wirkung = Math.min(1, av / 6) * (1 - 0.3 * Math.min(1, av / (vBasis * ty.vmax)));
+      const soll = -lenk * P.lenkung * kl ** 0.75 * ty.lenk * wirkung * Math.sign(vf || 1) * (1 + 0.45 * this.drift);
       this.gier += (soll - this.gier) * Math.min(1, dt * (thGrip < 0.7 ? 6 : 12));
     } else {
       this.gier *= Math.exp(-2 * dt);
