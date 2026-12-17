@@ -161,7 +161,8 @@ const netz = window.CoMsoleRunde || { ich: 0, spieler: [0], sende() {}, funke() 
 const netzAn = () => netz.spieler.length > 1 && netz.spieler.includes(0);
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const netzName = (p) => (netz.namen && netz.namen[p]) || 'Platz ' + (p + 1);
-let geberPlatz = 0, raterPlatz = 1, rundeNr = 0, wortId = null, versuchId = null, netzPunkte = {}, bereit = false;
+let geberPlatz = 0, raterPlatz = 1, rundeNr = 0, wortId = null, versuchId = null, antwortId = null, netzPunkte = {}, bereit = false;
+let antwort = null, folge = 0;   // die eingesprochene Antwort des Raters; folge: zählt, damit eine alte Auflösung nicht weiterspielt
 const clips = new Map(), ankunft = new Map();   // fertige Aufnahmen nach id; Aufnahmen, die noch in Stücken ankommen
 const rolle = () => (netz.ich === geberPlatz ? 'geber' : netz.ich === raterPlatz ? 'rater' : 'zuschauer');
 const sortiert = () => [...netz.spieler].sort((a, b) => a - b);
@@ -338,6 +339,7 @@ const W = {
   wort: () => ({ wellen: wort.wellen, farbe: FARBE[geber], name: 'Das Wort · ' + sek(wort.dauer) }),
   wortRueck: () => ({ wellen: wort.wellenRueck, farbe: FARBE[geber], name: 'Das Wort, rückwärts', rueck: true }),
   versuch: () => ({ wellen: versuch.wellenRueck, farbe: FARBE[rater()], name: 'Dein Versuch, wieder umgedreht' }),
+  antwort: () => ({ wellen: antwort.wellen, farbe: FARBE[1], name: 'Die Antwort · ' + sek(antwort.dauer) }),
 };
 
 function geh(neu) { szene = neu; hinweis = ''; fokus = 0; menueFrage = null; zeige(); }
@@ -429,7 +431,7 @@ function zeige() {
   }
 
   document.body.dataset.wer = wer ?? '';
-  const zwei = aufn || k.some(([, , art]) => art === 'breit');
+  const zwei = aufn || k.some(([, , art]) => art === 'breit') || (szene === 'urteil' && k.length > 2);
   const menueKnopf = '<button class="menueKnopf" title="Menü" aria-label="Menü">☰</button>';
   const stand = szene === 'titel' ? '' : netzAn()
     ? `<div class="stand ${netz.spieler.length > 2 ? 'viele' : ''}">${sortiert().map((p) => {
@@ -478,7 +480,7 @@ function teileNetz() {
     unten = `<ol class="schritte">
         <li><span>Einer spricht ein Wort ein. Bei allen anderen rauscht es solange.</span></li>
         <li><span>Der Nächste hört es rückwärts und spricht es nach.</span></li>
-        <li><span>Sein Versuch wird umgedreht. Welches Wort war es?</span></li>
+        <li><span>Sein Versuch wird umgedreht. Er spricht ein, welches Wort es war.</span></li>
       </ol>`;
     text = `Runde mit ${netz.spieler.length}: jeder spielt auf seinem Gerät. Kopfhörer helfen beim Weghören.`;
     if (netz.ich === 0) k = [['Los geht’s', () => { audio(); tu('start'); }, 'haupt']];
@@ -532,27 +534,31 @@ function teileNetz() {
       if (versuch) k.push(hoer('Versuch anhören', () => spiele('versuch', versuch.rueck, W.versuch())));
     }
   } else if (szene === 'raten') {
+    // Der Rater spricht seine Antwort ein. Sie geht an alle, so geht es vor Ort und übers Internet gleich.
     wer = 1; dran = `${esc(netzName(raterPlatz))} rät`;
     if (ich === 'rater') {
-      kopf = 'Sag laut, welches Wort es war';
-      text = `Danach löst die CoMsole auf, und ${G} sagt, ob es stimmt.`;
-      k = [['Auflösen', () => tu('aufloesen'), 'haupt'], ['Zurück', () => tu('zurueck')]];
+      kopf = 'Welches Wort war es?';
+      text = 'Sprich deine Antwort ein, ganz normal vorwärts. Alle hören sie, dann kommt die Auflösung.';
+      k = [['Antwort aufnehmen', aufnahmeAntwort, 'haupt'], ['Zurück', () => tu('zurueck')]];
     } else if (ich === 'geber') {
-      kopf = `Was sagt ${esc(netzName(raterPlatz))}?`;
-      text = `${R} sagt gleich laut, welches Wort es war. Dann auflösen.`;
-      k = [['Auflösen', () => tu('aufloesen'), 'haupt']];
-    } else { kopf = `${esc(netzName(raterPlatz))} rät`; text = 'Gleich kommt die Auflösung.'; }
+      kopf = `${esc(netzName(raterPlatz))} rät`;
+      text = `${R} spricht gerade die Antwort ein. Hat ${R} sie schon laut gesagt, kannst du auch gleich auflösen.`;
+      k = [['Ohne Antwort auflösen', () => tu('aufloesen')]];
+    } else { kopf = `${esc(netzName(raterPlatz))} rät`; text = `${R} spricht gerade die Antwort ein. Gleich kommt die Auflösung.`; }
   } else if (szene === 'urteil') {
     wer = 0; dran = 'Auflösung';
     kopf = wort ? 'Das war das Wort' : 'Das Wort kommt …';
     if (wort) welle = W.wort();
+    const hoeren = [];
+    if (antwort) hoeren.push(['Antwort hören', () => { folge++; spiele('antwort', antwort.vor, W.antwort()); }]);
+    if (wort) hoeren.push(['Wort hören', () => { folge++; spiele('wort', wort.vor, W.wort()); }]);
+    const gesagt = antwortId ? (antwort ? `Erst die Antwort von ${R}, dann das Wort.` : 'Die Antwort kommt …') : `${R} hat die Antwort laut gesagt.`;
     if (ich === 'geber') {
-      text = `Hat ${R} richtig geraten?`;
-      k = [['Ja', () => tu('urteil', true), 'haupt'], ['Nein', () => tu('urteil', false), 'haupt']];
-      if (wort) k.push(['Nochmal hören', () => spiele('wort', wort.vor, W.wort()), 'breit']);
+      text = `${gesagt} Hat ${R} richtig geraten?`;
+      k = [['Ja', () => tu('urteil', true), 'haupt'], ['Nein', () => tu('urteil', false), 'haupt'], ...hoeren];
     } else {
-      text = `${G} sagt gleich, ob ${R} richtig lag.`;
-      if (wort) k = [['Nochmal hören', () => spiele('wort', wort.vor, W.wort())]];
+      text = `${gesagt} ${G} sagt gleich, ob es stimmt.`;
+      k = hoeren;
     }
   } else if (szene === 'ergebnis') {
     wer = 1; dran = gewinn ? 'Richtig!' : 'Leider nein';
@@ -563,6 +569,20 @@ function teileNetz() {
     k = [['Nächste Runde', () => tu('naechste'), 'haupt'], [menueFrage === 'titel' ? 'Wirklich? Noch mal drücken' : 'Zum Titel', nachfrage('titel', () => tu('titel'))]];
   }
   return { dran, kopf, text, oben, unten, k, wer };
+}
+function aufnahmeAntwort() {
+  nimmAuf((clip) => { const id = `${rundeNr}:a${Date.now() % 1e8}`; antwort = clip; sendeClip(id, clip); tu('antwort', id); });
+}
+// Auflösung: erst die Antwort, dann das Wort. Tippt jemand selbst auf „hören“, hört die Folge auf.
+async function aufloesungSpielen() {
+  const f = ++folge;
+  if (antwortId && !antwort) return;   // die Antwort kommt noch, dann geht es von vorn los
+  if (antwort) {
+    await spiele('antwort', antwort.vor, W.antwort());
+    await new Promise((r) => setTimeout(r, (antwort.dauer + 0.6) * 1000));
+    if (f !== folge || szene !== 'urteil') return;
+  }
+  if (wort) spiele('wort', wort.vor, W.wort());
 }
 function aufnahmeWortNetz() { nimmAuf((clip) => { wort = clip; zeige(); }); }
 function aufnahmeVersuchNetz() {
@@ -582,16 +602,18 @@ function neueNetzRunde(g) {
   const sp = sortiert();
   if (!sp.includes(g)) g = sp[0];
   geberPlatz = g; raterPlatz = sp[(sp.indexOf(g) + 1) % sp.length];
-  rundeNr++; wortId = versuchId = null; versuche = 0; gewinn = 0; szene = 'wort';
+  rundeNr++; wortId = versuchId = antwortId = null; versuche = 0; gewinn = 0; szene = 'wort';
 }
-function standNetz() { return { t: 'stand', szene, geberPlatz, raterPlatz, rundeNr, wortId, versuchId, versuche, gewinn, punkte: netzPunkte }; }
+function standNetz() { return { t: 'stand', szene, geberPlatz, raterPlatz, rundeNr, wortId, versuchId, antwortId, versuche, gewinn, punkte: netzPunkte }; }
 function macht(was, arg, von) {
+  const vorher = { szene, rundeNr };   // nimmStand soll sehen, was sich geändert hat (Töne, Auflösung)
   if (was === 'start' && szene === 'titel') { netzPunkte = {}; neueNetzRunde(sortiert()[0]); }
   else if (was === 'wortFertig' && szene === 'wort' && von === geberPlatz && typeof arg === 'string') { wortId = arg; szene = 'rater'; }
   else if (was === 'versuch' && szene === 'rater' && von === raterPlatz && typeof arg === 'string') { versuchId = arg; versuche++; }
   else if (was === 'raten' && szene === 'rater' && von === raterPlatz && versuchId) szene = 'raten';
   else if (was === 'zurueck' && szene === 'raten' && von === raterPlatz) szene = 'rater';
   else if (was === 'aufloesen' && szene === 'raten' && (von === geberPlatz || von === raterPlatz)) szene = 'urteil';
+  else if (was === 'antwort' && szene === 'raten' && von === raterPlatz && typeof arg === 'string') { antwortId = arg; szene = 'urteil'; }
   else if (was === 'urteil' && szene === 'urteil' && von === geberPlatz) {
     // Je weniger Versuche, desto mehr Punkte
     gewinn = arg ? Math.max(1, 4 - versuche) : 0;
@@ -600,28 +622,30 @@ function macht(was, arg, von) {
   else if (was === 'naechste' && szene === 'ergebnis') neueNetzRunde(raterPlatz);   // wer geraten hat, gibt jetzt das Wort
   else if (was === 'rundeNeu' && szene !== 'titel' && szene !== 'ergebnis') neueNetzRunde(geberPlatz);
   else if (was === 'neuesSpiel') { netzPunkte = {}; neueNetzRunde(sortiert()[0]); }
-  else if (was === 'titel') { netzPunkte = {}; rundeNr++; wortId = versuchId = null; versuche = 0; szene = 'titel'; }
+  else if (was === 'titel') { netzPunkte = {}; rundeNr++; wortId = versuchId = antwortId = null; versuche = 0; szene = 'titel'; }
   else return;
   const st = standNetz();
-  netz.sende(st); nimmStand(st);
+  netz.sende(st); nimmStand(st, vorher);
 }
 // Neuer Stand vom Gastgeber (beim Gastgeber selbst auch)
-function nimmStand(st) {
-  const war = szene, warRunde = rundeNr;
+function nimmStand(st, vorher) {
+  const war = vorher ? vorher.szene : szene, warRunde = vorher ? vorher.rundeNr : rundeNr;
   ({ szene, geberPlatz, raterPlatz, rundeNr, wortId, versuchId, versuche, gewinn } = st);
+  antwortId = st.antwortId || null;
   netzPunkte = st.punkte || {}; geber = 0;   // Farben: Pink gibt das Wort, Blau rät
   if (rundeNr !== warRunde) {
-    stoppTon(); wort = versuch = null;
+    stoppTon(); wort = versuch = antwort = null;
     for (const id of [...clips.keys(), ...ankunft.keys()]) if (!id.startsWith(rundeNr + ':')) { clips.delete(id); ankunft.delete(id); }
   }
   // Der Wortgeber behält seine Aufnahme, bis er sie abschickt
   wort = wortId ? clips.get(wortId) || null : rolle() === 'geber' && szene === 'wort' ? wort : null;
   versuch = versuchId ? clips.get(versuchId) || null : null;
+  antwort = antwortId ? clips.get(antwortId) || null : null;
   // Eine Aufnahme läuft nur, solange man dran ist
-  if (aufn && !((szene === 'wort' && rolle() === 'geber') || (szene === 'rater' && rolle() === 'rater'))) brichAb();
+  if (aufn && !((szene === 'wort' && rolle() === 'geber') || ((szene === 'rater' || szene === 'raten') && rolle() === 'rater'))) brichAb();
   if (szene !== war || rundeNr !== warRunde) {
     hinweis = ''; fokus = 0; menueFrage = null;
-    if (szene === 'urteil' && wort) spiele('wort', wort.vor, W.wort());
+    if (szene === 'urteil') aufloesungSpielen();
     if (szene === 'ergebnis') { if (gewinn) { piep(660, 0.1); piep(880, 0.1, 0.1); piep(1320, 0.25, 0.2); } else { piep(220, 0.25); piep(165, 0.4, 0.2); } }
     if (szene === 'rater' && rolle() === 'rater') piep(880, 0.08);
   }
@@ -677,9 +701,11 @@ function nimmClipTeil(d) {
   const clip = entpacke(a.meta, a.teile.join(''));
   if (!clip) return;
   clips.set(d.id, clip);
-  if (d.id === wortId) { wort = clip; if (szene === 'urteil') spiele('wort', wort.vor, W.wort()); }
   if (d.id === versuchId) versuch = clip;
-  if (d.id === wortId || d.id === versuchId) zeige();
+  if (d.id === wortId) wort = clip;
+  if (d.id === antwortId) antwort = clip;
+  if ((d.id === wortId || d.id === antwortId) && szene === 'urteil') aufloesungSpielen();
+  if (d.id === wortId || d.id === versuchId || d.id === antwortId) zeige();
 }
 netz.beiDaten = (d, von) => {
   if (!d || typeof d !== 'object') return;
@@ -695,10 +721,11 @@ netz.beiDaten = (d, von) => {
 netz.beiSpielern = () => {
   if (!netzAn()) { if (szene !== 'titel') zumTitel(); else zeige(); return; }
   if (netz.ich !== 0) { zeige(); return; }
+  const vorher = { szene, rundeNr };
   // Ist der Wortgeber oder der Rater gegangen, beginnt die Runde neu
   if (szene !== 'titel' && (!netz.spieler.includes(geberPlatz) || !netz.spieler.includes(raterPlatz))) neueNetzRunde(netz.spieler.includes(geberPlatz) ? geberPlatz : raterPlatz);
   const st = standNetz();
-  netz.sende(st); nimmStand(st);
+  netz.sende(st); nimmStand(st, vorher);
 };
 
 // ---------- Rauschen zum Weghören ----------
