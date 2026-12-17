@@ -267,6 +267,7 @@ body.zieht #schacht { box-shadow: inset 0 0 0 4px var(--akzent), inset 0 4px 14p
       <span class="lcd-rahmen"><canvas id="pause-lcd"></canvas></span>
       <div class="liste" id="pauseListe">
         <button class="taste dunkel" data-tun="weiter"><span>Weiterspielen</span><span class="wert" data-a></span></button>
+        <button class="taste" data-tun="neu"><span>Spiel neu starten</span><span class="wert">Spielstand bleibt</span></button>
         <button class="taste" data-tun="sichern"><span>Spielstand sichern</span><span class="wert">als Datei</span></button>
         <button class="taste" data-tun="laden"><span>Spielstand laden</span><span class="wert">aus Datei</span></button>
         <button class="taste" data-tun="loeschen"><span>Spielstand löschen</span><span class="wert"></span></button>
@@ -1027,6 +1028,8 @@ function zeigePause() {
   w('ton').textContent = einst.ton && !STUMM ? 'AN' : 'AUS';
   w('kreuz').textContent = $('#kreuz').hidden ? 'AUS' : 'AN';
   w('loeschen').textContent = loeschFrage ? 'Nochmal drücken = weg' : '';
+  // Neu starten lädt das Spiel nur auf diesem Gerät neu: im Spiel der Runde liefe es den anderen davon
+  $('#pauseListe [data-tun="neu"]').hidden = imRundenspiel();
   w('ende').textContent = imRundenspiel() && Runde.rolle() === 'gastgeber' ? 'für alle' : '';
 }
 // Pause. Im Spiel der Runde gilt sie für alle: Wer anhält oder weiterspielt, tut das für alle (siehe Runde.pausiere).
@@ -1047,6 +1050,7 @@ $('#pauseListe').addEventListener('click', (e) => {
   const tun = t.dataset.tun;
   if (tun !== 'loeschen') loeschFrage = false;
   if (tun === 'weiter') pause(false);
+  if (tun === 'neu') { ton('tipp'); neuStarten(); }
   if (tun === 'ende') beende();
   if (tun === 'ton') { einst.ton = !einst.ton; merke(); spielFenster()?.CoMsoleSpiel?.stumm(STUMM || !einst.ton); zeigePause(); }
   if (tun === 'kreuz') { zeigeKreuz($('#kreuz').hidden); einst.kreuz[spielId] = !$('#kreuz').hidden; merke(); zeigePause(); }
@@ -1517,7 +1521,7 @@ function schleife() {
   requestAnimationFrame(schleife);
 }
 function fokusLauf(wo, schritt) {
-  const l = [...document.querySelectorAll(wo + ' .taste')];
+  const l = [...document.querySelectorAll(wo + ' .taste')].filter((b) => !b.hidden);
   const i = l.indexOf(document.activeElement);
   l[(i + schritt + l.length) % l.length]?.focus(); ton('tipp');
 }

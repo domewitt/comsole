@@ -46,8 +46,18 @@ Das Spiel füllt das ganze Fenster: Fernseher, Computer, Handy hoch und quer. Ni
 - **Tastatur und Maus** sind willkommen (Pfeiltasten oder WASD, Leertaste für A, X für B), dürfen aber nie der einzige Weg sein.
 - Das Spiel muss sich ganz mit dem Controller bedienen lassen, auch Menüs, Neustart und Zurück.
 
+### 2a. Aus jeder Lage zurück: das Spielmenü
+Wer mitten im Spiel steckt (in einem Level, einem Loch, einer Runde), muss jederzeit heraus können, ohne zu Ende zu spielen. Jedes Spiel mit mehr als einem Bildschirm hat darum ein eigenes **Spielmenü**:
+- **Öffnen:** Taste 9 (START), ein sichtbarer Knopf ☰ auf dem Bildschirm (für Touch) und Esc auf der Tastatur. B (Taste 1) öffnet es auch, wenn es gerade nichts anderes abzubrechen gibt.
+- **Inhalt, mindestens:** Weiterspielen · Neu beginnen (das Level, Loch oder die Runde, in der man gerade ist) · Zum Hauptmenü bzw. Titel. Gibt es mehrere Level, gern auch „Level wählen“.
+- **Solange es offen ist, steht das Spiel still.** Wer etwas verlieren würde (Neue Runde, Fortschritt), bekommt eine kurze Rückfrage („Wirklich? Noch mal drücken“).
+- **Am Ende** (verloren, gewonnen, Runde vorbei) stehen immer „Nochmal“ und „Zum Hauptmenü“ zur Wahl, nie eine Sackgasse.
+- Das Spielmenü ersetzt nicht die Pause der CoMsole (Abschnitt 3): Die Pause hält das Spiel nur an und führt zurück ins Regal, das Spielmenü führt durch das Spiel selbst.
+
+Ein Beispiel ist „Schwunggolf“ (`spiele/schwunggolf`): ☰, START oder Esc öffnen das Menü mit Weiterspielen, Loch neu beginnen, Neue Runde und Zum Titel.
+
 ### 3. Die Pause gehört der CoMsole
-Home-Taste, Select+Start, Pos1 und Umschalt+Esc öffnen das Pause-Menü der CoMsole. Diese Tasten nicht selbst belegen. In der Pause hält die CoMsole das Spiel an. Das klappt nur, wenn die Bildschleife über `requestAnimationFrame` läuft und die Spielzeit aus dem Abstand der Bilder gerechnet wird, nicht aus der Uhr. Sonst springt das Spiel nach der Pause.
+Home-Taste, Select+Start, Pos1 und Umschalt+Esc öffnen das Pause-Menü der CoMsole. Diese Tasten nicht selbst belegen. START allein und Esc allein gehören dem Spiel (für sein Spielmenü). Im Pause-Menü bietet die CoMsole außerdem „Spiel neu starten“ (lädt die Karte neu, der Spielstand bleibt) und „Spiel beenden, zurück zum Regal“. In der Pause hält die CoMsole das Spiel an. Das klappt nur, wenn die Bildschleife über `requestAnimationFrame` läuft und die Spielzeit aus dem Abstand der Bilder gerechnet wird, nicht aus der Uhr. Sonst springt das Spiel nach der Pause.
 
 ### 4. Speichern mit localStorage
 - Rekorde und Spielstände in `localStorage` ablegen. Die CoMsole trennt den Speicher je Karte und bietet im Pause-Menü Sichern, Laden und Löschen an.
@@ -139,6 +149,7 @@ Die `index.html` direkt im Browser öffnen, ohne CoMsole:
 1. Startet das Spiel ohne Fehler in der Konsole des Browsers?
 2. Fenster schmal und hoch (Handy), dann breit: bleibt alles sichtbar und bedienbar?
 3. Nur mit dem Controller: Start, Spielen, Verlieren, Neustart. Geht alles?
+   Mitten im Spiel START drücken: Öffnet sich das Spielmenü, steht das Spiel still, und kommt man zurück zum Titel und neu ins Level?
 4. Nur mit dem Finger, im Handy-Modus des Browsers: Geht alles?
 5. Netz aus: Startet das Spiel? Wenn es Netz braucht, sagt es das?
 6. Seite neu laden: Ist der Rekord noch da?

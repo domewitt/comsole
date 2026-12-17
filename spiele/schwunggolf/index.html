@@ -169,6 +169,7 @@
   <div id="hilfe">Ziehen zum Zielen · Tippen setzt das Ziel</div>
   <div id="meter" hidden><div id="meterFuell"></div><div id="meterVoll"></div><div id="meterMarke"></div></div>
   <div id="seite">
+    <button class="k" id="menueKnopf" type="button" title="Menü" aria-label="Menü">☰</button>
     <button class="k" id="ueberblickKnopf" type="button" title="Überblick">⤢</button>
     <button class="k" id="karteKnopf" type="button" title="Scorekarte">▦</button>
   </div>
@@ -214,6 +215,15 @@
   <button class="gross zwei" id="fortsetzen" type="button" hidden>Runde fortsetzen</button>
   <p class="sicherheit" id="sicherheitText">Handy mit beiden Händen fest umgreifen, am besten mit Handschlaufe. Rundum 2&nbsp;m Platz lassen, drinnen „Sanft“ wählen.</p>
   <p class="rekord" id="rekordText"></p>
+</div>
+
+<div id="spielMenue" class="menue" hidden>
+  <h2>Menü</h2>
+  <p class="unter" id="spielMenueUnter"></p>
+  <button class="gross" id="menueWeiter" type="button">Weiterspielen</button>
+  <button class="gross zwei" id="menueLochNeu" type="button">Loch neu beginnen</button>
+  <button class="gross zwei" id="menueRundeNeu" type="button">Neue Runde</button>
+  <button class="gross zwei" id="menueTitel" type="button">Zum Titel</button>
 </div>
 
 <div id="karteFenster" class="menue" hidden>
@@ -1403,7 +1413,8 @@ function zeigeEbene(was) {
   $('#titel').hidden = was !== 'titel';
   $('#spielAnzeige').hidden = was !== 'spiel';
   $('#karteFenster').hidden = was !== 'karte';
-  if (was !== 'spiel') $('#schwung').hidden = true;
+  $('#spielMenue').hidden = was !== 'menue';
+  if (was !== 'spiel' && was !== 'menue') $('#schwung').hidden = true;
   requestAnimationFrame(randMessen);
   fokusSetzen(0);
 }
@@ -1573,6 +1584,52 @@ $('#fortsetzen').addEventListener('click', () => { audioStart(); ton('klick'); i
 $('#karteWeiter').addEventListener('click', () => { ton('klick'); karteWeiter(); });
 $('#karteTitelKnopf').addEventListener('click', () => { ton('klick'); titelZeigen(); });
 
+// ---------- Spielmenü: aus jedem Loch zurück ----------
+// ☰, START, Esc oder M öffnen es. Solange es offen ist, steht das Spiel still.
+let menueFrage = null;   // 'loch' oder 'runde', wenn eine Rückfrage läuft
+function spielMenueOffen() { return !$('#spielMenue').hidden; }
+function spielMenueZeigen() {
+  if (zustand === 'titel' || zustand === 'lochende' || zustand === 'ende' || !loch) return;
+  if (zustand === 'schwung') schwungAbbrechen();
+  if (zustand === 'laden') meterAbbrechen();
+  menueFrage = null;
+  zeigeEbene('menue');
+  spielMenueBauen();
+  ton('klick');
+}
+function spielMenueBauen() {
+  $('#spielMenueUnter').textContent = `Loch ${lochNr + 1} von 18 · Par ${loch.par}`;
+  $('#menueLochNeu').textContent = menueFrage === 'loch' ? 'Wirklich? Noch mal drücken' : `Loch ${lochNr + 1} neu beginnen`;
+  $('#menueRundeNeu').textContent = menueFrage === 'runde' ? 'Wirklich? Noch mal drücken' : 'Neue Runde';
+}
+function spielMenueSchliessen() {
+  menueFrage = null;
+  zeigeEbene('spiel');
+  aktualisiereAnzeige();
+}
+$('#menueKnopf').addEventListener('click', () => spielMenueZeigen());
+$('#menueWeiter').addEventListener('click', () => { ton('klick'); spielMenueSchliessen(); });
+$('#menueLochNeu').addEventListener('click', () => {
+  ton('klick');
+  if (menueFrage !== 'loch') { menueFrage = 'loch'; spielMenueBauen(); return; }
+  menueFrage = null;
+  for (const sp of spieler) sp.karte[lochNr] = null;
+  lochStarten(lochNr);
+});
+$('#menueRundeNeu').addEventListener('click', () => {
+  ton('klick');
+  if (menueFrage !== 'runde') { menueFrage = 'runde'; spielMenueBauen(); return; }
+  menueFrage = null;
+  loesche('stand');
+  neueRunde();
+});
+$('#menueTitel').addEventListener('click', () => {
+  ton('klick');
+  // Der Stand bleibt: Im Titel lässt sich die Runde fortsetzen. Ruht der Ball, gilt der Stand von genau jetzt.
+  if (zustand === 'zielen') speichereStand();
+  titelZeigen();
+});
+
 // ---------- Eingaben im Spiel ----------
 $('#schlaegerMinus').addEventListener('click', () => schlaegerWechseln(1));    // ‹ = kürzerer Schläger (weiter hinten in der Liste)
 $('#schlaegerPlus').addEventListener('click', () => schlaegerWechseln(-1));
@@ -1650,8 +1707,10 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'ArrowUp' || e.code === 'ArrowLeft') { fokusBewegen(-1); e.preventDefault(); }
     if (e.code === 'Enter' || e.code === 'Space') { audioStart(); fokusDruecken(); e.preventDefault(); }
     if (e.code === 'Backspace' || e.code === 'KeyX') zurueck();
+    if ((e.code === 'Escape' && !e.shiftKey) || e.code === 'KeyM') { if (spielMenueOffen()) spielMenueSchliessen(); e.preventDefault(); }
     return;
   }
+  if ((e.code === 'Escape' && !e.shiftKey) || e.code === 'KeyM') { e.preventDefault(); spielMenueZeigen(); }
   if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); knopfA(true); }
   if (e.code === 'ArrowUp' || e.code === 'KeyW') schlaegerWechseln(-1);
   if (e.code === 'ArrowDown' || e.code === 'KeyS') schlaegerWechseln(1);
@@ -1670,16 +1729,18 @@ function knopfA(runter) {
   else if (!runter && zustand === 'laden') meterLos();
 }
 function zurueck() {
-  if (zustand === 'schwung') schwungAbbrechen();
+  if (spielMenueOffen()) spielMenueSchliessen();
+  else if (zustand === 'schwung') schwungAbbrechen();
   else if (zustand === 'laden') meterAbbrechen();
   else if (ueberblick) ueberblick = false;
   else if (!$('#karteFenster').hidden && $('#karteWeiter').dataset.art === 'ansicht') karteWeiter();
+  else if (zustand === 'zielen' && $('#titel').hidden && $('#karteFenster').hidden) spielMenueZeigen();   // nichts mehr abzubrechen: B öffnet das Menü
 }
 
 // Menüs mit Controller und Tastatur bedienen
-function menueOffen() { return !$('#titel').hidden || !$('#karteFenster').hidden; }
+function menueOffen() { return !$('#titel').hidden || !$('#karteFenster').hidden || spielMenueOffen(); }
 function fokusListe() {
-  const m = !$('#titel').hidden ? $('#titel') : !$('#karteFenster').hidden ? $('#karteFenster') : null;
+  const m = !$('#titel').hidden ? $('#titel') : !$('#karteFenster').hidden ? $('#karteFenster') : spielMenueOffen() ? $('#spielMenue') : null;
   if (!m) return [];
   return [...m.querySelectorAll('button')].filter((b) => !b.disabled && b.offsetParent !== null);
 }
@@ -1697,7 +1758,7 @@ let benutztPad = false, benutztTasten = false;
 window.addEventListener('pointerdown', () => { benutztPad = benutztTasten = false; for (const b of document.querySelectorAll('.fokus')) b.classList.remove('fokus'); }, true);
 
 // Gamepad (Standardbelegung): Stick/Steuerkreuz zielen, hoch/runter Schläger, A halten und loslassen schlägt,
-// B zurück, X Überblick, Y Scorekarte
+// B zurück (ist nichts abzubrechen: Menü), X Überblick, Y Scorekarte, START Menü
 let padVorher = {};
 let padWiederholung = 0;
 function gamepadLesen(dt) {
@@ -1732,6 +1793,7 @@ function gamepadLesen(dt) {
     if (schritt) { fokusSetzen(fokusIndex + schritt); ton('klick'); }
     if (neu(0)) { audioStart(); fokusDruecken(); }
     if (neu(1)) zurueck();
+    if (neu(9) && spielMenueOffen()) spielMenueSchliessen();
     padVorher = Object.assign({}, k, { richtung: richtungJetzt, quer });
     return 0;
   }
@@ -1740,6 +1802,7 @@ function gamepadLesen(dt) {
   if (neu(1)) zurueck();
   if (neu(2) && zustand === 'zielen') { ueberblick = !ueberblick; ton('klick'); }
   if (neu(3)) karteAnsehen();
+  if (neu(9)) spielMenueZeigen();
   if (schritt && zustand === 'zielen') schlaegerWechseln(schritt);
   padVorher = Object.assign({}, k, { richtung: richtungJetzt });
   // Zielen: Stick oder Steuerkreuz links/rechts
@@ -1768,6 +1831,7 @@ function schritt(dt) {
     ziel.h -= drehen * dt * (putt ? 0.35 : 0.55) * (Math.abs(drehen) < 0.6 ? 0.4 : 1);
     ziel.manuell = true;
   }
+  if (spielMenueOffen()) return;   // Menü offen: alles steht
   if (zustand === 'intro') { introZeit -= dt; if (introZeit <= 0) naechster(); }
   if (zustand === 'laden') {
     meter.phase += dt / 1.15;
