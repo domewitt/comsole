@@ -2,7 +2,7 @@
   "format": 1,
   "id": "fernlenker",
   "titel": "Fernlenker",
-  "version": "1.6",
+  "version": "1.7",
   "von": "Dominik",
   "serie": "Werkstatt",
   "nummer": 3,
@@ -12,5 +12,5 @@
   "controller": true,
   "farbe": "#ff8a1a",
   "abgeleitet_von": null,
-  "datum": "2026-12-16"
+  "datum": "2026-12-17"
 }
