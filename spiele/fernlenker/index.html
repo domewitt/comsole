@@ -76,6 +76,19 @@
   .zeile .wert { color: #ffd36a; white-space: nowrap; }
   .zeile.gross { justify-content: center; font-size: clamp(20px, 4.2vmin, 34px); font-style: italic; }
   .zeile.aus { opacity: 0.45; cursor: default; }
+  /* Der Knopf, der das Rennen startet: Zielflagge mit leuchtendem Schild in der Mitte. Bleibt unten in der Tafel sichtbar. */
+  .zeile.los { position: sticky; bottom: calc(-1 * clamp(14px, 3vmin, 28px)); z-index: 2; margin: 0.7em 0 0; min-height: 3.4em; padding: 0.55em; border: 3px solid #fff; border-radius: 16px; overflow: hidden;
+    background: repeating-conic-gradient(#f4f4f2 0 25%, #16181f 0 50%) 0 0 / 1.6em 1.6em; box-shadow: 0 0 0 3px #16181f, 0 10px 28px #000c, 0 0 34px #ff9a0066; animation: flagge 1.6s linear infinite; }
+  .zeile.los::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #0000 0%, #00000055 30%, #00000055 70%, #0000 100%), linear-gradient(180deg, #ffffff22, #0000 40%, #0004); pointer-events: none; }
+  .zeile.los > span { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.05em; padding: 0.22em 1.3em 0.28em; border-radius: 999px; background: linear-gradient(180deg, #fff6b0, #ffb020 45%, #ff5a1a); border: 3px solid #16181f; box-shadow: 0 4px 0 #16181f, 0 0 22px #ffb02099; color: #16181f; text-shadow: 0 1px 0 #fff8; }
+  .zeile.los b { font-size: 1.3em; font-weight: 900; font-style: italic; letter-spacing: 0.04em; line-height: 1; }
+  .zeile.los small { font-size: 0.42em; font-weight: 900; font-style: normal; letter-spacing: 0.12em; opacity: 0.75; }
+  .zeile.los.an { box-shadow: 0 0 0 3px #16181f, 0 10px 28px #000c, 0 0 46px #ffb020; }
+  .zeile.los.an > span { animation: pochen 0.9s ease-in-out infinite; }
+  .zeile.los.aus { animation: none; filter: grayscale(1); }
+  .zeile.los:active > span { transform: translateY(3px); box-shadow: 0 1px 0 #16181f; }
+  @keyframes flagge { to { background-position: 1.6em 0; } }
+  @keyframes pochen { 50% { transform: scale(1.06); } }
   .info { opacity: 0.75; font-size: clamp(12px, 2.3vmin, 17px); margin: 0.2em 0.9em 0.6em; }
   .fahrer { display: flex; flex-wrap: wrap; gap: 0.5em; margin: 0.7em 0; }
   .fahrer span { padding: 0.35em 0.8em; border-radius: 999px; font-weight: 800; font-size: clamp(13px, 2.4vmin, 19px); box-shadow: inset 0 -3px 0 #0004; }
