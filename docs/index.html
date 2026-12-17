@@ -555,16 +555,18 @@ function zeigeAnzeige() {
     if (!karten.length) return ['KEINE KARTE IM REGAL', 'KARTE VOM GERÄT HOLEN', zeile('ODER HERZIEHEN', `${a} EINSTECKEN`, n)];
     if (!liste.length) return ['KEINE KARTE PASST', 'ZUM FILTER: ' + WEISEN[weise()][0] + (einst.light ? ' + LIGHT' : ''), zeile('', `${a} EINSTECKEN`, n)];
     if (!liste[sel]) return ['FREIER STECKPLATZ', 'ZUGESCHICKTE KARTE', zeile(`${liste.length} KARTEN`, `${a} EINSTECKEN`, n)];
-    const k = liste[sel], r = Runde.stand(), info = infoSeiten(k, n);
+    const k = liste[sel], r = Runde.stand(), info = infoSeiten(k, n), teilen = `${tasteName('x')} TEILEN`;
     const zweite = info[((seite % info.length) + info.length) % info.length];
     if (!r) {
-      const links = teilTipp === k.id ? `${tasteName('x')} TEILEN` : k.info.runde ? (n >= 24 + tasteName('a').length ? `${tasteName('y')} MULTIPLAYER` : `${tasteName('y')} MULTI`) : `${tasteName('x')} KARTE`;
+      // Vernetzte Karten: abwechselnd Multiplayer und Teilen, damit der Teilen-Knopf nicht verschwindet
+      const links = teilTipp === k.id || (k.info.runde && seite % 2) ? teilen
+        : k.info.runde ? (n >= 24 + tasteName('a').length ? `${tasteName('y')} MULTIPLAYER` : `${tasteName('y')} MULTI`) : `${tasteName('x')} KARTE`;
       return [titel(k), zweite, zeile(links, `${a} SPIELEN`, n)];
     }
     // In einer Runde: Karten für Runden startet der Gastgeber für alle
     const tun = !k.info.runde ? `${a} SPIELEN` : Runde.rolle() === 'gastgeber' ? (r.plaetze.length > 1 ? `${a} FÜR ALLE` : `${a} SPIELEN`)
       : r.laeuft === k.id ? `${a} EINSTEIGEN` : Runde.name(Runde.ich()).toUpperCase();
-    return [titel(k), zweite, zeile(`${r.plaetze.length} SPIELER`, tun, n)];
+    return [titel(k), zweite, zeile(seite % 2 ? teilen : `${r.plaetze.length} SPIELER`, tun, n)];
   }, { mindest: 22 });
 }
 
