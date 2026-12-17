@@ -783,6 +783,7 @@ function zeigeMenue() {
     html += kompass()
       ? `<div class="info">Himmelsrichtung: Stick oder Steuerkreuz zeigt, wohin im Bild das Auto fahren soll, und gibt Gas · A/RT: Gas · B/LT: Bremse<br>Gegenstand: X, LB oder RB (Stick nach hinten: nach hinten) · Y: zurück auf die Strecke · START: Pause<br>Tastatur: Pfeile oder WASD = Richtung, X = Bremse, Leertaste = Gegenstand, R = zurück</div>`
       : `<div class="info">Lenken: Stick oder Steuerkreuz · Gas: A, Stick hoch oder rechter Trigger · Bremse/Rückwärts: B oder Stick runter<br>Gegenstand: X, LB oder RB (mit runter nach hinten) · Y: zurück auf die Strecke · START: Pause<br>Tastatur: Pfeile oder WASD, Leertaste = Gegenstand, R = zurück auf die Strecke</div>`;
+    html += '<div class="info">Motorgeräusch: Akkuschrauber-Aufnahme „Drill 1“ von dklon (opengameart.org, CC-BY 3.0)</div>';
   } else if (modus === 'auswahl') {
     const gast = inRunde() && !chef();
     const st = STRECKEN[gast && lobby ? lobby.strecke : einst.strecke];

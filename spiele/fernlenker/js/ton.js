@@ -3,7 +3,7 @@
 // Fehlt eine Aufnahme oder lässt sie sich nicht lesen, surrt ein nachgebauter Motor wie bis Version 1.6.
 // Die CoMsole schaltet Web Audio bei Pause und „stumm“ selbst ab.
 
-// Aufnahmen: Name -> Datei. Die Schleife wird ohne den Rand (Knackser) wiederholt.
+// Aufnahmen: Name -> Datei. Die Schleifen sind schon nahtlos übergeblendet und laufen ganz durch.
 const PROBEN = { motor: 'ton/motor.opus', motorHoch: 'ton/motor-hoch.opus' };
 
 export class Ton {
@@ -103,7 +103,6 @@ export class Ton {
     if (!m) {
       const lage = (buf) => {
         const s = c.createBufferSource(); s.buffer = buf; s.loop = true;
-        s.loopStart = Math.min(0.08, buf.duration * 0.1); s.loopEnd = buf.duration - Math.min(0.08, buf.duration * 0.1);
         const g = c.createGain(); g.gain.value = 0; s.connect(g); s.start(c.currentTime, Math.random() * buf.duration * 0.5);
         return { s, g };
       };
