@@ -274,7 +274,7 @@ body.bild #app { display: none; }
         <button id="doppelt">Tempo ×2</button>
         <button id="halb">Tempo ÷2</button>
         <button id="echt">Timing · echt</button>
-        <button id="klang">Klang · neu</button>
+        <button id="klang">Klang · echt</button>
         <button id="text-knopf">Songtext</button>
         <button id="orig">Original · aus</button>
       </div>
@@ -1259,14 +1259,58 @@ function huelle(g, t, a, spitze, d, halt, ende) {
   g.gain.setValueAtTime(Math.max(0.0001, spitze * halt), Math.max(t + a + d, ende - 0.03));
   g.gain.exponentialRampToValueAtTime(0.0001, ende + 0.08);
 }
+/* =====================================================================================
+   Echte Klänge: aufgenommene Einzeltöne (klang.js, aus dem Soundfont FluidR3_GM, siehe klang.LIZENZ.txt).
+   Je Instrument liegt jeder dritte Halbton vor; die Töne dazwischen entstehen durch schnelleres oder
+   langsameres Abspielen. Fehlt klang.js oder lädt sie noch, spielen die gerechneten Instrumente.
+   ===================================================================================== */
+const Klang = {
+  puffer: {}, laedt: null, fertig: false,
+  will() { return (Band.einst.klang || 'echt') === 'echt'; },
+  an(instr) { return this.fertig && this.will() && !!this.puffer[instr]; },
+  lade() {
+    if (this.laedt) return this.laedt;
+    return (this.laedt = (async () => {
+      if (!window.PROBENRAUM_KLANG) await new Promise((ok, fehler) => { const s = document.createElement('script'); s.src = 'klang.js'; s.onload = ok; s.onerror = fehler; document.head.appendChild(s); });
+      const a = audio(), roh = window.PROBENRAUM_KLANG;
+      for (const instr in roh) {
+        this.puffer[instr] = {};
+        await Promise.all(Object.keys(roh[instr]).map(async (m) => {
+          const bin = atob(roh[instr][m]), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          const buf = await a.decodeAudioData(bytes.buffer), x = buf.getChannelData(0);
+          // MP3 beginnt mit etwas Stille: den Anfang des Tons suchen, sonst käme jeder Schlag zu spät
+          let spitze = 0; for (let i = 0; i < x.length; i++) { const v = Math.abs(x[i]); if (v > spitze) spitze = v; }
+          let i0 = 0; while (i0 < x.length && Math.abs(x[i0]) < spitze * 0.02) i0++;
+          this.puffer[instr][m] = { buf, ab: Math.max(0, i0 / buf.sampleRate - 0.002), spitze };
+        }));
+        // Die Aufnahmen sind leise: auf gleiche Spitze bringen. Töne eines Instruments gemeinsam (das Verhältnis bleibt), Trommeln einzeln.
+        const P = this.puffer[instr], alle = Object.keys(roh[instr]), hoechste = Math.max(...alle.map((m) => P[m].spitze));
+        for (const m of alle) P[m].g = 0.6 / Math.max(1e-4, instr === 'schlagzeug' ? P[m].spitze : hoechste);
+        P.tasten = alle.map(Number).sort((x, y) => x - y);
+      }
+      this.fertig = true; delete window.PROBENRAUM_KLANG;
+    })().catch(() => { this.laedt = null; }));
+  },
+  // Ton spielen: nächstgelegene Aufnahme, auf die Tonhöhe gezogen. aus: Ausklingzeit nach dem Ende
+  ton(instr, ziel, t, midi, dauer, laut = 1, aus = 0.12) {
+    const P = this.puffer[instr]; let k = P.tasten[0]; for (const m of P.tasten) if (Math.abs(m - midi) < Math.abs(k - midi)) k = m;
+    const q = ac.createBufferSource(), g = ac.createGain(), p = P[k];
+    q.buffer = p.buf; q.playbackRate.value = 2 ** ((midi - k) / 12);
+    laut *= p.g; g.gain.setValueAtTime(laut, t);
+    if (dauer !== null) { g.gain.setValueAtTime(laut, t + dauer); g.gain.setTargetAtTime(0.0001, t + dauer, aus / 3); }
+    q.connect(g).connect(ziel); q.start(t, p.ab); if (dauer !== null) q.stop(t + dauer + aus * 2 + 0.05);
+  },
+};
 const INSTRUMENT = {
   kick(ziel, t, v) {
+    if (Klang.an('schlagzeug')) return Klang.ton('schlagzeug', ziel, t, 36, null, v * 1.5);
     const o = ac.createOscillator(), g = ac.createGain();
     o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
     g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
     o.connect(g).connect(ziel); o.start(t); o.stop(t + 0.4);
   },
   snare(ziel, t, v) {
+    if (Klang.an('schlagzeug')) return Klang.ton('schlagzeug', ziel, t, 38, null, v * 1.25);
     const r = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
     r.buffer = rauschPuffer(); f.type = 'bandpass'; f.frequency.value = 1800; f.Q.value = 0.7;
     g.gain.setValueAtTime(v * 0.9, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
@@ -1276,12 +1320,14 @@ const INSTRUMENT = {
     o.connect(g2).connect(ziel); o.start(t); o.stop(t + 0.1);
   },
   hihat(ziel, t, v, offen) {
+    if (Klang.an('schlagzeug')) return Klang.ton('schlagzeug', ziel, t, offen ? 49 : 42, null, v * (offen ? 0.45 : 0.7));
     const r = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), d = offen ? 0.25 : 0.045;
     r.buffer = rauschPuffer(); f.type = 'highpass'; f.frequency.value = 7000;
     g.gain.setValueAtTime(v * 0.35, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
     r.connect(f).connect(g).connect(ziel); r.start(t, Math.random() * 0.5); r.stop(t + d + 0.02);
   },
   bass(ziel, t, midi, dauer, laut = 1) {
+    if (Klang.an('bass')) return Klang.ton('bass', ziel, t, midi, dauer, laut * 1.1, 0.1);
     const o = ac.createOscillator(), s = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain();
     const neu = Band.einst.klang !== 'schlicht';   // neu: gezupft – der Anschlag ist heller, der Ton klingt langsam ab
     o.type = 'sawtooth'; s.type = 'sine'; o.frequency.value = s.frequency.value = hz(midi);
@@ -1308,6 +1354,7 @@ const INSTRUMENT = {
     for (const o of [tr, mod, glocke]) { o.start(t); o.stop(ende + 0.4); }
   },
   tasten(ziel, t, toene, dauer, flaeche, laut = 1) {
+    if (Klang.an('klavier') && !flaeche) { for (const m of toene) Klang.ton('klavier', ziel, t, m, dauer, laut * (toene.length > 1 ? 1.2 : 1.6), 0.3); return; }
     if (Band.einst.klang !== 'schlicht' && !flaeche) { for (const m of toene) this.epiano(ziel, t, m, dauer, laut * (toene.length > 1 ? 0.75 : 1)); return; }
     const f = ac.createBiquadFilter(), g = ac.createGain(), aus = ac.createGain(); aus.gain.value = laut; aus.connect(ziel); ziel = aus;
     f.type = 'lowpass'; f.frequency.value = flaeche ? 1600 : 2600;
@@ -1319,6 +1366,7 @@ const INSTRUMENT = {
     }
   },
   melodie(ziel, t, midi, dauer) {
+    if (Klang.an('floete')) return Klang.ton('floete', ziel, t, midi, dauer, 0.55, 0.12);
     const o = ac.createOscillator(), vib = ac.createOscillator(), vg = ac.createGain(), f = ac.createBiquadFilter(), g = ac.createGain();
     o.type = 'square'; o.frequency.value = hz(midi); vib.frequency.value = 5.5; vg.gain.value = 6;
     vib.connect(vg).connect(o.detune);
@@ -1632,7 +1680,7 @@ function zeichneBand() {
   $('#k-wert').textContent = (Band.einst.transpo > 0 ? '+' : Band.einst.transpo < 0 ? '−' : '±') + Math.abs(Band.einst.transpo);
   $('#stil').textContent = 'Stil · ' + (STILE[s.stil] || STILE.gerade).name;
   $('#einzaehlen').classList.toggle('an', Band.einst.einzaehlen);
-  $('#klang').textContent = 'Klang · ' + (Band.einst.klang === 'schlicht' ? 'schlicht' : 'neu'); if (hall) hall.gain.value = Band.einst.klang === 'schlicht' ? 0 : 0.16;
+  $('#klang').textContent = 'Klang · ' + (Band.einst.klang || 'echt'); if (Klang.will()) Klang.lade(); if (hall) hall.gain.value = Band.einst.klang === 'schlicht' ? 0 : 0.16;
   Original.zeichne();
   $('#echt').textContent = 'Timing · ' + (Band.einst.echt !== false ? 'echt' : 'gerade');
   $('#schleife').textContent = Band.schleife ? `Schleife ${Band.schleife.von + 1}–${Band.schleife.bis + 1}` : 'Schleife';
@@ -1694,7 +1742,7 @@ $('#t-hoch').onclick = () => { einstellen(() => { Band.einst.tempo = Math.min(1.
 $('#k-runter').onclick = () => { einstellen(() => { Band.einst.transpo = Math.max(-7, Band.einst.transpo - 1); }); if (Band.laeuft && (Band.mitOriginal || Original.geht())) neuStarten(); };
 $('#k-hoch').onclick = () => { einstellen(() => { Band.einst.transpo = Math.min(7, Band.einst.transpo + 1); }); if (Band.laeuft && (Band.mitOriginal || Original.geht())) neuStarten(); };
 $('#einzaehlen').onclick = () => einstellen(() => { Band.einst.einzaehlen = !Band.einst.einzaehlen; });
-$('#klang').onclick = () => einstellen(() => { Band.einst.klang = Band.einst.klang === 'schlicht' ? 'neu' : 'schlicht'; });
+$('#klang').onclick = () => einstellen(() => { Band.einst.klang = { echt: 'neu', neu: 'schlicht', schlicht: 'echt' }[Band.einst.klang || 'echt']; });
 const neuStarten = () => { if (Band.laeuft) { const t = Math.max(0, Band.taktJetzt()); Band.stopp(); Band.start(t); } };
 $('#orig').onclick = () => { einstellen(() => { Band.einst.original = { aus: 'leise', leise: 'laut', laut: 'aus' }[Band.einst.original || 'aus']; }); if (Band.laeuft && (Band.mitOriginal !== Original.geht())) neuStarten(); };
 $('#orig-ok').onclick = () => { const id = videoId($('#orig-link').value); if (!id) return melde('Das ist kein YouTube-Link.'); Band.song.video = id; speichereSong(); zeichneBand(); };
