@@ -150,6 +150,21 @@ input::placeholder { color: var(--dunkelgrau); }
 .menue h2 { margin-bottom: .8rem; white-space: normal; font-size: 1.6rem; }
 .menue button { min-height: 3rem; }
 #mehr { display: flex; gap: .6rem; flex-wrap: wrap; }
+/* Songtext: die aktuelle Zeile groß, die nächste leise; im Takt das erste Wort */
+#liedzeile { display: flex; align-items: center; gap: .6rem; padding: .2rem 0; }
+#liedzeile[hidden] { display: none; }
+#liedzeile .zeilen { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .25rem; }
+#lz-jetzt { font: 700 clamp(1.1rem, 3.4vmin, 1.7rem)/1.15 var(--schrift); letter-spacing: -.01em; min-height: 1.15em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#lz-jetzt.still { color: var(--grau); }
+#lz-naechste { color: var(--grau); font-size: .9rem; min-height: 1.2em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#liedzeile button { min-height: 2.3rem; padding: .35rem .9rem; }
+#liedzeile button.rund { width: 2.3rem; padding: 0; }
+.takt i { position: absolute; top: .42rem; right: .5rem; left: 1.6rem; font: italic 500 .6rem/1 var(--schrift); color: var(--grau); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.takt.jetzt i { color: #555; }
+#s-text .liste { max-height: 30vh; }
+#x-treffer .song > button:first-child { padding: .8rem 0; }
+textarea { flex: 1; min-height: 6rem; resize: none; padding: .8rem 1.1rem; border: 1px solid var(--linie2); border-radius: var(--rund); background: rgba(255,255,255,.04); color: inherit; font: 500 .95rem/1.4 var(--schrift); user-select: text; -webkit-user-select: text; }
+textarea::placeholder { color: var(--dunkelgrau); }
 #mehr[hidden] { display: none; }
 
 #meldung { position: fixed; left: 50%; bottom: calc(1.2rem + env(safe-area-inset-bottom)); transform: translate(-50%, 1rem); max-width: 88vw; background: var(--weiss); color: var(--schwarz); padding: .7rem 1.2rem; border-radius: 999px; font-weight: 600; font-size: .9rem; opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; z-index: 9; text-align: center; }
@@ -218,6 +233,12 @@ body.bild #app { display: none; }
       <button class="rund" id="b-menue" aria-label="Menü">☰</button>
     </div>
     <div id="takte"></div>
+    <div id="liedzeile" hidden>
+      <button class="rund" id="lz-frueher" aria-label="Text früher">‹</button>
+      <div class="zeilen"><span id="lz-jetzt"></span><span id="lz-naechste"></span></div>
+      <button class="rund" id="lz-spaeter" aria-label="Text später">›</button>
+      <button id="lz-tippen">Antippen</button>
+    </div>
     <div id="bearbeiten" hidden>
       <span class="etikett" id="e-takt">Takt</span>
       <div class="wahl" id="e-schlag"><button data-s="0">1</button><button data-s="1">2</button><button data-s="2">3</button><button data-s="3">4</button></div>
@@ -246,8 +267,19 @@ body.bild #app { display: none; }
         <button id="stil">Gerade</button>
         <button id="doppelt">Tempo ×2</button>
         <button id="halb">Tempo ÷2</button>
+        <button id="text-knopf">Songtext</button>
       </div>
     </div>
+  </section>
+
+  <!-- Songtext suchen oder einfügen -->
+  <section id="s-text" hidden>
+    <div class="kopf"><button class="rund" id="x-zurueck" aria-label="Zurück">‹</button><h2>Songtext</h2></div>
+    <form class="zeile fest" id="x-such"><input type="text" id="x-frage" placeholder="Interpret – Titel" autocomplete="off"><button type="submit">Suchen</button></form>
+    <div class="liste" id="x-treffer"></div>
+    <textarea id="x-feld" placeholder="Oder Songtext hier einfügen: eine Zeile pro gesungener Zeile. Zeiten wie [01:23.45] werden übernommen."></textarea>
+    <div class="zeile"><button class="haupt" id="x-uebernehmen">Text übernehmen</button><button id="x-loeschen">Text löschen</button></div>
+    <p class="leise" id="x-info"></p>
   </section>
 
   <!-- Spielmenü: START, Esc oder ☰ -->
@@ -741,6 +773,7 @@ function werteAus(titel) {
   const noten = melodieAus(Ohr.melodie, schlaege, erster, takte, tonart);
   return {
     titel: titel || 'Mein Song', bpm, tonart, takte, bass, anschlag, mel: noten, format: 2,
+    zeiten: schlaege.slice(erster, erster + takte.length * 4 + 1).map((t) => Math.round(t * 1000) / 1000),   // Songzeit jedes Schlags ab Takt 1 (für den Songtext)
     stil: 'original', datum: new Date().toISOString().slice(0, 10),
   };
 }
@@ -1047,6 +1080,12 @@ const Band = {
     // Klick
     if (s % 4 === 0) INSTRUMENT.klick(this.busFuer('klick'), t, s === 0);
   },
+  // Welcher Sechzehntel klingt gerade (für den Songtext); vor dem Einzählen-Ende: der Startschritt
+  schrittJetzt() {
+    if (!this.laeuft) return -1;
+    if (this.einzaehlen > 0) return this.schritt - 0.5;
+    return Math.max(0, this.schritt - (this.zeit - ac.currentTime) / this.sechzehntel());
+  },
   // Welcher Takt klingt gerade (für die Anzeige)
   taktJetzt() {
     if (!this.laeuft || this.einzaehlen > 0) return -1;
@@ -1131,11 +1170,13 @@ function zeichneBand() {
   }
   s.takte.forEach((t, i) => {
     const b = takte.children[i];
-    b.innerHTML = `<small>${i + 1}</small>${t.c.map((c, k) => k ? ` <span class="zwei">${akkordName(c, ta, Band.einst.transpo)}</span>` : akkordName(c, ta, Band.einst.transpo)).join('')}${melodieBild(i)}`;
+    const zeile = (s.text || []).find((z) => z.p >= i * 16 && z.p < i * 16 + 16);
+    b.innerHTML = `<small>${i + 1}</small>${zeile ? `<i>${zeile.x.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)}</i>` : ''}${t.c.map((c, k) => k ? ` <span class="zwei">${akkordName(c, ta, Band.einst.transpo)}</span>` : akkordName(c, ta, Band.einst.transpo)).join('')}${melodieBild(i)}`;
     b.classList.toggle('schleife', !!Band.schleife && i >= Band.schleife.von && i <= Band.schleife.bis);
     b.classList.toggle('gewaehlt', i === gewaehlt);
   });
   if (fokus !== undefined) takte.children[fokus]?.focus({ preventScroll: true });
+  $('#liedzeile').hidden = !s.text?.length; Liedtext.zeile = null; Liedtext.zeige();
   const e = $('#bearbeiten'); e.hidden = gewaehlt < 0;
   if (gewaehlt >= 0) {
     const t = s.takte[gewaehlt], a = t.c[akkordIndex(t, schlag * 4)];
@@ -1192,6 +1233,8 @@ $('#doppelt').onclick = () => {
   });
   for (const k of ['mel', 'bass']) if (s[k]) s[k] = s[k].map((n) => ({ ...n, p: n.p * 2, d: n.d * 2 }));
   if (s.anschlag) s.anschlag = anschlagAusStellen(s.anschlag.map(([p]) => (2 * p) % 16));
+  if (s.zeiten) s.zeiten = s.zeiten.flatMap((t, i) => i + 1 < s.zeiten.length ? [t, Math.round((t + s.zeiten[i + 1]) * 500) / 1000] : [t]);
+  if (s.text) s.text = s.text.map((z) => ({ ...z, p: z.p * 2 }));
   nachUmrechnen();
 };
 $('#halb').onclick = () => {
@@ -1208,6 +1251,8 @@ $('#halb').onclick = () => {
   s.takte = neu;
   for (const k of ['mel', 'bass']) if (s[k]) s[k] = s[k].map((n) => ({ ...n, p: Math.floor(n.p / 2), d: Math.max(1, Math.round(n.d / 2)) }));
   if (s.anschlag) s.anschlag = anschlagAusStellen(s.anschlag.flatMap(([p]) => [p >> 1, 8 + (p >> 1)]));
+  if (s.zeiten) s.zeiten = s.zeiten.filter((_, i) => i % 2 === 0);
+  if (s.text) s.text = s.text.map((z) => ({ ...z, p: Math.floor(z.p / 2) }));
   nachUmrechnen();
 };
 function nachUmrechnen() { if (Band.laeuft) { Band.stopp(); zeigeStopp(); } Band.schleife = null; gewaehlt = -1; speichereSong(); zeichneBand(); melde(`Jetzt ${Math.round(Band.song.bpm)} BPM, ${Band.song.takte.length} Takte.`); }
@@ -1238,6 +1283,172 @@ $('#e-pause').onclick = () => bearbeite(() => null);
 $('#e-von').onclick = () => { const bis = Band.schleife ? Math.max(gewaehlt, Band.schleife.bis) : Math.min(Band.song.takte.length - 1, gewaehlt + 3); Band.schleife = { von: gewaehlt, bis }; zeichneBand(); };
 $('#e-bis').onclick = () => { const von = Band.schleife ? Math.min(gewaehlt, Band.schleife.von) : Math.max(0, gewaehlt - 3); Band.schleife = { von, bis: gewaehlt }; zeichneBand(); };
 $('#e-hier').onclick = () => spielenUmschalten(gewaehlt);
+
+/* =====================================================================================
+   Songtext
+   Quellen: lrclib.net (freie Liedtext-Datenbank, oft mit Zeit je Zeile), eingefügter Text oder Antippen.
+   Gespeichert wird jede Zeile mit ihrem Sechzehntel im Song (song.text = [{p, x}]), so läuft der Text
+   auch bei anderem Tempo mit. Die Zeiten kommen aus song.zeiten (Songzeit jedes Schlags beim Zuhören).
+   Zeilen mit Zeit: Die Versatz-Suche schiebt den ganzen Text, bis die Zeilen am besten auf der
+     erkannten Gesangslinie (song.mel) liegen – Video und Liedtext-Fassung beginnen oft verschieden.
+   Zeilen ohne Zeit: Sie verteilen sich nach Länge auf die Stellen, an denen gesungen wird.
+   Antippen: Beim Spielen jedes Mal tippen, wenn eine Zeile beginnt; die folgenden rücken mit.
+   ===================================================================================== */
+const Liedtext = {
+  zeile: null, tippIndex: -1,
+  // Songzeit (s) → Sechzehntel im Song, über die gehörten Schlagzeiten; ohne sie gleichmäßig ab 0
+  pos(s, t) {
+    const z = s.zeiten;
+    if (!z || z.length < 2) return t * s.bpm / 15;
+    if (t <= z[0]) return (t - z[0]) / (z[1] - z[0]) * 4;
+    let a = 0, b = z.length - 1;
+    if (t >= z[b]) return (b + (t - z[b]) / (z[b] - z[b - 1])) * 4;
+    while (b - a > 1) { const m = (a + b) >> 1; if (z[m] <= t) a = m; else b = m; }
+    return (a + (t - z[a]) / (z[b] - z[a])) * 4;
+  },
+  lies(roh) {
+    const zeilen = [];
+    for (const l of roh.replace(/\r/g, '').split('\n')) {
+      const m = l.match(/^\s*\[(\d+):(\d+(?:[.:]\d+)?)\](.*)$/);
+      if (m) { const x = m[3].replace(/<\d+:\d+(?:\.\d+)?>/g, '').trim(); if (x) zeilen.push({ t: +m[1] * 60 + parseFloat(m[2].replace(':', '.')), x }); }
+      else if (!/^\s*\[[a-z]+:.*\]\s*$/i.test(l)) { const x = l.trim(); if (x) zeilen.push({ t: null, x }); }
+    }
+    return zeilen;
+  },
+  // Gesang je Sechzehntel aus der erkannten Melodie: klingt (1) und Toneinsatz (1)
+  gesang(s) {
+    const n = s.takte.length * 16, an = new Float32Array(n), ein = new Float32Array(n);
+    for (const t of s.mel || []) { if (t.p >= 0 && t.p < n) ein[t.p] = 1; for (let p = Math.max(0, t.p); p < Math.min(n, t.p + t.d); p++) an[p] = 1; }
+    return { n, an, ein };
+  },
+  // Zeilen mit Zeit: besten Versatz suchen (Korrelation Zeilenabdeckung ↔ Gesang, dazu Toneinsätze an Zeilenanfängen)
+  mitZeit(s, zeilen) {
+    const { n, an, ein } = this.gesang(s), mittel = an.reduce((a, b) => a + b, 0) / (n || 1);
+    const dauer = zeilen.map((z, i) => Math.min(16, Math.max(1.5, (zeilen[i + 1]?.t ?? z.t + 4) - z.t)));
+    const wert = (o) => {
+      let w = 0;
+      zeilen.forEach((z, i) => {
+        const a = Math.round(this.pos(s, z.t - o)), e = Math.round(this.pos(s, z.t - o + dauer[i] * 0.85));
+        for (let p = a; p < e; p++) w += p >= 0 && p < n ? an[p] - mittel : -0.1;   // Text außerhalb des Songs kostet etwas
+        if (a >= 0 && a < n) w += 1.5 * Math.max(ein[a], 0.6 * (ein[a + 1] || 0), 0.6 * (ein[a - 1] || 0));
+      });
+      return w;
+    };
+    let best = 0, bestW = -Infinity;
+    if (mittel > 0.05) for (let o = -60; o <= 60; o += 0.1) { const w = wert(o) - Math.abs(o) * (s.quelle === 'video' ? 0.3 : 0.02); if (w > bestW) { bestW = w; best = o; } }
+    // Zeilen vor dem Anfang oder nach dem Ende des Gehörten fallen weg
+    const n16 = s.takte.length * 16, text = zeilen.map((z) => ({ p: Math.round(this.pos(s, z.t - best)), x: z.x })).filter((z) => z.p >= 0 && z.p < n16);
+    return { text, versatz: best };
+  },
+  // Zeilen ohne Zeit: nach Länge auf die gesungenen Sechzehntel verteilen, Anfang auf den nächsten Toneinsatz
+  ohneZeit(s, zeilen) {
+    const { n, an, ein } = this.gesang(s);
+    let stellen = []; for (let p = 0; p < n; p++) if (an[p]) stellen.push(p);
+    if (stellen.length < zeilen.length * 4) stellen = Array.from({ length: n }, (_, p) => p);   // kaum Gesang erkannt: über den ganzen Song
+    const laenge = zeilen.map((z) => z.x.length + 8), summe = laenge.reduce((a, b) => a + b, 0);
+    let bisher = 0, letzte = -1;
+    return zeilen.map((z, i) => {
+      let p = stellen[Math.min(stellen.length - 1, Math.floor(stellen.length * bisher / summe))];
+      bisher += laenge[i];
+      for (let q = p; q >= Math.max(letzte + 1, p - 6); q--) if (ein[q]) { p = q; break; }
+      p = Math.max(p, letzte + 1); letzte = p;
+      return { p, x: z.x };
+    });
+  },
+  setze(s, roh, quelle) {
+    const zeilen = this.lies(roh);
+    if (!zeilen.length) return melde('Da steht kein Text.');
+    const mit = zeilen.filter((z) => z.t !== null);
+    let info;
+    if (mit.length >= zeilen.length * 0.6) {
+      const r = this.mitZeit(s, mit);
+      if (!r.text.length) return melde('Der Text passt zeitlich nicht zu diesem Song.');
+      s.text = r.text;
+      info = `${r.text.length} Zeilen mit Zeiten` + (Math.abs(r.versatz) >= 0.5 ? `, um ${r.versatz.toFixed(1).replace('.', ',')} s an den Gesang angepasst` : '');
+    } else { s.text = this.ohneZeit(s, zeilen); info = `${zeilen.length} Zeilen auf den Gesang verteilt – beim Spielen „Antippen“, wenn es nicht passt`; }
+    s.text.sort((a, b) => a.p - b.p); s.textQuelle = quelle || null; this.tippIndex = -1;
+    speichereSong(); zeige('s-band'); zeichneBand(); melde(info + '.');
+  },
+  // Beim Spielen: aktuelle und nächste Zeile zeigen (nur bei Änderung neu schreiben)
+  zeige() {
+    const s = Band.song, text = s?.text; if (!text?.length) return;
+    const jetzt = Band.laeuft ? Band.schrittJetzt() : (gewaehlt >= 0 ? gewaehlt * 16 : (Band.schleife ? Band.schleife.von * 16 : 0));
+    let i = -1; while (i + 1 < text.length && text[i + 1].p <= jetzt + 0.01) i++;
+    const pause = i >= 0 && i + 1 < text.length ? false : i >= 0 && jetzt - text[i].p > 32;
+    const k = `${i}|${pause}|${Band.laeuft}|${this.tippIndex}`;
+    if (k === this.zeile) return; this.zeile = k;
+    const a = $('#lz-jetzt'), b = $('#lz-naechste');
+    a.textContent = i >= 0 && !pause ? text[i].x : (Band.laeuft ? '…' : text[0].x);
+    a.classList.toggle('still', !Band.laeuft || i < 0 || pause);
+    b.textContent = i >= 0 && !pause ? (text[i + 1]?.x || '') : (Band.laeuft ? text[i + 1]?.x || '' : text[1]?.x || '');
+    const t = $('#lz-tippen'); t.classList.toggle('an', this.tippIndex >= 0);
+    t.textContent = this.tippIndex >= 0 ? (this.tippIndex < text.length ? `Tippen: Zeile ${this.tippIndex + 1}` : 'Fertig') : 'Antippen';
+  },
+  // Antippen: Erst einschalten, dann bei jedem Zeilenanfang tippen; alle folgenden Zeilen rücken um dieselbe Strecke mit
+  tippe() {
+    const s = Band.song, text = s.text; if (!text?.length) return;
+    if (this.tippIndex < 0 || this.tippIndex >= text.length) {
+      if (this.tippIndex >= text.length) { this.tippIndex = -1; speichereSong(); zeichneBand(); return; }
+      const jetzt = Band.laeuft ? Band.schrittJetzt() : (gewaehlt >= 0 ? gewaehlt * 16 : 0);
+      this.tippIndex = Math.max(0, text.findIndex((z) => z.p >= jetzt - 2)); if (this.tippIndex < 0) this.tippIndex = 0;
+      if (!Band.laeuft) spielenUmschalten(Math.max(0, Math.floor(text[this.tippIndex].p / 16) - 1));
+      melde('Tipp, sobald die angezeigte Zeile beginnt. Taste T geht auch.'); this.zeile = null; return;
+    }
+    if (!Band.laeuft) return;
+    const reaktion = 0.12 / Band.sechzehntel();
+    const p = Math.max(0, Math.round(Band.schrittJetzt() - reaktion)), d = p - text[this.tippIndex].p;
+    for (let j = this.tippIndex; j < text.length; j++) text[j].p += d;
+    for (let j = this.tippIndex - 1; j >= 0 && text[j].p >= text[j + 1].p; j--) text[j].p = Math.max(0, text[j + 1].p - 1);   // Reihenfolge bleibt
+    this.tippIndex++; this.zeile = null;
+    speichereSong(); zeichneBand();
+  },
+  schiebe(d) { const s = Band.song; if (!s.text) return; for (const z of s.text) z.p = Math.max(0, z.p + d); speichereSong(); zeichneBand(); },
+  async suche() {
+    const frage = $('#x-frage').value.trim(), liste = $('#x-treffer');
+    if (!frage) return;
+    liste.replaceChildren(); $('#x-info').textContent = 'Suche …';
+    let treffer;
+    try {
+      const r = await fetch('https://lrclib.net/api/search?q=' + encodeURIComponent(frage)); if (!r.ok) throw 0;
+      treffer = (await r.json()).filter((x) => x.syncedLyrics || x.plainLyrics);
+    } catch { $('#x-info').textContent = 'Die Liedtext-Suche ist gerade nicht erreichbar (kein Internet?). Text einfügen geht trotzdem.'; return; }
+    const d = Band.song.dauer;
+    treffer.sort((a, b) => (!!b.syncedLyrics - !!a.syncedLyrics) || (d ? Math.abs(a.duration - d) - Math.abs(b.duration - d) : 0));
+    treffer = treffer.slice(0, 6);
+    $('#x-info').textContent = treffer.length ? 'Liedtexte von lrclib.net – den passenden antippen.' : 'Nichts gefunden. Anders schreiben oder Text einfügen.';
+    for (const t of treffer) {
+      const z = document.createElement('div'); z.className = 'song';
+      const a = document.createElement('button'), n = document.createElement('span'), w = document.createElement('span');
+      n.textContent = `${t.artistName} – ${t.trackName}`;
+      w.textContent = `${Math.floor(t.duration / 60)}:${String(Math.round(t.duration % 60)).padStart(2, '0')} · ${t.syncedLyrics ? 'mit Zeiten' : 'nur Text'}`;
+      a.append(n, w); a.onclick = () => this.setze(Band.song, t.syncedLyrics || t.plainLyrics, `lrclib: ${t.artistName} – ${t.trackName}`);
+      z.append(a); liste.append(z);
+    }
+  },
+  oeffne() {
+    const s = Band.song;
+    if (Band.laeuft) { Band.stopp(); zeigeStopp(); }
+    $('#x-frage').value = (s.textQuelle?.startsWith('lrclib: ') ? s.textQuelle.slice(8) : s.titel || '')
+      .replace(/[\(\[][^\)\]]*[\)\]]/g, ' ').replace(/\b(official|video|music|lyrics?|audio|hd|4k|remaster(ed)?|mv|clip|visualizer|offizielles|musikvideo)\b/gi, ' ').replace(/[|｜].*$/, '').replace(/\s+/g, ' ').trim();
+    $('#x-feld').value = s.text ? s.text.map((z) => z.x).join('\n') : '';
+    $('#x-treffer').replaceChildren(); $('#x-info').textContent = s.textQuelle ? 'Jetzt: ' + s.textQuelle.replace(/^lrclib: /, '') : '';
+    $('#x-loeschen').hidden = !s.text;
+    zeige('s-text');
+  },
+};
+$('#text-knopf').onclick = () => Liedtext.oeffne();
+$('#x-zurueck').onclick = () => zeige('s-band');
+$('#x-such').onsubmit = (e) => { e.preventDefault(); Liedtext.suche(); };
+$('#x-uebernehmen').onclick = () => {
+  const roh = $('#x-feld').value, s = Band.song;
+  // Unveränderter eigener Text: nichts neu verteilen
+  if (s.text && roh.trim() === s.text.map((z) => z.x).join('\n').trim()) return zeige('s-band');
+  Liedtext.setze(s, roh, 'eingefügt');
+};
+$('#x-loeschen').onclick = () => { const s = Band.song; delete s.text; delete s.textQuelle; Liedtext.tippIndex = -1; speichereSong(); zeige('s-band'); zeichneBand(); };
+$('#lz-frueher').onclick = () => Liedtext.schiebe(-2);
+$('#lz-spaeter').onclick = () => Liedtext.schiebe(2);
+$('#lz-tippen').onclick = () => Liedtext.tippe();
 
 /* =====================================================================================
    Vorsingen: Die Band spielt, man singt, summt oder spielt die Melodie auf dem Instrument mit.
@@ -1445,6 +1656,7 @@ function fertig() {
   hoerAuf();
   const song = werteAus(ytTitel);
   if (!song) { melde('Das war zu kurz oder zu leise. Lass den Song länger laufen.'); return; }
+  if (yt && ytBereit) { song.quelle = 'video'; song.dauer = Math.round(yt.getDuration?.() || 0) || undefined; } else song.quelle = 'mikro';
   songs.push(song); sichere('songs', songs);
   oeffneBand(songs.length - 1);
   melde(`${song.takte.length} Takte erkannt. Falsche Akkorde: Takt antippen und korrigieren.`);
@@ -1478,7 +1690,7 @@ function zeichneOhr() {
    ===================================================================================== */
 function fokussierbar() {
   const s = document.getElementById(ansicht);
-  return [...s.querySelectorAll('button, input')].filter((e) => !e.disabled && e.offsetParent !== null && !e.closest('[hidden]'));
+  return [...s.querySelectorAll('button, input, textarea')].filter((e) => !e.disabled && e.offsetParent !== null && !e.closest('[hidden]'));
 }
 function springe(dx, dy) {
   const alle = fokussierbar(), jetzt = document.activeElement;
@@ -1534,6 +1746,7 @@ $('#m-start').onclick = (e) => { if (!sicher(e.currentTarget)) return; if (vorMe
 
 function zurueck() {
   if (ansicht === 's-menue') menueZu();
+  else if (ansicht === 's-text') zeige('s-band');
   else if (ansicht === 's-band' && gewaehlt >= 0) { gewaehlt = -1; zeichneBand(); }
   else menueAuf();   // nichts abzubrechen: B öffnet das Menü
 }
@@ -1550,6 +1763,7 @@ function taste(name) {
   if (name === 'RT') $('#k-hoch').click();
 }
 addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'TEXTAREA') { if (e.key === 'Escape') zurueck(); return; }
   const tippt = e.target.tagName === 'INPUT';
   const richtung = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
   if (richtung && !(tippt && richtung[0])) { e.preventDefault(); springe(...richtung); return; }
@@ -1557,6 +1771,7 @@ addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !e.shiftKey) taste('START');
   if (e.key === 'Backspace') zurueck();
   if (e.key === 'p') taste('X');
+  if (e.key === 't' && ansicht === 's-band' && Band.song.text?.length) Liedtext.tippe();
 });
 // Gamepad: abfragen in der Bildschleife, jede Taste nur beim Drücken auslösen, Richtungen mit Wiederholung
 const vorher = {}; let wiederholung = 0;
@@ -1592,6 +1807,7 @@ function schleife(jetzt) {
       if (takte[t]) { takte[t].classList.add('jetzt'); if (Band.laeuft) takte[t].scrollIntoView({ block: 'nearest' }); }
       letzterTakt = t;
     }
+    Liedtext.zeige();
   }
   if (ansicht === 's-hoeren') zeichneOhr();
   requestAnimationFrame(schleife);
