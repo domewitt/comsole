@@ -7,7 +7,7 @@ Alle Spiele liegen fertig gepresst in `karten/`, Kraxelschlange und Malzeit als 
 | `schlange.spiel.png` | Schlange fressen lassen und wachsen, nicht gegen Wand oder sich selbst | Steuerkreuz lenkt, Handy: wischen |
 | `blockfall.spiel.png` | Fallende Steine zu vollen Reihen stapeln | links/rechts schieben, runter schneller, hoch fallen lassen, A/B drehen. Handy: ziehen, nach oben wischen, tippen |
 | `summflug.spiel.png` | Biene durch die Lücken in den Hecken fliegen | A, hoch oder tippen gibt Schwung |
-| `wort-trow.spiel.png` | Zu zweit: Einer spricht ein Wort ein, der andere hört es rückwärts, spricht es nach und rät aus seinem umgedrehten Versuch das Wort. Braucht Mikrofon und Ton | Knöpfe antippen, oder mit dem Steuerkreuz wählen und A drücken |
+| `wort-trow.spiel.png` | Zu zweit: Einer spricht ein Wort ein, der andere hört es rückwärts, spricht es nach und rät aus seinem umgedrehten Versuch das Wort. In einer Runde (2 bis 8, jeder an seinem Gerät) geht das Wort reihum, und während es eingesprochen wird, rauscht es bei allen anderen (Kopfhörer oder Handy ans Ohr). Braucht Mikrofon und Ton | Knöpfe antippen, oder mit dem Steuerkreuz wählen und A drücken |
 | `tiefenangel.spiel.png` | Tiefenangel: Haken an Fischen und Quallen vorbei in die Tiefe lenken, beim Aufholen möglichst viele Fische einsammeln. Drei Würfe, ganz unten liegt eine Perle | links/rechts lenkt. Handy: linke oder rechte Bildhälfte halten |
 | `wortbruecke.spiel.png` | Wortbrücke: Zu zweit oder mehr, alle zusammen. Einer sieht die gesuchten Wörter und sagt laut ein einziges Wort, das sie verbindet, die anderen tippen an, was gemeint ist. Acht Runden. In einer Runde geht der Tipp reihum, nur das Gerät des Tippgebers zeigt die gesuchten Wörter, die anderen raten auf ihrem eigenen | Wörter und Tasten antippen, oder mit dem Steuerkreuz wählen und A drücken |
 | `flitzer.spiel.png` | Flitzer: Rennen für eine Runde: bis zu 8 Spieler, jeder auf seinem Gerät, alle auf derselben Strecke. Geht auch allein gegen die Uhr | Das Auto gibt selbst Gas. Links/rechts lenken, runter oder B bremst. Platz 1 startet mit A |
@@ -66,7 +66,7 @@ In einer Runde rechnet die Arena nur beim Gastgeber. Jedes andere Gerät wird zu
 
 ## Runde: Spiele auf mehreren Geräten
 
-Für Runden gebaut (`"runde": true`): Flitzer, Fernlenker, Luftkissen, Tipp-Duell, Wortbrücke und die Roboter Kampf Arena (als Fernsteuerung). Bei Luftkissen, Tipp-Duell und Wortbrücke rechnet der Gastgeber (Platz 0), die anderen Geräte schicken ihm ihre Eingaben und zeigen seinen Stand. Allein oder ohne CoMsole laufen alle wie bisher.
+Für Runden gebaut (`"runde": true`): Flitzer, Fernlenker, Luftkissen, Tipp-Duell, Wortbrücke, Wort-Trow und die Roboter Kampf Arena (als Fernsteuerung). Bei Luftkissen, Tipp-Duell, Wortbrücke und Wort-Trow rechnet der Gastgeber (Platz 0), die anderen Geräte schicken ihm ihre Eingaben und zeigen seinen Stand. Allein oder ohne CoMsole laufen alle wie bisher.
 
 Ausprobieren ohne zweites Gerät: `runde-pruefstand.html?spiel=luftkissen` über einen Webserver im Repo-Ordner öffnen (z. B. `python3 -m http.server`). Der Prüfstand lädt das Spiel zweimal (`&n=3` dreimal) und verbindet die Instanzen über eine nachgebaute `CoMsoleRunde`. `&namen=Anna,Ben` gibt den Plätzen Namen, `&ms=0` liefert sofort, `lauf(sekunden)` in der Konsole rechnet alle Instanzen im Gleichschritt, wenn das Fenster nicht sichtbar ist.
 

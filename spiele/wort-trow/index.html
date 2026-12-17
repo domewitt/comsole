@@ -53,6 +53,11 @@ body::after {
 .zettel b { font-size: 1.9rem; font-weight: 900; }
 .zettel.dran { background: var(--c); color: var(--t); box-shadow: .25rem .25rem 0 var(--schwarz); }
 .c0 { --c: var(--pink); --t: var(--schwarz); } .c1 { --c: var(--blau); --t: var(--weiss); }
+/* Runde mit mehr als zwei Spielern: die Zettel rücken in zwei Reihen zusammen */
+.stand.viele { flex-wrap: wrap; gap: .5rem .6rem; }
+.stand.viele .zettel { flex: 1 1 40%; font-size: .85rem; padding: .15rem .6rem; }
+.stand.viele .zettel b { font-size: 1.35rem; }
+.zettel span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 
 .blatt { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: .8rem; text-align: center; min-height: 0; }
 .dran-zeile {
@@ -147,6 +152,21 @@ let knoepfe = [], fokus = 0, wer = null;   // wer: welcher Spieler gerade dran i
 let menue = false, menueFrage = null;      // Spielmenü offen? menueFrage: welcher Punkt gerade „Wirklich?“ fragt
 const rater = () => 1 - geber;
 const N = (i) => `<b class="c${i}">Spieler ${i + 1}</b>`;
+
+// ---------- Runde: jeder auf seinem Gerät (siehe REGELN.md) ----------
+// Reihum gibt einer das Wort, der nächste rät, die übrigen schauen zu. Der Gastgeber (Platz 0) führt den Stand,
+// die anderen schicken ihm, was sie tun. Aufnahmen gehen in Stücken an alle Geräte (16 kHz, 8 bit), so kann jedes
+// Gerät sie abspielen. Während das Wort eingesprochen wird, rauscht es bei allen anderen.
+const netz = window.CoMsoleRunde || { ich: 0, spieler: [0], sende() {}, funke() {} }; // ohne CoMsole: allein
+const netzAn = () => netz.spieler.length > 1 && netz.spieler.includes(0);
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const netzName = (p) => (netz.namen && netz.namen[p]) || 'Platz ' + (p + 1);
+let geberPlatz = 0, raterPlatz = 1, rundeNr = 0, wortId = null, versuchId = null, netzPunkte = {}, bereit = false;
+const clips = new Map(), ankunft = new Map();   // fertige Aufnahmen nach id; Aufnahmen, die noch in Stücken ankommen
+const rolle = () => (netz.ich === geberPlatz ? 'geber' : netz.ich === raterPlatz ? 'rater' : 'zuschauer');
+const sortiert = () => [...netz.spieler].sort((a, b) => a - b);
+// Name in der Farbe seiner Rolle: Pink gibt das Wort, Blau rät
+const NN = (p) => `<b class="c${p === geberPlatz ? 0 : 1}">${esc(netzName(p))}</b>`;
 
 // ---------- Ton ----------
 let ac = null;
@@ -321,8 +341,9 @@ const W = {
 };
 
 function geh(neu) { szene = neu; hinweis = ''; fokus = 0; menueFrage = null; zeige(); }
-function aufnahmeWort() { nimmAuf((clip) => { wort = clip; geh('wort'); }); }
+function aufnahmeWort() { if (netzAn()) return aufnahmeWortNetz(); nimmAuf((clip) => { wort = clip; geh('wort'); }); }
 function aufnahmeVersuch() {
+  if (netzAn()) return aufnahmeVersuchNetz();
   nimmAuf((clip) => { versuch = clip; versuche++; geh('rater'); spiele('versuch', clip.rueck, W.versuch()); });
 }
 function urteil(richtig) {
@@ -343,12 +364,14 @@ function zeige() {
 
   if (aufn) {
     wer = szene === 'wort' ? g : r;
-    dran = `Spieler ${wer + 1} spricht`;
+    dran = netzAn() ? `${esc(netzName(netz.ich))} spricht` : `Spieler ${wer + 1} spricht`;
     const warm = aufn.status === 'bitte';
     kopf = warm ? 'Mikrofon startet …' : 'Sprich jetzt!';
     unten = `<div class="uhr" id="uhr">${warm ? '…' : '0,0 s'}</div>
       <div class="streifen"><canvas id="bild"></canvas><small>höchstens ${MAXS} Sekunden</small></div>`;
     k = [['Fertig', stoppe, 'haupt'], ['Abbrechen', brichAb]];
+  } else if (netzAn()) {
+    ({ dran, kopf, text, oben, unten, k, wer } = teileNetz());
   } else if (szene === 'titel') {
     oben = `<div class="logo"><span>Wort</span><span class="spiegel" aria-hidden="true">Wort</span></div>`;
     unten = `<ol class="schritte">
@@ -407,8 +430,14 @@ function zeige() {
 
   document.body.dataset.wer = wer ?? '';
   const zwei = aufn || k.some(([, , art]) => art === 'breit');
-  const stand = szene === 'titel' ? '' : `<div class="stand">${[0, 1].map((i) =>
-    `<div class="zettel c${i} ${i === wer ? 'dran' : ''}"><span>Spieler ${i + 1}</span><b>${punkte[i]}</b></div>`).join('')}<button class="menueKnopf" title="Menü" aria-label="Menü">☰</button></div>`;
+  const menueKnopf = '<button class="menueKnopf" title="Menü" aria-label="Menü">☰</button>';
+  const stand = szene === 'titel' ? '' : netzAn()
+    ? `<div class="stand ${netz.spieler.length > 2 ? 'viele' : ''}">${sortiert().map((p) => {
+      const c = p === geberPlatz ? 'c0' : p === raterPlatz ? 'c1' : '', dran = (wer === 0 ? geberPlatz : raterPlatz) === p;
+      return `<div class="zettel ${c} ${dran ? 'dran' : ''}"><span>${esc(netzName(p))}${p === netz.ich ? ' (du)' : ''}</span><b>${netzPunkte[p] || 0}</b></div>`;
+    }).join('')}${menueKnopf}</div>`
+    : `<div class="stand">${[0, 1].map((i) =>
+    `<div class="zettel c${i} ${i === wer ? 'dran' : ''}"><span>Spieler ${i + 1}</span><b>${punkte[i]}</b></div>`).join('')}${menueKnopf}</div>`;
   app.innerHTML = `${stand}<div class="blatt">
     ${dran ? `<p class="dran-zeile">${dran}</p>` : ''}
     ${kopf ? `<h1>${kopf}</h1>` : ''}
@@ -436,6 +465,285 @@ function zeige() {
   if (fokus >= knoepfe.length) fokus = 0;
   setzeFokus(fokus);
   marke = null;
+}
+
+// ---------- Runde: Ablauf ----------
+// Was jedes Gerät zeigt, hängt an seiner Rolle: Wortgeber, Rater oder Zuschauer.
+function teileNetz() {
+  const ich = rolle(), G = NN(geberPlatz), R = NN(raterPlatz);
+  let dran = '', kopf = '', text = '', oben = '', unten = '', k = [], wer = null;
+  const hoer = (name, f) => [name, f];
+  if (szene === 'titel') {
+    oben = `<div class="logo"><span>Wort</span><span class="spiegel" aria-hidden="true">Wort</span></div>`;
+    unten = `<ol class="schritte">
+        <li><span>Einer spricht ein Wort ein. Bei allen anderen rauscht es solange.</span></li>
+        <li><span>Der Nächste hört es rückwärts und spricht es nach.</span></li>
+        <li><span>Sein Versuch wird umgedreht. Welches Wort war es?</span></li>
+      </ol>`;
+    text = `Runde mit ${netz.spieler.length}: jeder spielt auf seinem Gerät. Kopfhörer helfen beim Weghören.`;
+    if (netz.ich === 0) k = [['Los geht’s', () => { audio(); tu('start'); }, 'haupt']];
+    else {
+      text += ` ${esc(netzName(0))} startet das Spiel.`;
+      k = [[bereit ? 'Bereit ✓' : 'Bereit (Ton an)', () => { audio(); bereit = true; piep(660, 0.08); zeige(); }, 'haupt']];
+    }
+  } else if (szene === 'wort') {
+    wer = 0; dran = `${esc(netzName(geberPlatz))} ist dran`;
+    if (ich === 'geber' && !wort) {
+      kopf = 'Denk dir ein Wort aus';
+      text = 'Sprich es deutlich ins Mikrofon. Bei den anderen rauscht es solange. Am besten gehst du dafür ein paar Schritte weg.';
+      k = [['Aufnehmen', aufnahmeWort, 'haupt']];
+    } else if (ich === 'geber') {
+      kopf = 'Gut zu verstehen?';
+      text = 'Zum Anhören das Handy ans Ohr halten, damit die anderen nichts mitbekommen.';
+      k = [['Anhören', () => spiele('wort', wort.vor, W.wort())], ['Neu aufnehmen', aufnahmeWort],
+        ['Passt, weiter', () => { const id = rundeNr + ':w'; sendeClip(id, wort); tu('wortFertig', id); }, 'haupt']];
+      if (!fokus) fokus = 2;
+    } else {
+      kopf = 'Ohren zu!';
+      text = `${G} spricht gerade das Wort ein. Setz Kopfhörer auf oder halt das Handy ans Ohr, dann hörst du nur Rauschen.`
+        + (ich === 'rater' ? ' Danach bist du dran.' : '');
+      // Ton gibt der Browser erst nach einem Tipp frei. Wer im Spiel noch nicht getippt hat, startet das Rauschen selbst.
+      const still = rauschStufe > 0 && (!ac || ac.state !== 'running');
+      k = [[still ? 'Rauschen starten' : `Rauschen: ${['aus', 'leise', 'laut'][rauschStufe]}`, () => {
+        audio();
+        if (still) { setTimeout(zeige, 400); return; }
+        rauschStufe = (rauschStufe + 2) % 3; try { localStorage.setItem('rauschen', String(rauschStufe)); } catch { /* voll */ }
+        zeige();
+      }, 'haupt']];
+    }
+  } else if (szene === 'rater') {
+    wer = 1; dran = esc(netzName(raterPlatz)) + (versuche ? ` · Versuch ${versuche}` : '');
+    if (!wort) { kopf = 'Das Wort kommt …'; text = 'Es wird gerade übertragen.'; }
+    else if (ich === 'rater' && !versuch) {
+      kopf = 'Hör zu und sprich es nach';
+      text = 'Ohren wieder auf! Das ist das Wort, aber rückwärts.';
+      welle = W.wortRueck();
+      k = [['Rückwärts anhören', () => spiele('rueck', wort.rueck, W.wortRueck()), 'haupt'], ['Nachsprechen', aufnahmeVersuch]];
+    } else if (ich === 'rater') {
+      kopf = 'Erkennst du das Wort?';
+      welle = W.versuch();
+      k = [['Original rückwärts', () => spiele('rueck', wort.rueck, W.wortRueck())], ['Mein Versuch', () => spiele('versuch', versuch.rueck, W.versuch())],
+        ['Nochmal nachsprechen', aufnahmeVersuch, 'breit'], ['Ich rate!', () => tu('raten'), 'haupt']];
+    } else {
+      kopf = `${esc(netzName(raterPlatz))} spricht nach`;
+      text = `${R} hört das Wort rückwärts und versucht es nachzusprechen. Hör ruhig mit.`;
+      welle = versuch ? W.versuch() : W.wortRueck();
+      k = [hoer('Rückwärts anhören', () => spiele('rueck', wort.rueck, W.wortRueck()))];
+      if (versuch) k.push(hoer('Versuch anhören', () => spiele('versuch', versuch.rueck, W.versuch())));
+    }
+  } else if (szene === 'raten') {
+    wer = 1; dran = `${esc(netzName(raterPlatz))} rät`;
+    if (ich === 'rater') {
+      kopf = 'Sag laut, welches Wort es war';
+      text = `Danach löst die CoMsole auf, und ${G} sagt, ob es stimmt.`;
+      k = [['Auflösen', () => tu('aufloesen'), 'haupt'], ['Zurück', () => tu('zurueck')]];
+    } else if (ich === 'geber') {
+      kopf = `Was sagt ${esc(netzName(raterPlatz))}?`;
+      text = `${R} sagt gleich laut, welches Wort es war. Dann auflösen.`;
+      k = [['Auflösen', () => tu('aufloesen'), 'haupt']];
+    } else { kopf = `${esc(netzName(raterPlatz))} rät`; text = 'Gleich kommt die Auflösung.'; }
+  } else if (szene === 'urteil') {
+    wer = 0; dran = 'Auflösung';
+    kopf = wort ? 'Das war das Wort' : 'Das Wort kommt …';
+    if (wort) welle = W.wort();
+    if (ich === 'geber') {
+      text = `Hat ${R} richtig geraten?`;
+      k = [['Ja', () => tu('urteil', true), 'haupt'], ['Nein', () => tu('urteil', false), 'haupt']];
+      if (wort) k.push(['Nochmal hören', () => spiele('wort', wort.vor, W.wort()), 'breit']);
+    } else {
+      text = `${G} sagt gleich, ob ${R} richtig lag.`;
+      if (wort) k = [['Nochmal hören', () => spiele('wort', wort.vor, W.wort())]];
+    }
+  } else if (szene === 'ergebnis') {
+    wer = 1; dran = gewinn ? 'Richtig!' : 'Leider nein';
+    oben = `<div class="punkte">${gewinn ? '+' + gewinn : '0'}</div>`;
+    text = gewinn ? `${gewinn === 1 ? 'Punkt' : 'Punkte'} für ${R}` + (versuche > 1 ? ` nach ${versuche} Versuchen.` : ' im ersten Versuch.') : `Kein Punkt für ${R}.`;
+    const naechster = sortiert()[(sortiert().indexOf(raterPlatz) + 1) % netz.spieler.length];
+    text += ` Als Nächstes gibt ${esc(netzName(raterPlatz))} das Wort, ${esc(netzName(naechster))} rät.`;
+    k = [['Nächste Runde', () => tu('naechste'), 'haupt'], [menueFrage === 'titel' ? 'Wirklich? Noch mal drücken' : 'Zum Titel', nachfrage('titel', () => tu('titel'))]];
+  }
+  return { dran, kopf, text, oben, unten, k, wer };
+}
+function aufnahmeWortNetz() { nimmAuf((clip) => { wort = clip; zeige(); }); }
+function aufnahmeVersuchNetz() {
+  nimmAuf((clip) => {
+    const id = `${rundeNr}:v${Date.now() % 1e8}`;
+    versuch = clip; sendeClip(id, clip); tu('versuch', id);
+    spiele('versuch', clip.rueck, W.versuch()); zeige();
+  });
+}
+
+// Was jemand tut, entscheidet der Gastgeber. Gäste schicken es ihm.
+function tu(was, arg) {
+  if (netz.ich !== 0) { netz.sende({ t: 'tun', was, arg }, 0); return; }
+  macht(was, arg, 0);
+}
+function neueNetzRunde(g) {
+  const sp = sortiert();
+  if (!sp.includes(g)) g = sp[0];
+  geberPlatz = g; raterPlatz = sp[(sp.indexOf(g) + 1) % sp.length];
+  rundeNr++; wortId = versuchId = null; versuche = 0; gewinn = 0; szene = 'wort';
+}
+function standNetz() { return { t: 'stand', szene, geberPlatz, raterPlatz, rundeNr, wortId, versuchId, versuche, gewinn, punkte: netzPunkte }; }
+function macht(was, arg, von) {
+  if (was === 'start' && szene === 'titel') { netzPunkte = {}; neueNetzRunde(sortiert()[0]); }
+  else if (was === 'wortFertig' && szene === 'wort' && von === geberPlatz && typeof arg === 'string') { wortId = arg; szene = 'rater'; }
+  else if (was === 'versuch' && szene === 'rater' && von === raterPlatz && typeof arg === 'string') { versuchId = arg; versuche++; }
+  else if (was === 'raten' && szene === 'rater' && von === raterPlatz && versuchId) szene = 'raten';
+  else if (was === 'zurueck' && szene === 'raten' && von === raterPlatz) szene = 'rater';
+  else if (was === 'aufloesen' && szene === 'raten' && (von === geberPlatz || von === raterPlatz)) szene = 'urteil';
+  else if (was === 'urteil' && szene === 'urteil' && von === geberPlatz) {
+    // Je weniger Versuche, desto mehr Punkte
+    gewinn = arg ? Math.max(1, 4 - versuche) : 0;
+    netzPunkte[raterPlatz] = (netzPunkte[raterPlatz] || 0) + gewinn; szene = 'ergebnis';
+  }
+  else if (was === 'naechste' && szene === 'ergebnis') neueNetzRunde(raterPlatz);   // wer geraten hat, gibt jetzt das Wort
+  else if (was === 'rundeNeu' && szene !== 'titel' && szene !== 'ergebnis') neueNetzRunde(geberPlatz);
+  else if (was === 'neuesSpiel') { netzPunkte = {}; neueNetzRunde(sortiert()[0]); }
+  else if (was === 'titel') { netzPunkte = {}; rundeNr++; wortId = versuchId = null; versuche = 0; szene = 'titel'; }
+  else return;
+  const st = standNetz();
+  netz.sende(st); nimmStand(st);
+}
+// Neuer Stand vom Gastgeber (beim Gastgeber selbst auch)
+function nimmStand(st) {
+  const war = szene, warRunde = rundeNr;
+  ({ szene, geberPlatz, raterPlatz, rundeNr, wortId, versuchId, versuche, gewinn } = st);
+  netzPunkte = st.punkte || {}; geber = 0;   // Farben: Pink gibt das Wort, Blau rät
+  if (rundeNr !== warRunde) {
+    stoppTon(); wort = versuch = null;
+    for (const id of [...clips.keys(), ...ankunft.keys()]) if (!id.startsWith(rundeNr + ':')) { clips.delete(id); ankunft.delete(id); }
+  }
+  // Der Wortgeber behält seine Aufnahme, bis er sie abschickt
+  wort = wortId ? clips.get(wortId) || null : rolle() === 'geber' && szene === 'wort' ? wort : null;
+  versuch = versuchId ? clips.get(versuchId) || null : null;
+  // Eine Aufnahme läuft nur, solange man dran ist
+  if (aufn && !((szene === 'wort' && rolle() === 'geber') || (szene === 'rater' && rolle() === 'rater'))) brichAb();
+  if (szene !== war || rundeNr !== warRunde) {
+    hinweis = ''; fokus = 0; menueFrage = null;
+    if (szene === 'urteil' && wort) spiele('wort', wort.vor, W.wort());
+    if (szene === 'ergebnis') { if (gewinn) { piep(660, 0.1); piep(880, 0.1, 0.1); piep(1320, 0.25, 0.2); } else { piep(220, 0.25); piep(165, 0.4, 0.2); } }
+    if (szene === 'rater' && rolle() === 'rater') piep(880, 0.08);
+  }
+  zeige();
+}
+
+// Aufnahmen verschicken: 16 kHz, 8 bit (µ-Law), in Stücken. 10 Sekunden sind so etwa 210 kB Text.
+const NETZRATE = 16000, STUECK = 12000;
+function packe(clip) {
+  if (clip.paket) return clip.paket;
+  const d = clip.vor.getChannelData(0), r = clip.vor.sampleRate, schritt = r / NETZRATE, n = Math.floor(d.length / schritt);
+  const b = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    // Mittelwert über das Stück, das auf eine Probe fällt (filtert, was 16 kHz nicht tragen)
+    const von = Math.floor(i * schritt), bis = Math.max(von + 1, Math.floor((i + 1) * schritt));
+    let x = 0; for (let j = von; j < bis; j++) x += d[j] || 0; x /= bis - von;
+    const y = Math.sign(x) * Math.log1p(255 * Math.min(1, Math.abs(x))) / Math.log(256);
+    b[i] = Math.round((y + 1) * 127.5);
+  }
+  let t = '';
+  for (let i = 0; i < n; i += 8192) t += String.fromCharCode.apply(null, b.subarray(i, i + 8192));
+  clip.paket = { meta: { wellen: clip.wellen, n }, text: btoa(t) };
+  return clip.paket;
+}
+function entpacke(meta, text) {
+  if (!audio()) return null;
+  let roh; try { roh = atob(text); } catch { return null; }
+  const n = Math.min(roh.length, meta.n | 0), r = ac.sampleRate, m = Math.max(1, Math.floor(n * r / NETZRATE));
+  const d = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const y = roh.charCodeAt(i) / 127.5 - 1; d[i] = Math.sign(y) * (Math.pow(256, Math.abs(y)) - 1) / 255; }
+  const vor = ac.createBuffer(1, m, r), rueck = ac.createBuffer(1, m, r), v = vor.getChannelData(0), rv = rueck.getChannelData(0);
+  for (let i = 0; i < m; i++) {
+    const p = i * NETZRATE / r, a = Math.floor(p), f = p - a;
+    v[i] = (d[a] || 0) * (1 - f) + (d[a + 1] || 0) * f;
+    rv[m - 1 - i] = v[i];
+  }
+  const wellen = Array.isArray(meta.wellen) ? meta.wellen.map((x) => Math.max(0, Math.min(1, +x || 0))) : Array(BALKEN).fill(0.5);
+  return { vor, rueck, wellen, wellenRueck: [...wellen].reverse(), dauer: m / r, paket: { meta, text } };
+}
+function sendePaket(id, clip, an) {
+  const { meta, text } = packe(clip), n = Math.max(1, Math.ceil(text.length / STUECK));
+  for (let i = 0; i < n; i++) netz.sende({ t: 'clip', id, i, n, meta: i === 0 ? meta : undefined, teil: text.slice(i * STUECK, (i + 1) * STUECK) }, an);
+}
+function sendeClip(id, clip) { clips.set(id, clip); sendePaket(id, clip); }
+function nimmClipTeil(d) {
+  if (typeof d.id !== 'string' || clips.has(d.id) || !d.id.startsWith(rundeNr + ':') && rundeNr) return;
+  let a = ankunft.get(d.id);
+  if (!a) { a = { teile: [], n: Math.min(200, d.n | 0), meta: null }; ankunft.set(d.id, a); }
+  if (d.meta) a.meta = d.meta;
+  a.teile[d.i | 0] = String(d.teil || '');
+  if (!a.meta || a.teile.filter((x) => x !== undefined).length < a.n) return;
+  ankunft.delete(d.id);
+  const clip = entpacke(a.meta, a.teile.join(''));
+  if (!clip) return;
+  clips.set(d.id, clip);
+  if (d.id === wortId) { wort = clip; if (szene === 'urteil') spiele('wort', wort.vor, W.wort()); }
+  if (d.id === versuchId) versuch = clip;
+  if (d.id === wortId || d.id === versuchId) zeige();
+}
+netz.beiDaten = (d, von) => {
+  if (!d || typeof d !== 'object') return;
+  if (d.t === 'clip') { nimmClipTeil(d); return; }
+  if (netz.ich === 0) {
+    if (!netzAn()) return;
+    if (d.t === 'tun') macht(String(d.was), d.arg, von);
+    else if (d.t === 'hallo') { for (const [id, c] of clips) if (id.startsWith(rundeNr + ':')) sendePaket(id, c, von); netz.sende(standNetz(), von); }
+    return;
+  }
+  if (von === 0 && d.t === 'stand') nimmStand(d);
+};
+netz.beiSpielern = () => {
+  if (!netzAn()) { if (szene !== 'titel') zumTitel(); else zeige(); return; }
+  if (netz.ich !== 0) { zeige(); return; }
+  // Ist der Wortgeber oder der Rater gegangen, beginnt die Runde neu
+  if (szene !== 'titel' && (!netz.spieler.includes(geberPlatz) || !netz.spieler.includes(raterPlatz))) neueNetzRunde(netz.spieler.includes(geberPlatz) ? geberPlatz : raterPlatz);
+  const st = standNetz();
+  netz.sende(st); nimmStand(st);
+};
+
+// ---------- Rauschen zum Weghören ----------
+// Rosa Rauschen, das im Takt von Silben lauter und leiser wird: klingt nach Stimmengewirr und deckt Sprache
+// besser zu als gleichmäßiges Rauschen. Mit Kopfhörern oder am Ohr ist das Wort dann nicht mehr zu verstehen.
+let rauschStufe = 2, rauschen = null, rauschPuffer = null;   // Stufe: 0 aus, 1 leise, 2 laut
+try { const x = localStorage.getItem('rauschen'); if (x !== null) rauschStufe = Math.max(0, Math.min(2, +x | 0)); } catch { /* kein Speicher */ }
+const ohrenZu = () => netzAn() && szene === 'wort' && rolle() !== 'geber' && !aufn;
+function rauschenPflegen() {
+  const soll = ohrenZu() && !menue && rauschStufe > 0;
+  if (soll && !rauschen && ac && ac.state === 'running') starteRauschen();
+  else if (!soll && rauschen) stoppeRauschen();
+  if (rauschen) rauschen.g.gain.setTargetAtTime(rauschStufe === 2 ? 1 : 0.35, ac.currentTime, 0.15);
+}
+function starteRauschen() {
+  if (!rauschPuffer) {
+    const r = ac.sampleRate, n = r * 4, glatt = 1 / (r * 0.025);
+    rauschPuffer = ac.createBuffer(2, n, r);
+    for (let c = 0; c < 2; c++) {   // links und rechts verschieden: im Kopfhörer füllt es den ganzen Kopf
+      const d = rauschPuffer.getChannelData(c);
+      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0, h = 0.7, ziel = 0.7, wechsel = 0;
+      for (let i = 0; i < n; i++) {
+        const w = Math.random() * 2 - 1;
+        b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.969 * b2 + w * 0.153852;
+        b3 = 0.8665 * b3 + w * 0.3104856; b4 = 0.55 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.016898;
+        const rosa = b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362; b6 = w * 0.115926;
+        if (--wechsel <= 0) { ziel = 0.35 + Math.random() * 0.65; wechsel = r * (0.08 + Math.random() * 0.2); }
+        h += (ziel - h) * glatt;
+        d[i] = rosa * 0.1 * h;
+      }
+      // Weicher Übergang an der Nahtstelle der Schleife
+      const f = Math.round(r * 0.05);
+      for (let i = 0; i < f; i++) { const a = i / f; d[i] = d[i] * a + d[n - f + i] * (1 - a); }
+    }
+  }
+  const q = ac.createBufferSource(), sprache = ac.createBiquadFilter(), g = ac.createGain();
+  q.buffer = rauschPuffer; q.loop = true; q.loopEnd = rauschPuffer.duration - 0.05;
+  sprache.type = 'peaking'; sprache.frequency.value = 1000; sprache.Q.value = 0.7; sprache.gain.value = 4;   // dort, wo Sprache liegt, etwas mehr
+  g.gain.value = 0;
+  q.connect(sprache).connect(g).connect(ac.destination); q.start();
+  rauschen = { q, g };
+}
+function stoppeRauschen() {
+  const { q, g } = rauschen; rauschen = null;
+  try { g.gain.setTargetAtTime(0, ac.currentTime, 0.05); q.stop(ac.currentTime + 0.3); } catch { /* schon aus */ }
 }
 
 // ---------- Spielmenü: aus jeder Lage zurück ----------
@@ -466,6 +774,17 @@ function rundeNeu() { wort = versuch = null; versuche = 0; geh('wort'); }
 function neuesSpiel() { punkte = [0, 0]; geber = 0; wort = versuch = null; versuche = 0; geh('wort'); }
 function zumTitel() { stoppTon(); brichAb(); menue = false; punkte = [0, 0]; geber = 0; wort = versuch = null; versuche = 0; geh('titel'); }
 function menuePunkte() {
+  if (netzAn()) {
+    // In der Runde gilt es für alle: der Gastgeber führt es aus
+    const frag = (art, text) => (menueFrage === art ? 'Wirklich? Noch mal drücken' : text);
+    const fuerAlle = (art, was) => nachfrage(art, () => tu(was));
+    return [
+      ['Weiterspielen', menueZu, 'haupt'],
+      ...(szene === 'ergebnis' ? [] : [[frag('runde', 'Runde neu beginnen'), fuerAlle('runde', 'rundeNeu')]]),
+      [frag('spiel', 'Neues Spiel'), fuerAlle('spiel', 'neuesSpiel')],
+      [frag('titel', 'Zum Titel'), fuerAlle('titel', 'titel')],
+    ];
+  }
   const frag = (art, text) => (menueFrage === art ? 'Wirklich? Noch mal drücken' : text);
   const imGange = !!(wort || versuch || versuche), stand = punkte[0] + punkte[1] > 0;
   return [
@@ -479,7 +798,8 @@ function menuePunkte() {
 function menueHtml() {
   return `<div id="spielMenue"><div class="zettelMenue">
     <h2>Menü</h2>
-    <p>Stand ${punkte[0]} : ${punkte[1]} · Spieler ${geber + 1} gibt das Wort</p>
+    <p>${netzAn() ? `Runde mit ${netz.spieler.length} · ${esc(netzName(geberPlatz))} gibt das Wort` : `Stand ${punkte[0]} : ${punkte[1]} · Spieler ${geber + 1} gibt das Wort`}</p>
+    ${netzAn() ? '<p>Gilt für alle in der Runde.</p>' : ''}
     ${menuePunkte().map(([t, , art]) => `<button class="${art || ''}">${t}</button>`).join('')}
   </div></div>`;
 }
@@ -596,6 +916,7 @@ function gesicht(c, o) {
 let marke = null, mAuf = 0, mWinkel = 0;
 function bild(t) {
   leseController();
+  rauschenPflegen();
   if (menue) { requestAnimationFrame(bild); return; }   // Menü offen: das Bild steht
   const c = document.getElementById('bild');
   const anteil = spielt ? Math.max(0, Math.min(1, (ac.currentTime - spielt.start) / spielt.dauer)) : null;
@@ -625,7 +946,7 @@ function bild(t) {
   mAuf += (auf - mAuf) * 0.4;
   mWinkel += ((kopfsteht ? Math.PI : 0) - mWinkel) * 0.14;
   const k = document.getElementById('kopf');
-  if (k) gesicht(k, { auf: mAuf, farbe, winkel: mWinkel, blick, zu: t % 3600 < 140 || (szene === 'ergebnis' && !!gewinn) });
+  if (k) gesicht(k, { auf: mAuf, farbe, winkel: mWinkel, blick, zu: t % 3600 < 140 || (szene === 'ergebnis' && !!gewinn) || ohrenZu() });
   requestAnimationFrame(bild);
 }
 
@@ -636,6 +957,8 @@ if (new URLSearchParams(location.search).has('bild')) {
   const mal = () => gesicht(document.getElementById('kopf'), { auf: 0.75, farbe: FARBE[0], winkel: 0, blick: [0.4, -0.3], zu: false });
   mal(); addEventListener('resize', mal);
 } else {
+  // Als Gast beim Gastgeber melden: Er schickt den Stand und alle Aufnahmen der laufenden Runde
+  if (netzAn() && netz.ich !== 0) netz.sende({ t: 'hallo' }, 0);
   zeige();
   requestAnimationFrame(bild);
 }
