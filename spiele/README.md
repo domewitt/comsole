@@ -1,6 +1,6 @@
 # Minispiele
 
-Alle Spiele liegen fertig gepresst in `karten/`, Kraxelschlange und Malzeit als Entwürfe (Version 0.1). Zuerst die Spiele im grünen LCD-Look und die Wortspiele:
+Alle Spiele liegen fertig gepresst in `karten/`, Kraxelschlange, Malzeit, Wortschwall und Teekesselchen als Entwürfe (Version 0.1). Zuerst die Spiele im grünen LCD-Look und die Wortspiele:
 
 | Karte | Spiel | Steuerung |
 |---|---|---|
