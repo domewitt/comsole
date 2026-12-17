@@ -110,6 +110,7 @@ input::placeholder { color: var(--dunkelgrau); }
 }
 .takt small { position: absolute; top: .45rem; left: .6rem; font: 600 .58rem/1 var(--schrift); color: var(--dunkelgrau); letter-spacing: .08em; }
 .takt .zwei { color: var(--grau); }
+#e-schlag button.wechsel:not(.an) { text-decoration: underline; text-underline-offset: 3px; }
 .takt svg { position: absolute; left: 10%; bottom: .45rem; width: 80%; height: .55rem; pointer-events: none; }
 .takt svg rect { fill: var(--grau); }
 .takt.schleife { background: rgba(255,255,255,.1); border-color: var(--linie2); }
@@ -219,7 +220,7 @@ body.bild #app { display: none; }
     <div id="takte"></div>
     <div id="bearbeiten" hidden>
       <span class="etikett" id="e-takt">Takt</span>
-      <div class="wahl" id="e-haelfte"><button data-h="0">1</button><button data-h="1">2</button></div>
+      <div class="wahl" id="e-schlag"><button data-s="0">1</button><button data-s="1">2</button><button data-s="2">3</button><button data-s="3">4</button></div>
       <button class="rund" id="e-runter" aria-label="Tiefer">‹</button><span class="akkord" id="e-akkord">C</span><button class="rund" id="e-hoch" aria-label="Höher">›</button>
       <button id="e-art">Moll</button>
       <button id="e-pause">Pause</button>
@@ -356,26 +357,28 @@ function spektrum(p, quelle, ende) {
    Am Mikrofon (nur ein Kanal) gibt es keine Seiten: dann zählt einfach alles.
    ===================================================================================== */
 const MEL_HZ = 110, MEL_FAECHER = 420;    // Tonhöhenraster: ab A2 (110 Hz), 10 Cent je Fach, 42 Halbtöne
+const TON_VON = 24, TON_ZAHL = 74, TON_FEIN = 5;   // Tonspektrum: MIDI 24 (C1) bis 97, fünf Fächer je Halbton
 const Ohr = {
-  einsaetze: [],   // {t, v}: Stärke neuer Töne (spektraler Fluss), alle 512 Samples
-  rahmen: [],      // {t, c[12], b[12], e}: Chroma, Bass-Chroma, Energie, alle 2048 Samples
+  einsaetze: [],   // {t, v, lo, mi, hi, si, tb}: Stärke neuer Töne (spektraler Fluss), gesamt, je Band (tief, Mitte, hoch) und in der Stereo-Seite; tiefes Spektrum; alle 512 Samples
+  rahmen: [],      // {t, c[12], e, P}: Chroma, Energie und Tonspektrum P (Spitzen, MIDI 24–97 in 20-Cent-Fächern), alle 1024 Samples
   melodie: [],     // {t, k[], s[], e}: Tonhöhen-Kandidaten (Fach) und ihre Stärke, alle 1024 Samples
   sr: 48000, anker: 0, gehoert: 0, tempo: 1, laeuft: false,
 
   vorbereiten(sr) {
     this.sr = sr; this.einsaetze = []; this.rahmen = []; this.melodie = []; this.gehoert = 0; this.anker = 0;
     this.verlauf = new Float32Array(8192 + 2048); this.links = new Float32Array(8192 + 2048); this.rechts = new Float32Array(8192 + 2048);   // ein Block mehr: jedes Fenster hat genug Vorlauf
-    this.klein = fftPlan(1024); this.planL = fftPlan(8192); this.planR = fftPlan(8192); this.vorher = new Float32Array(512);
+    this.klein = fftPlan(1024); this.kleinS = fftPlan(1024); this.planL = fftPlan(8192); this.planR = fftPlan(8192); this.vorher = new Float32Array(512); this.vorherS = new Float32Array(512);
+    this.seite = new Float32Array(8192 + 2048);
     this.mono = new Float32Array(4096); this.mitte = new Float32Array(4096); this.sal = new Float32Array(MEL_FAECHER);
-    // Für jede Frequenzzeile vorab: Tonklasse (Chroma 80–5000 Hz, Bass 35–300 Hz) und Gehör-Gewicht für die Melodie
-    const hz = sr / 8192, tk = new Int8Array(4096).fill(-1), bass = new Int8Array(4096).fill(-1), laut = new Float32Array(4096);
+    // Für jede Frequenzzeile vorab: Tonklasse (Chroma 80–5000 Hz) und Gehör-Gewicht für die Melodie
+    const hz = sr / 8192, tk = new Int8Array(4096).fill(-1), laut = new Float32Array(4096);
     for (let k = 1; k < 4096; k++) {
-      const f = k * hz, midi = 69 + 12 * Math.log2(f / 440), pc = mod12(Math.round(midi));
-      if (f >= 80 && f <= 5000) tk[k] = pc;
-      if (f >= 35 && f <= 300) bass[k] = pc;
+      const f = k * hz; if (f >= 80 && f <= 5000) tk[k] = mod12(Math.round(69 + 12 * Math.log2(f / 440)));
       laut[k] = 1 / (1 + (180 / f) ** 2) / (1 + (f / 3500) ** 2);   // Bass und Zischen leiser, Stimmbereich voll
     }
-    this.karten = { tk, bass, hz, laut, kVon: Math.ceil(70 / hz), kBis: Math.min(4094, Math.floor(5000 / hz)) };
+    const hzK = sr / 1024;   // Bänder der Einsätze: tief bis 200 Hz (Bass, Kick), Mitte bis 4 kHz (Gitarre, Klavier, Snare), hoch ab 6 kHz (Becken)
+    this.karten = { tk, hz, laut, kVon: Math.ceil(70 / hz), kBis: Math.min(4094, Math.floor(5000 / hz)), tVon: Math.max(2, Math.floor(26 / hz)), tBis: Math.min(4094, Math.floor(3000 / hz)),
+      loBis: Math.round(200 / hzK), miBis: Math.round(4000 / hzK), hiVon: Math.round(6000 / hzK) };
   },
   // Neuer Anker, z. B. wenn YouTube (wieder) losspielt oder die Geschwindigkeit wechselt
   ankern(songzeit, tempo) { this.anker = songzeit; this.gehoert = 0; this.tempo = tempo; },
@@ -383,24 +386,32 @@ const Ohr = {
 
   // Ein Block neuer Samples (Länge 2048), links und rechts. Ohne rechts: Mono
   fuettere(l, r = l) {
-    const n = l.length, v = this.verlauf, L = this.links, R = this.rechts;
-    for (const x of [v, L, R]) x.copyWithin(0, n);
-    for (let i = 0; i < n; i++) { const o = v.length - n + i; L[o] = l[i]; R[o] = r[i]; v[o] = (l[i] + r[i]) / 2; }
+    const n = l.length, v = this.verlauf, L = this.links, R = this.rechts, S = this.seite;
+    for (const x of [v, L, R, S]) x.copyWithin(0, n);
+    for (let i = 0; i < n; i++) { const o = v.length - n + i; L[o] = l[i]; R[o] = r[i]; v[o] = (l[i] + r[i]) / 2; S[o] = (l[i] - r[i]) / 2; }
     // Einsätze: vier kleine Spektren je Block (Zeit = Fenstermitte)
     for (let h = 0; h < n / 512; h++) {
       const mag = spektrum(this.klein, v, v.length - n + 512 * (h + 1));
-      let fluss = 0;
-      for (let k = 2; k < 512; k++) { const lg = Math.log(1 + 1000 * mag[k]); fluss += Math.max(0, lg - this.vorher[k]); this.vorher[k] = lg; }
-      this.einsaetze.push({ t: this.songzeit(512 * h), v: fluss });
+      let fluss = 0, lo = 0, mi = 0, hi = 0;
+      for (let k = 1; k < 512; k++) {
+        const lg = Math.log(1 + 1000 * mag[k]), d = Math.max(0, lg - this.vorher[k]); this.vorher[k] = lg;
+        if (k >= 2) fluss += d;
+        if (k <= this.karten.loBis) lo += d; else if (k <= this.karten.miBis) mi += d; else if (k >= this.karten.hiVon) hi += d;
+      }
+      const tb = new Float32Array(12); for (let k = 0; k < 12; k++) tb[k] = mag[k + 1];   // die tiefsten Fächer (47–560 Hz) für Bass-Anschläge
+      // Einsätze in der Stereo-Seite (links minus rechts), Mitten: Gitarren und Klavier, kaum Schlagzeug und Gesang
+      const magS = spektrum(this.kleinS, S, v.length - n + 512 * (h + 1)); let si = 0;
+      for (let k = this.karten.loBis + 1; k <= this.karten.miBis; k++) { const lg = Math.log(1 + 1000 * magS[k]); si += Math.max(0, lg - this.vorherS[k]); this.vorherS[k] = lg; }
+      this.einsaetze.push({ t: this.songzeit(512 * h), v: fluss, lo, mi, hi, si, tb });
     }
     // Tonhöhen: ein großes Spektrum je 1024 Samples, beim letzten auch die Tonklassen
     const schritte = n / 1024;
-    for (let h = 0; h < schritte; h++) this.messe(v.length - n + 1024 * (h + 1), this.songzeit(1024 * (h + 1) - 4096), h === schritte - 1);
+    for (let h = 0; h < schritte; h++) this.messe(v.length - n + 1024 * (h + 1), this.songzeit(1024 * (h + 1) - 4096));
     this.gehoert += n;
   },
 
-  messe(ende, t, mitChroma) {
-    const N = 8192, { tk, bass, hz, laut, kVon, kBis } = this.karten;
+  messe(ende, t) {
+    const N = 8192, { tk, hz, laut, kVon, kBis, tVon, tBis } = this.karten;
     fft(this.planL, this.links, ende); fft(this.planR, this.rechts, ende);
     const lr = this.planL.re, li = this.planL.im, rr = this.planR.re, ri = this.planR.im, mono = this.mono, mitte = this.mitte;
     // Mitte (M) und Seite (S): Was links und rechts gleich ist, bleibt; je seitlicher, desto leiser
@@ -408,11 +419,21 @@ const Ohr = {
       const M = Math.hypot(lr[k] + rr[k], li[k] + ri[k]) / 2 / N, S = Math.hypot(lr[k] - rr[k], li[k] - ri[k]) / 2 / N;
       mono[k] = M; const c = (M - S) / (M + S + 1e-12); mitte[k] = c > 0 ? M * c * c * laut[k] : 0;
     }
-    if (mitChroma) {
-      const c = new Float32Array(12), b = new Float32Array(12); let e = 0;
-      for (let k = 1; k < 4096; k++) { const w = Math.sqrt(mono[k]); if (tk[k] >= 0) c[tk[k]] += w; if (bass[k] >= 0) b[bass[k]] += w; e += mono[k] * mono[k]; }
-      this.rahmen.push({ t, c: Array.from(c), b: Array.from(b), e });
+    // Chroma (für die Anzeige beim Zuhören) und das Tonspektrum: jede Spitze im Spektrum (Frequenz per Parabel
+    // verfeinert) landet als Stärke in ihrem 20-Cent-Fach. Daraus liest die Auswertung Bass, Akkorde und Stimmung.
+    const c = new Float32Array(12); let e = 0, maxM = 0;
+    for (let k = 1; k < 4096; k++) { if (tk[k] >= 0) c[tk[k]] += Math.sqrt(mono[k]); e += mono[k] * mono[k]; }
+    for (let k = tVon; k <= tBis; k++) if (mono[k] > maxM) maxM = mono[k];
+    const P = new Float32Array(TON_ZAHL * TON_FEIN);
+    if (maxM > 0) for (let k = tVon; k <= tBis; k++) {
+      const m = mono[k]; if (m <= maxM * 0.003 || m <= mono[k - 1] || m < mono[k + 1]) continue;
+      const a = Math.log(mono[k - 1] + 1e-15), b = Math.log(m), cc = Math.log(mono[k + 1] + 1e-15), z = a - 2 * b + cc;
+      const d = z < 0 ? Math.max(-0.5, Math.min(0.5, 0.5 * (a - cc) / z)) : 0, f = (k + d) * hz, amp = Math.exp(b - 0.25 * (a - cc) * d);
+      const pos = TON_FEIN * (69 + 12 * Math.log2(f / 440) - TON_VON), i = Math.floor(pos);
+      if (i < 0 || i + 1 >= P.length) continue;
+      P[i] += amp * (i + 1 - pos); P[i + 1] += amp * (pos - i);
     }
+    this.rahmen.push({ t, c: Array.from(c), e, P });
     // Spitzen im Spektrum der Mitte (höchstens 40 dB unter der lautesten), Frequenz per Parabel verfeinert
     let max = 0; for (let k = kVon; k <= kBis; k++) if (mitte[k] > max) max = mitte[k];
     const sal = this.sal; sal.fill(0); let energie = 0;
@@ -440,7 +461,7 @@ const Ohr = {
 
   // Was gerade klingt (für die Anzeige beim Zuhören): Akkord aus der letzten Sekunde
   jetzt() {
-    const r = this.rahmen.slice(-Math.max(3, Math.round(this.sr / 2048 / this.tempo)));
+    const r = this.rahmen.slice(-Math.max(3, Math.round(this.sr / 1024 / this.tempo)));
     if (!r.length) return null;
     const c = new Array(12).fill(0); for (const x of r) for (let i = 0; i < 12; i++) c[i] += x.c[i];
     return { akkord: besterAkkord(c), chroma: c, energie: r[r.length - 1].e };
@@ -448,7 +469,11 @@ const Ohr = {
 };
 
 /* =====================================================================================
-   Auswerten: aus den Merkmalen wird ein Song (Tempo, Takte, Akkorde, Bass, Melodie)
+   Auswerten: aus den Merkmalen wird ein Song (Tempo, Takte, Akkorde, Bass, Anschlag, Melodie)
+   Schläge und Tempo aus den Einsätzen, dann alles auf einem Sechzehntel-Raster:
+   – Bass: die tatsächlich gespielten Töne mit Rhythmus und Oktave (Obertöne + Viterbi, Anschläge aus der Hüllkurve)
+   – Akkorde: je Achtel, nach Abzug der Obertöne, mit Hilfe des Basstons; Wechsel auf jedem Schlag möglich
+   – Anschlag: das Rhythmusmuster von Gitarre und Klavier aus der Stereo-Seite
    ===================================================================================== */
 const VORLAGEN = [];  // 24 Akkorde: 12 Dur, 12 Moll
 for (let r = 0; r < 12; r++) for (const m of [0, 1]) {
@@ -479,6 +504,121 @@ function findeTonart(chroma) {
   return best;
 }
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 0; };
+const quantil = (a, q) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(q * s.length))] : 0; };
+
+// Stimmung: Viele Aufnahmen liegen etwas neben 440 Hz. Wo im 20-Cent-Raster sammeln sich die Spitzen? (in Fächern, −2,5 bis 2,5)
+function stimmungAus(R) {
+  let x = 0, y = 0;
+  for (const r of R) for (let i = 0; i < r.P.length; i++) { const v = r.P[i]; if (!v) continue; const w = Math.sqrt(v), a = 2 * Math.PI * (i % TON_FEIN) / TON_FEIN; x += w * Math.cos(a); y += w * Math.sin(a); }
+  return Math.atan2(y, x) / (2 * Math.PI) * TON_FEIN;
+}
+// Tonspektrum (20-Cent-Fächer) zu Halbtönen, um die Stimmung verschoben; addiert in H
+function halbtoene(P, stimmung, H) {
+  for (let j = 0; j < TON_ZAHL; j++) {
+    const mitte = j * TON_FEIN + stimmung; let s = 0;
+    for (let i = Math.max(0, Math.ceil(mitte - 2.5)); i <= Math.min(P.length - 1, Math.floor(mitte + 2.5)); i++) s += P[i] * Math.max(0, 1 - Math.abs(i - mitte) / 3);
+    H[j] += s;
+  }
+}
+
+/* Basslinie. Ein Basston hat Obertöne auf Oktave, Duodezime, Doppeloktave …; je Sechzehntel bekommt jeder
+   Kandidat (E1 bis D3) Punkte für seinen Grundton und seine Obertöne. Fehlt der Grundton ganz, ist es eher
+   der Oberton eines tieferen Tons. Dann verfolgt Viterbi die Linie über die Sechzehntel: bleiben ist billig,
+   springen kostet etwas, Pause auch. Ein kräftiger Einsatz im Tiefen schlägt denselben Ton neu an. */
+const BASS = { von: 28, bis: 52, ober: [0, 12, 19, 24, 28], gew: [1, 0.85, 0.6, 0.45, 0.35], pause: 0.3, wechsel: 1.2, sprung: 0.04, still: 1.6, neu: 0.85, tiefer: 0.012 };
+function basslinie(S16, raster, E, sr, ruhe) {
+  const K = S16.length, zahl = BASS.bis - BASS.von + 1, sal = [];
+  for (const s of S16) {
+    const w = new Float32Array(zahl), q = (m) => (m - TON_VON < TON_ZAHL ? Math.sqrt(s.H[m - TON_VON]) : 0);
+    if (s.e >= ruhe && s.n) for (let i = 0; i < zahl; i++) {
+      const m = BASS.von + i; let v = 0;
+      for (let h = 0; h < BASS.ober.length; h++) v += BASS.gew[h] * q(m + BASS.ober[h]);
+      const grund = q(m), okt = q(m + 12);
+      v *= 0.35 + 0.65 * Math.min(1, grund / (0.6 * okt + 1e-12));   // ohne eigenen Grundton: eher ein Oberton
+      w[i] = v * (1 - BASS.tiefer * i);
+    }
+    sal.push(w);
+  }
+  const bezug = quantil(sal.map((w) => Math.max(...w)), 0.8) || 1;
+  // Viterbi: Zustand 0 = Pause, i + 1 = Ton BASS.von + i
+  let vor = new Float32Array(zahl + 1); const zurueck = [];
+  for (let k = 0; k < K; k++) {
+    const em = new Float32Array(zahl + 1); em[0] = Math.log(BASS.pause);
+    for (let i = 0; i < zahl; i++) em[i + 1] = Math.log(sal[k][i] / bezug + 0.02);
+    const neu = new Float32Array(zahl + 1), von = new Int16Array(zahl + 1);
+    for (let z = 0; z <= zahl; z++) {
+      let best = -Infinity, bz = 0;
+      for (let y = 0; y <= zahl; y++) {
+        const kosten = y === z ? 0 : y === 0 || z === 0 ? BASS.still : BASS.wechsel + BASS.sprung * Math.abs(y - z);
+        const w = vor[y] - kosten; if (w > best) { best = w; bz = y; }
+      }
+      neu[z] = best + em[z]; von[z] = bz;
+    }
+    zurueck.push(von); vor = neu;
+  }
+  let z = 0; for (let y = 1; y <= zahl; y++) if (vor[y] > vor[z]) z = y;
+  const slots = new Array(K);
+  for (let k = K - 1; k >= 0; k--) { slots[k] = z ? BASS.von + z - 1 : null; z = zurueck[k][z]; }
+  // Noten: gleiche Töne zusammen, außer der Ton wird neu angeschlagen. Das zeigt die Hüllkurve seiner Obertöne
+  // im kurzen Spektrum (21 ms): Sie springt zu Beginn des Sechzehntels deutlich nach oben.
+  const fachHz = sr / 1024, huelle = (m, i) => { const f = 440 * 2 ** ((m - 69) / 12); let s = 0; for (let h = 1; h <= 6; h++) { const k = Math.round(h * f / fachHz) - 1; if (k >= 1 && k < 12) s += E[i].tb[k]; } return Math.log(s + 1e-9); };
+  const anschlag = (m, k) => {
+    const t = raster[k]; let i = 0, lo = 0, hi = E.length - 1;
+    while (lo < hi) { const mi = (lo + hi) >> 1; if (E[mi].t < t - 0.07) lo = mi + 1; else hi = mi; } i = lo;
+    let vorher = Infinity, nachher = -Infinity;
+    for (; i < E.length && E[i].t < t + 0.06; i++) { const v = huelle(m, i); if (E[i].t < t - 0.005) vorher = Math.min(vorher, v); else nachher = Math.max(nachher, v); }
+    return nachher - vorher;
+  };
+  const noten = [];
+  for (let k = 0; k < K;) {
+    if (slots[k] === null) { k++; continue; }
+    let e = k + 1; while (e < K && slots[e] === slots[k] && anschlag(slots[k], e) < BASS.neu) e++;
+    noten.push({ p: k, d: e - k, m: slots[k] }); k = e;
+  }
+  return { slots, noten };
+}
+
+// Obertöne abziehen: Jeder Ton klingt auch auf Oktave, Duodezime, Doppeloktave und großer Terz darüber (5. Oberton).
+// Von unten nach oben zieht jeder Ton seine erwarteten Obertöne von den höheren ab. Sonst klingt jedes Moll nach Dur.
+const OBERTON = [[12, 0.6], [19, 0.45], [24, 0.35], [28, 0.3], [31, 0.25], [34, 0.2], [36, 0.2]];
+function ohneObertoene(H) {
+  const a = new Float32Array(TON_ZAHL); for (let j = 0; j < TON_ZAHL; j++) a[j] = Math.sqrt(H[j]);
+  for (let j = 0; j < TON_ZAHL; j++) if (a[j] > 0) for (const [o, g] of OBERTON) if (j + o < TON_ZAHL) a[j + o] = Math.max(0, a[j + o] - g * AKK.ober * a[j]);
+  return a;
+}
+// Anschlag-Muster eines Takts aus den Einsätzen der Stereo-Seite: [[Sechzehntel, Länge], …] oder null
+const ANS = { schwelle: 0.5, stereo: 0.15 };
+function anschlagAus(seite, mitte, versatz, zahl) {
+  const s = Array.from(seite.slice(versatz, versatz + zahl * 16)), m = Array.from(mitte.slice(versatz, versatz + zahl * 16));
+  if (zahl < 2 || median(s) < ANS.stereo * median(m)) return null;
+  const A = new Array(16).fill(0); s.forEach((x, i) => { A[i % 16] += x; });
+  const max = Math.max(...A), min = Math.min(...A), stellen = [];   // gemessen zwischen schwächster und stärkster Stelle
+  for (let p = 0; p < 16; p++) if (p === 0 || A[p] - min >= ANS.schwelle * (max - min)) stellen.push(p);
+  return anschlagAusStellen(stellen);
+}
+function anschlagAusStellen(stellen) { const s = [...new Set([0, ...stellen])].sort((a, b) => a - b); return s.map((p, i) => [p, (s[i + 1] ?? 16) - p]); }
+// Akkorde je Achtel: Passung zu 24 Dreiklängen plus Basston, dazu Pause; Wechsel kostet etwas, zwischen den Schlägen mehr (Viterbi)
+const AKK = { wechsel: 0.26, zwischen: 0.15, bass: 0.2, pause: 0.45, von: 36, bis: 84, tiefGew: 0.5, ober: 0.8 };
+function akkordFolge(proAchtel, ruhe) {
+  const Z = VORLAGEN.length + 1;   // Zustand 24 = Pause (kein Akkord)
+  let vor = new Float32Array(Z); const pfad = [];
+  for (let j = 0; j < proAchtel.length; j++) {
+    const s = proAchtel[j], still = s.n === 0 || s.e < ruhe, c = normiere(s.c), bsum = s.b.reduce((x, y) => x + y, 0) || 1;
+    const emission = VORLAGEN.map((v) => 0.5 * (still ? 0 : passung(c, v.v) + AKK.bass * (s.b[v.r] / bsum) + 0.1 * AKK.bass * (s.b[mod12(v.r + (v.m ? 3 : 4))] + s.b[mod12(v.r + 7)]) / bsum));
+    emission.push(0.5 * (still ? 1 : AKK.pause));
+    const neu = new Float32Array(Z), von = new Int16Array(Z);
+    let bestVor = 0; for (let z = 1; z < Z; z++) if (vor[z] > vor[bestVor]) bestVor = z;
+    for (let z = 0; z < Z; z++) {
+      const bleiben = vor[z], wechseln = vor[bestVor] - AKK.wechsel - (j % 2 ? AKK.zwischen : 0);
+      if (j === 0 || bleiben >= wechseln) { neu[z] = bleiben + emission[z]; von[z] = z; } else { neu[z] = wechseln + emission[z]; von[z] = bestVor; }
+    }
+    pfad.push(von); vor = neu;
+  }
+  let z = 0; for (let k = 1; k < Z; k++) if (vor[k] > vor[z]) z = k;
+  const akkorde = new Array(proAchtel.length);
+  for (let j = proAchtel.length - 1; j >= 0; j--) { akkorde[j] = z === 24 ? null : { r: VORLAGEN[z].r, m: VORLAGEN[z].m }; z = pfad[j][z]; }
+  return akkorde;
+}
 
 function werteAus(titel) {
   const E = [...Ohr.einsaetze].sort((a, b) => a.t - b.t), R = [...Ohr.rahmen].sort((a, b) => a.t - b.t);
@@ -529,64 +669,79 @@ function werteAus(titel) {
   let zaehler = 0, nenner = 0; schlaege.forEach((t, i) => { zaehler += (i - mi) * (t - mt); nenner += (i - mi) ** 2; });
   const bpm = Math.round(600 / (zaehler / nenner || median(abstaende))) / 10;
 
-  // 4. Tonklassen je Schlag mitteln
-  const proSchlag = [];
-  for (let j = 0, i = 0; j < schlaege.length; j++) {
-    const a = schlaege[j], b = j + 1 < schlaege.length ? schlaege[j + 1] : a + 60 / bpm;
-    const c = new Array(12).fill(0), ba = new Array(12).fill(0); let e = 0, n = 0;
-    while (i < R.length && R[i].t < a) i++;
-    for (let k = i; k < R.length && R[k].t < b; k++) { for (let x = 0; x < 12; x++) { c[x] += R[k].c[x]; ba[x] += R[k].b[x]; } e += R[k].e; n++; }
-    proSchlag.push({ c, b: ba, e: n ? e / n : 0, n });
+  // 4. Stimmung der Aufnahme, dann je Sechzehntel (Raster aus den Schlägen) das gemittelte Tonspektrum in Halbtönen
+  const stimmung = stimmungAus(R);
+  const raster = [];   // Beginn jedes Sechzehntels
+  for (let j = 0; j + 1 < schlaege.length; j++) for (let q = 0; q < 4; q++) raster.push(schlaege[j] + q * (schlaege[j + 1] - schlaege[j]) / 4);
+  raster.push(schlaege[schlaege.length - 1]);
+  const S16 = [];      // je Sechzehntel: H (Halbtöne MIDI 24–97), e (Energie), n (Messungen)
+  for (let k = 0, i = 0; k + 1 < raster.length; k++) {
+    const H = new Float32Array(TON_ZAHL); let e = 0, n = 0;
+    while (i < R.length && R[i].t < raster[k]) i++;
+    for (let x = i; x < R.length && R[x].t < raster[k + 1]; x++) { halbtoene(R[x].P, stimmung, H); e += R[x].e; n++; }
+    if (n) for (let j = 0; j < TON_ZAHL; j++) H[j] /= n;
+    S16.push({ H, e: n ? e / n : 0, n });
   }
-  const ruhe = median(proSchlag.map((s) => s.e)) * 0.03;
+  // Einsätze je Sechzehntel (tief = Bass und Kick, Mitte = Anschläge), jeweils kurz um den Beginn herum
+  const einsatzBei = (feld) => { const o = new Float32Array(raster.length - 1); for (let k = 0, i = 0; k + 1 < raster.length; k++) { const a = raster[k] - 0.03, b = raster[k] + Math.min(0.04, (raster[k + 1] - raster[k]) / 2); while (i < E.length && E[i].t < a) i++; for (let x = i; x < E.length && E[x].t < b; x++) o[k] = Math.max(o[k], E[x][feld]); } return o; };
+  const tief = einsatzBei('lo');
+  const ruhe = median(S16.map((s) => s.e)) * 0.03;
 
-  // 5. Akkorde je Schlag (Viterbi): gute Passung, aber nicht bei jedem Schlag wechseln
-  const Z = VORLAGEN.length + 1, WECHSEL = 0.22;   // Zustand 24 = Pause (kein Akkord)
-  let vor = new Float32Array(Z), pfad = [];
-  for (let j = 0; j < proSchlag.length; j++) {
-    const s = proSchlag[j], still = s.n === 0 || s.e < ruhe, c = normiere(s.c), bmax = Math.max(...s.b) || 1;
-    const emission = VORLAGEN.map((v) => still ? 0 : passung(c, v.v) + 0.25 * s.b[v.r] / bmax);   // der Bass sagt viel über den Grundton
-    emission.push(still ? 1 : 0.45);
-    const neu = new Float32Array(Z), von = new Int16Array(Z);
-    let bestVor = 0; for (let z = 1; z < Z; z++) if (vor[z] > vor[bestVor]) bestVor = z;
-    for (let z = 0; z < Z; z++) {
-      const bleiben = vor[z], wechseln = vor[bestVor] - WECHSEL;
-      if (j === 0 || bleiben >= wechseln) { neu[z] = bleiben + emission[z]; von[z] = z; } else { neu[z] = wechseln + emission[z]; von[z] = bestVor; }
+  // 5. Die Basslinie: echte Töne mit Rhythmus und Oktave
+  const bassRoh = basslinie(S16, raster, E, Ohr.sr, ruhe);
+
+  // 6. Akkorde je Achtel (Viterbi), der Basston hilft beim Grundton. Wechsel zwischen den Schlägen sind möglich
+  //    (z. B. eine Achtel vor der Eins vorgezogen), kosten aber mehr
+  const proAchtel = [];
+  for (let j = 0; 2 * j + 1 < S16.length; j++) {
+    const c = new Array(12).fill(0), bc = new Array(12).fill(0); let e = 0, n = 0;
+    for (let q = 0; q < 2; q++) {
+      const s = S16[j * 2 + q];
+      const a = ohneObertoene(s.H);
+      for (let m = AKK.von; m <= AKK.bis; m++) c[mod12(m)] += a[m - TON_VON] * (m < 48 ? AKK.tiefGew : 1);
+      const b = bassRoh.slots[j * 2 + q]; if (b !== null) bc[mod12(b)] += q === 0 ? 1.5 : 1;
+      e += s.e; n += s.n;
     }
-    pfad.push(von); vor = neu;
+    proAchtel.push({ c, b: bc, e: e / 2, n });
   }
-  let z = 0; for (let k = 1; k < Z; k++) if (vor[k] > vor[z]) z = k;
-  const akkorde = new Array(proSchlag.length);
-  for (let j = proSchlag.length - 1; j >= 0; j--) { akkorde[j] = z === 24 ? null : { r: VORLAGEN[z].r, m: VORLAGEN[z].m }; z = pfad[j][z]; }
+  const achtel = akkordFolge(proAchtel, ruhe);
   const gleich = (a, b) => (a === null && b === null) || (a && b && a.r === b.r && a.m === b.m);
+  const akkorde = [];   // je Schlag der Akkord auf dem Schlag (für Tonart und Eins)
+  for (let j = 0; 2 * j < achtel.length; j++) akkorde.push(achtel[2 * j]);
 
-  // 6. Wo ist die Eins? Dort, wo die Akkorde am häufigsten wechseln (4/4-Takt)
+  // 7. Wo ist die Eins? Wo die Akkorde wechseln und der Bass einsetzt (4/4-Takt). Ein vorgezogener Wechsel zählt zum nächsten Schlag
   const wechsel = [0, 0, 0, 0];
-  for (let j = 1; j < akkorde.length; j++) if (!gleich(akkorde[j], akkorde[j - 1])) wechsel[j % 4] += 1;
+  for (let e = 1; e < achtel.length; e++) if (!gleich(achtel[e], achtel[e - 1])) wechsel[Math.ceil(e / 2) % 4] += 1;
+  const tiefMittel = median(Array.from(tief).filter((x) => x > 0)) || 1;
+  for (let j = 0; j < akkorde.length; j++) wechsel[j % 4] += 0.15 * Math.min(3, tief[j * 4] / tiefMittel);
   let eins = 0; for (let p = 1; p < 4; p++) if (wechsel[p] > wechsel[eins]) eins = p;
 
-  // 7. Takte bauen: ein oder zwei Akkorde je Takt, dazu der gehörte Basston je Schlag
+  // 8. Takte bauen: Akkorde mit ihrer Position (Sechzehntel im Takt), höchstens einer je Achtel
   const takte = [];
-  for (let j = eins; j + 3 < akkorde.length; j += 4) {
-    const a = akkorde.slice(j, j + 4);
-    let c;
-    if (gleich(a[0], a[1]) && gleich(a[2], a[3]) && !gleich(a[0], a[2])) c = [a[0], a[2]];
-    else { const z = a.map((x) => a.filter((y) => gleich(x, y)).length); c = [a[z.indexOf(Math.max(...z))]]; }
-    const b = proSchlag.slice(j, j + 4).map((s) => { const m = Math.max(...s.b), sum = s.b.reduce((x, y) => x + y, 0); return m > 0 && m / sum > 0.22 ? s.b.indexOf(m) : null; });
-    takte.push({ c, b });
+  for (let j = eins; 2 * j + 7 < achtel.length; j += 4) {
+    const c = [], p = [];
+    for (let q = 0; q < 8; q++) if (!c.length || !gleich(achtel[2 * j + q], c[c.length - 1])) { c.push(achtel[2 * j + q]); p.push(q * 2); }
+    takte.push({ c, p });
   }
   let vorn = 0;   // stille Takte am Anfang und Ende weglassen
-  while (takte.length && !takte[0].c[0] && !takte[0].c[1]) { takte.shift(); vorn++; }
-  while (takte.length && !takte[takte.length - 1].c[0] && !takte[takte.length - 1].c[1]) takte.pop();
+  const leer = (t) => t.c.every((x) => !x);
+  while (takte.length && leer(takte[0])) { takte.shift(); vorn++; }
+  while (takte.length && leer(takte[takte.length - 1])) takte.pop();
   if (!takte.length) return null;
+  const erster = eins + 4 * vorn, versatz = erster * 4, zahl16 = takte.length * 16;
+  const bass = bassRoh.noten.filter((n) => n.p >= versatz && n.p < versatz + zahl16).map((n) => ({ p: n.p - versatz, d: Math.min(n.d, versatz + zahl16 - n.p), m: n.m }));
 
-  // 8. Tonart, dann die Melodie (eigene Funktion unten)
-  const gesamt = new Array(12).fill(0); for (const s of proSchlag) for (let i = 0; i < 12; i++) gesamt[i] += s.c[i];
+  // 9. Anschlag: Wo im Takt schlagen Gitarre und Klavier an? Nur Einsätze in der Stereo-Seite zählen, denn Schlagzeug,
+  //    Bass und Gesang liegen fast immer in der Mitte. Ohne Stereo (Mikrofon) bleibt das Muster des Stils.
+  const anschlag = anschlagAus(einsatzBei('si'), einsatzBei('mi'), versatz, takte.length);
+
+  // 10. Tonart, dann die Melodie (eigene Funktion unten)
+  const gesamt = new Array(12).fill(0); for (const s of proAchtel) for (let i = 0; i < 12; i++) gesamt[i] += s.c[i];
   const tonart = findeTonart(gesamt);
-  const noten = melodieAus(Ohr.melodie, schlaege, eins + 4 * vorn, takte, tonart);
+  const noten = melodieAus(Ohr.melodie, schlaege, erster, takte, tonart);
   return {
-    titel: titel || 'Mein Song', bpm, tonart, takte, mel: noten,
-    stil: bpm < 80 ? 'ballade' : 'gerade', datum: new Date().toISOString().slice(0, 10),
+    titel: titel || 'Mein Song', bpm, tonart, takte, bass, anschlag, mel: noten, format: 2,
+    stil: 'original', datum: new Date().toISOString().slice(0, 10),
   };
 }
 
@@ -791,9 +946,12 @@ const INSTRUMENT = {
 /* =====================================================================================
    Stile: Muster für einen Takt in 16 Sechzehnteln
    k/s/h: Kick, Snare, Hi-Hat. bass: [Schritt, Länge, Ton] mit r = Grundton, q = Quinte, o = Oktave.
+   Bei „Original“ spielt der Bass die erkannten Töne und die Akkorde schlagen dort an, wo der Song anschlägt.
    tasten: [Schritt, Länge]. swing: Achtel auf der Zwei verschoben (0 = gerade, 1/3 = Shuffle)
    ===================================================================================== */
 const STILE = {
+  // Original: Bass und Anschläge so, wie sie im Song erkannt wurden; Schlagzeug wie „Gerade“
+  original: { name: 'Original', original: true, k: [0, 8, 10], s: [4, 12], h: [0, 2, 4, 6, 8, 10, 12, 14], bass: [[0, 3, 'r'], [4, 2, 'r'], [6, 2, 'r'], [8, 3, 'r'], [12, 2, 'q'], [14, 2, 'r']], tasten: [[0, 6], [6, 2], [8, 6], [14, 2]] },
   gerade: { name: 'Gerade', k: [0, 8, 10], s: [4, 12], h: [0, 2, 4, 6, 8, 10, 12, 14], bass: [[0, 3, 'r'], [4, 2, 'r'], [6, 2, 'r'], [8, 3, 'r'], [12, 2, 'q'], [14, 2, 'r']], tasten: [[0, 6], [6, 2], [8, 6], [14, 2]] },
   treibend: { name: 'Treibend', k: [0, 6, 8, 11], s: [4, 12], h: [...Array(16).keys()], bass: [0, 2, 4, 6, 8, 10, 12, 14].map((s) => [s, 1.6, s === 12 ? 'o' : 'r']), tasten: [[2, 1.5], [6, 1.5], [10, 1.5], [14, 1.5]] },
   ballade: { name: 'Ballade', k: [0, 10], s: [8], h: [0, 2, 4, 6, 8, 10, 12, 14], leise: true, bass: [[0, 7, 'r'], [8, 6, 'q'], [14, 2, 'r']], tasten: [[0, 16]], flaeche: true },
@@ -807,6 +965,10 @@ const STIL_FOLGE = Object.keys(STILE);
    Die Bildschleife (requestAnimationFrame) plant nach; in der Pause hält die CoMsole
    den AudioContext an, dann steht auch die Band.
    ===================================================================================== */
+// Ein Takt: c = Akkorde, p = wo sie beginnen (Sechzehntel 0–15). Alte Songs haben kein p: ein Akkord, oder zwei mit dem zweiten ab der Mitte
+const lagen = (t) => t.p || (t.c.length > 1 ? [0, 8] : [0]);
+function akkordIndex(t, s) { const p = lagen(t); let i = 0; while (i + 1 < p.length && p[i + 1] <= s) i++; return i; }
+function wechselNach(t, s) { for (const x of lagen(t)) if (x > s) return x; return 16; }
 const SPUREN = [
   { id: 'drums', name: 'Drums', farbe: 'var(--rot)' },
   { id: 'bass', name: 'Bass', farbe: 'var(--blau)' },
@@ -832,7 +994,8 @@ const Band = {
     this.schritt = abTakt * 16; this.zeit = ac.currentTime + 0.08; this.laeuft = true;
     this.einzaehlen = this.einst.einzaehlen ? 4 : 0;
     // Melodie nach Startschritt sortiert nachschlagen
-    this.melodieIndex = new Map(); for (const n of this.song.mel || []) { if (!this.melodieIndex.has(n.p)) this.melodieIndex.set(n.p, []); this.melodieIndex.get(n.p).push(n); }
+    const index = (noten) => { const m = new Map(); for (const n of noten || []) { if (!m.has(n.p)) m.set(n.p, []); m.get(n.p).push(n); } return m; };
+    this.melodieIndex = index(this.song.mel); this.bassIndex = index(this.song.bass);
   },
   stopp() { this.laeuft = false; for (const id in this.busse) { const g = this.busse[id]; g.gain.cancelScheduledValues(ac.currentTime); g.gain.setValueAtTime(0, ac.currentTime); g.disconnect(); } this.busse = {}; },
   // Bildschleife ruft das auf: alles bis 0,25 s voraus planen
@@ -853,9 +1016,9 @@ const Band = {
     const takt = this.song.takte[Math.floor(schritt / 16)], s = schritt % 16, stil = STILE[this.song.stil] || STILE.gerade, tr = this.einst.transpo;
     if (!takt) return;
     if (stil.swing && s % 4 === 2) t += d * 2 * stil.swing * 0.5;   // Shuffle: zweite Achtel später
-    const akkord = takt.c[s >= 8 && takt.c[1] !== undefined ? 1 : 0];
-    const halbEnde = takt.c[1] !== undefined && s < 8 ? 8 : 16;          // Töne enden spätestens beim Akkordwechsel
-    const laenge = (n) => Math.max(1, Math.min(n, halbEnde - s)) * d - 0.02;
+    const akkord = takt.c[akkordIndex(takt, s)], grenze = wechselNach(takt, s);   // Töne enden spätestens beim Akkordwechsel
+    const laenge = (n) => Math.max(1, Math.min(n, grenze - s)) * d - 0.02;
+    const original = stil.original && this.song.bass;
     const v = stil.leise ? 0.55 : 0.85;
     // Schlagzeug
     const dr = this.busFuer('drums');
@@ -863,15 +1026,19 @@ const Band = {
     if (stil.s.includes(s)) INSTRUMENT.snare(dr, t, v * (stil.leise ? 0.6 : 1));
     if (stil.h.includes(s)) INSTRUMENT.hihat(dr, t, (s % 4 === 0 ? 1 : 0.6) * v, false);
     if (s === 0 && schritt % (16 * 8) === 0) INSTRUMENT.hihat(dr, t, v * 1.4, true);   // alle acht Takte ein Becken
-    // Bass
-    if (akkord) for (const [st, l, ton] of stil.bass) if (st === s) {
+    // Bass: die erkannten Töne, sonst das Muster des Stils auf dem Grundton
+    if (original) for (const n of this.bassIndex.get(schritt) || []) INSTRUMENT.bass(this.busFuer('bass'), t, n.m + tr, n.d * d - 0.02);
+    else if (akkord) for (const [st, l, ton] of stil.bass) if (st === s) {
       const gehoert = ton === 'r' ? takt.b?.[Math.floor(s / 4)] : null;
       let pc = ton === 'q' ? akkord.r + 7 : (gehoert ?? akkord.r);
       let midi = 33 + mod12(pc + tr - 9); if (ton === 'o') midi += 12;
       INSTRUMENT.bass(this.busFuer('bass'), t, midi, laenge(l));
     }
-    // Akkorde
-    if (akkord) for (const [st, l] of stil.tasten) if (st === s) {
+    // Akkorde: Anschläge des Songs (oder des Stils), dazu jeder Akkordwechsel
+    let anschlag = ((original && this.song.anschlag) || stil.tasten).find(([st]) => st === s);
+    if (!anschlag && s > 0 && lagen(takt).includes(s)) anschlag = [s, grenze - s];
+    if (akkord && anschlag) {
+      const l = anschlag[1];
       const toene = [0, akkord.m ? 3 : 4, 7].map((i) => 55 + mod12(akkord.r + i + tr - 55 + 12 * 5));
       INSTRUMENT.tasten(this.busFuer('tasten'), t, toene.sort((a, b) => a - b), laenge(l), stil.flaeche);
     }
@@ -941,7 +1108,7 @@ $('#demo').onclick = () => oeffneBand(-1);
 $('#namen').onclick = () => { international = !international; sichere('international', international); zeigeStart(); };
 
 // --- Band ---
-let gewaehlt = -1, haelfte = 0;
+let gewaehlt = -1, schlag = 0;   // gewählter Takt und Schlag darin (0–3) zum Bearbeiten
 function oeffneBand(i) {
   aktuell = i; Band.song = i < 0 ? demoSong() : songs[i]; Band.schleife = null; gewaehlt = -1;
   baueSpuren(); zeichneBand(); zeige('s-band');
@@ -964,18 +1131,18 @@ function zeichneBand() {
   }
   s.takte.forEach((t, i) => {
     const b = takte.children[i];
-    b.innerHTML = `<small>${i + 1}</small>${akkordName(t.c[0], ta, Band.einst.transpo)}${t.c[1] !== undefined ? ` <span class="zwei">${akkordName(t.c[1], ta, Band.einst.transpo)}</span>` : ''}${melodieBild(i)}`;
+    b.innerHTML = `<small>${i + 1}</small>${t.c.map((c, k) => k ? ` <span class="zwei">${akkordName(c, ta, Band.einst.transpo)}</span>` : akkordName(c, ta, Band.einst.transpo)).join('')}${melodieBild(i)}`;
     b.classList.toggle('schleife', !!Band.schleife && i >= Band.schleife.von && i <= Band.schleife.bis);
     b.classList.toggle('gewaehlt', i === gewaehlt);
   });
   if (fokus !== undefined) takte.children[fokus]?.focus({ preventScroll: true });
   const e = $('#bearbeiten'); e.hidden = gewaehlt < 0;
   if (gewaehlt >= 0) {
-    const t = s.takte[gewaehlt]; if (haelfte === 1 && t.c[1] === undefined) haelfte = 0;
+    const t = s.takte[gewaehlt], a = t.c[akkordIndex(t, schlag * 4)];
     $('#e-takt').textContent = 'Takt ' + (gewaehlt + 1);
-    for (const b of $('#e-haelfte').children) b.classList.toggle('an', +b.dataset.h === haelfte);
-    $('#e-akkord').textContent = akkordName(t.c[haelfte], ta, Band.einst.transpo);
-    $('#e-art').classList.toggle('an', !!t.c[haelfte]?.m);
+    for (const b of $('#e-schlag').children) { b.classList.toggle('an', +b.dataset.s === schlag); b.classList.toggle('wechsel', lagen(t).includes(+b.dataset.s * 4)); }
+    $('#e-akkord').textContent = akkordName(a, ta, Band.einst.transpo);
+    $('#e-art').classList.toggle('an', !!a?.m);
   }
 }
 // Kleine Notenbalken der Melodie in einem Takt (wie eine Pianorolle)
@@ -988,7 +1155,7 @@ function melodieBild(takt) {
   }).join('');
   return r ? `<svg viewBox="0 0 16 11" preserveAspectRatio="none">${r}</svg>` : '';
 }
-function waehleTakt(i) { gewaehlt = gewaehlt === i ? -1 : i; haelfte = 0; zeichneBand(); }
+function waehleTakt(i) { gewaehlt = gewaehlt === i ? -1 : i; schlag = 0; zeichneBand(); }
 function baueSpuren() {
   const z = $('#spuren'); z.replaceChildren();
   for (const sp of SPUREN) {
@@ -1017,9 +1184,14 @@ $('#einzaehlen').onclick = () => einstellen(() => { Band.einst.einzaehlen = !Ban
 $('#doppelt').onclick = () => {
   const s = Band.song; if (s.bpm * 2 > 260) return melde('Schneller geht nicht.');
   s.bpm *= 2;
-  s.takte = s.takte.flatMap((t) => { const b = t.b || [null, null, null, null], c2 = t.c[1] !== undefined ? t.c[1] : t.c[0];
-    return [{ c: [t.c[0]], b: [b[0], b[0], b[1], b[1]] }, { c: [c2], b: [b[2], b[2], b[3], b[3]] }]; });
-  s.mel = (s.mel || []).map((n) => ({ ...n, p: n.p * 2, d: n.d * 2 }));
+  s.takte = s.takte.flatMap((t) => {
+    const p = lagen(t), b = t.b || [null, null, null, null], A = { c: [], p: [], b: [b[0], b[0], b[1], b[1]] }, B = { c: [], p: [], b: [b[2], b[2], b[3], b[3]] };
+    t.c.forEach((c, i) => { const q = p[i] * 2; if (q < 16) { A.c.push(c); A.p.push(q); } else { B.c.push(c); B.p.push(q - 16); } });
+    if (B.p[0] !== 0) { B.c.unshift(A.c[A.c.length - 1]); B.p.unshift(0); }
+    return [A, B];
+  });
+  for (const k of ['mel', 'bass']) if (s[k]) s[k] = s[k].map((n) => ({ ...n, p: n.p * 2, d: n.d * 2 }));
+  if (s.anschlag) s.anschlag = anschlagAusStellen(s.anschlag.map(([p]) => (2 * p) % 16));
   nachUmrechnen();
 };
 $('#halb').onclick = () => {
@@ -1027,11 +1199,15 @@ $('#halb').onclick = () => {
   s.bpm /= 2;
   const neu = [];
   for (let i = 0; i < s.takte.length; i += 2) {
-    const a = s.takte[i], b = s.takte[i + 1] || a, gleich = JSON.stringify(a.c[0]) === JSON.stringify(b.c[0]);
-    neu.push({ c: gleich ? [a.c[0]] : [a.c[0], b.c[0]], b: [a.b?.[0] ?? null, a.b?.[2] ?? null, b.b?.[0] ?? null, b.b?.[2] ?? null] });
+    const a = s.takte[i], b = s.takte[i + 1], t = { c: [], p: [], b: [a.b?.[0] ?? null, a.b?.[2] ?? null, b?.b?.[0] ?? null, b?.b?.[2] ?? null] };
+    const dazu = (c, q) => { if (t.p.length && t.p[t.p.length - 1] === q) t.c[t.c.length - 1] = c; else if (!t.c.length || JSON.stringify(t.c[t.c.length - 1]) !== JSON.stringify(c)) { t.c.push(c); t.p.push(q); } };
+    lagen(a).forEach((q, k) => dazu(a.c[k], Math.floor(q / 2)));
+    if (b) lagen(b).forEach((q, k) => dazu(b.c[k], 8 + Math.floor(q / 2)));
+    neu.push(t);
   }
   s.takte = neu;
-  s.mel = (s.mel || []).map((n) => ({ ...n, p: Math.floor(n.p / 2), d: Math.max(1, Math.round(n.d / 2)) }));
+  for (const k of ['mel', 'bass']) if (s[k]) s[k] = s[k].map((n) => ({ ...n, p: Math.floor(n.p / 2), d: Math.max(1, Math.round(n.d / 2)) }));
+  if (s.anschlag) s.anschlag = anschlagAusStellen(s.anschlag.flatMap(([p]) => [p >> 1, 8 + (p >> 1)]));
   nachUmrechnen();
 };
 function nachUmrechnen() { if (Band.laeuft) { Band.stopp(); zeigeStopp(); } Band.schleife = null; gewaehlt = -1; speichereSong(); zeichneBand(); melde(`Jetzt ${Math.round(Band.song.bpm)} BPM, ${Band.song.takte.length} Takte.`); }
@@ -1044,12 +1220,21 @@ $('#schleife').onclick = () => {
   zeichneBand();
 };
 // Akkord bearbeiten
-const bearbeite = (f) => { const t = Band.song.takte[gewaehlt]; f(t); speichereSong(); zeichneBand(); };
-for (const b of $('#e-haelfte').children) b.onclick = () => bearbeite((t) => { haelfte = +b.dataset.h; if (haelfte === 1 && t.c[1] === undefined) t.c[1] = t.c[0] ? { ...t.c[0] } : null; });
-$('#e-runter').onclick = () => bearbeite((t) => { const a = t.c[haelfte] || { r: 0, m: 0 }; t.c[haelfte] = { r: mod12(a.r - 1), m: a.m }; t.b = [null, null, null, null]; });
-$('#e-hoch').onclick = () => bearbeite((t) => { const a = t.c[haelfte] || { r: 11, m: 0 }; t.c[haelfte] = { r: mod12(a.r + 1), m: a.m }; t.b = [null, null, null, null]; });
-$('#e-art').onclick = () => bearbeite((t) => { const a = t.c[haelfte]; if (a) a.m = a.m ? 0 : 1; });
-$('#e-pause').onclick = () => bearbeite((t) => { t.c[haelfte] = null; });
+// Ändert den Akkord ab dem gewählten Schlag: Beginnt dort noch keiner, beginnt dort ein neuer (zunächst gleich dem bisherigen).
+// Danach fallen gleiche Akkorde hintereinander zusammen.
+const bearbeite = (f) => {
+  const t = Band.song.takte[gewaehlt], q = schlag * 4;
+  t.p = lagen(t).slice(); let i = t.p.indexOf(q);
+  if (i < 0) { i = akkordIndex(t, q) + 1; t.c.splice(i, 0, t.c[i - 1] ? { ...t.c[i - 1] } : null); t.p.splice(i, 0, q); }
+  t.c[i] = f(t.c[i]); t.b = [null, null, null, null];
+  for (let k = t.c.length - 1; k > 0; k--) if (JSON.stringify(t.c[k]) === JSON.stringify(t.c[k - 1])) { t.c.splice(k, 1); t.p.splice(k, 1); }
+  speichereSong(); zeichneBand();
+};
+for (const b of $('#e-schlag').children) b.onclick = () => { schlag = +b.dataset.s; zeichneBand(); };
+$('#e-runter').onclick = () => bearbeite((a) => ({ r: mod12((a ? a.r : 1) - 1), m: a ? a.m : 0 }));
+$('#e-hoch').onclick = () => bearbeite((a) => ({ r: mod12((a ? a.r : 11) + 1), m: a ? a.m : 0 }));
+$('#e-art').onclick = () => bearbeite((a) => (a ? { r: a.r, m: a.m ? 0 : 1 } : a));
+$('#e-pause').onclick = () => bearbeite(() => null);
 $('#e-von').onclick = () => { const bis = Band.schleife ? Math.max(gewaehlt, Band.schleife.bis) : Math.min(Band.song.takte.length - 1, gewaehlt + 3); Band.schleife = { von: gewaehlt, bis }; zeichneBand(); };
 $('#e-bis').onclick = () => { const von = Band.schleife ? Math.min(gewaehlt, Band.schleife.von) : Math.max(0, gewaehlt - 3); Band.schleife = { von, bis: gewaehlt }; zeichneBand(); };
 $('#e-hier').onclick = () => spielenUmschalten(gewaehlt);
@@ -1155,7 +1340,7 @@ $('#vorsingen').innerHTML = `${SYMBOL.mikro} Vorsingen`;
 $('#vorsingen').onclick = () => (Vorsingen.aktiv ? Vorsingen.fertig() : Vorsingen.start());
 
 // --- Zuhören ---
-let quelle = 'tab', quellTempo = 2, strom = null, knoten = null, yt = null, ytBereit = false, ytApi = null, hoertZu = false, ytTitel = '';
+let quelle = 'tab', quellTempo = 1, strom = null, knoten = null, yt = null, ytBereit = false, ytApi = null, hoertZu = false, ytTitel = '';
 const kannTab = !!navigator.mediaDevices?.getDisplayMedia && !matchMedia('(pointer: coarse)').matches;
 function zeigeHoeren() {
   if (!kannTab) quelle = 'mik';
