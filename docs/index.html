@@ -998,7 +998,7 @@ function beende() {
     localStorage.setItem('comsole:teiltipp:' + spielId, '1'); teilTipp = spielId;
     setTimeout(() => melde(`Gefallen? Mit ${tasteName('x')} die Karte an Freunde schicken`), 500);
   }
-  $('#buehne').replaceChildren(); spielId = null; pausiert = false; $('#tonKnopf').hidden = true;
+  $('#buehne').replaceChildren(); spielId = null; pausiert = false; $('#tonKnopf').hidden = true; tonSitzung();
   rundenSpielId = null; Runde.da(null); // als Gastgeber endet damit das Spiel für alle
   $('#spiel').hidden = true; $('#geraet').hidden = false; $('#hinweis').style.opacity = 0;
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -1045,6 +1045,7 @@ function haltAn(an) {
   spielFenster()?.CoMsoleSpiel?.anhalten(pausiert);
   $('#pause').hidden = !pausiert;
   if (pausiert) { zeigePause(); $('#pauseListe .taste').focus(); } else rahmen()?.focus();
+  tonSitzung();
 }
 function neuStarten() { const f = rahmen(); if (f) { f.src = f.src; f.addEventListener('load', () => f.focus(), { once: true }); } pause(false); }
 $('#pauseListe').addEventListener('click', (e) => {
@@ -1054,7 +1055,7 @@ $('#pauseListe').addEventListener('click', (e) => {
   if (tun === 'weiter') pause(false);
   if (tun === 'neu') { ton('tipp'); neuStarten(); }
   if (tun === 'ende') beende();
-  if (tun === 'ton') { einst.ton = !einst.ton; merke(); spielFenster()?.CoMsoleSpiel?.stumm(STUMM || !einst.ton); zeigePause(); }
+  if (tun === 'ton') { einst.ton = !einst.ton; merke(); tonSitzung(); spielFenster()?.CoMsoleSpiel?.stumm(STUMM || !einst.ton); zeigePause(); }
   if (tun === 'kreuz') { zeigeKreuz($('#kreuz').hidden); einst.kreuz[spielId] = !$('#kreuz').hidden; merke(); zeigePause(); }
   if (tun === 'sichern') {
     const s = stand(spielId), k = karten.find((x) => x.id === spielId);
@@ -1475,7 +1476,25 @@ const virtuellesPad = () => $('#kreuz').hidden ? null : {
 // Ton: Browser spielen Ton erst nach einem Tipp, und nach dem Zurückkehren aus dem Hintergrund bleibt er oft aus.
 // Jede Berührung oder Taste in der CoMsole weckt den Ton des Spiels mit (gleicher Ursprung: der Tipp gilt auch im Spiel).
 // Bleibt der Ton trotzdem blockiert (z. B. nur Controller, der zählt für den Browser nicht), bittet die CoMsole um einen Tipp.
+// iOS: Web Audio folgt sonst dem Stummschalter am Handy (lautlos = kein Ton im Spiel). Ab iOS 17 sagt man der Seite,
+// dass sie Wiedergabe ist. Ältere iOS schaltet ein stummes <audio> in Schleife um, das läuft nur, solange ein Spiel mit Ton läuft.
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* ältere Browser */ }
+let stilleSchleife = null;
+function tonSitzung() {
+  if (!IOS || navigator.audioSession) return;
+  if (!stilleSchleife) {
+    const n = 4000, b = new Uint8Array(44 + n), v = new DataView(b.buffer), txt = (o, t) => [...t].forEach((c, i) => (b[o + i] = c.charCodeAt(0)));
+    txt(0, 'RIFF'); v.setUint32(4, 36 + n, true); txt(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); txt(36, 'data'); v.setUint32(40, n, true);
+    b.fill(128, 44);
+    stilleSchleife = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' })));
+    stilleSchleife.loop = true; stilleSchleife.setAttribute('playsinline', '');
+  }
+  if (spielId && !pausiert && einst.ton && !STUMM) stilleSchleife.play().catch(() => {}); else stilleSchleife.pause();
+}
 const tonWecken = () => {
+  tonSitzung();
   if (tonwerk && tonwerk.state !== 'running') tonwerk.resume().catch(() => {});
   try { spielFenster()?.CoMsoleSpiel?.tonWecken?.(); } catch { /* Spiel lädt noch */ }
 };
