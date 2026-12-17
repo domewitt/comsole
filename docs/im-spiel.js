@@ -60,6 +60,8 @@
       comsoleWeck() { return super.resume(); }
     };
   }
+  // iOS spielt Web Audio sonst nur, wenn der Stummschalter am Handy auf „laut“ steht. Als Wiedergabe gilt er nicht.
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* ältere Browser */ }
   // Ton blockiert? Der Browser lässt Ton erst nach einem Tipp zu, und nach dem Zurückkehren aus dem Hintergrund
   // (iOS: „interrupted“) bleibt er oft aus. Dann weckt ihn die nächste Berührung oder Taste wieder.
   const schlaeft = (k) => k.comsoleWill && k.state !== 'running' && k.state !== 'closed';
