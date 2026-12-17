@@ -40,7 +40,9 @@
   }
 
   // 2. Anhalten: Bildschleife festhalten, Töne aus
+  // Ton aus gilt von Anfang an, auch nach „Neu starten“ (die CoMsole sagt es, bevor das Spiel den ersten Ton macht)
   let angehalten = false, stumm = new URLSearchParams(location.search).has('stumm');
+  try { if (konsole && konsole.tonAus && konsole.tonAus()) stumm = true; } catch { /* ältere CoMsole */ }
   const wartend = [];
   const echtesRaf = window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame = (f) => (angehalten ? (wartend.push(f), -wartend.length) : echtesRaf(f));
@@ -48,8 +50,31 @@
   for (const name of ['AudioContext', 'webkitAudioContext']) {
     const Alt = window[name];
     if (!Alt) continue;
-    window[name] = class extends Alt { constructor(...a) { super(...a); kontexte.add(this); if (angehalten || stumm) this.suspend().catch(() => {}); } };
+    // Viele Spiele rufen bei jeder Eingabe resume() auf. Das darf Ton aus und Pause nicht wieder aufheben:
+    // resume() merkt sich nur, dass das Spiel Ton will, und die CoMsole schaltet ihn frei, wenn er darf.
+    window[name] = class extends Alt {
+      constructor(...a) { super(...a); this.comsoleWill = true; kontexte.add(this); if (angehalten || stumm) super.suspend().catch(() => {}); }
+      resume() { this.comsoleWill = true; return angehalten || stumm ? Promise.resolve() : super.resume(); }
+      suspend() { this.comsoleWill = false; return super.suspend(); }
+      comsoleRuhe() { return super.suspend(); }
+      comsoleWeck() { return super.resume(); }
+    };
   }
+  // Ton blockiert? Der Browser lässt Ton erst nach einem Tipp zu, und nach dem Zurückkehren aus dem Hintergrund
+  // (iOS: „interrupted“) bleibt er oft aus. Dann weckt ihn die nächste Berührung oder Taste wieder.
+  const schlaeft = (k) => k.comsoleWill && k.state !== 'running' && k.state !== 'closed';
+  const wecke = () => {
+    if (angehalten || stumm) return;
+    for (const k of kontexte) if (schlaeft(k)) k.comsoleWeck().catch(() => {});
+  };
+  for (const art of ['pointerdown', 'touchend', 'keydown', 'click']) addEventListener(art, wecke, true);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) wecke(); });
+  addEventListener('pageshow', wecke);
+  let gemeldet = false;
+  setInterval(() => {
+    const blockiert = !angehalten && !stumm && !document.hidden && [...kontexte].some(schlaeft);
+    if (blockiert !== gemeldet) { gemeldet = blockiert; try { konsole && konsole.tonBlockiert && konsole.tonBlockiert(blockiert); } catch { /* egal */ } }
+  }, 1000);
   const medien = new Set();
   const echtesPlay = HTMLMediaElement.prototype.play;
   HTMLMediaElement.prototype.play = function (...a) {
@@ -59,7 +84,7 @@
   };
   const toene = () => {
     const leise = angehalten || stumm;
-    for (const k of kontexte) (leise ? k.suspend() : k.resume()).catch?.(() => {});
+    for (const k of kontexte) { if (leise) k.comsoleRuhe().catch(() => {}); else if (k.comsoleWill) k.comsoleWeck().catch(() => {}); }
     for (const m of medien) { if (stumm) { m.muted = true; m.dataset.comsoleStumm = ''; } else if (m.dataset.comsoleStumm !== undefined) { m.muted = false; delete m.dataset.comsoleStumm; } }
     for (const m of document.querySelectorAll('audio,video')) { if (angehalten && !m.paused) { m.dataset.comsoleWeiter = ''; m.pause(); } else if (!angehalten && m.dataset.comsoleWeiter !== undefined) { delete m.dataset.comsoleWeiter; echtesPlay.call(m).catch(() => {}); } }
   };
@@ -115,5 +140,7 @@
       if (!angehalten) { const l = wartend.splice(0); for (const f of l) echtesRaf(f); }
     },
     stumm(an) { stumm = !!an; toene(); },
+    // Die CoMsole ruft das aus einem Tipp heraus auf (gleicher Ursprung: der Tipp zählt auch hier)
+    tonWecken() { wecke(); },
   };
 })();

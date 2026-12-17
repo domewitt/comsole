@@ -67,7 +67,7 @@ Home-Taste, Select+Start, Pos1 und Umschalt+Esc öffnen das Pause-Menü der CoMs
 - Keine Cookies.
 
 ### 5. Ton
-Ton darf erst nach der ersten Eingabe der Spieler starten, vorher blockt ihn der Browser. Die CoMsole schaltet Web Audio sowie `<audio>` und `<video>` selbst stumm. Mit `?stumm` in der Adresse bleibt das Spiel von Anfang an still.
+Ton darf erst nach der ersten Eingabe der Spieler starten, vorher blockt ihn der Browser. `AudioContext.resume()` bei einer Eingabe aufzurufen ist in Ordnung: Ton aus und Pause hebt das nicht auf, und kommt die CoMsole aus dem Hintergrund zurück, weckt sie den Ton beim nächsten Tipp selbst wieder. Die CoMsole schaltet Web Audio sowie `<audio>` und `<video>` selbst stumm. Mit `?stumm` in der Adresse bleibt das Spiel von Anfang an still.
 
 ### 6. Internet: erlaubt, aber ehrlich
 - Ein Spiel darf das Netz benutzen, etwa für Videos, Musik, Songtexte oder Bestenlisten.
