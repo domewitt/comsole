@@ -324,8 +324,8 @@ const zeitText = (z) => { if (!z) return '–'; const m = Math.floor(z / 60), s 
 
 // ---------- Ein Schritt im Rennen ----------
 function treffer(a, art, gid, von) {
-  const liegtWeiter = art === 'oel' || art === 'schleim';
-  if (!liegtWeiter) spiel.waffen.weg(gid);
+  // Alles ist nach einem Treffer weg, auch Ölfleck und Schleim: Wer drüberfährt, nimmt den Fleck mit.
+  spiel.waffen.weg(gid);
   const geschuetzt = a.schild > 0 && art !== 'schleim';
   if (geschuetzt) { a.schild = 0; effekte.ring(a.x, a.y, a.z, '#7fe3ff', 6, 0.4); ton.schild(a); }
   else {
@@ -877,7 +877,7 @@ function pauseMenue() {
     punkte.push(['Zum Menü', () => { runde.sende({ t: 'abbruch' }); cup = null; zurAuswahl(false); }]);
   }
   menuePunkte = punkte.map(([, a]) => ({ aktion: a }));
-  menueEl.innerHTML = `<div class="tafel"><h2>Pause</h2>${punkte.map(([l], k) => `<div class="zeile gross${k === pauseWahl ? ' an' : ''}" data-k="${k}">${l}</div>`).join('')}${inRunde() ? '<div class="hinweis">In der Runde fahren die anderen weiter.</div>' : ''}</div>`;
+  menueEl.innerHTML = `<div class="tafel"><h2>Pause</h2>${punkte.map(([l], k) => `<div class="zeile gross${k === pauseWahl ? ' an' : ''}" data-k="${k}">${l}</div>`).join('')}${inRunde() ? '<div class="hinweis">In der Runde fahren die anderen weiter.</div>' : '<div class="hinweis">Das Rennen steht.</div>'}</div>`;
   menueEl.querySelectorAll('.zeile').forEach((el) => el.addEventListener('pointerdown', () => { menuePunkte[+el.dataset.k].aktion(); }));
 }
 
@@ -1002,7 +1002,7 @@ runde.beiDaten = (d, von) => {
     } break;
     case 'w': if (rennen && !vorschau && d.d) { spiel.waffen.neu(d.d); const a = spiel.autos.find((x) => x.id === d.d.von); ton.schuss(d.d.art, a); } break;
     case 'h': if (rennen && !vorschau) {
-      if (d.art !== 'oel' && d.art !== 'schleim') spiel.waffen.weg(d.g);
+      spiel.waffen.weg(d.g);
       const a = spiel.autos.find((x) => x.id === d.a);
       if (a && d.s) effekte.ring(a.x, a.y, a.z, '#7fe3ff', 6, 0.4);
     } break;
@@ -1038,14 +1038,19 @@ function mitmachenAutomatisch() {
 }
 
 // ---------- Hauptschleife ----------
+// Steht das Rennen? In der Pause ja, außer in der Runde (die anderen Geräte lassen sich nicht anhalten).
+const steht = () => pause && !inRunde();
+function pauseRuhe() {
+  for (const a of spiel.autos) if (a.mein) { ton.motor(a, false); ton.quietschen(a, 0); }
+}
 function schleife(t) {
   requestAnimationFrame(schleife);
   const dt = Math.min(0.05, Math.max(0.001, (t - zeitAlt) / 1000));
   zeitAlt = t;
   ein.aktualisieren();
   menueEingabe(dt);
-  // Gäste ohne Controller: im Rennen die Quelle nachziehen, falls ein Controller später auftaucht
-  if (rennen) rennSchritt(dt);
+  // Pause hält das ganze Rennen an (Autos, KI, Uhr, Gegenstände). Nur in der Runde nicht: Dort fahren die anderen weiter.
+  if (rennen && steht()) pauseRuhe(); else if (rennen) rennSchritt(dt);
   zeichnen(t / 1000, dt);
   hudZeichnen();
 }
@@ -1118,6 +1123,6 @@ async function start() {
 start();
 
 // Für den Runde-Prüfstand (spiele/runde-pruefstand.html): lauf(sekunden) rechnet alle Instanzen im Gleichschritt
-window.schritt = (dt) => { ein.aktualisieren(); menueEingabe(dt); if (rennen) rennSchritt(dt); };
+window.schritt = (dt) => { ein.aktualisieren(); menueEingabe(dt); if (rennen && !steht()) rennSchritt(dt); };
 // Für Prüfungen von außen (Konsole, Playwright)
 window.fernlenker = { spiel, einst, kamera: () => sichten[0] && sichten[0].kamera, kameraSchritt: (dt) => sichten[0] && sichten[0].festAn && festeKamera(sichten[0], 0, dt), get rennen() { return rennen; }, get modus() { return modus; }, rennSchritt, lokale: () => lokale, losFahren, zurAuswahl, mitmachen, set autopilot(v) { autopilot = v; } };
