@@ -1,6 +1,6 @@
-# Teekesselchen – Konzept (noch nicht gebaut)
+# Teekesselchen – Konzept
 
-Stand: Idee und Wortliste. `index.html` fehlt noch, die Karte ist nicht spielbar.
+Stand: Entwurf 0.1, spielbar (`index.html`). Abweichung vom ersten Plan: Wer rät, sagt das Wort laut, und einer der Kessel bestätigt mit „Richtig!“ oder „Daneben“. Getippt wird nichts. Wer daneben liegt, darf erst nach dem nächsten Hinweis wieder raten. Ein Kessel, der seine Bedeutung nicht kennt, kann vor dem ersten Hinweis einmal „Kenn ich nicht“ drücken (neues Wort).
 
 ## Worum es geht
 
