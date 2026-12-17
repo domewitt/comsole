@@ -61,7 +61,40 @@
     };
   }
   // iOS spielt Web Audio sonst nur, wenn der Stummschalter am Handy auf „laut“ steht. Als Wiedergabe gilt er nicht.
-  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* ältere Browser */ }
+  // Aber: Auf „Wiedergabe“ gibt iOS kein Mikrofon frei (InvalidStateError). Solange ein Spiel aufnimmt, steht die Seite
+  // darum auf „Wiedergabe und Aufnahme“ (auch das hört nicht auf den Stummschalter), danach wieder auf „Wiedergabe“,
+  // sonst kommt der Ton leise aus dem Hörer.
+  const mikroStroeme = new Set();
+  const mikroLaeuft = () => {
+    for (const s of mikroStroeme) { if (s.getAudioTracks().some((t) => t.readyState === 'live')) return true; mikroStroeme.delete(s); }
+    return false;
+  };
+  const tonArt = () => {
+    const an = mikroLaeuft();
+    try { if (navigator.audioSession) navigator.audioSession.type = an ? 'play-and-record' : 'playback'; } catch { /* ältere Browser */ }
+    try { konsole && konsole.mikrofon && konsole.mikrofon(an); } catch { /* ältere CoMsole */ }
+  };
+  tonArt();
+  const md = navigator.mediaDevices;
+  if (md && md.getUserMedia) {
+    const echtesGum = md.getUserMedia.bind(md);
+    md.getUserMedia = async (wunsch) => {
+      if (!wunsch || !wunsch.audio) return echtesGum(wunsch);
+      // Vorher umschalten, sonst lehnt iOS ab
+      try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch { /* egal */ }
+      try { konsole && konsole.mikrofon && konsole.mikrofon(true); } catch { /* ältere CoMsole */ }
+      try {
+        const s = await echtesGum(wunsch);
+        mikroStroeme.add(s);
+        for (const t of s.getAudioTracks()) t.addEventListener('ended', tonArt);
+        return s;
+      } finally { tonArt(); }
+    };
+  }
+  if (window.MediaStreamTrack) {
+    const echtesStop = MediaStreamTrack.prototype.stop;
+    MediaStreamTrack.prototype.stop = function (...a) { const r = echtesStop.apply(this, a); if (this.kind === 'audio') setTimeout(tonArt, 0); return r; };
+  }
   // Ton blockiert? Der Browser lässt Ton erst nach einem Tipp zu, und nach dem Zurückkehren aus dem Hintergrund
   // (iOS: „interrupted“) bleibt er oft aus. Dann weckt ihn die nächste Berührung oder Taste wieder.
   const schlaeft = (k) => k.comsoleWill && k.state !== 'running' && k.state !== 'closed';
@@ -70,7 +103,7 @@
     // Auch die CoMsole muss den Tipp sehen: Auf iOS hält sie den Ton auf „Wiedergabe“ (sonst gilt der Stummschalter),
     // und das geht nur aus einem Tipp heraus. Tipps im Spiel erreichen sie sonst nicht.
     try { konsole && konsole.tonSitzung && konsole.tonSitzung(); } catch { /* ältere CoMsole */ }
-    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* egal */ }
+    tonArt();
     for (const k of kontexte) if (schlaeft(k)) k.comsoleWeck().catch(() => {});
   };
   // Geht das Spiel (Beenden, Neu starten), gibt es seinen Ton sofort frei. iOS hat nur wenige Ton-Kanäle,

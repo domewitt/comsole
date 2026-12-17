@@ -1481,12 +1481,16 @@ const virtuellesPad = () => $('#kreuz').hidden ? null : {
 // (navigator.audioSession, ab iOS 17). Das allein hält nicht: Nach dem Hintergrund oder beim nächsten Spiel greift der
 // Stummschalter wieder. Darum läuft zusätzlich ein stummes <audio> in Schleife, solange ein Spiel mit Ton läuft.
 // Es braucht einen Tipp zum Starten: jeder Tipp in der CoMsole und im Spiel (über CoMsole.tonSitzung) stößt es neu an.
+// Achtung: Solange die Seite auf „Wiedergabe“ steht, verweigert iOS das Mikrofon (InvalidStateError). Nimmt ein Spiel auf,
+// meldet es das (CoMsole.mikrofon), und die Seite steht so lange auf „Wiedergabe und Aufnahme“ (gilt auch nicht dem Stummschalter).
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* ältere Browser */ }
+let mikroAn = false;
+function tonArt() { try { if (navigator.audioSession) navigator.audioSession.type = mikroAn ? 'play-and-record' : 'playback'; } catch { /* ältere Browser */ } }
+tonArt();
 let stilleSchleife = null;
 function tonSitzung() {
   if (!IOS) return;
-  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* egal */ }
+  tonArt();
   if (!stilleSchleife) {
     const n = 4000, b = new Uint8Array(44 + n), v = new DataView(b.buffer), txt = (o, t) => [...t].forEach((c, i) => (b[o + i] = c.charCodeAt(0)));
     txt(0, 'RIFF'); v.setUint32(4, 36 + n, true); txt(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
@@ -1504,7 +1508,7 @@ const tonWecken = () => {
 };
 for (const art of ['pointerdown', 'touchend', 'keydown', 'click']) addEventListener(art, tonWecken, true);
 $('#tonKnopf').onclick = () => { tonWecken(); $('#tonKnopf').hidden = true; rahmen()?.focus(); };
-window.CoMsole = { pause: () => pause(), virtuellesPad, tonSitzung: () => { tonSitzung(); if (tonwerk && tonwerk.state !== 'running') tonwerk.resume().catch(() => {}); }, tonAus: () => STUMM || !einst.ton, tonBlockiert: (an) => { $('#tonKnopf').hidden = !an || !spielId || pausiert; }, rundeStand: () => rundenStand(), rundeSende: (text, an, schnell) => { if (imRundenspiel()) Runde.sende(String(text), an, schnell); } };
+window.CoMsole = { pause: () => pause(), virtuellesPad, mikrofon: (an) => { mikroAn = !!an; tonArt(); }, tonSitzung: () => { tonSitzung(); if (tonwerk && tonwerk.state !== 'running') tonwerk.resume().catch(() => {}); }, tonAus: () => STUMM || !einst.ton, tonBlockiert: (an) => { $('#tonKnopf').hidden = !an || !spielId || pausiert; }, rundeStand: () => rundenStand(), rundeSende: (text, an, schnell) => { if (imRundenspiel()) Runde.sende(String(text), an, schnell); } };
 
 // ---------- Controller und Tastatur ----------
 const echtePads = () => { try { return [...(navigator.getGamepads?.() || [])].filter(Boolean); } catch { return []; } };
