@@ -764,7 +764,7 @@ function zeigeMenue() {
   menueEl.className = '';
   let html = '<div class="tafel">';
   menuePunkte = [];
-  const punkt = (label, wert, aktion, extra = {}) => { menuePunkte.push({ aktion, ...extra }); const k = menuePunkte.length - 1; html += `<div class="zeile${k === wahl ? ' an' : ''}${extra.gross ? ' gross' : ''}${extra.aus ? ' aus' : ''}" data-k="${k}"><span>${label}</span>${wert !== null && wert !== undefined ? `<span class="wert">${wert}</span>` : ''}</div>`; };
+  const punkt = (label, wert, aktion, extra = {}) => { menuePunkte.push({ aktion, ...extra }); const k = menuePunkte.length - 1; html += `<div class="zeile${k === wahl ? ' an' : ''}${extra.gross ? ' gross' : ''}${extra.los ? ' los' : ''}${extra.aus ? ' aus' : ''}" data-k="${k}"><span>${label}</span>${wert !== null && wert !== undefined ? `<span class="wert">${wert}</span>` : ''}</div>`; };
 
   if (modus === 'titel') {
     html += `<div class="logo">FERNLENKER</div><div class="unterzeile">5 Autos · 5 Schwierigkeiten · Driften · Raketen · bis 8 Fahrer</div>`;
@@ -810,7 +810,7 @@ function zeigeMenue() {
     html += '<div class="fahrer">' + liste.map((f, k) => `<span style="background:${autoFarbe(k)}">${esc(f.name)}${f.auto ? ` · ${esc(autoTyp(f.auto).name)}` : ''}${f.hier ? ' ★' : ''}</span>`).join('') +
       (lokale.length < MAX_LOKAL ? '<span class="frei">+ A drücken zum Mitfahren</span>' : '') + '</div>';
     if (gast) punkt(lobby ? 'Warte auf den Gastgeber …' : 'Verbinde …', null, () => {}, { gross: true, aus: true });
-    else punkt('LOS!', null, () => losFahren(), { gross: true, aus: lokale.length === 0 });
+    else punkt('<b>LOS!</b><small>A · START</small>', null, () => losFahren(), { gross: true, los: true, aus: lokale.length === 0 });
     html += `<div class="hinweis">Weitere Controller: A drücken zum Mitmachen, B zum Aussteigen, X wechselt das eigene Auto${inRunde() ? ` · ${runde.spieler.length} Geräte in der Runde` : ''}</div>`;
   } else if (modus === 'ergebnis' || modus === 'cup') {
     const l = rennen.ergebnis || [];
@@ -830,9 +830,9 @@ function zeigeMenue() {
     }
     if (chef() || !inRunde()) {
       if (modus === 'ergebnis' && imCup) punkt('Weiter', null, () => { modus = 'cup'; wahl = 0; zeigeMenue(); runde.sende({ t: 'cupstand' }); }, { gross: true });
-      else if (imCup && cup.nr < STRECKEN.length - 1) punkt('Nächste Strecke', null, () => { cup.nr++; losFahren(); }, { gross: true });
+      else if (imCup && cup.nr < STRECKEN.length - 1) punkt('<b>Nächste Strecke</b>', null, () => { cup.nr++; losFahren(); }, { gross: true, los: true });
       else {
-        punkt('Nochmal', null, () => { if (cup) cup = { nr: 0, punkte: {}, namen: {} }; losFahren(); }, { gross: true });
+        punkt('<b>Nochmal</b>', null, () => { if (cup) cup = { nr: 0, punkte: {}, namen: {} }; losFahren(); }, { gross: true, los: true });
         punkt('Zur Auswahl', null, () => { cup = null; zurAuswahl(false); runde.sende({ t: 'abbruch' }); });
       }
     } else html += '<div class="hinweis">Der Gastgeber geht weiter.</div>';
@@ -881,6 +881,9 @@ function zurAuswahl(alsCup) {
   modus = 'auswahl'; wahl = 0; pause = false;
   vorschauStarten(cup ? 0 : einst.strecke);
   zeigeMenue();
+  // Der Startknopf ist gleich gewählt: einmal A und es geht los
+  const los = menuePunkte.findIndex((p) => p.los && !p.aus);
+  if (los >= 0) { wahl = los; zeigeMenue(); }
   lobbySenden();
 }
 
