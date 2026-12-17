@@ -24,6 +24,7 @@ Jedes Spiel, das als CoMsole-Karte gepresst wurde, mit dem neuesten Stand. Wer e
 | Malzeit | `malzeit` | 0.1 | CoMsole | Minispiele 17 | 1 | Action | 1,9 MB (Light) | eigene | [spiele/karten/malzeit.spiel.png](spiele/karten/malzeit.spiel.png) (Entwurf) |
 | Flitzer | `flitzer` | 1.1 | CoMsole | Minispiele 18 | 1–8 (Runde) | Rennen | 0,5 MB (Light) | Steuerkreuz | [spiele/karten/flitzer.spiel.png](spiele/karten/flitzer.spiel.png) |
 | Handshake | `handshake` | 1.0 | Dominik | Werkstatt 2 | 1 | Musik (braucht Internet) | 0,9 MB (Light) | eigene | [spiele/karten/handshake.spiel.png](spiele/karten/handshake.spiel.png) |
+| Fernlenker | `fernlenker` | 1.7 | Dominik | Werkstatt 3 | 1–8 (Runde) | Rennen | 2,9 MB (Light) | Steuerkreuz | [spiele/karten/fernlenker.spiel.png](spiele/karten/fernlenker.spiel.png) (Quelltext: [spiele/fernlenker](spiele/fernlenker)) |
 
 Die Nummern der Minispiele folgen der Reihenfolge, in der die Spiele entstanden sind. Jede Nummer gibt es nur einmal.
 

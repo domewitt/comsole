@@ -16,7 +16,23 @@
   .zeit { position: absolute; right: 3%; top: calc(3% + clamp(64px, 14vmin, 110px)); font: 700 clamp(12px, 2.6vmin, 22px) ui-monospace, Menlo, Consolas, monospace; text-shadow: 0 2px 0 #000a; text-align: right; }
   .item { position: absolute; right: 3%; top: 3%; width: clamp(52px, 12vmin, 100px); height: clamp(52px, 12vmin, 100px); border-radius: 18%; background: linear-gradient(160deg, #ffffff30, #00000060); border: 3px solid #ffffffb0; display: grid; place-items: center; font-size: clamp(28px, 7vmin, 60px); box-shadow: 0 4px 12px #0008; }
   .item b { position: absolute; right: 6%; bottom: 2%; font-size: 36%; font-style: italic; text-shadow: 0 2px 0 #000; }
-  .item.leer { opacity: 0.35; }
+  .item .sym { width: 82%; height: 82%; filter: drop-shadow(0 2px 2px #0009); }
+  .item.leer { border-color: #ffffff40 !important; }
+  .item.leer > b, .item.leer > .sym { display: none; }
+  .item .vorrat { position: absolute; top: calc(100% + 6px); left: 0; right: 0; display: flex; justify-content: center; gap: 8%; }
+  .item .vorrat i { width: 46%; aspect-ratio: 1; min-width: 26px; border-radius: 22%; background: linear-gradient(160deg, #ffffff26, #00000070); border: 2px solid #ffffff90; display: grid; place-items: center; box-shadow: 0 3px 8px #0008; }
+  .item .vorrat i.frei { opacity: 0.3; border-style: dashed; }
+  .item .vorrat i .sym { width: 86%; height: 86%; }
+  .item .vorrat i.rollt { animation: wackeln 0.12s infinite alternate; }
+  .tafelchen .item .vorrat { top: auto; bottom: calc(100% + 4px); }
+  .tafelchen.lo .item .vorrat, .tafelchen.ro .item .vorrat { top: calc(100% + 4px); bottom: auto; }
+  .garage { margin: 0.4em 0.9em 0.6em; padding: 0.6em 0.8em; border-radius: 12px; background: #ffffff0a; border: 1px solid #ffffff1a; font-size: clamp(12px, 2.2vmin, 16px); }
+  .garage .gkopf b { color: #ffd36a; font-size: 1.15em; font-style: italic; } .garage .gkopf span { opacity: 0.7; font-weight: 700; }
+  .garage .gtext { opacity: 0.8; margin: 0.15em 0 0.45em; }
+  .garage .gwert { display: grid; grid-template-columns: 5.5em 1fr; align-items: center; gap: 0.6em; margin: 0.18em 0; font-weight: 700; }
+  .garage .gwert i { height: 0.55em; border-radius: 1em; background: #ffffff18; overflow: hidden; }
+  .garage .gwert u { display: block; height: 100%; border-radius: 1em; background: linear-gradient(90deg, #ff8a1a, #ffd36a); }
+  .stufe { letter-spacing: 0.02em; } .stufe.s0 { color: #7ee081; } .stufe.s1 { color: #c8e86a; } .stufe.s2 { color: #ffd36a; } .stufe.s3 { color: #ff9a3a; } .stufe.s4 { color: #ff4a5a; }
   .item.rollt { animation: wackeln 0.12s infinite alternate; }
   @keyframes wackeln { from { transform: rotate(-6deg) scale(1.04); } to { transform: rotate(6deg) scale(0.97); } }
   .tempo { position: absolute; right: 3%; bottom: 3%; font-weight: 900; font-style: italic; font-size: clamp(18px, 5vmin, 44px); text-shadow: 0 2px 0 #000a; }
