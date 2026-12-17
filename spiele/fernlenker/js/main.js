@@ -459,7 +459,7 @@ function rennSchritt(dt) {
     const fx = Math.sin(a.winkel), fz = Math.cos(a.winkel);
     if (a.boden && a.tempo > 6) {
       if (!a.aufStrasse && Math.random() < 0.7) effekte.staub(a.x - fx * 1.2, a.y, a.z - fz * 1.2, staub, 1);
-      else if (Math.abs(a.seitlich || 0) > 5 && Math.random() < 0.5) effekte.qualm(a.x - fx, a.y + 0.2, a.z - fz, st.thema.fahrbahn === 'eis' ? '#ffffff' : '#bbbbbb', 0.3);
+      else if (Math.abs(a.seitlich || 0) > 3.8 && Math.random() < 0.5) effekte.qualm(a.x - fx, a.y + 0.2, a.z - fz, st.thema.fahrbahn === 'eis' ? '#ffffff' : '#bbbbbb', 0.3);
       else if (st.thema.fahrbahn !== 'asphalt' && st.thema.fahrbahn !== 'nacht' && Math.random() < 0.25) effekte.staub(a.x - fx * 1.2, a.y, a.z - fz * 1.2, staub, 1);
     }
     if (a.turbo > 0) for (const s of [-0.3, 0.3]) effekte.flamme(a.x - fx * 1.35 - fz * s, a.y + 0.55, a.z - fz * 1.35 + fx * s, -a.vx, -a.vz);

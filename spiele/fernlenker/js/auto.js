@@ -5,8 +5,8 @@ import * as T from './textur.js';
 import { finde, punktBei, BANDE_ABSTAND } from './strecken.js';
 
 export const PHYSIK = {
-  vmax: 31, beschl: 27, bremse: 48, rueckMax: 11, lenkung: 2.7, grip: 9.5, schwere: 38,
-  turboMax: 47, radius: 1.2, randAb: 0.5,
+  vmax: 23.5, beschl: 21, bremse: 40, rueckMax: 9, lenkung: 2.7, grip: 9.5, schwere: 30,
+  turboMax: 35, drift: 0.72, radius: 1.2, randAb: 0.5,
 };
 
 let profilTex = null, schattenTex = null;
@@ -253,22 +253,33 @@ export class Auto {
       }
       if (gas === 0 && bremse === 0) vf -= Math.sign(vf) * Math.min(Math.abs(vf), (2.5 + Math.abs(vf) * 0.45) * dt);
       if (neben) vf -= Math.sign(vf) * Math.min(Math.abs(vf), Math.abs(vf) * 0.6 * dt);
-      // Seitenführung: Eis rutscht, Asphalt klebt
-      const grip = P.grip * thGrip * (neben ? 0.75 : 1) * (this.dreh > 0 ? 0.25 : 1);
-      vr *= Math.exp(-grip * dt);
-      // Lenken: im Stand gar nicht, bei mittlerem Tempo am stärksten
+      // Driften: wer schnell ist und stark einlenkt (oder dabei bremst), bricht mit dem Heck aus.
+      // Das Auto dreht dann etwas mehr ein, als es fährt, und rutscht quer durch die Kurve.
       const av = Math.abs(vf);
+      const schnell = Math.min(1, Math.max(0, (av - P.vmax * 0.45) / (P.vmax * 0.4)));
+      const willDrift = schnell * Math.min(1, Math.abs(lenk) * 1.15 + (bremse > 0 && Math.abs(lenk) > 0.3 ? 0.5 : 0));
+      this.drift = (this.drift || 0) + (willDrift - (this.drift || 0)) * Math.min(1, dt * (willDrift > (this.drift || 0) ? 5 : 3));
+      if (neben || this.dreh > 0) this.drift = 0;
+      // Seitenführung: Eis rutscht, Asphalt klebt
+      const grip = P.grip * thGrip * (neben ? 0.75 : 1) * (this.dreh > 0 ? 0.25 : 1) * (1 - P.drift * this.drift);
+      vr *= Math.exp(-grip * dt);
+      if (this.drift > 0.2) vf -= Math.sign(vf) * Math.abs(vr) * 0.35 * this.drift * dt; // Quertreiben kostet etwas Tempo
+      // Lenken: im Stand gar nicht, bei mittlerem Tempo am stärksten
       const wirkung = Math.min(1, av / 6) * (1 - 0.3 * Math.min(1, av / P.vmax));
-      const soll = -lenk * P.lenkung * wirkung * Math.sign(vf || 1);
+      const soll = -lenk * P.lenkung * wirkung * Math.sign(vf || 1) * (1 + 0.3 * this.drift);
       this.gier += (soll - this.gier) * Math.min(1, dt * (thGrip < 0.7 ? 6 : 12));
     } else {
       this.gier *= Math.exp(-2 * dt);
       this.gier += -lenk * 0.8 * dt;
     }
     if (this.dreh > 0) this.gier = (Math.PI * 2 / this.drehDauer) * this.drehRichtung;
+    const alterWinkel = this.winkel;
     this.winkel += this.gier * dt;
 
-    const nfx = Math.sin(this.winkel), nfz = Math.cos(this.winkel);
+    // Die Fahrtrichtung dreht normalerweise ganz mit. Beim Driften hinkt sie hinterher: Das Auto rutscht quer,
+    // bis die (dann schwächere) Seitenführung es wieder einfängt.
+    const wv = alterWinkel + (this.winkel - alterWinkel) * (1 - 0.8 * (this.boden ? this.drift || 0 : 0));
+    const nfx = Math.sin(wv), nfz = Math.cos(wv);
     const nrx = -nfz, nrz = nfx;
     this.vx = nfx * vf + nrx * vr; this.vz = nfz * vf + nrz * vr;
     this.x += this.vx * dt; this.z += this.vz * dt;

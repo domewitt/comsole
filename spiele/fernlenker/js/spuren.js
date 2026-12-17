@@ -56,10 +56,10 @@ export class Spuren {
   schritt(autos) {
     for (const a of autos) {
       const rutsch = Math.abs(a.seitlich || 0), boden = a.boden && a.aufStrasse;
-      let stark = boden ? Math.max((rutsch - 3.5) / 6, a.dreh > 0 ? 0.8 : 0, Math.abs(a.laengs || 0) > 30 && a.tempo > 3 ? 0.5 : 0) : 0;
+      let stark = boden ? Math.max((rutsch - 2.5) / 5, a.dreh > 0 ? 0.8 : 0, Math.abs(a.laengs || 0) > 30 && a.tempo > 3 ? 0.5 : 0) : 0;
       const sw = Math.sin(a.winkel), cw = Math.cos(a.winkel);
       for (const [rx, rz, k] of [[-0.8, -0.82, 0], [0.8, -0.82, 1], [-0.8, 0.82, 2], [0.8, 0.82, 3]]) {
-        if (k > 1 && a.dreh <= 0 && rutsch < 7) { this.rad(a.id + k, 0, 0, 0, 0, 0); continue; }
+        if (k > 1 && a.dreh <= 0 && rutsch < 5) { this.rad(a.id + k, 0, 0, 0, 0, 0); continue; }
         // Modell: +x links/rechts quer, +z vorne; Welt: rechts = (-cos, sin)
         const x = a.x + sw * rz + cw * rx, z = a.z + cw * rz - sw * rx;
         this.rad(a.id + k, x, a.hoehe, z, a.winkel, stark);

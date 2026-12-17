@@ -69,7 +69,7 @@ export class Ton {
       m.o1.start(); m.o2.start(); m.lfo.start(); m.n.start();
       this.motoren.set(auto.id, m);
     }
-    const t = c.currentTime, v = Math.min(1.6, Math.abs(auto.vorwaerts) / 30);
+    const t = c.currentTime, v = Math.min(1.6, Math.abs(auto.vorwaerts) / 23);
     const last = Math.max(0, Math.min(1, (auto.laengs || 0) / 25)) + (auto.turbo > 0 ? 0.6 : 0);
     m.alt += (last - m.alt) * 0.15;
     const f = 210 + v * 520 + m.alt * 40 + (auto.boden ? 0 : 90);
