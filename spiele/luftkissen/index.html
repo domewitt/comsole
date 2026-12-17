@@ -31,6 +31,11 @@
 //                      sende { t: 'start', k }        Spiel beginnt (k = Punkte, für Nachzügler)
 //                      sende { t: 'tor', s, k }       Tor für Spieler s, k = Punkte danach
 //                      sende { t: 'ende', k }  /  { t: 'menue' }
+//   Spielmenü (☰, START, Esc, B): hält im Netzspiel das Spiel für beide an, damit niemand allein weiterspielt.
+//   Gast → Gastgeber   sende { t: 'halt', an }        Gast hat sein Spielmenü geöffnet (an = 1) oder geschlossen (an = 0)
+//   Gastgeber → alle   sende { t: 'halt', wer }       wer gerade anhält (0 Gastgeber, 1 Gast); leer = es läuft
+//   Neu starten und Zum Hauptmenü für beide kann nur der Gastgeber. Der Gast kann allein ins Hauptmenü,
+//   wie bisher am Spielende; startet der Gastgeber neu, ist er wieder dabei.
 
 'use strict';
 
@@ -283,6 +288,8 @@ let zeit = 0, zustandsZeit = 0, letzterSchuetze = 0;
 let blitz = null;            // Torjubel-Blitz
 let wackeln = 0;
 let knoepfe = [];            // anklickbare Flächen auf dem Bildschirm
+let spielMenue = null;       // Spielmenü: null oder { wahl, frage }
+const halt = new Set();      // Netzspiel: wer gerade angehalten hat (0 Gastgeber, 1 Gast)
 const funken = [];
 
 const puck = { x: 50, y: MITTE, vx: 0, vy: 0, spur: [], da: true, neu: 0 };
@@ -325,12 +332,15 @@ function spielStarten(m) {
   schlaegerZurueck(); puckSetzen(50, MITTE);
   if (m === 'cpu') { speicher.stufe = stufe; sichern(); }
   zustand = 'spiel'; zustandsZeit = 0; blitz = null; funken.length = 0;
+  spielMenue = null; halt.clear();
   ton(660, 0.08, { art: 'triangle', laut: 0.08 }); ton(990, 0.12, { art: 'triangle', laut: 0.08, nach: 0.08 });
 }
 function zumMenue() {
   if (modus === 'netz' && runde.ich === 0) runde.sende({ t: 'menue' });
   if (gedreht) { gedreht = false; aufteilen(); }
+  if (modus === 'netz' && runde.ich !== 0 && spielMenue) runde.sende({ t: 'halt', an: 0 }, 0);
   zustand = 'menue'; modus = 'demo'; punkte = [0, 0]; zeiger.clear(); ich = 0;
+  spielMenue = null; halt.clear();
   schlaegerZurueck(); puckSetzen(50, MITTE); puck.vx = 60; puck.vy = 90;
 }
 
@@ -349,7 +359,10 @@ function zielSetzen(i, tx, ty) {
 
 leinwand.addEventListener('pointerdown', (e) => {
   e.preventDefault(); tonStarten();
-  if (zustand === 'menue' || zustand === 'ende') { knopfTreffer(e.clientX, e.clientY); return; }
+  if (zustand === 'menue' || zustand === 'ende' || spielMenue) { knopfTreffer(e.clientX, e.clientY); return; }
+  const m = menueKnopfFlaeche();
+  if (e.clientX >= m.x && e.clientX <= m.x + m.w && e.clientY >= m.y && e.clientY <= m.y + m.h) { spielMenueZeigen(); return; }
+  if (angehalten()) return;
   const [tx, ty] = vomBild(e.clientX, e.clientY);
   const i = zeigerSpieler(tx, ty);
   if (istComputer(i) || i < 0) return;
@@ -359,6 +372,7 @@ leinwand.addEventListener('pointerdown', (e) => {
 });
 leinwand.addEventListener('pointermove', (e) => {
   const [tx, ty] = vomBild(e.clientX, e.clientY);
+  if (angehalten()) return;
   if (zeiger.has(e.pointerId)) zielSetzen(zeiger.get(e.pointerId), tx, ty);
   // Maus ohne Klick steuert gegen den Computer direkt Spieler 1
   else if (e.pointerType === 'mouse' && (modus === 'cpu' || (modus === 'netz' && ich >= 0)) && (zustand === 'spiel' || zustand === 'tor')) zielSetzen(0, tx, ty);
@@ -370,12 +384,14 @@ leinwand.addEventListener('contextmenu', (e) => e.preventDefault());
 document.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
 document.addEventListener('dblclick', (e) => e.preventDefault());
 
-// Tasten: Spieler 1 WASD + Leertaste, Spieler 2 Pfeile + Enter, X = zurück. Esc und Pos1 gehören der CoMsole.
+// Tasten: Spieler 1 WASD + Leertaste, Spieler 2 Pfeile + Enter, X = zurück, Esc = Spielmenü.
+// Umschalt+Esc und Pos1 gehören der CoMsole.
 const TASTEN_P1 = { KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] };
 const TASTEN_P2 = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'Escape' || e.code === 'Home') return;
+  if (e.code === 'Home' || (e.code === 'Escape' && e.shiftKey)) return;
   tonStarten();
+  if (e.code === 'Escape') { if (!e.repeat) befehl('esc'); return; }
   if (TASTEN_P1[e.code] || TASTEN_P2[e.code] || e.code === 'Space' || e.code === 'Enter') e.preventDefault();
   if (e.repeat) { tasten.add(e.code); return; }
   tasten.add(e.code);
@@ -389,6 +405,15 @@ window.addEventListener('blur', () => tasten.clear());
 
 // Menübefehle (Tastatur und Gamepad)
 function befehl(art, r) {
+  if (spielMenue) {
+    // Spielmenü: hoch/runter wählt, A drückt, B und START schließen
+    const n = menuePunkte().length;
+    if (art === 'richtung' && (r[1] || r[0])) { spielMenue.wahl = (spielMenue.wahl + (r[1] || r[0]) + n) % n; spielMenue.frage = null; klangKlick(); }
+    else if (art === 'a') menuePunktDruecken(spielMenue.wahl);
+    else if (art === 'b' || art === 'start' || art === 'esc') spielMenueSchliessen();
+    return;
+  }
+  if ((zustand === 'spiel' || zustand === 'tor') && (art === 'start' || art === 'b' || art === 'esc')) { spielMenueZeigen(); return; }   // B: sonst gibt es nichts abzubrechen
   if (zustand === 'menue') {
     if (art === 'richtung') {
       // Richtung auf dem Bildschirm; Menü ist immer aufrecht
@@ -685,8 +710,9 @@ function torJubel(schuetze) {
 
 // ---------- Ablauf ----------
 function schritt(dt) {
-  zeit += dt; zustandsZeit += dt;
   const pads = padLesen();
+  if (angehalten()) return;   // Spielmenü offen oder im Netzspiel angehalten: alles steht
+  zeit += dt; zustandsZeit += dt;
   for (const sp of schlaeger) sp.tasten = false;
   eingabenAnwenden(dt, pads);
   for (let i = 0; i < 2; i++) if (istComputer(i)) ki(i, dt);
@@ -722,6 +748,7 @@ function schritt(dt) {
 
 function spielEnde() {
   zustand = 'ende'; zustandsZeit = 0; puck.da = false;
+  spielMenue = null; halt.clear();
   if (modus === 'netz' && runde.ich === 0) runde.sende({ t: 'ende', k: punkte });
   const sieger = punkte[0] > punkte[1] ? 0 : 1;
   if (modus === 'cpu' && sieger === 0) { speicher.siege[stufe]++; sichern(); }
@@ -734,7 +761,8 @@ function zeichnen() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(tischBild, 0, 0);
   // Wackeln beim Tor
-  const wx = wackeln > 0 ? (Math.random() - 0.5) * wackeln * 10 : 0, wy = wackeln > 0 ? (Math.random() - 0.5) * wackeln * 10 : 0;
+  const zittern = wackeln > 0 && !angehalten();
+  const wx = zittern ? (Math.random() - 0.5) * wackeln * 10 : 0, wy = zittern ? (Math.random() - 0.5) * wackeln * 10 : 0;
   ox += wx; oy += wy;
 
   if (zustand !== 'menue' && !BILD) punkteZeichnen();
@@ -756,6 +784,10 @@ function zeichnen() {
   if (zustand === 'spiel' && zustandsZeit < 0.9 && punkte[0] + punkte[1] === 0) losText();
   if (zustand === 'menue') menueZeichnen();
   if (zustand === 'ende') endeZeichnen();
+  if (zustand === 'spiel' || zustand === 'tor') {
+    if (spielMenue) spielMenueZeichnen();
+    else { menueKnopfZeichnen(); if (angehalten()) haltZeichnen(); }
+  }
 }
 
 function torLeuchten() {
@@ -972,6 +1004,93 @@ function endeZeichnen() {
   knopf(mx + luecke / 2, my - bh / 2, bw, bh, 'Menü', false, '#ffffff', () => { zumMenue(); klangKlick(); });
 }
 
+// ---------- Spielmenü: aus jedem Spiel zurück ----------
+// ☰ (oben rechts), START, Esc oder B öffnen es. Allein und zu zweit an einem Gerät steht dann alles still.
+// Im Netzspiel hält es das Spiel für beide an; neu starten oder ins Hauptmenü für beide kann nur der Gastgeber.
+const netzGast = () => modus === 'netz' && runde.ich !== 0;
+function angehalten() { return !!spielMenue || (modus === 'netz' && halt.size > 0); }
+function haltMelden() { if (modus === 'netz' && runde.ich === 0) runde.sende({ t: 'halt', wer: [...halt] }); }
+function spielMenueZeigen() {
+  if (spielMenue || (zustand !== 'spiel' && zustand !== 'tor')) return;
+  spielMenue = { wahl: 0, frage: null }; zeiger.clear();
+  if (modus === 'netz' && ich >= 0) {
+    if (runde.ich === 0) { halt.add(0); haltMelden(); } else runde.sende({ t: 'halt', an: 1 }, 0);
+  }
+  klangKlick();
+}
+function spielMenueSchliessen() {
+  if (!spielMenue) return;
+  spielMenue = null;
+  if (modus === 'netz' && ich >= 0) {
+    if (runde.ich === 0) { halt.delete(0); haltMelden(); } else runde.sende({ t: 'halt', an: 0 }, 0);
+  }
+  klangKlick();
+}
+function menuePunkte() {
+  const l = [{ name: 'Weiterspielen', tun: spielMenueSchliessen }];
+  if (!netzGast()) l.push({ name: 'Neu starten', frage: true, tun: () => spielStarten(modus) });
+  l.push({ name: 'Zum Hauptmenü', frage: true, tun: () => { zumMenue(); klangKlick(); } });
+  return l;
+}
+function menuePunktDruecken(j) {
+  const p = menuePunkte()[j];
+  if (!p) return;
+  spielMenue.wahl = j;
+  // Was den Spielstand kostet, fragt einmal nach
+  if (p.frage && spielMenue.frage !== j) { spielMenue.frage = j; klangKlick(); return; }
+  p.tun();
+}
+function menueKnopfFlaeche() {
+  const g = Math.max(40, Math.min(48, Math.min(W, H) * 0.075));
+  return { x: W - sicher.r - g - 10, y: sicher.o + 10, w: g, h: g };
+}
+function menueKnopfZeichnen() {
+  const k = menueKnopfFlaeche();
+  rundRechteck(ctx, k.x, k.y, k.w, k.h, k.h * 0.3);
+  ctx.fillStyle = 'rgba(20,10,45,0.7)'; ctx.fill();
+  ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(200,180,255,0.5)'; ctx.stroke();
+  ctx.strokeStyle = 'rgba(235,230,255,0.9)'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+  ctx.beginPath();
+  for (const d of [-0.2, 0, 0.2]) { ctx.moveTo(k.x + k.w * 0.3, k.y + k.h * (0.5 + d)); ctx.lineTo(k.x + k.w * 0.7, k.y + k.h * (0.5 + d)); }
+  ctx.stroke(); ctx.lineCap = 'butt';
+}
+function spielMenueZeichnen() {
+  knoepfe = [];
+  ctx.fillStyle = 'rgba(8,3,20,0.72)'; ctx.fillRect(0, 0, W, H);
+  const fw = W - sicher.l - sicher.r, fh = H - sicher.o - sicher.u, cx = sicher.l + fw / 2;
+  const punkteListe = menuePunkte();
+  const bedarf = 130 + punkteListe.length * 62;
+  const k = Math.min(1.2, fh / bedarf, (fw - 32) / 300);
+  const b = 300 * k;
+  let y = sicher.o + (fh - bedarf * k) / 2;
+  titelSchrift('PAUSE', cx, y + 30 * k, Math.round(44 * k));
+  let unter = `Stand ${punkte[0]} : ${punkte[1]}`;
+  if (modus === 'cpu') unter += ` · ${KI_STUFEN[stufe].name}`;
+  if (modus === 'netz') unter = netzGast() ? `Das Spiel steht für beide · ${netzName(0)} kann neu starten` : 'Das Spiel steht für beide';
+  // Untertitel notfalls kleiner, damit er auf schmale Bildschirme passt
+  let ug = Math.round(14 * k);
+  ctx.font = `600 ${ug}px ${SCHRIFT}`;
+  const ub = ctx.measureText(unter).width;
+  if (ub > fw - 24) ug = Math.max(10, Math.floor(ug * (fw - 24) / ub));
+  zeile(unter, cx, y + 68 * k, ug, 'rgba(230,220,255,0.8)', 600);
+  y += 100 * k;
+  punkteListe.forEach((p, j) => {
+    const fragt = spielMenue.frage === j;
+    knopf(cx - b / 2, y, b, 52 * k, fragt ? 'Wirklich? Noch mal drücken' : p.name, spielMenue.wahl === j || fragt,
+      fragt ? FARBEN[1] : j === 0 ? FARBEN[0] : '#ffe14d', () => menuePunktDruecken(j));
+    y += 62 * k;
+  });
+}
+// Im Netzspiel: Das Gerät, das nicht angehalten hat, zeigt, wer gerade anhält
+function haltZeichnen() {
+  ctx.fillStyle = 'rgba(8,3,20,0.55)'; ctx.fillRect(0, 0, W, H);
+  const wer = [...halt].map((i) => netzName(i)).join(' und ');
+  const cx = sicher.l + (W - sicher.l - sicher.r) / 2, cy = sicher.o + (H - sicher.o - sicher.u) / 2;
+  const gr = Math.round(Math.max(16, Math.min(26, Math.min(W, H) * 0.05)));
+  zeile('Angehalten', cx, cy - gr * 0.8, Math.round(gr * 1.3), '#ffffff', 900);
+  zeile(`${wer} hat das Spielmenü offen`, cx, cy + gr * 0.7, gr * 0.7, 'rgba(230,220,255,0.85)', 600);
+}
+
 // ---------- Netzspiel ----------
 const r1 = (v) => Math.round(v * 10) / 10;
 // Zu zweit heißt in einer Runde: jeder an seinem Gerät
@@ -1010,13 +1129,19 @@ runde.beiDaten = (d, von) => {
   if (!d || typeof d !== 'object') return;
   if (runde.ich === 0) {
     // Gastgeber: nur der Gegenspieler lenkt Schläger 2
-    if (d.t === 'z' && modus === 'netz' && von === runde.spieler.filter((p) => p !== 0)[0]) zielSetzen(1, +d.x || 0, +d.y || 0);
+    const gast = runde.spieler.filter((p) => p !== 0)[0];
+    if (d.t === 'z' && modus === 'netz' && von === gast && !angehalten()) zielSetzen(1, +d.x || 0, +d.y || 0);
+    if (d.t === 'halt' && modus === 'netz' && von === gast && (zustand === 'spiel' || zustand === 'tor')) {
+      if (d.an) halt.add(1); else halt.delete(1);
+      haltMelden();
+    }
     return;
   }
   if (von !== 0) return;
   if (d.t === 'start') { tonStarten(); spielStarten('netz'); if (Array.isArray(d.k)) punkte = [d.k[0] | 0, d.k[1] | 0]; }
   if (modus !== 'netz') return;
   if (d.t === 'menue') zumMenue();
+  else if (d.t === 'halt' && Array.isArray(d.wer)) { halt.clear(); for (const i of d.wer) if (i === 0 || i === 1) halt.add(i); }
   else if (d.t === 'tor') {
     const sch = d.s === 1 ? 1 : 0, ty = sch === 0 ? 0 : LAENGE;
     punkte = [d.k[0] | 0, d.k[1] | 0]; puck.da = false; puck.spur = [];
@@ -1046,7 +1171,11 @@ runde.beiSpielern = () => {
   if (modus !== 'netz') return;
   // Der Gegenspieler ist gegangen: zurück ins Menü. Wer neu dazukommt, steigt mit dem aktuellen Stand ein.
   if (!inRunde()) { zumMenue(); return; }
-  if (runde.ich === 0) runde.sende({ t: 'start', k: punkte });
+  if (runde.ich === 0) {
+    // Der Gast hat vielleicht gewechselt: sein Anhalten gilt nicht mehr
+    runde.sende({ t: 'start', k: punkte });
+    halt.delete(1); haltMelden();
+  }
   else if (netzRolle() !== ich) spielStarten('netz');
 };
 

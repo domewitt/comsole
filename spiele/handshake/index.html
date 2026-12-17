@@ -191,6 +191,15 @@ label.pad input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .status b{color:#fff}
 .toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%) translateY(40px);opacity:0;background:#e6e9ee;color:#0c0d0f;padding:11px 16px;border-radius:10px;font-weight:600;transition:.25s;z-index:9;max-width:90vw;pointer-events:none}
 .toast.show{transform:translateX(-50%);opacity:1}
+/* Spielmenü: ☰ in der Transport-Leiste, START oder Esc */
+#menueKnopf{--c:var(--mute);font-size:22px}
+#spielMenue{position:fixed;inset:0;z-index:8;display:grid;place-items:center;padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));background:rgba(5,6,8,.72);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+#spielMenue .unit{width:min(360px,100%);margin:0;padding:22px 18px 18px}
+#spielMenue h2{margin:0;text-align:center;font:800 26px/1 "Barlow Condensed",system-ui,sans-serif;letter-spacing:.14em}
+#spielMenue .hint{text-align:center}
+#spielMenue button{min-height:52px;font-size:17px}
+#menueWeiter{--c:var(--ok)}#menueNeu{--c:var(--w)}
+#menueNeu.frage{color:#fff;box-shadow:inset 0 0 0 1px var(--w),0 0 14px rgba(255,59,107,.4),0 2px 0 #050607}
 footer{margin-top:16px;color:var(--mute);font-size:12.5px;display:grid;gap:6px;padding:0 6px}
 footer b{color:var(--ink)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -277,7 +286,16 @@ if (new URLSearchParams(location.search).has('bild')) {
   <button class="rnd" id="playChain" aria-label="Kette abspielen">▶▶<small>SET</small></button>
   <button class="rnd" id="stopBtn" aria-label="Stop">■<small>STOP</small></button>
   <div class="status lcd" id="status">Lade zwei Songs, wähle ein Wort.</div>
+  <button class="rnd" id="menueKnopf" type="button" aria-label="Menü" aria-haspopup="dialog">☰<small>MENÜ</small></button>
 </div></div>
+<div id="spielMenue" role="dialog" aria-modal="true" aria-labelledby="menueTitel" hidden>
+  <div class="unit">
+    <h2 id="menueTitel">MENÜ</h2>
+    <p class="hint" id="menueUnter">Die Wiedergabe ist angehalten.</p>
+    <button id="menueWeiter" class="led" type="button">▶ Weiterspielen</button>
+    <button id="menueNeu" class="led" type="button">Neu starten · leerer Mix</button>
+  </div>
+</div>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -1035,6 +1053,48 @@ function frame(){
   const led=document.getElementById('led'+k);if(led)led.classList.toggle('on',p.ready&&p.state===1)}
  requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
+
+/* ================= Spielmenü ================= */
+// ☰, START, Esc oder B am Controller öffnen es. Solange es offen ist, ist die Wiedergabe angehalten.
+// Handshake hat nur einen Bildschirm: Weiterspielen und Neu starten (leerer Mix, fragt einmal nach).
+let menueFrage=false;
+const spielMenueOffen=()=>!$('#spielMenue').hidden;
+function spielMenueZeigen(){if(spielMenueOffen())return;
+ if(run||chainWait)stopRun(false);for(const p of PL)if(p.ready&&p.state===1){p.player.pauseVideo();p.prev=null}
+ menueFrage=false;spielMenueBauen();$('#spielMenue').hidden=false;$('#menueWeiter').focus()}
+function spielMenueBauen(){const voll=S.some(s=>s.id);
+ $('#menueNeu').textContent=menueFrage?'Wirklich? Noch mal drücken':'Neu starten · leerer Mix';$('#menueNeu').classList.toggle('frage',menueFrage);
+ $('#menueUnter').textContent=voll?`Die Wiedergabe ist angehalten. Kette: ${S.length} Songs.`:'Die Wiedergabe ist angehalten.'}
+function spielMenueSchliessen(){if(!spielMenueOffen())return;menueFrage=false;$('#spielMenue').hidden=true;$('#menueKnopf').focus({preventScroll:true})}
+$('#menueKnopf').addEventListener('click',spielMenueZeigen);
+$('#menueWeiter').addEventListener('click',spielMenueSchliessen);
+$('#menueNeu').addEventListener('click',()=>{
+ if(S.some(s=>s.id)&&!menueFrage){menueFrage=true;spielMenueBauen();return}
+ // Leerer Mix: Stand überschreiben und die Seite frisch laden, damit alle Player sauber neu starten
+ // (S/T auch im Speicher leeren: beim Verlassen der Seite wird der Stand noch einmal gesichert)
+ stopRun(true);clearTimeout(saveH);S=[newSong(),newSong()];T=[newT()];cur=0;store.set('hs5',{S,T,cur});location.reload()});
+$('#spielMenue').addEventListener('click',e=>{if(e.target===$('#spielMenue'))spielMenueSchliessen()});
+function menueFokus(d){const l=[...$('#spielMenue').querySelectorAll('button')],i=l.indexOf(document.activeElement);l[(i+d+l.length)%l.length].focus()}
+// Tastatur: Esc öffnet/schließt (Umschalt+Esc gehört der CoMsole). Im Menü: Pfeile wählen, Enter/Leertaste drückt
+window.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&!e.shiftKey){const tg=e.target;if(!spielMenueOffen()&&tg&&tg.tagName==='INPUT'&&tg.value)return;e.preventDefault();spielMenueOffen()?spielMenueSchliessen():spielMenueZeigen();return}
+ if(!spielMenueOffen())return;
+ e.stopPropagation();   // A/B-Chops und Leertaste-Abspielen ruhen, solange das Menü offen ist
+ if(e.key==='ArrowDown'||e.key==='ArrowRight'){e.preventDefault();menueFokus(1)}
+ else if(e.key==='ArrowUp'||e.key==='ArrowLeft'){e.preventDefault();menueFokus(-1)}
+ else if(e.key==='Tab'){e.preventDefault();menueFokus(e.shiftKey?-1:1)}
+},true);
+// Controller: START oder B öffnet, im Menü Steuerkreuz/Stick wählen, A drückt, B oder START schließt
+let padAlt={};
+function padSchleife(){let pads=[];try{pads=navigator.getGamepads?[...navigator.getGamepads()]:[]}catch(e){}
+ const jetzt={};for(const p of pads){if(!p)continue;const k=i=>!!(p.buttons[i]&&p.buttons[i].pressed),ay=p.axes[1]||0;
+  if(k(0))jetzt.a=1;if(k(1))jetzt.b=1;if(k(9))jetzt.start=1;if(k(12)||k(14)||ay<-0.5)jetzt.hoch=1;if(k(13)||k(15)||ay>0.5)jetzt.runter=1}
+ const alt=padAlt,neu=n=>jetzt[n]&&!alt[n];padAlt=jetzt;
+ if(spielMenueOffen()){if(neu('hoch'))menueFokus(-1);if(neu('runter'))menueFokus(1);
+  if(neu('a')){const b=document.activeElement;if(b&&b.closest('#spielMenue'))b.click()}else if(neu('b')||neu('start'))spielMenueSchliessen()}
+ else if(neu('start')||neu('b'))spielMenueZeigen();
+ requestAnimationFrame(padSchleife)}
+requestAnimationFrame(padSchleife);
 
 /* ================= Start ================= */
 function renderAll(){renderChain();renderDecks();renderWords();drawTL();renderPanel()}

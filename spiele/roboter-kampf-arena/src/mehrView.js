@@ -482,11 +482,11 @@ export function mehrMixin({ ARENEN }) {
         : turnier ? el('div', { class: 'knopfreihe' },
           el('button', { class: 'primaer', onclick: () => { this.ansicht = 'turnier'; this.zeigeSetup(); } }, icon('pokal', 16), 'Weiter im Turnier'),
           el('button', { class: 'ghost', onclick: () => this.app.zeigeTab('forschung') }, icon('forschung', 16), 'Forschung'),
-          el('button', { class: 'ghost', onclick: () => this.app.zeigeTab('garage') }, icon('garage', 16), 'Garage'), this.replayErgebnisKnopf()) : el('div', { class: 'knopfreihe' },
+          el('button', { class: 'ghost', onclick: () => this.app.zeigeTab('garage') }, icon('garage', 16), 'Garage'), this.hauptmenueKnopf(), this.replayErgebnisKnopf()) : el('div', { class: 'knopfreihe' },
           el('button', { class: 'primaer', onclick: () => this.start() }, icon('nochmal', 16), 'Nochmal'),
           this.verdecktRunde ? el('button', { class: 'ghost', title: 'Jeder baut reihum neu, die anderen schauen weg', onclick: () => { this.ansicht = 'mehr'; this.verdecktStarten(); } }, icon('schloss', 16), 'Neu verdeckt bauen') : null,
           el('button', { class: 'ghost', onclick: () => { this.ansicht = 'mehr'; this.zeigeSetup(); } }, icon('controller', 16), 'Aufstellung'),
-          el('button', { class: 'ghost', onclick: () => this.app.zeigeTab('garage') }, icon('garage', 16), 'Garage'), this.replayErgebnisKnopf())));
+          el('button', { class: 'ghost', onclick: () => this.app.zeigeTab('garage') }, icon('garage', 16), 'Garage'), this.hauptmenueKnopf(), this.replayErgebnisKnopf())));
     },
   };
 }

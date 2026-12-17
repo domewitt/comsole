@@ -703,6 +703,7 @@ export class Arena {
   // ---------- Bedienung ----------
   taste(e, runter) {
     if (!this.aktiv) return;
+    if (e.key === 'Escape' && e.shiftKey) return; // Umschalt+Esc öffnet die Pause der CoMsole
     if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
     const k = e.key.toLowerCase();
     if (runter && this.belegFangTaste(e)) return;
@@ -736,7 +737,8 @@ export class Arena {
     if (trifft('telemetrie')) this.aktion('telemetrie');
     if (trifft('pause')) this.aktion('pause');
     if (trifft('replay')) this.replaySichern();
-    if (k === 'escape') this.aktion('aufgeben');
+    // Esc öffnet (und schließt) das Spielmenü – Aufgeben, Neu beginnen und Hauptmenü stehen darin, mit Rückfrage
+    if (k === 'escape' && !trifft('pause')) this.aktion('pause');
   }
 
   // ---------- Tastenbelegung ändern (Steuerungstafel, src/steuerTafel.js) ----------
@@ -779,7 +781,7 @@ export class Arena {
     for (const t of document.querySelectorAll('.steuer-tafel')) t.zeichne?.();
     // Die Controller-Hilfe beim Countdown baut sich beim nächsten Einblenden mit der neuen Belegung auf
     this.padHilfe?.classList.add('versteckt');
-    if (this.pauseKnopf) this.pauseKnopf.title = `Pause (${tastenName('pause')})`;
+    if (this.pauseKnopf) this.pauseKnopf.title = `Menü (${tastenName('pause')})`;
   }
 
   // Pausenmenü: Hauptansicht (Weiter, Replay, Aufgeben) oder Steuerungstafel
@@ -809,6 +811,9 @@ export class Arena {
     return true;
   }
 
+  // Pause-/Menüknopf (Standard: Options/START) frisch gedrückt – aber nicht zusammen mit Create/Select: Select+Start gehört der CoMsole
+  padPause(p) { return padNeu(p, 'pause') && !(p.an(KNOPF.create) && p.an(KNOPF.options)); }
+
   // Wie viele Controller hängen gerade am Rechner?
   zahlPads() {
     return navigator.getGamepads ? [...navigator.getGamepads()].filter((p) => p && p.connected).length : 0;
@@ -833,7 +838,7 @@ export class Arena {
       this.meldung(`Waffenmodus: ${MODI[this.modus]}`, 'info');
     }
     if (name === 'telemetrie') this.telemetrie = !this.telemetrie;
-    if (name === 'pause') { this.pause = !this.pause; if (this.pauseSteuerung) this.pauseAnsicht(false); }
+    if (name === 'pause') { this.pause = !this.pause; if (this.pauseSteuerung) this.pauseAnsicht(false); this.pauseFrageSetzen(null); }
     if (name === 'aufgeben') {
       // Mit mehreren Bots gewinnt nicht irgendein Gegner: Wer aufgibt, ist raus, die übrigen Teams wertet die Jury
       if (this.bots.length > 2) {
@@ -842,6 +847,64 @@ export class Arena {
       }
       this.beenden({ sieger: this.gegner, verlierer: this.spieler, grund: 'aufgegeben', art: 'Aufgabe', ohneFinisher: this.bots.some((b) => b.mensch > 0) });
     }
+  }
+
+  // ---------- Spielmenü (im Pausenmenü): Neu beginnen, Hauptmenü ----------
+  // Was den laufenden Kampf kostet, fragt einmal nach: Der erste Druck zeigt „Wirklich? Noch mal drücken“.
+  // In der CoMsole-Runde entscheidet nur der Gastgeber (bei ihm läuft der Kampf für alle): „Neu beginnen“ startet ihn für
+  // alle neu, statt ins Hauptmenü geht es für alle zurück in die Lobby. Gast-Geräte haben dieses Menü nicht.
+  pauseFrageSetzen(frage) {
+    this.pauseFrage = frage;
+    if (!this.pauseNeuKnopf) return;
+    const runde = this.rundeAn?.();
+    this.pauseNeuKnopf.lastElementChild.textContent = frage === 'neu' ? 'Wirklich? Noch mal drücken' : 'Neu beginnen';
+    this.pauseRausKnopf.lastElementChild.textContent = frage === 'raus' ? 'Wirklich? Noch mal drücken' : runde ? 'Zur Lobby' : 'Hauptmenü';
+    this.pauseNeuKnopf.title = runde ? 'Den Kampf für alle von vorn starten, ohne Wertung' : 'Diesen Kampf von vorn starten, ohne Wertung';
+    this.pauseRausKnopf.title = runde ? 'Kampf für alle abbrechen, zurück in die Lobby' : 'Kampf ohne Wertung abbrechen, zurück ins Hauptmenü';
+  }
+
+  pauseMenuePunkt(was) {
+    if (!this.laeuft) return;
+    if (this.pauseFrage !== was) { this.pauseFrageSetzen(was); return; }
+    this.pauseFrageSetzen(null);
+    const runde = this.rundeAn?.();
+    const tutorial = this.kampf?.art === 'tutorial';
+    this.kampfAbbrechen();
+    if (was === 'neu') {
+      if (runde) this.rundeStarten(); // prüft, ob noch alle bereit sind – sonst geht es in die Lobby
+      else this.start();
+      return;
+    }
+    if (tutorial) { // Die Probefahrt endet ohne Wertung; das Tutorial lässt sich unter „Spielstand“ wiederholen
+      this.app.tutorial?.zeige(null);
+      if (this.app.tutorial) this.app.tutorial.kampf = null;
+      this.kampfArt = 'leiter';
+    }
+    if (runde) { this.rundeErgebnis('Kampf abgebrochen'); this.zeigeSetup(); }
+    else this.app.zeigeTab('menue');
+  }
+
+  // Kampf ohne Wertung beenden: kein Ergebnis, keine Punkte, keine Aufträge
+  kampfAbbrechen() {
+    if (!this.laeuft) return;
+    this.siegerShow = null;
+    this.ausstehend = null;
+    if (this.finisher) { this.finisherAufraeumen(); this.finisher = null; }
+    this.leicht = null;
+    this.finisherBox.classList.add('versteckt');
+    this.kinoBox.className = 'kino versteckt';
+    this.container.classList.remove('standbild');
+    this.zeitlupe = 0;
+    this.stopp = 0;
+    this.tutHalt = false;
+    this.laeuft = false;
+    this.pause = false;
+    this.pauseBox.classList.add('versteckt');
+    if (this.pauseSteuerung) this.pauseAnsicht(false);
+    this.hud.classList.add('versteckt');
+    this.tasten.clear();
+    ton.still();
+    kommentar.weg();
   }
 
   // Controller einmal pro Bild abfragen: Tasten im Kampf, ✕/○ und Steuerkreuz in den Menüs
@@ -859,7 +922,7 @@ export class Arena {
       if (!m.nr || !m.pad) continue;
       if (m.pad.verbunden && !m.padDa) this.hinweis(`Spieler ${m.nr + 1} fährt mit Controller ${this.pads.indexOf(m.pad) + 1}`);
       m.padDa = m.pad.verbunden;
-      if (m.pad !== p && padNeu(m.pad, 'pause') && !this.belegWarten) this.aktion('pause');
+      if (m.pad !== p && this.padPause(m.pad) && !this.belegWarten) this.aktion('pause');
     }
     // Menü neu zeichnen, wenn sich die Zahl der Controller ändert (Mehrspieler zeigt, wer welchen hat)
     if (zahl !== this.padZahl) {
@@ -911,7 +974,7 @@ export class Arena {
     const pauseOffen = this.aktiv && this.laeuft && this.pause && !this.finisher?.laeuft && !this.padFremd(p);
     if (pauseOffen) {
       if (!this.pauseWarOffen) { this.pauseWarOffen = true; this.menue.rahmenWeg(); this.menue.waehle(this.pauseBox.querySelector('button.primaer')); }
-      if (padNeu(p, 'pause')) { this.aktion('pause'); return; }
+      if (this.padPause(p)) { this.aktion('pause'); return; }
       // ○: aus der Steuerungstafel zurück ins Pausenmenü, sonst weiter
       this.menue.update(p, () => (this.pauseSteuerung ? this.pauseAnsicht(false) : this.aktion('pause')), true);
       return;
@@ -921,7 +984,7 @@ export class Arena {
     if (!this.aktiv) return;
     if (this.laeuft && this.padFremd(p)) {
       // Der erste Controller gehört einem anderen Spieler: Er kann pausieren, schaltet aber nichts an Spieler 1 um
-      if (padNeu(p, 'pause')) this.aktion('pause');
+      if (this.padPause(p)) this.aktion('pause');
       // Fährt Spieler 1 mit einem anderen Controller, gelten dessen Knöpfe für ihn
       const eigen = this.padP1;
       if (eigen && eigen !== p) this.padAktionen(eigen);
@@ -935,7 +998,7 @@ export class Arena {
     const K = KNOPF;
     if (p.benutzt) this.eingabe = 'pad';
     if (this.laeuft) {
-      if (padNeu(p, 'pause')) this.aktion('pause');
+      if (this.padPause(p)) this.aktion('pause');
       if (p.neu(K.kreis) && this.finisher?.laeuft) { this.finisherUeberspringen(); return; }
       if ((p.neu(K.kreuz) || p.neu(K.dreieck)) && this.finisher?.laeuft) { this.finisherDruck(); return; }
       // Finisher-Angebot: △ nimmt es an, ○ drückt es weg – ✕ bleibt die Waffe
@@ -3277,7 +3340,7 @@ export class Arena {
     });
     this.zeitBox = el('div', { class: 'hud-zeit' });
     this.fpBox = el('div', { class: 'hud-fp versteckt', title: 'Multiplikator für zerstörte Hausbots' });
-    this.pauseKnopf = el('button', { class: 'hud-pause', title: `Pause (${tastenName('pause')})`, onclick: () => this.aktion('pause') }, icon('pause', 18));
+    this.pauseKnopf = el('button', { class: 'hud-pause', title: `Menü (${tastenName('pause')})`, 'aria-label': 'Menü', onclick: () => this.aktion('pause') }, icon('menue', 18));
     // Belegung des Controllers, eingeblendet während des Countdowns
     this.padHilfe = el('div', { class: 'pad-hilfe versteckt' });
     // Bauchbinde während der Kamerafahrt: Liga, Stufe, wer gegen wen
@@ -3293,6 +3356,10 @@ export class Arena {
         el('button', { class: 'primaer', onclick: () => this.aktion('pause') }, icon('start', 16), 'Weiter'),
         replay.knopf,
         el('button', { class: 'ghost', onclick: () => { this.pause = false; this.aktion('aufgeben'); } }, icon('flagge', 16), 'Aufgeben')),
+      // Spielmenü: denselben Kampf von vorn oder raus ins Hauptmenü (in der CoMsole-Runde: in die Lobby), ohne Wertung
+      el('div', { class: 'knopfreihe' },
+        this.pauseNeuKnopf = el('button', { class: 'ghost', onclick: () => this.pauseMenuePunkt('neu') }, icon('nochmal', 16), el('span', {}, 'Neu beginnen')),
+        this.pauseRausKnopf = el('button', { class: 'ghost', onclick: () => this.pauseMenuePunkt('raus') }, icon('menue', 16), el('span', {}, 'Hauptmenü'))),
       el('div', { class: 'knopfreihe klein' },
         this.pauseSteuerKnopf,
         this.grafikKnopf = el('button', { class: 'ghost klein', title: 'Bildqualität umschalten. Auto fängt hoch an und geht von selbst herunter, wenn der Rechner ruckelt. Hoch: mit Schattierung in Fugen und unter den Bots. Mittel: ohne diese Schattierung. Einfach: ohne Kino-Look und Lichtkegel.', onclick: () => { this.grafik.weiter(); this.grafikKnopfBild(); } })),
@@ -3625,14 +3692,14 @@ export class Arena {
       turnier ? el('div', { class: 'knopfreihe b-aktionen' },
         el('button', { class: 'primaer', onclick: () => { this.ansicht = 'turnier'; this.zeigeSetup(); } }, icon('pokal', 16), 'Weiter im Turnier'),
         zurForschung,
-        el('button', { class: 'ghost', onclick: () => this.app.zeigeTab('garage') }, icon('garage', 16), 'Garage'), this.replayErgebnisKnopf()) : frei ? el('div', { class: 'knopfreihe b-aktionen' },
+        el('button', { class: 'ghost', onclick: () => this.app.zeigeTab('garage') }, icon('garage', 16), 'Garage'), this.hauptmenueKnopf(), this.replayErgebnisKnopf()) : frei ? el('div', { class: 'knopfreihe b-aktionen' },
         el('button', { class: 'primaer', onclick: () => this.start() }, icon('nochmal', 16), 'Nochmal'),
         el('button', { class: 'ghost', onclick: () => this.zeigeSetup() }, icon('arena', 16), 'Anderer Gegner'),
-        el('button', { class: 'ghost', onclick: () => this.app.zeigeTab('garage') }, icon('garage', 16), 'Garage'), this.replayErgebnisKnopf()) : el('div', { class: 'knopfreihe b-aktionen' },
+        el('button', { class: 'ghost', onclick: () => this.app.zeigeTab('garage') }, icon('garage', 16), 'Garage'), this.hauptmenueKnopf(), this.replayErgebnisKnopf()) : el('div', { class: 'knopfreihe b-aktionen' },
         neuFreigeschaltet ? el('button', { class: 'primaer', onclick: () => { this.wahlStufe = sp2.stufe; this.zeigeSetup(); } }, icon('start', 16), `Weiter zu Stufe ${sp2.stufe}`) : null,
         el('button', { class: neuFreigeschaltet ? 'ghost' : 'primaer', onclick: () => { this.wahlStufe = stufe; if (this.kampf?.story?.verstoss) this.zeigeSetup(); else { this.kampfArt = 'leiter'; this.start(); } } }, icon('nochmal', 16), 'Nochmal'),
         zurForschung,
-        el('button', { class: 'ghost', onclick: () => this.app.zeigeTab('garage') }, icon('garage', 16), 'Garage'), this.replayErgebnisKnopf()),
+        el('button', { class: 'ghost', onclick: () => this.app.zeigeTab('garage') }, icon('garage', 16), 'Garage'), this.hauptmenueKnopf(), this.replayErgebnisKnopf()),
     ));
     // Der Lohn zählt hoch, statt einfach dazustehen
     const lohnZahl = box.querySelector('.b-lohn-fp b');
@@ -3641,6 +3708,12 @@ export class Arena {
     const blatt = this.kampf?.art === 'leiter' ? this.storyBlattNachKampf?.(stufe, sieg, lohn) : null;
     if (blatt) blatt.then(() => this.app.tutorial?.ergebnisGezeigt(this, sieg));
     else this.app.tutorial?.ergebnisGezeigt(this, sieg);
+  }
+
+  // Am Ende eines Kampfs immer auch der Weg zurück ins Hauptmenü (in der CoMsole-Runde gibt es keins, dort die Lobby)
+  hauptmenueKnopf() {
+    if (this.rundeAn?.()) return null;
+    return el('button', { class: 'ghost', title: 'Zurück ins Hauptmenü', onclick: () => this.app.zeigeTab('menue') }, icon('menue', 16), 'Hauptmenü');
   }
 
   // Tipps in der Sprache der Garage: welches Modul hilft gegen das, was passiert ist
