@@ -448,7 +448,11 @@ function rennSchritt(dt) {
       kisteWeg(k);
       runde.sende({ t: 'k', n: k.n });
       if (a.items.length < MAX_ITEMS) {
-        const anteil = ((a.rang || 1) - 1) / Math.max(1, spiel.autos.length - 1) + (a.ki ? stufe(einst.stufe).itemBonus : 0);
+        // Platz im Feld: 0 = Erster, 1 = Letzter. Wer allein fährt, zieht aus der Mitte.
+        // Der Bonus der starken KI wächst mit dem Rückstand: Auch sie bekommt vorne nur Kleinkram.
+        const n = spiel.autos.length;
+        const platz = n > 1 ? ((a.rang || 1) - 1) / (n - 1) : 0.5;
+        const anteil = platz * (1 + (a.ki ? stufe(einst.stufe).itemBonus : 0));
         const art = zieheItem(anteil);
         a.items.push({ art, munition: ITEMS[art].munition }); a.itemRoll = a.ki ? 0.5 : 0.9;
       }
