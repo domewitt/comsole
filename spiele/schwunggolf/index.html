@@ -954,8 +954,8 @@ function schlagen(kraft, kurve) {
   // Der Superschlag lohnt sich: Der Ball bekommt genau die Kraft für das Ziel und fliegt ohne jede Kurve.
   // Der Wind wirkt wie immer, denn der Spieler hat ihn beim Zielen schon eingerechnet: Der Ball landet genau dort,
   // wo die Vorschau es zeigt. Nach dem Aufkommen kommt der Sog dazu: Auf dem Grün zieht es den Ball leicht zur Fahne.
-  // Darunter gibt es zwei kleinere Boni: Bei 5 % um die perfekte Stärke rückt der Schlag um 60 % an den perfekten
-  // heran und bekommt den halben Sog, bei 8 % rückt er um 30 % heran und bekommt ein Viertel.
+  // Darunter gibt es zwei kleinere Boni: Bei 2 % um die perfekte Stärke rückt der Schlag um 60 % an den perfekten
+  // heran und bekommt den halben Sog, bei 4 % rückt er um 30 % heran und bekommt ein Viertel.
   const perfekt = stufe === 4;
   schlagBonus = bonusFuer(kraft, kurve, sp);
   if (perfekt) { kraft = noetigeKraft(sp); kurve = 0; }
@@ -2150,21 +2150,21 @@ const RANG = [
 const PUTT_PLAN = { treffer: 0.5, dauer: 0.62, band: 0.2 };
 
 // Wie gut war der Schlag? Es zählt, wie genau die Kraft zum Ziel passt und wie gerade die Schlagfläche stand.
-// Bonus für genau getroffene Stärke: 1 beim Superschlag (2 %), 0.5 bei 5 %, 0.25 bei 8 %, sonst 0.
+// Bonus für genau getroffene Stärke: 1 beim Superschlag (1 %), 0.5 bei 2 %, 0.25 bei 4 %, sonst 0.
 // Der Wert ist zugleich die Stärke des Sogs zur Fahne. Die kleinen Boni gibt es nur bei halbwegs geradem Schlag.
 let schlagBonus = 0;
 function bonusFuer(kraft, kurve, sp) {
   const abw = Math.abs(kraft / noetigeKraft(sp) - 1), k = Math.abs(kurve);
   if (rangFuer(kraft, kurve, sp) === 4) return 1;
   if (k >= 0.22) return 0;
-  return abw <= 0.05 ? 0.5 : abw <= 0.08 ? 0.25 : 0;
+  return abw <= 0.02 ? 0.5 : abw <= 0.04 ? 0.25 : 0;
 }
 function rangFuer(kraft, kurve, sp) {
   // kraft ist die Stärke, die der Spieler auch angezeigt bekommt (beim Schwingen also mit Fehlertoleranz)
   const abw = Math.abs(kraft / noetigeKraft(sp) - 1), k = Math.abs(kurve);
-  // Superschlag: Stärke 2 % um die perfekte und gerade. „Gerade“ ist dieselbe Grenze, ab der dem Spieler
+  // Superschlag: Stärke 1 % um die perfekte und gerade. „Gerade“ ist dieselbe Grenze, ab der dem Spieler
   // „leicht links/rechts“ angezeigt wird: Was als 100 % und gerade angesagt wird, ist auch einer. schlagen() macht ihn dann perfekt.
-  if (abw <= 0.02 && k < 0.15) return 4;
+  if (abw <= 0.01 && k < 0.15) return 4;
   if (abw <= 0.09 && k < 0.22) return 3;
   if (abw <= 0.17 && k < 0.4) return 2;
   if (abw <= 0.3 && k < 0.7) return 1;
