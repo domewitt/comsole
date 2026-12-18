@@ -6,6 +6,7 @@
 //   4. die Pause-Taste (Home, Pos1 oder Umschalt+Esc) immer der CoMsole gehört.
 // Das Spiel merkt davon nichts und braucht dafür keinen eigenen Code.
 //   5. Spiele für Runden (mehrere CoMsolen, jede auf ihrem Gerät) bekommen window.CoMsoleRunde.
+//   6. Spiele, bei denen das Handy geneigt wird, halten mit window.CoMsoleGeraet.drehsperre(winkel) das Bild fest.
 (() => {
   const teile = location.pathname.split('/spiel/');
   const id = decodeURIComponent((teile[1] || '').split('/')[0] || 'unbekannt');
@@ -194,6 +195,12 @@
   try { if (konsole && konsole.rundeStand) setzeRunde(konsole.rundeStand()); } catch { /* ältere CoMsole */ }
   window.CoMsoleRunde = runde;
 
+  // 6. Drehsperre: winkel 0/90/180/270 (wie screen.orientation.angle) hält das Bild so fest, null gibt es wieder frei.
+  // Antwortet false, wenn die CoMsole das nicht kann (ältere CoMsole, Spiel ohne CoMsole geöffnet).
+  window.CoMsoleGeraet = {
+    drehsperre(winkel) { if (!konsole || !konsole.drehsperre) return false; konsole.drehsperre(winkel === null || winkel === undefined ? null : +winkel || 0); return true; },
+  };
+
   window.CoMsoleSpiel = {
     id,
     rundeStand(text) { setzeRunde(text); if (typeof runde.beiSpielern === 'function') runde.beiSpielern(runde.spieler); },
@@ -206,6 +213,6 @@
     stumm(an) { stumm = !!an; toene(); },
     // Die CoMsole ruft das aus einem Tipp heraus auf (gleicher Ursprung: der Tipp zählt auch hier)
     tonWecken() { wecke(); },
-    schliessen() { schliesse(); },
+    schliessen() { schliesse(); try { konsole && konsole.drehsperre && konsole.drehsperre(null); } catch { /* egal */ } },
   };
 })();

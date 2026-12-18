@@ -146,6 +146,12 @@ button, label { font: inherit; }
 
 /* Im Spiel */
 #spiel { position: fixed; inset: 0; background: #000; display: flex; flex-direction: column; }
+/* Drehsperre: Das Handy hat das Bild gedreht, die Spielansicht dreht sich dagegen (Größe und Winkel setzt richteSpiel).
+   Was fest im Fenster sitzt (Stick, Knöpfe, Pause), hängt dann an der Spielansicht. Die Ränder für Kerbe und Balken wandern mit. */
+#spiel.dreh { inset: auto; left: 50%; top: 50%; }
+#spiel.dreh90 { --sicher-o: env(safe-area-inset-right, 0px); --sicher-r: env(safe-area-inset-bottom, 0px); --sicher-u: env(safe-area-inset-left, 0px); --sicher-l: env(safe-area-inset-top, 0px); }
+#spiel.dreh180 { --sicher-o: env(safe-area-inset-bottom, 0px); --sicher-r: env(safe-area-inset-left, 0px); --sicher-u: env(safe-area-inset-top, 0px); --sicher-l: env(safe-area-inset-right, 0px); }
+#spiel.dreh270 { --sicher-o: env(safe-area-inset-left, 0px); --sicher-r: env(safe-area-inset-top, 0px); --sicher-u: env(safe-area-inset-right, 0px); --sicher-l: env(safe-area-inset-bottom, 0px); }
 .leiste { flex: none; display: flex; align-items: center; gap: 10px; padding: calc(var(--sicher-o) + 6px) calc(var(--sicher-r) + 10px) 8px calc(var(--sicher-l) + 10px);
   background: linear-gradient(var(--plastik), var(--plastik2)); box-shadow: 0 2px 6px #0008; z-index: 2; }
 .leiste .lcd-rahmen { flex: 1; height: 40px; padding: 4px; border-radius: 8px; }
@@ -999,6 +1005,7 @@ function beende() {
     setTimeout(() => melde(`Gefallen? Mit ${tasteName('x')} die Karte an Freunde schicken`), 500);
   }
   try { spielFenster()?.CoMsoleSpiel?.schliessen?.(); } catch { /* egal */ }
+  drehsperre(null);
   $('#buehne').replaceChildren(); spielId = null; pausiert = false; mikroAn = false; $('#tonKnopf').hidden = true; tonSitzung();
   rundenSpielId = null; Runde.da(null); // als Gastgeber endet damit das Spiel für alle
   $('#spiel').hidden = true; $('#geraet').hidden = false; $('#hinweis').style.opacity = 0;
@@ -1409,6 +1416,43 @@ $('#treffListe').addEventListener('click', async (e) => {
   if (tun === 'verlassen') { const gast = Runde.rolle() === 'gast'; Runde.verlasse(); schliesseTreff(); melde(gast ? 'Multiplayer verlassen' : 'Multiplayer beendet'); }
 });
 
+// ---------- Drehsperre: Ein Spiel hält das Bild fest (das Handy wird geneigt, z. B. als Lenkrad) ----------
+// winkel: wie das Bild stehen soll (0, 90, 180, 270, so wie screen.orientation.angle zählt), null gibt die Drehung frei.
+// Wo es geht (Android im Vollbild, installierte App), sperrt das Handy selbst. Das iPhone lässt das keiner Webseite zu:
+// Dort dreht sich das Bild weiter, und die Spielansicht dreht sich dagegen, sodass sie zum Handy gleich stehen bleibt.
+let sperrWinkel = null, spielDreh = 0;
+const aufViertel = (w) => (((Math.round((+w || 0) / 90) % 4) + 4) % 4) * 90;
+function bildWinkel() {
+  try { return aufViertel(typeof screen.orientation?.angle === 'number' ? screen.orientation.angle : window.orientation); } catch { return 0; }
+}
+function drehsperre(winkel) {
+  const neu = winkel === null || winkel === undefined ? null : aufViertel(winkel);
+  if (neu === sperrWinkel) return;
+  sperrWinkel = neu;
+  try {
+    const o = screen.orientation;
+    if (neu === null) o?.unlock?.();
+    else o?.lock?.(o.type)?.catch(() => {}); // hält das Bild, wie es gerade steht. Den Rest dreht richteSpiel
+  } catch { /* geht hier nicht */ }
+  richteSpiel();
+}
+function richteSpiel() {
+  const s = $('#spiel');
+  const d = sperrWinkel === null || s.hidden ? 0 : (sperrWinkel - bildWinkel() + 360) % 360;
+  if (d === spielDreh && !d) return;
+  spielDreh = d;
+  s.classList.remove('dreh', 'dreh90', 'dreh180', 'dreh270');
+  if (!d) { s.style.width = s.style.height = s.style.transform = ''; return; }
+  const quer = d !== 180;
+  s.classList.add('dreh', 'dreh' + d);
+  s.style.width = (quer ? innerHeight : innerWidth) + 'px'; s.style.height = (quer ? innerWidth : innerHeight) + 'px';
+  s.style.transform = `translate(-50%, -50%) rotate(${d}deg)`;
+  stickLos();
+}
+addEventListener('resize', richteSpiel);
+addEventListener('orientationchange', () => { richteSpiel(); setTimeout(richteSpiel, 300); });
+if (screen.orientation) screen.orientation.addEventListener('change', () => { richteSpiel(); setTimeout(richteSpiel, 300); });
+
 // ---------- Touch-Steuerung als virtueller Controller: Stick links, Knöpfe rechts ----------
 const knopf = new Array(17).fill(false); let achse = [0, 0];
 const stick = $('#stick'), knauf = stick.firstElementChild;
@@ -1421,6 +1465,7 @@ function stickLos() {
 function stickSetze(e) {
   const r = stick.getBoundingClientRect(), weg = r.width * 43 / 150;
   let x = (e.clientX - r.left - r.width / 2) / weg, y = (e.clientY - r.top - r.height / 2) / weg;
+  for (let k = spielDreh / 90; k > 0; k--) [x, y] = [y, -x]; // Spielansicht gedreht (Drehsperre): der Finger zählt in ihrer Richtung
   const l = Math.hypot(x, y);
   if (l > 1) { x /= l; y /= l; }
   knauf.style.transform = `translate(${x * weg}px, ${y * weg}px)`;
@@ -1509,7 +1554,7 @@ const tonWecken = () => {
 };
 for (const art of ['pointerdown', 'touchend', 'keydown', 'click']) addEventListener(art, tonWecken, true);
 $('#tonKnopf').onclick = () => { tonWecken(); $('#tonKnopf').hidden = true; rahmen()?.focus(); };
-window.CoMsole = { pause: () => pause(), virtuellesPad, mikrofon: (an) => { mikroAn = !!an; tonArt(); }, tonSitzung: () => { tonSitzung(); if (tonwerk && tonwerk.state !== 'running') tonwerk.resume().catch(() => {}); }, tonAus: () => STUMM || !einst.ton, tonBlockiert: (an) => { $('#tonKnopf').hidden = !an || !spielId || pausiert; }, rundeStand: () => rundenStand(), rundeSende: (text, an, schnell) => { if (imRundenspiel()) Runde.sende(String(text), an, schnell); } };
+window.CoMsole = { pause: () => pause(), virtuellesPad, drehsperre, mikrofon: (an) => { mikroAn = !!an; tonArt(); }, tonSitzung: () => { tonSitzung(); if (tonwerk && tonwerk.state !== 'running') tonwerk.resume().catch(() => {}); }, tonAus: () => STUMM || !einst.ton, tonBlockiert: (an) => { $('#tonKnopf').hidden = !an || !spielId || pausiert; }, rundeStand: () => rundenStand(), rundeSende: (text, an, schnell) => { if (imRundenspiel()) Runde.sende(String(text), an, schnell); } };
 
 // ---------- Controller und Tastatur ----------
 const echtePads = () => { try { return [...(navigator.getGamepads?.() || [])].filter(Boolean); } catch { return []; } };
