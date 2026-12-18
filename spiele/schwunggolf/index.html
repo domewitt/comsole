@@ -850,6 +850,7 @@ function lochStarten(nr) {
   zustand = 'intro'; introZeit = TEST ? 0.3 : 2.8; ueberblick = false;
   const k = kameraUeberblick(); Object.assign(kam, k);
   meldung(`Loch ${nr + 1}`, `Par ${loch.par} · ${Math.round(loch.total)} m`, 2.6);
+  if (animeAn && !BILD) reaktionZeigen('start', ehre[0]);
   speichereStand();
   aktualisiereAnzeige();
 }
@@ -1012,6 +1013,9 @@ function landen(p, baum) {
   if (baum) {
     auslauf = 1 + Math.random() * 3; dx = -dx; dy = -dy;
     ton('baum'); meldung('Baum!', '', 1.2);
+    effekt('wort', p.x, p.y, 3, wortAus(['KLONK!', 'TOCK!', 'HOLZ!'], fassungZiehen('lande')));
+    ruckeln = Math.max(ruckeln, 8);
+    reaktionZeigen('baum', aktiv);
   } else {
     auslauf = f.carry * f.schlaeger.roll * AUFPRALL[u] * spinWerte(f.spin || 0).roll;
     if (auslauf < 0) {
@@ -1021,8 +1025,9 @@ function landen(p, baum) {
     }
     ton(u === 'bunker' ? 'sand' : 'aufprall');
     effekt(u === 'bunker' ? 'sand' : 'welle', p.x, p.y, schlagRang);
+    effekt('wort', p.x, p.y, schlagRang, wortAus({ bunker: ['PUFF!', 'FLUMP!', 'SAND!'], gruen: ['PLOPP!', 'TUPF!', 'TOCK!'], vorgruen: ['PLOPP!', 'TOCK!'], rough: ['RASCHEL!', 'WUSCHEL!', 'FLAPP!'] }[u] || ['TOCK!', 'BOING!', 'DOPS!', 'PATSCH!'], fassungZiehen('lande')));
     if (f.spin && u !== 'bunker') effekt(f.spin < 0 ? 'back' : 'top', p.x, p.y, 3);
-    if (schlagRang >= 3) ruckeln = Math.max(ruckeln, schlagRang === 4 ? 8 : 4);
+    ruckeln = Math.max(ruckeln, [1, 1, 2, 7, 13][schlagRang]);
   }
   v0 = Math.sqrt(2 * REIBUNG[u] * auslauf);
   rollen = { vx: dx * v0, vy: dy * v0, t: 0, hopf: baum ? 0 : klemme(f.carry / 120, 0.2, 1.6) * (f.spin < 0 ? 0.6 : 1), tempo: 1.6, putt: false, spin: baum ? 0 : (f.spin || 0) };
@@ -1125,7 +1130,12 @@ function ballRuht(erg) {
     const d = abstandFahne(sp);
     // Ein Putt, der knapp neben dem Loch liegen bleibt, bekommt seinen eigenen kurzen Film
     if (animeAn && letzterPutt && d < KNAPP_WEIT && sp.schlaege < MAX_SCHLAEGE) pause = filmStarten(aktiv, sp.schlaege, loch.par, undefined, d) + 0.1;
-    else meldung(LAGE_NAME[lage], d < 10 ? `noch ${d.toFixed(1).replace('.', ',')} m` : `noch ${Math.round(d)} m`, 1.3);
+    else {
+      // Annäherung an die Fahne gelegt oder im Sand gelandet: Das Gesicht dazu
+      if (!letzterPutt && lage === 'gruen' && d < 3) { reaktionZeigen('nah', aktiv); pause = 1.9; }
+      else if (!letzterPutt && lage === 'bunker') { reaktionZeigen('sand', aktiv); pause = 1.8; }
+      meldung(LAGE_NAME[lage], d < 10 ? `noch ${d.toFixed(1).replace('.', ',')} m` : `noch ${Math.round(d)} m`, 1.3);
+    }
   }
   sp.lage = untergrund(loch, sp.ball.x, sp.ball.y);
   if (sp.schlaege >= MAX_SCHLAEGE) {
@@ -1972,7 +1982,7 @@ function szeneStarten(stufe, putt, weiter, fassung) {
 function schlagTreffer(stufe, putt) {
   if (!fern.an) { ton(putt ? 'putt' : 'schlag'); if (!putt) summe(stufe >= 3 ? [40, 30, 80] : 25); }
   musikTreffer(stufe, putt);
-  if (!putt) ruckeln = Math.max(ruckeln, [2, 0, 3, 9, 16][stufe]);
+  if (!putt) ruckeln = Math.max(ruckeln, [4, 1, 6, 14, 24][stufe]);
 }
 function szeneSchritt(dt) {
   const z = szene;
@@ -1986,7 +1996,11 @@ function szeneEnde() {
   const z = szene;
   szene = null;
   document.body.classList.remove('kino');
-  if (z && z.weiter && zustand === 'szene') { zustand = z.weiter; aktualisiereAnzeige(); }
+  if (z && z.weiter && zustand === 'szene') {
+    zustand = z.weiter; aktualisiereAnzeige();
+    // Der nächste Gegner schaut zu: Er staunt über einen großen Schlag und freut sich über einen verzogenen
+    if (spieler.length > 1 && !z.putt && (z.stufe >= 3 || z.stufe === 0)) reaktionZeigen(z.stufe ? 'staun' : 'hehe', (z.i + 1) % spieler.length);
+  }
 }
 // Tippen oder A: gleich zum Treffmoment
 function szeneUeberspringen() {
@@ -2064,7 +2078,7 @@ function filmSchritt(dt) {
     const froh = f.art === 'super' || f.art === 'jubel';
     if (!fern.an && f.art !== 'knapp') { ton('loch'); if (froh) { setTimeout(() => ton('jubel'), 350); summe([40, 60, 40]); } }
     musikErgebnis(f.art === 'knapp' ? 'aus' : f.art, f.v);
-    ruckeln = Math.max(ruckeln, f.art === 'super' ? 14 : f.art === 'jubel' ? 8 : 3);
+    ruckeln = Math.max(ruckeln, f.art === 'super' ? 22 : f.art === 'jubel' ? 13 : 5);
   }
   if (f.t >= f.dauer) { film = null; if (!szene) document.body.classList.remove('kino'); }
 }
@@ -2073,12 +2087,13 @@ function filmUeberspringen() { if (film && !film.gefallen) film.t = Math.max(fil
 function reaktionZeigen(art, i, fassung) {
   const v = fassung === undefined ? fassungZiehen('r' + art) : fassung;
   if (sendet()) runde.sende({ t: 'r', a: art, i, v });
-  if (art !== 'dran') musikErgebnis(art, v);
-  if (animeAn) reaktion = { art, t: 0, dauer: art === 'super' ? 2.6 : art === 'jubel' ? 2.4 : art === 'dran' ? 1.3 : 1.5, i: i | 0, v };
+  if (!REAKTION_STILL.includes(art)) musikErgebnis(art === 'nah' ? 'ok' : art === 'sand' || art === 'baum' ? 'gloom' : art, v);
+  if (animeAn) reaktion = { art, t: 0, dauer: art === 'super' ? 2.6 : art === 'jubel' ? 2.4 : REAKTION_STILL.includes(art) ? 1.3 : 1.5, i: i | 0, v };
 }
-function effekt(art, x, y, stufe) {
-  if (sendet()) runde.sende({ t: 'e', a: art, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, s: stufe });
-  effekte.push({ art, x, y, stufe, t: 0, dauer: 0.7 + stufe * 0.12 });
+// text: nur bei art 'wort', die Lautmalerei am Landepunkt
+function effekt(art, x, y, stufe, text) {
+  if (sendet()) runde.sende({ t: 'e', a: art, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, s: stufe, w: text });
+  effekte.push({ art, x, y, stufe, text: text || '', t: 0, dauer: 0.7 + stufe * 0.12 });
 }
 function animeSchritt(dt) {
   for (const e of effekte) e.t += dt;
@@ -2148,6 +2163,7 @@ function comicText(text, x, y, groesse, o) {
 }
 // Waagrechte Tempolinien, die nach links durchs Bild jagen
 function tempoLinien(x0, y0, x1, y1, t, farbe, n, saatWert) {
+  n = Math.round(n * 1.6);     // dicht wie im Comic
   const zf = zufallsQuelle(saatWert);
   g.fillStyle = farbe;
   for (let i = 0; i < n; i++) {
@@ -2155,8 +2171,16 @@ function tempoLinien(x0, y0, x1, y1, t, farbe, n, saatWert) {
     g.fillRect(x1 - (((t * v + zf()) % 1) * ((x1 - x0) + lang)), y, lang, dick);
   }
 }
+// Rasterpunkte wie im Comicdruck: werden nach rechts größer
+function rasterPunkte(oben, unten, deckung) {
+  g.fillStyle = `rgba(255,255,255,${deckung})`;
+  g.beginPath();
+  for (let py = oben; py < unten; py += 13) for (let px = ((py - oben) / 13 % 2) * 6.5; px < W; px += 13) { const r = 3.4 * (px / W); if (r > 0.5) { g.moveTo(px + r, py); g.arc(px, py, r, 0, ZWEI_PI); } }
+  g.fill();
+}
 // Fokuslinien: Keile vom Rand, die auf einen Punkt zeigen
 function fokusLinien(cx, cy, innen, aussen, n, farbe, saatWert) {
+  n = Math.round(n * 1.6);
   const zf = zufallsQuelle(saatWert);
   g.fillStyle = farbe;
   g.beginPath();
@@ -2858,6 +2882,7 @@ function zeichneSzene() {
   ][fas][z.stufe];
   grund.addColorStop(0, farben[0]); grund.addColorStop(1, farben[1]);
   g.fillStyle = grund; g.fillRect(-4, oben, W + 8, unten - oben);
+  rasterPunkte(oben, unten, z.stufe === 0 ? 0.06 : 0.13);
   const augenZeit = z.stufe === 3 ? 0.4 : 0;
   g.save();
   if (spiegel) { g.translate(W, 0); g.scale(-1, 1); }
@@ -2927,6 +2952,16 @@ function zeichneSzene() {
   }
   }
   g.restore();    // Schrift und Rang stehen nie gespiegelt
+  // Einschlagbild: Für einen Augenblick ist alles schwarz-weiß, die Linien schießen vom Ball weg (ab Rang B)
+  if (z.stufe >= 2 && nach >= 0.07 && nach < (z.stufe === 3 ? 0.15 : 0.11)) {
+    g.fillStyle = '#0b0820'; g.fillRect(-4, oben, W + 8, unten - oben);
+    fokusLinien(spiegel ? W - bx : bx, by, s * 0.16, Math.hypot(W, hB) * 1.2, 44, '#ffffff', 4);
+  }
+  // Beim Ausholen ruft die Figur schon
+  if (t >= augenZeit && nach < 0 && t > p.ruck && z.stufe !== 1) {
+    const ruf = wortAus(z.stufe === 0 ? ['äh …', 'huch …', 'Moment …'] : z.stufe === 2 ? ['Und …', 'Hnngh!', 'Jetzt!'] : ['HAAA!', 'JETZT!', 'UND LOS!'], z.v + 3);
+    comicText(ruf, W * (spiegel ? 0.36 : 0.64), cy - hB * 0.24, Math.min(hB * 0.13, W * 0.08), { dreh: spiegel ? 0.08 : -0.08, oben: '#ffffff', unten: '#ffe9a8', gross: 1 + 0.9 * Math.exp(-(t - Math.max(p.ruck, augenZeit)) * 12), breit: W * 0.5 });
+  }
   {
     const tx = spiegel ? 0.32 : 0.68, rx = spiegel ? 0.2 : 0.8;
     if (nach > 0.03 && t >= augenZeit) {
@@ -3065,11 +3100,33 @@ function zeichneEffekte() {
     g.fillStyle = glueh; g.beginPath(); g.arc(bb.ball.x, bb.ball.y, r, 0, ZWEI_PI); g.fill();
     g.restore();
     const u = Math.min(1, flug.t / flug.T);
+    // Ring aus Druckwellen um den Ball: zweimal pro Sekunde löst sich einer
+    for (let k = 0; k < 2; k++) { const ph = (spielZeit * 2 + k * 0.5) % 1; g.strokeStyle = `rgba(255,255,255,${0.7 * (1 - ph)})`; g.lineWidth = 3 * (1 - ph) + 1; g.beginPath(); g.arc(bb.ball.x, bb.ball.y, bb.r * (2 + ph * (schlagRang === 4 ? 12 : 7)), 0, ZWEI_PI); g.stroke(); }
     fokusLinien(W / 2, H / 2, Math.min(W, H) * 0.46, Math.hypot(W, H), schlagRang === 4 ? 44 : 26, `rgba(255,255,255,${(schlagRang === 4 ? 0.4 : 0.22) * (1 - u * u)})`, Math.floor(spielZeit * 18) + 1);
+  }
+  if (zustand === 'flug' && flug && spieler[aktiv] && !perspAktiv() && animeAn) {
+    // Das Geräusch des Balls steht als Wort neben ihm und wächst mit dem Flug
+    const bb = ballBild(spieler[aktiv].ball), u = Math.min(1, flug.t / flug.T);
+    const wort = wortAus([['eier … eier …', 'flatter …', 'trudel …'], ['fffft', 'sssst', 'hui'], ['ZISCH!', 'SSSSST!', 'FFFFT!'], ['WUUUSCH!', 'ZZZIIISCH!', 'FAUCH!'], ['WUUUUUSCH!!', 'DONNER!!', 'KOMET!!']][schlagRang], szeneFassung);
+    if (u > 0.08 && u < 0.92) {
+      const seite = bb.ball.x > W * 0.5 ? -1 : 1, gr = Math.min(W * 0.075, 16 + schlagRang * 5) * (0.8 + 0.4 * u);
+      g.save(); g.globalAlpha = Math.min(1, (u - 0.08) * 8, (0.92 - u) * 8);
+      comicText(wort, klemme(bb.ball.x + seite * W * 0.22, W * 0.24, W * 0.76), klemme(bb.ball.y + 34, RAND.oben + 30, H - RAND.unten - 20), gr,
+        { dreh: seite * -0.1 + (schlagRang === 0 ? Math.sin(spielZeit * 14) * 0.08 : 0), oben: '#ffffff', unten: ['#9fb4ff', '#bfeee6', '#7fd2ff', '#ffb32a', '#ffe36b'][schlagRang], breit: W * 0.46 });
+      g.restore();
+    }
   }
   for (const e of effekte) {
     const p = schirmPunkt(e.x, e.y);
     if (!p) continue;
+    if (e.art === 'wort') {
+      // Lautmalerei am Landepunkt: springt auf und steigt
+      const u = e.t / e.dauer;
+      if (animeAn && u < 0.95) { g.save(); g.globalAlpha = Math.min(1, (1 - u) * 3);
+        comicText(e.text, klemme(p.x, W * 0.22, W * 0.78), p.y - 26 - u * 26, Math.min(W * 0.085, 20 + e.stufe * 4), { dreh: (e.x * 7 % 1 - 0.5) * 0.3, gross: 1 + 1.6 * Math.exp(-e.t * 16), oben: '#ffffff', unten: '#ffe36b', breit: W * 0.5 });
+        g.restore(); }
+      continue;
+    }
     if (e.art === 'back' || e.art === 'top') {
       // Spin greift: Wort am Ball, dazu Wirbel (Backspin) oder Pfeile nach vorn (Topspin)
       const u = e.t / e.dauer, back = e.art === 'back', farbe = back ? '#5cc0ff' : '#ffa23a';
@@ -3099,7 +3156,12 @@ function zeichneEffekte() {
 // Das Gesicht zum Ergebnis: ein Band unter der Meldung, darin der Kopf des Spielers
 const REAKTION_WORT = {
   super: ['WAHNSINN!!', 'UNGLAUBLICH!!', 'LEGENDE!!', 'TRAUMSCHLAG!!'], jubel: ['JAAA!', 'YEAH!', 'STARK!', 'SO GEHT DAS!'], ok: ['Passt.', 'Solide.', 'Gut so.', 'Läuft.'],
-  gloom: ['Grrr …', 'Argh …', 'Menno …', 'Seufz …'], nass: ['PLATSCH!', 'BLUBB …', 'NASS!', 'PLUMPS!'], aus: ['Neeein!', 'Weg ist er …', 'Oh nein!', 'Ins Aus …'], dran: ['ist dran'] };
+  gloom: ['Grrr …', 'Argh …', 'Menno …', 'Seufz …'], nass: ['PLATSCH!', 'BLUBB …', 'NASS!', 'PLUMPS!'], aus: ['Neeein!', 'Weg ist er …', 'Oh nein!', 'Ins Aus …'], dran: ['ist dran'],
+  // Mehr Drama zwischendurch: nah (Annäherung liegt an der Fahne), sand, baum, staun und hehe (der Gegner schaut zu), start (neues Loch)
+  nah: ['AN DIE FAHNE!!', 'WAS EIN SCHLAG!', 'ZUCKER!!', 'DER LIEGT!!'], sand: ['Im Sand …', 'Buddelzeit …', 'Sandkasten …', 'Strandtag …'], baum: ['Aua, Baum!', 'Holz!', 'Der Baum!!', 'Nicht der Baum …'],
+  staun: ['WAS?!', 'Unmöglich!', 'Wie bitte?!', 'Der ist gut …'], hehe: ['Hihi!', 'Na sowas …', 'Danke schön!', 'Läuft für mich!'],
+  start: ['Los geht\'s!', 'Auf ans Werk!', 'Das wird meins!', 'Konzentration!'] };
+const REAKTION_STILL = ['dran', 'staun', 'hehe', 'start'];   // ohne eigenes Musikstück
 function zeichneReaktion() {
   const r = reaktion;
   if (!r) return;
@@ -3107,14 +3169,15 @@ function zeichneReaktion() {
   const fig = figurVon(r.i), t = r.t;
   // Drei Fassungen: 0 Brustbild links, 1 gespiegelt und weiter oben, 2 höheres Band mit dem Gesicht ganz nah
   const fas = r.v % 3, spiegel = fas === 1, nah = fas === 2;
-  const hB = Math.min(H * 0.24, 180) * (nah ? 1.25 : 1), cy = H * (spiegel ? 0.4 : 0.64), schraeg = W * 0.035 * (spiegel ? -1 : 1);
+  const hB = Math.min(H * 0.24, 180) * (nah ? 1.25 : 1), cy = H * (spiegel && r.art !== 'start' ? 0.4 : 0.64), schraeg = W * 0.035 * (spiegel ? -1 : 1);   // zum Lochbeginn bleibt oben Platz für „Loch 3“
   const halb = hB / 2 * Math.min(weich(t / 0.14), weich((r.dauer - t) / 0.16));
-  const froh = r.art === 'super' || r.art === 'jubel';
+  const froh = r.art === 'super' || r.art === 'jubel' || r.art === 'nah';
   g.save();
   bandPfad(cy, halb, schraeg); g.clip();
   const oben = cy - hB / 2 - schraeg, unten = cy + hB / 2 + schraeg;
   const grund = g.createLinearGradient(0, oben, 0, unten);
-  const farben = { super: ['#ff9d1f', '#ffe66b'], jubel: ['#ff5fa2', '#ffd36b'], ok: ['#2f8f5a', '#8fe08a'], gloom: ['#252a4a', '#4a4f78'], nass: ['#1d4fb5', '#58c8ff'], aus: ['#3a2a55', '#6a5a8a'],
+  const farben = { super: ['#ff9d1f', '#ffe66b'], jubel: ['#ff5fa2', '#ffd36b'], ok: ['#2f8f5a', '#8fe08a'], gloom: ['#252a4a', '#4a4f78'], nass: ['#1d4fb5', '#58c8ff'], aus: ['#3a2a55', '#6a5a8a'], nah: ['#ff7a1f', '#ffe66b'], sand: ['#8a6a2a', '#e8cf8a'], baum: ['#3a4a2a', '#7a9a5a'], staun: ['#4a1f8a', '#b07aff'], hehe: ['#1f7a6a', '#8fe8c0'],
+    start: [farbMisch(fig.haar, '#1a1048', 0.35), farbMisch(fig.haar, '#ffffff', 0.35)],
     dran: [farbMisch(fig.haar, '#1a1048', 0.35), farbMisch(fig.haar, '#ffffff', 0.35)] }[r.art];
   grund.addColorStop(0, farben[0]); grund.addColorStop(1, farben[1]);
   g.fillStyle = grund; g.fillRect(-4, oben, W + 8, unten - oben);
@@ -3131,9 +3194,11 @@ function zeichneReaktion() {
     const zf = zufallsQuelle(8);
     g.fillStyle = 'rgba(255,255,255,0.75)';
     for (let k = 0; k < 16; k++) { const px = zf() * W, ph = (t * (0.8 + zf()) + zf()) % 1; g.beginPath(); g.ellipse(px, misch(oben, unten, ph), 2.5, 7, 0, 0, ZWEI_PI); g.fill(); }
-  } else if (r.art === 'dran') {
+  } else if (r.art === 'dran' || r.art === 'start') {
     tempoLinien(0, oben, W, unten, t, 'rgba(255,255,255,0.3)', 16, 5);
-  } else if (r.art !== 'ok') {
+  } else if (r.art === 'staun') {
+    fokusLinien(kx, ky, kr * 1.4, W * 1.2, 30, 'rgba(255,255,255,0.35)', Math.floor(t * 12) + 1);
+  } else if (r.art !== 'ok' && r.art !== 'hehe') {
     const zf = zufallsQuelle(13);
     g.fillStyle = 'rgba(20,16,60,0.5)';
     for (let k = 0; k < 24; k++) g.fillRect(zf() * W, oben, 2 + zf() * 4, hB * (0.2 + zf() * 0.5));
@@ -3145,12 +3210,13 @@ function zeichneReaktion() {
   }
   // Brustbild der Figur
   g.save(); g.translate(kx, ky); g.scale(spiegel ? -kr : kr, kr);
-  zeichneBueste(fig, { glut: r.art === 'super' ? 1 : 0, gesicht: froh ? 'freude' : r.art === 'ok' || r.art === 'dran' ? 'lachen' : r.art === 'gloom' ? 'naja' : 'schock', t, jubel: froh });
+  zeichneBueste(fig, { glut: r.art === 'super' ? 1 : 0, gesicht: froh ? 'freude' : ['ok', 'dran', 'hehe', 'start'].includes(r.art) ? 'lachen' : r.art === 'gloom' || r.art === 'sand' ? 'naja' : 'schock', t, jubel: froh });
   g.restore();
   const wort = r.art === 'dran' ? ((spieler[r.i] && spieler[r.i].name) || fig.name) + wortAus(['!', ' ist dran!', ', los!'], r.v) : wortAus(REAKTION_WORT[r.art], r.v);
   if (t > 0.1) comicText(wort, W * (spiegel ? 0.34 : 0.66), cy, Math.min(hB * 0.36, W * 0.12), {
     dreh: (spiegel ? 0.1 : -0.1) + (froh ? 0 : Math.sin(t * 18) * 0.02), gross: 1 + 1.3 * Math.exp(-(t - 0.1) * 14), breit: W * 0.56,
     oben: froh ? '#fff36b' : '#ffffff', unten: froh ? '#ff5a1f' : r.art === 'ok' ? '#c8ffd0' : '#9fb4ff' });
+  if (!nah) rasterPunkte(oben, unten, 0.1);
   g.restore();
   bandRand(cy, halb, schraeg);
 }
@@ -4756,7 +4822,7 @@ runde.beiDaten = (d, von) => {
   else if (d.t === 't' && FERN_TOENE.has(d.a)) ton(d.a);
   else if (d.t === 'r' && REAKTION_WORT[d.a]) reaktionZeigen(d.a, klemme(d.i | 0, 0, 3), klemme(d.v | 0, 0, 2999));
   else if (d.t === 'f') filmStarten(klemme(d.i | 0, 0, 3), klemme(d.s | 0, 1, 99), klemme(d.p | 0, 3, 5), klemme(d.v | 0, 0, 2999), typeof d.k === 'number' ? klemme(d.k, 0, 1) : undefined);
-  else if (d.t === 'e') effekt(['sand', 'back', 'top'].includes(d.a) ? d.a : 'welle', +d.x || 0, +d.y || 0, klemme(d.s | 0, 0, 4));
+  else if (d.t === 'e') effekt(['sand', 'back', 'top', 'wort'].includes(d.a) ? d.a : 'welle', +d.x || 0, +d.y || 0, klemme(d.s | 0, 0, 4), String(d.w || '').slice(0, 16));
 };
 
 // Auf dem Schläger: Stand und Live-Daten schicken
