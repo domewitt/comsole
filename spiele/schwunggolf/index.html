@@ -29,15 +29,24 @@
     background: rgba(22, 18, 37, .86); border-radius: 14px; padding: 5px 10px; line-height: 1.2;
     display: flex; flex-direction: column; border: 2px solid #fff; box-shadow: 3px 3px 0 rgba(0,0,0,.5); min-width: 0; font-style: italic;
   }
-  .feld b { font-size: 16px; white-space: nowrap; }
+  .feld { transform: skewX(-6deg); border-left: 6px solid #ffd84f; }
+  .feld b { font-size: 16px; white-space: nowrap; font-weight: 900; }
   .feld span { font-size: 12px; opacity: .85; white-space: nowrap; }
-  #spielerInfo { align-items: center; text-align: center; }
+  #spielerInfo { flex-direction: row; align-items: center; gap: 7px; padding-left: 5px; }
+  #spielerInfo > div { display: flex; flex-direction: column; min-width: 0; }
+  #spielerInfo b, #spielerInfo span { overflow: hidden; text-overflow: ellipsis; }
+  #lochInfo, #windInfo { flex-shrink: 0; }
+  /* Schmale Handys: kleineres Bild, ganz schmal entfällt es */
+  @media (max-width: 380px) { #oben { gap: 3px; } .feld { padding: 4px 6px; border-left-width: 4px; } .feld span { font-size: 11px; } #spielerBild { width: 28px; height: 28px; } #spielerInfo { gap: 4px; } }
+  @media (max-width: 350px) { #spielerBild { display: none; } }
+  #spielerBild { width: 36px; height: 36px; border-radius: 9px; border: 2px solid #fff; flex-shrink: 0; transform: skewX(6deg); }
   #windInfo { flex-direction: row; align-items: center; gap: 6px; }
   #windInfo canvas { width: 30px; height: 30px; }
   #abstand {
     position: fixed; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top) + 62px);
-    background: rgba(255,255,255,.92); color: #123; font-weight: 800; font-size: 15px;
-    padding: 4px 12px; border-radius: 99px; pointer-events: none; white-space: nowrap;
+    background: linear-gradient(#fffbe0, #ffe27a); color: #161225; font-weight: 900; font-size: 15px; font-style: italic;
+    padding: 3px 14px; border-radius: 99px; pointer-events: none; white-space: nowrap;
+    border: 2px solid #161225; box-shadow: 0 0 0 2px #fff, 3px 3px 0 2px rgba(0,0,0,.4);
   }
   #unten {
     position: fixed; left: 0; right: 0; bottom: 0; display: flex; align-items: flex-end; gap: 6px;
@@ -82,8 +91,8 @@
   #spinKnopf { font-size: 12px !important; font-weight: 800; }
   #spinWahl {
     position: fixed; right: calc(env(safe-area-inset-right) + 62px); bottom: calc(env(safe-area-inset-bottom) + 84px);
-    display: flex; flex-direction: column; gap: 4px; background: rgba(9,28,15,.94); padding: 6px; border-radius: 14px;
-    box-shadow: 0 4px 16px rgba(0,0,0,.4);
+    display: flex; flex-direction: column; gap: 4px; background: rgba(22,18,37,.94); padding: 6px; border-radius: 14px;
+    border: 2px solid #fff; box-shadow: 4px 4px 0 rgba(0,0,0,.5); font-style: italic;
   }
   #spinWahl button { pointer-events: auto; text-align: left; padding: 7px 12px; border-radius: 10px; font-size: 15px; font-weight: 700;
     display: flex; flex-direction: column; line-height: 1.2; }
@@ -95,21 +104,21 @@
   .fern #schlaeger { pointer-events: none; }
   #fernSchwung {
     position: fixed; right: calc(env(safe-area-inset-right) + 12px); bottom: calc(env(safe-area-inset-bottom) + 12px);
-    width: min(44vw, 62vh, 480px); aspect-ratio: 1 / 1.12; border-radius: 22px; background: rgba(8,20,12,.86);
-    box-shadow: 0 6px 24px rgba(0,0,0,.4); pointer-events: none;
+    width: min(44vw, 62vh, 480px); aspect-ratio: 1 / 1.12; border-radius: 22px; background: rgba(22,18,37,.88);
+    border: 3px solid #fff; box-shadow: 6px 6px 0 rgba(0,0,0,.5); pointer-events: none;
   }
   #meter {
     position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 84px);
-    width: min(70vw, 420px); height: 20px; border-radius: 10px; background: rgba(9,28,15,.8); overflow: hidden;
-    box-shadow: 0 0 0 2px rgba(255,255,255,.7); pointer-events: none;
+    width: min(70vw, 420px); height: 24px; border-radius: 8px; background: rgba(22,18,37,.9); overflow: hidden;
+    border: 3px solid #161225; box-shadow: 0 0 0 2px #fff, 4px 4px 0 2px rgba(0,0,0,.5); pointer-events: none; transform: translateX(-50%) skewX(-12deg);
   }
-  #meterFuell { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg, #7ee07a, #ffe066 75%, #ff6b4a 91%); }
+  #meterFuell { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(rgba(255,255,255,.45), rgba(255,255,255,0) 45%), linear-gradient(90deg, #4fe0ff, #7dff8a 45%, #fff36b 75%, #ff5a3a 91%); }
   #meterMarke { position: absolute; top: -2px; bottom: -2px; width: 3px; background: #fff; box-shadow: 0 0 4px #000; }
   #meterVoll { position: absolute; top: 0; bottom: 0; width: 2px; left: 90.9%; background: rgba(255,255,255,.5); }
   #hilfe {
     position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 112px);
-    font-size: 13px; background: rgba(9,28,15,.65); padding: 4px 10px; border-radius: 8px; pointer-events: none;
-    max-width: 80vw; text-align: center; transition: opacity .6s;
+    font-size: 13px; background: rgba(22,18,37,.8); padding: 4px 12px; border-radius: 10px; pointer-events: none;
+    max-width: 80vw; text-align: center; transition: opacity .6s; font-style: italic; font-weight: 700; border: 2px solid rgba(255,255,255,.7);
   }
   #meldung {
     position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); text-align: center; pointer-events: none;
@@ -127,35 +136,39 @@
   .kino #oben, .kino #unten, .kino #seite, .kino #abstand, .kino #hilfe, .kino #schlagInfo, .kino #meldung { opacity: 0 !important; }
   #schlagInfo {
     position: fixed; left: calc(env(safe-area-inset-left) + 8px); top: calc(env(safe-area-inset-top) + 100px);
-    background: rgba(9,28,15,.74); border-radius: 12px; padding: 6px 10px; font-size: 13px; line-height: 1.35;
-    pointer-events: none; transition: opacity .6s;
+    background: rgba(22,18,37,.86); border-radius: 12px; padding: 6px 10px; font-size: 13px; line-height: 1.35;
+    pointer-events: none; transition: opacity .6s; border: 2px solid #fff; border-left: 6px solid #ffd84f; box-shadow: 3px 3px 0 rgba(0,0,0,.5); font-style: italic;
   }
 
   /* ---------- Schwung-Fenster: groß und gut zu sehen, auch aus dem Augenwinkel ---------- */
   #schwung {
     position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
-    background: rgba(8, 20, 12, .86); text-align: center; padding: 24px; box-sizing: border-box; transition: background .2s;
+    --grund: rgba(22, 18, 37, .9);
+    background: repeating-conic-gradient(from 0deg at 50% 46%, rgba(255,255,255,.07) 0 5deg, transparent 5deg 13deg), var(--grund);
+    text-align: center; padding: 24px; box-sizing: border-box; font-style: italic;
   }
-  #schwung.bereit { background: rgba(30, 150, 60, .92); }
-  #schwung.probe { background: rgba(10, 30, 50, .88); }
-  #schwung.probe.bereit { background: rgba(25, 95, 160, .92); }
+  #schwung.bereit { --grund: rgba(24, 160, 80, .93); }
+  #schwung.probe { --grund: rgba(20, 40, 110, .9); }
+  #schwung.probe.bereit { --grund: rgba(30, 120, 220, .93); }
   #schwungArt { position: absolute; top: calc(env(safe-area-inset-top) + 18px); left: calc(env(safe-area-inset-left) + 16px);
     font-weight: 900; letter-spacing: .12em; font-size: 14px; opacity: .85; }
   #schwungErgebnis { font-size: clamp(22px, 6.5vw, 34px); font-weight: 800; min-height: 1.3em; }
   #schwungEcht { margin-top: 8px; }
-  #schwungText { font-size: clamp(30px, 9vw, 64px); font-weight: 900; line-height: 1.1; }
+  #schwungText { font-size: clamp(30px, 9vw, 64px); font-weight: 900; line-height: 1.1; color: #fff36b; transform: rotate(-3deg);
+    font-family: "Arial Black", "Helvetica Neue", Impact, system-ui, sans-serif; -webkit-text-stroke: 8px #161225; paint-order: stroke fill; text-shadow: 4px 5px 0 #161225; }
+  #schwungErgebnis, #schwungArt { -webkit-text-stroke: 5px #161225; paint-order: stroke fill; }
   #schwungHinweis { font-size: 16px; max-width: 460px; opacity: .9; line-height: 1.4; }
   #schwungAbbruch { pointer-events: auto; position: absolute; top: calc(env(safe-area-inset-top) + 12px); right: calc(env(safe-area-inset-right) + 12px);
-    background: rgba(255,255,255,.15); padding: 10px 16px; border-radius: 12px; font-size: 15px; }
-  #schwungBalken { position: relative; width: min(70vw, 360px); height: 16px; border-radius: 8px; background: rgba(255,255,255,.2); overflow: hidden; }
-  #schwungFuell { height: 100%; width: 0; background: #fff; }
+    background: rgba(22,18,37,.8); border: 2px solid #fff; box-shadow: 3px 3px 0 rgba(0,0,0,.5); padding: 9px 15px; border-radius: 12px; font-size: 15px; font-weight: 800; }
+  #schwungBalken { position: relative; width: min(70vw, 360px); height: 20px; border-radius: 7px; background: rgba(22,18,37,.8); overflow: hidden; border: 3px solid #161225; box-shadow: 0 0 0 2px #fff, 4px 4px 0 2px rgba(0,0,0,.45); transform: skewX(-12deg); }
+  #schwungFuell { height: 100%; width: 0; background: linear-gradient(rgba(255,255,255,.5), rgba(255,255,255,0) 45%), linear-gradient(90deg, #4fe0ff, #fff36b); }
   #schwungMarke { position: absolute; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: #ffd84f; left: 76.9%; }
 
   /* ---------- Menüs ---------- */
   .menue {
     position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
     padding: calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 12px); box-sizing: border-box;
-    background: radial-gradient(ellipse at 50% 30%, rgba(40,30,110,.86), rgba(12,8,34,.96)); overflow: auto; gap: 10px;
+    background: radial-gradient(rgba(255,255,255,.07) 1.6px, transparent 2.2px) 0 0 / 14px 14px, radial-gradient(ellipse at 50% 30%, rgba(40,30,110,.86), rgba(12,8,34,.96)); overflow: auto; gap: 10px;
   }
   /* Titel: Der gezeichnete Hintergrund scheint durch */
   #titel, #fernTitel { background: radial-gradient(ellipse at 50% 30%, rgba(30,20,80,.35), rgba(12,8,34,.72)); }
@@ -170,6 +183,8 @@
     .tafel { padding: 6px 12px; gap: 5px; }
     .gross { padding: 9px 28px; font-size: 17px; }
     .sicherheit { font-size: 12px; }
+    #namen .spielerWahl { width: 76px; }
+    #namen .figurKnopf { width: 56px; border-radius: 12px; }
   }
   .menue h1 {
     margin: 0; font-size: clamp(30px, 9vw, 64px); font-weight: 900; letter-spacing: -.02em; line-height: 1.1; font-style: italic; transform: rotate(-3deg); white-space: nowrap;
@@ -177,20 +192,31 @@
     -webkit-text-stroke: 9px #161225; paint-order: stroke fill; text-shadow: 4px 6px 0 #161225;
   }
   .menue h1 span { color: #fff36b; }
-  .menue h2 { margin: 0; font-size: 26px; }
+  .menue h2 { margin: 0; font-size: clamp(22px, 6.4vw, 32px); font-weight: 900; font-style: italic; color: #fff36b; transform: rotate(-2deg); text-align: center;
+    font-family: "Arial Black", "Helvetica Neue", Impact, system-ui, sans-serif; -webkit-text-stroke: 7px #161225; paint-order: stroke fill; text-shadow: 3px 4px 0 #161225; }
   .unter { margin: 0; opacity: .85; font-size: 15px; text-align: center; }
   .tafel { background: rgba(22,18,37,.8); border: 2px solid #fff; box-shadow: 4px 4px 0 rgba(0,0,0,.45); border-radius: 18px; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; width: min(92vw, 460px); box-sizing: border-box; }
   .zeile { display: flex; align-items: center; gap: 8px; justify-content: space-between; flex-wrap: wrap; }
   .zeile > span { font-size: 14px; opacity: .85; }
   .wahl { display: flex; gap: 6px; }
   .wahl button, .klein {
-    pointer-events: auto; background: rgba(255,255,255,.12); padding: 8px 12px; border-radius: 10px; font-size: 14px;
+    pointer-events: auto; background: rgba(255,255,255,.1); padding: 7px 11px; border-radius: 10px; font-size: 14px; font-style: italic; font-weight: 700;
+    border: 2px solid rgba(255,255,255,.35); transform: skewX(-6deg);
   }
-  .wahl button.an { background: #ffd84f; color: #2b1a00; font-weight: 800; }
-  #namen { display: flex; flex-wrap: wrap; gap: 6px; }
+  .wahl button.an { background: linear-gradient(#fff36b, #ffb52f); color: #2b1a00; font-weight: 900; border-color: #161225; box-shadow: 0 0 0 2px #fff, 3px 3px 0 2px rgba(0,0,0,.4); }
+  /* Spieler: Bild der Figur (Tippen wechselt sie) und Name */
+  #namen { display: flex; gap: 6px; justify-content: center; }
+  .spielerWahl { display: flex; flex-direction: column; align-items: center; gap: 5px; width: calc((100% - 18px) / 4); max-width: 96px; min-width: 0; }
+  .figurKnopf { pointer-events: auto; position: relative; width: calc(100% - 10px); aspect-ratio: 1; border-radius: 16px; overflow: hidden; border: 3px solid #161225;
+    box-shadow: 0 0 0 3px var(--farbe, #fff), 4px 5px 0 3px rgba(0,0,0,.45); transform: rotate(-2deg); }
+  .spielerWahl:nth-child(even) .figurKnopf { transform: rotate(2deg); }
+  .figurKnopf canvas { width: 100%; height: 100%; display: block; }
+  .figurKnopf span { position: absolute; left: 0; right: 0; bottom: 0; font-size: 12px; font-weight: 900; font-style: italic; text-align: center;
+    background: rgba(22,18,37,.82); padding: 1px 0 2px; letter-spacing: .04em; }
+  .figurKnopf:active { filter: brightness(1.25); }
   #namen input {
-    width: 92px; font: inherit; font-size: 14px; padding: 6px 8px; border-radius: 8px; border: 2px solid transparent;
-    background: rgba(255,255,255,.9); color: #123; box-sizing: border-box;
+    width: 100%; font: inherit; font-size: 13px; font-weight: 700; padding: 5px 3px; border-radius: 8px; border: 2px solid #161225; text-align: center;
+    background: rgba(255,255,255,.94); color: #161225; box-sizing: border-box;
   }
   .gross {
     pointer-events: auto; background: linear-gradient(#fff36b, #ff8a1f); color: #2b1a00; font-weight: 900; font-size: 19px; font-style: italic;
@@ -203,16 +229,17 @@
   #titel .tafel .unter { text-shadow: none; }
 
   /* ---------- Scorekarte ---------- */
-  .tabelle { overflow-x: auto; max-width: 96vw; }
-  table { border-collapse: collapse; font-size: 13px; background: #f6f1e1; color: #1d2b1f; border-radius: 10px; overflow: hidden; }
-  th, td { padding: 4px 5px; text-align: center; min-width: 20px; border: 1px solid #d9d0b4; }
-  th { background: #3a2f8a; color: #fff; font-weight: 700; }
-  td.name { text-align: left; font-weight: 700; white-space: nowrap; }
-  td.summe, th.summe { background: #e6dcc0; font-weight: 800; }
-  th.summe { background: #241c5e; }
-  td .unter-par { display: inline-block; min-width: 18px; border: 2px solid #c62828; border-radius: 50%; }
-  td .ueber-par { display: inline-block; min-width: 18px; border: 2px solid #1d2b1f; }
-  td.jetzt { background: #fff3b0; }
+  .tabelle { overflow-x: auto; max-width: 96vw; padding: 4px 8px 8px 4px; }
+  table { border-collapse: separate; border-spacing: 0; font-size: 13px; background: #fffbea; color: #161225; border-radius: 12px; overflow: hidden;
+    border: 3px solid #161225; box-shadow: 0 0 0 2px #fff, 5px 5px 0 2px rgba(0,0,0,.45); font-style: italic; font-weight: 700; }
+  th, td { padding: 4px 5px; text-align: center; min-width: 20px; border-right: 1px solid #e0d6b4; border-bottom: 1px solid #e0d6b4; }
+  th { background: linear-gradient(#5a48d8, #2f2590); color: #fff; font-weight: 900; border-color: #241c5e; }
+  td.name { text-align: left; font-weight: 900; white-space: nowrap; }
+  td.summe { background: #ffe27a; font-weight: 900; }
+  th.summe { background: linear-gradient(#ff9d1f, #e8632a); }
+  td .unter-par { display: inline-block; min-width: 18px; border: 2px solid #e8413a; border-radius: 50%; color: #c62828; }
+  td .ueber-par { display: inline-block; min-width: 18px; border: 2px solid #161225; }
+  td.jetzt { background: #fff36b; }
 </style>
 </head>
 <body>
@@ -221,7 +248,7 @@
 <div id="spielAnzeige" hidden>
   <div id="oben">
     <div class="feld" id="lochInfo"><b>Loch 1</b><span>Par 4 · 360 m</span></div>
-    <div class="feld" id="spielerInfo"><b>Spieler 1</b><span>Schlag 1</span></div>
+    <div class="feld" id="spielerInfo"><canvas id="spielerBild" width="96" height="96"></canvas><div><b>Spieler 1</b><span>Schlag 1</span></div></div>
     <div class="feld" id="windInfo"><canvas id="windPfeil" width="60" height="60"></canvas><div style="display:flex;flex-direction:column"><b id="windWert">0</b><span>km/h</span></div></div>
   </div>
   <div id="abstand">Fahne 0 m</div>
@@ -418,6 +445,7 @@ function lageFaktor(lage, s) {
 // wald (Anteil der Bäume am Rand, 1 = dichter Wald), farben für die Flächen und drei Farbsätze für die Bäume.
 const LINDENHAIN = {
   name: 'Lindenhain', kurz: 'Parklandschaft unter Linden. Der Platz zum Einspielen.', wind: 1, wald: 1,
+  himmel: ['#1f6fe0', '#5db4ff', '#d8f3ff', '#a8cdf5'], ferne: 'wald', luft: 'blatt',
   farben: { aussen: '#1b5a38', umriss: '#17402a', rough: '#3d9e48', fairway: '#6fd65c', abschlag: '#86e06a', vorgruen: '#7fdc62', gruen: '#a2ee74', baumRand: '#12301c' },
   baeume: [['#7ad64c', '#42a63a', '#1f6e2e'], ['#96dc4a', '#52b236', '#2a7826'], ['#58cf80', '#2fa05c', '#176a3e']],
   loecher: [
@@ -471,6 +499,7 @@ const LINDENHAIN = {
 // Möwenklippe: Dünenplatz am Meer. Kaum Bäume, viel Sand, das Meer liegt oft längs der Bahn, und es weht kräftig.
 const MOEWENKLIPPE = {
   name: 'Möwenklippe', kurz: 'Dünen am Meer: kaum Bäume, viel Sand und kräftiger Wind.', wind: 1.5, wald: 0.22,
+  himmel: ['#0f7ad8', '#4cc6f5', '#e2fbff', '#9fd8f0'], ferne: 'meer', luft: 'moewe',
   farben: { aussen: '#d9c27c', umriss: '#6a5a25', rough: '#9fbf52', fairway: '#8fdc5e', abschlag: '#a6e86c', vorgruen: '#9be468', gruen: '#b8f47c', baumRand: '#1c3a2a' },
   baeume: [['#6fc0a0', '#3f9478', '#1f6450'], ['#a8cf5a', '#6fa03a', '#3f6e26'], ['#5fb48a', '#35866a', '#195a48']],
   loecher: [
@@ -525,6 +554,7 @@ const MOEWENKLIPPE = {
 // Kirschtal: enge Bahnen zwischen blühenden Kirschbäumen, überall Bäche und Teiche, die Grüns hängen stärker.
 const KIRSCHTAL = {
   name: 'Kirschtal', kurz: 'Kirschblüte im Tal: enge Bahnen, Bäche und schräge Grüns.', wind: 0.75, wald: 1,
+  himmel: ['#5a6fe0', '#b99af5', '#ffe0ec', '#d8b8f0'], ferne: 'berg', luft: 'bluete',
   farben: { aussen: '#245a44', umriss: '#1c4034', rough: '#46a868', fairway: '#84e07c', abschlag: '#9cea8a', vorgruen: '#90e684', gruen: '#b4f690', baumRand: '#5a1f3f' },
   baeume: [['#ffd0e4', '#ff9cc6', '#d8609a'], ['#ffe6f0', '#ffb6d6', '#e478aa'], ['#ffc0dc', '#f884b6', '#c24c88']],
   loecher: [
@@ -824,7 +854,7 @@ function zugBeginnen(nameZeigen) {
   zustand = 'zielen';
   meter.an = false;
   musikStopp(0.5);
-  if (nameZeigen) meldung(`${sp.name} ist dran`, '', 1.4);
+  if (nameZeigen) { if (animeAn) reaktionZeigen('dran', aktiv); else meldung(`${sp.name} ist dran`, '', 1.4); }
   speichereStand();
   aktualisiereAnzeige();
 }
@@ -1799,8 +1829,8 @@ function animeAufraeumen() {
 // Gesicht zum Ergebnis, mit kurzem Musikstück. Geht auch an das zweite Gerät.
 function reaktionZeigen(art, i) {
   if (sendet()) runde.sende({ t: 'r', a: art, i });
-  musikErgebnis(art);
-  if (animeAn) reaktion = { art, t: 0, dauer: art === 'super' ? 2.6 : art === 'jubel' ? 2.4 : 1.5, i: i | 0 };
+  if (art !== 'dran') musikErgebnis(art);
+  if (animeAn) reaktion = { art, t: 0, dauer: art === 'super' ? 2.6 : art === 'jubel' ? 2.4 : art === 'dran' ? 1.3 : 1.5, i: i | 0 };
 }
 function effekt(art, x, y, stufe) {
   if (sendet()) runde.sende({ t: 'e', a: art, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, s: stufe });
@@ -1822,17 +1852,36 @@ function animeSchritt(dt) {
 const misch = (a, b, k) => a + (b - a) * k;
 const weich = (u) => { u = klemme(u, 0, 1); return u * u * (3 - 2 * u); };
 function farbMisch(a, b, k) {
+  // gibt wieder #rrggbb zurück, damit man gemischte Farben weiter mischen kann
   const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
-  return `rgb(${Math.round(misch(pa >> 16, pb >> 16, k))},${Math.round(misch((pa >> 8) & 255, (pb >> 8) & 255, k))},${Math.round(misch(pa & 255, pb & 255, k))})`;
+  const r = Math.round(misch(pa >> 16, pb >> 16, k)), gr = Math.round(misch((pa >> 8) & 255, (pb >> 8) & 255, k)), bl = Math.round(misch(pa & 255, pb & 255, k));
+  return '#' + ((1 << 24) | (r << 16) | (gr << 8) | bl).toString(16).slice(1);
 }
 const TINTE = '#161225', HAUT = '#ffd9b5', HAUT_SCHATTEN = '#efb78c';
 // Vier Figuren, eine je Spieler: Haarfarbe, Hemd in der Ballfarbe, Augenfarbe, mit oder ohne Zopf
+// Sechs eigene Figuren, ganz im Code gezeichnet. Jede hat Frisur, Augen, Kleidung und ein Extra.
+// frisur: stachel | zopf | lang | wild | zwei | kurz     pony: zacken | weich | seite
+// bein: hose | rock | kurz     extra: schirm | spange | band | schleife | kappe
 const FIGUREN = [
-  { haar: '#2a2f55', hemd: '#ffffff', streif: '#e8413a', auge: '#3b7bdc', zopf: false },
-  { haar: '#d9632b', hemd: '#ffd84f', streif: '#ffffff', auge: '#2e9a57', zopf: true },
-  { haar: '#5a3a86', hemd: '#ff7a6b', streif: '#ffffff', auge: '#b23c6f', zopf: false },
-  { haar: '#18a39a', hemd: '#6fd6ff', streif: '#ffffff', auge: '#e09a1f', zopf: true },
+  { name: 'Ren',  haar: '#2b3470', auge: '#3d8cf0', augen: 'scharf', frisur: 'stachel', pony: 'zacken',
+    hemd: '#ffffff', streif: '#e8413a', hose: '#27305c', bein: 'hose', extra: '', haut: '#ffdcbc', schatten: '#f0b790' },
+  { name: 'Hana', haar: '#f0742c', auge: '#2faa5f', augen: 'rund', frisur: 'zopf', pony: 'weich', frau: true,
+    hemd: '#ffd84f', streif: '#ffffff', hose: '#ffffff', bein: 'rock', extra: 'schirm', haut: '#ffe0c4', schatten: '#f2bd98' },
+  { name: 'Yuki', haar: '#8a6ad8', auge: '#e0488f', augen: 'rund', frisur: 'lang', pony: 'seite', frau: true,
+    hemd: '#ff7a6b', streif: '#ffffff', hose: '#2f2a5e', bein: 'rock', extra: 'spange', haut: '#ffe6d2', schatten: '#f2c2a6' },
+  { name: 'Kai',  haar: '#16a8a0', auge: '#f0a020', augen: 'scharf', frisur: 'wild', pony: 'zacken',
+    hemd: '#6fd6ff', streif: '#ffffff', hose: '#f4f4fa', bein: 'hose', extra: 'band', haut: '#f6cfa6', schatten: '#dfa77c' },
+  { name: 'Mio',  haar: '#ff86b6', auge: '#3aa4ec', augen: 'rund', frisur: 'zwei', pony: 'weich', frau: true,
+    hemd: '#ffffff', streif: '#ff5f9e', hose: '#ff5f9e', bein: 'rock', extra: 'schleife', haut: '#ffe2cc', schatten: '#f3bfa0' },
+  { name: 'Taro', haar: '#5a3420', auge: '#58b64a', augen: 'scharf', frisur: 'kurz', pony: 'seite',
+    hemd: '#3fbf6a', streif: '#fff36b', hose: '#e9dcc0', bein: 'kurz', extra: 'kappe', haut: '#e2a878', schatten: '#c5855a' },
 ];
+// Welcher Spieler welche Figur spielt (im Titel wählbar)
+let figurWahl = lade('figuren', [0, 1, 2, 3]);
+if (!Array.isArray(figurWahl)) figurWahl = [0, 1, 2, 3];
+function figurNr(i) { const n = (fern.an && fern.fig ? fern.fig : figurWahl)[(i | 0) % 4]; return Number.isInteger(n) && n >= 0 && n < FIGUREN.length ? n : (i | 0) % FIGUREN.length; }
+function figurVon(i) { return FIGUREN[figurNr(i)]; }
+
 const COMIC_SCHRIFT = '"Arial Black", "Helvetica Neue", Impact, system-ui, sans-serif';
 // Schrift wie im Comic: dicker dunkler Rand, weißer Innenrand, Farbverlauf. o: dreh, oben, unten (Farben), breit (größte Breite), gross (Maßstab)
 function comicText(text, x, y, groesse, o) {
@@ -1898,121 +1947,340 @@ function bandRand(cy, halb, schraeg) {
   }
 }
 
-// Der Kopf von vorn. Gezeichnet um den Nullpunkt mit Radius 1 (y nach unten).
-// gesicht: ernst | schrei | freude | schock | naja. glut 0 bis 1: Die Haare stellen sich auf und werden golden.
-function zeichneKopf(fig, o) {
-  const glut = o.glut || 0, t = o.t || 0, gesicht = o.gesicht || 'ernst';
-  const haar = farbMisch(fig.haar, '#ffe14a', glut);
-  const P = (w, r) => [Math.sin(w) * r, -Math.cos(w) * r];
-  g.lineJoin = 'round'; g.lineCap = 'round';
-  g.strokeStyle = TINTE; g.lineWidth = 0.09;
-  // Zopf: hängt zur Seite, bei Glut weht er nach oben
-  if (fig.zopf) {
-    const ex = misch(-1.75, -1.45, glut) + Math.sin(t * 7) * 0.06, ey = misch(0.95, -1.7, glut);
-    g.beginPath(); g.moveTo(-0.7, -0.55);
-    g.quadraticCurveTo(misch(-1.7, -1.5, glut), misch(-0.5, -0.9, glut), ex, ey);
-    g.quadraticCurveTo(misch(-1.1, -0.95, glut), misch(0.2, -0.6, glut), -0.82, 0.12);
-    g.closePath(); g.fillStyle = haar; g.fill(); g.stroke();
-  }
-  // Haarzacken rund um den Kopf
-  g.beginPath();
-  const n = 9;
+//FIGUR_ANFANG
+// --- Haare: Alles besteht aus Locken. Eine Locke ist [x0, y0, x1, y1, spitzeX, spitzeY, bogen]:
+// die Wurzel reicht von (x0, y0) bis (x1, y1), bogen wölbt beide Seiten in dieselbe Richtung.
+// Bei Glut richten sich alle Spitzen nach oben, deshalb braucht der Superschlag keine eigene Frisur.
+function lockeSpiegeln(l) { return [-l[2], l[3], -l[0], l[1], -l[4], l[5], -l[6]]; }
+function beideSeiten(liste) { return liste.concat(liste.map(lockeSpiegeln)); }
+const PONY = {
+  zacken: [[-0.97, -0.5, -0.6, -0.88, -0.8, 0.0, 0.1], [-0.72, -0.8, -0.3, -0.94, -0.44, -0.1, 0.12], [-0.42, -0.92, 0.06, -0.96, -0.1, 0.06, 0.1],
+    [-0.04, -0.96, 0.42, -0.92, 0.3, -0.14, -0.1], [0.3, -0.94, 0.72, -0.8, 0.6, -0.02, -0.12], [0.6, -0.88, 0.97, -0.5, 0.85, 0.04, -0.1]],
+  weich: [[-0.96, -0.55, -0.45, -0.92, -0.7, 0.0, 0.2], [-0.62, -0.86, -0.05, -0.98, -0.32, -0.12, 0.16], [-0.22, -0.97, 0.3, -0.97, 0.02, -0.06, 0.12],
+    [0.12, -0.98, 0.66, -0.86, 0.42, -0.12, -0.16], [0.5, -0.9, 0.96, -0.55, 0.72, 0.0, -0.2]],
+  seite: [[-0.97, -0.5, -0.55, -0.92, -0.62, -0.02, -0.16], [-0.68, -0.88, -0.1, -0.99, -0.06, -0.12, -0.2], [-0.22, -0.98, 0.42, -0.94, 0.42, -0.06, -0.2],
+    [0.3, -0.95, 0.8, -0.76, 0.8, 0.0, -0.18], [0.68, -0.84, 0.98, -0.5, 0.94, 0.14, -0.1]],
+};
+// Strähnen vor den Ohren
+const STRAEHNE = {
+  kurz: beideSeiten([[-1.0, -0.4, -0.78, -0.5, -0.9, 0.32, 0.1]]),
+  lang: beideSeiten([[-1.02, -0.4, -0.76, -0.5, -0.9, 0.98, 0.12]]),
+};
+// Haare hinter dem Kopf
+function stachelKranz(n, weite, lang) {
+  const liste = [];
   for (let k = 0; k < n; k++) {
-    const u = k / (n - 1) * 2 - 1, w = u * 2.0;
-    const spitze = w * misch(1.05, 0.5, glut) + Math.sin(t * 9 + k * 1.7) * 0.05 * (0.3 + glut);
-    const lang = (0.4 + 0.2 * ((k * 7) % 3) / 2) * misch(1, 2.2, glut) * (1 - 0.3 * Math.abs(u) * glut);
-    const a = P(w - 0.21, 0.97), b = P(spitze, 1 + lang), c = P(w + 0.21, 0.97);
-    if (k) g.lineTo(a[0], a[1]); else g.moveTo(a[0], a[1]);
-    g.lineTo(b[0], b[1]); g.lineTo(c[0], c[1]);
+    const u = k / (n - 1) * 2 - 1, w = u * weite, r = lang * (1 + 0.16 * ((k * 7) % 3 - 1)) * (1 - 0.12 * Math.abs(u));
+    const P = (wi, ra) => [Math.sin(wi) * ra, -Math.cos(wi) * ra - 0.08];
+    const a = P(w - weite / n * 1.3, 0.92), b = P(w + weite / n * 1.3, 0.92), c = P(w * 1.08, r);
+    liste.push([a[0], a[1], b[0], b[1], c[0], c[1], -u * 0.14]);
   }
-  g.closePath(); g.fillStyle = haar; g.fill(); g.stroke();
-  // Gesicht mit spitzem Kinn, links im Schatten
-  const gesichtPfad = () => {
-    g.beginPath(); g.moveTo(-0.92, -0.15);
-    g.bezierCurveTo(-0.95, -1.05, 0.95, -1.05, 0.92, -0.15);
-    g.bezierCurveTo(0.9, 0.55, 0.35, 0.95, 0, 1.08);
-    g.bezierCurveTo(-0.35, 0.95, -0.9, 0.55, -0.92, -0.15);
+  return liste;
+}
+// Vom Pony bleibt bei Glut jede zweite Locke in der Stirn (achter Wert: wie stark die Locke der Glut folgt)
+for (const k in PONY) PONY[k].forEach((l, i) => { l[7] = i % 2 ? 1 : 0.06; });
+const HINTEN = {
+  stachel: stachelKranz(9, 1.75, 1.5),
+  wild: stachelKranz(11, 2.25, 1.62),
+  kurz: stachelKranz(7, 1.6, 1.2),
+  zopf: beideSeiten([[-1.04, -0.5, -0.55, -0.2, -0.86, 0.62, -0.2]])
+    .concat([[0.05, -1.05, 0.9, -0.5, 1.85, 0.6, -0.4], [0.2, -1.08, 0.98, -0.62, 1.62, 1.15, -0.34], [0.3, -1.06, 0.9, -0.7, 1.36, 0.3, -0.28]]),
+  lang: beideSeiten([[-1.08, -0.5, -0.4, -0.3, -1.22, 2.25, 0.08], [-0.98, 0.0, -0.2, 0.3, -0.78, 2.62, 0.05]]).concat([[-0.55, 0.3, 0.55, 0.3, 0, 2.5, 0]]),
+  zwei: beideSeiten([[-1.04, -0.5, -0.6, -0.2, -0.88, 0.5, -0.2], [-1.12, -0.1, -0.7, -0.95, -2.05, 1.15, 0.34], [-1.12, -0.05, -0.74, -0.9, -1.7, 1.8, 0.3], [-1.06, -0.15, -0.8, -0.8, -1.32, 1.15, 0.24]]),
+};
+const GLUT_RAND = '#8a4700';   // goldene Haare bekommen einen warmen Rand statt Tinte
+function lockePfad(l, glut, t) {
+  const mx = (l[0] + l[2]) / 2, my = (l[1] + l[3]) / 2;
+  let tx = l[4], ty = l[5], bogen = l[6];
+  const lang = Math.hypot(tx - mx, ty - my);
+  tx += Math.sin(t * 2.3 + mx * 3 + my) * 0.03 * lang;          // die Haare leben
+  glut *= l[7] === undefined ? 1 : l[7];
+  if (glut > 0) {
+    const hoch = lang * 1.15 + 0.45;
+    const gx = mx * (1 + 0.5 * hoch) + Math.sin(t * 13 + mx * 6 + my * 4) * 0.07, gy = my - hoch;
+    tx = misch(tx, gx, glut); ty = misch(ty, gy, glut); bogen *= 1 - 0.7 * glut;
+  }
+  const dx = tx - mx, dy = ty - my, d = Math.hypot(dx, dy) || 1, nx = -dy / d * bogen * d, ny = dx / d * bogen * d;
+  g.beginPath(); g.moveTo(l[0], l[1]);
+  g.quadraticCurveTo((l[0] + tx) / 2 + nx, (l[1] + ty) / 2 + ny, tx, ty);
+  g.quadraticCurveTo((l[2] + tx) / 2 + nx * 0.3, (l[3] + ty) / 2 + ny * 0.3, l[2], l[3]);
+  g.closePath();
+}
+// Locken malen: erst alle Umrisse, dann alle Flächen (so bleiben keine Striche zwischen den Wurzeln), dann je eine Schattenhälfte
+function lockenMalen(liste, hell, dunkel, glut, t, strich) {
+  g.strokeStyle = glut > 0.5 ? GLUT_RAND : TINTE; g.lineWidth = strich * 2; g.lineJoin = 'round';
+  for (const l of liste) { lockePfad(l, glut, t); g.stroke(); }
+  for (const l of liste) {
+    lockePfad(l, glut, t); g.fillStyle = hell; g.fill();
+    // Schatten: die Hälfte der Locke, die von der Mitte des Kopfes wegzeigt
+    const mx = (l[0] + l[2]) / 2, my = (l[1] + l[3]) / 2, aussen = Math.abs(l[0]) > Math.abs(l[2]);
+    lockePfad(aussen ? [l[0], l[1], mx, my, l[4], l[5], l[6], l[7]] : [mx, my, l[2], l[3], l[4], l[5], l[6], l[7]], glut, t);
+    g.fillStyle = dunkel; g.fill();
+  }
+}
+function gesichtPfad() {
+  g.beginPath(); g.moveTo(-0.9, -0.25);
+  g.bezierCurveTo(-0.93, -1.06, 0.93, -1.06, 0.9, -0.25);
+  g.bezierCurveTo(0.9, 0.28, 0.8, 0.56, 0.5, 0.82);
+  g.bezierCurveTo(0.32, 0.97, 0.12, 1.07, 0, 1.07);
+  g.bezierCurveTo(-0.12, 1.07, -0.32, 0.97, -0.5, 0.82);
+  g.bezierCurveTo(-0.8, 0.56, -0.9, 0.28, -0.9, -0.25);
+  g.closePath();
+}
+// Haarkappe: der Schopf über der Stirn
+function kappePfad(ein) {
+  const e = ein || 0;
+  g.beginPath(); g.moveTo(-1.02 + e, -0.02);
+  g.bezierCurveTo(-1.1 + e, -1.24 + e, 1.1 - e, -1.24 + e, 1.02 - e, -0.02);
+  g.lineTo(0.86, -0.1 - e);
+  g.bezierCurveTo(0.8, -0.66, -0.8, -0.66, -0.86, -0.1 - e);
+  g.closePath();
+}
+// Ein Auge. Gezeichnet um seine Mitte, außen ist +x (das linke Auge wird gespiegelt).
+function zeichneAuge(fig, gesicht, glut, t, seite) {
+  const dunkel = '#1c1530';
+  if (gesicht === 'freude') {
+    // lachend geschlossen: ein dicker Bogen
+    g.beginPath(); g.moveTo(-0.24, 0.1); g.quadraticCurveTo(0.02, -0.3, 0.27, 0.08); g.lineTo(0.33, 0.02); g.lineTo(0.27, 0.13);
+    g.quadraticCurveTo(0.02, -0.14, -0.2, 0.13); g.closePath(); g.fillStyle = dunkel; g.fill();
+    return;
+  }
+  if (gesicht === 'schock') {
+    g.beginPath(); g.arc(0, 0, 0.25, 0, ZWEI_PI); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = dunkel; g.lineWidth = 0.05; g.stroke();
+    g.beginPath(); g.arc(0, 0, 0.04, 0, ZWEI_PI); g.fillStyle = dunkel; g.fill();
+    return;
+  }
+  const zwinkern = (gesicht === 'ernst' || gesicht === 'lachen') && ((t + 0.7) % 3.9) < 0.11;
+  let h = fig.augen === 'scharf' ? 0.74 : 1;
+  if (gesicht === 'naja') h *= 0.6;
+  if (gesicht === 'schrei') h *= 0.86;
+  if (zwinkern) {
+    g.beginPath(); g.moveTo(-0.23, 0.04); g.quadraticCurveTo(0.02, 0.16, 0.27, 0.0); g.strokeStyle = dunkel; g.lineWidth = 0.06; g.lineCap = 'round'; g.stroke();
+    return;
+  }
+  const weiss = () => {
+    g.beginPath(); g.moveTo(-0.23, 0.03);
+    g.bezierCurveTo(-0.17, -0.27 * h, 0.12, -0.33 * h, 0.26, -0.12 * h);
+    g.quadraticCurveTo(0.29, 0.08 * h, 0.2, 0.22 * h);
+    g.bezierCurveTo(0.08, 0.29 * h, -0.13, 0.27 * h, -0.23, 0.03);
+    g.closePath();
   };
-  gesichtPfad(); g.fillStyle = HAUT_SCHATTEN; g.fill();
-  g.save(); g.clip();
-  g.fillStyle = HAUT; g.beginPath(); g.ellipse(0.14, -0.1, 0.95, 1.08, 0, 0, ZWEI_PI); g.fill();
-  if (gesicht === 'freude') { g.fillStyle = 'rgba(255,110,120,0.45)'; for (const s of [-1, 1]) { g.beginPath(); g.ellipse(s * 0.6, 0.42, 0.17, 0.09, 0, 0, ZWEI_PI); g.fill(); } }
-  if (gesicht === 'schock') { g.strokeStyle = 'rgba(70,80,170,0.7)'; g.lineWidth = 0.045; for (let k = 0; k < 6; k++) { g.beginPath(); g.moveTo(-0.5 + k * 0.2, -0.95); g.lineTo(-0.5 + k * 0.2, -0.38 - (k % 2) * 0.1); g.stroke(); } }
+  const farbe = glut > 0.5 ? '#25d8c4' : fig.auge;
+  g.save();
+  weiss(); g.fillStyle = '#fff'; g.fill(); g.clip();
+  // Iris: oben dunkel, unten leuchtend
+  const ry = 0.27 * (0.55 + 0.45 * h) * (gesicht === 'schrei' ? 0.9 : 1), rx = gesicht === 'schrei' ? 0.14 : 0.165;
+  const verlauf = g.createLinearGradient(0, -ry, 0, ry);
+  verlauf.addColorStop(0, farbMisch(farbe, '#0a0828', 0.7)); verlauf.addColorStop(0.5, farbe); verlauf.addColorStop(1, farbMisch(farbe, '#ffffff', 0.45));
+  g.beginPath(); g.ellipse(0.015, 0.0, rx, ry, 0, 0, ZWEI_PI); g.fillStyle = verlauf; g.fill();
+  g.strokeStyle = farbMisch(farbe, '#0a0828', 0.75); g.lineWidth = 0.03; g.stroke();
+  g.beginPath(); g.ellipse(0.015, 0.0, rx * 0.4, ry * 0.46, 0, 0, ZWEI_PI); g.fillStyle = '#0d0a22'; g.fill();
+  // heller Halbmond unten in der Iris
+  g.beginPath(); g.ellipse(0.015, ry * 0.58, rx * 0.62, ry * 0.26, 0, 0, ZWEI_PI); g.fillStyle = farbMisch(farbe, '#ffffff', 0.62); g.globalAlpha = 0.8; g.fill(); g.globalAlpha = 1;
+  // Schatten vom Lid
+  g.fillStyle = 'rgba(40,30,90,0.3)'; g.fillRect(-0.3, -0.4, 0.6, 0.4 - 0.13 * h);
+  // Lichtpunkte: fest im Bild (Licht von links oben), deshalb gegen die Spiegelung gesetzt
+  g.fillStyle = '#fff';
+  g.beginPath(); g.ellipse(-0.075 * seite + 0.015, -ry * 0.42, 0.062, 0.075, 0, 0, ZWEI_PI); g.fill();
+  g.beginPath(); g.arc(0.075 * seite + 0.015, ry * 0.3, 0.03, 0, ZWEI_PI); g.fill();
   g.restore();
-  g.strokeStyle = TINTE; g.lineWidth = 0.09; gesichtPfad(); g.stroke();
-  // Augen
-  const iris = glut > 0.5 ? '#2fd6c0' : fig.auge;
-  for (const s of [-1, 1]) {
-    const ex = s * 0.42, ey = 0.08;
-    if (gesicht === 'freude') {
-      g.lineWidth = 0.1; g.beginPath(); g.arc(ex, ey + 0.14, 0.2, Math.PI * 1.15, Math.PI * 1.85); g.stroke();
-    } else if (gesicht === 'schock') {
-      g.fillStyle = '#fff'; g.lineWidth = 0.06; g.beginPath(); g.arc(ex, ey, 0.24, 0, ZWEI_PI); g.fill(); g.stroke();
-      g.fillStyle = TINTE; g.beginPath(); g.arc(ex, ey, 0.045, 0, ZWEI_PI); g.fill();
-    } else {
-      const offen = gesicht === 'naja' ? 0.55 : gesicht === 'schrei' ? 0.9 : 1;
-      g.save();
-      g.beginPath(); g.ellipse(ex, ey, 0.22, 0.29 * offen, 0, 0, ZWEI_PI); g.fillStyle = '#fff'; g.fill(); g.clip();
-      g.fillStyle = iris; g.beginPath(); g.ellipse(ex, ey + 0.02, 0.16, 0.25, 0, 0, ZWEI_PI); g.fill();
-      g.fillStyle = 'rgba(10,10,40,0.38)'; g.beginPath(); g.ellipse(ex, ey - 0.12, 0.17, 0.15, 0, 0, ZWEI_PI); g.fill();
-      g.fillStyle = TINTE; g.beginPath(); g.ellipse(ex, ey + 0.02, 0.06, 0.12, 0, 0, ZWEI_PI); g.fill();
-      g.fillStyle = '#fff'; g.beginPath(); g.arc(ex - 0.07, ey - 0.1, 0.06, 0, ZWEI_PI); g.fill();
-      g.beginPath(); g.arc(ex + 0.07, ey + 0.12, 0.03, 0, ZWEI_PI); g.fill();
-      g.restore();
-      // Oberes Lid: dick, außen mit Schwung
-      g.lineWidth = 0.09; g.beginPath(); g.moveTo(ex - s * 0.24, ey - 0.17 * offen);
-      g.quadraticCurveTo(ex, ey - 0.4 * offen, ex + s * 0.27, ey - 0.2 * offen); g.lineTo(ex + s * 0.31, ey - 0.3 * offen); g.stroke();
-      g.lineWidth = 0.035; g.beginPath(); g.moveTo(ex - 0.13, ey + 0.29 * offen); g.lineTo(ex + 0.13, ey + 0.29 * offen); g.stroke();
-    }
+  // Oberes Lid: dicke Wimper, die nach außen breiter wird und in einem Schwung endet
+  g.beginPath(); g.moveTo(-0.25, 0.05);
+  g.bezierCurveTo(-0.19, -0.3 * h, 0.12, -0.38 * h, 0.28, -0.15 * h);
+  g.lineTo(0.37, -0.24 * h); g.lineTo(0.32, -0.04 * h);
+  g.quadraticCurveTo(0.29, -0.06 * h, 0.26, -0.1 * h);
+  g.bezierCurveTo(0.12, -0.3 * h, -0.15, -0.23 * h, -0.22, 0.04);
+  g.closePath(); g.fillStyle = dunkel; g.fill();
+  if (fig.frau) { g.beginPath(); g.moveTo(0.24, -0.2 * h); g.lineTo(0.35, -0.36 * h); g.lineTo(0.3, -0.16 * h); g.closePath(); g.fill(); }
+  if (gesicht === 'naja') { g.beginPath(); g.moveTo(-0.24, -0.1); g.lineTo(0.3, -0.13); g.lineTo(0.3, -0.06); g.lineTo(-0.24, -0.04); g.closePath(); g.fill(); }
+  g.strokeStyle = dunkel; g.lineCap = 'round';
+  // Lidfalte und unterer Rand
+  g.lineWidth = 0.02; g.beginPath(); g.moveTo(-0.14, -0.36 * h - 0.02); g.quadraticCurveTo(0.06, -0.45 * h - 0.02, 0.24, -0.33 * h - 0.02); g.stroke();
+  g.lineWidth = 0.03; g.beginPath(); g.moveTo(0.22, 0.2 * h); g.quadraticCurveTo(0.12, 0.28 * h, 0.0, 0.28 * h); g.stroke();
+}
+// Der Kopf von vorn. Gezeichnet um den Nullpunkt mit Radius 1 (y nach unten).
+// gesicht: ernst | lachen | schrei | freude | schock | naja. glut 0 bis 1: Die Haare stellen sich auf und werden golden.
+// teil: 'hinten' malt nur die Haare hinter dem Kopf (vor dem Körper zu rufen), 'vorn' den Rest, ohne Angabe beides.
+function zeichneKopf(fig, o) {
+  const glut = o.glut || 0, t = o.t || 0, gesicht = o.gesicht || 'ernst', strich = 0.042;
+  const haar = farbMisch(fig.haar, '#ffe65a', glut), tief = farbMisch(haar, glut > 0.5 ? '#ff9a1a' : '#1a1048', glut > 0.5 ? 0.5 : 0.26);
+  const hinten = farbMisch(haar, glut > 0.5 ? '#ffb02a' : '#1a1048', glut > 0.5 ? 0.3 : 0.14), hintenTief = farbMisch(haar, glut > 0.5 ? '#f07a10' : '#140c3a', glut > 0.5 ? 0.6 : 0.34);
+  const haarRand = glut > 0.5 ? GLUT_RAND : TINTE;
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  if (o.teil !== 'vorn') {
+    if (glut > 0.3) { g.save(); g.shadowColor = '#fff2a0'; g.shadowBlur = 18 * glut; }
+    lockenMalen(HINTEN[fig.frisur], hinten, hintenTief, glut, t, strich);
+    if (glut > 0.3) g.restore();
+    if (o.teil === 'hinten') return;
   }
-  // Nase
-  g.lineWidth = 0.045; g.beginPath(); g.moveTo(0.02, 0.36); g.lineTo(0.07, 0.45); g.stroke();
+  // Ohren
+  for (const s of [-1, 1]) {
+    g.beginPath(); g.ellipse(s * 0.9, 0.14, 0.13, 0.21, s * 0.15, 0, ZWEI_PI);
+    g.fillStyle = fig.schatten; g.fill(); g.strokeStyle = TINTE; g.lineWidth = strich; g.stroke();
+  }
+  // Gesicht: Haut, Schatten am Rand und unter dem Pony, ein Hauch Rot auf den Wangen
+  gesichtPfad(); g.fillStyle = fig.schatten; g.fill();
+  g.save(); g.clip();
+  g.fillStyle = fig.haut; g.beginPath(); g.ellipse(0.1, -0.1, 0.93, 1.12, 0, 0, ZWEI_PI); g.fill();
+  g.save(); g.translate(0, 0.13); g.fillStyle = fig.schatten;
+  kappePfad(); g.fill();
+  for (const l of PONY[fig.pony]) { lockePfad(l, glut, t); g.fill(); }
+  g.restore();
+  const rot = gesicht === 'freude' ? 0.55 : gesicht === 'lachen' ? 0.36 : 0.2;
+  for (const s of [-1, 1]) {
+    const wange = g.createRadialGradient(s * 0.56, 0.5, 0, s * 0.56, 0.5, 0.26);
+    wange.addColorStop(0, `rgba(255,96,110,${rot})`); wange.addColorStop(1, 'rgba(255,96,110,0)');
+    g.fillStyle = wange; g.fillRect(s * 0.56 - 0.3, 0.2, 0.6, 0.6);
+  }
+  if (gesicht === 'freude') { g.strokeStyle = 'rgba(230,70,90,0.7)'; g.lineWidth = 0.028; for (const s of [-1, 1]) for (let k = -1; k <= 1; k++) { g.beginPath(); g.moveTo(s * 0.56 + k * 0.07 + 0.02, 0.44); g.lineTo(s * 0.56 + k * 0.07 - 0.02, 0.54); g.stroke(); } }
+  if (gesicht === 'schock') { g.strokeStyle = 'rgba(70,80,170,0.75)'; g.lineWidth = 0.04; for (let k = 0; k < 7; k++) { g.beginPath(); g.moveTo(-0.54 + k * 0.18, -0.95); g.lineTo(-0.54 + k * 0.18, -0.32 - (k % 2) * 0.1); g.stroke(); } }
+  g.restore();
+  gesichtPfad(); g.strokeStyle = TINTE; g.lineWidth = strich; g.stroke();
+  // Augen
+  for (const s of [-1, 1]) {
+    g.save(); g.translate(s * 0.43, 0.14); g.scale(s * 1.08, 1.08);
+    zeichneAuge(fig, gesicht, glut, t, s);
+    g.restore();
+  }
+  // Nase: ein kleiner Schatten
+  g.fillStyle = fig.schatten; g.beginPath(); g.moveTo(0.0, 0.4); g.lineTo(0.07, 0.5); g.lineTo(-0.02, 0.5); g.closePath(); g.fill();
+  g.strokeStyle = farbMisch(fig.schatten, TINTE, 0.35); g.lineWidth = 0.022; g.beginPath(); g.moveTo(-0.015, 0.505); g.lineTo(0.06, 0.505); g.stroke();
   // Mund
-  if (gesicht === 'schrei') {
-    g.beginPath(); g.moveTo(-0.2, 0.6); g.quadraticCurveTo(0, 0.52, 0.2, 0.6); g.quadraticCurveTo(0.26, 0.95, 0, 0.98); g.quadraticCurveTo(-0.26, 0.95, -0.2, 0.6); g.closePath();
-    g.fillStyle = '#7a1f2b'; g.fill();
+  g.strokeStyle = TINTE;
+  const mundOffen = (oben, breit, hoch) => {
+    g.beginPath(); g.moveTo(-breit, oben); g.quadraticCurveTo(0, oben - 0.05, breit, oben);
+    g.bezierCurveTo(breit * 1.05, oben + hoch * 0.8, breit * 0.5, oben + hoch, 0, oben + hoch);
+    g.bezierCurveTo(-breit * 0.5, oben + hoch, -breit * 1.05, oben + hoch * 0.8, -breit, oben);
+    g.closePath(); g.fillStyle = '#7a1f2b'; g.fill();
     g.save(); g.clip();
-    g.fillStyle = '#fff'; g.fillRect(-0.3, 0.5, 0.6, 0.15);
-    g.fillStyle = '#e8697a'; g.beginPath(); g.ellipse(0, 0.97, 0.15, 0.1, 0, 0, ZWEI_PI); g.fill();
-    g.restore(); g.lineWidth = 0.06; g.stroke();
-  } else if (gesicht === 'freude') {
-    g.beginPath(); g.moveTo(-0.25, 0.58); g.lineTo(0.25, 0.58); g.quadraticCurveTo(0.18, 0.95, 0, 0.95); g.quadraticCurveTo(-0.18, 0.95, -0.25, 0.58); g.closePath();
-    g.fillStyle = '#7a1f2b'; g.fill();
-    g.save(); g.clip(); g.fillStyle = '#e8697a'; g.beginPath(); g.ellipse(0, 0.96, 0.14, 0.1, 0, 0, ZWEI_PI); g.fill(); g.restore();
-    g.lineWidth = 0.06; g.stroke();
-  } else if (gesicht === 'schock') {
-    g.lineWidth = 0.06; g.beginPath(); g.moveTo(-0.22, 0.72);
-    for (let k = 1; k <= 6; k++) g.lineTo(-0.22 + k * 0.073, 0.72 + (k % 2 ? -0.07 : 0.05));
+    g.fillStyle = '#fff'; g.fillRect(-breit, oben - 0.06, breit * 2, 0.06 + hoch * 0.24);
+    g.fillStyle = '#f07a8a'; g.beginPath(); g.ellipse(0, oben + hoch * 1.02, breit * 0.62, hoch * 0.36, 0, 0, ZWEI_PI); g.fill();
+    g.restore(); g.lineWidth = 0.045; g.stroke();
+  };
+  if (gesicht === 'schrei') mundOffen(0.6, 0.2, 0.36);
+  else if (gesicht === 'freude') mundOffen(0.6, 0.24, 0.28);
+  else if (gesicht === 'lachen') {
+    g.lineWidth = 0.05; g.beginPath(); g.moveTo(-0.17, 0.68); g.quadraticCurveTo(0, 0.82, 0.17, 0.68); g.stroke();
+    g.lineWidth = 0.03; g.beginPath(); g.moveTo(-0.2, 0.66); g.lineTo(-0.16, 0.69); g.moveTo(0.2, 0.66); g.lineTo(0.16, 0.69); g.stroke();
+  }
+  else if (gesicht === 'schock') {
+    g.lineWidth = 0.05; g.beginPath(); g.moveTo(-0.22, 0.74);
+    for (let k = 1; k <= 6; k++) g.lineTo(-0.22 + k * 0.073, 0.74 + (k % 2 ? -0.07 : 0.05));
     g.stroke();
   } else {
-    g.lineWidth = 0.065; g.beginPath();
-    if (gesicht === 'naja') { g.moveTo(-0.14, 0.7); g.lineTo(0.16, 0.74); } else { g.moveTo(-0.14, 0.72); g.quadraticCurveTo(0, 0.66, 0.15, 0.7); }
+    g.lineWidth = 0.045; g.beginPath();
+    if (gesicht === 'naja') { g.moveTo(-0.13, 0.72); g.quadraticCurveTo(0, 0.7, 0.14, 0.76); } else { g.moveTo(-0.12, 0.72); g.quadraticCurveTo(0.01, 0.76, 0.13, 0.7); }
     g.stroke();
+    g.strokeStyle = fig.schatten; g.lineWidth = 0.03; g.beginPath(); g.moveTo(-0.05, 0.83); g.lineTo(0.06, 0.83); g.stroke();
   }
-  // Pony: Zacken in die Stirn, bei Glut nach oben gekämmt
-  const tief = misch(-0.16, -0.66, glut), hoch = misch(-0.56, -0.78, glut);
-  g.beginPath(); g.moveTo(-0.96, -0.08);
-  g.bezierCurveTo(-1.02, -1.13, 1.02, -1.13, 0.96, -0.08);
-  const pony = [[0.74, hoch], [0.56, tief + 0.03], [0.37, hoch], [0.13, tief - 0.05 * (1 - glut)], [-0.09, hoch], [-0.31, tief], [-0.5, hoch], [-0.7, tief + 0.05], [-0.86, hoch + 0.1]];
-  for (const p of pony) g.lineTo(p[0], p[1]);
-  g.closePath(); g.fillStyle = haar; g.fill(); g.lineWidth = 0.08; g.stroke();
-  // Glanz im Haar
-  g.strokeStyle = 'rgba(255,255,255,0.4)'; g.lineWidth = 0.1;
-  g.beginPath(); g.arc(0, -0.12, 0.8, Math.PI * 1.22, Math.PI * 1.5); g.stroke();
-  // Brauen: über dem Pony, wie im Anime
-  g.strokeStyle = TINTE; g.lineWidth = 0.1;
-  const innen = gesicht === 'schrei' ? 0.2 : gesicht === 'ernst' ? 0.11 : gesicht === 'naja' ? -0.02 : -0.08;
-  const braueY = gesicht === 'schock' ? -0.52 : -0.4;
+  // Haare vorn: Kappe, Strähnen, Pony. Die Kappe wird zuletzt noch einmal gefüllt, das löscht die Striche an den Wurzeln.
+  if (glut > 0.3) { g.save(); g.shadowColor = '#fff2a0'; g.shadowBlur = 14 * glut; }
+  kappePfad(); g.fillStyle = haar; g.fill(); g.strokeStyle = haarRand; g.lineWidth = strich; g.stroke();
+  const lang = fig.frisur === 'lang' || fig.frisur === 'zwei' || fig.frisur === 'zopf';
+  lockenMalen(STRAEHNE[lang ? 'lang' : 'kurz'], haar, tief, glut, t, strich);
+  lockenMalen(PONY[fig.pony], haar, tief, glut, t, strich);
+  if (glut > 0.3) g.restore();
+  kappePfad(0.035); g.fillStyle = haar; g.fill();
+  // Glanzband: ein heller Bogen quer über den Schopf, zweimal unterbrochen
+  g.save(); kappePfad(0.035); g.clip();
+  g.fillStyle = tief; g.globalAlpha = 0.7; g.beginPath(); g.ellipse(-0.98, -0.4, 0.3, 0.75, 0.2, 0, ZWEI_PI); g.fill(); g.globalAlpha = 1;
+  g.fillStyle = farbMisch(haar, '#ffffff', 0.55);
+  for (const st of [[-0.95, -0.42], [-0.32, 0.5], [0.6, 0.98]]) {
+    const n = 10;
+    g.beginPath();
+    for (let k = 0; k <= n; k++) { const w = misch(st[0], st[1], k / n); g.lineTo(Math.sin(w) * 0.9, -0.14 - Math.cos(w) * 0.84); }
+    for (let k = n; k >= 0; k--) { const w = misch(st[0], st[1], k / n), dick = 0.13 * Math.sin(Math.PI * k / n); g.lineTo(Math.sin(w) * (0.9 - dick), -0.14 - Math.cos(w) * (0.84 - dick)); }
+    g.closePath(); g.fill();
+  }
+  g.restore();
+  // Brauen: wie im Anime über den Haaren
+  g.fillStyle = farbMisch(haar, TINTE, 0.62);
+  const innen = gesicht === 'schrei' ? 0.24 : gesicht === 'ernst' ? 0.1 : gesicht === 'naja' ? -0.03 : -0.08;
+  const braueY = gesicht === 'schock' ? -0.5 : gesicht === 'freude' ? -0.42 : -0.33;
   for (const s of [-1, 1]) {
-    g.beginPath(); g.moveTo(s * 0.68, braueY - (gesicht === 'schock' ? 0 : 0.04));
-    g.quadraticCurveTo(s * 0.45, braueY - 0.08, s * 0.2, braueY + innen); g.stroke();
+    g.beginPath(); g.moveTo(s * 0.7, braueY - 0.03);
+    g.quadraticCurveTo(s * 0.46, braueY - 0.11, s * 0.2, braueY + innen - 0.035);
+    g.lineTo(s * 0.19, braueY + innen + 0.035);
+    g.quadraticCurveTo(s * 0.46, braueY - 0.04, s * 0.7, braueY - 0.03);
+    g.closePath(); g.fill();
   }
+  zeichneExtra(fig, glut, t, strich);
   // Schweißtropfen
   if (gesicht === 'schock' || gesicht === 'naja') {
     const ty = -0.45 + ((t * 0.5) % 0.4);
-    g.beginPath(); g.moveTo(0.98, ty - 0.2); g.quadraticCurveTo(1.16, ty + 0.1, 0.98, ty + 0.12); g.quadraticCurveTo(0.8, ty + 0.1, 0.98, ty - 0.2); g.closePath();
-    g.fillStyle = '#a9e4ff'; g.fill(); g.lineWidth = 0.05; g.stroke();
+    g.beginPath(); g.moveTo(1.0, ty - 0.24); g.quadraticCurveTo(1.2, ty + 0.1, 1.0, ty + 0.12); g.quadraticCurveTo(0.8, ty + 0.1, 1.0, ty - 0.24); g.closePath();
+    g.fillStyle = '#a9e4ff'; g.fill(); g.strokeStyle = TINTE; g.lineWidth = 0.045; g.stroke();
+    g.fillStyle = '#fff'; g.beginPath(); g.ellipse(0.95, ty + 0.02, 0.03, 0.06, 0.3, 0, ZWEI_PI); g.fill();
   }
+}
+// Das Extra jeder Figur: Schirmmütze, Spange, Stirnband, Schleifen oder Kappe. Bei Glut fliegt die Kopfbedeckung weg.
+function zeichneExtra(fig, glut, t, strich) {
+  g.strokeStyle = TINTE; g.lineWidth = strich;
+  const weg = glut > 0.35;
+  if (fig.extra === 'schirm' && !weg) {
+    g.beginPath(); g.moveTo(-1.03, -0.42); g.bezierCurveTo(-0.7, -0.78, 0.7, -0.78, 1.03, -0.42); g.lineTo(1.0, -0.24);
+    g.bezierCurveTo(0.7, -0.58, -0.7, -0.58, -1.0, -0.24); g.closePath(); g.fillStyle = '#fff'; g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(-0.92, -0.3); g.bezierCurveTo(-0.66, -0.56, 0.66, -0.56, 0.92, -0.3);
+    g.bezierCurveTo(0.6, -0.36, -0.6, -0.36, -0.92, -0.3); g.closePath(); g.fillStyle = fig.hemd; g.fill(); g.stroke();
+  } else if (fig.extra === 'band') {
+    g.beginPath(); g.moveTo(-1.03, -0.46); g.bezierCurveTo(-0.7, -0.8, 0.7, -0.8, 1.03, -0.46); g.lineTo(1.01, -0.3);
+    g.bezierCurveTo(0.7, -0.64, -0.7, -0.64, -1.01, -0.3); g.closePath(); g.fillStyle = '#e8413a'; g.fill(); g.stroke();
+    // die Enden flattern
+    for (const k of [0, 1]) {
+      const f = Math.sin(t * 6 + k * 1.4) * 0.12;
+      g.beginPath(); g.moveTo(1.0, -0.4); g.quadraticCurveTo(1.35, -0.5 + k * 0.2 + f, 1.62, -0.2 + k * 0.32 + f * 1.6);
+      g.lineTo(1.5, -0.08 + k * 0.32 + f * 1.6); g.quadraticCurveTo(1.3, -0.3 + k * 0.2 + f, 1.0, -0.3); g.closePath(); g.fill(); g.stroke();
+    }
+  } else if (fig.extra === 'spange' && !weg) {
+    g.fillStyle = '#fff36b';
+    for (const k of [0, 1]) { g.save(); g.translate(0.66, -0.36 + k * 0.13); g.rotate(-0.5); g.beginPath(); g.rect(-0.16, -0.035, 0.32, 0.07); g.fill(); g.stroke(); g.restore(); }
+  } else if (fig.extra === 'schleife') {
+    for (const s of [-1, 1]) {
+      g.save(); g.translate(s * 1.0, -0.6); g.scale(s, 1); g.rotate(-0.5); g.fillStyle = fig.streif;
+      for (const d of [-1, 1]) { g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(d * 0.2, -0.3, d * 0.36, -0.14); g.quadraticCurveTo(d * 0.4, 0.14, d * 0.3, 0.2); g.closePath(); g.fill(); g.stroke(); }
+      g.beginPath(); g.arc(0, 0, 0.08, 0, ZWEI_PI); g.fillStyle = '#fff'; g.fill(); g.stroke();
+      g.restore();
+    }
+  } else if (fig.extra === 'kappe' && !weg) {
+    g.beginPath(); g.moveTo(-1.05, -0.36); g.bezierCurveTo(-1.1, -1.34, 1.1, -1.34, 1.05, -0.36);
+    g.bezierCurveTo(0.6, -0.56, -0.6, -0.56, -1.05, -0.36); g.closePath(); g.fillStyle = fig.hemd; g.fill();
+    g.save(); g.clip(); g.fillStyle = 'rgba(20,10,60,0.2)'; g.beginPath(); g.ellipse(-0.9, -0.7, 0.4, 0.7, 0.2, 0, ZWEI_PI); g.fill();
+    g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-0.34, -0.5); g.bezierCurveTo(-0.3, -1.1, 0.3, -1.1, 0.34, -0.5); g.closePath(); g.fill(); g.restore();
+    g.stroke();
+    sternPfad(0, -0.78, 0.16, 5, 0.45, -Math.PI / 2); g.fillStyle = fig.streif; g.fill(); g.lineWidth = strich * 0.7; g.stroke(); g.lineWidth = strich;
+    g.beginPath(); g.moveTo(-1.0, -0.38); g.bezierCurveTo(-0.6, -0.58, 0.6, -0.58, 1.0, -0.38);
+    g.bezierCurveTo(0.7, -0.2, -0.7, -0.2, -1.0, -0.38); g.closePath(); g.fillStyle = farbMisch(fig.hemd, '#0a0a30', 0.3); g.fill(); g.stroke();
+  }
+}
+
+// --- Körper: Arme und Beine sind Ketten aus Gliedern, die sich verjüngen (statt gleich dicker Striche)
+function gliedPfad(a, b) {
+  const w = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  g.beginPath();
+  g.arc(a[0], a[1], a[2], w + Math.PI / 2, w + Math.PI * 1.5);
+  g.arc(b[0], b[1], b[2], w - Math.PI / 2, w + Math.PI / 2);
+  g.closePath();
+}
+// pkt: Liste von [x, y, radius]. farben: eine Farbe oder je Glied eine. Der Schatten liegt immer links.
+function kette(pkt, farben, strich) {
+  g.strokeStyle = TINTE; g.lineWidth = strich * 2;
+  for (let k = 0; k + 1 < pkt.length; k++) { gliedPfad(pkt[k], pkt[k + 1]); g.stroke(); }
+  for (let k = 0; k + 1 < pkt.length; k++) {
+    gliedPfad(pkt[k], pkt[k + 1]); g.fillStyle = Array.isArray(farben) ? farben[k] : farben; g.fill();
+    g.save(); g.clip();
+    g.translate(-Math.max(pkt[k][2], pkt[k + 1][2]) * 1.15, 0);
+    gliedPfad(pkt[k], pkt[k + 1]); g.fillStyle = 'rgba(46,20,96,0.22)'; g.fill();
+    g.restore();
+  }
+}
+// Gelenk zwischen zwei Punkten: wo liegt Ellbogen oder Knie? Reicht die Länge nicht, wird gestreckt.
+function gelenk(ax, ay, bx, by, l1, l2, tief) {
+  const dx = bx - ax, dy = by - ay, d = Math.hypot(dx, dy) || 0.001, summe = l1 + l2;
+  if (d >= summe * 0.995) return [ax + dx * l1 / summe, ay + dy * l1 / summe];
+  const u = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - u * u));
+  const mx = ax + dx / d * u, my = ay + dy / d * u, nx = -dy / d * h, ny = dx / d * h;
+  // von den zwei Lösungen die tiefere (Ellbogen hängen) oder die höhere
+  return (ny < 0) === tief ? [mx + nx, my + ny] : [mx - nx, my - ny];
 }
 
 // Der Schwung über die Zeit. a: Winkel der Hände um die Brust (0 = unten, minus = ausgeholt), c: Richtung des Schlägers
@@ -2030,72 +2298,206 @@ function schwungPose(t, p) {
 // o: a, c, ende, wisch (aus schwungPose), i (Spieler), glut, gesicht, kipp (Schieflage), hocke, t
 // Gibt zurück, wo der Schlägerkopf auf dem Bildschirm ist.
 function zeichneFigur(o) {
-  const fig = FIGUREN[(o.i | 0) % FIGUREN.length];
-  const ende = o.ende || 0, hocke = o.hocke || 0;
+  const fig = o.fig || figurVon(o.i), frau = !!fig.frau;
+  const ende = o.ende || 0, hocke = o.hocke || 0, strich = 0.0075;
   // Maße in Körperhöhen, y nach oben
-  const Hx = 0.05 * ende, Hy = 0.47 - hocke;                 // Hüfte
-  const Sx = Hx + Math.sin(o.a) * 0.035 + 0.03 * ende, Sy = Hy + 0.3;   // Schultermitte
-  const Cy = Sy - 0.05, R = 0.3, L = 0.45;                   // Drehpunkt der Arme, Armlänge, Schlägerlänge
+  const Hx = 0.05 * ende, Hy = 0.48 - hocke;                 // Hüfte
+  const Sx = Hx + Math.sin(o.a) * 0.035 + 0.03 * ende, Sy = Hy + 0.27;   // Schultermitte
+  const Cy = Sy - 0.05, R = 0.3, L = 0.47;                   // Drehpunkt der Arme, Abstand der Hände, Schlägerlänge
   const hx = Sx + Math.sin(o.a) * R, hy = Cy - Math.cos(o.a) * R;       // Hände
   const kx = hx + Math.sin(o.c) * L, ky = hy - Math.cos(o.c) * L;       // Schlägerkopf
+  // Der Oberkörper dreht sich mit: von vorn werden die Schultern schmaler
+  const dreh = Math.cos(klemme(o.a / 1.5, -1, 1) * 1.05);
+  const sw = (frau ? 0.118 : 0.14) * (0.5 + 0.5 * dreh), tw = frau ? 0.072 : 0.09, hw = frau ? 0.096 : 0.1;
+  const kopfR = 0.118, kopfX = misch(Hx, Sx, 0.7), kopfY = Sy + 0.176;
   g.save();
   g.translate(o.x, o.y); g.rotate(o.kipp || 0); g.scale(o.s, -o.s);
   g.lineJoin = 'round'; g.lineCap = 'round';
+  const kopf = (teil) => { g.save(); g.translate(kopfX, kopfY); g.scale(kopfR, -kopfR); zeichneKopf(fig, { glut: o.glut, gesicht: o.gesicht, t: o.t, teil }); g.restore(); g.lineJoin = 'round'; g.lineCap = 'round'; };
   // Wischspur des Schlägerkopfs
   if (o.wisch > 0.02) {
-    const phi = Math.atan2(kx - Sx, -(ky - Cy)), rho = Math.hypot(kx - Sx, ky - Cy), spanne = 1.9 * o.wisch, n = 14;
+    const phi = Math.atan2(kx - Sx, -(ky - Cy)), rho = Math.hypot(kx - Sx, ky - Cy), spanne = 1.9 * o.wisch, n = 16;
     g.beginPath();
     for (let k = 0; k <= n; k++) { const w = phi - spanne * (1 - k / n); g.lineTo(Sx + Math.sin(w) * (rho + 0.05), Cy - Math.cos(w) * (rho + 0.05)); }
     for (let k = n; k >= 0; k--) { const w = phi - spanne * (1 - k / n), r = rho + 0.05 - 0.16 * (k / n); g.lineTo(Sx + Math.sin(w) * r, Cy - Math.cos(w) * r); }
     g.closePath();
     g.fillStyle = `rgba(255,255,255,${0.85 * Math.min(1, o.wisch * 1.5)})`; g.fill();
   }
-  // Schläger
+  kopf('hinten');
+  // Schläger: Griff, Schaft, Kopf mit Glanz
+  const cx = Math.sin(o.c), cy = -Math.cos(o.c);
   g.beginPath(); g.moveTo(hx, hy); g.lineTo(kx, ky);
-  g.strokeStyle = TINTE; g.lineWidth = 0.036; g.stroke();
-  g.strokeStyle = '#d6dcea'; g.lineWidth = 0.016; g.stroke();
-  g.save(); g.translate(kx, ky); g.rotate(-o.c);
-  g.beginPath(); g.ellipse(0.02, -0.005, 0.05, 0.026, 0, 0, ZWEI_PI); g.fillStyle = '#4a5272'; g.fill(); g.strokeStyle = TINTE; g.lineWidth = 0.016; g.stroke();
+  g.strokeStyle = TINTE; g.lineWidth = 0.024; g.stroke();
+  g.strokeStyle = '#e4eaf6'; g.lineWidth = 0.01; g.stroke();
+  g.beginPath(); g.moveTo(hx - cx * 0.05, hy - cy * 0.05); g.lineTo(hx + cx * 0.09, hy + cy * 0.09);
+  g.strokeStyle = TINTE; g.lineWidth = 0.032; g.stroke(); g.strokeStyle = '#3a3f5c'; g.lineWidth = 0.018; g.stroke();
+  g.save(); g.translate(kx, ky); g.rotate(-o.c + Math.PI);
+  g.beginPath(); g.moveTo(-0.012, 0.02); g.bezierCurveTo(-0.02, -0.03, 0.03, -0.045, 0.075, -0.03); g.bezierCurveTo(0.1, -0.015, 0.09, 0.02, 0.06, 0.022); g.closePath();
+  g.fillStyle = '#39406a'; g.fill(); g.strokeStyle = TINTE; g.lineWidth = 0.012; g.stroke();
+  g.beginPath(); g.moveTo(0.012, -0.018); g.quadraticCurveTo(0.04, -0.03, 0.068, -0.018); g.strokeStyle = '#aeb8e6'; g.lineWidth = 0.007; g.stroke();
+  g.fillStyle = fig.streif === '#ffffff' ? fig.hemd : fig.streif; g.beginPath(); g.arc(0.035, 0.0, 0.009, 0, ZWEI_PI); g.fill();
   g.restore();
   // Beine und Schuhe: Im Durchschwung dreht das hintere Knie zum Ziel, die Ferse hebt sich
+  const sockeWeiss = '#ffffff';
   for (const s of [-1, 1]) {
     const hinten = s === -1 ? ende : 0;
-    const fx = s * 0.17 + 0.03 * hinten, fy = 0.035 + 0.03 * hinten, hueftX = Hx + s * 0.07;
-    const knieX = misch(hueftX, fx, 0.5) + s * 0.025 + 0.07 * hinten, knieY = Hy * 0.52;
-    g.beginPath(); g.moveTo(hueftX, Hy); g.lineTo(knieX, knieY); g.lineTo(fx, fy + 0.02);
-    g.strokeStyle = TINTE; g.lineWidth = 0.125; g.stroke();
-    g.strokeStyle = '#2b3358'; g.lineWidth = 0.09; g.stroke();
-    g.beginPath(); g.ellipse(fx + s * 0.02, fy, 0.078, 0.038, 0, 0, ZWEI_PI);
-    g.fillStyle = '#fff'; g.fill(); g.strokeStyle = TINTE; g.lineWidth = 0.022; g.stroke();
+    const fx = s * 0.15 + 0.03 * hinten, fy = 0.05 + 0.035 * hinten, hueftX = Hx + s * 0.058;
+    const knie = gelenk(hueftX, Hy, fx, fy, 0.225, 0.225, false);
+    knie[0] = misch(knie[0], misch(hueftX, fx, 0.5) + s * 0.02 + 0.06 * hinten, 0.7);
+    // Schuh
+    g.save(); g.translate(fx, fy - 0.05); g.scale(s, 1); g.rotate(hinten * 0.5);
+    g.beginPath(); g.moveTo(-0.045, 0.0); g.lineTo(0.1, 0.0); g.quadraticCurveTo(0.128, 0.004, 0.122, 0.03);
+    g.bezierCurveTo(0.11, 0.058, 0.06, 0.06, 0.035, 0.078); g.lineTo(-0.04, 0.078); g.quadraticCurveTo(-0.055, 0.04, -0.045, 0.0); g.closePath();
+    g.fillStyle = '#fff'; g.fill();
+    g.save(); g.clip();
+    g.fillStyle = fig.streif === '#ffffff' ? fig.hemd : fig.streif; g.beginPath(); g.moveTo(0.005, 0.09); g.lineTo(0.04, 0.09); g.lineTo(0.07, 0.0); g.lineTo(0.035, 0.0); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(46,20,96,0.2)'; g.fillRect(-0.06, 0, 0.045, 0.1);
+    g.fillStyle = '#2a2f55'; g.fillRect(-0.06, -0.01, 0.2, 0.024);
+    g.restore();
+    g.strokeStyle = TINTE; g.lineWidth = strich; g.stroke();
+    g.restore();
+    // Bein
+    const hf = [hueftX, Hy, 0.058], kn = [knie[0], knie[1], 0.044], fu = [fx, fy + 0.012, 0.03];
+    if (fig.bein === 'hose') kette([hf, kn, fu], fig.hose, strich);
+    else {
+      const wade = [misch(kn[0], fu[0], 0.42), misch(kn[1], fu[1], 0.42), 0.038];
+      const lang = fig.bein === 'rock';      // Kniestrümpfe zum Rock, kurze Socken zur kurzen Hose
+      const sockeAb = lang ? wade : [misch(kn[0], fu[0], 0.78), misch(kn[1], fu[1], 0.78), 0.033];
+      kette([hf, [kn[0], kn[1], 0.04], [sockeAb[0], sockeAb[1], sockeAb[2] * 0.96], fu], [fig.haut, fig.haut, sockeWeiss], strich);
+      if (lang) { g.beginPath(); g.moveTo(sockeAb[0] - 0.037, sockeAb[1] - 0.012); g.lineTo(sockeAb[0] + 0.037, sockeAb[1] - 0.012); g.strokeStyle = fig.streif === '#ffffff' ? fig.hemd : fig.streif; g.lineWidth = 0.012; g.lineCap = 'butt'; g.stroke(); g.lineCap = 'round'; }
+      if (fig.bein === 'kurz') {
+        const ab = [misch(hf[0], kn[0], 0.62), misch(hf[1], kn[1], 0.62), 0.058];
+        kette([[hf[0], hf[1], 0.062], ab], fig.hose, strich);
+      }
+    }
   }
-  // Rumpf: Hemd in der Ballfarbe, links im Schatten, ein Streifen über die Brust
-  const rumpf = () => { g.beginPath(); g.moveTo(Hx - 0.105, Hy - 0.03); g.lineTo(Hx + 0.105, Hy - 0.03); g.lineTo(Sx + 0.15, Sy); g.lineTo(Sx - 0.15, Sy); g.closePath(); };
+  // Becken oder Rock
+  if (fig.bein === 'rock') {
+    const oben = Hy + 0.045, unten = Hy - 0.115, br = 0.165, falten = 6;
+    g.beginPath(); g.moveTo(Hx - tw - 0.006, oben);
+    g.lineTo(Hx + tw + 0.006, oben);
+    g.quadraticCurveTo(Hx + br * 0.86, Hy, Hx + br, unten);
+    for (let k = falten - 1; k >= 0; k--) { const x = Hx - br + (k + 0.5) / falten * 2 * br; g.lineTo(x + br / falten * 0.4, unten - 0.014); g.lineTo(Hx - br + k / falten * 2 * br, unten + (k ? 0.004 : 0)); }
+    g.quadraticCurveTo(Hx - br * 0.86, Hy, Hx - tw - 0.006, oben); g.closePath();
+    g.fillStyle = fig.hose; g.fill();
+    g.save(); g.clip();
+    g.fillStyle = 'rgba(46,20,96,0.2)';
+    for (let k = 0; k < falten; k++) { const x0 = Hx - br + k / falten * 2 * br; g.beginPath(); g.moveTo(misch(Hx, x0, 0.5), oben); g.lineTo(x0, unten - 0.02); g.lineTo(x0 + br / falten * 0.8, unten - 0.02); g.closePath(); g.fill(); }
+    g.restore();
+    g.strokeStyle = TINTE; g.lineWidth = strich; g.stroke();
+  } else {
+    g.beginPath(); g.moveTo(Hx - hw, Hy + 0.05); g.lineTo(Hx + hw, Hy + 0.05); g.lineTo(Hx + hw + 0.014, Hy - 0.03); g.quadraticCurveTo(Hx, Hy - 0.075, Hx - hw - 0.014, Hy - 0.03); g.closePath();
+    g.fillStyle = fig.hose; g.fill();
+    g.save(); g.clip(); g.fillStyle = 'rgba(46,20,96,0.22)'; g.fillRect(Hx - 0.2, Hy - 0.1, 0.2 - hw * 0.45, 0.2); g.restore();
+  }
+  // Rumpf: Polohemd mit farbiger Schulterpartie, Kragen und Knopfleiste, links im Schatten
+  const schulterY = Sy - 0.012, halsY = Sy + 0.034;
+  const rumpf = () => {
+    g.beginPath(); g.moveTo(Sx - 0.04, halsY);
+    g.lineTo(Sx + 0.04, halsY);
+    g.quadraticCurveTo(Sx + sw * 0.8, Sy + 0.03, Sx + sw + 0.012, schulterY - 0.012);
+    g.bezierCurveTo(Sx + sw - 0.01, Sy - 0.11, Hx + tw + 0.004, Hy + 0.15, Hx + tw + 0.008, Hy + 0.035);
+    g.lineTo(Hx - tw - 0.008, Hy + 0.035);
+    g.bezierCurveTo(Hx - tw - 0.004, Hy + 0.15, Sx - sw + 0.01, Sy - 0.11, Sx - sw - 0.012, schulterY - 0.012);
+    g.quadraticCurveTo(Sx - sw * 0.8, Sy + 0.03, Sx - 0.04, halsY);
+    g.closePath();
+  };
   rumpf(); g.fillStyle = fig.hemd; g.fill();
   g.save(); g.clip();
-  g.fillStyle = 'rgba(20,10,60,0.18)'; g.fillRect(Sx - 0.2, Hy - 0.1, 0.13, 0.5);
-  g.fillStyle = fig.streif; g.fillRect(Sx - 0.2, Sy - 0.14, 0.4, 0.035);
-  g.fillStyle = '#2b3358'; g.fillRect(Hx - 0.2, Hy - 0.04, 0.4, 0.05);
+  g.fillStyle = fig.streif; g.fillRect(Sx - 0.25, Sy - 0.05, 0.5, 0.12);
+  g.fillStyle = fig.hemd; g.fillRect(Sx - 0.25, Sy - 0.062, 0.5, 0.012);
+  g.fillStyle = 'rgba(46,20,96,0.2)';
+  g.beginPath(); g.moveTo(Sx - 0.3, Sy + 0.1); g.lineTo(Sx - sw * 0.42, Sy + 0.1); g.quadraticCurveTo(Sx - sw * 0.2, Hy + 0.2, Hx - tw * 0.3, Hy); g.lineTo(Sx - 0.3, Hy); g.closePath(); g.fill();
+  if (frau) { g.beginPath(); g.ellipse(Sx + 0.005, Sy - 0.118, sw * 0.9, 0.022, 0, 0, Math.PI, true); g.fill(); }
+  // Gürtel mit Schnalle
+  g.fillStyle = '#2a2f55'; g.fillRect(Hx - 0.2, Hy + 0.03, 0.4, 0.03);
+  g.fillStyle = '#ffd84f'; g.fillRect(Hx - 0.016, Hy + 0.032, 0.032, 0.026);
   g.restore();
-  g.strokeStyle = TINTE; g.lineWidth = 0.028; rumpf(); g.stroke();
-  // Hals
-  g.fillStyle = HAUT_SCHATTEN; g.fillRect(Sx - 0.035, Sy - 0.01, 0.07, 0.08);
-  const kopfX = misch(Hx, Sx, 0.7), kopfY = Sy + 0.185, kopfR = 0.125;
-  const kopf = () => { g.save(); g.translate(kopfX, kopfY); g.scale(kopfR, -kopfR); zeichneKopf(fig, o); g.restore(); };
+  g.strokeStyle = TINTE; g.lineWidth = strich; rumpf(); g.stroke();
+  // Hals mit Schatten vom Kinn
+  g.beginPath(); g.moveTo(Sx - 0.03, halsY - 0.02); g.lineTo(kopfX - 0.03, kopfY - kopfR * 0.8); g.lineTo(kopfX + 0.03, kopfY - kopfR * 0.8); g.lineTo(Sx + 0.03, halsY - 0.02); g.closePath();
+  g.fillStyle = fig.schatten; g.fill(); g.stroke();
+  // Kragen und Knopfleiste
+  const kragen = fig.hemd === '#ffffff' ? '#ffffff' : farbMisch(fig.hemd, '#ffffff', 0.55);
+  for (const s of [-1, 1]) {
+    g.beginPath(); g.moveTo(Sx + s * 0.046, halsY + 0.004); g.lineTo(Sx + s * 0.07, Sy - 0.012); g.lineTo(Sx + s * 0.003, Sy - 0.045); g.lineTo(Sx + s * 0.02, halsY - 0.022); g.closePath();
+    g.fillStyle = kragen; g.fill(); g.stroke();
+  }
+  g.beginPath(); g.moveTo(Sx, Sy - 0.045); g.lineTo(misch(Sx, Hx, 0.3), Sy - 0.115); g.lineWidth = strich * 0.7; g.stroke(); g.lineWidth = strich;
   const arme = () => {
-    for (const s of [-1, 1]) {
-      const sx = Sx + s * 0.135, sy = Sy - 0.025, ex = misch(sx, hx, 0.5) + s * 0.035, ey = misch(sy, hy, 0.5) - 0.02;
-      g.beginPath(); g.moveTo(sx, sy); g.lineTo(ex, ey); g.lineTo(hx, hy); g.strokeStyle = TINTE; g.lineWidth = 0.092; g.stroke();
-      g.beginPath(); g.moveTo(ex, ey); g.lineTo(hx, hy); g.strokeStyle = HAUT; g.lineWidth = 0.056; g.stroke();
-      g.beginPath(); g.moveTo(sx, sy); g.lineTo(ex, ey); g.strokeStyle = fig.hemd; g.lineWidth = 0.064; g.stroke();
+    // Die Führhand trägt den Handschuh; beide Fäuste liegen am Griff übereinander
+    for (const s of [1, -1]) {
+      const sx = Sx + s * (sw - 0.012), sy = schulterY - 0.022, zx = hx + cx * (s === 1 ? 0.0 : 0.034), zy = hy + cy * (s === 1 ? 0.0 : 0.034);
+      const e = gelenk(sx, sy, zx, zy, 0.17, 0.168, true);
+      kette([[sx, sy, 0.036], [e[0], e[1], 0.031], [zx, zy, 0.024]], fig.haut, strich);
+      // Ärmel mit Bündchen
+      const ax = misch(sx, e[0], 0.62), ay = misch(sy, e[1], 0.62);
+      kette([[sx, sy, 0.044], [ax, ay, 0.042]], fig.hemd === '#ffffff' && fig.streif !== '#ffffff' ? fig.streif : fig.hemd, strich);
+      const w = Math.atan2(e[1] - sy, e[0] - sx);
+      g.beginPath(); g.moveTo(ax + Math.cos(w) * 0.03 - Math.sin(w) * 0.036, ay + Math.sin(w) * 0.03 + Math.cos(w) * 0.036); g.lineTo(ax + Math.cos(w) * 0.03 + Math.sin(w) * 0.036, ay + Math.sin(w) * 0.03 - Math.cos(w) * 0.036);
+      g.strokeStyle = fig.streif === '#ffffff' && fig.hemd === '#ffffff' ? '#d0d4ea' : (fig.hemd === '#ffffff' ? '#ffffff' : fig.streif); g.lineWidth = 0.011; g.lineCap = 'butt'; g.stroke(); g.lineCap = 'round';
+      g.beginPath(); g.arc(zx, zy, 0.03, 0, ZWEI_PI); g.fillStyle = s === 1 ? '#fff' : fig.haut; g.fill(); g.strokeStyle = TINTE; g.lineWidth = strich; g.stroke();
+      if (s === 1) { g.beginPath(); g.arc(zx, zy, 0.016, 0.4, 2.2); g.lineWidth = strich * 0.7; g.stroke(); g.lineWidth = strich; }
     }
-    g.beginPath(); g.arc(hx, hy, 0.045, 0, ZWEI_PI); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = TINTE; g.lineWidth = 0.022; g.stroke();
   };
   // Sind die Hände oben, liegen die Arme vor dem Kopf
-  if (hy > Sy) { kopf(); arme(); } else { arme(); kopf(); }
+  if (hy > Sy) { kopf('vorn'); arme(); } else { arme(); kopf('vorn'); }
   g.restore();
   const c = Math.cos(o.kipp || 0), sn = Math.sin(o.kipp || 0), px = kx * o.s, py = -ky * o.s;
   return { x: o.x + px * c - py * sn, y: o.y + px * sn + py * c };
 }
+// Malt das Brustbild einer Figur auf eine eigene kleine Leinwand (für die Knöpfe im Titel)
+function figurBild(ziel, nr) {
+  const alt = g, n = ziel.width;
+  g = ziel.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, n, n);
+  const fig = FIGUREN[nr], grund = g.createLinearGradient(0, 0, 0, n);
+  grund.addColorStop(0, farbMisch(fig.haar, '#ffffff', 0.35)); grund.addColorStop(1, farbMisch(fig.haar, '#1a1048', 0.45));
+  g.fillStyle = grund; g.fillRect(0, 0, n, n);
+  fokusLinien(n / 2, n * 0.5, n * 0.42, n, 22, 'rgba(255,255,255,0.28)', nr + 3);
+  g.translate(n / 2, n * 0.5); g.scale(n * 0.27, n * 0.27);
+  zeichneBueste(fig, { gesicht: 'lachen', t: 0.3 });
+  g = alt;
+}
+// Brustbild für Gesichter und die Wahl im Titel: Kopf um den Nullpunkt (Radius 1, y nach unten), darunter Schultern.
+// o wie bei zeichneKopf, dazu jubel: Arme hoch
+function zeichneBueste(fig, o) {
+  const t = o.t || 0, strich = 0.05;
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  zeichneKopf(fig, Object.assign({}, o, { teil: 'hinten' }));
+  const br = fig.frau ? 1.2 : 1.4;
+  const schultern = () => {
+    g.beginPath(); g.moveTo(-0.34, 1.3); g.lineTo(0.34, 1.3);
+    g.bezierCurveTo(br * 0.7, 1.34, br + 0.02, 1.5, br + 0.06, 2.0); g.quadraticCurveTo(br + 0.1, 3, br, 4);
+    g.lineTo(-br, 4); g.quadraticCurveTo(-br - 0.1, 3, -br - 0.06, 2.0); g.bezierCurveTo(-br - 0.02, 1.5, -br * 0.7, 1.34, -0.34, 1.3); g.closePath();
+  };
+  schultern(); g.fillStyle = fig.hemd; g.fill();
+  g.save(); g.clip();
+  g.fillStyle = fig.streif; g.fillRect(-3, 1, 6, 0.85);
+  g.fillStyle = fig.hemd; g.fillRect(-3, 1.85, 6, 0.08); g.fillStyle = fig.streif; g.fillRect(-3, 1.93, 6, 0.06);
+  g.fillStyle = 'rgba(46,20,96,0.2)'; g.beginPath(); g.moveTo(-3, 1); g.lineTo(-br * 0.5, 1); g.quadraticCurveTo(-br * 0.3, 2.5, -br * 0.5, 4); g.lineTo(-3, 4); g.closePath(); g.fill();
+  g.restore();
+  g.strokeStyle = TINTE; g.lineWidth = strich; schultern(); g.stroke();
+  // Ärmelnaht: trennt die Arme vom Rumpf
+  for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * (br - 0.3), 1.62); g.quadraticCurveTo(s * (br - 0.5), 2.4, s * (br - 0.36), 4); g.lineWidth = strich * 0.8; g.stroke(); }
+  g.lineWidth = strich;
+  g.beginPath(); g.moveTo(-0.3, 1.5); g.lineTo(-0.28, 0.7); g.lineTo(0.28, 0.7); g.lineTo(0.3, 1.5); g.quadraticCurveTo(0, 1.72, -0.3, 1.5); g.closePath();
+  g.fillStyle = fig.schatten; g.fill(); g.stroke();
+  const kragen = fig.hemd === '#ffffff' ? '#ffffff' : farbMisch(fig.hemd, '#ffffff', 0.55);
+  for (const s of [-1, 1]) {
+    g.beginPath(); g.moveTo(s * 0.36, 1.22); g.lineTo(s * 0.72, 1.6); g.lineTo(s * 0.04, 2.0); g.lineTo(s * 0.26, 1.48); g.closePath();
+    g.fillStyle = kragen; g.fill(); g.stroke();
+  }
+  if (o.jubel) {
+    for (const s of [-1, 1]) {
+      const ax = s * 2.05, ay = -0.95 + 0.16 * Math.sin(t * 9 + s);
+      kette([[s * (br - 0.12), 1.75, 0.3], [s * 2.15, 0.75, 0.25], [ax, ay, 0.2]], fig.haut, strich);
+      g.beginPath(); g.arc(ax, ay - 0.1, 0.27, 0, ZWEI_PI); g.fillStyle = s === 1 ? '#fff' : fig.haut; g.fill(); g.strokeStyle = TINTE; g.lineWidth = strich; g.stroke();
+    }
+  }
+  zeichneKopf(fig, Object.assign({}, o, { teil: 'vorn' }));
+}
+//FIGUR_ENDE
 // Aura: Flammenzungen um die Figur, dazu aufsteigende Funken. kraft 0 bis 1.
 function zeichneAura(x, y, s, kraft, t) {
   if (kraft <= 0.02) return;
@@ -2147,7 +2549,7 @@ function zeichneBlitze(cx, cy, s, t, n) {
 }
 // Nahaufnahme der Augen in einem schmalen Band. fort 0 bis 1: schiebt sich von rechts herein, bleibt, zieht links hinaus.
 function zeichneAugenBand(cy, hoehe, fort, i, glut, gesicht, t) {
-  const fig = FIGUREN[(i | 0) % FIGUREN.length];
+  const fig = figurVon(i);
   const dx = fort < 0.2 ? (1 - weich(fort / 0.2)) * W : fort > 0.85 ? -weich((fort - 0.85) / 0.15) * W : 0;
   const schraeg = W * 0.035, r = hoehe * 1.05;
   g.save();
@@ -2156,7 +2558,7 @@ function zeichneAugenBand(cy, hoehe, fort, i, glut, gesicht, t) {
   bandPfad(cy, hoehe / 2, schraeg); g.clip();
   g.fillStyle = glut > 0.5 ? '#5a2a08' : '#1a1440'; g.fillRect(-4, cy - hoehe, W + 8, hoehe * 2);
   tempoLinien(0, cy - hoehe / 2 - schraeg, W, cy + hoehe / 2 + schraeg, t, 'rgba(255,255,255,0.22)', 14, 21);
-  g.translate(W / 2, cy + r * 0.075); g.scale(r, r);
+  g.translate(W / 2, cy - r * 0.13); g.scale(r, r);
   zeichneKopf(fig, { glut, gesicht, t });
   g.restore();
   bandRand(cy, hoehe / 2, schraeg);
@@ -2370,12 +2772,12 @@ function zeichneEffekte() {
   }
 }
 // Das Gesicht zum Ergebnis: ein Band unter der Meldung, darin der Kopf des Spielers
-const REAKTION_WORT = { super: 'WAHNSINN!!', jubel: 'JAAA!', ok: 'Passt.', gloom: 'Grrr …', nass: 'PLATSCH!', aus: 'Neeein!' };
+const REAKTION_WORT = { super: 'WAHNSINN!!', jubel: 'JAAA!', ok: 'Passt.', gloom: 'Grrr …', nass: 'PLATSCH!', aus: 'Neeein!', dran: 'ist dran' };
 function zeichneReaktion() {
   const r = reaktion;
   if (!r) return;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const fig = FIGUREN[r.i % FIGUREN.length], t = r.t;
+  const fig = figurVon(r.i), t = r.t;
   const hB = Math.min(H * 0.24, 180), cy = H * 0.64, schraeg = W * 0.035;
   const halb = hB / 2 * Math.min(weich(t / 0.14), weich((r.dauer - t) / 0.16));
   const froh = r.art === 'super' || r.art === 'jubel';
@@ -2383,10 +2785,11 @@ function zeichneReaktion() {
   bandPfad(cy, halb, schraeg); g.clip();
   const oben = cy - hB / 2 - schraeg, unten = cy + hB / 2 + schraeg;
   const grund = g.createLinearGradient(0, oben, 0, unten);
-  const farben = { super: ['#ff9d1f', '#ffe66b'], jubel: ['#ff5fa2', '#ffd36b'], ok: ['#2f8f5a', '#8fe08a'], gloom: ['#252a4a', '#4a4f78'], nass: ['#1d4fb5', '#58c8ff'], aus: ['#3a2a55', '#6a5a8a'] }[r.art];
+  const farben = { super: ['#ff9d1f', '#ffe66b'], jubel: ['#ff5fa2', '#ffd36b'], ok: ['#2f8f5a', '#8fe08a'], gloom: ['#252a4a', '#4a4f78'], nass: ['#1d4fb5', '#58c8ff'], aus: ['#3a2a55', '#6a5a8a'],
+    dran: [farbMisch(fig.haar, '#1a1048', 0.35), farbMisch(fig.haar, '#ffffff', 0.35)] }[r.art];
   grund.addColorStop(0, farben[0]); grund.addColorStop(1, farben[1]);
   g.fillStyle = grund; g.fillRect(-4, oben, W + 8, unten - oben);
-  const kx = W * 0.27, kr = hB * 0.36, huepf = froh ? Math.abs(Math.sin(t * 9)) * hB * 0.07 : 0, ky = cy + hB * 0.02 - huepf;
+  const kx = W * 0.27, kr = hB * 0.3, huepf = froh ? Math.abs(Math.sin(t * 9)) * hB * 0.07 : 0, ky = cy - hB * 0.06 - huepf;
   if (froh) {
     fokusLinien(kx, ky, kr * 1.5, W * 1.2, 40, 'rgba(255,255,255,0.45)', Math.floor(t * 12) + 1);
     // Funkelsterne
@@ -2399,29 +2802,19 @@ function zeichneReaktion() {
     const zf = zufallsQuelle(8);
     g.fillStyle = 'rgba(255,255,255,0.75)';
     for (let k = 0; k < 16; k++) { const px = zf() * W, ph = (t * (0.8 + zf()) + zf()) % 1; g.beginPath(); g.ellipse(px, misch(oben, unten, ph), 2.5, 7, 0, 0, ZWEI_PI); g.fill(); }
+  } else if (r.art === 'dran') {
+    tempoLinien(0, oben, W, unten, t, 'rgba(255,255,255,0.3)', 16, 5);
   } else if (r.art !== 'ok') {
     const zf = zufallsQuelle(13);
     g.fillStyle = 'rgba(20,16,60,0.5)';
     for (let k = 0; k < 24; k++) g.fillRect(zf() * W, oben, 2 + zf() * 4, hB * (0.2 + zf() * 0.5));
   }
-  // Schultern und Kopf
-  g.lineJoin = 'round'; g.lineCap = 'round';
-  g.beginPath(); g.moveTo(kx - kr * 1.25, cy + hB); g.lineTo(kx - kr * 1.05, ky + kr * 1.15); g.lineTo(kx + kr * 1.05, ky + kr * 1.15); g.lineTo(kx + kr * 1.25, cy + hB); g.closePath();
-  g.fillStyle = fig.hemd; g.fill(); g.strokeStyle = TINTE; g.lineWidth = kr * 0.09; g.stroke();
-  if (froh) {
-    // Arme hoch
-    for (const s of [-1, 1]) {
-      const ax = kx + s * kr * 1.7, ay = ky - kr * (0.9 + 0.15 * Math.sin(t * 9 + s));
-      g.beginPath(); g.moveTo(kx + s * kr * 1.0, ky + kr * 1.25); g.lineTo(ax, ay);
-      g.strokeStyle = TINTE; g.lineWidth = kr * 0.42; g.stroke(); g.strokeStyle = HAUT; g.lineWidth = kr * 0.26; g.stroke();
-      g.beginPath(); g.arc(ax, ay, kr * 0.2, 0, ZWEI_PI); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = TINTE; g.lineWidth = kr * 0.08; g.stroke();
-    }
-  }
-  g.fillStyle = HAUT_SCHATTEN; g.fillRect(kx - kr * 0.28, ky + kr * 0.8, kr * 0.56, kr * 0.5);
+  // Brustbild der Figur
   g.save(); g.translate(kx, ky); g.scale(kr, kr);
-  zeichneKopf(fig, { glut: r.art === 'super' ? 1 : 0, gesicht: froh ? 'freude' : r.art === 'ok' ? 'ernst' : r.art === 'gloom' ? 'naja' : 'schock', t });
+  zeichneBueste(fig, { glut: r.art === 'super' ? 1 : 0, gesicht: froh ? 'freude' : r.art === 'ok' || r.art === 'dran' ? 'lachen' : r.art === 'gloom' ? 'naja' : 'schock', t, jubel: froh });
   g.restore();
-  if (t > 0.1) comicText(REAKTION_WORT[r.art], W * 0.66, cy, Math.min(hB * 0.36, W * 0.12), {
+  const wort = r.art === 'dran' ? ((spieler[r.i] && spieler[r.i].name) || fig.name) + '!' : REAKTION_WORT[r.art];
+  if (t > 0.1) comicText(wort, W * 0.66, cy, Math.min(hB * 0.36, W * 0.12), {
     dreh: -0.1 + (froh ? 0 : Math.sin(t * 18) * 0.02), gross: 1 + 1.3 * Math.exp(-(t - 0.1) * 14), breit: W * 0.56,
     oben: froh ? '#fff36b' : '#ffffff', unten: froh ? '#ff5a1f' : r.art === 'ok' ? '#c8ffd0' : '#9fb4ff' });
   g.restore();
@@ -2430,9 +2823,10 @@ function zeichneReaktion() {
 // Hintergrund des Titels: Abendhimmel, Strahlen, die erste Figur in voller Glut
 function zeichneTitelBild(zeit) {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const himmel = g.createLinearGradient(0, 0, 0, H);
-  himmel.addColorStop(0, '#1b1650'); himmel.addColorStop(0.5, '#8a2d7a'); himmel.addColorStop(0.82, '#ff8a4c'); himmel.addColorStop(1, '#ffd36b');
-  g.fillStyle = himmel; g.fillRect(0, 0, W, H);
+  zeichneHimmel(['#1b1650', '#a0338a', '#ffb45c', '#e0709a'], H * 0.92, zeit * 5, zeit);
+  // erste Sterne oben
+  const zs = zufallsQuelle(3); g.fillStyle = '#ffffff';
+  for (let k = 0; k < 30; k++) { const x = zs() * W, y = zs() * H * 0.4, gr = (1 + zs() * 2.4) * (0.6 + 0.4 * Math.sin(zeit * (1 + zs() * 2) + k)); sternPfad(x, y, gr, 4, 0.25, 0); g.fill(); }
   const s = Math.min(H * 0.36, W * 0.6), fx = W > H ? W * 0.82 : W * 0.5, fy = H * 0.97;
   fokusLinien(fx, fy - s * 0.6, s * 0.9, Math.hypot(W, H) * 1.2, 44, 'rgba(255,255,255,0.14)', Math.floor(zeit * 5) + 1);
   // Hügel
@@ -2503,7 +2897,7 @@ function weltTransform() {
 
 // ---------- Zeichnen ----------
 const leinwand = $('#leinwand');
-const g = leinwand.getContext('2d');
+let g = leinwand.getContext('2d');   // let: Für die kleinen Bilder im Titel wird kurz auf eine andere Leinwand gemalt
 function groesse() {
   dpr = Math.min(2, window.devicePixelRatio || 1);
   W = window.innerWidth; H = window.innerHeight;
@@ -2770,11 +3164,12 @@ function zeichneFahne(zeit) {
   const flattern = Math.sin(zeit * (3 + wind.kmh / 4)) * 2;
   g.fillStyle = 'rgba(0,0,0,0.25)';
   g.beginPath(); g.ellipse(p.x + hoehe * 0.3, p.y + 1, hoehe * 0.3, 2, 0, 0, ZWEI_PI); g.fill();
-  g.strokeStyle = '#f4f4f4'; g.lineWidth = 2.2;
-  g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x, p.y - hoehe); g.stroke();
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x, p.y - hoehe);
+  g.strokeStyle = TINTE; g.lineWidth = 5; g.stroke(); g.strokeStyle = '#ffffff'; g.lineWidth = 2.2; g.stroke();
   const fl = hoehe * 0.42;
-  g.fillStyle = '#ff3b3b';
-  g.beginPath(); g.moveTo(p.x, p.y - hoehe); g.lineTo(p.x + seite * fl, p.y - hoehe + fl * 0.32 + flattern); g.lineTo(p.x, p.y - hoehe + fl * 0.62); g.closePath(); g.fill();
+  g.fillStyle = '#ff3b4f'; g.strokeStyle = TINTE; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(p.x, p.y - hoehe); g.lineTo(p.x + seite * fl, p.y - hoehe + fl * 0.32 + flattern); g.lineTo(p.x, p.y - hoehe + fl * 0.62); g.closePath(); g.fill(); g.stroke();
 }
 function zeichneWind() {
   const c = $('#windPfeil'), m = c.getContext('2d');
@@ -2892,17 +3287,108 @@ function ellipsenPunkte(e, mehr, n) {
   }
   return pts;
 }
-const BODEN_FARBE = { rough: [63, 138, 60], fairway: [100, 194, 87], abschlag: [109, 204, 93], vorgruen: [111, 202, 94], gruen: [128, 217, 107],
-  bunker: [236, 220, 170], wasser: [42, 124, 180], aus: [40, 98, 42] };
-const DUNST = [118, 162, 112];
+// Die Farben des Bodens kommen vom Platz (Rasen) und sind für Sand und Wasser überall gleich
+function hexRgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
+let BODEN_FARBE = null, DUNST = null, bodenFuer = -1;
+function bodenFarben() {
+  if (bodenFuer === platzNr) return;
+  bodenFuer = platzNr;
+  const F = PLATZ.farben;
+  BODEN_FARBE = { rough: hexRgb(F.rough), fairway: hexRgb(F.fairway), abschlag: hexRgb(F.abschlag), vorgruen: hexRgb(F.vorgruen), gruen: hexRgb(F.gruen),
+    bunker: [251, 234, 176], wasser: [47, 155, 224], aus: hexRgb(F.aussen) };
+  DUNST = hexRgb(farbMisch(F.rough, PLATZ.himmel[2], 0.45));
+}
+// Eine Haufenwolke wie im Anime: unten flach, oben rund, weiß mit farbigem Schatten
+const WOLKE_TEILE = [[-1.5, 0.1, 0.7], [-0.7, -0.4, 0.92], [0.25, -0.68, 1.05], [1.05, -0.28, 0.86], [1.75, 0.14, 0.6]];
+function wolke(x, y, s, schatten) {
+  g.save();
+  g.beginPath(); g.rect(x - s * 3, y - s * 3, s * 6, s * 3.42); g.clip();
+  for (const lage of [0, 1]) {
+    g.fillStyle = lage ? '#ffffff' : schatten;
+    g.beginPath();
+    for (const t of WOLKE_TEILE) { const cx = x + t[0] * s - lage * s * 0.07, cy = y + t[1] * s - lage * s * 0.17; g.moveTo(cx + t[2] * s, cy); g.arc(cx, cy, t[2] * s, 0, ZWEI_PI); }
+    g.fill();
+  }
+  g.restore();
+}
+// Anime-Himmel bis zum Horizont hy: satter Verlauf, Sonne mit Strahlenkranz, ziehende Wolken.
+// farben: oben, Mitte, Horizont, Wolkenschatten. versatz verschiebt alles seitlich (Blickrichtung in Bildpunkten).
+function zeichneHimmel(farben, hy, versatz, zeit) {
+  const hoch = Math.max(H * 0.6, 320);
+  const v = g.createLinearGradient(0, hy - hoch, 0, hy);
+  v.addColorStop(0, farben[0]); v.addColorStop(0.62, farben[1]); v.addColorStop(1, farben[2]);
+  g.fillStyle = v; g.fillRect(0, 0, W, Math.max(0, hy + 2));
+  const breite = Math.max(W, 700) * 2.2;     // danach wiederholt sich der Himmel
+  const rund = (x) => ((x % breite) + breite) % breite - breite * 0.15;
+  // Sonne
+  const sx = rund(breite * 0.32 - versatz), sy = hy - Math.min(H * 0.36, 250), sr = Math.min(W, H) * 0.06 + 14;
+  const schein = g.createRadialGradient(sx, sy, sr * 0.5, sx, sy, sr * 5);
+  schein.addColorStop(0, 'rgba(255,255,235,0.85)'); schein.addColorStop(0.25, 'rgba(255,255,235,0.28)'); schein.addColorStop(1, 'rgba(255,255,235,0)');
+  g.fillStyle = schein; g.fillRect(sx - sr * 5, sy - sr * 5, sr * 10, sr * 10);
+  g.fillStyle = 'rgba(255,255,255,0.3)';
+  for (let k = 0; k < 10; k++) {
+    const w = k / 10 * ZWEI_PI + zeit * 0.05, lang = sr * (2.6 + (k % 3) * 0.9);
+    g.beginPath(); g.moveTo(sx + Math.cos(w - 0.05) * sr * 1.25, sy + Math.sin(w - 0.05) * sr * 1.25);
+    g.lineTo(sx + Math.cos(w) * lang, sy + Math.sin(w) * lang); g.lineTo(sx + Math.cos(w + 0.05) * sr * 1.25, sy + Math.sin(w + 0.05) * sr * 1.25); g.closePath(); g.fill();
+  }
+  g.fillStyle = '#fffdf0'; g.beginPath(); g.arc(sx, sy, sr, 0, ZWEI_PI); g.fill();
+  // Wolken: weit oben große, am Horizont kleine
+  const zf = zufallsQuelle(77);
+  for (let k = 0; k < 8; k++) {
+    const tief = zf(), x = rund(zf() * breite - versatz * (0.6 + tief * 0.4) + zeit * (2 + tief * 4));
+    wolke(x, hy - (0.06 + (1 - tief) * 0.62) * Math.min(H * 0.5, 320), 12 + (1 - tief) * 34 + zf() * 8, farben[3]);
+  }
+}
+// Was am Horizont liegt: Waldrand, Meer hinter Dünen oder ein Berg über blühenden Bäumen
+function zeichneFerne(hy, zeit) {
+  const zackenRand = (hoch, f1, f2, farbe, rand) => {
+    g.beginPath(); g.moveTo(-4, hy + 1);
+    for (let x = -4; x <= W + 12; x += 8) {
+      const a = pk.h - Math.atan((x - pk.cx) / pk.focal);
+      g.lineTo(x, hy - pk.focal * hoch * (0.45 + 0.55 * (Math.sin(a * f1) + Math.sin(a * f2 + 1) * 0.6 + 1.6) / 3.2));
+    }
+    g.lineTo(W + 12, hy + 1); g.closePath(); g.fillStyle = farbe; g.fill();
+    if (rand) { g.strokeStyle = rand; g.lineWidth = 2; g.lineJoin = 'round'; g.stroke(); }
+  };
+  const art = PLATZ.ferne;
+  if (art === 'meer') {
+    // Meer: ein blauer Streifen mit Glitzern, davor flache Dünen
+    const dick = Math.max(6, pk.focal * 0.022);
+    g.fillStyle = '#1f7fd0'; g.fillRect(0, hy - dick, W, dick + 1);
+    g.fillStyle = '#5cc0f5'; g.fillRect(0, hy - dick, W, dick * 0.3);
+    g.fillStyle = 'rgba(255,255,255,0.8)';
+    const zf = zufallsQuelle(5);
+    for (let k = 0; k < 40; k++) { const x = ((zf() * 3000 - pk.h * pk.focal) % (W + 40) + W + 40) % (W + 40) - 20, y = hy - dick * (0.15 + zf() * 0.7); if (Math.sin(zeit * (2 + zf() * 3) + k) > 0.2) g.fillRect(x, y, 5 + zf() * 9, 1.5); }
+    zackenRand(0.012, 9, 23, '#e6d28a', '#6a5a25');
+  } else if (art === 'berg') {
+    // Berg mit Schneekappe, immer in derselben Himmelsrichtung
+    let d = (PLATZ.loecher.length * 0.37 - pk.h) % ZWEI_PI; if (d > Math.PI) d -= ZWEI_PI; if (d < -Math.PI) d += ZWEI_PI;
+    if (Math.abs(d) < 1.3) {
+      const bx = pk.cx - Math.tan(d) * pk.focal, bh = pk.focal * 0.2, bb = pk.focal * 0.42;
+      g.beginPath(); g.moveTo(bx - bb, hy + 1); g.quadraticCurveTo(bx - bb * 0.3, hy - bh * 0.5, bx - bb * 0.08, hy - bh); g.lineTo(bx + bb * 0.08, hy - bh); g.quadraticCurveTo(bx + bb * 0.3, hy - bh * 0.5, bx + bb, hy + 1); g.closePath();
+      g.fillStyle = '#7f86d8'; g.fill();
+      g.save(); g.clip();
+      g.fillStyle = 'rgba(60,40,140,0.25)'; g.fillRect(bx - bb, hy - bh, bb, bh + 2);
+      g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(bx - bb, hy - bh * 1.1); g.lineTo(bx + bb, hy - bh * 1.1); g.lineTo(bx + bb, hy - bh * 0.68);
+      for (let k = 7; k >= 0; k--) g.lineTo(bx - bb * 0.3 + k / 7 * bb * 0.6, hy - bh * (k % 2 ? 0.74 : 0.6));
+      g.lineTo(bx - bb, hy - bh * 0.68); g.closePath(); g.fill();
+      g.restore();
+    }
+    zackenRand(0.03, 31, 77, '#f7a8cc', '#5a1f3f');
+    zackenRand(0.016, 43, 101, '#e07aa8', null);
+  } else {
+    zackenRand(0.034, 37, 91, '#2f8a4a', '#12301c');
+    zackenRand(0.018, 53, 119, '#1f6a38', null);
+  }
+}
 function zeichnePersp(zeit) {
   perspBasis();
+  bodenFarben();
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const F = PLATZ.farben, UMRISS = F.umriss;
   const hy = pk.cy - Math.tan(pk.phi) * pk.focal;   // Horizont
-  const himmel = g.createLinearGradient(0, Math.min(0, hy - 200), 0, hy);
-  himmel.addColorStop(0, '#6fb3ec'); himmel.addColorStop(1, '#d8ecf7');
-  g.fillStyle = himmel; g.fillRect(0, 0, W, Math.max(0, hy + 2));
-  g.fillStyle = 'rgb(118,162,112)'; g.fillRect(0, hy, W, H - hy);
+  zeichneHimmel(PLATZ.himmel, hy, pk.h * pk.focal * 0.9, zeit);
+  g.fillStyle = `rgb(${DUNST[0]},${DUNST[1]},${DUNST[2]})`; g.fillRect(0, hy, W, H - hy);
   // Boden als Netz: Reihen nach Entfernung (nah dicht), Spalten nach Blickwinkel
   const A = Math.min(1.25, Math.atan(W / 2 / pk.focal) * 1.2);
   const N = 36, M = 28, r0 = 0.3, r1 = 140;
@@ -2933,20 +3419,14 @@ function zeichnePersp(zeit) {
       g.fill(); g.stroke();
     }
   }
-  // Waldrand am Horizont
-  g.fillStyle = '#2b5a30';
-  g.beginPath(); g.moveTo(0, hy + 1);
-  for (let x = 0; x <= W + 12; x += 12) {
-    const a = pk.h - Math.atan((x - pk.cx) / pk.focal);
-    g.lineTo(x, hy - pk.focal * (0.012 + 0.012 * (Math.sin(a * 37) + Math.sin(a * 91 + 1) * 0.6 + 1.6) / 3.2));
-  }
-  g.lineTo(W, hy + 1); g.closePath(); g.fill();
+  zeichneFerne(hy, zeit);
   // scharfe Ränder: Wasser, Vorgrün, Grün, Bunker
-  for (const w of loch.wasser) if (perspVieleck(ellipsenPunkte(w, 0, 40))) { g.fillStyle = '#2a7cb4'; g.fill(); }
-  if (perspVieleck(ellipsenPunkte(loch.vorgruen, 0, 72))) { g.fillStyle = '#6fca5e'; g.fill(); }
+  g.lineJoin = 'round';
+  for (const w of loch.wasser) if (perspVieleck(ellipsenPunkte(w, 0, 40))) { g.fillStyle = '#2f9be0'; g.fill(); g.strokeStyle = '#123f6e'; g.lineWidth = 2.5; g.stroke(); }
+  if (perspVieleck(ellipsenPunkte(loch.vorgruen, 0, 72))) { g.fillStyle = F.vorgruen; g.fill(); g.strokeStyle = UMRISS; g.lineWidth = 2.5; g.stroke(); }
   const gruenDa = perspVieleck(ellipsenPunkte(loch.gruen, 0, 72));
   if (gruenDa) {
-    g.fillStyle = '#80d96b'; g.fill();
+    g.fillStyle = F.gruen; g.fill(); g.strokeStyle = UMRISS; g.lineWidth = 2; g.stroke();
     g.save(); g.clip();
     // Linien im Meterabstand: Durch die Höhe sieht man, wie das Grün kippt
     const gr = loch.gruen, c = Math.cos(gr.w), sn = Math.sin(gr.w), m = Math.ceil(Math.max(gr.a, gr.b)) + 1;
@@ -2979,7 +3459,7 @@ function zeichnePersp(zeit) {
     }
     g.restore();
   }
-  for (const bk of loch.bunker) if (perspVieleck(ellipsenPunkte(bk, 0, 40))) { g.fillStyle = '#e3d19c'; g.fill(); }
+  for (const bk of loch.bunker) if (perspVieleck(ellipsenPunkte(bk, 0, 40))) { g.fillStyle = '#fbeab0'; g.fill(); g.strokeStyle = '#5b4a22'; g.lineWidth = 2.5; g.stroke(); }
   // Loch: Mindestgröße, damit man es auch von weitem sieht
   const fz = hoeheBei(loch.fahne.x, loch.fahne.y), fp = zuSchirmP(loch.fahne.x, loch.fahne.y, fz);
   if (fp) {
@@ -3020,17 +3500,20 @@ function zeichnePersp(zeit) {
       const bm = d.bm, fuss = zuSchirmP(bm.x, bm.y, 0), krone = zuSchirmP(bm.x, bm.y, bm.h * 0.62);
       if (!fuss || !krone) continue;
       const r = bm.r * pk.focal / d.t;
-      g.fillStyle = '#5a3d22'; g.fillRect(fuss.x - r * 0.09, krone.y, r * 0.18, fuss.y - krone.y);
+      g.fillStyle = '#7a4f2a'; g.strokeStyle = TINTE; g.lineWidth = Math.min(2.5, r * 0.04);
+      g.beginPath(); g.rect(fuss.x - r * 0.09, krone.y, r * 0.18, fuss.y - krone.y); g.fill(); g.stroke();
       g.drawImage(baumBilder[platzNr][bm.art], krone.x - r, krone.y - r * 1.1, r * 2, r * 2.1);
     } else if (d.art === 'fahne') {
       const oben = zuSchirmP(loch.fahne.x, loch.fahne.y, fz + 2.3);
       if (!oben) continue;
       const seite = (wind.x * PB.R[0] + wind.y * PB.R[1]) >= 0 ? 1 : -1, fl = 0.55 * pk.focal / d.t;
       const flattern = Math.sin(zeit * (3 + wind.kmh / 4)) * fl * 0.08;
-      g.strokeStyle = '#f4f4f4'; g.lineWidth = Math.max(1.2, 0.03 * pk.focal / d.t);
-      g.beginPath(); g.moveTo(fp.x, fp.y); g.lineTo(oben.x, oben.y); g.stroke();
-      g.fillStyle = '#ff3b3b';
-      g.beginPath(); g.moveTo(oben.x, oben.y); g.lineTo(oben.x + seite * fl, oben.y + fl * 0.3 + flattern); g.lineTo(oben.x, oben.y + fl * 0.6); g.closePath(); g.fill();
+      const dick = Math.max(1.2, 0.03 * pk.focal / d.t);
+      g.lineCap = 'round'; g.lineJoin = 'round';
+      g.beginPath(); g.moveTo(fp.x, fp.y); g.lineTo(oben.x, oben.y);
+      g.strokeStyle = TINTE; g.lineWidth = dick + 3; g.stroke(); g.strokeStyle = '#ffffff'; g.lineWidth = dick; g.stroke();
+      g.fillStyle = '#ff3b4f'; g.strokeStyle = TINTE; g.lineWidth = Math.min(2.5, 1 + dick * 0.5);
+      g.beginPath(); g.moveTo(oben.x, oben.y); g.lineTo(oben.x + seite * fl, oben.y + fl * 0.3 + flattern); g.lineTo(oben.x, oben.y + fl * 0.6); g.closePath(); g.fill(); g.stroke();
     } else {
       const sp = d.sp, b = sp.ball, gz = hoeheBei(b.x, b.y);
       const boden = zuSchirmP(b.x, b.y, gz), mitte = zuSchirmP(b.x, b.y, gz + 0.0215 + (b.z || 0));
@@ -3042,8 +3525,9 @@ function zeichnePersp(zeit) {
         g.strokeStyle = 'rgba(255,255,255,0.7)'; g.lineWidth = 2;
         g.beginPath(); g.ellipse(boden.x, boden.y, r * 2.2 * puls, r * 0.9 * puls, 0, 0, ZWEI_PI); g.stroke();
       }
-      g.fillStyle = sp.farbe; g.strokeStyle = 'rgba(0,0,0,0.55)'; g.lineWidth = 1;
+      g.fillStyle = sp.farbe; g.strokeStyle = TINTE; g.lineWidth = Math.min(2.5, 1 + r * 0.12);
       g.beginPath(); g.arc(mitte.x, mitte.y, r, 0, ZWEI_PI); g.fill(); g.stroke();
+      g.fillStyle = 'rgba(255,255,255,0.85)'; g.beginPath(); g.arc(mitte.x - r * 0.32, mitte.y - r * 0.34, r * 0.26, 0, ZWEI_PI); g.fill();
       if (spieler.length > 1 && d.i !== aktiv) {
         g.font = '700 12px system-ui, sans-serif'; g.textAlign = 'center';
         g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillText(sp.name, mitte.x + 1, mitte.y - r - 5);
@@ -3072,12 +3556,14 @@ function zeigeEbene(was) {
   fokusSetzen(0);
 }
 function dezimal(v) { return v < 10 ? v.toFixed(1).replace('.', ',') : String(Math.round(v)); }
+let bildGezeigt = -1;   // welche Figur gerade oben in der Anzeige zu sehen ist
 function aktualisiereAnzeige() {
   if (!loch || !spieler.length) return;
   const sp = aktiverSp();
   const s = SCHLAEGER[sp.schlaeger];
   $('#lochInfo b').textContent = `Loch ${lochNr + 1}`;
   $('#lochInfo span').textContent = `Par ${loch.par} · ${Math.round(loch.total)} m`;
+  if (bildGezeigt !== figurNr(aktiv)) { bildGezeigt = figurNr(aktiv); figurBild($('#spielerBild'), bildGezeigt); }
   $('#spielerInfo b').textContent = sp.name;
   $('#spielerInfo b').style.color = spieler.length > 1 ? sp.farbe : '#fff';
   const unterwegs = zustand === 'szene' || zustand === 'flug' || zustand === 'rollen' || zustand === 'warte';
@@ -3239,10 +3725,19 @@ function baueTitel() {
   const box = $('#namen');
   box.innerHTML = '';
   for (let i = 0; i < anzahl; i++) {
+    // Je Spieler: ein Knopf mit dem Bild der Figur (Tippen wechselt sie) und das Feld für den Namen
+    const zeile = document.createElement('div'); zeile.className = 'spielerWahl'; zeile.style.setProperty('--farbe', FARBEN[i]);
+    const knopf = document.createElement('button'); knopf.type = 'button'; knopf.className = 'figurKnopf';
+    const bild = document.createElement('canvas'); bild.width = bild.height = 144;
+    const wer = document.createElement('span');
+    const malen = () => { figurBild(bild, figurNr(i)); wer.textContent = figurVon(i).name; knopf.setAttribute('aria-label', `Figur von Spieler ${i + 1}: ${figurVon(i).name}. Tippen wechselt.`); };
+    knopf.append(bild, wer); malen();
+    knopf.addEventListener('click', () => { figurWahl[i] = (figurNr(i) + 1) % FIGUREN.length; speichere('figuren', figurWahl); malen(); ton('klick'); });
     const inp = document.createElement('input');
-    inp.value = namen[i] || `Spieler ${i + 1}`; inp.maxLength = 12; inp.style.borderColor = FARBEN[i];
+    inp.value = namen[i] || `Spieler ${i + 1}`; inp.maxLength = 12;
     inp.addEventListener('input', () => { namen[i] = inp.value; speichere('namen', namen); });
-    box.appendChild(inp);
+    zeile.append(knopf, inp);
+    box.appendChild(zeile);
   }
   for (const b of document.querySelectorAll('[data-steuerung]')) b.classList.toggle('an', b.dataset.steuerung === steuerung);
   for (const b of document.querySelectorAll('[data-staerke]')) b.classList.toggle('an', b.dataset.staerke === staerke);
@@ -3666,7 +4161,7 @@ function schnappschuss() {
   const unterwegs = zustand === 'flug' || zustand === 'rollen';
   const r3 = (v) => Math.round(v * 1000) / 1000;
   return {
-    t: 's', ebene, karte: $('#karteWeiter').dataset.art || '', platz: platzNr, lochNr, saat, zustand, aktiv, ueberblick, sicht, putt: letzterPutt, modus: schwungModus, rang: schlagRang,
+    t: 's', ebene, karte: $('#karteWeiter').dataset.art || '', platz: platzNr, fig: figurWahl, lochNr, saat, zustand, aktiv, ueberblick, sicht, putt: letzterPutt, modus: schwungModus, rang: schlagRang,
     ziel: { h: r3(ziel.h), weite: r3(ziel.weite), spin: ziel.spin },
     meter: zustand === 'laden' ? Math.round(meter.wert * 100) / 100 : 0,
     flug: flug && zustand === 'flug' ? { x0: flug.x0, y0: flug.y0, h: flug.h, carry: flug.carry, apex: flug.apex, T: flug.T, k: flug.k, drift: flug.drift } : null,
@@ -3703,6 +4198,7 @@ const ZUSTAENDE = ['intro', 'zielen', 'laden', 'schwung', 'szene', 'flug', 'roll
 function fernStand(st) {
   if (st.ebene !== 'spiel' && st.ebene !== 'karte') { if ($('#fernTitel').hidden) fernTitelZeigen(); return; }
   if (!PLATZ.loecher[st.lochNr] || !Array.isArray(st.spieler) || !st.spieler.length) return;
+  if (Array.isArray(st.fig)) fern.fig = st.fig.slice(0, 4).map((n) => n | 0);
   const platzNeu = klemme(st.platz | 0, 0, PLAETZE.length - 1);
   const neuesLoch = !loch || st.lochNr !== lochNr || st.saat !== saat || platzNeu !== platzNr;
   platzSetzen(platzNeu);
@@ -3881,9 +4377,62 @@ function spielSchritt(dt) {
   if (zustand === 'rollen') rollenSchritt(dt);
   if (zustand === 'warte') { warte.zeit -= dt; if (warte.zeit <= 0) { const d = warte.dann; warte.dann = null; d && d(); } }
 }
+// Stimmung über dem Platz: ziehende Wolkenschatten, Glitzern auf dem Wasser, dazu je Platz Blätter, Möwen oder Kirschblüten.
+// Alles treibt mit dem Wind. Nur Schmuck: Auf das Spiel hat es keinen Einfluss.
+function zeichneStimmung(zeit, vonOben) {
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // Windrichtung auf dem Bildschirm (ohne Wind: sanft nach rechts unten)
+  let wx = 0.8, wy = 0.6;
+  if (vonOben && wind.kmh >= 2) { const a = zuSchirm(0, 0), b = zuSchirm(wind.x, wind.y), d = Math.hypot(b.x - a.x, b.y - a.y) || 1; wx = (b.x - a.x) / d; wy = (b.y - a.y) / d; }
+  const tempo = 22 + wind.kmh * 2.2, feldB = W + 160, feldH = H + 160;
+  const rund = (v, m) => ((v % m) + m) % m - 80;
+  if (vonOben) {
+    // Wolkenschatten
+    const zf = zufallsQuelle(41 + lochNr);
+    g.fillStyle = 'rgba(10,20,60,0.1)';
+    for (let k = 0; k < 3; k++) {
+      const gr = Math.min(W, H) * (0.28 + zf() * 0.2), x = rund(zf() * feldB + wx * zeit * tempo * 0.35, feldB + gr * 2) - gr, y = rund(zf() * feldH + wy * zeit * tempo * 0.35, feldH + gr * 2) - gr;
+      g.beginPath(); g.ellipse(x, y, gr, gr * 0.62, 0.3, 0, ZWEI_PI); g.ellipse(x + gr * 0.7, y + gr * 0.2, gr * 0.6, gr * 0.42, 0.3, 0, ZWEI_PI); g.fill();
+    }
+    // Glitzern auf Teichen
+    g.fillStyle = '#ffffff';
+    for (const w of loch.wasser) {
+      const zw = zufallsQuelle(Math.round(w.x * 7 + w.y * 13));
+      for (let k = 0; k < 5; k++) {
+        const p = zuSchirm(w.x + (zw() - 0.5) * w.a * 1.1, w.y + (zw() - 0.5) * w.b * 1.1), gr = klemme(kam.z * 0.5, 2.5, 9) * Math.max(0, Math.sin(zeit * (1.5 + zw() * 2) + k * 2.1));
+        if (gr > 0.5) { sternPfad(p.x, p.y, gr, 4, 0.2, 0); g.fill(); }
+      }
+    }
+  }
+  const zf = zufallsQuelle(9 + platzNr * 3);
+  const art = PLATZ.luft, n = art === 'moewe' ? 4 : art === 'bluete' ? 26 : 12;
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  for (let k = 0; k < n; k++) {
+    const eigen = 0.6 + zf() * 0.8, phase = zf() * 6.28;
+    const x = rund(zf() * feldB + wx * zeit * tempo * eigen + Math.sin(zeit * 1.3 + phase) * 14, feldB), y = rund(zf() * feldH + wy * zeit * tempo * eigen + Math.cos(zeit * 1.1 + phase) * 14 + (art === 'moewe' ? 0 : zeit * 9), feldH);
+    if (art === 'moewe') {
+      // Möwe von oben: Schatten, dann zwei geschwungene Flügel
+      const fl = Math.sin(zeit * 5 + phase) * 3, w = Math.atan2(wy, wx);
+      for (const lage of [0, 1]) {
+        g.save(); g.translate(x + (lage ? 0 : 16), y + (lage ? 0 : 22)); g.rotate(w + Math.PI / 2); g.scale(1.7, 1.7);
+        g.beginPath(); g.moveTo(-15, 4 + fl); g.quadraticCurveTo(-7, -7, 0, -3); g.quadraticCurveTo(7, -7, 15, 4 + fl); g.quadraticCurveTo(7, 1, 2, 3); g.lineTo(0, 9); g.lineTo(-2, 3); g.quadraticCurveTo(-7, 1, -15, 4 + fl); g.closePath();
+        if (lage) { g.fillStyle = '#ffffff'; g.fill(); g.strokeStyle = TINTE; g.lineWidth = 1; g.stroke(); } else { g.fillStyle = 'rgba(10,20,60,0.2)'; g.fill(); }
+        g.restore();
+      }
+    } else {
+      // Blüte oder Blatt: ein kleines Oval, das sich im Fallen dreht
+      const gr = art === 'bluete' ? 3.2 + zf() * 2.4 : 4 + zf() * 3;
+      g.save(); g.translate(x, y); g.rotate(zeit * (1 + eigen) + phase); g.scale(1, 0.35 + 0.65 * Math.abs(Math.sin(zeit * 2 * eigen + phase)));
+      g.beginPath(); g.moveTo(-gr, 0); g.quadraticCurveTo(0, -gr * 0.9, gr, 0); g.quadraticCurveTo(0, gr * 0.9, -gr, 0); g.closePath();
+      g.fillStyle = art === 'bluete' ? (k % 3 ? '#ffc4dc' : '#ffffff') : (k % 3 ? '#b8f07a' : '#ffe27a'); g.fill();
+      g.strokeStyle = art === 'bluete' ? 'rgba(160,50,100,0.6)' : 'rgba(30,80,30,0.6)'; g.lineWidth = 1; g.stroke();
+      g.restore();
+    }
+  }
+}
 function zeichne() {
   if (!loch) { zeichneTitelBild(spielZeit); return; }
-  if (perspAktiv()) zeichnePersp(spielZeit); else zeichneLoch(spielZeit);
+  if (perspAktiv()) { zeichnePersp(spielZeit); zeichneStimmung(spielZeit, false); } else { zeichneLoch(spielZeit); zeichneStimmung(spielZeit, true); }
   zeichneEffekte();
   zeichneSzene();
   zeichneReaktion();
