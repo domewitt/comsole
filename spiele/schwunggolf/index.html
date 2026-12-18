@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Schwunggolf</title>
+<title>Sayaswing Golf</title>
 <style>
   html, body {
     margin: 0; padding: 0; height: 100%; overflow: hidden;
@@ -49,22 +49,30 @@
     font-size: 20px; border: 2px solid #fff; box-shadow: 3px 3px 0 rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center;
   }
   .k:active { background: rgba(70, 60, 130, .95); }
-  #schlaeger { flex-direction: column; min-width: 92px; padding: 0 8px; line-height: 1.15; }
+  #schlaeger { flex-direction: column; min-width: 80px; padding: 0 8px; line-height: 1.15; }
   #schlaeger b { font-size: 15px; white-space: nowrap; }
   #schlaeger span { font-size: 12px; opacity: .85; }
   #probe {
-    pointer-events: auto; touch-action: none; margin-left: auto; height: 64px; padding: 0 14px; border-radius: 32px;
+    pointer-events: auto; touch-action: none; margin-left: auto; height: 64px; padding: 0 10px; border-radius: 32px; flex-shrink: 0;
     background: rgba(22, 18, 37, .86); border: 2px solid #8fd0ff; box-shadow: 3px 3px 0 rgba(0,0,0,.5); color: #cfeaff; font-weight: 900; font-size: 15px; font-style: italic;
   }
   #probe:disabled { opacity: .5; }
   #schlag {
     pointer-events: auto; touch-action: none;
-    margin-left: auto; height: 64px; min-width: 104px; padding: 0 16px; border-radius: 32px;
+    margin-left: auto; height: 64px; min-width: 92px; padding: 0 12px; border-radius: 32px; flex-shrink: 0; margin-right: 4px;
     background: linear-gradient(#fff36b, #ff8a1f); color: #2b1a00; font-weight: 900; font-size: 18px; letter-spacing: .03em;
     font-style: italic; border: 3px solid #161225; box-shadow: 0 0 0 2px #fff, 4px 4px 0 2px rgba(0,0,0,.5);
   }
   #schlag:disabled { filter: grayscale(.8) brightness(.7); }
   #probe:not([hidden]) + #schlag { margin-left: 0; }
+  /* Schmale Handys: Die untere Reihe rückt zusammen, damit SCHLAG ganz im Bild bleibt */
+  @media (max-width: 380px) {
+    #unten { gap: 4px; }
+    #unten .k { min-width: 32px; }
+    #schlaeger { min-width: 68px; padding: 0 4px; }
+    #probe { padding: 0 7px; font-size: 13px; }
+    #schlag { min-width: 80px; padding: 0 8px; font-size: 16px; }
+  }
   #seite {
     position: fixed; right: calc(env(safe-area-inset-right) + 8px); bottom: calc(env(safe-area-inset-bottom) + 84px);
     display: flex; flex-direction: column; gap: 6px; pointer-events: none;
@@ -157,14 +165,14 @@
   .menue > :last-child { margin-bottom: auto; }
   @media (max-height: 520px) {
     .menue { gap: 6px; }
-    .menue h1 { font-size: 34px !important; }
+    .menue h1 { font-size: 30px !important; }
     .unter { font-size: 13px; }
     .tafel { padding: 6px 12px; gap: 5px; }
     .gross { padding: 9px 28px; font-size: 17px; }
     .sicherheit { font-size: 12px; }
   }
   .menue h1 {
-    margin: 0; font-size: clamp(38px, 11vw, 68px); font-weight: 900; letter-spacing: -.02em; line-height: 1.1; font-style: italic; transform: rotate(-3deg);
+    margin: 0; font-size: clamp(30px, 9vw, 64px); font-weight: 900; letter-spacing: -.02em; line-height: 1.1; font-style: italic; transform: rotate(-3deg); white-space: nowrap;
     font-family: "Arial Black", "Helvetica Neue", Impact, system-ui, sans-serif;
     -webkit-text-stroke: 9px #161225; paint-order: stroke fill; text-shadow: 4px 6px 0 #161225;
   }
@@ -256,9 +264,17 @@
 </div>
 
 <div id="titel" class="menue" hidden>
-  <h1>Schwung<span>golf</span></h1>
-  <p class="unter">Golfplatz Lindenhain · 18 Löcher · Par 72<br>Dein Handy ist der Schläger. Triff genau – für den Superschlag!</p>
+  <h1>Saya<span>swing</span> Golf</h1>
+  <p class="unter">Dein Handy ist der Schläger. Triff genau – für den Superschlag!</p>
   <div class="tafel">
+    <div class="zeile"><span>Platz</span>
+      <div class="wahl">
+        <button type="button" data-platz="0">Lindenhain</button>
+        <button type="button" data-platz="1">Möwenklippe</button>
+        <button type="button" data-platz="2">Kirschtal</button>
+      </div>
+    </div>
+    <p class="unter" style="font-size:13px"><b id="platzText"></b><br><span id="platzKurz"></span></p>
     <div class="zeile"><span>Spieler</span>
       <div class="wahl"><button type="button" id="wenigerSpieler">−</button><button type="button" id="anzahl" disabled style="background:none;font-weight:800;min-width:24px">1</button><button type="button" id="mehrSpieler">+</button></div>
     </div>
@@ -297,7 +313,7 @@
 </div>
 
 <div id="fernTitel" class="menue" hidden>
-  <h1>Schwung<span>golf</span></h1>
+  <h1>Saya<span>swing</span> Golf</h1>
   <p class="unter"><b>Dieses Gerät ist der Bildschirm</b></p>
   <p class="unter" id="fernText"></p>
   <button class="gross zwei" id="alsSchlaeger" type="button">Doch als Schläger nehmen</button>
@@ -322,7 +338,8 @@
 
 <script>
 'use strict';
-// Schwunggolf: Golf auf einem erfundenen Platz mit 18 Löchern. Das Handy ist der Schläger:
+// Sayaswing Golf (früher Schwunggolf, die Karten-id bleibt „schwunggolf“): Golf auf drei erfundenen Plätzen
+// mit je 18 Löchern. Das Handy ist der Schläger:
 // Der Kreisel (Gyroskop) misst, wie schnell man schwingt (= Kraft) und wie sehr sich das Handy
 // im Treffmoment um die eigene Längsachse dreht (= offene oder geschlossene Schlagfläche, also Kurve).
 // Ohne Sensor (Computer, Fernseher, Controller) schlägt man mit einer Kraftleiste.
@@ -397,8 +414,12 @@ function lageFaktor(lage, s) {
 // fahne = [vor/zurück, rechts/links] vom Grünmittelpunkt, gefaelle = [nach vorn, nach rechts] in m/s².
 // Hindernisse: s = Meter ab Abschlag entlang der Spielbahn, sg = Meter ab Grünmitte (negativ: davor),
 // q = seitlich (positiv: rechts), a = halbe Breite, b = halbe Länge.
-const PLATZ = {
-  name: 'Lindenhain',
+// Drei Plätze, jeder mit 18 Löchern und Par 72. Dazu je Platz: kurz (ein Satz für den Titel), wind (Faktor),
+// wald (Anteil der Bäume am Rand, 1 = dichter Wald), farben für die Flächen und drei Farbsätze für die Bäume.
+const LINDENHAIN = {
+  name: 'Lindenhain', kurz: 'Parklandschaft unter Linden. Der Platz zum Einspielen.', wind: 1, wald: 1,
+  farben: { aussen: '#1b5a38', umriss: '#17402a', rough: '#3d9e48', fairway: '#6fd65c', abschlag: '#86e06a', vorgruen: '#7fdc62', gruen: '#a2ee74', baumRand: '#12301c' },
+  baeume: [['#7ad64c', '#42a63a', '#1f6e2e'], ['#96dc4a', '#52b236', '#2a7826'], ['#58cf80', '#2fa05c', '#176a3e']],
   loecher: [
     { par: 4, beine: [[230, 0], [135, 14]], fw: 34, gruen: [13, 15], fahne: [4, -3], gefaelle: [-0.2, 0.15], hin: [
       { t: 'bunker', s: 240, q: -24, a: 10, b: 6 }, { t: 'bunker', sg: -14, q: 15, a: 5, b: 8 }, { t: 'bunker', sg: -12, q: -15, a: 4, b: 7 }] },
@@ -447,7 +468,120 @@ const PLATZ = {
       { t: 'wasser', s: 275, q: 50, a: 32, b: 70 }, { t: 'bunker', s: 245, q: -24, a: 10, b: 7 }, { t: 'bunker', sg: -12, q: -16, a: 5, b: 8 }] },
   ],
 };
-const PAR_GESAMT = PLATZ.loecher.reduce((s, l) => s + l.par, 0);
+// Möwenklippe: Dünenplatz am Meer. Kaum Bäume, viel Sand, das Meer liegt oft längs der Bahn, und es weht kräftig.
+const MOEWENKLIPPE = {
+  name: 'Möwenklippe', kurz: 'Dünen am Meer: kaum Bäume, viel Sand und kräftiger Wind.', wind: 1.5, wald: 0.22,
+  farben: { aussen: '#d9c27c', umriss: '#6a5a25', rough: '#9fbf52', fairway: '#8fdc5e', abschlag: '#a6e86c', vorgruen: '#9be468', gruen: '#b8f47c', baumRand: '#1c3a2a' },
+  baeume: [['#6fc0a0', '#3f9478', '#1f6450'], ['#a8cf5a', '#6fa03a', '#3f6e26'], ['#5fb48a', '#35866a', '#195a48']],
+  loecher: [
+    { par: 4, beine: [[240, 0], [120, -10]], fw: 36, gruen: [13, 15], fahne: [3, 3], gefaelle: [0.15, -0.2], hin: [
+      { t: 'wasser', s: 180, q: -54, a: 18, b: 60 }, { t: 'bunker', s: 235, q: 20, a: 9, b: 6 }, { t: 'bunker', sg: -13, q: -15, a: 5, b: 8 }] },
+    { par: 4, beine: [[210, 12], [150, -8]], fw: 34, gruen: [14, 13], fahne: [-4, -3], gefaelle: [-0.2, 0.2], hin: [
+      { t: 'bunker', s: 200, q: -20, a: 8, b: 7 }, { t: 'bunker', s: 215, q: 22, a: 9, b: 6 }, { t: 'bunker', sg: -12, q: 14, a: 5, b: 8 }] },
+    { par: 3, beine: [[150, 0]], fw: 26, fwStart: 115, gruen: [14, 12], fahne: [2, -4], gefaelle: [0.2, 0.15], hin: [
+      { t: 'wasser', s: 70, q: 30, a: 26, b: 34 }, { t: 'bunker', sg: -14, q: -4, a: 10, b: 4 }, { t: 'bunker', sg: 2, q: -16, a: 4, b: 8 }] },
+    { par: 5, beine: [[250, 0], [160, 16], [110, -8]], fw: 38, gruen: [12, 16], fahne: [-5, 2], gefaelle: [-0.1, -0.3], hin: [
+      { t: 'bunker', s: 245, q: -22, a: 9, b: 7 }, { t: 'bunker', s: 255, q: 23, a: 9, b: 6 }, { t: 'bunker', s: 400, q: 0, a: 7, b: 5 },
+      { t: 'bunker', sg: -18, q: -12, a: 6, b: 5 }, { t: 'bunker', sg: 5, q: 15, a: 4, b: 9 }] },
+    { par: 4, beine: [[300, -6]], fw: 30, gruen: [13, 14], fahne: [4, -3], gefaelle: [0.25, 0.1], hin: [
+      { t: 'wasser', s: 150, q: 52, a: 20, b: 110 }, { t: 'bunker', s: 215, q: -17, a: 6, b: 9 }, { t: 'bunker', s: 250, q: 14, a: 6, b: 6 },
+      { t: 'bunker', sg: -16, q: 0, a: 9, b: 4 }] },
+    { par: 3, beine: [[175, 0]], fw: 28, fwStart: 140, gruen: [14, 13], fahne: [0, 0], gefaelle: [-0.2, -0.2], hin: [
+      { t: 'bunker', sg: -16, q: -8, a: 8, b: 4 }, { t: 'bunker', sg: -16, q: 9, a: 8, b: 4 }, { t: 'bunker', sg: 0, q: -17, a: 4, b: 9 },
+      { t: 'bunker', sg: 0, q: 17, a: 4, b: 9 }, { t: 'bunker', sg: 15, q: 0, a: 9, b: 4 }] },
+    { par: 4, beine: [[230, -20], [150, 10]], fw: 32, gruen: [13, 14], fahne: [-3, 4], gefaelle: [0.3, 0], hin: [
+      { t: 'wasser', s: 240, q: -50, a: 22, b: 50 }, { t: 'bunker', s: 225, q: 22, a: 9, b: 7 }, { t: 'bunker', sg: -12, q: 15, a: 5, b: 8 }] },
+    { par: 5, beine: [[260, 6], [230, -12]], fw: 36, gruen: [13, 16], fahne: [5, -2], gefaelle: [-0.15, 0.3], hin: [
+      { t: 'bunker', s: 250, q: 21, a: 9, b: 7 }, { t: 'bunker', s: 265, q: -22, a: 9, b: 6 }, { t: 'bunker', s: 380, q: 18, a: 7, b: 8 },
+      { t: 'bunker', s: 400, q: -16, a: 6, b: 8 }, { t: 'bunker', sg: -18, q: 0, a: 8, b: 4 }] },
+    { par: 4, beine: [[250, 0], [140, 22]], fw: 34, gruen: [14, 13], fahne: [-4, -4], gefaelle: [0.2, 0.25], hin: [
+      { t: 'wasser', s: 290, q: 50, a: 24, b: 60 }, { t: 'bunker', s: 245, q: -22, a: 10, b: 6 }, { t: 'bunker', sg: -10, q: -15, a: 5, b: 7 }] },
+    { par: 4, beine: [[220, 8], [170, 8]], fw: 32, gruen: [13, 14], fahne: [3, -3], gefaelle: [-0.25, 0.15], hin: [
+      { t: 'bunker', s: 215, q: 20, a: 8, b: 7 }, { t: 'bunker', s: 225, q: -22, a: 9, b: 6 }, { t: 'bunker', sg: -13, q: 14, a: 5, b: 8 },
+      { t: 'bunker', sg: -13, q: -14, a: 5, b: 8 }] },
+    { par: 3, beine: [[195, -4]], fw: 28, fwStart: 150, gruen: [15, 13], fahne: [4, 3], gefaelle: [0.15, -0.3], hin: [
+      { t: 'wasser', s: 100, q: -42, a: 22, b: 50 }, { t: 'bunker', sg: -15, q: 6, a: 9, b: 4 }, { t: 'bunker', sg: 4, q: 16, a: 4, b: 8 }] },
+    { par: 4, beine: [[380, 0]], fw: 30, gruen: [13, 15], fahne: [-4, 2], gefaelle: [0.2, 0.2], hin: [
+      { t: 'bach', s: 240, breite: 6 }, { t: 'bunker', s: 215, q: 16, a: 7, b: 8 }, { t: 'bunker', s: 300, q: -16, a: 7, b: 9 },
+      { t: 'bunker', sg: -15, q: -13, a: 6, b: 6 }] },
+    { par: 5, beine: [[240, -12], [190, 20], [100, -6]], fw: 36, gruen: [12, 15], fahne: [3, -3], gefaelle: [-0.3, 0.1], hin: [
+      { t: 'wasser', s: 330, q: 52, a: 22, b: 70 }, { t: 'bunker', s: 240, q: 20, a: 9, b: 7 }, { t: 'bunker', s: 420, q: -17, a: 7, b: 9 },
+      { t: 'bunker', sg: -14, q: 14, a: 5, b: 7 }] },
+    { par: 4, beine: [[210, 0], [150, -30]], fw: 32, gruen: [14, 13], fahne: [-3, 3], gefaelle: [0.1, -0.3], hin: [
+      { t: 'wasser', s: 215, q: -46, a: 20, b: 34 }, { t: 'bunker', s: 205, q: 24, a: 10, b: 6 }, { t: 'bunker', sg: -11, q: 15, a: 5, b: 7 }] },
+    { par: 4, beine: [[260, 10], [130, -14]], fw: 34, gruen: [13, 14], fahne: [4, 4], gefaelle: [-0.2, -0.2], hin: [
+      { t: 'bunker', s: 250, q: -21, a: 9, b: 7 }, { t: 'bunker', s: 262, q: 22, a: 9, b: 6 }, { t: 'bunker', sg: -8, q: -16, a: 5, b: 8 },
+      { t: 'bunker', sg: 13, q: 5, a: 9, b: 4 }] },
+    { par: 3, beine: [[140, 2]], fw: 24, fwStart: 108, gruen: [12, 11], fahne: [-2, 3], gefaelle: [0.3, 0.1], hin: [
+      { t: 'wasser', s: 58, q: 0, a: 36, b: 26 }, { t: 'bunker', sg: -3, q: 15, a: 4, b: 8 }, { t: 'bunker', sg: 13, q: -3, a: 9, b: 4 }] },
+    { par: 4, beine: [[240, -8], [160, 14]], fw: 30, gruen: [13, 14], fahne: [2, -4], gefaelle: [-0.15, 0.3], hin: [
+      { t: 'bunker', s: 235, q: 19, a: 8, b: 7 }, { t: 'bunker', s: 245, q: -21, a: 9, b: 6 }, { t: 'bunker', s: 330, q: 16, a: 6, b: 8 },
+      { t: 'bunker', sg: -12, q: -15, a: 5, b: 8 }] },
+    { par: 5, beine: [[270, 0], [240, 18]], fw: 36, gruen: [13, 16], fahne: [-5, -3], gefaelle: [0.25, -0.15], hin: [
+      { t: 'wasser', s: 300, q: 54, a: 26, b: 120 }, { t: 'bunker', s: 265, q: -22, a: 10, b: 7 }, { t: 'bunker', s: 430, q: -17, a: 7, b: 9 },
+      { t: 'bunker', sg: -16, q: 12, a: 6, b: 6 }, { t: 'bunker', sg: 4, q: -16, a: 4, b: 8 }] },
+  ],
+};
+// Kirschtal: enge Bahnen zwischen blühenden Kirschbäumen, überall Bäche und Teiche, die Grüns hängen stärker.
+const KIRSCHTAL = {
+  name: 'Kirschtal', kurz: 'Kirschblüte im Tal: enge Bahnen, Bäche und schräge Grüns.', wind: 0.75, wald: 1,
+  farben: { aussen: '#245a44', umriss: '#1c4034', rough: '#46a868', fairway: '#84e07c', abschlag: '#9cea8a', vorgruen: '#90e684', gruen: '#b4f690', baumRand: '#5a1f3f' },
+  baeume: [['#ffd0e4', '#ff9cc6', '#d8609a'], ['#ffe6f0', '#ffb6d6', '#e478aa'], ['#ffc0dc', '#f884b6', '#c24c88']],
+  loecher: [
+    { par: 4, beine: [[220, 0], [140, -16]], fw: 30, gruen: [13, 14], fahne: [3, -3], gefaelle: [-0.3, 0.2], hin: [
+      { t: 'bach', s: 250, breite: 6 }, { t: 'bunker', s: 215, q: 20, a: 8, b: 7 }, { t: 'bunker', sg: -12, q: -14, a: 5, b: 8 }] },
+    { par: 5, beine: [[240, 10], [170, -20], [100, 10]], fw: 32, gruen: [12, 15], fahne: [-4, 3], gefaelle: [0.2, 0.3], hin: [
+      { t: 'bach', s: 300, breite: 7 }, { t: 'wasser', s: 420, q: 38, a: 16, b: 26 }, { t: 'bunker', s: 235, q: -20, a: 9, b: 6 },
+      { t: 'bunker', sg: -14, q: 13, a: 5, b: 7 }, { t: 'baum', s: 200, q: 17, r: 7 }] },
+    { par: 3, beine: [[145, 0]], fw: 26, fwStart: 112, gruen: [13, 12], fahne: [2, 4], gefaelle: [0.3, -0.2], hin: [
+      { t: 'wasser', s: 76, q: 0, a: 34, b: 22 }, { t: 'bunker', sg: 13, q: 0, a: 9, b: 4 }, { t: 'bunker', sg: -2, q: 16, a: 4, b: 8 }] },
+    { par: 4, beine: [[200, -22], [160, 22]], fw: 30, gruen: [13, 13], fahne: [-3, -3], gefaelle: [-0.25, -0.25], hin: [
+      { t: 'baum', s: 195, q: 13, r: 8 }, { t: 'bunker', s: 205, q: -22, a: 9, b: 7 }, { t: 'bunker', sg: -12, q: 15, a: 5, b: 8 },
+      { t: 'bunker', sg: -12, q: -15, a: 5, b: 8 }] },
+    { par: 4, beine: [[250, 0], [130, 26]], fw: 30, gruen: [14, 13], fahne: [4, 2], gefaelle: [0.35, 0.1], hin: [
+      { t: 'bach', s: 180, breite: 6 }, { t: 'wasser', s: 262, q: 44, a: 20, b: 40 }, { t: 'bunker', sg: -10, q: -15, a: 5, b: 7 }] },
+    { par: 3, beine: [[170, -6]], fw: 26, fwStart: 136, gruen: [14, 13], fahne: [-4, 0], gefaelle: [-0.2, 0.35], hin: [
+      { t: 'bach', s: 118, breite: 8 }, { t: 'bunker', sg: -4, q: -16, a: 4, b: 8 }, { t: 'bunker', sg: -4, q: 16, a: 4, b: 8 }, { t: 'baum', s: 85, q: -17, r: 7 }] },
+    { par: 5, beine: [[260, -8], [220, 14]], fw: 34, gruen: [13, 16], fahne: [5, -3], gefaelle: [0.25, -0.25], hin: [
+      { t: 'bach', s: 290, breite: 7 }, { t: 'bach', s: 400, breite: 6 }, { t: 'bunker', s: 255, q: 21, a: 9, b: 7 },
+      { t: 'bunker', sg: -18, q: -12, a: 6, b: 5 }, { t: 'bunker', sg: 4, q: 15, a: 4, b: 9 }] },
+    { par: 4, beine: [[340, 4]], fw: 26, gruen: [12, 14], fahne: [-3, 3], gefaelle: [-0.3, 0.15], hin: [
+      { t: 'baum', s: 150, q: -15, r: 8 }, { t: 'baum', s: 240, q: 15, r: 8 }, { t: 'bunker', s: 220, q: 15, a: 6, b: 8 },
+      { t: 'bunker', sg: -16, q: 0, a: 9, b: 4 }] },
+    { par: 4, beine: [[230, 14], [150, -18]], fw: 30, gruen: [13, 14], fahne: [3, 4], gefaelle: [0.2, 0.3], hin: [
+      { t: 'wasser', s: 235, q: 46, a: 20, b: 36 }, { t: 'bunker', s: 225, q: -21, a: 9, b: 6 }, { t: 'bunker', sg: -10, q: 15, a: 5, b: 7 }] },
+    { par: 4, beine: [[210, -10], [170, -10]], fw: 30, gruen: [13, 13], fahne: [-4, -2], gefaelle: [0.3, -0.2], hin: [
+      { t: 'bach', s: 240, breite: 7 }, { t: 'wasser', s: 330, q: -42, a: 16, b: 40 }, { t: 'bunker', sg: -12, q: 15, a: 5, b: 8 }] },
+    { par: 5, beine: [[230, 0], [180, -26], [120, 18]], fw: 32, gruen: [12, 15], fahne: [4, 3], gefaelle: [-0.2, -0.3], hin: [
+      { t: 'wasser', s: 250, q: -46, a: 22, b: 40 }, { t: 'bach', s: 440, breite: 6 }, { t: 'bunker', s: 225, q: 22, a: 9, b: 7 },
+      { t: 'bunker', sg: -14, q: -13, a: 5, b: 7 }, { t: 'baum', s: 330, q: 15, r: 7 }] },
+    { par: 3, beine: [[125, 0]], fw: 24, fwStart: 98, gruen: [11, 11], fahne: [0, -3], gefaelle: [0.35, 0.15], hin: [
+      { t: 'wasser', s: 52, q: -6, a: 30, b: 24 }, { t: 'wasser', s: 128, q: 30, a: 9, b: 16 }, { t: 'bunker', sg: 0, q: -15, a: 4, b: 8 }] },
+    { par: 4, beine: [[240, 6], [150, -20]], fw: 30, gruen: [13, 14], fahne: [-3, 4], gefaelle: [-0.3, -0.15], hin: [
+      { t: 'baum', s: 235, q: -14, r: 8 }, { t: 'bunker', s: 245, q: 21, a: 9, b: 6 }, { t: 'bunker', sg: -12, q: -15, a: 5, b: 8 },
+      { t: 'bunker', sg: 12, q: 6, a: 8, b: 4 }] },
+    { par: 4, beine: [[400, 0]], fw: 28, gruen: [13, 15], fahne: [5, -2], gefaelle: [0.2, 0.3], hin: [
+      { t: 'bach', s: 200, breite: 6 }, { t: 'bach', s: 310, breite: 7 }, { t: 'bunker', s: 250, q: 15, a: 6, b: 8 }, { t: 'bunker', sg: -15, q: -13, a: 6, b: 6 }] },
+    { par: 3, beine: [[190, 3]], fw: 28, fwStart: 152, gruen: [15, 13], fahne: [-4, -4], gefaelle: [-0.35, 0.1], hin: [
+      { t: 'wasser', s: 110, q: 38, a: 22, b: 50 }, { t: 'bunker', sg: -16, q: -2, a: 12, b: 4 }, { t: 'bunker', sg: 3, q: -16, a: 4, b: 8 }] },
+    { par: 4, beine: [[220, 20], [160, -26]], fw: 30, gruen: [13, 13], fahne: [3, 3], gefaelle: [0.15, -0.35], hin: [
+      { t: 'baum', s: 215, q: 15, r: 8 }, { t: 'bunker', s: 210, q: -22, a: 9, b: 7 }, { t: 'wasser', s: 320, q: -44, a: 16, b: 30 },
+      { t: 'bunker', sg: -11, q: 15, a: 5, b: 7 }] },
+    { par: 5, beine: [[270, -6], [250, 8]], fw: 34, gruen: [12, 16], fahne: [-5, 2], gefaelle: [0.3, 0.2], hin: [
+      { t: 'bach', s: 310, breite: 7 }, { t: 'wasser', s: 440, q: 46, a: 20, b: 60 }, { t: 'bunker', s: 265, q: -21, a: 9, b: 7 },
+      { t: 'bunker', s: 420, q: -17, a: 7, b: 9 }, { t: 'bunker', sg: -18, q: 0, a: 7, b: 4 }] },
+    { par: 4, beine: [[230, 0], [180, -22]], fw: 32, gruen: [14, 15], fahne: [4, -4], gefaelle: [-0.25, 0.3], hin: [
+      { t: 'wasser', s: 300, q: -50, a: 28, b: 70 }, { t: 'bunker', s: 235, q: 22, a: 10, b: 7 }, { t: 'bunker', sg: -12, q: 15, a: 5, b: 8 },
+      { t: 'bunker', sg: -12, q: -14, a: 5, b: 8 }] },
+  ],
+};
+const PLAETZE = [LINDENHAIN, MOEWENKLIPPE, KIRSCHTAL];
+let platzNr = klemme(lade('platz', 0) | 0, 0, PLAETZE.length - 1);
+let PLATZ = PLAETZE[platzNr];   // der Platz, auf dem gerade gespielt wird
+function platzSetzen(n) { platzNr = klemme(n | 0, 0, PLAETZE.length - 1); PLATZ = PLAETZE[platzNr]; }
+const parGesamt = (platz) => platz.loecher.reduce((s, l) => s + l.par, 0);
+// Der Rekord gilt je Platz. Lindenhain behält den alten Schlüssel, damit alte Rekorde bleiben.
+const rekordSchluessel = () => (platzNr ? 'rekord' + platzNr : 'rekord');
 
 // ---------- Geometrie ----------
 function abstandStrecke(px, py, ax, ay, bx, by) {
@@ -507,7 +641,8 @@ function baueLoch(def, nr) {
   loch.richtung = winkel(P[0], gr);   // grobe Richtung vom Abschlag zum Grün, für Streifen und Überblick
 
   // Hindernisse. Bunker und Teiche bekommen Ausbuchtungen, damit sie nicht wie Eier aussehen.
-  const zf = zufallsQuelle(nr * 977 + 13);
+  const zf = zufallsQuelle(nr * 977 + 13 + platzNr * 5003);
+  const lichtung = zufallsQuelle(nr * 31 + 7), wald = PLATZ.wald === undefined ? 1 : PLATZ.wald;
   loch.bunker = []; loch.wasser = []; loch.baeche = []; loch.baeume = [];
   for (const hd of def.hin) {
     const s = hd.sg !== undefined ? total + hd.sg : hd.s;
@@ -547,6 +682,7 @@ function baueLoch(def, nr) {
         const q = seite * (loch.korridor - 7 + reihe * 11 + zf() * 9);
         const p = punktBei(s + zf() * 5, q);
         const baum = { x: p.x, y: p.y, r: 3.5 + zf() * 4, h: 10 + zf() * 9, art: Math.floor(zf() * 3) };
+        if (wald < 1 && lichtung() > wald) continue;   // offene Plätze: nur ein Teil der Bäume steht
         if (baumPasst(loch, baum)) loch.baeume.push(baum);
       }
     }
@@ -631,13 +767,14 @@ function neueRunde() {
     spieler.push({ name: (namen[i] || `Spieler ${i + 1}`).trim() || `Spieler ${i + 1}`, farbe: FARBEN[i], karte: Array(18).fill(null),
       ball: { x: 0, y: 0, z: 0 }, schlaege: 0, fertig: false, lage: 'abschlag', vorher: null, schlaeger: 0, basis: 0, puttBasis: 0 });
   }
+  if (TEST && suche.has('platz')) platzSetzen((parseInt(suche.get('platz'), 10) || 1) - 1);   // ?test&platz=2&loch=5
   const start = TEST ? klemme((parseInt(suche.get('loch'), 10) || 1) - 1, 0, 17) : 0;
   lochStarten(start);
 }
 
 function windFuer(saatWert, nr) {
   const zf = zufallsQuelle(saatWert * 31 + nr * 7919);
-  const ms = zf() * 5.5, r = zf() * ZWEI_PI;
+  const ms = zf() * 5.5 * (PLATZ.wind || 1), r = zf() * ZWEI_PI;
   return { x: Math.cos(r) * ms, y: Math.sin(r) * ms, kmh: Math.round(ms * 3.6) };
 }
 function lochStarten(nr) {
@@ -951,7 +1088,7 @@ function lochBeendet() {
 function speichereStand(neuesLoch) {
   if (BILD) return;
   const st = {
-    v: 1, saat, lochNr: neuesLoch !== undefined ? neuesLoch : lochNr, neu: neuesLoch !== undefined || zustand === 'intro',
+    v: 1, platz: platzNr, saat, lochNr: neuesLoch !== undefined ? neuesLoch : lochNr, neu: neuesLoch !== undefined || zustand === 'intro',
     aktiv, ehre,
     spieler: spieler.map((s) => ({ name: s.name, farbe: s.farbe, karte: s.karte, ball: { x: s.ball.x, y: s.ball.y }, schlaege: s.schlaege,
       fertig: s.fertig, vorher: s.vorher, basis: s.basis, puttBasis: s.puttBasis })),
@@ -961,6 +1098,7 @@ function speichereStand(neuesLoch) {
 function standFortsetzen() {
   const st = lade('stand', null);
   if (!st || st.v !== 1) return neueRunde();
+  platzSetzen(st.platz | 0);   // alte Stände kennen nur Lindenhain
   saat = st.saat;
   spieler = st.spieler.map((s) => Object.assign({ lage: 'abschlag', schlaeger: 0, ball: { x: 0, y: 0 } }, s, { ball: { x: s.ball.x, y: s.ball.y, z: 0 } }));
   if (st.neu) { lochStarten(st.lochNr); return; }
@@ -973,10 +1111,10 @@ function standFortsetzen() {
   naechster();
 }
 function rekordPruefen() {
-  const rekord = lade('rekord', null);
+  let rekord = lade(rekordSchluessel(), null);
   for (const sp of spieler) {
     const summeSp = sp.karte.reduce((a, b) => a + (b || 0), 0);
-    if (!rekord || summeSp < rekord.schlaege) speichere('rekord', { schlaege: summeSp, name: sp.name, datum: new Date().toISOString().slice(0, 10) });
+    if (!rekord || summeSp < rekord.schlaege) speichere(rekordSchluessel(), rekord = { schlaege: summeSp, name: sp.name, datum: new Date().toISOString().slice(0, 10) });
   }
 }
 
@@ -2417,9 +2555,9 @@ function musterLegen(p, metrisch, drehung) {
   return true;
 }
 // Baumkronen als fertige Bildchen, drei Sorten
-const BAUM_FARBEN = [['#7ad64c', '#42a63a', '#1f6e2e'], ['#96dc4a', '#52b236', '#2a7826'], ['#58cf80', '#2fa05c', '#176a3e']];
 // Wie gemalt: dunkler Umriss, darin drei Farbtöne ohne Verlauf (Schatten, Mittelton, Licht)
-const baumBilder = BAUM_FARBEN.map((f, i) => muster(96, (m, n) => {
+// Je Platz drei Sorten in seinen Farben: baumBilder[Platz][Sorte]
+const baumBilder = PLAETZE.map((platz) => platz.baeume.map((f, i) => muster(96, (m, n) => {
   const zf = zufallsQuelle(100 + i), r = n / 2 - 6, tupfen = [];
   for (let k = 0; k < 9; k++) { const a = k / 9 * ZWEI_PI, rr = r * (0.62 + zf() * 0.1); tupfen.push([Math.cos(a) * rr, Math.sin(a) * rr, r * 0.36]); }
   tupfen.push([0, 0, r * 0.7]);
@@ -2428,13 +2566,13 @@ const baumBilder = BAUM_FARBEN.map((f, i) => muster(96, (m, n) => {
     for (const [x, y, rad] of tupfen) { const X = n / 2 + x * gr + dx, Y = n / 2 + y * gr + dy; m.moveTo(X + rad * gr + mehr, Y); m.arc(X, Y, rad * gr + mehr, 0, ZWEI_PI); }
     m.fill();
   };
-  krone('#12301c', 3.5, 0, 0, 1);
+  krone(platz.farben.baumRand, 3.5, 0, 0, 1);
   krone(f[2], 0, 0, 0, 1);
   krone(f[1], 0, -3, -3, 0.84);
   krone(f[0], 0, -8, -8, 0.56);
   m.fillStyle = 'rgba(255,255,220,0.5)';
   for (let k = 0; k < 3; k++) { m.beginPath(); m.arc(n * (0.3 + zf() * 0.16), n * (0.28 + zf() * 0.16), r * (0.06 + zf() * 0.05), 0, ZWEI_PI); m.fill(); }
-}));
+})));
 
 function linie(pts) { g.beginPath(); g.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y); }
 function ellipsenPfad(liste, mehr) {
@@ -2445,23 +2583,24 @@ function ellipsenPfad(liste, mehr) {
 function zeichneLoch(zeit) {
   const px = 1 / kam.z;   // ein Bildschirmpunkt in Metern
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  g.fillStyle = '#1b5a38'; g.fillRect(0, 0, W, H);
+  const F = PLATZ.farben;
+  g.fillStyle = F.aussen; g.fillRect(0, 0, W, H);
   weltTransform();
   g.lineCap = 'round'; g.lineJoin = 'round';
   const dreh = loch.richtung - Math.PI / 2;
   // Rough (der bespielbare Streifen)
   // Anime-Optik: satte Flächen, jede mit dunklem Umriss (rand = etwa 2,5 Bildpunkte)
-  const rand = px * 2.5, UMRISS = '#17402a';
+  const rand = px * 2.5, UMRISS = F.umriss;
   linie(loch.P); g.strokeStyle = UMRISS; g.lineWidth = loch.korridor * 2 + rand * 2; g.stroke();
-  g.strokeStyle = '#3d9e48'; g.lineWidth = loch.korridor * 2; g.stroke();
+  g.strokeStyle = F.rough; g.lineWidth = loch.korridor * 2; g.stroke();
   if (musterLegen(gras, 0.07, 0)) { g.strokeStyle = gras; g.stroke(); }
   // Fairway mit Mähstreifen
   linie(loch.fwPts); g.strokeStyle = UMRISS; g.lineWidth = loch.fw + rand * 2; g.stroke();
-  g.strokeStyle = '#6fd65c'; g.lineWidth = loch.fw; g.stroke();
+  g.strokeStyle = F.fairway; g.lineWidth = loch.fw; g.stroke();
   if (musterLegen(streifen, 0.25, dreh)) { g.strokeStyle = streifen; g.stroke(); }
   // Abschlag
   g.save(); g.translate(loch.abschlag.x, loch.abschlag.y); g.rotate(loch.abschlag.w);
-  g.fillStyle = '#86e06a'; g.fillRect(-5, -6, 10, 12); g.strokeStyle = UMRISS; g.lineWidth = rand; g.strokeRect(-5, -6, 10, 12);
+  g.fillStyle = F.abschlag; g.fillRect(-5, -6, 10, 12); g.strokeStyle = UMRISS; g.lineWidth = rand; g.strokeRect(-5, -6, 10, 12);
   g.fillStyle = '#e8e8e8'; g.beginPath(); g.arc(1, -4, 0.35, 0, ZWEI_PI); g.arc(1, 4, 0.35, 0, ZWEI_PI); g.fill();
   g.restore();
   // Bach
@@ -2487,9 +2626,9 @@ function zeichneLoch(zeit) {
   }
   // Vorgrün und Grün
   ellipsenPfad([loch.vorgruen], rand); g.fillStyle = UMRISS; g.fill();
-  ellipsenPfad([loch.vorgruen], 0); g.fillStyle = '#7fdc62'; g.fill();
+  ellipsenPfad([loch.vorgruen], 0); g.fillStyle = F.vorgruen; g.fill();
   ellipsenPfad([loch.gruen], rand * 0.6); g.fillStyle = UMRISS; g.fill();
-  ellipsenPfad([loch.gruen], 0); g.fillStyle = '#a2ee74'; g.fill();
+  ellipsenPfad([loch.gruen], 0); g.fillStyle = F.gruen; g.fill();
   if (musterLegen(streifen, 0.1, loch.gruen.w - Math.PI / 4)) { g.fillStyle = streifen; g.fill(); }
   // Gefälle auf dem Grün als feine Pfeile, sobald man nah genug ist
   if (kam.z > 4) {
@@ -2576,7 +2715,7 @@ function zeichneBaeume(schatten) {
       g.fillStyle = 'rgba(0,25,0,0.28)';
       g.beginPath(); g.ellipse(p.x + r * 0.35, p.y + r * 0.3, r * 1.05, r * 0.95, 0, 0, ZWEI_PI); g.fill();
     } else {
-      g.drawImage(baumBilder[b.art], p.x - r, p.y - r, r * 2, r * 2);
+      g.drawImage(baumBilder[platzNr][b.art], p.x - r, p.y - r, r * 2, r * 2);
     }
   }
 }
@@ -2882,7 +3021,7 @@ function zeichnePersp(zeit) {
       if (!fuss || !krone) continue;
       const r = bm.r * pk.focal / d.t;
       g.fillStyle = '#5a3d22'; g.fillRect(fuss.x - r * 0.09, krone.y, r * 0.18, fuss.y - krone.y);
-      g.drawImage(baumBilder[bm.art], krone.x - r, krone.y - r * 1.1, r * 2, r * 2.1);
+      g.drawImage(baumBilder[platzNr][bm.art], krone.x - r, krone.y - r * 1.1, r * 2, r * 2.1);
     } else if (d.art === 'fahne') {
       const oben = zuSchirmP(loch.fahne.x, loch.fahne.y, fz + 2.3);
       if (!oben) continue;
@@ -3039,7 +3178,7 @@ function zeigeSchwung() {
 function zeigeKarte(art) {
   const ende = art === 'ende';
   zeigeEbene('karte');
-  $('#karteTitel').textContent = ende ? 'Endergebnis' : art === 'lochende' ? `Loch ${lochNr + 1} geschafft` : 'Scorekarte';
+  $('#karteTitel').textContent = ende ? `Endergebnis · ${PLATZ.name}` : art === 'lochende' ? `Loch ${lochNr + 1} geschafft` : `Scorekarte · ${PLATZ.name}`;
   let html = '';
   for (const haelfte of [0, 9]) {
     html += '<table><tr><th>Loch</th>';
@@ -3068,7 +3207,7 @@ function zeigeKarte(art) {
     const d = su - gespielt;
     return `${sp.name}: ${su} (${d === 0 ? 'Par' : d > 0 ? '+' + d : d})`;
   });
-  const rekord = lade('rekord', null);
+  const rekord = lade(rekordSchluessel(), null);
   $('#karteUnter').textContent = zeilen.join(' · ') + (ende && rekord ? ` — Bestes Ergebnis: ${rekord.schlaege} von ${rekord.name}` : '');
   $('#karteWeiter').textContent = ende ? 'Neue Runde' : art === 'lochende' ? `Weiter zu Loch ${lochNr + 2}` : 'Zurück';
   $('#karteWeiter').dataset.art = art;
@@ -3114,20 +3253,24 @@ function baueTitel() {
   const st = lade('stand', null);
   const fort = $('#fortsetzen');
   fort.hidden = !(st && st.v === 1);
-  if (st && st.v === 1) fort.textContent = `Runde fortsetzen (Loch ${st.lochNr + 1})`;
+  if (st && st.v === 1) fort.textContent = `Runde fortsetzen (${PLAETZE[klemme(st.platz | 0, 0, PLAETZE.length - 1)].name}, Loch ${st.lochNr + 1})`;
   $('#geraetZeile').hidden = $('#geraetText').hidden = !verbunden();
   for (const b of document.querySelectorAll('[data-geraet]')) b.classList.toggle('an', b.dataset.geraet === geraet);
   const schirme = Object.keys(andere).filter((pl) => andere[pl] === 'bildschirm').map(platzName);
   $('#geraetText').textContent = schirme.length
     ? `Bildschirm: ${schirme.join(', ')}. Dort siehst du den Platz groß und deinen Schwung.`
     : 'Ein zweites Gerät kann der Bildschirm sein: dort „Bildschirm“ wählen.';
-  const rekord = lade('rekord', null);
-  $('#rekordText').textContent = rekord ? `Bestes Ergebnis: ${rekord.schlaege} Schläge (${rekord.schlaege - PAR_GESAMT >= 0 ? '+' : ''}${rekord.schlaege - PAR_GESAMT}) von ${rekord.name}` : '';
+  const rekord = lade(rekordSchluessel(), null), par = parGesamt(PLATZ);
+  $('#rekordText').textContent = rekord ? `Bestes Ergebnis auf ${PLATZ.name}: ${rekord.schlaege} Schläge (${rekord.schlaege - par >= 0 ? '+' : ''}${rekord.schlaege - par}) von ${rekord.name}` : '';
+  for (const b of document.querySelectorAll('[data-platz]')) b.classList.toggle('an', +b.dataset.platz === platzNr);
+  $('#platzText').textContent = `${PLATZ.name} · 18 Löcher · Par ${par}`;
+  $('#platzKurz').textContent = PLATZ.kurz;
 }
 function steuerungSetzen(s) {
   steuerung = s; speichere('steuerung', s);
   if (zustand === 'titel') baueTitel(); else aktualisiereAnzeige();
 }
+for (const b of document.querySelectorAll('[data-platz]')) b.addEventListener('click', () => { audioStart(); ton('klick'); platzSetzen(+b.dataset.platz); speichere('platz', platzNr); baueTitel(); });
 $('#wenigerSpieler').addEventListener('click', () => { anzahl = Math.max(1, anzahl - 1); speichere('anzahl', anzahl); ton('klick'); baueTitel(); });
 $('#mehrSpieler').addEventListener('click', () => { anzahl = Math.min(4, anzahl + 1); speichere('anzahl', anzahl); ton('klick'); baueTitel(); });
 for (const b of document.querySelectorAll('[data-steuerung]')) b.addEventListener('click', () => {
@@ -3173,7 +3316,7 @@ function spielMenueZeigen() {
   ton('klick');
 }
 function spielMenueBauen() {
-  $('#spielMenueUnter').textContent = `Loch ${lochNr + 1} von 18 · Par ${loch.par}`;
+  $('#spielMenueUnter').textContent = `${PLATZ.name} · Loch ${lochNr + 1} von 18 · Par ${loch.par}`;
   $('#menueLochNeu').textContent = menueFrage === 'loch' ? 'Wirklich? Noch mal drücken' : `Loch ${lochNr + 1} neu beginnen`;
   $('#menueRundeNeu').textContent = menueFrage === 'runde' ? 'Wirklich? Noch mal drücken' : 'Neue Runde';
 }
@@ -3523,7 +3666,7 @@ function schnappschuss() {
   const unterwegs = zustand === 'flug' || zustand === 'rollen';
   const r3 = (v) => Math.round(v * 1000) / 1000;
   return {
-    t: 's', ebene, karte: $('#karteWeiter').dataset.art || '', lochNr, saat, zustand, aktiv, ueberblick, sicht, putt: letzterPutt, modus: schwungModus, rang: schlagRang,
+    t: 's', ebene, karte: $('#karteWeiter').dataset.art || '', platz: platzNr, lochNr, saat, zustand, aktiv, ueberblick, sicht, putt: letzterPutt, modus: schwungModus, rang: schlagRang,
     ziel: { h: r3(ziel.h), weite: r3(ziel.weite), spin: ziel.spin },
     meter: zustand === 'laden' ? Math.round(meter.wert * 100) / 100 : 0,
     flug: flug && zustand === 'flug' ? { x0: flug.x0, y0: flug.y0, h: flug.h, carry: flug.carry, apex: flug.apex, T: flug.T, k: flug.k, drift: flug.drift } : null,
@@ -3560,7 +3703,9 @@ const ZUSTAENDE = ['intro', 'zielen', 'laden', 'schwung', 'szene', 'flug', 'roll
 function fernStand(st) {
   if (st.ebene !== 'spiel' && st.ebene !== 'karte') { if ($('#fernTitel').hidden) fernTitelZeigen(); return; }
   if (!PLATZ.loecher[st.lochNr] || !Array.isArray(st.spieler) || !st.spieler.length) return;
-  const neuesLoch = !loch || st.lochNr !== lochNr || st.saat !== saat;
+  const platzNeu = klemme(st.platz | 0, 0, PLAETZE.length - 1);
+  const neuesLoch = !loch || st.lochNr !== lochNr || st.saat !== saat || platzNeu !== platzNr;
+  platzSetzen(platzNeu);
   if (neuesLoch) { lochNr = st.lochNr; saat = st.saat; loch = baueLoch(PLATZ.loecher[lochNr], lochNr); wind = windFuer(saat, lochNr); spur = []; }
   const vorher = zustand;
   spieler = st.spieler.slice(0, 4).map((n, i) => {
@@ -3750,6 +3895,7 @@ function zeichne() {
 function zeichneBild() {
   groesse();
   musterHolen();
+  platzSetzen(0);
   saat = 4;
   spieler = [{ name: 'Bild', farbe: '#fff', karte: [], ball: { x: 0, y: 0, z: 0 }, schlaege: 0, fertig: false, lage: 'abschlag', schlaeger: 6 }];
   aktiv = 0;
@@ -3802,7 +3948,7 @@ if (BILD) {
 window.schwunggolf = { get zustand() { return zustand; }, get szene() { return szene; }, get rang() { return schlagRang; }, reaktionZeigen, ballRuht, get spieler() { return spieler; }, get loch() { return loch; }, get kam() { return kam; },
   vorspulen(sek) { for (let i = 0; i < sek * 60; i++) { schritt(1 / 60); } zeichne(); },
   set spin(v) { ziel.spin = v; }, get ziel() { return ziel; }, noetigeKraft: () => noetigeKraft(aktiverSp()),
-  schlagen, schwungMessung, schwungBeginnen, schwingenStarten, get sensorErlaubt() { return sensorErlaubt; }, get schwung() { return schwung; }, lochStarten, naechster, zielAufPunkt, untergrund: (x, y) => untergrund(loch, x, y), PLATZ };
+  schlagen, schwungMessung, schwungBeginnen, schwingenStarten, get sensorErlaubt() { return sensorErlaubt; }, get schwung() { return schwung; }, lochStarten, naechster, zielAufPunkt, untergrund: (x, y) => untergrund(loch, x, y), get PLATZ() { return PLATZ; }, PLAETZE, platzSetzen, baueLoch };
 </script>
 </body>
 </html>
