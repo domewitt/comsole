@@ -1554,7 +1554,8 @@ function noetigeKraft(sp) {
 }
 // Rückmeldung zum Probeschwung:
 // - sofort ein Ton: Dreiklang = genau richtig, tiefes „Dumpf“ = zu schwach, hohes „Dit“ = zu stark
-// - gleich danach sagt eine Stimme das Ergebnis, z. B. „Etwas zu schwach, nach rechts“
+// - gleich danach sagt eine Stimme das Ergebnis, z. B. „Etwas zu schwach, nach rechts“ (auf dem iPhone nicht, dort
+//   zählen die Töne: ein bis drei, tief oder hoch, und ein steigender oder fallender Ton für rechts oder links)
 // - Vibration (nur Android, iPhones können im Browser nicht vibrieren): ein langes Summen = richtig,
 //   kurze Stöße = zu schwach, lange Stöße = zu stark (1 bis 3), danach ein Zittern = krumm
 // - im Schwung-Fenster groß: Prozent vom nötigen Schwung und die Richtung
@@ -1579,30 +1580,41 @@ function probeRueckmeldung(e, kurve) {
     muster.push(25, 50, 25, 50, 25);
   }
   summe(muster);
-  probeTon(stufe, schwach);
+  probeTon(stufe, schwach, krumm ? (kurve > 0 ? 1 : -1) : 0);
   setTimeout(() => sage(krumm ? `${kraftWort}, ${richtung}` : kraftWort), 260);
   schwung.letztesErgebnis = { verh, stufe };
   $('#schwungErgebnis').textContent = `${Math.round(verh * 100)} % · ${richtung}`;
   $('#schwungErgebnis').style.color = stufe === 0 ? '#9dff9d' : stufe === 1 ? '#ffe680' : '#ffab8f';
   infoSetzen(`Probeschwung: <b>${kraftWort}</b> · ${richtung}<br>${Math.round(verh * 100)} % vom nötigen Schwung · ${Math.round(e.spitze)}°/s · ausgeholt ${Math.round(e.oben)}°`, 6000);
 }
-function probeTon(stufe, schwach) {
+function probeTon(stufe, schwach, seite) {
   if (!ac || STUMM) return;
   try {
+    // Wo die Stimme fehlt (iPhone), sagen es die Töne genauer: ein bis drei Töne = etwas, deutlich, viel daneben.
+    // Tief = zu schwach, hoch = zu stark. Krumm: danach ein Ton, der steigt (nach rechts) oder fällt (nach links).
+    const mal = SPRACHE_STOERT ? stufe : 1;
     if (stufe === 0) { piep(523, 0.25, 0.25, 'sine'); piep(659, 0.25, 0.25, 'sine', 0.05); piep(784, 0.3, 0.25, 'sine', 0.1); }
-    else if (schwach) piep(196, 0.22, 0.45, 'triangle');
-    else piep(1175, 0.12, 0.22, 'square');
+    else for (let i = 0; i < mal; i++) { if (schwach) piep(196, 0.22, 0.45, 'triangle', i * 0.26); else piep(1175, 0.12, 0.22, 'square', i * 0.2); }
+    if (SPRACHE_STOERT && seite) {
+      const wann = (stufe === 0 ? 0.45 : mal * 0.26 + 0.15);
+      const o = piep(seite > 0 ? 440 : 880, 0.32, 0.22, 'sine', wann);
+      o.frequency.exponentialRampToValueAtTime(seite > 0 ? 880 : 440, ac.currentTime + wann + 0.28);
+    }
   } catch (err) { /* Ton ist Beiwerk */ }
 }
 // Sprachausgabe des Browsers. Nur wenn der Ton an ist (die CoMsole schaltet Töne über den Audio-Kontext ab).
+// Auf iPhone und iPad unterbricht jede Ansage den Spielton für etwa eine Sekunde (gemessen: „interrupted“, dann
+// „suspended“), und die CoMsole bittet dann um einen Tipp. Dort spricht das Spiel deshalb nicht: Die Töne sagen
+// das Ergebnis, und in der Runde spricht der Bildschirm, wenn er selbst kein iPhone oder iPad ist.
+const SPRACHE_STOERT = IOS_SENSOR;
 let spracheFrei = false, stimme;
 function spracheFreischalten() {
   // iOS spricht erst, nachdem einmal aus einem Tipp heraus gesprochen wurde
-  if (spracheFrei || !window.speechSynthesis) return;
+  if (spracheFrei || SPRACHE_STOERT || !window.speechSynthesis) return;
   try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); spracheFrei = true; } catch (err) { /* egal */ }
 }
 function sage(text) {
-  if (STUMM || !window.speechSynthesis || !ac || ac.state !== 'running') return;
+  if (STUMM || SPRACHE_STOERT || !window.speechSynthesis || !ac || ac.state !== 'running') return;
   try {
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
@@ -5001,7 +5013,12 @@ runde.beiDaten = (d, von) => {
     else { fern.spur.push({ a: +d.w || 0, v: +d.v || 0 }); if (fern.spur.length > 60) fern.spur.shift(); }
   } else if (d.t === 'p') {
     fern.ergebnis = d; fern.ergebnisZeit = performance.now();
-    if (!d.echt) { fern.proben.push(d); if (fern.proben.length > 8) fern.proben.shift(); }
+    if (!d.echt) {
+      fern.proben.push(d); if (fern.proben.length > 8) fern.proben.shift();
+      // Der Bildschirm sagt das Ergebnis des Probeschwungs an (der Schläger kann es auf dem iPhone nicht)
+      const wort = String(d.wort || '').slice(0, 30), ri = String(d.richtung || '');
+      if (wort) sage(/^nach (links|rechts)$/.test(ri) ? `${wort}, ${ri}` : wort);
+    }
   } else if (d.t === 'm') meldung(String(d.b || ''), String(d.u || ''), +d.d || 1.5);
   else if (d.t === 'i') infoSetzen(String(d.h || ''), +d.ms || 5000);
   else if (d.t === 't' && FERN_TOENE.has(d.a)) ton(d.a);
