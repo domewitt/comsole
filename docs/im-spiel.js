@@ -62,11 +62,13 @@
   }
   // iOS spielt Web Audio sonst nur, wenn der Stummschalter am Handy auf „laut“ steht. Als Wiedergabe gilt er nicht.
   // Aber: Auf „Wiedergabe“ gibt iOS kein Mikrofon frei (InvalidStateError). Sobald ein Spiel das Mikrofon will, steht die
-  // Seite darum auf „Wiedergabe und Aufnahme“ (auch das hört nicht auf den Stummschalter, und der Ton kommt weiter aus dem
-  // Lautsprecher) und bleibt dabei, bis das Spiel endet. Hin- und Herschalten geht schief: iOS übernimmt den Wechsel
-  // verzögert, und die nächste Aufnahme sieht noch „Wiedergabe“.
+  // Seite darum auf „auto“ und bleibt dabei, bis das Spiel endet. Bei „auto“ gibt iOS das Mikrofon frei und schaltet selbst:
+  // während der Aufnahme auf Aufnahme, danach wieder auf Wiedergabe über den Lautsprecher. („Wiedergabe und Aufnahme“ fest
+  // eingestellt schickt den Ton auf iOS in die Hörmuschel.) Den Stummschalter umgeht dann das stumme <audio> der CoMsole.
+  // Hin- und Herschalten zwischen „Wiedergabe“ und „auto“ geht schief: iOS übernimmt den Wechsel verzögert, und die
+  // nächste Aufnahme sieht noch „Wiedergabe“.
   let mikroGenutzt = false;
-  const setzeArt = () => { try { if (navigator.audioSession) navigator.audioSession.type = mikroGenutzt ? 'play-and-record' : 'playback'; } catch { /* ältere Browser */ } };
+  const setzeArt = () => { try { if (navigator.audioSession) navigator.audioSession.type = mikroGenutzt ? 'auto' : 'playback'; } catch { /* ältere Browser */ } };
   const tonArt = () => {
     setzeArt();
     try { konsole && konsole.mikrofon && konsole.mikrofon(mikroGenutzt); } catch { /* ältere CoMsole */ }
