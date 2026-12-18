@@ -316,6 +316,13 @@
         <button type="button" data-platz="2">Kirschtal</button>
       </div>
     </div>
+    <div class="zeile"><span>Runde</span>
+      <div class="wahl">
+        <button type="button" data-laenge="6">6 Löcher</button>
+        <button type="button" data-laenge="9">9 Löcher</button>
+        <button type="button" data-laenge="18">18 Löcher</button>
+      </div>
+    </div>
     <p class="unter" style="font-size:13px"><b id="platzText"></b><br><span id="platzKurz"></span></p>
     <div class="zeile"><span>Spieler</span>
       <div class="wahl"><button type="button" id="wenigerSpieler">−</button><button type="button" id="anzahl" disabled style="background:none;font-weight:800;min-width:24px">1</button><button type="button" id="mehrSpieler">+</button></div>
@@ -381,7 +388,7 @@
 <script>
 'use strict';
 // Sayaswing Golf (früher Schwunggolf, die Karten-id bleibt „schwunggolf“): Golf auf drei erfundenen Plätzen
-// mit je 18 Löchern. Das Handy ist der Schläger:
+// mit je 18 Löchern, wahlweise als kurze Runde über 6 oder 9 Löcher. Das Handy ist der Schläger:
 // Der Kreisel (Gyroskop) misst, wie schnell man schwingt (= Kraft) und wie sehr sich das Handy
 // im Treffmoment um die eigene Längsachse dreht (= offene oder geschlossene Schlagfläche, also Kurve).
 // Ohne Sensor (Computer, Fernseher, Controller) schlägt man mit einer Kraftleiste.
@@ -624,9 +631,12 @@ const PLAETZE = [LINDENHAIN, MOEWENKLIPPE, KIRSCHTAL];
 let platzNr = klemme(lade('platz', 0) | 0, 0, PLAETZE.length - 1);
 let PLATZ = PLAETZE[platzNr];   // der Platz, auf dem gerade gespielt wird
 function platzSetzen(n) { platzNr = klemme(n | 0, 0, PLAETZE.length - 1); PLATZ = PLAETZE[platzNr]; }
-const parGesamt = (platz) => platz.loecher.reduce((s, l) => s + l.par, 0);
-// Der Rekord gilt je Platz. Lindenhain behält den alten Schlüssel, damit alte Rekorde bleiben.
-const rekordSchluessel = () => (platzNr ? 'rekord' + platzNr : 'rekord');
+// Rundenlänge: 18 Löcher, oder die kurze Runde über die ersten 9 oder die ersten 6 Löcher des Platzes
+const LAENGEN = [6, 9, 18];
+let lochZahl = LAENGEN.includes(lade('laenge', 18)) ? lade('laenge', 18) : 18;
+const parGesamt = (platz) => platz.loecher.slice(0, lochZahl).reduce((s, l) => s + l.par, 0);
+// Der Rekord gilt je Platz und Rundenlänge. Die 18 Löcher behalten die alten Schlüssel, damit alte Rekorde bleiben.
+const rekordSchluessel = () => (platzNr ? 'rekord' + platzNr : 'rekord') + (lochZahl === 18 ? '' : '_' + lochZahl);
 
 // ---------- Geometrie ----------
 function abstandStrecke(px, py, ax, ay, bx, by) {
@@ -812,8 +822,9 @@ function neueRunde() {
     spieler.push({ name: (namen[i] || `Spieler ${i + 1}`).trim() || `Spieler ${i + 1}`, farbe: FARBEN[i], karte: Array(18).fill(null),
       ball: { x: 0, y: 0, z: 0 }, schlaege: 0, fertig: false, lage: 'abschlag', vorher: null, schlaeger: 0, basis: 0, puttBasis: 0 });
   }
-  if (TEST && suche.has('platz')) platzSetzen((parseInt(suche.get('platz'), 10) || 1) - 1);   // ?test&platz=2&loch=5
-  const start = TEST ? klemme((parseInt(suche.get('loch'), 10) || 1) - 1, 0, 17) : 0;
+  if (TEST && suche.has('platz')) platzSetzen((parseInt(suche.get('platz'), 10) || 1) - 1);   // ?test&platz=2&loch=5&laenge=9
+  if (TEST && LAENGEN.includes(+suche.get('laenge'))) lochZahl = +suche.get('laenge');
+  const start = TEST ? klemme((parseInt(suche.get('loch'), 10) || 1) - 1, 0, lochZahl - 1) : 0;
   lochStarten(start);
 }
 
@@ -1126,7 +1137,7 @@ function ergebnisName(s, par) {
 
 function lochBeendet() {
   zustand = 'lochende';
-  const letztes = lochNr === 17;
+  const letztes = lochNr >= lochZahl - 1;
   if (!letztes) speichereStand(lochNr + 1);
   else { loesche('stand'); rekordPruefen(); }
   zeigeKarte(letztes ? 'ende' : 'lochende');
@@ -1136,7 +1147,7 @@ function lochBeendet() {
 function speichereStand(neuesLoch) {
   if (BILD) return;
   const st = {
-    v: 1, platz: platzNr, saat, lochNr: neuesLoch !== undefined ? neuesLoch : lochNr, neu: neuesLoch !== undefined || zustand === 'intro',
+    v: 1, platz: platzNr, laenge: lochZahl, saat, lochNr: neuesLoch !== undefined ? neuesLoch : lochNr, neu: neuesLoch !== undefined || zustand === 'intro',
     aktiv, ehre,
     spieler: spieler.map((s) => ({ name: s.name, farbe: s.farbe, karte: s.karte, ball: { x: s.ball.x, y: s.ball.y }, schlaege: s.schlaege,
       fertig: s.fertig, vorher: s.vorher, basis: s.basis, puttBasis: s.puttBasis })),
@@ -1147,6 +1158,7 @@ function standFortsetzen() {
   const st = lade('stand', null);
   if (!st || st.v !== 1) return neueRunde();
   platzSetzen(st.platz | 0);   // alte Stände kennen nur Lindenhain
+  lochZahl = LAENGEN.includes(st.laenge) ? st.laenge : 18;   // und nur die volle Runde
   saat = st.saat;
   spieler = st.spieler.map((s) => Object.assign({ lage: 'abschlag', schlaeger: 0, ball: { x: 0, y: 0 } }, s, { ball: { x: s.ball.x, y: s.ball.y, z: 0 } }));
   if (st.neu) { lochStarten(st.lochNr); return; }
@@ -4143,23 +4155,24 @@ function zeigeSchwung() {
     : `Ruhig halten, beim Ton ${putt ? 'zurück und nach vorn pendeln' : 'ausholen und durchschwingen'}. Heller Ping = Kraft erreicht. Handy unten umgreifen wie einen Griff.`;
 }
 
-// Scorekarte als Tabelle, je neun Löcher
+// Scorekarte als Tabelle, je neun Löcher; die kurze Runde hat nur eine Tabelle mit 6 oder 9 Löchern
 function zeigeKarte(art) {
   const ende = art === 'ende';
   zeigeEbene('karte');
   $('#karteTitel').textContent = ende ? `Endergebnis · ${PLATZ.name}` : art === 'lochende' ? `Loch ${lochNr + 1} geschafft` : `Scorekarte · ${PLATZ.name}`;
   let html = '';
-  for (const haelfte of [0, 9]) {
+  for (const haelfte of lochZahl > 9 ? [0, 9] : [0]) {
+    const bis = Math.min(haelfte + 9, lochZahl);
     html += '<table><tr><th>Loch</th>';
-    for (let i = haelfte; i < haelfte + 9; i++) html += `<th>${i + 1}</th>`;
-    html += `<th class="summe">${haelfte ? 'In' : 'Out'}</th></tr><tr><td class="name">Par</td>`;
+    for (let i = haelfte; i < bis; i++) html += `<th>${i + 1}</th>`;
+    html += `<th class="summe">${lochZahl <= 9 ? 'Ges.' : haelfte ? 'In' : 'Out'}</th></tr><tr><td class="name">Par</td>`;
     let parSumme = 0;
-    for (let i = haelfte; i < haelfte + 9; i++) { parSumme += PLATZ.loecher[i].par; html += `<td>${PLATZ.loecher[i].par}</td>`; }
+    for (let i = haelfte; i < bis; i++) { parSumme += PLATZ.loecher[i].par; html += `<td>${PLATZ.loecher[i].par}</td>`; }
     html += `<td class="summe">${parSumme}</td></tr>`;
     for (const sp of spieler) {
       html += `<tr><td class="name">${textSicher(sp.name)}</td>`;
       let su = 0;
-      for (let i = haelfte; i < haelfte + 9; i++) {
+      for (let i = haelfte; i < bis; i++) {
         const w = sp.karte[i], par = PLATZ.loecher[i].par;
         su += w || 0;
         const klasse = w === null ? '' : w < par ? 'unter-par' : w > par ? 'ueber-par' : '';
@@ -4231,7 +4244,7 @@ function baueTitel() {
   const st = lade('stand', null);
   const fort = $('#fortsetzen');
   fort.hidden = !(st && st.v === 1);
-  if (st && st.v === 1) fort.textContent = `Runde fortsetzen (${PLAETZE[klemme(st.platz | 0, 0, PLAETZE.length - 1)].name}, Loch ${st.lochNr + 1})`;
+  if (st && st.v === 1) fort.textContent = `Runde fortsetzen (${PLAETZE[klemme(st.platz | 0, 0, PLAETZE.length - 1)].name}, Loch ${st.lochNr + 1} von ${LAENGEN.includes(st.laenge) ? st.laenge : 18})`;
   $('#geraetZeile').hidden = $('#geraetText').hidden = !verbunden();
   for (const b of document.querySelectorAll('[data-geraet]')) b.classList.toggle('an', b.dataset.geraet === geraet);
   const schirme = Object.keys(andere).filter((pl) => andere[pl] === 'bildschirm').map(platzName);
@@ -4239,15 +4252,17 @@ function baueTitel() {
     ? `Bildschirm: ${schirme.join(', ')}. Dort siehst du den Platz groß und deinen Schwung.`
     : 'Ein zweites Gerät kann der Bildschirm sein: dort „Bildschirm“ wählen.';
   const rekord = lade(rekordSchluessel(), null), par = parGesamt(PLATZ);
-  $('#rekordText').textContent = rekord ? `Bestes Ergebnis auf ${PLATZ.name}: ${rekord.schlaege} Schläge (${rekord.schlaege - par >= 0 ? '+' : ''}${rekord.schlaege - par}) von ${rekord.name}` : '';
+  $('#rekordText').textContent = rekord ? `Bestes Ergebnis auf ${PLATZ.name}${lochZahl === 18 ? '' : ` (${lochZahl} Löcher)`}: ${rekord.schlaege} Schläge (${rekord.schlaege - par >= 0 ? '+' : ''}${rekord.schlaege - par}) von ${rekord.name}` : '';
   for (const b of document.querySelectorAll('[data-platz]')) b.classList.toggle('an', +b.dataset.platz === platzNr);
-  $('#platzText').textContent = `${PLATZ.name} · 18 Löcher · Par ${par}`;
+  for (const b of document.querySelectorAll('[data-laenge]')) b.classList.toggle('an', +b.dataset.laenge === lochZahl);
+  $('#platzText').textContent = `${PLATZ.name} · ${lochZahl === 18 ? '18 Löcher' : `Löcher 1 bis ${lochZahl}`} · Par ${par}`;
   $('#platzKurz').textContent = PLATZ.kurz;
 }
 function steuerungSetzen(s) {
   steuerung = s; speichere('steuerung', s);
   if (zustand === 'titel') baueTitel(); else aktualisiereAnzeige();
 }
+for (const b of document.querySelectorAll('[data-laenge]')) b.addEventListener('click', () => { audioStart(); ton('klick'); lochZahl = +b.dataset.laenge; speichere('laenge', lochZahl); baueTitel(); });
 for (const b of document.querySelectorAll('[data-platz]')) b.addEventListener('click', () => { audioStart(); ton('klick'); platzSetzen(+b.dataset.platz); speichere('platz', platzNr); baueTitel(); });
 $('#wenigerSpieler').addEventListener('click', () => { anzahl = Math.max(1, anzahl - 1); speichere('anzahl', anzahl); ton('klick'); baueTitel(); });
 $('#mehrSpieler').addEventListener('click', () => { anzahl = Math.min(4, anzahl + 1); speichere('anzahl', anzahl); ton('klick'); baueTitel(); });
@@ -4294,7 +4309,7 @@ function spielMenueZeigen() {
   ton('klick');
 }
 function spielMenueBauen() {
-  $('#spielMenueUnter').textContent = `${PLATZ.name} · Loch ${lochNr + 1} von 18 · Par ${loch.par}`;
+  $('#spielMenueUnter').textContent = `${PLATZ.name} · Loch ${lochNr + 1} von ${lochZahl} · Par ${loch.par}`;
   $('#menueLochNeu').textContent = menueFrage === 'loch' ? 'Wirklich? Noch mal drücken' : `Loch ${lochNr + 1} neu beginnen`;
   $('#menueRundeNeu').textContent = menueFrage === 'runde' ? 'Wirklich? Noch mal drücken' : 'Neue Runde';
 }
@@ -4683,7 +4698,7 @@ function schnappschuss() {
   const unterwegs = zustand === 'flug' || zustand === 'rollen';
   const r3 = (v) => Math.round(v * 1000) / 1000;
   return {
-    t: 's', ebene, karte: $('#karteWeiter').dataset.art || '', platz: platzNr, fig: figurWahl, lochNr, saat, zustand, aktiv, ueberblick, sicht, putt: letzterPutt, modus: schwungModus, rang: schlagRang, sv: szeneFassung,
+    t: 's', ebene, karte: $('#karteWeiter').dataset.art || '', platz: platzNr, laenge: lochZahl, fig: figurWahl, lochNr, saat, zustand, aktiv, ueberblick, sicht, putt: letzterPutt, modus: schwungModus, rang: schlagRang, sv: szeneFassung,
     ziel: { h: r3(ziel.h), weite: r3(ziel.weite), spin: ziel.spin },
     meter: zustand === 'laden' ? Math.round(meter.wert * 100) / 100 : 0,
     flug: flug && zustand === 'flug' ? { x0: flug.x0, y0: flug.y0, h: flug.h, carry: flug.carry, apex: flug.apex, T: flug.T, k: flug.k, drift: flug.drift } : null,
@@ -4722,6 +4737,7 @@ function fernStand(st) {
   if (!PLATZ.loecher[st.lochNr] || !Array.isArray(st.spieler) || !st.spieler.length) return;
   if (Array.isArray(st.fig)) fern.fig = st.fig.slice(0, 4).map((n) => n | 0);
   const platzNeu = klemme(st.platz | 0, 0, PLAETZE.length - 1);
+  if (LAENGEN.includes(st.laenge)) lochZahl = st.laenge;
   const neuesLoch = !loch || st.lochNr !== lochNr || st.saat !== saat || platzNeu !== platzNr;
   platzSetzen(platzNeu);
   if (neuesLoch) { lochNr = st.lochNr; saat = st.saat; loch = baueLoch(PLATZ.loecher[lochNr], lochNr); wind = windFuer(saat, lochNr); spur = []; }
