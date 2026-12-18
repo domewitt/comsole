@@ -171,6 +171,8 @@
   #schwungEcht { margin-top: 8px; }
   #schwungText { font-size: clamp(30px, 9vw, 64px); font-weight: 900; line-height: 1.1; color: #fff36b; transform: rotate(-3deg);
     font-family: "Arial Black", "Helvetica Neue", Impact, system-ui, sans-serif; -webkit-text-stroke: 8px #161225; paint-order: stroke fill; text-shadow: 4px 5px 0 #161225; }
+  #schwungStil { pointer-events: auto; background: rgba(10, 8, 24, .55); border: 3px solid currentColor; border-radius: 14px; padding: 8px 14px; color: #cfd6ee; font-weight: 800; font-size: 15px; max-width: 460px; line-height: 1.3; transform: rotate(-2deg); }
+  #schwungStil.an { font-size: clamp(20px, 6vw, 30px); font-weight: 900; letter-spacing: .04em; background: rgba(10, 8, 24, .85); box-shadow: 4px 5px 0 #161225; }
   #schwungErgebnis, #schwungArt { -webkit-text-stroke: 5px #161225; paint-order: stroke fill; }
   #schwungHinweis { font-size: 16px; max-width: 460px; opacity: .9; line-height: 1.4; }
   #schwungAbbruch { pointer-events: auto; position: absolute; top: calc(env(safe-area-inset-top) + 12px); right: calc(env(safe-area-inset-right) + 12px);
@@ -297,6 +299,7 @@
   <div id="schwungArt">ECHTER SCHLAG</div>
   <button id="schwungAbbruch" type="button">✕ Abbrechen</button>
   <div id="schwungText">Ruhig halten</div>
+  <button id="schwungStil" type="button" hidden></button>
   <canvas id="schwungSkala"></canvas>
   <div id="schwungErgebnis"></div>
   <div id="schwungHinweis"></div>
@@ -696,7 +699,7 @@ function baueLoch(def, nr) {
   // Hindernisse. Bunker und Teiche bekommen Ausbuchtungen, damit sie nicht wie Eier aussehen.
   const zf = zufallsQuelle(nr * 977 + 13 + platzNr * 5003);
   const lichtung = zufallsQuelle(nr * 31 + 7), wald = PLATZ.wald === undefined ? 1 : PLATZ.wald;
-  loch.bunker = []; loch.wasser = []; loch.baeche = []; loch.baeume = [];
+  loch.bunker = []; loch.wasser = []; loch.baeche = []; loch.baeume = []; loch.rauh = [];
   for (const hd of def.hin) {
     const s = hd.sg !== undefined ? total + hd.sg : hd.s;
     if (hd.t === 'bach') {
@@ -726,6 +729,29 @@ function baueLoch(def, nr) {
       teile.push({ x: p.x + v.x * l * hd.b + r.x * qq * hd.a, y: p.y + v.y * l * hd.b + r.y * qq * hd.a, a: hd.a * (gr2 + j), b: hd.b * (gr2 + j), w: w + (zf() - 0.5) * 0.6 });
     }
     (hd.t === 'bunker' ? loch.bunker : loch.wasser).push(...teile);
+  }
+
+  // Zusätzliche Hindernisse mitten in der Bahn, je eines zum Umspielen oder für den passenden Schlagstil:
+  // Teich (Wassertänzer), Baumgruppe (Baumschläger), Querbunker (Sandgräber), Rough-Riegel (Rasenmäher).
+  // Sie decken gut zwei Drittel der Breite ab, auf einer Seite bleibt eine Gasse. Eigene Zufallsquelle, damit der
+  // übrige Platz bleibt, wie er war.
+  const zh = zufallsQuelle(nr * 613 + platzNr * 89 + 5);
+  const mehr = def.par === 3 ? 1 : def.par === 4 ? 2 : 3;
+  const sAb = def.par === 3 ? total * 0.45 : 115, sBis = total - def.gruen[1] - 38;
+  for (let i = 0; i < mehr; i++) {
+    const art = ['wasser', 'baum', 'sand', 'rasen'][(nr + platzNr + i) % 4];
+    const s = mehr === 1 ? sAb + zh() * 12 : sAb + (sBis - sAb) * (i + 0.2 + 0.6 * zh()) / mehr;
+    const seite = zh() < 0.5 ? -1 : 1, q = seite * def.fw * (0.1 + zh() * 0.14), a = def.fw * 0.36, lang = zh();
+    if (s < 60 || s > sBis) continue;
+    const pm = punktBei(s, q), frei = untergrund(loch, pm.x, pm.y);
+    if (frei !== 'fairway' && frei !== 'rough') continue;
+    if (art === 'baum') {
+      for (const k of [-1, 0, 1]) { const pb = punktBei(s + (k === 0 ? 3 : 0), q + k * a * 0.62); loch.baeume.push({ x: pb.x, y: pb.y, r: 5 + lang * 1.5, h: 15, art: Math.floor(zh() * 3) }); }
+    } else if (art === 'wasser') {
+      loch.wasser.push({ x: pm.x, y: pm.y, a, b: 8 + lang * 5, w: pm.w }, { x: pm.x + Math.sin(pm.w) * a * 0.45, y: pm.y - Math.cos(pm.w) * a * 0.45, a: a * 0.6, b: 6 + lang * 3, w: pm.w + 0.4 });
+    } else if (art === 'sand') {
+      loch.bunker.push({ x: pm.x, y: pm.y, a, b: 6 + lang * 4, w: pm.w }, { x: pm.x - Math.sin(pm.w) * a * 0.5, y: pm.y + Math.cos(pm.w) * a * 0.5, a: a * 0.55, b: 5 + lang * 3, w: pm.w - 0.3 });
+    } else loch.rauh.push({ x: pm.x, y: pm.y, a: a * 1.1, b: 11 + lang * 8, w: pm.w });
   }
 
   // Bäume säumen die Spielbahn; je weiter draußen, desto dichter der Wald
@@ -771,6 +797,7 @@ function untergrund(loch, x, y) {
   if (inEllipse(loch.gruen, x, y)) return 'gruen';
   if (inEllipse(loch.vorgruen, x, y)) return 'vorgruen';
   for (const b of loch.bunker) if (inEllipse(b, x, y)) return 'bunker';
+  for (const r of loch.rauh) if (inEllipse(r, x, y)) return 'rough';
   const t = loch.abschlag, c = Math.cos(t.w), s = Math.sin(t.w);
   const laengs = x * c + y * s, quer = x * s - y * c;
   if (Math.abs(laengs) < 5 && Math.abs(quer) < 6) return 'abschlag';
@@ -798,7 +825,7 @@ let spieler = [];
 let aktiv = 0, ehre = [];
 let saat = 1;
 let wind = { x: 0, y: 0, kmh: 0 };
-let ziel = { h: 0, manuell: false, weite: 0, spin: 0 };   // weite: Abstand zum angetippten Zielpunkt, 0 = Fahne
+let ziel = { h: 0, manuell: false, weite: 0, spin: 0, stil: '' };   // weite: Abstand zum angetippten Zielpunkt, 0 = Fahne
 let ueberblick = false;
 let flug = null, rollen = null, weg = [], spur = [];
 let meter = { an: false, wert: 0, phase: 0 };
@@ -872,7 +899,7 @@ function zugBeginnen(nameZeigen) {
   const sp = aktiverSp();
   sp.lage = untergrund(loch, sp.ball.x, sp.ball.y);
   sp.schlaeger = schlaegerWaehlen(sp);
-  ziel.manuell = false; ziel.weite = 0; ziel.spin = 0;
+  ziel.manuell = false; ziel.weite = 0; ziel.spin = 0; ziel.stil = '';
   ziel.h = standardZiel(sp);
   pk.neu = true;
   $('#spinWahl').hidden = true;
@@ -898,7 +925,7 @@ function schlaegerWaehlen(sp) {
 }
 function schlaegerWeite(sp) {
   const s = SCHLAEGER[sp.schlaeger];
-  return s.putter ? putterWeite(sp) : s.weite * lageFaktor(sp.lage, s);
+  return s.putter ? putterWeite(sp) : s.weite * lageFaktor(mitStil(sp.lage, ziel.stil), s);
 }
 // Der Putter passt sich der Entfernung an: Ein mittlerer Schlag reicht etwa bis zum Loch (auf ebenem Grün)
 // So weit rollt ein Putt mit voller Kraft. Die Weite wächst mit dem Abstand zur Fahne, damit jeder Putt eine
@@ -981,10 +1008,11 @@ function schlagen(kraft, kurve, spinNeu) {
     const ueber = Math.max(0, kraft - 1);
     const k = klemme(kurve * s.streu + (Math.random() * 2 - 1) * ueber * 2.5 * s.streu, -1.5, 1.5);
     const sw = spinWerte(ziel.spin);
-    const carry = s.weite * lageFaktor(sp.lage, s) * kraft * sw.carry * (sp.lage === 'bunker' && s.id !== 'SW' && !perfekt ? 0.85 + Math.random() * 0.15 : 1);
+    const stil = ziel.stil, lage = mitStil(sp.lage, stil);
+    const carry = s.weite * lageFaktor(lage, s) * kraft * sw.carry * (lage === 'bunker' && s.id !== 'SW' && !perfekt ? 0.85 + Math.random() * 0.15 : 1);
     const apex = s.hoehe * klemme(kraft, 0.2, 1.1) * sw.apex;
     const T = Math.max(0.8, Math.sqrt(8 * apex / 9.81));
-    flug = { x0: sp.ball.x, y0: sp.ball.y, h, carry, apex, T, t: 0, k, drift: { x: wind.x * T * 0.45, y: wind.y * T * 0.45 }, schlaeger: s, spin: ziel.spin };
+    flug = { x0: sp.ball.x, y0: sp.ball.y, h, carry, apex, T, t: 0, k, drift: { x: wind.x * T * 0.45, y: wind.y * T * 0.45 }, schlaeger: s, spin: ziel.spin, stil };
     weiter = 'flug';
   }
   if (!szeneStarten(stufe, !!s.putter, weiter)) { zustand = weiter; schlagTreffer(stufe, !!s.putter); }
@@ -1028,19 +1056,40 @@ function flugSchritt(dt) {
   if (spur.length > 140) spur.shift();
   // Bäume: Ist der Ball tiefer als die Krone, bleibt er hängen und fällt herunter
   for (const b of loch.baeume) {
-    if (flug.aura || p.z > b.h * 0.9) continue;
+    if (flug.aura || b.weg || p.z > b.h * 0.9) continue;
     const dx = p.x - b.x, dy = p.y - b.y;
-    if (dx * dx + dy * dy < b.r * b.r * 0.7) { landen(p, true); return; }
+    if (dx * dx + dy * dy < b.r * b.r * 0.7) {
+      if (flug.stil === 'baum') { baumFaellen(loch.baeume.indexOf(b)); continue; }   // Baumschläger: mitten hindurch
+      landen(p, true); return;
+    }
   }
   if (u >= 1) {
     if (flug.aura) { ton('aufprall'); effekt('welle', p.x, p.y, 4); ruckeln = Math.max(ruckeln, 13); ballRuht('drin'); return; }
     landen(p, false);
   }
 }
+// Baumschläger: Der Baum fällt und bleibt für dieses Loch weg
+function baumFaellen(i) {
+  const b = loch && loch.baeume[i];
+  if (!b || b.weg) return;
+  b.weg = true;
+  if (sendet()) runde.sende({ t: 'faell', i });
+  ton('baum'); ton('stil_baum');
+  effekt('wort', b.x, b.y, 3, wortAus(['KRACH!', 'ZACK!', 'BAUM FÄLLT!', 'HACK!'], fassungZiehen('lande')));
+  effekt('sand', b.x, b.y, 3);
+  ruckeln = Math.max(ruckeln, 9);
+}
 function landen(p, baum) {
   const sp = aktiverSp();
   sp.ball.z = 0;
-  const u = untergrund(loch, p.x, p.y);
+  const roh = untergrund(loch, p.x, p.y), u = mitStil(roh, flug.stil);
+  if (u === 'wasser' && flug.stil === 'wasser' && !baum) {
+    // Wassertänzer: Der Ball taucht nicht ein, er hüpft flach weiter, bis er wieder Land unter sich hat
+    const v0 = 8 + flug.carry * 0.025;
+    rollen = { vx: Math.cos(flug.h) * v0, vy: Math.sin(flug.h) * v0, t: 0, hopf: 0.8, tempo: 1.6, putt: false, spin: 0, sog: 0, stil: 'wasser', tanz: 0 };
+    ton('platsch'); effekt('welle', p.x, p.y, 3); effekt('wort', p.x, p.y, 3, wortAus(['PLITSCH!', 'HÜPF!', 'TANZ!'], fassungZiehen('lande')));
+    zustand = 'rollen'; return;
+  }
   if (u === 'wasser' || u === 'aus') { ballRuht(u); return; }
   // Richtung beim Aufkommen aus der Ableitung der Flugbahn
   const f = flug, a = Math.min(1, f.t / f.T);
@@ -1062,14 +1111,14 @@ function landen(p, baum) {
       if (u === 'gruen' || u === 'vorgruen' || u === 'fairway' || u === 'abschlag') { dx = -dx; dy = -dy; auslauf = -auslauf; }
       else auslauf = 0.2;
     }
-    ton(u === 'bunker' ? 'sand' : 'aufprall');
-    effekt(u === 'bunker' ? 'sand' : 'welle', p.x, p.y, schlagRang);
+    ton(roh === 'bunker' ? 'sand' : 'aufprall');
+    effekt(roh === 'bunker' || (roh === 'rough' && f.stil === 'rasen') ? 'sand' : 'welle', p.x, p.y, schlagRang);
     effekt('wort', p.x, p.y, schlagRang, wortAus({ bunker: ['PUFF!', 'FLUMP!', 'SAND!'], gruen: ['PLOPP!', 'TUPF!', 'TOCK!'], vorgruen: ['PLOPP!', 'TOCK!'], rough: ['RASCHEL!', 'WUSCHEL!', 'FLAPP!'] }[u] || ['TOCK!', 'BOING!', 'DOPS!', 'PATSCH!'], fassungZiehen('lande')));
     if (f.spin && u !== 'bunker') effekt(f.spin < 0 ? 'back' : 'top', p.x, p.y, 3);
     ruckeln = Math.max(ruckeln, [1, 1, 2, 7, 13][schlagRang]);
   }
   v0 = Math.sqrt(2 * REIBUNG[u] * auslauf);
-  rollen = { vx: dx * v0, vy: dy * v0, t: 0, hopf: baum ? 0 : klemme(f.carry / 120, 0.2, 1.6) * (f.spin < 0 ? 0.6 : 1), tempo: 1.6, putt: false, spin: baum ? 0 : (f.spin || 0), sog: baum ? 0 : schlagBonus };
+  rollen = { vx: dx * v0, vy: dy * v0, t: 0, hopf: baum ? 0 : klemme(f.carry / 120, 0.2, 1.6) * (f.spin < 0 ? 0.6 : 1), tempo: 1.6, putt: false, spin: baum ? 0 : (f.spin || 0), sog: baum ? 0 : schlagBonus, stil: f.stil || '', grab: 0 };
   zustand = 'rollen';
 }
 // Ein kleiner Rechenschritt beim Rollen
@@ -1082,8 +1131,18 @@ function rollSchritt(b, dt) {
     rollen.vx = fx / fd * v; rollen.vy = fy / fd * v; b.x += rollen.vx * dt; b.y += rollen.vy * dt;
     return 'rollt';
   }
-  const u = untergrund(loch, b.x, b.y);
+  const roh = untergrund(loch, b.x, b.y), u = mitStil(roh, rollen.stil);
+  if (u === 'wasser' && rollen.stil === 'wasser') {
+    // Wassertänzer: flache Hüpfer übers Wasser, mindestens so schnell, dass er drüben ankommt
+    const v = Math.hypot(rollen.vx, rollen.vy) || 1, vz = Math.max(5, v - 1.2 * dt);
+    rollen.vx *= vz / v; rollen.vy *= vz / v; b.x += rollen.vx * dt; b.y += rollen.vy * dt;
+    rollen.tanz = (rollen.tanz || 0) + vz * dt;
+    if (rollen.tanz > 5) { rollen.tanz = 0; rollen.t = 0; rollen.hopf = 0.7; ton('platsch'); effekt('welle', b.x, b.y, 2); }
+    return 'rollt';
+  }
   if (u === 'wasser' || u === 'aus') return u;
+  // Sandgräber und Rasenmäher hinterlassen eine Spur
+  if (roh !== u) { rollen.grab = (rollen.grab || 0) + Math.hypot(rollen.vx, rollen.vy) * dt; if (rollen.grab > 2.5) { rollen.grab = 0; effekt('sand', b.x, b.y, 1); } }
   let ax = 0, ay = 0;
   if (u === 'gruen' || u === 'vorgruen') { ax = loch.gefaelle.x; ay = loch.gefaelle.y; }
   const mu = REIBUNG[u];
@@ -1110,7 +1169,9 @@ function rollSchritt(b, dt) {
   // Baumstämme
   for (const t of loch.baeume) {
     const dx = b.x - t.x, dy = b.y - t.y, d = Math.hypot(dx, dy), stamm = Math.max(0.5, t.r * 0.18);
+    if (t.weg) continue;
     if (d < stamm && d > 0) {
+      if (rollen.stil === 'baum') { baumFaellen(loch.baeume.indexOf(t)); continue; }
       const nx = dx / d, ny = dy / d, dot = rollen.vx * nx + rollen.vy * ny;
       if (dot < 0) { rollen.vx = (rollen.vx - 2 * dot * nx) * 0.4; rollen.vy = (rollen.vy - 2 * dot * ny) * 0.4; ton('baum'); }
       b.x = t.x + nx * stamm; b.y = t.y + ny * stamm;
@@ -1274,7 +1335,7 @@ function schwungSchwellen() {
     ruhe: putt ? 12 : 30,          // °/s: darunter gilt das Handy als still
     start: putt ? 18 : 45,         // °/s: darüber beginnt die Bewegung
     ausholen: putt ? 7 : 35,       // Grad: so weit muss mindestens ausgeholt werden
-    nach: putt ? 0 : 300,          // ms: so lange wird nach dem Treffmoment der Durchschwung gemessen (für den Spin)
+    nach: 0,                       // ms Nachlauf nach dem Treffmoment. 0: Der Spin aus dem Durchschwung ist abgeschaltet, er ließ sich nicht verlässlich treffen
     zurueck: putt ? 1.5 : 8,       // Grad: so weit muss der Winkel nach dem Treffmoment wieder wachsen
   };
 }
@@ -1285,11 +1346,13 @@ window.addEventListener('devicemotion', (e) => {
   const t = performance.now();
   if (mess.an && schwung.zustand !== 'aus') {
     const a = e.accelerationIncludingGravity || {}, z = (x) => Math.round((x || 0) * 10) / 10;
-    mess.roh.push([Math.round(t), z(r.alpha), z(r.beta), z(r.gamma), z(a.x), z(a.y), z(a.z)]);
+    const o = e.acceleration || {};
+    mess.roh.push([Math.round(t), z(r.alpha), z(r.beta), z(r.gamma), z(a.x), z(a.y), z(a.z), z(o.x), z(o.y), z(o.z)]);
     if (mess.roh.length > 600) mess.roh.shift();
   }
-  const ag = e.accelerationIncludingGravity;
-  schwungMessung([r.alpha || 0, r.beta || 0, r.gamma || 0], t, ag && ag.x !== null && ag.x !== undefined ? [ag.x || 0, ag.y || 0, ag.z || 0] : null);
+  const ag = e.accelerationIncludingGravity, ao = e.acceleration;
+  schwungMessung([r.alpha || 0, r.beta || 0, r.gamma || 0], t, ag && ag.x !== null && ag.x !== undefined ? [ag.x || 0, ag.y || 0, ag.z || 0] : null,
+    ao && ao.x !== null && ao.x !== undefined ? [ao.x || 0, ao.y || 0, ao.z || 0] : null);
 });
 // Messmodus: Ein Bildschirm in der Runde kann darum bitten (Nachricht „mess“). Dann schickt der Schläger zusätzlich
 // die rohen Sensorwerte und merkt an, was Erkennung, Ton und Sprache gerade tun. Nur zur Fehlersuche, sonst aus.
@@ -1444,7 +1507,74 @@ function kernErgebnis(S, th) {
 const IOS_SENSOR = typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function';
 // v = [alpha, beta, gamma] in °/s, wie das Ereignis sie liefert: alpha um z, beta um x, gamma um y.
 // g = Beschleunigung mit Schwerkraft [x, y, z], wenn das Handy sie liefert.
-function schwungMessung(v, t, g) {
+// ---------- Schlagstile ----------
+// Vier Stile, jeder schaltet ein Hindernis aus. Gewählt wird mit einer kleinen Handgeste vor dem Schwung, das Handy
+// dabei aufrecht wie ein Werkzeug (nicht in der Ansprechhaltung, dort beginnt der Schwung). Es gilt immer nur einer.
+const STILE = {
+  wasser: { name: 'Wassertänzer', kurz: 'hüpft übers Wasser', geste: 'Looping', farbe: '#5cc0ff' },
+  baum: { name: 'Baumschläger', kurz: 'fällt Bäume im Weg', geste: 'zweimal hacken', farbe: '#ff8a4a' },
+  sand: { name: 'Sandgräber', kurz: 'gräbt sich durch Sand', geste: 'schaufeln', farbe: '#ffd76a' },
+  rasen: { name: 'Rasenmäher', kurz: 'mäht durchs Rough', geste: 'Schnur ziehen', farbe: '#9dff6a' },
+};
+function stilSetzen(stil) {
+  if (!STILE[stil]) stil = '';
+  if (ziel.stil === stil) return;
+  ziel.stil = stil;
+  if (stil) { ton('stil_' + stil); if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) { /* egal */ } }
+  else ton('klick');
+  aktualisiereAnzeige();
+}
+// Untergrund, wie ihn ein Schlag mit diesem Stil erlebt
+function mitStil(u, stil) { return (stil === 'sand' && u === 'bunker') || (stil === 'rasen' && u === 'rough') ? 'fairway' : u; }
+// Gesten: Eine Geste ist alles zwischen zwei Ruhepausen. Gezählt werden „Striche“ (Drehung in eine Richtung, bis sie
+// umkehrt), wie weit die Drehachse dabei wandert (Looping), und wie stark das Handy beschleunigt wird (Schnur).
+function gesteStrichEnde(G) {
+  if (G.sPfad >= 30) { G.n++; if (G.sSpitze >= 200) G.schnell++; }
+  G.langMax = Math.max(G.langMax, G.sPfad); G.fegeMax = Math.max(G.fegeMax, G.fege);
+  G.sPfad = 0; G.sSpitze = 0; G.fege = 0;
+}
+function gesteSchritt(S, v, a, t, dt) {
+  const w = vLang(v), al = a ? vLang(a) : 0, ruhig = w < 40 && al < 3;
+  let G = S.geste;
+  if (!G) {
+    if (ruhig || S.griff) return;
+    G = S.geste = { t0: t, leise: 0, pfad: 0, n: 0, schnell: 0, sPfad: 0, sSpitze: 0, anker: null, fege: 0, fegeMax: 0, langMax: 0, aAnker: null, aFege: 0, aFegeMax: 0, aSpitze: 0 };
+  }
+  if (ruhig) { if (!G.leise) G.leise = t; else if (t - G.leise > 280) { S.geste = null; gesteStrichEnde(G); gesteFertig(G, t); return; } }
+  else G.leise = 0;
+  if (t - G.t0 > 4000) { S.geste = null; return; }
+  if (w > 50) {
+    const d = v.map((x) => x / w);
+    if (!G.anker) G.anker = d;
+    else {
+      const wk = Math.acos(klemme(vMal(d, G.anker), -1, 1)) / GRAD;
+      if (wk > 110) { gesteStrichEnde(G); G.anker = d; }        // Umkehr: neuer Strich
+      else if (wk > 30) { G.fege += wk; G.anker = d; }           // die Achse wandert: Kreisbewegung
+    }
+    G.sPfad += w * dt; G.pfad += w * dt; G.sSpitze = Math.max(G.sSpitze, w);
+  }
+  if (al > 4) {
+    const d = a.map((x) => x / al);
+    G.aSpitze = Math.max(G.aSpitze, al);
+    if (!G.aAnker) G.aAnker = d;
+    else {
+      const wk = Math.acos(klemme(vMal(d, G.aAnker), -1, 1)) / GRAD;
+      if (wk > 110) { G.aFegeMax = Math.max(G.aFegeMax, G.aFege); G.aFege = 0; G.aAnker = d; }
+      else if (wk > 30) { G.aFege += wk; G.aAnker = d; }
+    }
+  }
+}
+function gesteFertig(G, t) {
+  G.aFegeMax = Math.max(G.aFegeMax, G.aFege);
+  let stil = '';
+  if (G.fegeMax >= 250 || G.aFegeMax >= 270 || G.langMax >= 300) stil = 'wasser';   // einmal im Kreis
+  else if (G.n >= 3 && G.schnell >= 2) stil = 'baum';                                 // hacken, zurück, hacken
+  else if (G.aSpitze >= 16 && G.pfad < 150) stil = 'rasen';                           // ein kräftiger Ruck ohne viel Drehung
+  else if (G.n === 2 && G.pfad >= 60) stil = 'sand';                                  // einmal eintauchen und anheben
+  messMerke('geste', { stil, n: G.n, schnell: G.schnell, pfad: Math.round(G.pfad), lang: Math.round(G.langMax), fege: Math.round(G.fegeMax), aFege: Math.round(G.aFegeMax), aSpitze: Math.round(G.aSpitze * 10) / 10, ms: Math.round(t - G.t0) });
+  if (stil) stilSetzen(stil);
+}
+function schwungMessung(v, t, g, a) {
   const S = schwung;
   const dt = S.letzteZeit ? klemme((t - S.letzteZeit) / 1000, 0.001, 0.05) : 0.016;
   S.letzteZeit = t;
@@ -1459,6 +1589,7 @@ function schwungMessung(v, t, g) {
     if (betrag < th.ruhe) { S.untenJetzt = unten; S.griff = unten[1] > 0.25; }
   } else S.griff = true;   // ohne Schwerkraft-Werte gilt jede ruhige Haltung
   if (S.zustand === 'ruhig') {
+    if (!th.putt) gesteSchritt(S, v, a || null, t, dt);
     if (betrag > th.ruhe) S.ruheSeit = t;
     // Bereit nach einer halben Sekunde Ruhe in der Ansprechhaltung. Wer 3 Sekunden anders still hält, darf trotzdem
     // (falls ein Handy die Schwerkraft anders meldet als erwartet).
@@ -1506,6 +1637,7 @@ function schwungZuruecksetzen() {
   const jetzt = performance.now();
   Object.assign(schwung, { zustand: 'ruhig', ruheSeit: jetzt, ergebnis: null, signal: null, beginn: jetzt, letztesErgebnis: null });
 }
+$('#schwungStil').addEventListener('click', () => stilSetzen(''));
 function schwingenStarten(modus) {
   if (zustand !== 'zielen' && zustand !== 'schwung') return;
   audioStart();
@@ -1557,13 +1689,13 @@ function schwungSchritt() {
   $('#schwung').hidden = true;
   if (e.kraft < 0.05) { zustand = 'zielen'; meldung('Zu sanft', 'Noch mal', 1.3); aktualisiereAnzeige(); return; }
   const kurve = kurveAus(sp, e);
-  if (sendet()) { const b = bewertung(e, kurve); runde.sende({ t: 'p', echt: true, verh: b.verh, stufe: b.stufe, wort: b.kraftWort, richtung: b.richtung, sn: e.putt ? '' : SPIN_NAME[spinAusDurch(e.durch)], k: Math.round(e.kraft * 1000) / 1000 }); }
+  if (sendet()) { const b = bewertung(e, kurve); runde.sende({ t: 'p', echt: true, verh: b.verh, stufe: b.stufe, wort: b.kraftWort, richtung: b.richtung, k: Math.round(e.kraft * 1000) / 1000 }); }
   // Der Ball bekommt die Kraft mit Fehlertoleranz. Auch der Superschlag richtet sich nach dieser Stärke.
   const roh = e.kraft;
   e.kraft = kraftHilfe(roh, noetigeKraft(sp), e.putt);
   letzterSchlag = e;
   zeigeSchlagInfo(e, kurve);
-  schlagen(e.kraft, kurve, e.putt ? undefined : spinAusDurch(e.durch));
+  schlagen(e.kraft, kurve);
 }
 // Gewohnte Drehung des Spielers abziehen, dann die neue Gewohnheit nachführen (auch bei Probeschwüngen)
 // Spin aus dem Durchschwung: Wer am Ball abstoppt (hackt), gibt Backspin, wer weit durchzieht, Topspin.
@@ -1619,7 +1751,7 @@ function bewertung(e, kurve) {
 }
 function probeRueckmeldung(e, kurve) {
   const { verh, stufe, schwach, krumm, richtung, kraftWort } = bewertung(e, kurve);
-  const spinWort = e.putt ? '' : SPIN_NAME[spinAusDurch(e.durch)];
+  const spinWort = '';
   if (sendet()) runde.sende({ t: 'p', verh, stufe, wort: kraftWort, richtung, sn: spinWort, k: Math.round(e.kraft * 1000) / 1000 });
   const muster = [];
   if (stufe === 0) muster.push(320);
@@ -1809,6 +1941,10 @@ function ton(art) {
   try {
     switch (art) {
       case 'klick': piep(1400, 0.04, 0.15, 'triangle'); break;
+      case 'stil_wasser': piep(520, 0.09, 0.35, 'sine'); piep(780, 0.09, 0.35, 'sine', 0.09); piep(1040, 0.16, 0.35, 'sine', 0.18); rausch(0.3, 0.3, 'lowpass', 1500); break;
+      case 'stil_baum': piep(180, 0.07, 0.6, 'square'); rausch(0.05, 0.6, 'highpass', 2000); piep(180, 0.07, 0.6, 'square', 0.2); rausch(0.05, 0.6, 'highpass', 2000, 1, 0.2); break;
+      case 'stil_sand': rausch(0.25, 0.6, 'bandpass', 1400, 0.7); rausch(0.3, 0.45, 'bandpass', 2600, 0.7, 0.25); break;
+      case 'stil_rasen': for (let i = 0; i < 9; i++) piep(70 + i * 9, 0.07, 0.45, 'sawtooth', i * 0.06); piep(150, 0.5, 0.35, 'sawtooth', 0.54); break;
       case 'probeBereit': piep(1700, 0.025, 0.07, 'sine'); break;
       case 'scharf': piep(520, 0.09, 0.3, 'triangle'); break;
       case 'probeAn': piep(660, 0.07, 0.2, 'sine'); piep(990, 0.07, 0.2, 'sine', 0.08); break;
@@ -2226,7 +2362,7 @@ function szeneStarten(stufe, putt, weiter, fassung) {
   tonart = lied.ton;
   if (!animeAn || (putt && stufe < 3)) return false;
   const plan = putt ? PUTT_PLAN : RANG[stufe];
-  szene = { t: 0, stufe, putt, plan, weiter, getroffen: false, spin: putt ? 0 : ziel.spin, v: 0, wort: '', i: aktiv };
+  szene = { t: 0, stufe, putt, plan, weiter, getroffen: false, spin: putt ? 0 : ziel.spin, stil: putt ? '' : ziel.stil, v: 0, wort: '', i: aktiv };
   szene.v = szeneFassung = fassung === undefined ? fassungZiehen(putt ? 'putt' : 'szene' + stufe) : fassung;
   szene.wort = wortAus(RANG[stufe].worte, szene.v);
   if (weiter) zustand = 'szene';
@@ -2859,12 +2995,25 @@ function zeichneFigur(o) {
   g.strokeStyle = '#e4eaf6'; g.lineWidth = 0.01; g.stroke();
   g.beginPath(); g.moveTo(hx - cx * 0.05, hy - cy * 0.05); g.lineTo(hx + cx * 0.09, hy + cy * 0.09);
   g.strokeStyle = TINTE; g.lineWidth = 0.032; g.stroke(); g.strokeStyle = '#3a3f5c'; g.lineWidth = 0.018; g.stroke();
+  if (o.werkzeug) {
+    // Schlagstil: Ruder, Axt, Schaufel oder Sense statt des Schlägerkopfs. x zeigt den Schaft entlang nach außen.
+    g.beginPath(); g.moveTo(hx, hy); g.lineTo(kx, ky); g.strokeStyle = '#a8703a'; g.lineWidth = 0.013; g.stroke();
+    g.save(); g.translate(kx, ky); g.rotate(Math.atan2(cy, cx));
+    g.beginPath();
+    if (o.werkzeug === 'wasser') { g.moveTo(-0.14, 0); g.bezierCurveTo(-0.12, -0.05, 0.03, -0.055, 0.05, 0); g.bezierCurveTo(0.03, 0.055, -0.12, 0.05, -0.14, 0); g.fillStyle = '#e0a45c'; }
+    else if (o.werkzeug === 'sand') { g.moveTo(-0.03, -0.05); g.lineTo(0.05, -0.05); g.quadraticCurveTo(0.13, 0, 0.05, 0.05); g.lineTo(-0.03, 0.05); g.closePath(); g.fillStyle = '#c3cbe0'; }
+    else if (o.werkzeug === 'baum') { g.moveTo(-0.075, -0.012); g.lineTo(-0.005, -0.012); g.lineTo(0.02, 0.11); g.quadraticCurveTo(-0.04, 0.135, -0.1, 0.11); g.closePath(); g.fillStyle = '#d6dcec'; }
+    else { g.moveTo(-0.03, 0); g.quadraticCurveTo(0.03, 0.12, -0.09, 0.26); g.quadraticCurveTo(-0.01, 0.13, -0.065, 0.005); g.closePath(); g.fillStyle = '#e6ecf8'; }
+    g.fill(); g.strokeStyle = TINTE; g.lineWidth = 0.012; g.stroke();
+    g.restore();
+  } else {
   g.save(); g.translate(kx, ky); g.rotate(-o.c + Math.PI);
   g.beginPath(); g.moveTo(-0.012, 0.02); g.bezierCurveTo(-0.02, -0.03, 0.03, -0.045, 0.075, -0.03); g.bezierCurveTo(0.1, -0.015, 0.09, 0.02, 0.06, 0.022); g.closePath();
   g.fillStyle = '#39406a'; g.fill(); g.strokeStyle = TINTE; g.lineWidth = 0.012; g.stroke();
   g.beginPath(); g.moveTo(0.012, -0.018); g.quadraticCurveTo(0.04, -0.03, 0.068, -0.018); g.strokeStyle = '#aeb8e6'; g.lineWidth = 0.007; g.stroke();
   g.fillStyle = fig.streif === '#ffffff' ? fig.hemd : fig.streif; g.beginPath(); g.arc(0.035, 0.0, 0.009, 0, ZWEI_PI); g.fill();
   g.restore();
+  }
   // Beine und Schuhe: Im Durchschwung dreht das hintere Knie zum Ziel, die Ferse hebt sich
   const sockeWeiss = '#ffffff';
   for (const s of [-1, 1]) {
@@ -3193,7 +3342,7 @@ function zeichneSzene() {
       g.fillStyle = '#fff'; g.strokeStyle = TINTE; g.lineWidth = 2;
       g.beginPath(); g.arc(bx + u * s * 0.9, by - Math.abs(Math.sin(u * 9)) * s * 0.12 * (1 - Math.min(1, u)), s * 0.028, 0, ZWEI_PI); g.fill(); g.stroke();
     }
-    zeichneFigur(Object.assign({ x: fx, y: fy, s, i: z.i, gesicht, kipp, t }, pose));
+    zeichneFigur(Object.assign({ x: fx, y: fy, s, i: z.i, werkzeug: z.stil, gesicht, kipp, t }, pose));
     // Einschlag: Stern und Ringe am Ball
     if (nach >= 0 && nach < 0.3 && z.stufe > 0) {
       const u = nach / 0.3, r = s * (0.12 + 0.1 * z.stufe) * (0.5 + u);
@@ -3234,6 +3383,11 @@ function zeichneSzene() {
 // Spin gehört zum Schlag: Nach dem Treffer steht groß im Bild, welcher Spin auf dem Ball ist, daneben dreht sich ein Ball
 function zeichneSpinWort() {
   const z = szene;
+  if (z && STILE[z.stil] && z.t >= z.plan.treffer + 0.1) {
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const gs = Math.min(W * 0.085, H * 0.06, 46);
+    comicText(STILE[z.stil].name.toUpperCase() + '!', W * 0.5, H * 0.13 + gs, gs, { dreh: 0.04, gross: 1 + 1.5 * Math.exp(-(z.t - z.plan.treffer - 0.1) * 14), oben: '#ffffff', unten: STILE[z.stil].farbe, breit: W * 0.82 });
+  }
   if (!z || !z.spin || z.t < z.plan.treffer + 0.1) return;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   const alter = z.t - z.plan.treffer - 0.1, back = z.spin < 0, farbe = back ? '#5cc0ff' : '#ffa23a';
@@ -3314,10 +3468,10 @@ function zeichneSuperSzene(z) {
     // Nachbilder: Die Figur steht blass noch dort, wo sie eben war
     if (st.nachbilder && nach > 0.14 && nach < 0.6) for (const k of [2, 1]) {
       g.save(); g.globalAlpha *= 0.3 / k * (1 - (nach - 0.14) / 0.46);
-      zeichneFigur(Object.assign({ x: fx - s * 0.16 * k, y: fy, s, i: z.i, glut, gesicht: 'schrei', t }, schwungPose(t - 0.07 * k, p)));
+      zeichneFigur(Object.assign({ x: fx - s * 0.16 * k, y: fy, s, i: z.i, werkzeug: z.stil, glut, gesicht: 'schrei', t }, schwungPose(t - 0.07 * k, p)));
       g.restore();
     }
-    const kopfStelle = zeichneFigur(Object.assign({ x: fx, y: fy, s, i: z.i, glut, gesicht: t < 0.45 ? 'ernst' : 'schrei', hocke: 0.03 * glut * (nach < 0 ? 1 : 0), t }, pose));
+    const kopfStelle = zeichneFigur(Object.assign({ x: fx, y: fy, s, i: z.i, werkzeug: z.stil, glut, gesicht: t < 0.45 ? 'ernst' : 'schrei', hocke: 0.03 * glut * (nach < 0 ? 1 : 0), t }, pose));
     if (t > 0.9 && !dunkel) zeichneBlitze(fx, fy - s * 0.55, s * 1.3, t, st.blitze);
     // Oben angekommen blitzt der Schlägerkopf auf
     if (t > p.oben && t < p.ab + 0.06) {
@@ -3872,6 +4026,8 @@ function zeichneLoch(zeit) {
   linie(loch.fwPts); g.strokeStyle = UMRISS; g.lineWidth = loch.fw + rand * 2; g.stroke();
   g.strokeStyle = F.fairway; g.lineWidth = loch.fw; g.stroke();
   if (musterLegen(streifen, 0.25, dreh)) { g.strokeStyle = streifen; g.stroke(); }
+  // Rough-Riegel mitten in der Bahn
+  if (loch.rauh.length) { ellipsenPfad(loch.rauh, rand * 0.5); g.fillStyle = UMRISS; g.fill(); ellipsenPfad(loch.rauh, 0); g.fillStyle = F.rough; g.fill(); if (musterLegen(gras, 0.07, 0)) { g.fillStyle = gras; g.fill(); } }
   // Abschlag
   g.save(); g.translate(loch.abschlag.x, loch.abschlag.y); g.rotate(loch.abschlag.w);
   g.fillStyle = F.abschlag; g.fillRect(-5, -6, 10, 12); g.strokeStyle = UMRISS; g.lineWidth = rand; g.strokeRect(-5, -6, 10, 12);
@@ -3904,20 +4060,32 @@ function zeichneLoch(zeit) {
   ellipsenPfad([loch.gruen], rand * 0.6); g.fillStyle = UMRISS; g.fill();
   ellipsenPfad([loch.gruen], 0); g.fillStyle = F.gruen; g.fill();
   if (musterLegen(streifen, 0.1, loch.gruen.w - Math.PI / 4)) { g.fillStyle = streifen; g.fill(); }
-  // Gefälle auf dem Grün als feine Pfeile, sobald man nah genug ist
-  if (kam.z > 4) {
-    g.save(); ellipsenPfad([loch.gruen], 0); g.clip();
+  // Gefälle auf dem Grün: Die hohe Seite ist hell, die tiefe dunkel, Höhenlinien liegen quer dazu, und dicke
+  // Pfeile fließen bergab, je steiler, desto schneller.
+  {
     const gf = loch.gefaelle, st = Math.hypot(gf.x, gf.y);
-    if (st > 0.02) {
-      const ux = gf.x / st, uy = gf.y / st;
-      g.strokeStyle = `rgba(255,255,255,${0.1 + st * 0.3})`; g.lineWidth = 0.06;
-      const versatz = (zeit * 0.6 * st) % 2;
-      for (let a = -18; a <= 18; a += 2) for (let b = -18; b <= 18; b += 2) {
-        const cx = loch.gruen.x + a + ux * versatz, cy = loch.gruen.y + b + uy * versatz;
-        g.beginPath(); g.moveTo(cx - uy * 0.22 - ux * 0.22, cy + ux * 0.22 - uy * 0.22); g.lineTo(cx, cy); g.lineTo(cx + uy * 0.22 - ux * 0.22, cy - ux * 0.22 - uy * 0.22); g.stroke();
+    if (st > 0.02 && kam.z > 1.2) {
+      g.save(); ellipsenPfad([loch.gruen], 0); g.clip();
+      const ux = gf.x / st, uy = gf.y / st, R = Math.max(loch.gruen.a, loch.gruen.b) + 1, gx = loch.gruen.x, gy = loch.gruen.y, stark = klemme(st / 0.38, 0.3, 1);
+      const vl = g.createLinearGradient(gx - ux * R, gy - uy * R, gx + ux * R, gy + uy * R);
+      vl.addColorStop(0, `rgba(255,255,170,${0.5 * stark})`); vl.addColorStop(0.5, 'rgba(255,255,255,0)'); vl.addColorStop(1, `rgba(0,30,90,${0.5 * stark})`);
+      g.fillStyle = vl; g.fillRect(gx - R - 2, gy - R - 2, 2 * R + 4, 2 * R + 4);
+      g.strokeStyle = `rgba(15,60,40,${0.2 + 0.3 * stark})`; g.lineWidth = 0.14;
+      for (let k = -R; k <= R; k += 3) { g.beginPath(); g.moveTo(gx + ux * k - uy * R, gy + uy * k + ux * R); g.lineTo(gx + ux * k + uy * R, gy + uy * k - ux * R); g.stroke(); }
+      if (kam.z > 2.2) {
+        const gr = Math.min(0.8, (13 + 9 * stark) / kam.z), schritt = Math.max(1.5, gr * 5), versatz = (zeit * (0.9 + 3 * st)) % schritt;
+        g.lineCap = 'round'; g.lineJoin = 'round';
+        for (const [farbe, dick] of [[TINTE, gr * 0.5], [st > 0.3 ? '#ffb23a' : '#fff36b', gr * 0.24]]) {
+          g.strokeStyle = farbe; g.lineWidth = dick; g.beginPath();
+          for (let a = -R; a <= R; a += schritt) for (let b = -R; b <= R; b += schritt) {
+            const cx = gx + ux * (a + versatz) - uy * (b + (Math.round(a / schritt) % 2 ? schritt / 2 : 0)), cy = gy + uy * (a + versatz) + ux * (b + (Math.round(a / schritt) % 2 ? schritt / 2 : 0));
+            g.moveTo(cx - ux * gr - uy * gr, cy - uy * gr + ux * gr); g.lineTo(cx, cy); g.lineTo(cx - ux * gr + uy * gr, cy - uy * gr - ux * gr);
+          }
+          g.stroke();
+        }
       }
+      g.restore();
     }
-    g.restore();
   }
   // Bunker
   if (loch.bunker.length) {
@@ -3990,6 +4158,7 @@ function zeichneZiel(px) {
 function zeichneBaeume(schatten) {
   const rand = 60;
   for (const b of loch.baeume) {
+    if (b.weg) continue;
     const p = zuSchirm(b.x, b.y);
     const r = b.r * kam.z;
     if (r < 0.7 || p.x < -r - rand || p.x > W + r + rand || p.y < -r - rand || p.y > H + r + rand) continue;
@@ -4346,13 +4515,17 @@ function zeichnePersp(zeit) {
     // wandernde Punkte bergab
     const gf = loch.gefaelle, st = Math.hypot(gf.x, gf.y);
     if (st > 0.02) {
-      const ux = gf.x / st, uy = gf.y / st, versatz = (zeit * 0.5) % 2;
+      const ux = gf.x / st, uy = gf.y / st, versatz = (zeit * (0.6 + 3 * st)) % 2;
       g.fillStyle = `rgba(255,255,255,${0.25 + st * 0.6})`;
       for (let a = -m; a <= m; a += 2) for (let b = -m; b <= m; b += 2) {
         const x = gr.x + a + ux * versatz, y = gr.y + b + uy * versatz;
-        const pt = zuSchirmP(x, y);
-        if (!pt) continue;
-        g.beginPath(); g.arc(pt.x, pt.y, klemme(0.045 * pk.focal / pt.t, 0.8, 4), 0, ZWEI_PI); g.fill();
+        const pt = zuSchirmP(x, y), pl = zuSchirmP(x - ux * 0.55 - uy * 0.5, y - uy * 0.55 + ux * 0.5), pr = zuSchirmP(x - ux * 0.55 + uy * 0.5, y - uy * 0.55 - ux * 0.5);
+        if (!pt || !pl || !pr) continue;
+        const dick = klemme(0.11 * pk.focal / pt.t, 1.2, 7);
+        g.lineCap = 'round'; g.lineJoin = 'round';
+        g.beginPath(); g.moveTo(pl.x, pl.y); g.lineTo(pt.x, pt.y); g.lineTo(pr.x, pr.y);
+        g.strokeStyle = TINTE; g.lineWidth = dick * 2; g.stroke();
+        g.strokeStyle = st > 0.3 ? '#ffb23a' : '#fff36b'; g.lineWidth = dick; g.stroke();
       }
     }
     g.restore();
@@ -4382,6 +4555,7 @@ function zeichnePersp(zeit) {
   // Bäume, Fahne und Bälle von hinten nach vorn
   const dinge = [];
   for (const bm of loch.baeume) {
+    if (bm.weg) continue;
     const c = kamPunkt(bm.x, bm.y, 0);
     if (c[2] < 1 || c[2] > r1 || Math.abs(c[0] / c[2]) > Math.tan(A) + bm.r / c[2]) continue;
     dinge.push({ t: c[2], art: 'baum', bm });
@@ -4471,9 +4645,9 @@ function aktualisiereAnzeige() {
   $('#abstand').textContent = `Fahne ${dezimal(abstandFahne(sp))} m`;
   $('#schlaeger b').textContent = s.name;
   $('#schlaeger span').textContent = s.putter ? `bis ${Math.round(putterWeite(sp))} m`
-    : `${Math.round(schlaegerWeite(sp) * spinWerte(ziel.spin).carry)} m${ziel.spin ? ' · ' + SPIN_KURZ[ziel.spin] : ''}`;
+    : `${Math.round(schlaegerWeite(sp) * spinWerte(ziel.spin).carry)} m${ziel.spin ? ' · ' + SPIN_KURZ[ziel.spin] : ''}${ziel.stil ? ' · ' + STILE[ziel.stil].name : ''}`;
   const spinK = $('#spinKnopf');
-  spinK.hidden = !!s.putter || zustand === 'laden';
+  spinK.hidden = !!s.putter || zustand === 'laden' || steuerung === 'schwingen';   // beim Schwingen gibt es keinen Spin
   $('#spinText b').textContent = SPIN_NAME[ziel.spin] || 'Spin';
   $('#spinText small').textContent = { '-2': 'zieht zurück', '-1': 'bleibt liegen', 0: 'ohne · tippen', 1: 'rollt weiter', 2: 'rollt sehr weit' }[ziel.spin];
   $('#spinBall').style.setProperty('--spin', ziel.spin);
@@ -4539,6 +4713,10 @@ function zeigeSchwung() {
   $('#schwungAbbruch').textContent = probe ? '✕ Fertig' : '✕ Abbrechen';
   $('#schwungEcht').hidden = !probe;
   $('#schwungText').textContent = S.zustand === 'ruhig' ? (S.flach ? 'Oberkante zum Boden' : 'Ruhig halten …') : S.zustand === 'holt' ? (putt ? 'Putt!' : 'Schwung!') : putt ? 'Jetzt putten!' : 'Jetzt schwingen!';
+  const stD = STILE[ziel.stil], sb = $('#schwungStil');
+  sb.hidden = putt; sb.classList.toggle('an', !!stD); sb.style.color = stD ? stD.farbe : '';
+  const stText = stD ? `${stD.name.toUpperCase()} ✕\n${stD.kurz}` : 'Schlagstil: Handy aufrecht halten, dann Looping (Wasser), 2× hacken (Bäume), schaufeln (Sand) oder Schnur ziehen (Rough)';
+  if (sb.textContent !== stText) { sb.textContent = stText; sb.style.whiteSpace = 'pre-line'; }
   // Kraft-Skala: feste Skala von 0 bis 120 % der vollen Kraft. Die Perfekt-Marke steht dort, wo dieser Schlag sie braucht.
   const th = schwungSchwellen(), sk = $('#schwungSkala'), box = sk.getBoundingClientRect();
   if (sk.width !== Math.round(box.width * dpr) || sk.height !== Math.round(box.height * dpr)) { sk.width = Math.round(box.width * dpr); sk.height = Math.round(box.height * dpr); }
@@ -4550,7 +4728,7 @@ function zeigeSchwung() {
     ruhe: S.zustand === 'ruhig' ? klemme((performance.now() - S.ruheSeit) / 500, 0, 1) : -1, fest: S.zustand !== 'holt' });
   $('#schwungHinweis').textContent = probe
     ? `Üben ohne Ball, so oft du willst. Beim Ton ${putt ? 'zurück und nach vorn pendeln' : 'ausholen und durchschwingen'}. Rauschen = Tempo, heller Ping = Kraft erreicht, Brummen = zu viel. Drehst du das Handy beim Treffen nach links, fliegt der Ball nach links.`
-    : `Ruhig halten, beim Ton ${putt ? 'zurück und nach vorn pendeln' : 'ausholen und durchschwingen'}. Heller Ping = Kraft erreicht. Am Ball abstoppen gibt Backspin, weit durchziehen Topspin. Handy am unteren Ende greifen wie einen Schlägergriff, die Oberkante zeigt zum Boden. Wohin der Bildschirm zeigt, ist egal.`;
+    : `Ruhig halten, beim Ton ${putt ? 'zurück und nach vorn pendeln' : 'ausholen und durchschwingen'}. Heller Ping = Kraft erreicht. Handy am unteren Ende greifen wie einen Schlägergriff, die Oberkante zeigt zum Boden. Wohin der Bildschirm zeigt, ist egal.`;
 }
 
 // ---------- Aura-Leiste ----------
@@ -5233,6 +5411,7 @@ runde.beiDaten = (d, von) => {
   else if (d.t === 't' && FERN_TOENE.has(d.a)) ton(d.a);
   else if (d.t === 'r' && REAKTION_WORT[d.a]) reaktionZeigen(d.a, klemme(d.i | 0, 0, 3), klemme(d.v | 0, 0, 2999));
   else if (d.t === 'f') filmStarten(klemme(d.i | 0, 0, 3), klemme(d.s | 0, 1, 99), klemme(d.p | 0, 3, 5), klemme(d.v | 0, 0, 2999), typeof d.k === 'number' ? klemme(d.k, 0, 1) : undefined);
+  else if (d.t === 'faell') { const b = loch && loch.baeume[d.i | 0]; if (b) b.weg = true; }
   else if (d.t === 'e') effekt(['sand', 'back', 'top', 'wort'].includes(d.a) ? d.a : 'welle', +d.x || 0, +d.y || 0, klemme(d.s | 0, 0, 4), String(d.w || '').slice(0, 16));
 };
 
@@ -5244,7 +5423,7 @@ function schnappschuss() {
   const r3 = (v) => Math.round(v * 1000) / 1000;
   return {
     t: 's', ebene, karte: $('#karteWeiter').dataset.art || '', platz: platzNr, laenge: lochZahl, fig: figurWahl, lochNr, saat, zustand, aktiv, ueberblick, sicht, putt: letzterPutt, modus: schwungModus, rang: schlagRang, sv: szeneFassung,
-    ziel: { h: r3(ziel.h), weite: r3(ziel.weite), spin: ziel.spin },
+    ziel: { h: r3(ziel.h), weite: r3(ziel.weite), spin: ziel.spin, stil: ziel.stil },
     meter: zustand === 'laden' ? Math.round(meter.wert * 100) / 100 : 0,
     flug: flug && zustand === 'flug' ? { x0: flug.x0, y0: flug.y0, h: flug.h, carry: flug.carry, apex: flug.apex, T: flug.T, k: flug.k, drift: flug.drift } : null,
     spieler: spieler.map((sp, i) => ({ name: sp.name, karte: sp.karte, schlaege: sp.schlaege, fertig: sp.fertig, lage: sp.lage, schlaeger: sp.schlaeger, aura: r3(sp.aura || 0),
@@ -5296,7 +5475,7 @@ function fernStand(st) {
   });
   aktiv = klemme(st.aktiv | 0, 0, spieler.length - 1);
   zustand = ZUSTAENDE.includes(st.zustand) ? st.zustand : 'warte';
-  if (st.ziel) { ziel.h = +st.ziel.h || 0; ziel.weite = +st.ziel.weite || 0; ziel.spin = klemme(st.ziel.spin | 0, -2, 2); ziel.manuell = true; }
+  if (st.ziel) { ziel.h = +st.ziel.h || 0; ziel.weite = +st.ziel.weite || 0; ziel.spin = klemme(st.ziel.spin | 0, -2, 2); ziel.stil = STILE[st.ziel.stil] ? st.ziel.stil : ''; ziel.manuell = true; }
   ueberblick = !!st.ueberblick; sicht = st.sicht === 'unten' ? 'unten' : 'oben'; letzterPutt = !!st.putt;
   schwungModus = st.modus === 'probe' ? 'probe' : 'schlag';
   meter.wert = +st.meter || 0;
@@ -5354,6 +5533,7 @@ function zeichneFernSchwung() {
   const text = zustand !== 'schwung' ? '' : z === 'ruhig' ? (w && w.f ? 'Oberkante zum Boden' : 'Ruhig halten …') : z === 'bereit' ? (putt ? 'Jetzt putten!' : 'Jetzt schwingen!') : z === 'holt' ? (putt ? 'Putt!' : 'Schwung!') : '';
   c.fillStyle = z === 'bereit' ? '#9dff9d' : '#fff'; c.font = `900 ${Wp * 0.075}px system-ui, sans-serif`;
   c.fillText(text, Wp / 2, Hp * 0.145);
+  if (STILE[ziel.stil] && !putt) { c.fillStyle = STILE[ziel.stil].farbe; c.font = `900 ${Wp * 0.06}px system-ui, sans-serif`; c.fillText(STILE[ziel.stil].name.toUpperCase() + '!', Wp / 2, Hp * 0.215); }
   // Bogen
   const cx = Wp / 2, cy = Hp * 0.39, R = Math.min(Wp * 0.34, Hp * 0.2);
   const winkelZu = (a) => (90 - klemme(a * skala, -300, 200)) * GRAD;
