@@ -4627,7 +4627,7 @@ function aktualisiereAnzeige() {
   $('#schlaeger span').textContent = s.putter ? `bis ${Math.round(putterWeite(sp))} m`
     : `${Math.round(schlaegerWeite(sp) * spinWerte(ziel.spin).carry)} m${ziel.spin ? ' · ' + SPIN_KURZ[ziel.spin] : ''}${ziel.stil ? ' · ' + STILE[ziel.stil].name : ''}`;
   const spinK = $('#spinKnopf');
-  spinK.hidden = !!s.putter || zustand === 'laden' || steuerung === 'schwingen';   // beim Schwingen gibt es keinen Spin
+  spinK.hidden = !!s.putter || zustand === 'laden';
   $('#spinText b').textContent = SPIN_NAME[ziel.spin] || 'Spin';
   $('#spinText small').textContent = { '-2': 'zieht zurück', '-1': 'bleibt liegen', 0: 'ohne · tippen', 1: 'rollt weiter', 2: 'rollt sehr weit' }[ziel.spin];
   $('#spinBall').style.setProperty('--spin', ziel.spin);
