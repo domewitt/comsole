@@ -61,17 +61,21 @@
     };
   }
   // iOS spielt Web Audio sonst nur, wenn der Stummschalter am Handy auf „laut“ steht. Als Wiedergabe gilt er nicht.
-  // Aber: Auf „Wiedergabe“ gibt iOS kein Mikrofon frei (InvalidStateError). Sobald ein Spiel das Mikrofon will, steht die
-  // Seite darum auf „auto“ und bleibt dabei, bis das Spiel endet. Bei „auto“ gibt iOS das Mikrofon frei und schaltet selbst:
-  // während der Aufnahme auf Aufnahme, danach wieder auf Wiedergabe über den Lautsprecher. („Wiedergabe und Aufnahme“ fest
-  // eingestellt schickt den Ton auf iOS in die Hörmuschel.) Den Stummschalter umgeht dann das stumme <audio> der CoMsole.
-  // Hin- und Herschalten zwischen „Wiedergabe“ und „auto“ geht schief: iOS übernimmt den Wechsel verzögert, und die
-  // nächste Aufnahme sieht noch „Wiedergabe“.
-  let mikroGenutzt = false;
-  const setzeArt = () => { try { if (navigator.audioSession) navigator.audioSession.type = mikroGenutzt ? 'auto' : 'playback'; } catch { /* ältere Browser */ } };
+  // Aber: Auf „Wiedergabe“ gibt iOS kein Mikrofon frei (InvalidStateError). Darum steht die Seite nur, solange das
+  // Mikrofon an ist, auf „Wiedergabe und Aufnahme“ und danach sofort wieder auf „Wiedergabe“. Sonst bleibt der Ton in der
+  // Hörmuschel (das tut iOS auch bei „auto“). iOS übernimmt den Wechsel verzögert: Lehnt es eine Aufnahme darum noch ab,
+  // wartet das Spiel kurz und fragt neu.
+  const mikroStroeme = new Set();
+  let mikroWartet = 0;
+  const mikroLaeuft = () => {
+    if (mikroWartet > 0) return true;
+    for (const s of mikroStroeme) { if (s.getAudioTracks().some((t) => t.readyState === 'live')) return true; mikroStroeme.delete(s); }
+    return false;
+  };
   const tonArt = () => {
-    setzeArt();
-    try { konsole && konsole.mikrofon && konsole.mikrofon(mikroGenutzt); } catch { /* ältere CoMsole */ }
+    const an = mikroLaeuft();
+    try { if (navigator.audioSession) navigator.audioSession.type = an ? 'play-and-record' : 'playback'; } catch { /* ältere Browser */ }
+    try { konsole && konsole.mikrofon && konsole.mikrofon(an); } catch { /* ältere CoMsole */ }
   };
   tonArt();
   const md = navigator.mediaDevices;
@@ -79,17 +83,30 @@
     const echtesGum = md.getUserMedia.bind(md);
     md.getUserMedia = async (wunsch) => {
       if (!wunsch || !wunsch.audio) return echtesGum(wunsch);
-      mikroGenutzt = true;
-      tonArt();
-      // Lehnt iOS trotzdem ab, weil der Wechsel noch nicht angekommen ist: kurz warten und nochmal
-      for (let versuch = 0; ; versuch++) {
-        try { return await echtesGum(wunsch); } catch (e) {
-          if (!e || e.name !== 'InvalidStateError' || versuch >= 5) throw e;
-          tonArt();
-          await new Promise((r) => setTimeout(r, 150 + versuch * 100));
+      mikroWartet++;
+      try {
+        tonArt();
+        for (let versuch = 0, gewartet = 0; ; versuch++) {
+          try {
+            const s = await echtesGum(wunsch);
+            mikroStroeme.add(s);
+            for (const t of s.getAudioTracks()) t.addEventListener('ended', tonArt);
+            return s;
+          } catch (e) {
+            // Der Wechsel ist noch nicht angekommen: bis zu drei Sekunden lang nachfragen
+            if (!e || e.name !== 'InvalidStateError' || gewartet >= 3000) throw e;
+            tonArt();
+            const pause = Math.min(500, 150 + versuch * 100);
+            await new Promise((r) => setTimeout(r, pause)); gewartet += pause;
+          }
         }
-      }
+      } finally { mikroWartet--; tonArt(); }
     };
+  }
+  if (window.MediaStreamTrack) {
+    // Mikrofon aus: gleich zurück auf „Wiedergabe“ (Lautsprecher)
+    const echtesStop = MediaStreamTrack.prototype.stop;
+    MediaStreamTrack.prototype.stop = function (...a) { const r = echtesStop.apply(this, a); if (this.kind === 'audio') setTimeout(tonArt, 0); return r; };
   }
   // Ton blockiert? Der Browser lässt Ton erst nach einem Tipp zu, und nach dem Zurückkehren aus dem Hintergrund
   // (iOS: „interrupted“) bleibt er oft aus. Dann weckt ihn die nächste Berührung oder Taste wieder.
