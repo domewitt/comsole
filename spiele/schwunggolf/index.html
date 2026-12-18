@@ -949,7 +949,7 @@ function schlagen(kraft, kurve) {
   const stufe = rangFuer(kraft, kurve, sp);
   // Der Superschlag lohnt sich: Der Ball bekommt genau die Kraft für das Ziel und fliegt ohne jede Kurve.
   // Der Wind wirkt wie immer, denn der Spieler hat ihn beim Zielen schon eingerechnet: Der Ball landet genau dort,
-  // wo die Vorschau es zeigt. Was nach dem Aufkommen passiert (Gefälle, Untergrund, Spin), bleibt ebenfalls.
+  // wo die Vorschau es zeigt. Nach dem Aufkommen kommt der Sog dazu: Auf dem Grün zieht es den Ball leicht zur Fahne.
   const perfekt = stufe === 4;
   if (perfekt) { kraft = noetigeKraft(sp); kurve = 0; }
   let weiter;
@@ -958,7 +958,7 @@ function schlagen(kraft, kurve) {
     const weite = putterWeite(sp) * kraft;
     const v0 = Math.sqrt(2 * REIBUNG.gruen * weite);
     const abw = kurve * 0.05;   // beim Putten verzieht eine schiefe Fläche nur wenig
-    rollen = { vx: Math.cos(h - abw) * v0, vy: Math.sin(h - abw) * v0, t: 0, hopf: 0, tempo: 1, putt: true };
+    rollen = { vx: Math.cos(h - abw) * v0, vy: Math.sin(h - abw) * v0, t: 0, hopf: 0, tempo: 1, putt: true, sog: perfekt };
     weiter = 'rollen';
   } else {
     const ueber = Math.max(0, kraft - 1);
@@ -1031,10 +1031,11 @@ function landen(p, baum) {
     ruckeln = Math.max(ruckeln, [1, 1, 2, 7, 13][schlagRang]);
   }
   v0 = Math.sqrt(2 * REIBUNG[u] * auslauf);
-  rollen = { vx: dx * v0, vy: dy * v0, t: 0, hopf: baum ? 0 : klemme(f.carry / 120, 0.2, 1.6) * (f.spin < 0 ? 0.6 : 1), tempo: 1.6, putt: false, spin: baum ? 0 : (f.spin || 0) };
+  rollen = { vx: dx * v0, vy: dy * v0, t: 0, hopf: baum ? 0 : klemme(f.carry / 120, 0.2, 1.6) * (f.spin < 0 ? 0.6 : 1), tempo: 1.6, putt: false, spin: baum ? 0 : (f.spin || 0), sog: schlagRang === 4 && !baum };
   zustand = 'rollen';
 }
 // Ein kleiner Rechenschritt beim Rollen
+const SOG_WEIT = 12, SOG_DREH = 0.9, SOG_ZUG = 0.45;   // Reichweite in m, Drehung in rad/s, Zug als Anteil der Reibung
 function rollSchritt(b, dt) {
   const u = untergrund(loch, b.x, b.y);
   if (u === 'wasser' || u === 'aus') return u;
@@ -1045,6 +1046,19 @@ function rollSchritt(b, dt) {
   if (v < 0.04 && Math.hypot(ax, ay) < 0.6 * mu) { rollen.vx = rollen.vy = 0; return lochPruefen(b, 0) ? 'drin' : 'steht'; }
   if (v > 0) { const br = Math.min(v, mu * dt); rollen.vx -= rollen.vx / v * br; rollen.vy -= rollen.vy / v * br; }
   rollen.vx += ax * dt; rollen.vy += ay * dt;
+  // Bonus des Superschlags: Auf dem Grün und Vorgrün zieht es den rollenden Ball leicht zur Fahne.
+  // Seine Richtung dreht sich zur Fahne hin, und ein schwacher Zug (schwächer als die Reibung) hilft nach.
+  if (rollen.sog && (u === 'gruen' || u === 'vorgruen')) {
+    const fx = loch.fahne.x - b.x, fy = loch.fahne.y - b.y, fd = Math.hypot(fx, fy), v1 = Math.hypot(rollen.vx, rollen.vy);
+    if (fd > 0.05 && fd < SOG_WEIT && v1 > 0.12) {
+      const diff = winkelDiff(Math.atan2(rollen.vy, rollen.vx), Math.atan2(fy, fx));
+      if (Math.abs(diff) < Math.PI / 2) {
+        const dreh = klemme(diff, -SOG_DREH * dt, SOG_DREH * dt), w = Math.atan2(rollen.vy, rollen.vx) + dreh;
+        rollen.vx = Math.cos(w) * v1; rollen.vy = Math.sin(w) * v1;
+      }
+      rollen.vx += fx / fd * mu * SOG_ZUG * dt; rollen.vy += fy / fd * mu * SOG_ZUG * dt;
+    }
+  }
   b.x += rollen.vx * dt; b.y += rollen.vy * dt;
   const vn = Math.hypot(rollen.vx, rollen.vy);
   if (lochPruefen(b, vn)) return 'drin';
@@ -3114,6 +3128,21 @@ function zeichneEffekte() {
       g.save(); g.globalAlpha = Math.min(1, (u - 0.08) * 8, (0.92 - u) * 8);
       comicText(wort, klemme(bb.ball.x + seite * W * 0.22, W * 0.24, W * 0.76), klemme(bb.ball.y + 34, RAND.oben + 30, H - RAND.unten - 20), gr,
         { dreh: seite * -0.1 + (schlagRang === 0 ? Math.sin(spielZeit * 14) * 0.08 : 0), oben: '#ffffff', unten: ['#9fb4ff', '#bfeee6', '#7fd2ff', '#ffb32a', '#ffe36b'][schlagRang], breit: W * 0.46 });
+      g.restore();
+    }
+  }
+  if (zustand === 'rollen' && schlagRang === 4 && spieler[aktiv] && loch) {
+    // Der Sog des Superschlags: Auf dem Grün ziehen goldene Funken vom Ball zur Fahne
+    const sb = spieler[aktiv].ball, lage = untergrund(loch, sb.x, sb.y), fd = Math.hypot(loch.fahne.x - sb.x, loch.fahne.y - sb.y);
+    const a = schirmPunkt(sb.x, sb.y), z = schirmPunkt(loch.fahne.x, loch.fahne.y);
+    if (a && z && (lage === 'gruen' || lage === 'vorgruen') && fd < SOG_WEIT && fd > 0.15) {
+      g.save(); g.globalCompositeOperation = 'lighter';
+      for (let k = 0; k < 7; k++) {
+        const ph = (spielZeit * 1.6 + k / 7) % 1, x = misch(a.x, z.x, ph), y = misch(a.y, z.y, ph) + Math.sin(ph * 9 + k) * 4, gr = 5 * Math.sin(ph * Math.PI) + 1;
+        sternPfad(x, y, gr, 4, 0.25, spielZeit * 3 + k); g.fillStyle = `rgba(255,225,110,${0.85 * Math.sin(ph * Math.PI)})`; g.fill();
+      }
+      g.strokeStyle = 'rgba(255,225,110,0.6)'; g.lineWidth = 2.5;
+      g.beginPath(); g.arc(z.x, z.y, 10 + 6 * Math.sin(spielZeit * 8), 0, ZWEI_PI); g.stroke();
       g.restore();
     }
   }
