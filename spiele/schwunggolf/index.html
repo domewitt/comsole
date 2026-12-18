@@ -935,7 +935,7 @@ function schlaegerWechseln(richtung) {
 
 // ---------- Schlagen ----------
 // kraft: 0 bis 1,15 (über 1 wird es ungenau), kurve: -1 (stark links) bis 1 (stark rechts)
-function schlagen(kraft, kurve) {
+function schlagen(kraft, kurve, spinNeu) {
   if (zustand !== 'zielen' && zustand !== 'laden' && zustand !== 'schwung') return;
   const sp = aktiverSp();
   const s = SCHLAEGER[sp.schlaeger];
@@ -954,8 +954,19 @@ function schlagen(kraft, kurve) {
   // wo die Vorschau es zeigt. Nach dem Aufkommen kommt der Sog dazu: Auf dem Grün zieht es den Ball leicht zur Fahne.
   // Darunter gibt es zwei kleinere Boni: Bei 2 % um die perfekte Stärke rückt der Schlag um 60 % an den perfekten
   // heran und bekommt den halben Sog, bei 4 % rückt er um 30 % heran und bekommt ein Viertel.
+  // Aura: Jeder gute Schlag lädt sie auf, je genauer, desto mehr. Ist sie voll, geht der nächste Schlag ins Loch,
+  // egal von wo. Wer sie auf dem Grün voll bekommt, verbraucht sie eben für einen Putt.
+  if ((sp.aura || 0) >= 1) { sp.aura = 0; auraSchlag(sp, s); return; }
   const perfekt = stufe === 4;
   schlagBonus = bonusFuer(kraft, kurve, sp);
+  sp.aura = Math.min(1, (sp.aura || 0) + (perfekt ? 0.25 : schlagBonus === 0.5 ? 0.15 : schlagBonus === 0.25 ? 0.1 : stufe === 3 ? 0.05 : 0) * (s.putter ? 0.5 : 1));
+  // Beim Schwingen bestimmt der Durchschwung den Spin. Die Wertung oben galt für die Kraft, die die Skala gezeigt
+  // hat; damit ein 100-%-Schlag auch mit Spin am Ziel ankommt, wird die Kraft auf die neue Flugbahn umgerechnet.
+  // Der Spin ändert also nicht die Weite, sondern den Flug: Backspin fliegt weit und bleibt liegen, Topspin rollt.
+  if (spinNeu !== undefined && !s.putter && spinNeu !== ziel.spin) {
+    const vorher = noetigeKraft(sp); ziel.spin = klemme(spinNeu | 0, -2, 2);
+    kraft = Math.min(1.15, kraft * noetigeKraft(sp) / vorher);
+  }
   if (perfekt) { kraft = noetigeKraft(sp); kurve = 0; }
   else if (schlagBonus) { const nah = schlagBonus === 0.5 ? 0.6 : 0.3, n = noetigeKraft(sp); kraft = n + (kraft - n) * (1 - nah); kurve *= 1 - nah; }
   let weiter;
@@ -979,6 +990,24 @@ function schlagen(kraft, kurve) {
   if (!szeneStarten(stufe, !!s.putter, weiter)) { zustand = weiter; schlagTreffer(stufe, !!s.putter); }
   aktualisiereAnzeige();
 }
+// Der Aura-Schlag: Superschlag-Szene, dann fliegt oder rollt der Ball geradewegs ins Loch. Wind, Bäume, Wasser
+// und Gefälle halten ihn nicht auf.
+function auraSchlag(sp, s) {
+  const fx = loch.fahne.x - sp.ball.x, fy = loch.fahne.y - sp.ball.y, d = Math.hypot(fx, fy), h = Math.atan2(fy, fx);
+  schlagBonus = 1;
+  let weiter;
+  if (s.putter || d < 3) {
+    rollen = { vx: 0, vy: 0, t: 0, hopf: 0, tempo: 1, putt: true, sog: 1, aura: true };
+    weiter = 'rollen';
+  } else {
+    const apex = Math.max(s.hoehe || 26, d * 0.13), T = Math.max(1.2, Math.sqrt(8 * apex / 9.81));
+    flug = { x0: sp.ball.x, y0: sp.ball.y, h, carry: d, apex, T, t: 0, k: 0, drift: { x: 0, y: 0 }, schlaeger: s, spin: 0, aura: true };
+    weiter = 'flug';
+  }
+  meldung('AURA-SCHLAG!', 'Der geht rein', 2);
+  if (!szeneStarten(4, !!s.putter, weiter)) { zustand = weiter; schlagTreffer(4, !!s.putter); }
+  aktualisiereAnzeige();
+}
 function flugPos(f, u) {
   const v = { x: Math.cos(f.h), y: Math.sin(f.h) }, r = { x: Math.sin(f.h), y: -Math.cos(f.h) };
   const vor = f.carry * u, seit = f.k * f.carry * 0.14 * u * u;
@@ -999,11 +1028,14 @@ function flugSchritt(dt) {
   if (spur.length > 140) spur.shift();
   // Bäume: Ist der Ball tiefer als die Krone, bleibt er hängen und fällt herunter
   for (const b of loch.baeume) {
-    if (p.z > b.h * 0.9) continue;
+    if (flug.aura || p.z > b.h * 0.9) continue;
     const dx = p.x - b.x, dy = p.y - b.y;
     if (dx * dx + dy * dy < b.r * b.r * 0.7) { landen(p, true); return; }
   }
-  if (u >= 1) landen(p, false);
+  if (u >= 1) {
+    if (flug.aura) { ton('aufprall'); effekt('welle', p.x, p.y, 4); ruckeln = Math.max(ruckeln, 13); ballRuht('drin'); return; }
+    landen(p, false);
+  }
 }
 function landen(p, baum) {
   const sp = aktiverSp();
@@ -1043,6 +1075,13 @@ function landen(p, baum) {
 // Ein kleiner Rechenschritt beim Rollen
 const SOG_WEIT = 12, SOG_DREH = 0.9, SOG_ZUG = 0.45;   // Reichweite in m, Drehung in rad/s, Zug als Anteil der Reibung
 function rollSchritt(b, dt) {
+  if (rollen.aura) {
+    // Aura-Putt: Der Ball zieht geradewegs zur Fahne
+    const fx = loch.fahne.x - b.x, fy = loch.fahne.y - b.y, fd = Math.hypot(fx, fy), v = klemme(fd * 1.4, 1.2, 7);
+    if (fd <= v * dt + 0.05) { b.x = loch.fahne.x; b.y = loch.fahne.y; return 'drin'; }
+    rollen.vx = fx / fd * v; rollen.vy = fy / fd * v; b.x += rollen.vx * dt; b.y += rollen.vy * dt;
+    return 'rollt';
+  }
   const u = untergrund(loch, b.x, b.y);
   if (u === 'wasser' || u === 'aus') return u;
   let ax = 0, ay = 0;
@@ -1189,7 +1228,7 @@ function speichereStand(neuesLoch) {
     v: 1, platz: platzNr, laenge: lochZahl, saat, lochNr: neuesLoch !== undefined ? neuesLoch : lochNr, neu: neuesLoch !== undefined || zustand === 'intro',
     aktiv, ehre,
     spieler: spieler.map((s) => ({ name: s.name, farbe: s.farbe, karte: s.karte, ball: { x: s.ball.x, y: s.ball.y }, schlaege: s.schlaege,
-      fertig: s.fertig, vorher: s.vorher, basis: s.basis, puttBasis: s.puttBasis })),
+      fertig: s.fertig, vorher: s.vorher, basis: s.basis, puttBasis: s.puttBasis, aura: s.aura || 0 })),
   };
   speichere('stand', st);
 }
@@ -1235,6 +1274,7 @@ function schwungSchwellen() {
     ruhe: putt ? 12 : 30,          // °/s: darunter gilt das Handy als still
     start: putt ? 18 : 45,         // °/s: darüber beginnt die Bewegung
     ausholen: putt ? 7 : 35,       // Grad: so weit muss mindestens ausgeholt werden
+    nach: putt ? 0 : 300,          // ms: so lange wird nach dem Treffmoment der Durchschwung gemessen (für den Spin)
     zurueck: putt ? 1.5 : 8,       // Grad: so weit muss der Winkel nach dem Treffmoment wieder wachsen
   };
 }
@@ -1304,7 +1344,7 @@ const vMal = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const vLang = (a) => Math.hypot(a[0], a[1], a[2]);
 function kernNull(S, t) {   // neue Ruhehaltung: von hier aus wird gemessen
   Object.assign(S, { q: [1, 0, 0, 0], R: [0, 0, 0], start: t, winkel: 0, oben: 0, obenZeit: t, obenR: null, abschwung: false, tief: 999, tiefZeit: 0,
-    achse: null, pos: 0, treffer: null, spitze: 0, hinSpitze: 0, spitzeZeit: 0, leiseSeit: 0, halt: null, proben: [], runterSpitze: 0, pingZiel: false, pingZuviel: false, glatt: [] });
+    achse: null, pos: 0, treffer: null, nachAb: 0, spitze: 0, hinSpitze: 0, spitzeZeit: 0, leiseSeit: 0, halt: null, proben: [], runterSpitze: 0, pingZiel: false, pingZuviel: false, glatt: [] });
 }
 // Eine Messung im laufenden Schwung. v = Drehrate im Handy [x, y, z] in °/s, dt in Sekunden.
 // Gibt 'fertig' zurück, wenn der Schwung durch ist, 'neu', wenn die Haltung als neue Ruhehaltung gilt,
@@ -1346,6 +1386,8 @@ function kernSchritt(S, v, t, dt, th) {
       const qT = quatDrehen(vor, v[0], v[1], v[2], dt * teil);
       S.treffer = { t: t - dt * 1000 * (1 - teil), q: qT };
     }
+    // Der Schlag steht schon fest: Jetzt wird nur noch der Durchschwung gemessen (für den Spin), dann ist Schluss
+    if (S.nachAb) { if (t - S.nachAb >= th.nach || betrag < th.ruhe) return 'fertig'; return; }
     if (tempo > S.spitze) { S.spitze = tempo; S.spitzeZeit = t; }
     const vorbei = S.pos < S.oben * 0.6 && tempo < S.spitze * 0.8 && t - S.spitzeZeit >= (th.putt ? 60 : 150);   // die Spitze liegt hinter uns
     const steht = betrag < th.ruhe && t - S.tiefZeit > 150;
@@ -1357,7 +1399,8 @@ function kernSchritt(S, v, t, dt, th) {
         return;
       }
       if (!S.treffer) S.treffer = { t, q: S.q };
-      return 'fertig';
+      if (!th.nach) return 'fertig';
+      S.nachAb = t; return;
     }
   }
   // Still geworden, ohne zu schlagen
@@ -1393,7 +1436,8 @@ function kernErgebnis(S, th) {
     if (s > 1e-9) drall = (rest[1] * S.unten[0] + rest[2] * S.unten[1] + rest[3] * S.unten[2]) / s * wk;
   }
   const ausholen = Math.max(1, S.obenZeit - S.start), abschwung = Math.max(1, (S.spitzeZeit || S.tiefZeit) - S.obenZeit);
-  return { kraft: klemme(spitze / th.ref, 0, 1.15), spitze, drall, oben: S.oben, rest: Math.max(0, S.tief), tempo: ausholen / abschwung, putt: th.putt };
+  // durch: so viele Grad ging es nach dem Treffmoment über die Ansprechhaltung hinaus (0 = am Ball abgestoppt)
+  return { kraft: klemme(spitze / th.ref, 0, 1.15), spitze, drall, oben: S.oben, rest: Math.max(0, S.tief), durch: Math.max(0, -S.tief), tempo: ausholen / abschwung, putt: th.putt };
 }
 // </schwung-kern>
 // Auf iPhones zeigt die gemeldete Schwerkraft nach unten, auf anderen Handys nach oben
@@ -1450,7 +1494,7 @@ function schwungFertig(th) {
   const S = schwung;
   wuschSetzen(0);
   S.ergebnis = kernErgebnis(S, th);
-  messMerke('ergebnis', { spitze: Math.round(S.ergebnis.spitze), oben: Math.round(S.oben), rest: Math.round(S.ergebnis.rest), drall: Math.round(S.ergebnis.drall), tempo: Math.round(S.ergebnis.tempo * 10) / 10 });
+  messMerke('ergebnis', { spitze: Math.round(S.ergebnis.spitze), oben: Math.round(S.oben), rest: Math.round(S.ergebnis.rest), durch: Math.round(S.ergebnis.durch), drall: Math.round(S.ergebnis.drall), tempo: Math.round(S.ergebnis.tempo * 10) / 10 });
 }
 // Zwei Arten zu schwingen, beide mit einem Tipp gestartet (danach sind beide Hände frei):
 // - PROBE: Schwingen ohne Ball, so oft man will. Jeder Schwung bekommt Rückmeldung (Ton, Stimme, Vibration).
@@ -1513,15 +1557,19 @@ function schwungSchritt() {
   $('#schwung').hidden = true;
   if (e.kraft < 0.05) { zustand = 'zielen'; meldung('Zu sanft', 'Noch mal', 1.3); aktualisiereAnzeige(); return; }
   const kurve = kurveAus(sp, e);
-  if (sendet()) { const b = bewertung(e, kurve); runde.sende({ t: 'p', echt: true, verh: b.verh, stufe: b.stufe, wort: b.kraftWort, richtung: b.richtung, k: Math.round(e.kraft * 1000) / 1000 }); }
+  if (sendet()) { const b = bewertung(e, kurve); runde.sende({ t: 'p', echt: true, verh: b.verh, stufe: b.stufe, wort: b.kraftWort, richtung: b.richtung, sn: e.putt ? '' : SPIN_NAME[spinAusDurch(e.durch)], k: Math.round(e.kraft * 1000) / 1000 }); }
   // Der Ball bekommt die Kraft mit Fehlertoleranz. Auch der Superschlag richtet sich nach dieser Stärke.
   const roh = e.kraft;
   e.kraft = kraftHilfe(roh, noetigeKraft(sp), e.putt);
   letzterSchlag = e;
   zeigeSchlagInfo(e, kurve);
-  schlagen(e.kraft, kurve);
+  schlagen(e.kraft, kurve, e.putt ? undefined : spinAusDurch(e.durch));
 }
 // Gewohnte Drehung des Spielers abziehen, dann die neue Gewohnheit nachführen (auch bei Probeschwüngen)
+// Spin aus dem Durchschwung: Wer am Ball abstoppt (hackt), gibt Backspin, wer weit durchzieht, Topspin.
+// Gemessen in Grad über die Ansprechhaltung hinaus, 0,3 Sekunden nach dem Treffmoment. In den Aufzeichnungen lagen
+// normale Schwünge zwischen 40 und 90 Grad, das bleibt ohne Spin.
+function spinAusDurch(durch) { return durch <= 15 ? -2 : durch <= 40 ? -1 : durch <= 90 ? 0 : durch <= 130 ? 1 : 2; }
 function kurveAus(sp, e) {
   const basisFeld = e.putt ? 'puttBasis' : 'basis', zaehler = basisFeld + 'N';
   // Beim allerersten Schwung kennt das Spiel die Gewohnheit noch nicht: dieser zählt als gerade
@@ -1536,8 +1584,8 @@ function kurveAus(sp, e) {
 }
 // Fehlertoleranz beim Schwingen: Niemand trifft ein Tempo aufs Prozent. Liegt die Kraft nah an der nötigen, zählt
 // sie als genau richtig (frei), was darüber hinausgeht, zählt nur zum Teil (anteil). Beim Putten großzügiger.
-// Beispiel Schwung: 8 % daneben = genau richtig, 20 % daneben zählt wie 7 % (noch „Perfekt“), 30 % wie 13 %.
-const HILFE = { schwung: { frei: 0.08, anteil: 0.6 }, putt: { frei: 0.12, anteil: 0.5 } };
+// Beispiel Schwung: 4 % daneben = genau richtig, 13 % daneben zählt wie 7 % (noch „Perfekt“), 24 % wie 15 %.
+const HILFE = { schwung: { frei: 0.04, anteil: 0.75 }, putt: { frei: 0.07, anteil: 0.65 } };
 function kraftHilfe(kraft, noetig, putt) {
   const h = putt ? HILFE.putt : HILFE.schwung, abw = kraft / noetig - 1;
   return noetig * (1 + Math.sign(abw) * Math.max(0, Math.abs(abw) - h.frei) * h.anteil);
@@ -1571,7 +1619,8 @@ function bewertung(e, kurve) {
 }
 function probeRueckmeldung(e, kurve) {
   const { verh, stufe, schwach, krumm, richtung, kraftWort } = bewertung(e, kurve);
-  if (sendet()) runde.sende({ t: 'p', verh, stufe, wort: kraftWort, richtung, k: Math.round(e.kraft * 1000) / 1000 });
+  const spinWort = e.putt ? '' : SPIN_NAME[spinAusDurch(e.durch)];
+  if (sendet()) runde.sende({ t: 'p', verh, stufe, wort: kraftWort, richtung, sn: spinWort, k: Math.round(e.kraft * 1000) / 1000 });
   const muster = [];
   if (stufe === 0) muster.push(320);
   else for (let i = 0; i < stufe; i++) muster.push(schwach ? 45 : 170, 130);
@@ -1583,7 +1632,7 @@ function probeRueckmeldung(e, kurve) {
   probeTon(stufe, schwach, krumm ? (kurve > 0 ? 1 : -1) : 0);
   setTimeout(() => sage(krumm ? `${kraftWort}, ${richtung}` : kraftWort), 260);
   schwung.letztesErgebnis = { verh, stufe, kraft: e.kraft };
-  $('#schwungErgebnis').textContent = `${Math.round(verh * 100)} % · ${richtung}`;
+  $('#schwungErgebnis').textContent = `${Math.round(verh * 100)} % · ${richtung}${spinWort ? ' · ' + spinWort : ''}`;
   $('#schwungErgebnis').style.color = stufe === 0 ? '#9dff9d' : stufe === 1 ? '#ffe680' : '#ffab8f';
   infoSetzen(`Probeschwung: <b>${kraftWort}</b> · ${richtung}<br>${Math.round(verh * 100)} % vom nötigen Schwung · ${Math.round(e.spitze)}°/s · ausgeholt ${Math.round(e.oben)}°`, 6000);
 }
@@ -4485,7 +4534,8 @@ function zeigeSchwung() {
   const S = schwung, putt = schwungSchwellen().putt, probe = schwungModus === 'probe';
   el.classList.toggle('probe', probe);
   el.classList.toggle('bereit', S.zustand === 'bereit' || S.zustand === 'holt');
-  $('#schwungArt').textContent = probe ? (putt ? 'PROBEPUTT · OHNE BALL' : 'PROBESCHWUNG · OHNE BALL') : (putt ? 'ECHTER PUTT' : 'ECHTER SCHLAG');
+  const auraVoll = !!aktiverSp() && (aktiverSp().aura || 0) >= 1;
+  $('#schwungArt').textContent = probe ? (putt ? 'PROBEPUTT · OHNE BALL' : 'PROBESCHWUNG · OHNE BALL') : auraVoll ? 'AURA-SCHLAG · GEHT INS LOCH!' : (putt ? 'ECHTER PUTT' : 'ECHTER SCHLAG');
   $('#schwungAbbruch').textContent = probe ? '✕ Fertig' : '✕ Abbrechen';
   $('#schwungEcht').hidden = !probe;
   $('#schwungText').textContent = S.zustand === 'ruhig' ? (S.flach ? 'Oberkante zum Boden' : 'Ruhig halten …') : S.zustand === 'holt' ? (putt ? 'Putt!' : 'Schwung!') : putt ? 'Jetzt putten!' : 'Jetzt schwingen!';
@@ -4500,7 +4550,59 @@ function zeigeSchwung() {
     ruhe: S.zustand === 'ruhig' ? klemme((performance.now() - S.ruheSeit) / 500, 0, 1) : -1, fest: S.zustand !== 'holt' });
   $('#schwungHinweis').textContent = probe
     ? `Üben ohne Ball, so oft du willst. Beim Ton ${putt ? 'zurück und nach vorn pendeln' : 'ausholen und durchschwingen'}. Rauschen = Tempo, heller Ping = Kraft erreicht, Brummen = zu viel. Drehst du das Handy beim Treffen nach links, fliegt der Ball nach links.`
-    : `Ruhig halten, beim Ton ${putt ? 'zurück und nach vorn pendeln' : 'ausholen und durchschwingen'}. Heller Ping = Kraft erreicht. Handy am unteren Ende greifen wie einen Schlägergriff, die Oberkante zeigt zum Boden. Wohin der Bildschirm zeigt, ist egal.`;
+    : `Ruhig halten, beim Ton ${putt ? 'zurück und nach vorn pendeln' : 'ausholen und durchschwingen'}. Heller Ping = Kraft erreicht. Am Ball abstoppen gibt Backspin, weit durchziehen Topspin. Handy am unteren Ende greifen wie einen Schlägergriff, die Oberkante zeigt zum Boden. Wohin der Bildschirm zeigt, ist egal.`;
+}
+
+// ---------- Aura-Leiste ----------
+// Am linken Rand: eine schräge Säule, die sich mit guten Schlägen füllt. Voll brennt sie golden und kündigt den
+// Aura-Schlag an. Gezeichnet wie die Kraft-Skala: dicke Ränder, Streifen, Flammen aus Zacken.
+function zeichneAuraLeiste(t) {
+  const sp = spieler[aktiv];
+  if (!sp || BILD || !$('#titel').hidden || !$('#karteFenster').hidden || zustand === 'szene' || film) return;
+  const a = klemme(sp.aura || 0, 0, 1), voll = a >= 1;
+  const b = Math.max(16, Math.min(W, H) * 0.035), h = Math.min(H * 0.3, 230), x = Math.max(14, W * 0.022), y = H * 0.33;
+  const bahn = () => { g.beginPath(); if (g.roundRect) g.roundRect(x, y, b, h, b * 0.3); else g.rect(x, y, b, h); };
+  g.save();
+  g.translate(x + b / 2, y + h / 2); g.transform(1, 0, -0.12, 1, 0, 0); g.translate(-(x + b / 2), -(y + h / 2));
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  if (voll) {
+    // Flammenkranz: Zacken, die um die Säule flackern
+    for (const [farbe, mass] of [['rgba(255,150,30,0.85)', 1], ['rgba(255,240,120,0.95)', 0.6]]) {
+      g.fillStyle = farbe; g.beginPath();
+      const n = 13;
+      g.moveTo(x - b * 0.5 * mass, y + h);
+      for (let i = 0; i <= n; i++) {
+        const u = i / n, px = x - b * 0.5 * mass + (b + b * mass) * u;
+        const hoch = (1.2 + Math.sin(t * 9 + i * 2.3) * 0.5 + Math.sin(t * 5.1 + i) * 0.3) * b * mass * (i % 2 ? 1 : 0.35);
+        g.lineTo(px, y - hoch - (1 - Math.abs(u - 0.5) * 2) * b * 0.9 * mass);
+      }
+      g.lineTo(x + b + b * 0.5 * mass, y + h); g.closePath(); g.fill();
+    }
+  }
+  g.save(); g.translate(b * 0.16, b * 0.2); bahn(); g.fillStyle = 'rgba(0,0,0,0.5)'; g.fill(); g.restore();
+  bahn(); g.lineWidth = b * 0.42; g.strokeStyle = '#ffffff'; g.stroke();
+  bahn(); g.lineWidth = b * 0.24; g.strokeStyle = '#161225'; g.stroke();
+  bahn(); g.fillStyle = '#231a3d'; g.fill();
+  g.save(); bahn(); g.clip();
+  const fy = y + h * (1 - a), gr = g.createLinearGradient(0, y + h, 0, y);
+  gr.addColorStop(0, '#35e0ff'); gr.addColorStop(0.55, '#b06bff'); gr.addColorStop(0.85, '#ff9d1f'); gr.addColorStop(1, '#fff36b');
+  g.fillStyle = voll ? '#ffe14a' : gr; g.fillRect(x, fy, b, h * a);
+  // aufsteigende Streifen in der Füllung
+  g.strokeStyle = 'rgba(255,255,255,0.45)'; g.lineWidth = b * 0.16;
+  for (let sy = y + h + b - (t * b * (voll ? 3 : 1.2)) % (b * 0.8); sy > fy - b; sy -= b * 0.8) { g.beginPath(); g.moveTo(x - 2, sy); g.lineTo(x + b + 2, sy - b * 0.7); g.stroke(); }
+  g.fillStyle = 'rgba(255,255,255,0.4)'; g.fillRect(x, fy, b * 0.26, h * a);
+  if (a > 0 && !voll) { g.fillStyle = '#ffffff'; g.fillRect(x, fy, b, Math.max(2, b * 0.12)); }
+  g.restore();
+  // Viertel-Striche
+  g.fillStyle = 'rgba(255,255,255,0.4)'; for (let i = 1; i < 4; i++) g.fillRect(x + b * 0.55, y + h * i / 4 - 1, b * 0.45, 2);
+  g.restore();
+  const puls = voll ? 1 + 0.1 * Math.sin(t * 8) : 1, gr2 = b * (voll ? 0.95 : 0.62) * puls;
+  g.save();
+  g.font = `900 italic ${gr2}px "Arial Black", "Helvetica Neue", Impact, system-ui, sans-serif`; g.textAlign = 'left'; g.textBaseline = 'middle';
+  g.translate(x - b * 0.1, y + h + b * 1.05); g.rotate(-0.06);
+  const wort = voll ? 'AURA VOLL!' : 'AURA';
+  g.lineWidth = gr2 * 0.34; g.strokeStyle = '#161225'; g.lineJoin = 'round'; g.strokeText(wort, 0, 0); g.fillStyle = voll ? '#fff36b' : '#ffffff'; g.fillText(wort, 0, 0);
+  g.restore();
 }
 
 // ---------- Kraft-Skala ----------
@@ -5145,7 +5247,7 @@ function schnappschuss() {
     ziel: { h: r3(ziel.h), weite: r3(ziel.weite), spin: ziel.spin },
     meter: zustand === 'laden' ? Math.round(meter.wert * 100) / 100 : 0,
     flug: flug && zustand === 'flug' ? { x0: flug.x0, y0: flug.y0, h: flug.h, carry: flug.carry, apex: flug.apex, T: flug.T, k: flug.k, drift: flug.drift } : null,
-    spieler: spieler.map((sp, i) => ({ name: sp.name, karte: sp.karte, schlaege: sp.schlaege, fertig: sp.fertig, lage: sp.lage, schlaeger: sp.schlaeger,
+    spieler: spieler.map((sp, i) => ({ name: sp.name, karte: sp.karte, schlaege: sp.schlaege, fertig: sp.fertig, lage: sp.lage, schlaeger: sp.schlaeger, aura: r3(sp.aura || 0),
       ball: unterwegs && i === aktiv ? null : { x: r3(sp.ball.x), y: r3(sp.ball.y) } })),
   };
 }
@@ -5190,7 +5292,7 @@ function fernStand(st) {
     const alt = !neuesLoch && spieler[i] ? spieler[i].ball : null;
     const ball = n.ball ? { x: +n.ball.x || 0, y: +n.ball.y || 0, z: 0 } : (alt || { x: 0, y: 0, z: 0 });
     return { name: String(n.name || `Spieler ${i + 1}`).slice(0, 12), farbe: FARBEN[i], karte: Array.isArray(n.karte) ? n.karte.slice(0, 18) : Array(18).fill(null),
-      schlaege: n.schlaege | 0, fertig: !!n.fertig, lage: LAGE_NAME[n.lage] ? n.lage : 'rough', schlaeger: klemme(n.schlaeger | 0, 0, PUTTER), ball };
+      schlaege: n.schlaege | 0, fertig: !!n.fertig, lage: LAGE_NAME[n.lage] ? n.lage : 'rough', schlaeger: klemme(n.schlaeger | 0, 0, PUTTER), aura: klemme(+n.aura || 0, 0, 1), ball };
   });
   aktiv = klemme(st.aktiv | 0, 0, spieler.length - 1);
   zustand = ZUSTAENDE.includes(st.zustand) ? st.zustand : 'warte';
@@ -5294,7 +5396,7 @@ function zeichneFernSchwung() {
   if (e && eFrisch) {
     c.fillStyle = e.stufe === 0 ? '#9dff9d' : e.stufe === 1 ? '#ffe680' : '#ffab8f';
     c.font = `900 ${Wp * 0.065}px system-ui, sans-serif`;
-    c.fillText(`${Math.round((+e.verh || 0) * 100)} % · ${String(e.richtung || '')}`, Wp / 2, Hp * 0.835);
+    c.fillText(`${Math.round((+e.verh || 0) * 100)} % · ${String(e.richtung || '')}${e.sn ? ' · ' + String(e.sn).slice(0, 12) : ''}`, Wp / 2, Hp * 0.835);
     c.font = `700 ${Wp * 0.045}px system-ui, sans-serif`;
     c.fillText(String(e.wort || ''), Wp / 2, Hp * 0.885);
   }
@@ -5427,6 +5529,7 @@ function zeichne() {
   if (!loch) { zeichneTitelBild(spielZeit); return; }
   if (perspAktiv()) { zeichnePersp(spielZeit); zeichneStimmung(spielZeit, false); } else { zeichneLoch(spielZeit); zeichneStimmung(spielZeit, true); }
   zeichneEffekte();
+  zeichneAuraLeiste(spielZeit);
   zeichneSzene();
   zeichneSpinWort();
   zeichneReaktion();
