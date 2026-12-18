@@ -903,7 +903,11 @@ function schlaegerWeite(sp) {
   return s.putter ? putterWeite(sp) : s.weite * lageFaktor(sp.lage, s);
 }
 // Der Putter passt sich der Entfernung an: Ein mittlerer Schlag reicht etwa bis zum Loch (auf ebenem Grün)
-function putterWeite(sp) { return klemme(abstandFahne(sp) * 1.6, 6, 35); }
+// So weit rollt ein Putt mit voller Kraft. Die Weite wächst mit dem Abstand zur Fahne, damit jeder Putt eine
+// Bewegung braucht, die sich mit dem Handy auch machen lässt: Ein Antipper aus einem halben Meter braucht 45 % der
+// vollen Kraft, 10 m brauchen 70 %, ab 20 m sind es 95 %. (Vorher brauchte ein kurzer Putt nur 5 %, so sacht
+// kann niemand ein Handy bewegen.)
+function putterWeite(sp) { const d = Math.max(0.3, abstandFahne(sp)); return klemme(d / klemme(0.45 + 0.025 * d, 0.45, 0.95), 0.6, 35); }
 
 // Zielrichtung zu Beginn: zur Fahne, wenn sie in Reichweite ist, sonst entlang der Spielbahn
 function standardZiel(sp) {
