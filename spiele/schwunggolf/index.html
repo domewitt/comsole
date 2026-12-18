@@ -946,6 +946,10 @@ function schlagen(kraft, kurve) {
   const h = ziel.h;
   // Der Rang des Schlags bestimmt Szene und Musik. Die Flugbahn steht schon jetzt fest, der Ball fliegt nach der Szene.
   const stufe = rangFuer(kraft, kurve, sp);
+  // Der Superschlag lohnt sich: Der Ball bekommt genau die Kraft für das Ziel, fliegt schnurgerade
+  // und schneidet durch den Wind. Was nach dem Aufkommen passiert (Gefälle, Untergrund, Spin), bleibt wie immer.
+  const perfekt = stufe === 4;
+  if (perfekt) { kraft = noetigeKraft(sp); kurve = 0; }
   let weiter;
   if (s.putter) {
     // Gerollt wird gleich: Weite auf ebenem Grün = v² / (2 · Reibung)
@@ -958,10 +962,10 @@ function schlagen(kraft, kurve) {
     const ueber = Math.max(0, kraft - 1);
     const k = klemme(kurve * s.streu + (Math.random() * 2 - 1) * ueber * 2.5 * s.streu, -1.5, 1.5);
     const sw = spinWerte(ziel.spin);
-    const carry = s.weite * lageFaktor(sp.lage, s) * kraft * sw.carry * (sp.lage === 'bunker' && s.id !== 'SW' ? 0.85 + Math.random() * 0.15 : 1);
+    const carry = s.weite * lageFaktor(sp.lage, s) * kraft * sw.carry * (sp.lage === 'bunker' && s.id !== 'SW' && !perfekt ? 0.85 + Math.random() * 0.15 : 1);
     const apex = s.hoehe * klemme(kraft, 0.2, 1.1) * sw.apex;
     const T = Math.max(0.8, Math.sqrt(8 * apex / 9.81));
-    flug = { x0: sp.ball.x, y0: sp.ball.y, h, carry, apex, T, t: 0, k, drift: { x: wind.x * T * 0.45, y: wind.y * T * 0.45 }, schlaeger: s, spin: ziel.spin };
+    flug = { x0: sp.ball.x, y0: sp.ball.y, h, carry, apex, T, t: 0, k, drift: perfekt ? { x: 0, y: 0 } : { x: wind.x * T * 0.45, y: wind.y * T * 0.45 }, schlaeger: s, spin: ziel.spin };
     weiter = 'flug';
   }
   if (!szeneStarten(stufe, !!s.putter, weiter)) { zustand = weiter; schlagTreffer(stufe, !!s.putter); }
@@ -1941,7 +1945,7 @@ const PUTT_PLAN = { treffer: 0.5, dauer: 0.62, band: 0.2 };
 // Wie gut war der Schlag? Es zählt, wie genau die Kraft zum Ziel passt und wie gerade die Schlagfläche stand.
 function rangFuer(kraft, kurve, sp) {
   const abw = Math.abs(kraft / noetigeKraft(sp) - 1), k = Math.abs(kurve);
-  if (abw <= 0.02 && k < 0.06) return 4;     // Superschlag: Kraft auf 2 % genau und fast völlig gerade
+  if (abw <= 0.02 && k < 0.06) return 4;     // Superschlag: Kraft auf 2 % genau und fast völlig gerade; schlagen() macht ihn dann perfekt
   if (abw <= 0.09 && k < 0.22) return 3;
   if (abw <= 0.17 && k < 0.4) return 2;
   if (abw <= 0.3 && k < 0.7) return 1;
