@@ -70,7 +70,8 @@ export class Ton {
     if (!this.bereit) return;
     let m = this.motoren.get(auto.id);
     if (!an) { if (m) { m.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08); } return; }
-    if (this.proben.motor) { this.motorEcht(auto, m); return; }
+    // Lief der nachgebaute Motor schon, bevor die Aufnahme geladen war, bleibt er für dieses Rennen
+    if (this.proben.motor && (!m || m.echt)) { this.motorEcht(auto, m); return; }
     const c = this.ctx;
     if (!m) {
       m = { o1: c.createOscillator(), o2: c.createOscillator(), og: c.createGain(), lfo: c.createOscillator(), lfoG: c.createGain(),

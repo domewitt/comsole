@@ -59,6 +59,20 @@ runde.beiSpielern = (spieler) => { };   // jemand ist dazugekommen oder gegangen
 - Die Pause hält nur das eigene Gerät an, die anderen spielen weiter.
 - Ein Beispiel ist die Karte „Flitzer“ (`spiele/flitzer`).
 
+## Drehsperre: das Handy wird geneigt
+
+Wird das Handy im Spiel geneigt (Lenkrad, Kugel-Labyrinth), darf sich das Bild nicht mitdrehen. Das Spiel sagt der CoMsole, wie das Bild stehen soll:
+
+```js
+window.CoMsoleGeraet?.drehsperre(90);   // 0, 90, 180 oder 270, gezählt wie screen.orientation.angle
+window.CoMsoleGeraet?.drehsperre(null); // Drehung wieder frei
+```
+
+- Die CoMsole hält dann das ganze Spielbild samt Touch-Steuerung so fest. Wo das Handy selbst sperren kann (Android im Vollbild), tut es das. Auf dem iPhone dreht die CoMsole ihr Bild gegen die Drehung zurück.
+- Der Winkel darf ein anderer sein als der, in dem das Bild gerade steht (z. B. quer halten, obwohl das Handy im Hochformat gesperrt ist).
+- Das Spiel sieht davon nur ein Fenster in der gewünschten Lage. Beim Beenden gibt die CoMsole die Drehung von selbst frei.
+- `drehsperre` antwortet `false`, wenn die CoMsole das nicht kann (ältere CoMsole). Ein Beispiel ist das Lenkrad im „Fernlenker“ (`spiele/fernlenker`).
+
 ## Internet
 Ein Spiel darf das Internet benutzen, z. B. für Videos, Musik, Songtexte oder Bestenlisten.
 - Braucht das Spiel das Netz zum Spielen, steht `"internet": true` in der `spiel.json`.

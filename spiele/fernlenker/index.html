@@ -99,6 +99,33 @@
   td.r { text-align: right; font-variant-numeric: tabular-nums; }
   tr.ich td { background: #ffb02022; }
   .punkt { display: inline-block; width: 0.8em; height: 0.8em; border-radius: 50%; margin-right: 0.5em; vertical-align: -0.05em; box-shadow: 0 0 0 2px #0006; }
+  /* Dieses Gerät ist Controller für ein anderes: kein Spielbild, nur der Stand des eigenen Autos. Unten liegt die Touch-Steuerung. */
+  #fern { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 0.5vmin; padding: max(2.5vmin, env(safe-area-inset-top)) 5vmin 0; text-align: center; background: radial-gradient(ellipse at 50% 0%, #2a3350, #0d0f16 75%); font-size: clamp(13px, 3.6vmin, 22px); }
+  #fern[hidden] { display: none; }
+  #fern .fkopf { font-weight: 900; font-style: italic; letter-spacing: 0.06em; font-size: 1.5em; background: linear-gradient(180deg, #fff6b0, #ffb020 45%, #ff5a1a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #fern .fziel { opacity: 0.8; font-weight: 700; }
+  #fern .fziel b { color: #ffd36a; }
+  #fern .fstand { min-height: 28vmin; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 800; }
+  #fern .fstand p { margin: 0.4em 0; line-height: 1.35; } #fern .fstand p b { color: #ffd36a; }
+  #fern .fzeile { display: flex; align-items: center; gap: 5vmin; }
+  #fern .fplatz { font-weight: 900; font-style: italic; font-size: 4.6em; line-height: 0.95; text-shadow: 0 3px 0 #000a; }
+  #fern .fplatz small { font-size: 38%; color: #fff; opacity: 0.8; }
+  #fern .fitem { position: relative; width: 3.6em; height: 3.6em; border-radius: 18%; background: linear-gradient(160deg, #ffffff30, #00000060); border: 3px solid #ffffffb0; display: grid; place-items: center; box-shadow: 0 4px 12px #0008; }
+  #fern .fitem.leer { border-color: #ffffff40; border-style: dashed; }
+  #fern .fitem.rollt { animation: wackeln 0.12s infinite alternate; }
+  #fern .fitem .sym { width: 82%; height: 82%; filter: drop-shadow(0 2px 2px #0009); }
+  #fern .fitem b { position: absolute; right: 6%; bottom: 2%; font-style: italic; text-shadow: 0 2px 0 #000; }
+  #fern .frunde { font-style: italic; opacity: 0.9; }
+  #fern .fmeld { min-height: 1.3em; font-weight: 900; font-style: italic; font-size: 1.5em; color: #ffd36a; text-shadow: 0 2px 0 #000a; }
+  #fern .fhilfe { opacity: 0.6; font-size: 0.72em; max-width: 34em; }
+  #fern .finhalt { display: contents; }
+  #fern .fbalken { position: relative; width: min(60vw, 22em); height: 0.5em; margin: 0.5em 0 0.7em; border-radius: 999px; background: linear-gradient(90deg, #ffffff30, #ffffff10 49%, #ffd36a 49%, #ffd36a 51%, #ffffff10 51%, #ffffff30); }
+  #fern .fbalken[hidden], #fern button[hidden] { display: none; }
+  #fern .fbalken i { position: absolute; top: 50%; width: 1.5em; height: 1.5em; margin: -0.75em 0 0 -0.75em; border-radius: 50%; background: #ffb020; border: 3px solid #fff; box-shadow: 0 2px 6px #000a; }
+  #fern .fknoepfe { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6em; margin-top: 0.6em; }
+  #fern button.gross { background: #ffb020; border-color: #fff; color: #1a1206; font-size: 1.05em; }
+  #fern button { font: inherit; font-weight: 800; font-size: 0.85em; color: #fff; padding: 0.5em 1em; border-radius: 999px; background: #ffffff14; border: 2px solid #ffffff40; touch-action: manipulation; }
+  @media (orientation: landscape) { #fern { padding-left: 26vw; padding-right: 26vw; } #fern .fstand { min-height: 24vmin; } }
   #laden { display: grid; place-items: center; font-weight: 900; font-style: italic; font-size: 5vmin; background: #0d0f16; }
   .bild .logo { font-size: 13.5vmin; }
 </style>
@@ -108,6 +135,12 @@
 <canvas id="bild"></canvas>
 <div id="hud"></div>
 <div id="menue" class="aus"></div>
+<div id="fern" hidden>
+  <div class="finhalt"></div>
+  <div class="fbalken" hidden><i></i></div>
+  <div class="fhilfe"></div>
+  <div class="fknoepfe"><button data-tun="rad">Lenkrad einschalten</button><button data-tun="um" hidden>Lenkung umdrehen</button><button data-tun="anderes" hidden>Anderes Gerät</button><button data-tun="selbst">Selbst fahren</button></div>
+</div>
 <div id="laden">Lade …</div>
 <script type="module" src="js/main.js"></script>
 </body>

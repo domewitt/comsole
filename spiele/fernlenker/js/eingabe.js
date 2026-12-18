@@ -6,7 +6,21 @@
 // Tastatur: Pfeile oder WASD, Leertaste = Gegenstand, R = zurück auf die Strecke, Esc/P = Pause.
 // Lenkung „Himmelsrichtung“: Stick/Pfeile zeigen die Fahrtrichtung im Bild, Gas kommt vom Stick, X (Tastatur) bremst.
 
+// In einer Runde kann ein anderes Gerät (ein Handy) Controller für dieses Gerät sein: Quelle 'fern<Platz>'.
+// Das Handy legt alles, was dort gedrückt wird, zu einem Controller zusammen (packen) und schickt es her (fernSetzen).
+
 const TOT = 0.22;
+const FERN_BITS = ['hoch', 'runter', 'links', 'rechts', 'a', 'b', 'x', 'y', 'start'];
+const r2 = (v) => Math.round(v * 100) / 100;
+const kl = (v, lo = -1) => Math.max(lo, Math.min(1, +v || 0));
+// Was sich aus Stick und Triggern ergibt (bei echtem Controller und bei der Fernsteuerung gleich)
+const achsen = (ax, ay, rt, lt) => ({
+  gasRT: rt, bremsLT: lt,
+  lenkAchse: Math.abs(ax) > TOT ? Math.sign(ax) * ((Math.abs(ax) - TOT) / (1 - TOT)) : 0,
+  gasAchse: Math.max(rt, ay < -0.35 ? Math.min(1, (-ay - 0.35) / 0.45) : 0),
+  bremsAchse: Math.max(lt, ay > 0.45 ? Math.min(1, (ay - 0.45) / 0.4) : 0),
+  stickHoch: ay < -0.35, stickRunter: ay > 0.45, stickX: ax, stickY: ay,
+});
 
 export class Eingabe {
   constructor() {
@@ -14,6 +28,7 @@ export class Eingabe {
     this.vorher = new Map(); // Quelle -> Knöpfe des letzten Bilds (für „gerade gedrückt“)
     this.jetzt = new Map();
     this.wiederholen = new Map();
+    this.fern = new Map(); // 'fern<Platz>' -> { roh, zeit, nr }
     this.beiAktivitaet = null;
     addEventListener('keydown', (e) => {
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Tab'].includes(e.key)) e.preventDefault();
@@ -30,7 +45,38 @@ export class Eingabe {
     let pads = [];
     try { pads = navigator.getGamepads ? [...navigator.getGamepads()] : []; } catch { pads = []; }
     for (const p of pads) if (p && p.connected !== false) l.push('pad' + p.index);
+    for (const q of this.fern.keys()) l.push(q);
     return l;
+  }
+
+  // Handy als Controller: Stand übernehmen. nr zählt hoch, damit ein verspäteter Funkspruch nichts zurückdreht.
+  fernSetzen(q, p, nr = 0) {
+    const alt = this.fern.get(q);
+    if (!Array.isArray(p) || (alt && nr <= alt.nr)) return;
+    const roh = {}, k = p[0] | 0;
+    FERN_BITS.forEach((n, i) => { roh[n] = !!(k & (1 << i)); });
+    Object.assign(roh, achsen(kl(p[1]), kl(p[2]), kl(p[3], 0), kl(p[4], 0)));
+    roh.rad = p[5] ? 1 : 0; // das Handy wird als Lenkrad geneigt: lenkt immer wie im Auto
+    this.fern.set(q, { roh, zeit: performance.now(), nr });
+  }
+  fernNeu(q) { const f = this.fern.get(q); if (f) f.nr = 0; else this.fern.set(q, { roh: {}, zeit: 0, nr: 0 }); }
+  lenkrad(q) { return !!(this.jetzt.get(q) || {}).rad; }
+  fernWeg(q) { this.fern.delete(q); this.jetzt.delete(q); this.vorher.delete(q); }
+
+  // Auf dem Handy: alle Quellen dieses Geräts als ein Controller, klein verpackt [Knöpfe, StickX, StickY, RT, LT]
+  // lenk (-1..1): Das Handy ist ein Lenkrad, die Neigung ersetzt den Stick nach links und rechts.
+  packen(lenk = null) {
+    let k = 0, x = 0, y = 0, rt = 0, lt = 0;
+    for (const q of this.quellen()) {
+      if (q.startsWith('fern')) continue;
+      const e = this.jetzt.get(q) || {};
+      FERN_BITS.forEach((n, i) => { if (e[n]) k |= 1 << i; });
+      if (Math.hypot(e.stickX || 0, e.stickY || 0) > Math.hypot(x, y)) { x = e.stickX || 0; y = e.stickY || 0; }
+      rt = Math.max(rt, e.gasRT || 0); lt = Math.max(lt, e.bremsLT || 0);
+    }
+    if (lenk === null) return [k, r2(x), r2(y), r2(rt), r2(lt)];
+    k &= ~12; // Steuerkreuz links/rechts zählt beim Lenkrad nicht
+    return [k, r2(lenk ? Math.sign(lenk) * (TOT + Math.min(1, Math.abs(lenk)) * (1 - TOT)) : 0), r2(Math.abs(y) > 0.35 ? y : 0), r2(rt), r2(lt), 1];
   }
 
   pad(quelle) {
@@ -56,6 +102,10 @@ export class Eingabe {
         start: t('Escape', 'KeyP'), lenkAchse: 0, gasAchse: 0, bremsAchse: 0,
       };
     }
+    if (q.startsWith('fern')) { // schickt das Handy eine Sekunde nichts, steht alles still
+      const f = this.fern.get(q);
+      return f && performance.now() - f.zeit < 1000 ? f.roh : {};
+    }
     const p = this.pad(q);
     if (!p) return {};
     const k = (i) => !!(p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > 0.5));
@@ -64,11 +114,7 @@ export class Eingabe {
     return {
       hoch: k(12) || ay < -0.5, runter: k(13) || ay > 0.5, links: k(14) || ax < -0.5, rechts: k(15) || ax > 0.5,
       a: k(0), b: k(1), x: k(2) || k(4) || k(5), y: k(3), start: k(9),
-      gasRT: w(7), bremsLT: w(6),
-      lenkAchse: Math.abs(ax) > TOT ? Math.sign(ax) * ((Math.abs(ax) - TOT) / (1 - TOT)) : 0,
-      gasAchse: Math.max(w(7), ay < -0.35 ? Math.min(1, (-ay - 0.35) / 0.45) : 0),
-      bremsAchse: Math.max(w(6), ay > 0.45 ? Math.min(1, (ay - 0.45) / 0.4) : 0),
-      stickHoch: ay < -0.35, stickRunter: ay > 0.45, stickX: ax, stickY: ay,
+      ...achsen(ax, ay, w(7), w(6)),
     };
   }
 
