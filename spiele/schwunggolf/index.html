@@ -947,8 +947,9 @@ function schlagen(kraft, kurve) {
   const h = ziel.h;
   // Der Rang des Schlags bestimmt Szene und Musik. Die Flugbahn steht schon jetzt fest, der Ball fliegt nach der Szene.
   const stufe = rangFuer(kraft, kurve, sp);
-  // Der Superschlag lohnt sich: Der Ball bekommt genau die Kraft für das Ziel, fliegt schnurgerade
-  // und schneidet durch den Wind. Was nach dem Aufkommen passiert (Gefälle, Untergrund, Spin), bleibt wie immer.
+  // Der Superschlag lohnt sich: Der Ball bekommt genau die Kraft für das Ziel und fliegt ohne jede Kurve.
+  // Der Wind wirkt wie immer, denn der Spieler hat ihn beim Zielen schon eingerechnet: Der Ball landet genau dort,
+  // wo die Vorschau es zeigt. Was nach dem Aufkommen passiert (Gefälle, Untergrund, Spin), bleibt ebenfalls.
   const perfekt = stufe === 4;
   if (perfekt) { kraft = noetigeKraft(sp); kurve = 0; }
   let weiter;
@@ -966,7 +967,7 @@ function schlagen(kraft, kurve) {
     const carry = s.weite * lageFaktor(sp.lage, s) * kraft * sw.carry * (sp.lage === 'bunker' && s.id !== 'SW' && !perfekt ? 0.85 + Math.random() * 0.15 : 1);
     const apex = s.hoehe * klemme(kraft, 0.2, 1.1) * sw.apex;
     const T = Math.max(0.8, Math.sqrt(8 * apex / 9.81));
-    flug = { x0: sp.ball.x, y0: sp.ball.y, h, carry, apex, T, t: 0, k, drift: perfekt ? { x: 0, y: 0 } : { x: wind.x * T * 0.45, y: wind.y * T * 0.45 }, schlaeger: s, spin: ziel.spin };
+    flug = { x0: sp.ball.x, y0: sp.ball.y, h, carry, apex, T, t: 0, k, drift: { x: wind.x * T * 0.45, y: wind.y * T * 0.45 }, schlaeger: s, spin: ziel.spin };
     weiter = 'flug';
   }
   if (!szeneStarten(stufe, !!s.putter, weiter)) { zustand = weiter; schlagTreffer(stufe, !!s.putter); }
