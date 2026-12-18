@@ -2,7 +2,7 @@
   "format": 1,
   "id": "schwunggolf",
   "titel": "Schwunggolf",
-  "version": "0.8",
+  "version": "0.9",
   "von": "CoMsole",
   "spieler": [1, 4],
   "art": "Sport",
@@ -11,5 +11,5 @@
   "runde": true,
   "farbe": "#2f7d3a",
   "abgeleitet_von": null,
-  "datum": "2026-12-16"
+  "datum": "2026-12-18"
 }
