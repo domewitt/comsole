@@ -904,10 +904,10 @@ function schlaegerWeite(sp) {
 }
 // Der Putter passt sich der Entfernung an: Ein mittlerer Schlag reicht etwa bis zum Loch (auf ebenem Grün)
 // So weit rollt ein Putt mit voller Kraft. Die Weite wächst mit dem Abstand zur Fahne, damit jeder Putt eine
-// Bewegung braucht, die sich mit dem Handy auch machen lässt: Ein Antipper aus einem halben Meter braucht 45 % der
-// vollen Kraft, 10 m brauchen 70 %, ab 20 m sind es 95 %. (Vorher brauchte ein kurzer Putt nur 5 %, so sacht
+// Bewegung braucht, die sich mit dem Handy auch machen lässt: Ein Antipper aus einem halben Meter braucht gut 40 %
+// der vollen Kraft, 10 m brauchen 68 %, ab 20 m sind es 95 %. (Vorher brauchte ein kurzer Putt nur 5 %, so sacht
 // kann niemand ein Handy bewegen.)
-function putterWeite(sp) { const d = Math.max(0.3, abstandFahne(sp)); return klemme(d / klemme(0.45 + 0.025 * d, 0.45, 0.95), 0.6, 35); }
+function putterWeite(sp) { const d = Math.max(0.3, abstandFahne(sp)); return klemme(d / klemme(0.4 + 0.0275 * d, 0.4, 0.95), 0.6, 35); }
 
 // Zielrichtung zu Beginn: zur Fahne, wenn sie in Reichweite ist, sonst entlang der Spielbahn
 function standardZiel(sp) {
@@ -937,7 +937,7 @@ function schlaegerWechseln(richtung) {
 
 // ---------- Schlagen ----------
 // kraft: 0 bis 1,15 (über 1 wird es ungenau), kurve: -1 (stark links) bis 1 (stark rechts)
-function schlagen(kraft, kurve, roh) {
+function schlagen(kraft, kurve) {
   if (zustand !== 'zielen' && zustand !== 'laden' && zustand !== 'schwung') return;
   const sp = aktiverSp();
   const s = SCHLAEGER[sp.schlaeger];
@@ -950,19 +950,23 @@ function schlagen(kraft, kurve, roh) {
   spur = [];
   const h = ziel.h;
   // Der Rang des Schlags bestimmt Szene und Musik. Die Flugbahn steht schon jetzt fest, der Ball fliegt nach der Szene.
-  const stufe = rangFuer(kraft, kurve, sp, roh);
+  const stufe = rangFuer(kraft, kurve, sp);
   // Der Superschlag lohnt sich: Der Ball bekommt genau die Kraft für das Ziel und fliegt ohne jede Kurve.
   // Der Wind wirkt wie immer, denn der Spieler hat ihn beim Zielen schon eingerechnet: Der Ball landet genau dort,
   // wo die Vorschau es zeigt. Nach dem Aufkommen kommt der Sog dazu: Auf dem Grün zieht es den Ball leicht zur Fahne.
+  // Darunter gibt es zwei kleinere Boni: Bei 5 % um die perfekte Stärke rückt der Schlag um 60 % an den perfekten
+  // heran und bekommt den halben Sog, bei 8 % rückt er um 30 % heran und bekommt ein Viertel.
   const perfekt = stufe === 4;
+  schlagBonus = bonusFuer(kraft, kurve, sp);
   if (perfekt) { kraft = noetigeKraft(sp); kurve = 0; }
+  else if (schlagBonus) { const nah = schlagBonus === 0.5 ? 0.6 : 0.3, n = noetigeKraft(sp); kraft = n + (kraft - n) * (1 - nah); kurve *= 1 - nah; }
   let weiter;
   if (s.putter) {
     // Gerollt wird gleich: Weite auf ebenem Grün = v² / (2 · Reibung)
     const weite = putterWeite(sp) * kraft;
     const v0 = Math.sqrt(2 * REIBUNG.gruen * weite);
     const abw = kurve * 0.05;   // beim Putten verzieht eine schiefe Fläche nur wenig
-    rollen = { vx: Math.cos(h - abw) * v0, vy: Math.sin(h - abw) * v0, t: 0, hopf: 0, tempo: 1, putt: true, sog: perfekt };
+    rollen = { vx: Math.cos(h - abw) * v0, vy: Math.sin(h - abw) * v0, t: 0, hopf: 0, tempo: 1, putt: true, sog: schlagBonus };
     weiter = 'rollen';
   } else {
     const ueber = Math.max(0, kraft - 1);
@@ -1035,7 +1039,7 @@ function landen(p, baum) {
     ruckeln = Math.max(ruckeln, [1, 1, 2, 7, 13][schlagRang]);
   }
   v0 = Math.sqrt(2 * REIBUNG[u] * auslauf);
-  rollen = { vx: dx * v0, vy: dy * v0, t: 0, hopf: baum ? 0 : klemme(f.carry / 120, 0.2, 1.6) * (f.spin < 0 ? 0.6 : 1), tempo: 1.6, putt: false, spin: baum ? 0 : (f.spin || 0), sog: schlagRang === 4 && !baum };
+  rollen = { vx: dx * v0, vy: dy * v0, t: 0, hopf: baum ? 0 : klemme(f.carry / 120, 0.2, 1.6) * (f.spin < 0 ? 0.6 : 1), tempo: 1.6, putt: false, spin: baum ? 0 : (f.spin || 0), sog: baum ? 0 : schlagBonus };
   zustand = 'rollen';
 }
 // Ein kleiner Rechenschritt beim Rollen
@@ -1057,10 +1061,10 @@ function rollSchritt(b, dt) {
     if (fd > 0.05 && fd < SOG_WEIT && v1 > 0.12) {
       const diff = winkelDiff(Math.atan2(rollen.vy, rollen.vx), Math.atan2(fy, fx));
       if (Math.abs(diff) < Math.PI / 2) {
-        const dreh = klemme(diff, -SOG_DREH * dt, SOG_DREH * dt), w = Math.atan2(rollen.vy, rollen.vx) + dreh;
+        const dreh = klemme(diff, -SOG_DREH * rollen.sog * dt, SOG_DREH * rollen.sog * dt), w = Math.atan2(rollen.vy, rollen.vx) + dreh;
         rollen.vx = Math.cos(w) * v1; rollen.vy = Math.sin(w) * v1;
       }
-      rollen.vx += fx / fd * mu * SOG_ZUG * dt; rollen.vy += fy / fd * mu * SOG_ZUG * dt;
+      rollen.vx += fx / fd * mu * SOG_ZUG * rollen.sog * dt; rollen.vy += fy / fd * mu * SOG_ZUG * rollen.sog * dt;
     }
   }
   b.x += rollen.vx * dt; b.y += rollen.vy * dt;
@@ -1219,7 +1223,7 @@ function rekordPruefen() {
 // Das Handy ist der Schläger: Der Kreisel (Gyroskop) liefert Drehraten, daraus liest das Spiel den Schwung.
 // Ablauf: still halten (Ansprechen) → ausholen → abschwingen → Treffmoment → durchschwingen.
 const SCHWUNG_REF = { sanft: 550, normal: 950, kraeftig: 1400 };   // °/s im Abschwung für volle Kraft
-const PUTT_REF = { sanft: 90, normal: 130, kraeftig: 180 };
+const PUTT_REF = { sanft: 170, normal: 240, kraeftig: 330 };   // Putten hat eine eigene, kräftigere Skala: Ein Hauch reicht nicht
 const schwung = { zustand: 'aus', ruheSeit: 0, ergebnis: null, sensorDa: false, signal: null, beginn: 0,
   letzteZeit: 0, q: [1, 0, 0, 0], start: 0, winkel: 0, oben: 0, obenZeit: 0, abschwung: false, tief: 999, tiefZeit: 0,
   spitze: 0, leiseSeit: 0, proben: [], unten: null, untenJetzt: null, griff: true, flach: false };
@@ -1510,12 +1514,12 @@ function schwungSchritt() {
   if (e.kraft < 0.05) { zustand = 'zielen'; meldung('Zu sanft', 'Noch mal', 1.3); aktualisiereAnzeige(); return; }
   const kurve = kurveAus(sp, e);
   if (sendet()) { const b = bewertung(e, kurve); runde.sende({ t: 'p', echt: true, verh: b.verh, stufe: b.stufe, wort: b.kraftWort, richtung: b.richtung }); }
-  // Der Ball bekommt die Kraft mit Fehlertoleranz. Den Superschlag gibt es weiter nur für das wirklich getroffene Tempo.
+  // Der Ball bekommt die Kraft mit Fehlertoleranz. Auch der Superschlag richtet sich nach dieser Stärke.
   const roh = e.kraft;
   e.kraft = kraftHilfe(roh, noetigeKraft(sp), e.putt);
   letzterSchlag = e;
   zeigeSchlagInfo(e, kurve);
-  schlagen(e.kraft, kurve, roh);
+  schlagen(e.kraft, kurve);
 }
 // Gewohnte Drehung des Spielers abziehen, dann die neue Gewohnheit nachführen (auch bei Probeschwüngen)
 function kurveAus(sp, e) {
@@ -2105,10 +2109,19 @@ const RANG = [
 const PUTT_PLAN = { treffer: 0.5, dauer: 0.62, band: 0.2 };
 
 // Wie gut war der Schlag? Es zählt, wie genau die Kraft zum Ziel passt und wie gerade die Schlagfläche stand.
-function rangFuer(kraft, kurve, sp, roh) {
+// Bonus für genau getroffene Stärke: 1 beim Superschlag (2 %), 0.5 bei 5 %, 0.25 bei 8 %, sonst 0.
+// Der Wert ist zugleich die Stärke des Sogs zur Fahne. Die kleinen Boni gibt es nur bei halbwegs geradem Schlag.
+let schlagBonus = 0;
+function bonusFuer(kraft, kurve, sp) {
   const abw = Math.abs(kraft / noetigeKraft(sp) - 1), k = Math.abs(kurve);
-  const genau = roh === undefined ? abw : Math.abs(roh / noetigeKraft(sp) - 1);   // beim Schwingen: das Tempo vor der Fehlertoleranz
-  if (genau <= 0.02 && abw <= 0.02 && k < 0.06) return 4;     // Superschlag: Kraft auf 2 % genau und fast völlig gerade; schlagen() macht ihn dann perfekt
+  if (rangFuer(kraft, kurve, sp) === 4) return 1;
+  if (k >= 0.22) return 0;
+  return abw <= 0.05 ? 0.5 : abw <= 0.08 ? 0.25 : 0;
+}
+function rangFuer(kraft, kurve, sp) {
+  // kraft ist die Stärke, die der Spieler auch angezeigt bekommt (beim Schwingen also mit Fehlertoleranz)
+  const abw = Math.abs(kraft / noetigeKraft(sp) - 1), k = Math.abs(kurve);
+  if (abw <= 0.02 && k < 0.06) return 4;     // Superschlag: Stärke 2 % um die perfekte und fast völlig gerade; schlagen() macht ihn dann perfekt
   if (abw <= 0.09 && k < 0.22) return 3;
   if (abw <= 0.17 && k < 0.4) return 2;
   if (abw <= 0.3 && k < 0.7) return 1;
