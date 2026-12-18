@@ -357,7 +357,7 @@
   </div>
   <button class="gross" id="neueRunde" type="button">Neue Runde</button>
   <button class="gross zwei" id="fortsetzen" type="button" hidden>Runde fortsetzen</button>
-  <p class="sicherheit" id="sicherheitText">Handy mit beiden Händen fest umgreifen, am besten mit Handschlaufe. Rundum 2&nbsp;m Platz lassen, drinnen „Sanft“ wählen.</p>
+  <p class="sicherheit" id="sicherheitText">Handy am unteren Ende mit beiden Händen fest greifen wie einen Schlägergriff, die Oberkante zeigt zum Boden. Wohin der Bildschirm zeigt, ist egal. Am besten mit Handschlaufe. Rundum 2&nbsp;m Platz lassen, drinnen „Sanft“ wählen.</p>
   <p class="rekord" id="rekordText"></p>
 </div>
 
@@ -933,7 +933,7 @@ function schlaegerWechseln(richtung) {
 
 // ---------- Schlagen ----------
 // kraft: 0 bis 1,15 (über 1 wird es ungenau), kurve: -1 (stark links) bis 1 (stark rechts)
-function schlagen(kraft, kurve) {
+function schlagen(kraft, kurve, roh) {
   if (zustand !== 'zielen' && zustand !== 'laden' && zustand !== 'schwung') return;
   const sp = aktiverSp();
   const s = SCHLAEGER[sp.schlaeger];
@@ -946,7 +946,7 @@ function schlagen(kraft, kurve) {
   spur = [];
   const h = ziel.h;
   // Der Rang des Schlags bestimmt Szene und Musik. Die Flugbahn steht schon jetzt fest, der Ball fliegt nach der Szene.
-  const stufe = rangFuer(kraft, kurve, sp);
+  const stufe = rangFuer(kraft, kurve, sp, roh);
   // Der Superschlag lohnt sich: Der Ball bekommt genau die Kraft für das Ziel und fliegt ohne jede Kurve.
   // Der Wind wirkt wie immer, denn der Spieler hat ihn beim Zielen schon eingerechnet: Der Ball landet genau dort,
   // wo die Vorschau es zeigt. Nach dem Aufkommen kommt der Sog dazu: Auf dem Grün zieht es den Ball leicht zur Fahne.
@@ -1212,20 +1212,13 @@ function rekordPruefen() {
 }
 
 // ---------- Schwung mit dem Handy ----------
-// Das Spiel rechnet aus den Drehraten des Kreisels (Gyroskop) laufend aus, wie weit das Handy gegenüber
-// der Ansprechhaltung verdreht ist (Winkel seit dem Stillhalten). Ein Schwung sieht so aus:
-//   still halten (Ansprechen) → Winkel wächst beim Ausholen bis zum höchsten Punkt (oben)
-//   → Winkel schrumpft im Abschwung (Drehung um die Längsachse zählt hier nicht mit) → Treffmoment: das Handy kommt wieder durch die Ansprechhaltung
-//   (kleinster Winkel nach oben) → Durchschwung, der Winkel wächst wieder.
-// Kraft = schnellste Drehung im Abschwung bis kurz nach dem Treffmoment.
-// Kurve = Verdrehung um die Längsachse des Handys im Treffmoment (Schlagfläche offen oder geschlossen),
-// gemessen gegen die gewohnte Verdrehung des Spielers, die das Spiel bei jedem Schwung (auch Probeschwung) lernt.
-// So zählt nur ein Schwung mit Ausholen. Kurzes Rucken am Umkehrpunkt oben löst nichts aus.
+// Das Handy ist der Schläger: Der Kreisel (Gyroskop) liefert Drehraten, daraus liest das Spiel den Schwung.
+// Ablauf: still halten (Ansprechen) → ausholen → abschwingen → Treffmoment → durchschwingen.
 const SCHWUNG_REF = { sanft: 550, normal: 950, kraeftig: 1400 };   // °/s im Abschwung für volle Kraft
 const PUTT_REF = { sanft: 90, normal: 130, kraeftig: 180 };
 const schwung = { zustand: 'aus', ruheSeit: 0, ergebnis: null, sensorDa: false, signal: null, beginn: 0,
-  letzteZeit: 0, q: [1, 0, 0, 0], start: 0, winkel: 0, oben: 0, obenZeit: 0, abschwung: false, tief: 999, tiefZeit: 0, tiefQ: null,
-  spitze: 0, leiseSeit: 0, proben: [] };
+  letzteZeit: 0, q: [1, 0, 0, 0], start: 0, winkel: 0, oben: 0, obenZeit: 0, abschwung: false, tief: 999, tiefZeit: 0,
+  spitze: 0, leiseSeit: 0, proben: [], unten: null, untenJetzt: null, griff: true, flach: false };
 let sensorErlaubt = false;
 
 function schwungSchwellen() {
@@ -1235,7 +1228,7 @@ function schwungSchwellen() {
     putt, ref,
     ruhe: putt ? 12 : 30,          // °/s: darunter gilt das Handy als still
     start: putt ? 18 : 45,         // °/s: darüber beginnt die Bewegung
-    ausholen: putt ? 4 : 35,       // Grad: so weit muss mindestens ausgeholt werden
+    ausholen: putt ? 7 : 35,       // Grad: so weit muss mindestens ausgeholt werden
     zurueck: putt ? 1.5 : 8,       // Grad: so weit muss der Winkel nach dem Treffmoment wieder wachsen
   };
 }
@@ -1243,8 +1236,26 @@ window.addEventListener('devicemotion', (e) => {
   const r = e.rotationRate;
   if (!r || r.alpha === null || r.alpha === undefined) return;
   schwung.sensorDa = true;
-  schwungMessung([r.alpha || 0, r.beta || 0, r.gamma || 0], performance.now());
+  const t = performance.now();
+  if (mess.an && schwung.zustand !== 'aus') {
+    const a = e.accelerationIncludingGravity || {}, z = (x) => Math.round((x || 0) * 10) / 10;
+    mess.roh.push([Math.round(t), z(r.alpha), z(r.beta), z(r.gamma), z(a.x), z(a.y), z(a.z)]);
+    if (mess.roh.length > 600) mess.roh.shift();
+  }
+  const ag = e.accelerationIncludingGravity;
+  schwungMessung([r.alpha || 0, r.beta || 0, r.gamma || 0], t, ag && ag.x !== null && ag.x !== undefined ? [ag.x || 0, ag.y || 0, ag.z || 0] : null);
 });
+// Messmodus: Ein Bildschirm in der Runde kann darum bitten (Nachricht „mess“). Dann schickt der Schläger zusätzlich
+// die rohen Sensorwerte und merkt an, was Erkennung, Ton und Sprache gerade tun. Nur zur Fehlersuche, sonst aus.
+const mess = { an: false, roh: [], zeit: 0, ton: '', schwung: '' };
+function messMerke(a, mehr) { if (mess.an && sendet()) runde.sende(Object.assign({ t: 'mk', a, z: Math.round(performance.now()) }, mehr || {})); }
+function messSenden(jetzt) {
+  if (!mess.an) return;
+  const tz = ac ? ac.state : 'kein';
+  if (tz !== mess.ton) { mess.ton = tz; messMerke('ton', { s: tz }); }
+  if (schwung.zustand !== mess.schwung) { mess.schwung = schwung.zustand; messMerke('schwung', { s: schwung.zustand, w: Math.round(schwung.winkel || 0), o: Math.round(schwung.oben || 0) }); }
+  if (mess.roh.length && jetzt - mess.zeit >= 150) { mess.zeit = jetzt; runde.sende({ t: 'roh', d: mess.roh }); mess.roh = []; }
+}
 // Quaternion q um die Drehrate w (°/s, im Handy: x, y, z) für dt Sekunden weiterdrehen
 function quatDrehen(q, wx, wy, wz, dt) {
   const ax = wx * GRAD, ay = wy * GRAD, az = wz * GRAD;
@@ -1261,18 +1272,127 @@ function quatDrehen(q, wx, wy, wz, dt) {
   const l = Math.hypot(r[0], r[1], r[2], r[3]);
   return r.map((x) => x / l);
 }
-// Schwungwinkel: Verdrehung gegen die Ansprechhaltung OHNE den Anteil um die Längsachse (y).
-// Die Drehung um die Längsachse ist die Schlagfläche und darf den Treffmoment nicht verschieben.
-const quatWinkel = (q) => 2 * Math.acos(Math.min(1, Math.hypot(q[0], q[2]))) / GRAD;
-// Verdrehung um die Längsachse (y) des Handys, in Grad
-function quatDrall(q) {
-  let a = 2 * Math.atan2(q[2], q[0]) / GRAD;
-  while (a > 180) a -= 360;
-  while (a < -180) a += 360;
-  return a;
+// <schwung-kern>
+// Die Erkennung braucht keine bestimmte Haltung. Sie rechnet aus den Drehraten laufend aus, wie weit und um welche
+// Achse sich das Handy seit dem letzten Stillhalten gedreht hat (R, in Grad, im Bezug der Ruhehaltung):
+//   Ausholen    R wächst. Die Richtung von R ist die Hauptachse dieses Schwungs, egal wie man das Handy hält.
+//   oben        Der Weg entlang der Hauptachse (pos) wird wieder kleiner. Kurz innehalten darf man.
+//   Treffmoment Der schnellste Moment des Abschwungs. Gewertet wird kurz danach (höchstens 150 ms) oder sobald das
+//               Handy wieder durch die Haltung kommt, aus der ausgeholt wurde (pos bei null), je nachdem, was eher ist.
+// Kraft = schnellste Drehung im Abschwung (über drei Messungen geglättet).
+// Kurve = wie weit das Handy dann um die Senkrechte verdreht ist (Schlagfläche zeigt links oder rechts am Ziel
+// vorbei). Der Anteil um die Hauptachse ist der Schwung selbst und zählt dabei nicht mit. Die Senkrechte kennt das
+// Spiel aus der Schwerkraft beim Stillhalten.
+// Ein Hin und Her ohne schnelleren Rückweg ist kein Schlag (etwa: Handy zum Ball senken und dann ausholen).
+// Angesprochen wird mit der Oberkante zum Boden (S.griff, aus der Schwerkraft): Nur dort beginnt ein Schwung.
+// So zählt weder das Senken des Handys zum Ball noch das Zurückführen aus der Endhaltung als Ausholen.
+// Dazu gilt: Geht es nach einer kurzen Pause in dieselbe Richtung weiter, beginnt das Ausholen erst dort.
+const vDreh = (q, v) => {   // Vektor v mit der Haltung q drehen (Handy -> Bezug der Ruhehaltung)
+  const [w, x, y, z] = q, [a, b, c] = v;
+  const tx = 2 * (y * c - z * b), ty = 2 * (z * a - x * c), tz = 2 * (x * b - y * a);
+  return [a + w * tx + (y * tz - z * ty), b + w * ty + (z * tx - x * tz), c + w * tz + (x * ty - y * tx)];
+};
+const vMal = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const vLang = (a) => Math.hypot(a[0], a[1], a[2]);
+function kernNull(S, t) {   // neue Ruhehaltung: von hier aus wird gemessen
+  Object.assign(S, { q: [1, 0, 0, 0], R: [0, 0, 0], start: t, winkel: 0, oben: 0, obenZeit: t, obenR: null, abschwung: false, tief: 999, tiefZeit: 0,
+    achse: null, pos: 0, treffer: null, spitze: 0, hinSpitze: 0, spitzeZeit: 0, leiseSeit: 0, halt: null, proben: [], runterSpitze: 0, pingZiel: false, pingZuviel: false, glatt: [] });
 }
-// v = [alpha, beta, gamma] in °/s, wie das Ereignis sie liefert: alpha um z, beta um x, gamma um y
-function schwungMessung(v, t) {
+// Eine Messung im laufenden Schwung. v = Drehrate im Handy [x, y, z] in °/s, dt in Sekunden.
+// Gibt 'fertig' zurück, wenn der Schwung durch ist, 'neu', wenn die Haltung als neue Ruhehaltung gilt,
+// 'ruhe' oder 'alt', wenn es kein Schlag war und neu angesprochen werden muss, sonst nichts.
+function kernSchritt(S, v, t, dt, th) {
+  const betrag = vLang(v);
+  const vor = S.q;
+  S.q = quatDrehen(S.q, v[0], v[1], v[2], dt);
+  const wr = vDreh(vor, v);   // Drehrate im Bezug der Ruhehaltung
+  S.glatt.push(betrag); if (S.glatt.length > 3) S.glatt.shift();
+  const tempo = S.glatt.reduce((a, b) => a + b, 0) / S.glatt.length;
+  S.proben.push({ t, v: tempo }); if (S.proben.length > 400) S.proben.shift();
+  if (!S.achse) {
+    for (let i = 0; i < 3; i++) S.R[i] += wr[i] * dt;
+    // Nach einer Pause: Geht es in dieselbe Richtung weiter, war das bisher nur der Weg zum Ball
+    if (S.halt) {
+      for (let i = 0; i < 3; i++) S.halt.d[i] += wr[i] * dt;
+      if (vLang(S.halt.d) >= th.ausholen * 0.3) {
+        if (vMal(S.halt.d, S.halt.R) > 0) { const d = S.halt.d; S.q = [1, 0, 0, 0]; S.R = d.slice(); S.start = S.halt.t; S.oben = 0; S.obenR = null; S.hinSpitze = tempo; if (S.halt.unten) S.unten = S.halt.unten; }
+        S.halt = null;
+      }
+    }
+    const weit = vLang(S.R);
+    S.hinSpitze = Math.max(S.hinSpitze, tempo);
+    if (weit > S.oben) { S.oben = weit; S.obenZeit = t; S.obenR = S.R.slice(); }
+    S.winkel = S.obenR ? Math.max(0, vMal(S.R, S.obenR) / S.oben) : weit;
+    // Abschwung erkannt, wenn es entlang der Ausholrichtung deutlich zurückgeht
+    if (S.oben >= th.ausholen && S.winkel < S.oben - Math.max(th.putt ? 1 : 4, S.oben * 0.1)) {
+      S.achse = S.obenR.map((x) => x / S.oben); S.abschwung = true; S.pos = S.winkel; S.tief = S.pos; S.tiefZeit = t; S.abZeit = t; S.halt = null;
+    }
+  } else {
+    const schritt = vMal(wr, S.achse) * dt, alt = S.pos;
+    S.pos += schritt; S.winkel = Math.abs(S.pos);
+    if (S.pos > S.oben + (th.putt ? 1 : 5)) { S.oben = S.pos; S.obenZeit = t; S.spitze = 0; }   // doch noch weiter ausgeholt
+    if (S.pos < S.tief) { S.tief = S.pos; S.tiefZeit = t; }
+    if (!S.treffer && alt > 0 && S.pos <= 0) {
+      // Treffmoment zwischen zwei Messungen: die Haltung genau im Durchgang
+      const teil = alt / (alt - S.pos);
+      const qT = quatDrehen(vor, v[0], v[1], v[2], dt * teil);
+      S.treffer = { t: t - dt * 1000 * (1 - teil), q: qT };
+    }
+    if (tempo > S.spitze) { S.spitze = tempo; S.spitzeZeit = t; }
+    const vorbei = S.pos < S.oben * 0.6 && tempo < S.spitze * 0.8 && t - S.spitzeZeit >= (th.putt ? 60 : 150);   // die Spitze liegt hinter uns
+    const steht = betrag < th.ruhe && t - S.tiefZeit > 150;
+    if (S.treffer || vorbei || steht || t - S.abZeit > 1500) {
+      // Ein Schlag ist es nur, wenn der Rückweg schneller war als der Hinweg und mindestens die Hälfte zurückführt
+      if ((!th.putt && S.spitze < S.hinSpitze * 1.1) || S.pos > S.oben * 0.5) {
+        if (steht || t - S.abZeit > 1500) return 'ruhe';           // nur umgegriffen und wieder still
+        const hin = S.spitze; kernNull(S, t); S.hinSpitze = hin;   // noch in Bewegung: Hier beginnt erst das Ausholen
+        return;
+      }
+      if (!S.treffer) S.treffer = { t, q: S.q };
+      return 'fertig';
+    }
+  }
+  // Still geworden, ohne zu schlagen
+  if (betrag < th.ruhe) {
+    if (!S.leiseSeit) S.leiseSeit = t;
+    else if (!S.abschwung && t - S.leiseSeit > 400) {
+      // Neue Ruhehaltung: nur gewackelt, oder das Handy ruht wieder in der Ansprechhaltung (Oberkante zum Boden),
+      // oder eine lange Pause. Sonst ist es ein Innehalten oben, und der Schwung läuft weiter.
+      const pause = t - S.leiseSeit;
+      if (S.oben < th.ausholen * 0.5 || (S.griff && pause > 800) || pause > 2500) return 'neu';
+      if (!S.halt) S.halt = { R: S.R.slice(), d: [0, 0, 0], t, unten: S.untenJetzt };
+    }
+  } else S.leiseSeit = 0;
+  if (t - S.start > 6000 && !S.abschwung) return 'alt';
+}
+// Auswertung nach 'fertig'
+function kernErgebnis(S, th) {
+  const spitze = S.spitze;
+  // Verdrehung um die Senkrechte im Treffmoment: >0 = Schlagfläche zeigt rechts am Ziel vorbei
+  let drall = 0;
+  const q = S.treffer ? S.treffer.q : null;
+  if (q && S.unten && S.achse) {
+    // Haltung zerlegen: erst die Drehung um die Hauptachse (der Schwung), übrig bleibt die Abweichung davon
+    const a = S.achse, p = q[1] * a[0] + q[2] * a[1] + q[3] * a[2], l = Math.hypot(q[0], p) || 1;
+    const zw = [q[0] / l, -p * a[0] / l, -p * a[1] / l, -p * a[2] / l];   // Umkehrung der Drehung um die Hauptachse
+    const rest = [
+      q[0] * zw[0] - q[1] * zw[1] - q[2] * zw[2] - q[3] * zw[3],
+      q[0] * zw[1] + q[1] * zw[0] + q[2] * zw[3] - q[3] * zw[2],
+      q[0] * zw[2] - q[1] * zw[3] + q[2] * zw[0] + q[3] * zw[1],
+      q[0] * zw[3] + q[1] * zw[2] - q[2] * zw[1] + q[3] * zw[0],
+    ];
+    const s = Math.hypot(rest[1], rest[2], rest[3]), wk = 2 * Math.atan2(s, Math.abs(rest[0])) / GRAD * (rest[0] < 0 ? -1 : 1);
+    if (s > 1e-9) drall = (rest[1] * S.unten[0] + rest[2] * S.unten[1] + rest[3] * S.unten[2]) / s * wk;
+  }
+  const ausholen = Math.max(1, S.obenZeit - S.start), abschwung = Math.max(1, (S.spitzeZeit || S.tiefZeit) - S.obenZeit);
+  return { kraft: klemme(spitze / th.ref, 0, 1.15), spitze, drall, oben: S.oben, rest: Math.max(0, S.tief), tempo: ausholen / abschwung, putt: th.putt };
+}
+// </schwung-kern>
+// Auf iPhones zeigt die gemeldete Schwerkraft nach unten, auf anderen Handys nach oben
+const IOS_SENSOR = typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function';
+// v = [alpha, beta, gamma] in °/s, wie das Ereignis sie liefert: alpha um z, beta um x, gamma um y.
+// g = Beschleunigung mit Schwerkraft [x, y, z], wenn das Handy sie liefert.
+function schwungMessung(v, t, g) {
   const S = schwung;
   const dt = S.letzteZeit ? klemme((t - S.letzteZeit) / 1000, 0.001, 0.05) : 0.016;
   S.letzteZeit = t;
@@ -1280,63 +1400,49 @@ function schwungMessung(v, t) {
   const th = schwungSchwellen();
   const betrag = Math.hypot(v[0], v[1], v[2]);
   S.aktuell = betrag;
+  const gl = g ? Math.hypot(g[0], g[1], g[2]) : 0;
+  if (gl > 1) {
+    const unten = g.map((x) => x / gl * (IOS_SENSOR ? 1 : -1));
+    // Ansprechhaltung: Die Oberkante zeigt zum Boden (mindestens 15° unter die Waagerechte). Nur in Ruhe messbar.
+    if (betrag < th.ruhe) { S.untenJetzt = unten; S.griff = unten[1] > 0.25; }
+  } else S.griff = true;   // ohne Schwerkraft-Werte gilt jede ruhige Haltung
   if (S.zustand === 'ruhig') {
     if (betrag > th.ruhe) S.ruheSeit = t;
-    else if (t - S.ruheSeit > 500) { S.zustand = 'bereit'; S.signal = 'bereit'; }
+    // Bereit nach einer halben Sekunde Ruhe in der Ansprechhaltung. Wer 3 Sekunden anders still hält, darf trotzdem
+    // (falls ein Handy die Schwerkraft anders meldet als erwartet).
+    S.flach = !S.griff && t - S.ruheSeit > 300;
+    if (t - S.ruheSeit > (S.griff ? 500 : 3000)) { S.zustand = 'bereit'; S.signal = 'bereit'; S.flach = false; }
     return;
   }
   if (S.zustand === 'bereit') {
     if (betrag <= th.start) return;
-    // Hier beginnt die Bewegung: Die Haltung eben war die Ansprechhaltung
-    Object.assign(S, { zustand: 'holt', q: [1, 0, 0, 0], start: t, winkel: 0, oben: 0, obenZeit: t, abschwung: false,
-      tief: 999, tiefZeit: 0, tiefQ: null, spitze: 0, leiseSeit: 0, proben: [], runterSpitze: 0, pingZiel: false, pingZuviel: false });
+    // Hier beginnt die Bewegung: Die Haltung eben war die Ruhehaltung
+    S.zustand = 'holt'; kernNull(S, t); S.unten = S.untenJetzt || null;
   }
-  // Schwung läuft: Haltung weiterrechnen
-  S.q = quatDrehen(S.q, v[1], v[2], v[0], dt);
-  const w = quatWinkel(S.q);
-  S.winkel = w;
-  S.proben.push({ t, w, v: betrag });
-  if (S.proben.length > 400) S.proben.shift();
-  schwungLive(S, betrag, w, th);
-  if (!S.abschwung) {
-    if (w > S.oben) { S.oben = w; S.obenZeit = t; }
-    // Abschwung erkannt, wenn der Winkel nach dem Ausholen deutlich kleiner wird
-    if (S.oben >= th.ausholen && w < S.oben * 0.75) { S.abschwung = true; S.tief = w; S.tiefZeit = t; S.tiefQ = S.q.slice(); }
-  } else {
-    if (w < S.tief) { S.tief = w; S.tiefZeit = t; S.tiefQ = S.q.slice(); }
-    // Treffmoment vorbei: Der Winkel wächst wieder (Durchschwung) oder das Handy steht still
-    const durch = w > S.tief + th.zurueck && S.tief < S.oben * 0.6;
-    const steht = betrag < th.ruhe && t - S.tiefZeit > 150;
-    if (durch || steht || t - S.obenZeit > 1500) return schwungFertig(th);
-  }
-  // Nur gewackelt (kaum ausgeholt) und wieder still: neue Ansprechhaltung
-  if (betrag < th.ruhe) { if (!S.leiseSeit) S.leiseSeit = t; else if (t - S.leiseSeit > 400 && !S.abschwung) { S.zustand = 'bereit'; } }
-  else S.leiseSeit = 0;
-  if (t - S.start > 5000) { S.zustand = 'ruhig'; S.ruheSeit = t; S.signal = 'neu'; }
+  const r = kernSchritt(S, [v[1], v[2], v[0]], t, dt, th);
+  schwungLive(S, betrag, th);
+  if (r === 'fertig') return schwungFertig(th);
+  if (r === 'neu') S.zustand = 'bereit';
+  if (r === 'ruhe') { S.zustand = 'ruhig'; S.ruheSeit = t; }
+  if (r === 'alt') { S.zustand = 'ruhig'; S.ruheSeit = t; S.signal = 'neu'; }
 }
 // Ton schon während des Schwungs: Rauschen folgt der Geschwindigkeit, im Abschwung ein heller Ping,
-// sobald die nötige Kraft erreicht ist, und ein Brummen, wenn es mehr als 15 % zu viel wird.
-function schwungLive(S, betrag, w, th) {
+// sobald die nötige Kraft erreicht ist, und ein Brummen, wenn es zu viel wird.
+function schwungLive(S, betrag, th) {
   const ziel = Math.max(1, th.ref * noetigeKraft(aktiverSp()));
   S.zielSpeed = ziel;
-  const runter = S.oben >= th.ausholen && w < S.oben - (th.putt ? 0.5 : 3);
   wuschSetzen(betrag / ziel);
-  if (!runter) return;
+  if (!S.abschwung) return;
   S.runterSpitze = Math.max(S.runterSpitze, betrag);
-  if (!S.pingZiel && betrag >= ziel * 0.93) { S.pingZiel = true; ton('zielPing'); }
-  if (!S.pingZuviel && betrag >= ziel * 1.15) { S.pingZuviel = true; ton('zuviel'); }
+  const breit = perfektBreite(th.putt);   // Ping, sobald das Tempo für „Perfekt“ reicht, Brummen, wenn es darüber hinausgeht
+  if (!S.pingZiel && betrag >= ziel * (1 - breit)) { S.pingZiel = true; ton('zielPing'); }
+  if (!S.pingZuviel && betrag >= ziel * (1 + breit)) { S.pingZuviel = true; ton('zuviel'); }
 }
 function schwungFertig(th) {
   const S = schwung;
   wuschSetzen(0);
-  // Schnellste Drehung zwischen oben und kurz nach dem Treffmoment
-  let spitze = 0;
-  for (const p of S.proben) if (p.t >= S.obenZeit && p.t <= S.tiefZeit + 60) spitze = Math.max(spitze, p.v);
-  const ausholen = Math.max(1, S.obenZeit - S.start), abschwung = Math.max(1, S.tiefZeit - S.obenZeit);
-  S.ergebnis = {
-    kraft: klemme(spitze / th.ref, 0, 1.15), spitze, drall: quatDrall(S.tiefQ || S.q), oben: S.oben, rest: S.tief,
-    tempo: ausholen / abschwung, putt: th.putt,
-  };
+  S.ergebnis = kernErgebnis(S, th);
+  messMerke('ergebnis', { spitze: Math.round(S.ergebnis.spitze), oben: Math.round(S.oben), rest: Math.round(S.ergebnis.rest), drall: Math.round(S.ergebnis.drall), tempo: Math.round(S.ergebnis.tempo * 10) / 10 });
 }
 // Zwei Arten zu schwingen, beide mit einem Tipp gestartet (danach sind beide Hände frei):
 // - PROBE: Schwingen ohne Ball, so oft man will. Jeder Schwung bekommt Rückmeldung (Ton, Stimme, Vibration).
@@ -1400,9 +1506,12 @@ function schwungSchritt() {
   if (e.kraft < 0.05) { zustand = 'zielen'; meldung('Zu sanft', 'Noch mal', 1.3); aktualisiereAnzeige(); return; }
   const kurve = kurveAus(sp, e);
   if (sendet()) { const b = bewertung(e, kurve); runde.sende({ t: 'p', echt: true, verh: b.verh, stufe: b.stufe, wort: b.kraftWort, richtung: b.richtung }); }
+  // Der Ball bekommt die Kraft mit Fehlertoleranz. Den Superschlag gibt es weiter nur für das wirklich getroffene Tempo.
+  const roh = e.kraft;
+  e.kraft = kraftHilfe(roh, noetigeKraft(sp), e.putt);
   letzterSchlag = e;
   zeigeSchlagInfo(e, kurve);
-  schlagen(e.kraft, kurve);
+  schlagen(e.kraft, kurve, roh);
 }
 // Gewohnte Drehung des Spielers abziehen, dann die neue Gewohnheit nachführen (auch bei Probeschwüngen)
 function kurveAus(sp, e) {
@@ -1411,9 +1520,22 @@ function kurveAus(sp, e) {
   if (!sp[zaehler]) { sp[basisFeld] = e.drall; sp[zaehler] = 1; return 0; }
   sp[zaehler]++;
   const abw = e.drall - sp[basisFeld];
-  sp[basisFeld] = sp[basisFeld] * 0.7 + e.drall * 0.3;
-  return klemme(abw / (e.putt ? 6 : 15), -1, 1);   // 15° schiefe Schlagfläche = volle Kurve
+  // Ein Ausreißer (anders gegriffen, verrissen) verschiebt die Gewohnheit nur wenig
+  sp[basisFeld] += klemme(abw, -10, 10) * 0.3;
+  // Ein paar Grad schief sind Messrauschen und bleiben gerade: 8° frei, 40° verdreht = volle Kurve (Putt: 4° und 16°)
+  const frei = e.putt ? 4 : 8, voll = e.putt ? 16 : 40;
+  return Math.sign(abw) * klemme((Math.abs(abw) - frei) / (voll - frei), 0, 1);
 }
+// Fehlertoleranz beim Schwingen: Niemand trifft ein Tempo aufs Prozent. Liegt die Kraft nah an der nötigen, zählt
+// sie als genau richtig (frei), was darüber hinausgeht, zählt nur zum Teil (anteil). Beim Putten großzügiger.
+// Beispiel Schwung: 8 % daneben = genau richtig, 20 % daneben zählt wie 7 % (noch „Perfekt“), 30 % wie 13 %.
+const HILFE = { schwung: { frei: 0.08, anteil: 0.6 }, putt: { frei: 0.12, anteil: 0.5 } };
+function kraftHilfe(kraft, noetig, putt) {
+  const h = putt ? HILFE.putt : HILFE.schwung, abw = kraft / noetig - 1;
+  return noetig * (1 + Math.sign(abw) * Math.max(0, Math.abs(abw) - h.frei) * h.anteil);
+}
+// So weit darf das Tempo roh danebenliegen, damit es nach der Hilfe noch als „Perfekt“ (7 %) gilt
+function perfektBreite(putt) { const h = putt ? HILFE.putt : HILFE.schwung; return h.frei + 0.07 / h.anteil; }
 // So viel Kraft (0 bis 1) bräuchte der Schlag bis zum Ziel: gesetzter Zielpunkt, sonst die Fahne
 function noetigeKraft(sp) {
   const s = SCHLAEGER[sp.schlaeger];
@@ -1429,7 +1551,8 @@ function noetigeKraft(sp) {
 //   kurze Stöße = zu schwach, lange Stöße = zu stark (1 bis 3), danach ein Zittern = krumm
 // - im Schwung-Fenster groß: Prozent vom nötigen Schwung und die Richtung
 function bewertung(e, kurve) {
-  const verh = e.kraft / noetigeKraft(aktiverSp());
+  const noetig = noetigeKraft(aktiverSp());
+  const verh = kraftHilfe(e.kraft, noetig, e.putt) / noetig;
   const abw = verh - 1, schwach = abw < 0;
   const stufe = Math.abs(abw) <= 0.07 ? 0 : Math.abs(abw) <= 0.15 ? 1 : Math.abs(abw) <= 0.3 ? 2 : 3;
   const krumm = Math.abs(kurve) >= 0.35;
@@ -1481,6 +1604,7 @@ function sage(text) {
       stimme = alle.length ? (alle.find((v) => /^de/i.test(v.lang)) || false) : null;
     }
     if (stimme) u.voice = stimme;
+    if (mess.an) { messMerke('sagt', { w: text }); u.onend = () => messMerke('gesagt'); u.onerror = (f) => messMerke('sagfehler', { w: String(f.error || '') }); }
     speechSynthesis.speak(u);
   } catch (err) { /* Sprache ist Beiwerk */ }
 }
@@ -1549,6 +1673,15 @@ function rausch(dauer, laut, filterArt, f, q, wann) {
   const gn = ac.createGain(); gn.gain.setValueAtTime(laut, t); gn.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
   s.connect(fl); fl.connect(gn); gn.connect(hauptLaut); s.start(t, Math.random() * 0.5); s.stop(t + dauer + 0.02);
   return fl;
+}
+// iOS legt den Ton schlafen, wenn etwas anderes dazwischenkommt (etwa die Sprachausgabe nach einem Probeschwung).
+// Beim Schwingen tippt niemand, der ihn wieder wecken könnte: Das Spiel versucht es selbst, zweimal pro Sekunde.
+// (In der CoMsole bleibt der Ton trotzdem aus, solange das Spiel angehalten oder der Ton abgestellt ist.)
+let tonWachZeit = 0;
+function tonWachHalten(jetzt) {
+  if (!ac || jetzt - tonWachZeit < 500) return;
+  tonWachZeit = jetzt;
+  if (ac.state !== 'running' && ac.state !== 'closed' && !document.hidden) { try { ac.resume().catch(() => {}); } catch (e) { /* egal */ } }
 }
 // Schwungrauschen: läuft während des Schwung-Fensters, Lautstärke und Höhe folgen der Drehgeschwindigkeit
 let wusch = null;
@@ -1968,9 +2101,10 @@ const RANG = [
 const PUTT_PLAN = { treffer: 0.5, dauer: 0.62, band: 0.2 };
 
 // Wie gut war der Schlag? Es zählt, wie genau die Kraft zum Ziel passt und wie gerade die Schlagfläche stand.
-function rangFuer(kraft, kurve, sp) {
+function rangFuer(kraft, kurve, sp, roh) {
   const abw = Math.abs(kraft / noetigeKraft(sp) - 1), k = Math.abs(kurve);
-  if (abw <= 0.02 && k < 0.06) return 4;     // Superschlag: Kraft auf 2 % genau und fast völlig gerade; schlagen() macht ihn dann perfekt
+  const genau = roh === undefined ? abw : Math.abs(roh / noetigeKraft(sp) - 1);   // beim Schwingen: das Tempo vor der Fehlertoleranz
+  if (genau <= 0.02 && abw <= 0.02 && k < 0.06) return 4;     // Superschlag: Kraft auf 2 % genau und fast völlig gerade; schlagen() macht ihn dann perfekt
   if (abw <= 0.09 && k < 0.22) return 3;
   if (abw <= 0.17 && k < 0.4) return 2;
   if (abw <= 0.3 && k < 0.7) return 1;
@@ -4296,7 +4430,7 @@ function zeigeSchwung() {
   $('#schwungArt').textContent = probe ? (putt ? 'PROBEPUTT · OHNE BALL' : 'PROBESCHWUNG · OHNE BALL') : (putt ? 'ECHTER PUTT' : 'ECHTER SCHLAG');
   $('#schwungAbbruch').textContent = probe ? '✕ Fertig' : '✕ Abbrechen';
   $('#schwungEcht').hidden = !probe;
-  $('#schwungText').textContent = S.zustand === 'ruhig' ? 'Ruhig halten …' : S.zustand === 'holt' ? (putt ? 'Putt!' : 'Schwung!') : putt ? 'Jetzt putten!' : 'Jetzt schwingen!';
+  $('#schwungText').textContent = S.zustand === 'ruhig' ? (S.flach ? 'Oberkante zum Boden' : 'Ruhig halten …') : S.zustand === 'holt' ? (putt ? 'Putt!' : 'Schwung!') : putt ? 'Jetzt putten!' : 'Jetzt schwingen!';
   // Balken: erst wie lange still gehalten, im Schwung die Geschwindigkeit; gelbe Marke = nötige Kraft
   const fuell = $('#schwungFuell'), marke = $('#schwungMarke');
   const zielSpeed = S.zielSpeed || 1;
@@ -4315,8 +4449,8 @@ function zeigeSchwung() {
     marke.hidden = true;
   }
   $('#schwungHinweis').textContent = probe
-    ? `Üben ohne Ball, so oft du willst. Beim Ton ${putt ? 'zurück und nach vorn pendeln' : 'ausholen und durchschwingen'}. Rauschen = Tempo, heller Ping = Kraft erreicht, Brummen = zu viel.`
-    : `Ruhig halten, beim Ton ${putt ? 'zurück und nach vorn pendeln' : 'ausholen und durchschwingen'}. Heller Ping = Kraft erreicht. Handy unten umgreifen wie einen Griff.`;
+    ? `Üben ohne Ball, so oft du willst. Beim Ton ${putt ? 'zurück und nach vorn pendeln' : 'ausholen und durchschwingen'}. Rauschen = Tempo, heller Ping = Kraft erreicht, Brummen = zu viel. Drehst du das Handy beim Treffen nach links, fliegt der Ball nach links.`
+    : `Ruhig halten, beim Ton ${putt ? 'zurück und nach vorn pendeln' : 'ausholen und durchschwingen'}. Heller Ping = Kraft erreicht. Handy am unteren Ende greifen wie einen Schlägergriff, die Oberkante zeigt zum Boden. Wohin der Bildschirm zeigt, ist egal.`;
 }
 
 // Scorekarte als Tabelle, je neun Löcher; die kurze Runde hat nur eine Tabelle mit 6 oder 9 Löchern
@@ -4770,6 +4904,7 @@ function gamepadLesen(dt) {
 //   b {x, y, z}      Ball unterwegs (schnell)                           w {…}  Schwung live (schnell)
 //   p {…}            Ergebnis eines Probeschwungs oder Schlags          m, i, t  Meldung, Schlaginfo, Ton
 //   r {a, i}         Gesicht zum Ergebnis (Art, Spieler)                 e {…}  Welle beim Aufkommen
+//   mess {an}        Bildschirm bittet um den Messmodus                  roh, mk  Rohwerte des Sensors und Anmerkungen (nur im Messmodus)
 const runde = window.CoMsoleRunde || { ich: 0, spieler: [0], namen: {}, sende() {}, funke() {} };
 // Vorschlag, bis jemand wählt: Handys sind Schläger, alles Große ist Bildschirm
 const GROSSES_GERAET = (() => { try { return !matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) >= 700; } catch (e) { return false; } })();
@@ -4832,13 +4967,16 @@ runde.beiDaten = (d, von) => {
       if (d.wahl || (!geraetGewaehlt && von < runde.ich)) { geraet = 'bildschirm'; geraetGewaehlt = false; rolleMelden(); fernModus(true); }
       else rolleMelden();
     }
+    // Der Schläger hat sein Spiel vielleicht erst nach dem Bildschirm geladen und dessen Meldung verpasst
+    else if (d.r !== 'bildschirm' && geraet === 'bildschirm') { rolleMelden(); if (mess.will) runde.sende({ t: 'mess', an: true }); }
     fern.alt = '';
     if (zustand === 'titel') { if (fern.an) fernTitelZeigen(); else baueTitel(); }
     return;
   }
-  if (d.t === 'hallo') { if (geraet === 'schlaeger') { rolleMelden(); fern.alt = ''; } return; }
+  if (d.t === 'hallo') { andere[von] = 'bildschirm'; if (geraet === 'schlaeger') { rolleMelden(); fern.alt = ''; } return; }
+  if (d.t === 'mess') { mess.an = !!d.an; mess.ton = mess.schwung = ''; mess.roh = []; return; }
   if (!fern.an) return;
-  if (d.t === 's') fernStand(d);
+  if (d.t === 's') { fern.sAnkunft = performance.now(); fernStand(d); }
   else if (d.t === 'b') fern.ball = d;
   else if (d.t === 'w') {
     fern.w = d; fern.wAnkunft = performance.now();
@@ -4876,7 +5014,7 @@ function schwungBild() {
   const durch = S.zustand === 'holt' && S.abschwung && w > S.tief + 0.5;
   return { t: 'w', z: S.zustand, w: Math.round((durch ? w : -w) * 10) / 10, o: S.zustand === 'holt' ? Math.round(S.oben) : 0,
     v: Math.round(S.aktuell || 0), sp: S.zustand === 'holt' ? Math.round(S.runterSpitze || 0) : 0,
-    ziel: Math.round(th.ref * noetigeKraft(aktiverSp())), m: schwungModus, putt: th.putt,
+    ziel: Math.round(th.ref * noetigeKraft(aktiverSp())), m: schwungModus, putt: th.putt, f: S.zustand === 'ruhig' && S.flach ? 1 : 0,
     ruhe: S.zustand === 'ruhig' ? Math.round(klemme((performance.now() - S.ruheSeit) / 500, 0, 1) * 100) / 100 : 1 };
 }
 function fernSenden() {
@@ -4892,6 +5030,7 @@ function fernSenden() {
     runde.funke({ t: 'b', i: aktiv, x: Math.round(b.x * 1000) / 1000, y: Math.round(b.y * 1000) / 1000, z: Math.round((b.z || 0) * 100) / 100 });
   }
   if (zustand === 'schwung' && jetzt - fern.wZeit >= 33) { fern.wZeit = jetzt; runde.funke(schwungBild()); }
+  messSenden(jetzt);
 }
 
 // Auf dem Bildschirm: Stand übernehmen und zeigen
@@ -4945,10 +5084,13 @@ function fernSchritt(dt) {
   }
   if (zustand === 'laden') $('#meterFuell').style.width = (meter.wert / 1.1 * 100) + '%';
   szeneSchritt(dt);
+  // Kommt kein Stand (mehr), weiß der Schläger wohl nichts von diesem Bildschirm: alle 2 Sekunden nachfragen
+  const jetzt = performance.now();
+  if (jetzt - (fern.sAnkunft || 0) > 3000 && jetzt - (fern.halloZeit || 0) > 2000) { fern.halloZeit = jetzt; runde.sende({ t: 'hallo' }); if (mess.will) runde.sende({ t: 'mess', an: true }); }
 }
 // Der Schwung als Bild: Schläger am Bogen (unten = Ansprechen, links = Ausholen, rechts = Durchschwung),
 // Spur in den Farben des Tempos, Tempo-Balken mit Zielmarke, Ergebnis und die letzten Probeschwünge.
-function tempoFarbe(anteil) { return anteil >= 1.15 ? '#ff8a6b' : anteil >= 0.93 ? '#9dff9d' : anteil >= 0.6 ? '#ffe680' : '#ffffff'; }
+function tempoFarbe(anteil) { return anteil >= 1.2 ? '#ff8a6b' : anteil >= 0.8 ? '#9dff9d' : anteil >= 0.6 ? '#ffe680' : '#ffffff'; }
 function zeichneFernSchwung() {
   const el = $('#fernSchwung'), jetzt = performance.now();
   const e = fern.ergebnis, eFrisch = e && jetzt - fern.ergebnisZeit < (e.echt ? 2500 : 6000);
@@ -4966,7 +5108,7 @@ function zeichneFernSchwung() {
   c.fillStyle = probe ? '#8fd0ff' : '#ffd84f'; c.font = `900 ${Wp * 0.045}px system-ui, sans-serif`;
   c.fillText(zustand !== 'schwung' ? 'TREFFER' : probe ? (putt ? 'PROBEPUTT · OHNE BALL' : 'PROBESCHWUNG · OHNE BALL') : (putt ? 'ECHTER PUTT' : 'ECHTER SCHLAG'), Wp / 2, Hp * 0.065);
   const z = w ? w.z : 'ruhig';
-  const text = zustand !== 'schwung' ? '' : z === 'ruhig' ? 'Ruhig halten …' : z === 'bereit' ? (putt ? 'Jetzt putten!' : 'Jetzt schwingen!') : z === 'holt' ? (putt ? 'Putt!' : 'Schwung!') : '';
+  const text = zustand !== 'schwung' ? '' : z === 'ruhig' ? (w && w.f ? 'Oberkante zum Boden' : 'Ruhig halten …') : z === 'bereit' ? (putt ? 'Jetzt putten!' : 'Jetzt schwingen!') : z === 'holt' ? (putt ? 'Putt!' : 'Schwung!') : '';
   c.fillStyle = z === 'bereit' ? '#9dff9d' : '#fff'; c.font = `900 ${Wp * 0.075}px system-ui, sans-serif`;
   c.fillText(text, Wp / 2, Hp * 0.145);
   // Bogen
@@ -5054,6 +5196,7 @@ function schritt(dt) {
     $('#abstand').textContent = `Fahne ${dezimal(abstandFahne(aktiverSp()))} m`;
   }
   if (sendet()) fernSenden();
+  tonWachHalten(jetzt);
 }
 function spielSchritt(dt) {
   let drehen = gamepadLesen(dt);
@@ -5208,7 +5351,7 @@ if (BILD) {
   requestAnimationFrame(schleife);
 }
 // Für Tests von außen (Browser-Konsole): Einblick ins Spiel
-window.schwunggolf = { get zustand() { return zustand; }, get szene() { return szene; }, get rang() { return schlagRang; }, reaktionZeigen, ballRuht, get spieler() { return spieler; }, get loch() { return loch; }, get kam() { return kam; },
+window.schwunggolf = { messen(an) { mess.will = !!an; runde.sende({ t: 'mess', an: !!an }); }, get zustand() { return zustand; }, get szene() { return szene; }, get rang() { return schlagRang; }, reaktionZeigen, ballRuht, get spieler() { return spieler; }, get loch() { return loch; }, get kam() { return kam; },
   vorspulen(sek) { for (let i = 0; i < sek * 60; i++) { schritt(1 / 60); } zeichne(); },
   set spin(v) { ziel.spin = v; }, get ziel() { return ziel; }, noetigeKraft: () => noetigeKraft(aktiverSp()),
   schlagen, schwungMessung, schwungBeginnen, schwingenStarten, get sensorErlaubt() { return sensorErlaubt; }, get schwung() { return schwung; }, lochStarten, naechster, zielAufPunkt, untergrund: (x, y) => untergrund(loch, x, y), get PLATZ() { return PLATZ; }, PLAETZE, platzSetzen, baueLoch };
