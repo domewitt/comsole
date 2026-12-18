@@ -2162,7 +2162,9 @@ function bonusFuer(kraft, kurve, sp) {
 function rangFuer(kraft, kurve, sp) {
   // kraft ist die Stärke, die der Spieler auch angezeigt bekommt (beim Schwingen also mit Fehlertoleranz)
   const abw = Math.abs(kraft / noetigeKraft(sp) - 1), k = Math.abs(kurve);
-  if (abw <= 0.02 && k < 0.06) return 4;     // Superschlag: Stärke 2 % um die perfekte und fast völlig gerade; schlagen() macht ihn dann perfekt
+  // Superschlag: Stärke 2 % um die perfekte und gerade. „Gerade“ ist dieselbe Grenze, ab der dem Spieler
+  // „leicht links/rechts“ angezeigt wird: Was als 100 % und gerade angesagt wird, ist auch einer. schlagen() macht ihn dann perfekt.
+  if (abw <= 0.02 && k < 0.15) return 4;
   if (abw <= 0.09 && k < 0.22) return 3;
   if (abw <= 0.17 && k < 0.4) return 2;
   if (abw <= 0.3 && k < 0.7) return 1;
