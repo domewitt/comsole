@@ -1814,38 +1814,83 @@ function musikTreffer(stufe, putt) {
   } catch (e) { /* Musik ist Beiwerk */ }
 }
 // Spannung im Einloch-Film: ein Ton, der steigt, dazu ein Herzschlag, der schneller wird. Kurz vor dem Fall: Stille.
-function musikSpannung(bis) {
+function musikSpannung(bis, v) {
   if (!musikBereit()) return;
   try {
+    const nr = Math.floor((v | 0) / 3) % 3;
     const b = musikBusNeu(1.2), m = Math.max(0.3, bis - 0.14);
-    klang(b, 0, 0, m, 0.1, 'sawtooth', { gleit: 7, an: m * 0.9, halten: true, filter: 300, filterBis: 2600, verstimmt: 9 });
-    klang(b, 7, 0, m, 0.07, 'sawtooth', { gleit: 14, an: m * 0.9, halten: true, filter: 300, filterBis: 2600, verstimmt: -9 });
-    let t = 0, abstand = 0.62;
-    while (t < m - 0.2) { trommel(b, 'pauke', t, 0.5); trommel(b, 'pauke', t + 0.15, 0.3); t += abstand; abstand = Math.max(0.3, abstand * 0.86); }
+    if (nr === 0) {
+      // Ein Ton, der steigt, dazu ein Herzschlag, der schneller wird
+      klang(b, 0, 0, m, 0.1, 'sawtooth', { gleit: 7, an: m * 0.9, halten: true, filter: 300, filterBis: 2600, verstimmt: 9 });
+      klang(b, 7, 0, m, 0.07, 'sawtooth', { gleit: 14, an: m * 0.9, halten: true, filter: 300, filterBis: 2600, verstimmt: -9 });
+      let t = 0, abstand = 0.62;
+      while (t < m - 0.2) { trommel(b, 'pauke', t, 0.5); trommel(b, 'pauke', t + 0.15, 0.3); t += abstand; abstand = Math.max(0.3, abstand * 0.86); }
+    } else if (nr === 1) {
+      // Zitternde Streicher: schnelle kurze Töne, die alle halbe Sekunde einen Halbton höher rücken
+      const s = 0.1, n = Math.floor(m / s);
+      for (let i = 0; i < n; i++) { const h = Math.floor(i * s / 0.5); klang(b, 12 + h, i * s, s * 0.8, 0.11 + 0.09 * i / n, 'sawtooth', { filter: 900 + 1800 * i / n }); if (i % 5 === 0) klang(b, h, i * s, 0.4, 0.16, 'triangle'); }
+    } else {
+      // Die Uhr tickt immer schneller über einem tiefen Dauerton, ein Pfiff zieht nach oben
+      klang(b, -12, 0, m, 0.14, 'triangle', { an: 0.2, halten: true });
+      klang(b, 24, m * 0.3, m * 0.7, 0.05, 'sine', { gleit: 43, an: m * 0.5, halten: true });
+      let t = 0, abstand = 0.5;
+      while (t < m - 0.1) { trommel(b, 'tss', t, 0.5); klang(b, 31, t, 0.04, 0.05, 'square'); t += abstand; abstand = Math.max(0.09, abstand * 0.9); }
+    }
     const n = Math.floor(Math.min(m, 1) / 0.07);
     for (let i = 0; i < n; i++) trommel(b, 'tss', m - (n - i) * 0.07, 0.15 + 0.3 * i / n);
   } catch (e) { /* Musik ist Beiwerk */ }
 }
 // Kurze Stücke zum Ergebnis: super (Eagle und besser), jubel (Birdie), ok (Par), gloom (Bogey und mehr), nass, aus
-function musikErgebnis(art) {
+// Je Ergebnis gibt es vier Jingles, je drei Spannungsmusiken. Die Zahl v ist dieselbe wie bei den Bildfassungen
+// (so klingt auch das zweite Gerät gleich), gewählt wird aber unabhängig vom Bild.
+const JINGLE = {
+  super: [[12, 16, 19, 24, 16, 19, 24, 28], [24, 19, 16, 12, 16, 19, 24, 31], [12, 14, 16, 19, 21, 24, 26, 28], [12, 19, 16, 24, 19, 28, 24, 31]],
+  jubel: [[12, 16, 19, 24], [19, 16, 19, 24], [12, 14, 16, 19], [16, 19, 24, 28]],
+  ok: [[24, 31], [19, 24], [24, 28, 31], [31, 28, 24]],
+  gloom: [[15, 12, 8], [12, 11, 10, 9], [8, 7, 3], [15, 14, 12, 8]],
+};
+function musikErgebnis(art, v) {
   if (!musikBereit()) return;
   try {
+    const nr = Math.floor((v | 0) / 3) % 4;
     const b = musikBusNeu(art === 'super' || art === 'jubel' ? 1 : 1.8);
     if (art === 'super' || art === 'jubel') {
-      const lauf = art === 'super' ? [12, 16, 19, 24, 16, 19, 24, 28] : [12, 16, 19, 24], s = 0.09, ende = lauf.length * s;
-      lauf.forEach((h, i) => { stimmeLaut(b, h + 12, 0.25 + i * s, s * 0.95, 0.05); if (i % 2 === 0) trommel(b, 'bumm', 0.25 + i * s, 0.4); });
-      akkord(b, [0, 4, 7, 12, 16], 0.25 + ende, art === 'super' ? 1.4 : 0.8, 0.045, 'sawtooth', { filter: 2600 });
-      stimmeLaut(b, art === 'super' ? 43 : 36, 0.25 + ende, art === 'super' ? 1.3 : 0.7, 0.05);
-      trommel(b, 'krach', 0.25 + ende, 0.2); trommel(b, 'bumm', 0.25 + ende, 0.5);
-      if (art === 'super') trommel(b, 'pauke', 0.25 + ende + 0.33, 0.4);
+      const lauf = JINGLE[art][nr], s = [0.09, 0.11, 0.08, 0.1][nr], ende = lauf.length * s, gross = art === 'super';
+      lauf.forEach((h, i) => {
+        if (nr === 2) klang(b, h + 12, 0.25 + i * s, s * 1.6, 0.07, 'triangle'); else stimmeLaut(b, h + 12, 0.25 + i * s, s * 0.95, 0.05);
+        if (nr === 3 ? true : i % 2 === 0) trommel(b, nr === 1 && i % 4 === 2 ? 'krach' : 'bumm', 0.25 + i * s, nr === 3 ? 0.25 : 0.4);
+      });
+      let schluss = 0.25 + ende;
+      // Fassung 1 und 3: erst die Unterdominante, dann der Schlussakkord
+      if (nr === 1 || nr === 3) { akkord(b, [5, 9, 12, 17], schluss, 0.22, 0.04, 'sawtooth', { filter: 2200 }); trommel(b, 'bumm', schluss, 0.4); schluss += 0.24; }
+      akkord(b, nr === 2 ? [0, 4, 7, 14, 19] : [0, 4, 7, 12, 16], schluss, gross ? 1.4 : 0.8, 0.045, 'sawtooth', { filter: 2600 });
+      stimmeLaut(b, (gross ? 43 : 36) - (nr === 1 ? 7 : 0), schluss, gross ? 1.3 : 0.7, 0.05);
+      trommel(b, 'krach', schluss, 0.2); trommel(b, 'bumm', schluss, 0.5);
+      if (gross) { trommel(b, 'pauke', schluss + 0.33, 0.4); if (nr >= 2) trommel(b, 'pauke', schluss + 0.5, 0.3); }
     } else if (art === 'ok') {
-      klang(b, 24, 0.3, 0.18, 0.1, 'triangle'); klang(b, 31, 0.45, 0.4, 0.1, 'triangle');
+      const lauf = JINGLE.ok[nr];
+      lauf.forEach((h, i) => klang(b, h, 0.3 + i * 0.15, i === lauf.length - 1 ? 0.4 : 0.18, 0.1, nr === 1 ? 'sine' : 'triangle'));
+      if (nr >= 2) trommel(b, 'tss', 0.3, 0.3);
     } else if (art === 'gloom') {
-      [15, 12, 8].forEach((h, i) => klang(b, h, 0.3 + i * 0.22, 0.3, 0.13, 'sawtooth', { filter: 800, filterBis: 300 }));
-    } else {
+      const lauf = JINGLE.gloom[nr], s = nr === 1 ? 0.17 : 0.22;
+      lauf.forEach((h, i) => klang(b, h, 0.3 + i * s, i === lauf.length - 1 ? 0.5 : 0.3, 0.13, nr === 2 ? 'square' : 'sawtooth',
+        Object.assign({ filter: 800, filterBis: 300 }, i === lauf.length - 1 && nr !== 0 ? { gleit: h - 2, halten: true } : {})));
+      if (nr === 3) trommel(b, 'pauke', 0.3 + lauf.length * s, 0.3);
+    } else if (nr === 0) {
       // Wasser und Aus: ein Pfiff nach unten und zwei tiefe Töne
       klang(b, 36, 0.1, 0.5, 0.1, 'sine', { gleit: 12, halten: true });
       klang(b, 3, 0.65, 0.2, 0.14, 'sawtooth', { filter: 600 }); klang(b, 0, 0.9, 0.45, 0.14, 'sawtooth', { filter: 600, filterBis: 250 });
+    } else if (nr === 1) {
+      // Drei Blubber abwärts, dann ein dumpfer Schlag
+      [24, 19, 12].forEach((h, i) => klang(b, h, 0.1 + i * 0.16, 0.14, 0.1, 'sine', { gleit: h - 5 }));
+      klang(b, 0, 0.62, 0.5, 0.15, 'sawtooth', { filter: 500, filterBis: 200 }); trommel(b, 'pauke', 0.62, 0.35);
+    } else if (nr === 2) {
+      // Die traurige Posaune: vier Töne chromatisch abwärts, der letzte sackt ab
+      [10, 9, 8, 7].forEach((h, i) => klang(b, h, 0.15 + i * 0.24, i === 3 ? 0.7 : 0.22, 0.13, 'sawtooth', Object.assign({ filter: 900 }, i === 3 ? { gleit: 4, halten: true, filterBis: 300 } : {})));
+    } else {
+      // Ein langer Pfiff nach unten, dann drei kurze tiefe Töne
+      klang(b, 31, 0.1, 0.7, 0.09, 'triangle', { gleit: 7, halten: true });
+      [5, 3, 0].forEach((h, i) => klang(b, h, 0.85 + i * 0.14, i === 2 ? 0.4 : 0.12, 0.14, 'square', { filter: 700 }));
     }
   } catch (e) { /* Musik ist Beiwerk */ }
 }
@@ -1991,7 +2036,7 @@ function filmStarten(i, schlaege, par, fassung) {
   const wer = (spieler[i] && spieler[i].name) || figurVon(i).name;
   film = { t: 0, i, art, v, name: ergebnisName(schlaege, par), unter: `${wer}: ${schlaege} ${schlaege === 1 ? 'Schlag' : 'Schläge'}`, schnitte, fall: t0, dauer: t0 + FILM_ENDE[art], gefallen: false };
   document.body.classList.add('kino');
-  musikSpannung(t0);
+  musikSpannung(t0, v);
   return film.dauer;
 }
 function filmSchritt(dt) {
@@ -2001,7 +2046,7 @@ function filmSchritt(dt) {
     f.gefallen = true;
     const froh = f.art === 'super' || f.art === 'jubel';
     if (!fern.an) { ton('loch'); if (froh) { setTimeout(() => ton('jubel'), 350); summe([40, 60, 40]); } }
-    musikErgebnis(f.art);
+    musikErgebnis(f.art, f.v);
     ruckeln = Math.max(ruckeln, f.art === 'super' ? 14 : f.art === 'jubel' ? 8 : 3);
   }
   if (f.t >= f.dauer) { film = null; if (!szene) document.body.classList.remove('kino'); }
@@ -2011,7 +2056,7 @@ function filmUeberspringen() { if (film && !film.gefallen) film.t = Math.max(fil
 function reaktionZeigen(art, i, fassung) {
   const v = fassung === undefined ? fassungZiehen('r' + art) : fassung;
   if (sendet()) runde.sende({ t: 'r', a: art, i, v });
-  if (art !== 'dran') musikErgebnis(art);
+  if (art !== 'dran') musikErgebnis(art, v);
   if (animeAn) reaktion = { art, t: 0, dauer: art === 'super' ? 2.6 : art === 'jubel' ? 2.4 : art === 'dran' ? 1.3 : 1.5, i: i | 0, v };
 }
 function effekt(art, x, y, stufe) {
@@ -4917,19 +4962,29 @@ function spielSchritt(dt) {
 }
 // Stimmung über dem Platz: ziehende Wolkenschatten, Glitzern auf dem Wasser, dazu je Platz Blätter, Möwen oder Kirschblüten.
 // Alles treibt mit dem Wind. Nur Schmuck: Auf das Spiel hat es keinen Einfluss.
+const drift = { x: 0, y: 0, zeit: 0, wx: 0.8, wy: 0.6 };
 function zeichneStimmung(zeit, vonOben) {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   // Windrichtung auf dem Bildschirm (ohne Wind: sanft nach rechts unten)
   let wx = 0.8, wy = 0.6;
   if (vonOben && wind.kmh >= 2) { const a = zuSchirm(0, 0), b = zuSchirm(wind.x, wind.y), d = Math.hypot(b.x - a.x, b.y - a.y) || 1; wx = (b.x - a.x) / d; wy = (b.y - a.y) / d; }
   const tempo = 22 + wind.kmh * 2.2, feldB = W + 160, feldH = H + 160;
+  // Der Weg wird Bild für Bild aufsummiert. Dreht der Spieler beim Zielen die Sicht, ändert sich nur, wohin es
+  // ab jetzt weitergeht: Möwen, Blätter und Schatten springen nicht mehr quer über das Bild.
+  const dz = klemme(zeit - drift.zeit, 0, 0.1);
+  drift.zeit = zeit;
+  // Die Richtung selbst dreht weich nach, damit auch die Möwen sich nicht ruckartig umdrehen
+  const kd = 1 - Math.exp(-dz * 2.5);
+  drift.wx += (wx - drift.wx) * kd; drift.wy += (wy - drift.wy) * kd;
+  { const d = Math.hypot(drift.wx, drift.wy) || 1; wx = drift.wx / d; wy = drift.wy / d; }
+  drift.x += wx * dz * tempo; drift.y += wy * dz * tempo;
   const rund = (v, m) => ((v % m) + m) % m - 80;
   if (vonOben) {
     // Wolkenschatten
     const zf = zufallsQuelle(41 + lochNr);
     g.fillStyle = 'rgba(10,20,60,0.1)';
     for (let k = 0; k < 3; k++) {
-      const gr = Math.min(W, H) * (0.28 + zf() * 0.2), x = rund(zf() * feldB + wx * zeit * tempo * 0.35, feldB + gr * 2) - gr, y = rund(zf() * feldH + wy * zeit * tempo * 0.35, feldH + gr * 2) - gr;
+      const gr = Math.min(W, H) * (0.28 + zf() * 0.2), x = rund(zf() * feldB + drift.x * 0.35, feldB + gr * 2) - gr, y = rund(zf() * feldH + drift.y * 0.35, feldH + gr * 2) - gr;
       g.beginPath(); g.ellipse(x, y, gr, gr * 0.62, 0.3, 0, ZWEI_PI); g.ellipse(x + gr * 0.7, y + gr * 0.2, gr * 0.6, gr * 0.42, 0.3, 0, ZWEI_PI); g.fill();
     }
     // Glitzern auf Teichen
@@ -4947,7 +5002,7 @@ function zeichneStimmung(zeit, vonOben) {
   g.lineJoin = 'round'; g.lineCap = 'round';
   for (let k = 0; k < n; k++) {
     const eigen = 0.6 + zf() * 0.8, phase = zf() * 6.28;
-    const x = rund(zf() * feldB + wx * zeit * tempo * eigen + Math.sin(zeit * 1.3 + phase) * 14, feldB), y = rund(zf() * feldH + wy * zeit * tempo * eigen + Math.cos(zeit * 1.1 + phase) * 14 + (art === 'moewe' ? 0 : zeit * 9), feldH);
+    const x = rund(zf() * feldB + drift.x * eigen + Math.sin(zeit * 1.3 + phase) * 14, feldB), y = rund(zf() * feldH + drift.y * eigen + Math.cos(zeit * 1.1 + phase) * 14 + (art === 'moewe' ? 0 : zeit * 9), feldH);
     if (art === 'moewe') {
       // Möwe von oben: Schatten, dann zwei geschwungene Flügel
       const fl = Math.sin(zeit * 5 + phase) * 3, w = Math.atan2(wy, wx);
