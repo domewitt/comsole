@@ -171,8 +171,12 @@
   #schwungEcht { margin-top: 8px; }
   #schwungText { font-size: clamp(30px, 9vw, 64px); font-weight: 900; line-height: 1.1; color: #fff36b; transform: rotate(-3deg);
     font-family: "Arial Black", "Helvetica Neue", Impact, system-ui, sans-serif; -webkit-text-stroke: 8px #161225; paint-order: stroke fill; text-shadow: 4px 5px 0 #161225; }
-  #schwungStil { pointer-events: auto; background: rgba(10, 8, 24, .55); border: 3px solid currentColor; border-radius: 14px; padding: 8px 14px; color: #cfd6ee; font-weight: 800; font-size: 15px; max-width: 460px; line-height: 1.3; transform: rotate(-2deg); }
-  #schwungStil.an { font-size: clamp(20px, 6vw, 30px); font-weight: 900; letter-spacing: .04em; background: rgba(10, 8, 24, .85); box-shadow: 4px 5px 0 #161225; }
+  #stilWahl { display: flex; gap: 6px; width: min(94vw, 480px); }
+  #stilWahl button { pointer-events: auto; flex: 1; min-width: 0; padding: 9px 2px; border-radius: 12px; border: 3px solid var(--f); background: rgba(10, 8, 24, .6); color: var(--f); font-weight: 900; font-size: 13px; line-height: 1.15; hyphens: manual; }
+  #stilWahl button.an { background: var(--f); color: #161225; box-shadow: 3px 4px 0 #161225; transform: rotate(-3deg) scale(1.06); }
+  #stilWahl button.wahl { animation: stilPuls .5s infinite alternate; }
+  @keyframes stilPuls { from { background: rgba(10, 8, 24, .6); } to { background: rgba(255, 255, 255, .3); } }
+  #stilVor { width: min(60vw, 240px); height: min(60vw, 240px); }
   #schwungErgebnis, #schwungArt { -webkit-text-stroke: 5px #161225; paint-order: stroke fill; }
   #schwungHinweis { font-size: 16px; max-width: 460px; opacity: .9; line-height: 1.4; }
   #schwungAbbruch { pointer-events: auto; position: absolute; top: calc(env(safe-area-inset-top) + 12px); right: calc(env(safe-area-inset-right) + 12px);
@@ -299,7 +303,8 @@
   <div id="schwungArt">ECHTER SCHLAG</div>
   <button id="schwungAbbruch" type="button">✕ Abbrechen</button>
   <div id="schwungText">Ruhig halten</div>
-  <button id="schwungStil" type="button" hidden></button>
+  <canvas id="stilVor" hidden></canvas>
+  <div id="stilWahl" hidden><button type="button" data-stil="wasser">Wasser&shy;tänzer</button><button type="button" data-stil="baum">Baum&shy;schläger</button><button type="button" data-stil="sand">Sand&shy;gräber</button><button type="button" data-stil="rasen">Rasen&shy;mäher</button></div>
   <canvas id="schwungSkala"></canvas>
   <div id="schwungErgebnis"></div>
   <div id="schwungHinweis"></div>
@@ -1508,13 +1513,13 @@ const IOS_SENSOR = typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMoti
 // v = [alpha, beta, gamma] in °/s, wie das Ereignis sie liefert: alpha um z, beta um x, gamma um y.
 // g = Beschleunigung mit Schwerkraft [x, y, z], wenn das Handy sie liefert.
 // ---------- Schlagstile ----------
-// Vier Stile, jeder schaltet ein Hindernis aus. Gewählt wird mit einer kleinen Handgeste vor dem Schwung, das Handy
-// dabei aufrecht wie ein Werkzeug (nicht in der Ansprechhaltung, dort beginnt der Schwung). Es gilt immer nur einer.
+// Vier Stile, jeder schaltet ein Hindernis aus. Gewählt wird im Schwung-Fenster, dann macht man die Geste nach, die
+// das Handy vormacht. Es gilt immer nur einer.
 const STILE = {
-  wasser: { name: 'Wassertänzer', kurz: 'hüpft übers Wasser', geste: 'Looping', farbe: '#5cc0ff' },
+  wasser: { name: 'Wassertänzer', kurz: 'hüpft übers Wasser', geste: 'einmal im Kreis', farbe: '#5cc0ff' },
   baum: { name: 'Baumschläger', kurz: 'fällt Bäume im Weg', geste: 'zweimal hacken', farbe: '#ff8a4a' },
-  sand: { name: 'Sandgräber', kurz: 'gräbt sich durch Sand', geste: 'schaufeln', farbe: '#ffd76a' },
-  rasen: { name: 'Rasenmäher', kurz: 'mäht durchs Rough', geste: 'Schnur ziehen', farbe: '#9dff6a' },
+  sand: { name: 'Sandgräber', kurz: 'gräbt sich durch Sand', geste: 'eintauchen und anheben', farbe: '#ffd76a' },
+  rasen: { name: 'Rasenmäher', kurz: 'mäht durchs Rough', geste: 'kräftig an der Schnur ziehen', farbe: '#9dff6a' },
 };
 function stilSetzen(stil) {
   if (!STILE[stil]) stil = '';
@@ -1526,59 +1531,34 @@ function stilSetzen(stil) {
 }
 // Untergrund, wie ihn ein Schlag mit diesem Stil erlebt
 function mitStil(u, stil) { return (stil === 'sand' && u === 'bunker') || (stil === 'rasen' && u === 'rough') ? 'fairway' : u; }
-// Gesten: Eine Geste ist alles zwischen zwei Ruhepausen. Gezählt werden „Striche“ (Drehung in eine Richtung, bis sie
-// umkehrt), wie weit die Drehachse dabei wandert (Looping), und wie stark das Handy beschleunigt wird (Schnur).
-function gesteStrichEnde(G) {
-  if (G.sPfad >= 30) { G.n++; if (G.sSpitze >= 200) G.schnell++; }
-  G.langMax = Math.max(G.langMax, G.sPfad); G.fegeMax = Math.max(G.fegeMax, G.fege);
-  G.sPfad = 0; G.sSpitze = 0; G.fege = 0;
+// Stil wählen: im Schwung-Fenster antippen, das Handy macht die Bewegung vor, man macht sie nach. Erkannt wird
+// sehr gnädig: Jede deutliche Bewegung zählt (genug gedreht oder ein kräftiger Ruck), sobald das Handy danach kurz
+// ruhiger wird. Welche Bewegung es war, wird nicht geprüft. Solange das läuft, zählt kein Schwung.
+function stilWaehlen(stil) {
+  const S = schwung;
+  if (!STILE[stil] || S.stilWahl === stil || (ziel.stil === stil && !S.stilWahl)) { S.stilWahl = ''; S.geste = null; stilSetzen(''); return; }   // noch mal tippen: abwählen
+  S.stilWahl = stil; S.geste = { t0: performance.now(), pfad: 0, aSpitze: 0, genug: 0 };
+  ton('klick');
 }
-function gesteSchritt(S, v, a, t, dt) {
-  const w = vLang(v), al = a ? vLang(a) : 0, ruhig = w < 40 && al < 3;
-  let G = S.geste;
-  if (!G) {
-    if (ruhig || S.griff) return;
-    G = S.geste = { t0: t, leise: 0, pfad: 0, n: 0, schnell: 0, sPfad: 0, sSpitze: 0, anker: null, fege: 0, fegeMax: 0, langMax: 0, aAnker: null, aFege: 0, aFegeMax: 0, aSpitze: 0 };
+function gesteNach(S, v, a, t, dt) {
+  const G = S.geste, w = vLang(v), al = a ? vLang(a) : 0;
+  if (t - G.t0 < 350) return;   // der Tipp auf den Knopf wackelt auch
+  if (w > 50) G.pfad += w * dt;
+  G.aSpitze = Math.max(G.aSpitze, al);
+  if (!G.genug && (G.pfad >= 100 || G.aSpitze >= 12)) G.genug = t;
+  if (G.genug && ((w < 120 && t - G.genug > 250) || t - G.genug > 1200)) {
+    messMerke('geste', { stil: S.stilWahl, pfad: Math.round(G.pfad), aSpitze: Math.round(G.aSpitze * 10) / 10, ms: Math.round(t - G.t0) });
+    const stil = S.stilWahl; S.stilWahl = ''; S.geste = null;
+    stilSetzen(stil);
+    S.zustand = 'ruhig'; S.ruheSeit = t;
   }
-  if (ruhig) { if (!G.leise) G.leise = t; else if (t - G.leise > 280) { S.geste = null; gesteStrichEnde(G); gesteFertig(G, t); return; } }
-  else G.leise = 0;
-  if (t - G.t0 > 4000) { S.geste = null; return; }
-  if (w > 50) {
-    const d = v.map((x) => x / w);
-    if (!G.anker) G.anker = d;
-    else {
-      const wk = Math.acos(klemme(vMal(d, G.anker), -1, 1)) / GRAD;
-      if (wk > 110) { gesteStrichEnde(G); G.anker = d; }        // Umkehr: neuer Strich
-      else if (wk > 30) { G.fege += wk; G.anker = d; }           // die Achse wandert: Kreisbewegung
-    }
-    G.sPfad += w * dt; G.pfad += w * dt; G.sSpitze = Math.max(G.sSpitze, w);
-  }
-  if (al > 4) {
-    const d = a.map((x) => x / al);
-    G.aSpitze = Math.max(G.aSpitze, al);
-    if (!G.aAnker) G.aAnker = d;
-    else {
-      const wk = Math.acos(klemme(vMal(d, G.aAnker), -1, 1)) / GRAD;
-      if (wk > 110) { G.aFegeMax = Math.max(G.aFegeMax, G.aFege); G.aFege = 0; G.aAnker = d; }
-      else if (wk > 30) { G.aFege += wk; G.aAnker = d; }
-    }
-  }
-}
-function gesteFertig(G, t) {
-  G.aFegeMax = Math.max(G.aFegeMax, G.aFege);
-  let stil = '';
-  if (G.fegeMax >= 250 || G.aFegeMax >= 270 || G.langMax >= 300) stil = 'wasser';   // einmal im Kreis
-  else if (G.n >= 3 && G.schnell >= 2) stil = 'baum';                                 // hacken, zurück, hacken
-  else if (G.aSpitze >= 16 && G.pfad < 150) stil = 'rasen';                           // ein kräftiger Ruck ohne viel Drehung
-  else if (G.n === 2 && G.pfad >= 60) stil = 'sand';                                  // einmal eintauchen und anheben
-  messMerke('geste', { stil, n: G.n, schnell: G.schnell, pfad: Math.round(G.pfad), lang: Math.round(G.langMax), fege: Math.round(G.fegeMax), aFege: Math.round(G.aFegeMax), aSpitze: Math.round(G.aSpitze * 10) / 10, ms: Math.round(t - G.t0) });
-  if (stil) stilSetzen(stil);
 }
 function schwungMessung(v, t, g, a) {
   const S = schwung;
   const dt = S.letzteZeit ? klemme((t - S.letzteZeit) / 1000, 0.001, 0.05) : 0.016;
   S.letzteZeit = t;
   if (S.zustand === 'aus' || S.ergebnis) return;
+  if (S.stilWahl) { gesteNach(S, v, a || null, t, dt); return; }
   const th = schwungSchwellen();
   const betrag = Math.hypot(v[0], v[1], v[2]);
   S.aktuell = betrag;
@@ -1589,7 +1569,6 @@ function schwungMessung(v, t, g, a) {
     if (betrag < th.ruhe) { S.untenJetzt = unten; S.griff = unten[1] > 0.25; }
   } else S.griff = true;   // ohne Schwerkraft-Werte gilt jede ruhige Haltung
   if (S.zustand === 'ruhig') {
-    if (!th.putt) gesteSchritt(S, v, a || null, t, dt);
     if (betrag > th.ruhe) S.ruheSeit = t;
     // Bereit nach einer halben Sekunde Ruhe in der Ansprechhaltung. Wer 3 Sekunden anders still hält, darf trotzdem
     // (falls ein Handy die Schwerkraft anders meldet als erwartet).
@@ -1637,8 +1616,9 @@ function schwungZuruecksetzen() {
   const jetzt = performance.now();
   Object.assign(schwung, { zustand: 'ruhig', ruheSeit: jetzt, ergebnis: null, signal: null, beginn: jetzt, letztesErgebnis: null });
 }
-$('#schwungStil').addEventListener('click', () => stilSetzen(''));
+for (const b of $('#stilWahl').children) b.addEventListener('click', () => stilWaehlen(b.dataset.stil));
 function schwingenStarten(modus) {
+  schwung.stilWahl = ''; schwung.geste = null;
   if (zustand !== 'zielen' && zustand !== 'schwung') return;
   audioStart();
   spracheFreischalten();
@@ -4702,6 +4682,32 @@ function infoSetzen(html, ms) {
   if (sendet()) runde.sende({ t: 'i', h: html, ms });
 }
 let schlagInfoBis = 0;
+// Das Handy macht die Bewegung vor: ein kleines Handy fährt die Geste ab, dahinter die Spur
+function zeichneStilVor(el, stil, t) {
+  const box = el.getBoundingClientRect(), B = box.width, Hh = box.height;
+  if (el.width !== Math.round(B * dpr) || el.height !== Math.round(Hh * dpr)) { el.width = Math.round(B * dpr); el.height = Math.round(Hh * dpr); }
+  const c = el.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, B, Hh);
+  const farbe = STILE[stil].farbe, weich = (x) => x * x * (3 - 2 * x);
+  // Stellung des Handys zur Zeit u (0..1): Ort (in Anteilen der Fläche) und Neigung
+  const pose = (u) => {
+    if (stil === 'wasser') { const w = -Math.PI / 2 + weich(Math.min(1, u / 0.8)) * ZWEI_PI; return { x: 0.5 + Math.cos(w) * 0.26, y: 0.48 + Math.sin(w) * 0.26, d: Math.cos(w) * 0.5 }; }
+    if (stil === 'baum') { const k = (u * 2) % 1, ab = k < 0.3 ? weich(k / 0.3) : 1 - weich((k - 0.3) / 0.7); return { x: 0.42 + ab * 0.16, y: 0.34 + ab * 0.26, d: -0.5 + ab * 1.5 }; }
+    if (stil === 'sand') { const k = weich(Math.min(1, u / 0.85)), w = Math.PI * (1 - k); return { x: 0.5 + Math.cos(w) * 0.27, y: 0.4 + Math.sin(w) * 0.3 - k * k * 0.2, d: 1.9 - k * 1.6 }; }
+    const k = u < 0.22 ? weich(u / 0.22) : 1 - weich(Math.min(1, (u - 0.22) / 0.6)); return { x: 0.3 + k * 0.42, y: 0.68 - k * 0.42, d: 0.75 };
+  };
+  const u = (t / (stil === 'baum' ? 1.5 : 1.7)) % 1;
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  c.beginPath();
+  for (let i = 0; i <= 24; i++) { const p = pose(Math.max(0, u - 0.3 * (1 - i / 24))); c.lineTo(p.x * B, p.y * Hh); }
+  c.strokeStyle = '#161225'; c.lineWidth = B * 0.075; c.stroke(); c.strokeStyle = farbe; c.lineWidth = B * 0.04; c.stroke();
+  const p = pose(u), hb = B * 0.17, hh = B * 0.33;
+  c.save(); c.translate(p.x * B, p.y * Hh); c.rotate(p.d);
+  c.beginPath(); c.roundRect(-hb / 2, -hh / 2, hb, hh, hb * 0.2); c.fillStyle = '#161225'; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = B * 0.016; c.stroke();
+  c.beginPath(); c.roundRect(-hb * 0.36, -hh * 0.4, hb * 0.72, hh * 0.8, hb * 0.1); c.fillStyle = farbe; c.fill();
+  c.restore();
+  c.fillStyle = '#fff'; c.strokeStyle = '#161225'; c.lineWidth = 5; c.font = `900 ${B * 0.075}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+  c.strokeText(STILE[stil].geste, B / 2, Hh * 0.97); c.fillText(STILE[stil].geste, B / 2, Hh * 0.97);
+}
 function zeigeSchwung() {
   const el = $('#schwung');
   el.hidden = false;
@@ -4713,10 +4719,11 @@ function zeigeSchwung() {
   $('#schwungAbbruch').textContent = probe ? '✕ Fertig' : '✕ Abbrechen';
   $('#schwungEcht').hidden = !probe;
   $('#schwungText').textContent = S.zustand === 'ruhig' ? (S.flach ? 'Oberkante zum Boden' : 'Ruhig halten …') : S.zustand === 'holt' ? (putt ? 'Putt!' : 'Schwung!') : putt ? 'Jetzt putten!' : 'Jetzt schwingen!';
-  const stD = STILE[ziel.stil], sb = $('#schwungStil');
-  sb.hidden = putt; sb.classList.toggle('an', !!stD); sb.style.color = stD ? stD.farbe : '';
-  const stText = stD ? `${stD.name.toUpperCase()} ✕\n${stD.kurz}` : 'Schlagstil: Handy aufrecht halten, dann Looping (Wasser), 2× hacken (Bäume), schaufeln (Sand) oder Schnur ziehen (Rough)';
-  if (sb.textContent !== stText) { sb.textContent = stText; sb.style.whiteSpace = 'pre-line'; }
+  // Schlagstile: vier Knöpfe; ein gewählter Stil wird vorgemacht, bis man ihn nachgemacht hat
+  const wahl = S.stilWahl || '', sw = $('#stilWahl'), vor = $('#stilVor');
+  sw.hidden = putt; vor.hidden = !wahl; $('#schwungSkala').style.display = wahl ? 'none' : '';
+  for (const b of sw.children) { const st = b.dataset.stil; b.style.setProperty('--f', STILE[st].farbe); b.classList.toggle('an', ziel.stil === st && !wahl); b.classList.toggle('wahl', wahl === st); }
+  if (wahl) { $('#schwungText').textContent = "Mach's nach!"; zeichneStilVor(vor, wahl, performance.now() / 1000); }
   // Kraft-Skala: feste Skala von 0 bis 120 % der vollen Kraft. Die Perfekt-Marke steht dort, wo dieser Schlag sie braucht.
   const th = schwungSchwellen(), sk = $('#schwungSkala'), box = sk.getBoundingClientRect();
   if (sk.width !== Math.round(box.width * dpr) || sk.height !== Math.round(box.height * dpr)) { sk.width = Math.round(box.width * dpr); sk.height = Math.round(box.height * dpr); }
