@@ -1527,11 +1527,11 @@ const virtuellesPad = () => $('#kreuz').hidden ? null : {
 // Stummschalter wieder. Darum läuft zusätzlich ein stummes <audio> in Schleife, solange ein Spiel mit Ton läuft.
 // Es braucht einen Tipp zum Starten: jeder Tipp in der CoMsole und im Spiel (über CoMsole.tonSitzung) stößt es neu an.
 // Achtung: Solange die Seite auf „Wiedergabe“ steht, verweigert iOS das Mikrofon (InvalidStateError). Will ein Spiel das Mikrofon,
-// meldet es das (CoMsole.mikrofon), und die Seite steht bis zum Spielende auf „auto“: iOS schaltet dann selbst zwischen Aufnahme und
-// Wiedergabe über den Lautsprecher um. („Wiedergabe und Aufnahme“ fest eingestellt schickt den Ton in die Hörmuschel.)
+// meldet es das (CoMsole.mikrofon), und die Seite steht nur solange auf „Wiedergabe und Aufnahme“. Danach gleich wieder auf
+// „Wiedergabe“, sonst bleibt der Ton in der Hörmuschel (auch bei „auto“).
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 let mikroAn = false;
-function tonArt() { try { if (navigator.audioSession) navigator.audioSession.type = mikroAn ? 'auto' : 'playback'; } catch { /* ältere Browser */ } }
+function tonArt() { try { if (navigator.audioSession) navigator.audioSession.type = mikroAn ? 'play-and-record' : 'playback'; } catch { /* ältere Browser */ } }
 tonArt();
 let stilleSchleife = null;
 function tonSitzung() {
