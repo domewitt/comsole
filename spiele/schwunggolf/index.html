@@ -88,9 +88,23 @@
   }
   #seite .k { width: 46px; height: 46px; border-radius: 23px; font-size: 18px; }
   #seite .k.an { box-shadow: inset 0 0 0 2px #ffd84f; color: #ffd84f; }
-  #spinKnopf { font-size: 12px !important; font-weight: 800; }
+  /* Spin: ein eigener großer Knopf links. Der rote Punkt zeigt, wo der Ball getroffen wird (oben Topspin, unten Backspin). */
+  #spinKnopf {
+    position: fixed; left: calc(env(safe-area-inset-left) + 8px); bottom: calc(env(safe-area-inset-bottom) + 74px); pointer-events: auto;
+    display: flex; align-items: center; gap: 7px; padding: 4px 12px 4px 4px; border-radius: 30px; text-align: left;
+    background: rgba(22, 18, 37, .86); border: 2px solid #fff; box-shadow: 3px 3px 0 rgba(0,0,0,.5); font-style: italic; transition: opacity .15s;
+  }
+  #spinKnopf:disabled { opacity: .45; }
+  #spinKnopf.back { border-color: #5cc0ff; background: rgba(20, 50, 110, .9); }
+  #spinKnopf.top { border-color: #ffa23a; background: rgba(120, 50, 10, .9); }
+  #spinBall { position: relative; width: 42px; height: 42px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #cfd4ee); border: 2px solid #161225; flex-shrink: 0; }
+  #spinBall i { position: absolute; left: 50%; top: calc(50% - var(--spin, 0) * 7px); width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%;
+    background: #e8413a; border: 2px solid #161225; box-sizing: border-box; transition: top .12s; }
+  #spinText { display: flex; flex-direction: column; line-height: 1.15; }
+  #spinText b { font-size: 15px; font-weight: 900; }
+  #spinText small { font-size: 11px; opacity: .85; }
   #spinWahl {
-    position: fixed; right: calc(env(safe-area-inset-right) + 62px); bottom: calc(env(safe-area-inset-bottom) + 84px);
+    position: fixed; left: calc(env(safe-area-inset-left) + 8px); bottom: calc(env(safe-area-inset-bottom) + 134px);
     display: flex; flex-direction: column; gap: 4px; background: rgba(22,18,37,.94); padding: 6px; border-radius: 14px;
     border: 2px solid #fff; box-shadow: 4px 4px 0 rgba(0,0,0,.5); font-style: italic;
   }
@@ -99,7 +113,7 @@
   #spinWahl button small { font-size: 11px; font-weight: 400; opacity: .8; }
   #spinWahl button.an { background: #ffd84f; color: #2b1a00; }
   /* Zweites Gerät als Bildschirm: nur zuschauen, nichts bedienen */
-  .fern #schlaegerMinus, .fern #schlaegerPlus, .fern #probe, .fern #schlag, .fern #seite, .fern #hilfe, .fern #spinWahl,
+  .fern #schlaegerMinus, .fern #schlaegerPlus, .fern #probe, .fern #schlag, .fern #seite, .fern #hilfe, .fern #spinWahl, .fern #spinKnopf,
   .fern #karteWeiter, .fern #karteTitelKnopf { display: none !important; }
   .fern #schlaeger { pointer-events: none; }
   #fernSchwung {
@@ -116,7 +130,7 @@
   #meterMarke { position: absolute; top: -2px; bottom: -2px; width: 3px; background: #fff; box-shadow: 0 0 4px #000; }
   #meterVoll { position: absolute; top: 0; bottom: 0; width: 2px; left: 90.9%; background: rgba(255,255,255,.5); }
   #hilfe {
-    position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 112px);
+    position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 138px);
     font-size: 13px; background: rgba(22,18,37,.8); padding: 4px 12px; border-radius: 10px; pointer-events: none;
     max-width: 80vw; text-align: center; transition: opacity .6s; font-style: italic; font-weight: 700; border: 2px solid rgba(255,255,255,.7);
   }
@@ -133,6 +147,7 @@
   /* Während einer Szene gehört das Bild der Szene: Die Anzeige tritt zurück */
   #oben, #unten, #seite, #abstand { transition: opacity .15s; }
   .gesicht #seite, .gesicht #hilfe { opacity: 0 !important; }
+  .kino #spinKnopf, .gesicht #spinKnopf { opacity: 0 !important; }
   .kino #oben, .kino #unten, .kino #seite, .kino #abstand, .kino #hilfe, .kino #schlagInfo, .kino #meldung { opacity: 0 !important; }
   #schlagInfo {
     position: fixed; left: calc(env(safe-area-inset-left) + 8px); top: calc(env(safe-area-inset-top) + 100px);
@@ -257,7 +272,6 @@
   <div id="meter" hidden><div id="meterFuell"></div><div id="meterVoll"></div><div id="meterMarke"></div></div>
   <div id="seite">
     <button class="k" id="menueKnopf" type="button" title="Menü" aria-label="Menü">☰</button>
-    <button class="k" id="spinKnopf" type="button" title="Spin">Spin</button>
     <button class="k" id="sichtKnopf" type="button" title="Sicht beim Putten: von oben oder aus Augenhöhe">👁</button>
     <button class="k" id="ueberblickKnopf" type="button" title="Überblick">⤢</button>
     <button class="k" id="karteKnopf" type="button" title="Scorekarte">▦</button>
@@ -269,6 +283,7 @@
     <button id="probe" type="button" hidden>PROBE</button>
     <button id="schlag" type="button">SCHLAG</button>
   </div>
+  <button id="spinKnopf" type="button" title="Spin wählen"><span id="spinBall"><i></i></span><span id="spinText"><b>Spin</b><small>ohne</small></span></button>
   <div id="spinWahl" hidden>
     <button type="button" data-spin="2">Topspin +<small>flach, rollt sehr weit</small></button>
     <button type="button" data-spin="1">Topspin<small>flacher, rollt weiter</small></button>
@@ -411,12 +426,12 @@ const SCHLAEGER = [
 ];
 const PUTTER = SCHLAEGER.length - 1;
 // Spin: -2 starker Backspin … 0 ohne … +2 starker Topspin. Gilt für volle Schläge, nicht beim Putten.
-// Topspin fliegt flacher und rollt weiter, Backspin steigt höher, fliegt etwas kürzer und bleibt liegen,
+// Topspin fliegt flacher, etwas kürzer und rollt viel weiter, Backspin steigt höher, fliegt etwas kürzer und bleibt liegen,
 // starker Backspin zieht den Ball nach der Landung auf Grün und Fairway sogar zurück.
 const SPIN_KURZ = { '-2': 'Back+', '-1': 'Back', 0: 'Spin', 1: 'Top', 2: 'Top+' };
 const SPIN_NAME = { '-2': 'Backspin +', '-1': 'Backspin', 0: '', 1: 'Topspin', 2: 'Topspin +' };
 function spinWerte(spin) {
-  return { carry: spin < 0 ? 1 + 0.03 * spin : 1, apex: 1 - 0.13 * spin, roll: { '-2': -0.45, '-1': 0.3, 0: 1, 1: 1.7, 2: 2.5 }[spin] };
+  return { carry: 1 - 0.03 * Math.abs(spin), apex: 1 - 0.17 * spin, roll: { '-2': -0.7, '-1': 0.15, 0: 1, 1: 2.0, 2: 3.2 }[spin] };
 }
 
 // ---------- Untergrund ----------
@@ -991,10 +1006,11 @@ function landen(p, baum) {
     }
     ton(u === 'bunker' ? 'sand' : 'aufprall');
     effekt(u === 'bunker' ? 'sand' : 'welle', p.x, p.y, schlagRang);
+    if (f.spin && u !== 'bunker') effekt(f.spin < 0 ? 'back' : 'top', p.x, p.y, 3);
     if (schlagRang >= 3) ruckeln = Math.max(ruckeln, schlagRang === 4 ? 8 : 4);
   }
   v0 = Math.sqrt(2 * REIBUNG[u] * auslauf);
-  rollen = { vx: dx * v0, vy: dy * v0, t: 0, hopf: baum ? 0 : klemme(f.carry / 120, 0.2, 1.6) * (f.spin < 0 ? 0.6 : 1), tempo: 1.6, putt: false };
+  rollen = { vx: dx * v0, vy: dy * v0, t: 0, hopf: baum ? 0 : klemme(f.carry / 120, 0.2, 1.6) * (f.spin < 0 ? 0.6 : 1), tempo: 1.6, putt: false, spin: baum ? 0 : (f.spin || 0) };
   zustand = 'rollen';
 }
 // Ein kleiner Rechenschritt beim Rollen
@@ -1055,6 +1071,8 @@ function ballRuht(erg) {
     sp.fertig = true; sp.karte[lochNr] = sp.schlaege;
     sp.ball.x = loch.fahne.x; sp.ball.y = loch.fahne.y;
     const name = ergebnisName(sp.schlaege, loch.par);
+    // Mit Szenen läuft jetzt der Einloch-Film, er bringt Ton, Musik und das Ergebnis selbst mit
+    if (animeAn) { warten(filmStarten(aktiv, sp.schlaege, loch.par) + 0.1, naechster); return; }
     ton('loch');
     if (sp.schlaege - loch.par < 0) { setTimeout(() => ton('jubel'), 350); summe([40, 60, 40]); }
     meldung(name, `${sp.name}: ${sp.schlaege} ${sp.schlaege === 1 ? 'Schlag' : 'Schläge'}`, 2.4);
@@ -1542,7 +1560,6 @@ function ton(art) {
 // Alles entsteht aus Oszillatoren und Rauschen. Jeder Schlag bekommt eine andere Tonart.
 let musikAn = lade('musik', 'an') !== 'aus';
 let musikBus = null, musikPresse = null, tonart = 0;
-const TONARTEN = [0, 3, -2, 5, 2, -4];
 function musikBereit() { return !!ac && !STUMM && musikAn; }
 function musikStopp(aus) {
   if (!ac || !musikBus) return;
@@ -1635,7 +1652,8 @@ function musikAnlauf(stufe, putt, bis) {
       for (let i = 0; i < 4; i++) trommel(b, 'tschak', bis - 0.3 + i * 0.075, 0.12 + i * 0.07);
     } else if (stufe === 3) {
       // Acht Achtel, die Melodie klettert die Moll-Leiter hoch, am Ende ein Trommelwirbel
-      const e = bis / 8, leiter = [0, 3, 7, 12, 15, 19, 24, 27];
+      const tl = lied && lied.leiter ? lied.leiter : TON_MOLL, nr = lied ? lied.nr : 0;
+      const e = bis / 8, leiter = [[0, 2, 4, 7, 9, 11, 14, 16], [0, 4, 2, 7, 4, 9, 7, 14], [0, 2, 4, 2, 4, 7, 9, 14]][nr % 3].map((grad) => leiterTon(tl, grad));
       for (let i = 0; i < 8; i++) {
         klang(b, -12, i * e, e * 0.9, 0.2, 'sawtooth', { filter: 500 });
         if (i % 2 === 0) trommel(b, 'bumm', i * e, 0.5);
@@ -1646,16 +1664,106 @@ function musikAnlauf(stufe, putt, bis) {
     } else {
       // Superschlag: Grollen, Pauken, die schneller werden, ein Akkord, der sich öffnet, dann ein Atemzug Stille
       const m = bis - 0.32;
+      const tl = lied && lied.leiter ? lied.leiter : TON_DUR, nr = lied ? lied.nr : 0;
       rauschSchwell(b, 0, m, 0.3, 90, 900);
       klang(b, -12, 0, m, 0.14, 'sawtooth', { gleit: 12, an: m * 0.9, halten: true, filter: 500, filterBis: 3500 });
-      for (const [h, v] of [[0, 0], [3, 7], [7, -7], [12, 4]]) klang(b, h, 0, m, 0.05, 'sawtooth', { an: m * 0.85, halten: true, filter: 350, filterBis: 2800, verstimmt: v });
+      for (const [h, v] of [[0, 0], [tl[2], 7], [7, -7], [12, 4]]) klang(b, h, 0, m, 0.05, 'sawtooth', { an: m * 0.85, halten: true, filter: 350, filterBis: 2800, verstimmt: v });
       for (let k = 0; k < 12; k++) trommel(b, 'pauke', m * (1 - Math.pow(0.78, k)), 0.25 + k * 0.03);
-      const hoch = [24, 27, 31, 36], sechzehn = 0.075, n = Math.floor(Math.min(m, 1.2) / sechzehn);
+      const hoch = [[0, 2, 4, 7], [0, 4, 7, 9], [7, 4, 2, 4], [0, 2, 4, 9]][nr % 4].map((grad) => 24 + leiterTon(tl, grad)), sechzehn = 0.075, n = Math.floor(Math.min(m, 1.2) / sechzehn);
       for (let i = 0; i < n; i++) klang(b, hoch[i % 4], m - (n - i) * sechzehn, sechzehn * 0.9, 0.02 + 0.05 * i / n, 'square', { filter: 4000 });
       for (let i = 0; i < 8; i++) trommel(b, 'tschak', m - 0.4 + i * 0.05, 0.08 + i * 0.04);
       klang(b, 48, m + 0.06, 0.3, 0.06, 'sine');
     }
   } catch (e) { /* Musik ist Beiwerk */ }
+}
+// ----- Lieder -----
+// Zu jedem Rang gibt es 20 Lieder. Sie sind nicht einzeln aufgeschrieben: Jedes wird aus seiner Nummer gebaut.
+// Die Nummer legt Tonart, Tempo, Tonleiter, Akkordfolge, Schlagzeug, Bass und Stimme fest, die Melodie würfelt
+// ein Zufall, der für dieselbe Nummer immer gleich fällt. So klingt Lied 7 jedes Mal wie Lied 7.
+// Gezogen wird wie aus einem Beutel: erst wenn alle 20 dran waren, kommt eines wieder.
+const LIEDER_JE_RANG = 20;
+const TON_DUR = [0, 2, 4, 5, 7, 9, 11], TON_MOLL = [0, 2, 3, 5, 7, 8, 10], TON_DORISCH = [0, 2, 3, 5, 7, 9, 10];
+const leiterTon = (leiter, grad) => leiter[((grad % 7) + 7) % 7] + 12 * Math.floor(grad / 7);
+// Akkordfolgen als Stufen der Tonleiter, je Eintrag ein halber Takt (vier Achtel)
+const FOLGEN_A = [[0, 0, 5, 6], [0, 5, 3, 4], [0, 3, 5, 4], [0, 6, 5, 6], [0, 2, 5, 4], [3, 4, 0, 0], [0, 4, 5, 4], [5, 6, 0, 0]];
+const FOLGEN_S = [[0, 0, 3, 4, 0, 0], [0, 4, 5, 3, 4, 0], [0, 3, 4, 4, 0, 0], [0, 5, 3, 4, 0, 0], [3, 4, 5, 5, 4, 0], [0, 2, 3, 4, 3, 0], [0, 0, 5, 3, 4, 0]];
+// Rhythmen der Melodie je Takt: x = neuer Ton, - = Ton klingt weiter, . = Pause
+const RHYTHMEN = ['x-xxx-xx', 'xx-xx-x-', 'x--xx-xx', 'xxxxx-x-', 'x-x-xxxx', 'x-xx-xx-', 'xx.xxx.x', 'x---xxxx'];
+// Schlagzeug je Takt: wo Bassdrum (b) und Snare (s) sitzen
+const TROMMELN = [['b...b..b', '..s...s.'], ['b.b.b.b.', '..s...s.'], ['b..bb..b', '..s...s.'], ['b....b..', '....s...'], ['b...b...', '..s...ss'], ['bb..b.b.', '..s..s..']];
+// Läufe für Rang B: Stufen im Akkord (0 Grundton, 2 Terz, 4 Quinte, 7 Oktave …)
+const LAEUFE = [[0, 2, 4, 7], [0, 4, 2, 7], [7, 4, 2, 4, 7], [0, 2, 4, 7, 9], [4, 2, 0, 4, 7], [0, 4, 7, 9, 11], [0, 0, 4, 7], [7, 9, 7, 4, 7], [0, 2, 0, 4, 7, 9], [2, 4, 7, 11]];
+// Traurige Motive für Rang D (Halbtöne) und kleine Zweiklänge für Rang C
+const MOTIVE_D = [[10, 9, 8, 7], [12, 11, 10, 9], [7, 6, 5, 1], [8, 7, 3, 2], [12, 8, 7, 3], [5, 4, 3, 2], [10, 7, 6, 5], [9, 8, 4, 3], [7, 3, 2, 1], [15, 12, 8, 7]];
+const KLAENGE_C = [[12, 16], [12, 19], [7, 12], [12, 15], [5, 12], [12, 17], [14, 19], [9, 16], [12, 14], [7, 16]];
+const liedBeutel = [[], [], [], [], []];
+let lied = null;         // das Lied zum laufenden Schlag
+function liedZiehen(stufe) {
+  const beutel = liedBeutel[stufe];
+  if (!beutel.length) { for (let i = 0; i < LIEDER_JE_RANG; i++) beutel.push(i); for (let i = beutel.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [beutel[i], beutel[j]] = [beutel[j], beutel[i]]; } }
+  return liedBauen(stufe, beutel.pop());
+}
+function liedBauen(stufe, nr) {
+  const zf = zufallsQuelle(stufe * 7919 + nr * 104729 + 11);
+  const L = { stufe, nr, ton: Math.floor(zf() * 11) - 5, stimme: (nr + Math.floor(nr / 4)) % 4, bass: (nr + stufe) % 4, trommeln: TROMMELN[(nr * 5 + stufe) % TROMMELN.length] };
+  if (stufe <= 1) { L.e = 0.2 + (nr % 5) * 0.025; return L; }
+  if (stufe === 2) { L.e = 0.13 + (nr % 4) * 0.02; L.leiter = nr % 3 === 1 ? TON_MOLL : TON_DUR; L.lauf = LAEUFE[nr % LAEUFE.length]; L.hoch = nr >= LAEUFE.length; return L; }
+  // Rang A (zwei Takte, meist Moll) und Rang S (drei Takte, meist Dur): Akkordfolge und eine gewürfelte Melodie
+  L.e = (stufe === 4 ? 0.15 : 0.155) + (nr % 6) * 0.007;
+  L.leiter = stufe === 4 ? (nr % 3 === 2 ? TON_MOLL : TON_DUR) : (nr % 4 === 3 ? TON_DORISCH : TON_MOLL);
+  L.folge = (stufe === 4 ? FOLGEN_S : FOLGEN_A)[(nr * 3 + 1) % (stufe === 4 ? FOLGEN_S : FOLGEN_A).length];
+  const n = L.folge.length * 4, noten = [];
+  let grad = 7 + [0, 2, 4][Math.floor(zf() * 3)];
+  for (let i = 0; i < n; i++) {
+    const z = RHYTHMEN[(nr + (i >> 3) * (1 + nr % 3)) % RHYTHMEN.length][i % 8];
+    if (z !== 'x') { if (z === '-' && noten.length) noten[noten.length - 1].lang++; continue; }
+    // Schritt von höchstens zwei Stufen; der Superschlag steigt eher, zum Schluss fällt die Melodie zurück
+    let schritt = Math.floor(zf() * 5) - 2;
+    if (zf() < (stufe === 4 ? 0.45 : 0.25) + (i / n < 0.7 ? 0.1 : -0.3)) schritt = Math.abs(schritt) || 1;
+    grad = klemme(grad + schritt, 5, 17);
+    if (i % 4 === 0) {
+      // Auf dem Schlag: der nächste Ton, der zum Akkord gehört
+      const akk = L.folge[i >> 2];
+      let best = grad, weit = 99;
+      for (let k = 4; k <= 18; k++) if ([0, 2, 4].includes((((k - akk) % 7) + 7) % 7) && Math.abs(k - grad) < weit) { weit = Math.abs(k - grad); best = k; }
+      grad = best;
+    }
+    noten.push({ i, lang: 1, h: leiterTon(L.leiter, grad) });
+  }
+  if (noten.length) noten[noten.length - 1].h = leiterTon(L.leiter, 14);     // Schluss auf dem Grundton
+  L.noten = noten;
+  return L;
+}
+// Die vier Stimmen der Melodie: Säge, Rechteck, Glocke, Blech
+function melodieTon(bus, art, halb, wann, dauer, laut) {
+  if (art === 0) stimmeLaut(bus, halb, wann, dauer, laut);
+  else if (art === 1) { klang(bus, halb, wann, dauer, laut * 0.8, 'square', { filter: 3400, halten: true }); klang(bus, halb + 12, wann, dauer, laut * 0.25, 'square', { filter: 5000, halten: true }); }
+  else if (art === 2) { klang(bus, halb, wann, dauer + 0.25, laut * 1.5, 'triangle'); klang(bus, halb + 12, wann, dauer + 0.15, laut * 0.6, 'sine'); }
+  else { klang(bus, halb, wann, dauer, laut, 'sawtooth', { filter: 900, filterBis: 3600, halten: true, verstimmt: 8 }); klang(bus, halb, wann, dauer, laut * 0.7, 'sawtooth', { filter: 900, filterBis: 3600, halten: true, verstimmt: -8 }); }
+}
+// Spielt ein Lied der Ränge A und S: Bass, Schlagzeug, Akkorde, Melodie, Schlussakkord
+function liedSpielen(b, L) {
+  const e = L.e, n = L.folge.length * 4, gross = L.stufe === 4;
+  trommel(b, 'wumm', 0, gross ? 0.9 : 0.5); trommel(b, 'krach', 0, gross ? 0.3 : 0.22);
+  const tief = (grad) => { const h = leiterTon(L.leiter, grad); return h > 6 ? h - 12 : h; };
+  for (let i = 0; i < n; i++) {
+    const akk = L.folge[i >> 2], grund = tief(akk), j = i % 8;
+    // Bass: durchlaufende Achtel, Oktavsprünge, Grundton und Quinte oder lange Töne
+    if (L.bass === 0) klang(b, grund - 12, i * e, e * 0.85, 0.2, 'sawtooth', { filter: 650 });
+    else if (L.bass === 1) klang(b, grund - 12 + (i % 2 ? 12 : 0), i * e, e * 0.8, 0.18, 'sawtooth', { filter: 700 });
+    else if (L.bass === 2) klang(b, grund - 12 + (j === 3 || j === 6 ? 7 : 0), i * e, e * 0.85, 0.19, 'sawtooth', { filter: 650 });
+    else if (i % 4 === 0) klang(b, grund - 12, i * e, e * 3.8, 0.22, 'sawtooth', { filter: 500, halten: true });
+    if (L.trommeln[0][j] === 'b') trommel(b, 'bumm', i * e, 0.48);
+    if (L.trommeln[1][j] === 's') trommel(b, 'tschak', i * e, 0.33);
+    trommel(b, 'tss', i * e, 0.2);
+    if (gross && j === 0) trommel(b, 'pauke', i * e, 0.4);
+    if (i % 4 === 0) akkord(b, [grund, grund + leiterTon(L.leiter, akk + 2) - leiterTon(L.leiter, akk), grund + 7, grund + 12], i * e, e * 3.7, 0.032, 'sawtooth', { filter: gross ? 1900 : 1600 });
+  }
+  for (const no of L.noten) melodieTon(b, L.stimme, no.h + 12, no.i * e, no.lang * e * 0.93, 0.052);
+  const terz = L.leiter[2];
+  akkord(b, [0, terz, 7, 12, 12 + terz], n * e, gross ? 1.3 : 0.9, 0.045, 'sawtooth', { filter: gross ? 2600 : 2200 });
+  melodieTon(b, L.stimme, 36, n * e, gross ? 1.2 : 0.8, 0.052);
+  trommel(b, gross ? 'wumm' : 'bumm', n * e, 0.55); trommel(b, 'krach', n * e, gross ? 0.25 : 0.18);
 }
 // Das Stück zum Flug, es beginnt im Treffmoment
 function musikTreffer(stufe, putt) {
@@ -1663,63 +1771,47 @@ function musikTreffer(stufe, putt) {
   try {
     const b = musikBusNeu(stufe < 2 ? 1.8 : 1);
     if (putt) { if (stufe >= 3) { klang(b, 36, 0, 0.5, 0.08, 'sine'); klang(b, 43, 0.07, 0.5, 0.06, 'sine'); klang(b, 48, 0.14, 0.7, 0.05, 'sine'); } return; }
+    const L = lied && lied.stufe === stufe ? lied : liedBauen(stufe, 0), nr = L.nr;
     if (stufe === 0) {
-      // Trauriges „wah, wah, waaah“
-      [10, 9, 8].forEach((h, i) => klang(b, h, 0.08 + i * 0.26, 0.22, 0.16, 'sawtooth', { filter: 900, filterBis: 350 }));
-      klang(b, 7, 0.86, 0.8, 0.17, 'sawtooth', { gleit: 1, filter: 900, filterBis: 250, halten: true });
+      // Traurig: ein Motiv, das absteigt und im letzten Ton absackt. Zwei Klangfarben: „wah“ und tiefe Tuba.
+      const m = MOTIVE_D[nr % MOTIVE_D.length], tuba = nr >= MOTIVE_D.length, e = L.e + 0.06;
+      m.forEach((h, i) => {
+        const letzter = i === m.length - 1, wann = 0.08 + i * e, lang = letzter ? 0.8 : e * 0.85;
+        if (tuba) klang(b, h - 12, wann, lang, 0.2, 'triangle', letzter ? { gleit: h - 17, halten: true } : {});
+        else klang(b, h, wann, lang, 0.16, 'sawtooth', letzter ? { gleit: h - 6, filter: 900, filterBis: 250, halten: true } : { filter: 900, filterBis: 350 });
+      });
     } else if (stufe === 1) {
-      akkord(b, [12, 16], 0, 0.3, 0.09, 'triangle');
+      // Nüchtern: ein kleiner Zweiklang, einmal angeschlagen oder gebrochen
+      const k = KLAENGE_C[nr % KLAENGE_C.length];
+      if (nr >= KLAENGE_C.length) { klang(b, k[0], 0, 0.22, 0.1, 'triangle'); klang(b, k[1], 0.12, 0.34, 0.1, 'triangle'); }
+      else akkord(b, k, 0, 0.32, 0.09, nr % 2 ? 'square' : 'triangle', { filter: 2400 });
+      klang(b, k[0] + (nr % 2 ? 7 : 12), 0.34, 0.4, 0.07, 'triangle');
       trommel(b, 'tss', 0, 0.3);
     } else if (stufe === 2) {
-      const e = 0.17, lauf = schlagZaehler % 2 ? [12, 15, 12, 19] : [12, 19, 15, 24];
+      // Ein Lauf durch den Akkord, dann der Akkord selbst
+      const e = L.e, n = L.lauf.length;
       trommel(b, 'bumm', 0, 0.6); trommel(b, 'krach', 0, 0.12);
       akkord(b, [0, 7, 12], 0, 0.3, 0.07, 'sawtooth', { filter: 1800 });
-      lauf.forEach((h, i) => {
-        klang(b, h + 12, i * e, e * 0.9, 0.06, 'square', { filter: 3200 });
-        trommel(b, i % 2 ? 'tschak' : 'bumm', i * e, 0.3);
+      L.lauf.forEach((grad, i) => {
+        melodieTon(b, L.stimme, leiterTon(L.leiter, grad) + (L.hoch ? 24 : 12), i * e, e * 0.9, 0.055);
+        trommel(b, L.trommeln[1][(i * 2) % 8] === 's' || i % 2 ? 'tschak' : 'bumm', i * e, 0.3);
       });
-      akkord(b, [0, 7, 12, 19], 4 * e, 0.5, 0.06, 'sawtooth', { filter: 2200 });
-      trommel(b, 'bumm', 4 * e, 0.5);
-    } else if (stufe === 3) {
-      // Zwei Takte, treibend: Moll, dann die zwei Stufen darunter und wieder hinauf
-      const e = 0.17;
-      const melodien = [[12, null, 15, 12, 19, null, 17, 15, 20, null, 19, 17, 22, 19, 22, 24], [24, 22, 19, null, 22, 19, 15, null, 20, null, 24, null, 22, 26, 22, 27]];
-      const mel = melodien[schlagZaehler % 2];
-      trommel(b, 'krach', 0, 0.22); trommel(b, 'wumm', 0, 0.5);
-      for (let i = 0; i < 16; i++) {
-        const grund = i < 8 ? 0 : i < 12 ? -4 : -2;
-        klang(b, grund - 12, i * e, e * 0.85, 0.2, 'sawtooth', { filter: 600 });
-        if (i % 4 === 0 || i % 8 === 3) trommel(b, 'bumm', i * e, 0.5);
-        if (i % 4 === 2) trommel(b, 'tschak', i * e, 0.32);
-        trommel(b, 'tss', i * e, 0.22);
-        if (i % 4 === 0) akkord(b, [grund, grund + 7, grund + 12], i * e, e * 3.6, 0.035, 'sawtooth', { filter: 1600 });
-        if (mel[i] !== null) stimmeLaut(b, mel[i] + 12, i * e, (mel[i + 1] === null ? 2 : 1) * e * 0.92, 0.05);
-      }
-      akkord(b, [0, 7, 12, 15], 16 * e, 0.9, 0.05, 'sawtooth', { filter: 2200 });
-      stimmeLaut(b, 36, 16 * e, 0.8, 0.05);
-      trommel(b, 'bumm', 16 * e, 0.5); trommel(b, 'krach', 16 * e, 0.18);
-    } else {
-      // Superschlag: Einschlag, dann eine Fanfare in Dur über doppelt so schnellem Schlagzeug
-      const e = 0.163;
-      const mel = [12, null, 12, 16, 19, null, null, 16, 20, null, 20, 19, 22, null, 22, 24, 28, null, null, null, 31, null, 28, null];
-      trommel(b, 'wumm', 0, 0.9); trommel(b, 'krach', 0, 0.3);
-      for (let i = 0; i < 24; i++) {
-        const grund = i < 8 ? 0 : i < 12 ? -4 : i < 16 ? -2 : 0, dur = 4;   // alle drei Akkorde in Dur
-        klang(b, grund - 12, i * e, e * 0.85, 0.2, 'sawtooth', { filter: 700 });
-        if (i % 2 === 0) trommel(b, 'bumm', i * e, 0.45);
-        if (i % 4 === 2) trommel(b, 'tschak', i * e, 0.34);
-        trommel(b, 'tss', i * e, 0.2);
-        if (i % 8 === 0) trommel(b, 'pauke', i * e, 0.4);
-        if (i % 4 === 0) akkord(b, [grund, grund + dur, grund + 7, grund + 12], i * e, e * 3.7, 0.03, 'sawtooth', { filter: 1900 });
-        if (mel[i] !== null) {
-          let lang = 1; while (i + lang < 24 && mel[i + lang] === null) lang++;
-          stimmeLaut(b, mel[i] + 12, i * e, lang * e * 0.94, 0.055);
-        }
-      }
-      akkord(b, [0, 4, 7, 12, 16], 24 * e, 1.3, 0.045, 'sawtooth', { filter: 2600 });
-      stimmeLaut(b, 36, 24 * e, 1.2, 0.055);
-      trommel(b, 'wumm', 24 * e, 0.6); trommel(b, 'krach', 24 * e, 0.25);
-    }
+      akkord(b, [0, L.leiter[2], 7, 12, 19], n * e, 0.55, 0.055, 'sawtooth', { filter: 2200 });
+      trommel(b, 'bumm', n * e, 0.5);
+    } else liedSpielen(b, L);
+  } catch (e) { /* Musik ist Beiwerk */ }
+}
+// Spannung im Einloch-Film: ein Ton, der steigt, dazu ein Herzschlag, der schneller wird. Kurz vor dem Fall: Stille.
+function musikSpannung(bis) {
+  if (!musikBereit()) return;
+  try {
+    const b = musikBusNeu(1.2), m = Math.max(0.3, bis - 0.14);
+    klang(b, 0, 0, m, 0.1, 'sawtooth', { gleit: 7, an: m * 0.9, halten: true, filter: 300, filterBis: 2600, verstimmt: 9 });
+    klang(b, 7, 0, m, 0.07, 'sawtooth', { gleit: 14, an: m * 0.9, halten: true, filter: 300, filterBis: 2600, verstimmt: -9 });
+    let t = 0, abstand = 0.62;
+    while (t < m - 0.2) { trommel(b, 'pauke', t, 0.5); trommel(b, 'pauke', t + 0.15, 0.3); t += abstand; abstand = Math.max(0.3, abstand * 0.86); }
+    const n = Math.floor(Math.min(m, 1) / 0.07);
+    for (let i = 0; i < n; i++) trommel(b, 'tss', m - (n - i) * 0.07, 0.15 + 0.3 * i / n);
   } catch (e) { /* Musik ist Beiwerk */ }
 }
 // Kurze Stücke zum Ergebnis: super (Eagle und besser), jubel (Birdie), ok (Par), gloom (Bogey und mehr), nass, aus
@@ -1758,6 +1850,7 @@ let schlagRang = 2;      // Rang des letzten Schlags: färbt die Flugspur
 let schlagZaehler = 0;   // zählt die Schläge: wechselt Wörter, Melodien und Tonart ab
 let szene = null;        // { t, stufe, putt, plan, weiter, getroffen, wort, i }
 let reaktion = null;     // { art, t, dauer, i }: Gesicht zum Ergebnis
+let film = null;         // Einloch-Film: { t, i, art, name, unter, schnitte, fall, dauer, gefallen }
 let effekte = [];        // Wellen und Staub, wo der Ball aufkommt
 let ruckeln = 0;         // das Bild wackelt um so viele Punkte
 
@@ -1775,7 +1868,7 @@ const PUTT_PLAN = { treffer: 0.5, dauer: 0.62, band: 0.2 };
 // Wie gut war der Schlag? Es zählt, wie genau die Kraft zum Ziel passt und wie gerade die Schlagfläche stand.
 function rangFuer(kraft, kurve, sp) {
   const abw = Math.abs(kraft / noetigeKraft(sp) - 1), k = Math.abs(kurve);
-  if (abw <= 0.04 && k < 0.12) return 4;
+  if (abw <= 0.02 && k < 0.06) return 4;     // Superschlag: Kraft auf 2 % genau und fast völlig gerade
   if (abw <= 0.09 && k < 0.22) return 3;
   if (abw <= 0.17 && k < 0.4) return 2;
   if (abw <= 0.3 && k < 0.7) return 1;
@@ -1786,10 +1879,11 @@ function rangFuer(kraft, kurve, sp) {
 function szeneStarten(stufe, putt, weiter) {
   schlagRang = stufe;
   schlagZaehler++;
-  tonart = TONARTEN[schlagZaehler % TONARTEN.length];
+  lied = liedZiehen(stufe);     // jedes Mal ein anderes der 20 Lieder dieses Rangs
+  tonart = lied.ton;
   if (!animeAn || (putt && stufe < 3)) return false;
   const plan = putt ? PUTT_PLAN : RANG[stufe];
-  szene = { t: 0, stufe, putt, plan, weiter, getroffen: false, wort: RANG[stufe].worte[schlagZaehler % RANG[stufe].worte.length], i: aktiv };
+  szene = { t: 0, stufe, putt, plan, weiter, getroffen: false, spin: putt ? 0 : ziel.spin, wort: RANG[stufe].worte[schlagZaehler % RANG[stufe].worte.length], i: aktiv };
   if (weiter) zustand = 'szene';
   document.body.classList.add('kino');
   musikAnlauf(stufe, putt, plan.treffer);
@@ -1821,11 +1915,52 @@ function szeneUeberspringen() {
 }
 // Alles Laufende wegräumen: neues Loch, Titel, Menü
 function animeAufraeumen() {
-  szene = null; reaktion = null; effekte = []; ruckeln = 0;
+  szene = null; reaktion = null; film = null; effekte = []; ruckeln = 0;
   leinwand.style.transform = '';
   document.body.classList.remove('kino', 'gesicht');
   musikStopp(0.2);
 }
+// ----- Einloch-Film -----
+// Fällt der Ball ins Loch, läuft ein kurzer Film mit harten Schnitten, wie im Anime: der Ball rollt und rollt,
+// Schnitt auf das gebannte Gesicht, wieder der Ball, die Augen, der Ball am Lochrand, dann fällt er.
+// Je besser das Ergebnis, desto länger wird die Spannung gezogen. Am Ende steht das Ergebnis mit der Figur.
+// Der Ball ist da schon im Loch: Der Film ändert nichts am Spiel. Tippen oder A springt zum Fall.
+const FILM_ABLAUF = {
+  super: [['ball', 0.9], ['gesicht', 0.7], ['ball', 0.8], ['rivale', 0.7], ['augen', 0.55], ['loch', 0.9], ['gesicht', 0.5], ['rand', 1.2]],
+  jubel: [['ball', 0.9], ['gesicht', 0.7], ['loch', 0.9], ['augen', 0.5], ['rand', 1.05]],
+  ok: [['ball', 0.7], ['gesicht', 0.6], ['rand', 0.9]],
+  gloom: [['ball', 0.6], ['gesicht', 0.55], ['rand', 0.7]],
+};
+const FILM_ENDE = { super: 2.9, jubel: 2.4, ok: 1.9, gloom: 1.8 };
+function filmStarten(i, schlaege, par) {
+  const unter = schlaege - par, art = schlaege === 1 || unter <= -2 ? 'super' : unter === -1 ? 'jubel' : unter === 0 ? 'ok' : 'gloom';
+  if (sendet()) runde.sende({ t: 'f', i, s: schlaege, p: par });
+  const schnitte = [];
+  let t0 = 0;
+  for (const [bild, dauer] of FILM_ABLAUF[art]) {
+    if (bild === 'rivale' && spieler.length < 2) continue;
+    schnitte.push({ bild, von: t0, bis: t0 + dauer, nr: schnitte.filter((x) => x.bild === bild).length });
+    t0 += dauer;
+  }
+  const wer = (spieler[i] && spieler[i].name) || figurVon(i).name;
+  film = { t: 0, i, art, name: ergebnisName(schlaege, par), unter: `${wer}: ${schlaege} ${schlaege === 1 ? 'Schlag' : 'Schläge'}`, schnitte, fall: t0, dauer: t0 + FILM_ENDE[art], gefallen: false };
+  document.body.classList.add('kino');
+  musikSpannung(t0);
+  return film.dauer;
+}
+function filmSchritt(dt) {
+  const f = film;
+  f.t += dt;
+  if (!f.gefallen && f.t >= f.fall) {
+    f.gefallen = true;
+    const froh = f.art === 'super' || f.art === 'jubel';
+    if (!fern.an) { ton('loch'); if (froh) { setTimeout(() => ton('jubel'), 350); summe([40, 60, 40]); } }
+    musikErgebnis(f.art);
+    ruckeln = Math.max(ruckeln, f.art === 'super' ? 14 : f.art === 'jubel' ? 8 : 3);
+  }
+  if (f.t >= f.dauer) { film = null; if (!szene) document.body.classList.remove('kino'); }
+}
+function filmUeberspringen() { if (film && !film.gefallen) film.t = Math.max(film.t, film.fall - 0.2); }
 // Gesicht zum Ergebnis, mit kurzem Musikstück. Geht auch an das zweite Gerät.
 function reaktionZeigen(art, i) {
   if (sendet()) runde.sende({ t: 'r', a: art, i });
@@ -1840,6 +1975,7 @@ function animeSchritt(dt) {
   for (const e of effekte) e.t += dt;
   if (effekte.length) effekte = effekte.filter((e) => e.t < e.dauer);
   if (reaktion) { reaktion.t += dt; if (reaktion.t >= reaktion.dauer) reaktion = null; }
+  if (film) filmSchritt(dt);
   document.body.classList.toggle('gesicht', !!reaktion);   // solange das Gesicht zu sehen ist, weichen die Knöpfe am Rand
   // Wackeln klingt ab. Verschoben wird die ganze Leinwand.
   if (ruckeln > 0.2) {
@@ -2054,6 +2190,7 @@ function zeichneAuge(fig, gesicht, glut, t, seite) {
   let h = fig.augen === 'scharf' ? 0.74 : 1;
   if (gesicht === 'naja') h *= 0.6;
   if (gesicht === 'schrei') h *= 0.86;
+  if (gesicht === 'bang') h *= 1.1;
   if (zwinkern) {
     g.beginPath(); g.moveTo(-0.23, 0.04); g.quadraticCurveTo(0.02, 0.16, 0.27, 0.0); g.strokeStyle = dunkel; g.lineWidth = 0.06; g.lineCap = 'round'; g.stroke();
     return;
@@ -2069,7 +2206,8 @@ function zeichneAuge(fig, gesicht, glut, t, seite) {
   g.save();
   weiss(); g.fillStyle = '#fff'; g.fill(); g.clip();
   // Iris: oben dunkel, unten leuchtend
-  const ry = 0.27 * (0.55 + 0.45 * h) * (gesicht === 'schrei' ? 0.9 : 1), rx = gesicht === 'schrei' ? 0.14 : 0.165;
+  const klein = gesicht === 'bang' ? 0.7 : 1;      // vor Schreck wird die Iris klein
+  const ry = 0.27 * (0.55 + 0.45 * h) * (gesicht === 'schrei' ? 0.9 : 1) * klein, rx = (gesicht === 'schrei' ? 0.14 : 0.165) * klein;
   const verlauf = g.createLinearGradient(0, -ry, 0, ry);
   verlauf.addColorStop(0, farbMisch(farbe, '#0a0828', 0.7)); verlauf.addColorStop(0.5, farbe); verlauf.addColorStop(1, farbMisch(farbe, '#ffffff', 0.45));
   g.beginPath(); g.ellipse(0.015, 0.0, rx, ry, 0, 0, ZWEI_PI); g.fillStyle = verlauf; g.fill();
@@ -2099,7 +2237,7 @@ function zeichneAuge(fig, gesicht, glut, t, seite) {
   g.lineWidth = 0.03; g.beginPath(); g.moveTo(0.22, 0.2 * h); g.quadraticCurveTo(0.12, 0.28 * h, 0.0, 0.28 * h); g.stroke();
 }
 // Der Kopf von vorn. Gezeichnet um den Nullpunkt mit Radius 1 (y nach unten).
-// gesicht: ernst | lachen | schrei | freude | schock | naja. glut 0 bis 1: Die Haare stellen sich auf und werden golden.
+// gesicht: ernst | lachen | schrei | freude | schock | naja | bang (gebannt: große Augen, offener Mund). glut 0 bis 1: Die Haare stellen sich auf und werden golden.
 // teil: 'hinten' malt nur die Haare hinter dem Kopf (vor dem Körper zu rufen), 'vorn' den Rest, ohne Angabe beides.
 function zeichneKopf(fig, o) {
   const glut = o.glut || 0, t = o.t || 0, gesicht = o.gesicht || 'ernst', strich = 0.042;
@@ -2159,6 +2297,7 @@ function zeichneKopf(fig, o) {
   };
   if (gesicht === 'schrei') mundOffen(0.6, 0.2, 0.36);
   else if (gesicht === 'freude') mundOffen(0.6, 0.24, 0.28);
+  else if (gesicht === 'bang') mundOffen(0.64, 0.13, 0.27);
   else if (gesicht === 'lachen') {
     g.lineWidth = 0.05; g.beginPath(); g.moveTo(-0.17, 0.68); g.quadraticCurveTo(0, 0.82, 0.17, 0.68); g.stroke();
     g.lineWidth = 0.03; g.beginPath(); g.moveTo(-0.2, 0.66); g.lineTo(-0.16, 0.69); g.moveTo(0.2, 0.66); g.lineTo(0.16, 0.69); g.stroke();
@@ -2196,7 +2335,7 @@ function zeichneKopf(fig, o) {
   // Brauen: wie im Anime über den Haaren
   g.fillStyle = farbMisch(haar, TINTE, 0.62);
   const innen = gesicht === 'schrei' ? 0.24 : gesicht === 'ernst' ? 0.1 : gesicht === 'naja' ? -0.03 : -0.08;
-  const braueY = gesicht === 'schock' ? -0.5 : gesicht === 'freude' ? -0.42 : -0.33;
+  const braueY = gesicht === 'schock' || gesicht === 'bang' ? -0.5 : gesicht === 'freude' ? -0.42 : -0.33;
   for (const s of [-1, 1]) {
     g.beginPath(); g.moveTo(s * 0.7, braueY - 0.03);
     g.quadraticCurveTo(s * 0.46, braueY - 0.11, s * 0.2, braueY + innen - 0.035);
@@ -2206,7 +2345,7 @@ function zeichneKopf(fig, o) {
   }
   zeichneExtra(fig, glut, t, strich);
   // Schweißtropfen
-  if (gesicht === 'schock' || gesicht === 'naja') {
+  if (gesicht === 'schock' || gesicht === 'naja' || gesicht === 'bang') {
     const ty = -0.45 + ((t * 0.5) % 0.4);
     g.beginPath(); g.moveTo(1.0, ty - 0.24); g.quadraticCurveTo(1.2, ty + 0.1, 1.0, ty + 0.12); g.quadraticCurveTo(0.8, ty + 0.1, 1.0, ty - 0.24); g.closePath();
     g.fillStyle = '#a9e4ff'; g.fill(); g.strokeStyle = TINTE; g.lineWidth = 0.045; g.stroke();
@@ -2660,6 +2799,23 @@ function zeichneSzene() {
   g.restore();
   bandRand(cy, halb, schraeg);
 }
+// Spin gehört zum Schlag: Nach dem Treffer steht groß im Bild, welcher Spin auf dem Ball ist, daneben dreht sich ein Ball
+function zeichneSpinWort() {
+  const z = szene;
+  if (!z || !z.spin || z.t < z.plan.treffer + 0.1) return;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const alter = z.t - z.plan.treffer - 0.1, back = z.spin < 0, farbe = back ? '#5cc0ff' : '#ffa23a';
+  const gr = Math.min(W * 0.085, H * 0.06, 46), y = z.stufe === 4 ? H * 0.84 : H * (nutzMitte() + RANG[z.stufe].band * 0.5 * nutzHoehe() / H) + gr * 1.5;
+  const yy = Math.min(y, H - gr * 1.4), bx = W * 0.2, r = gr * 0.72;
+  // Ball mit Drehpfeilen
+  g.beginPath(); g.arc(bx, yy, r, 0, ZWEI_PI); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = TINTE; g.lineWidth = 3; g.stroke();
+  g.lineCap = 'round';
+  for (const k of [0, 1]) {
+    const w = (back ? -1 : 1) * z.t * 16 + k * Math.PI;
+    g.beginPath(); g.arc(bx, yy, r + 7, w, w + 1.8); g.strokeStyle = TINTE; g.lineWidth = 8; g.stroke(); g.strokeStyle = farbe; g.lineWidth = 4.5; g.stroke();
+  }
+  comicText(SPIN_NAME[z.spin].toUpperCase() + '!', W * 0.6, yy, gr, { dreh: -0.05, gross: 1 + 1.5 * Math.exp(-alter * 14), oben: '#ffffff', unten: farbe, breit: W * 0.62 });
+}
 // Rang S: der ganze Bildschirm
 function zeichneSuperSzene(z) {
   const p = z.plan, t = z.t, nach = t - p.treffer;
@@ -2757,6 +2913,18 @@ function zeichneEffekte() {
   for (const e of effekte) {
     const p = schirmPunkt(e.x, e.y);
     if (!p) continue;
+    if (e.art === 'back' || e.art === 'top') {
+      // Spin greift: Wort am Ball, dazu Wirbel (Backspin) oder Pfeile nach vorn (Topspin)
+      const u = e.t / e.dauer, back = e.art === 'back', farbe = back ? '#5cc0ff' : '#ffa23a';
+      g.save(); g.globalAlpha = Math.min(1, (1 - u) * 2.5); g.lineCap = 'round';
+      for (let k = 0; k < 3; k++) {
+        const r = 14 + k * 9 + u * 18, w = (back ? -1 : 1) * (e.t * 9 + k * 2.1);
+        g.beginPath(); g.arc(p.x, p.y, r, w, w + 1.9); g.strokeStyle = TINTE; g.lineWidth = 6; g.stroke(); g.strokeStyle = k % 2 ? '#ffffff' : farbe; g.lineWidth = 3; g.stroke();
+      }
+      g.restore();
+      if (u < 0.92) comicText(back ? 'BACKSPIN!' : 'TOPSPIN!', klemme(p.x, W * 0.3, W * 0.7), p.y - 44 - u * 14, Math.min(30, W * 0.075), { dreh: -0.08, gross: 1 + 1.2 * Math.exp(-e.t * 14), oben: '#ffffff', unten: farbe, breit: W * 0.6 });
+      continue;
+    }
     const u = e.t / e.dauer, r = (18 + e.stufe * 16) * (0.25 + u);
     g.strokeStyle = e.stufe === 4 ? `rgba(255,225,90,${1 - u})` : `rgba(255,255,255,${0.9 * (1 - u)})`;
     g.lineWidth = (2 + e.stufe) * (1 - u) + 0.5;
@@ -2819,6 +2987,144 @@ function zeichneReaktion() {
     oben: froh ? '#fff36b' : '#ffffff', unten: froh ? '#ff5a1f' : r.art === 'ok' ? '#c8ffd0' : '#9fb4ff' });
   g.restore();
   bandRand(cy, halb, schraeg);
+}
+// Der große Ball im Film: weiß mit Schatten, die Dellen drehen sich mit (roll = Winkel)
+function filmBall(x, y, r, roll, farbe) {
+  g.beginPath(); g.arc(x, y, r, 0, ZWEI_PI); g.fillStyle = '#ffffff'; g.fill();
+  g.save(); g.clip();
+  g.fillStyle = 'rgba(70,80,150,0.28)'; g.beginPath(); g.arc(x - r * 0.28, y - r * 0.3, r * 1.12, 0, ZWEI_PI); g.rect(x - r * 2, y - r * 2, r * 4, r * 4); g.fill('evenodd');
+  // Dellen und ein Streifen in der Ballfarbe: An ihnen sieht man, dass der Ball rollt
+  g.fillStyle = 'rgba(60,70,130,0.3)';
+  for (let k = 1; k < 26; k++) { const w = k * 2.39996 + roll, d = r * 0.92 * Math.sqrt(k / 26); g.beginPath(); g.arc(x + Math.cos(w) * d, y + Math.sin(w) * d, r * 0.06, 0, ZWEI_PI); g.fill(); }
+  g.strokeStyle = farbe === '#ffffff' ? '#e8413a' : farbe; g.lineWidth = r * 0.16; g.beginPath(); g.arc(x, y, r * 0.6, roll, roll + 1.5); g.stroke();
+  g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.ellipse(x - r * 0.4, y - r * 0.45, r * 0.2, r * 0.12, -0.6, 0, ZWEI_PI); g.fill();
+  g.restore();
+  g.beginPath(); g.arc(x, y, r, 0, ZWEI_PI); g.strokeStyle = TINTE; g.lineWidth = Math.max(3, r * 0.07); g.stroke();
+}
+function zeichneFilm() {
+  const f = film;
+  if (!f) return;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const fig = figurVon(f.i), t = f.t, F = PLATZ.farben, klein = Math.min(W, H);
+  const ballFarbe = (spieler[f.i] && spieler[f.i].farbe) || '#ffffff';
+  const zittern = (staerke) => [Math.sin(t * 61) * staerke, Math.cos(t * 47) * staerke];
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  if (t < f.fall) {
+    const sch = f.schnitte.find((x) => t < x.bis) || f.schnitte[f.schnitte.length - 1];
+    const u = klemme((t - sch.von) / (sch.bis - sch.von), 0, 1), fort = sch.von / f.fall;
+    if (sch.bild === 'ball') {
+      // Der Ball von der Seite: Er rollt, der Rasen jagt vorbei. Mit jedem Schnitt wird er langsamer und größer.
+      const boden = H * 0.62, tempo = 1.6 - fort * 1.1, r = klein * (0.15 + 0.05 * sch.nr), z = zittern(2);
+      zeichneHimmel(PLATZ.himmel, boden, t * 400 * tempo, t);
+      g.fillStyle = F.gruen; g.fillRect(0, boden, W, H - boden);
+      tempoLinien(0, boden + 6, W, H, t * tempo, F.fairway, 16, 4);
+      tempoLinien(0, boden + 6, W, H, t * tempo * 1.4, 'rgba(255,255,255,0.35)', 8, 9);
+      tempoLinien(0, H * 0.1, W, boden - 10, t * tempo * 0.7, 'rgba(255,255,255,0.3)', 7, 14);
+      g.strokeStyle = F.umriss; g.lineWidth = 4; g.beginPath(); g.moveTo(0, boden); g.lineTo(W, boden); g.stroke();
+      const bx = W * 0.5 + z[0], by = boden + r * 0.3 - r + z[1];
+      g.fillStyle = 'rgba(10,40,20,0.3)'; g.beginPath(); g.ellipse(bx + r * 0.1, boden + r * 0.32, r * 1.05, r * 0.2, 0, 0, ZWEI_PI); g.fill();
+      filmBall(bx, by, r, t * 14 * tempo, ballFarbe);
+      comicText(sch.nr ? 'KULLER … KULLER …' : 'KULLER KULLER', W * 0.5, H * 0.2, Math.min(W * 0.085, 44), { dreh: -0.06 + Math.sin(t * 9) * 0.02, oben: '#ffffff', unten: '#bfe6ff', breit: W * 0.88 });
+    } else if (sch.bild === 'loch') {
+      // Hinter dem Ball her: vorn das Loch mit der Fahne, der Ball rollt darauf zu
+      const hor = H * 0.4;
+      zeichneHimmel(PLATZ.himmel, hor, 0, t);
+      g.fillStyle = F.gruen; g.fillRect(0, hor, W, H - hor);
+      g.fillStyle = F.vorgruen;
+      for (let k = -6; k <= 6; k += 2) { g.beginPath(); g.moveTo(W * 0.5 + k * W * 0.012, hor); g.lineTo(W * 0.5 + (k + 1) * W * 0.012, hor); g.lineTo(W * 0.5 + (k + 1) * W * 0.3, H); g.lineTo(W * 0.5 + k * W * 0.3, H); g.closePath(); g.fill(); }
+      g.strokeStyle = F.umriss; g.lineWidth = 4; g.beginPath(); g.moveTo(0, hor); g.lineTo(W, hor); g.stroke();
+      const lx = W * 0.5, ly = hor + (H - hor) * (0.16 + 0.1 * u), lr = klein * (0.07 + 0.05 * u);
+      g.beginPath(); g.ellipse(lx, ly, lr, lr * 0.3, 0, 0, ZWEI_PI); g.fillStyle = '#10200f'; g.fill(); g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.stroke();
+      const fh = lr * 5.2;
+      g.beginPath(); g.moveTo(lx, ly); g.lineTo(lx, ly - fh); g.strokeStyle = TINTE; g.lineWidth = 7; g.stroke(); g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.stroke();
+      g.beginPath(); g.moveTo(lx, ly - fh); g.lineTo(lx + lr * 1.7, ly - fh + lr * 0.5 + Math.sin(t * 8) * 3); g.lineTo(lx, ly - fh + lr * 1.05); g.closePath(); g.fillStyle = '#ff3b4f'; g.fill(); g.strokeStyle = TINTE; g.lineWidth = 2.5; g.stroke();
+      const r = klein * (0.17 - 0.075 * u), z = zittern(1.5), by = H * (0.9 - 0.2 * u);
+      g.fillStyle = 'rgba(10,40,20,0.3)'; g.beginPath(); g.ellipse(lx, by + r * 0.95, r, r * 0.22, 0, 0, ZWEI_PI); g.fill();
+      filmBall(lx + z[0], by + z[1], r, -t * 9, ballFarbe);
+      fokusLinien(lx, ly, klein * 0.5, Math.hypot(W, H), 26, 'rgba(255,255,255,0.22)', Math.floor(t * 14) + 1);
+      if (f.art !== 'ok' && f.art !== 'gloom') comicText('GEH REIN!!', W * 0.5, H * 0.14, Math.min(W * 0.11, 56), { dreh: -0.05, gross: 1 + 1.4 * Math.exp(-(t - sch.von) * 12), breit: W * 0.9 });
+    } else if (sch.bild === 'gesicht' || sch.bild === 'augen') {
+      // Das Gesicht des Spielers, gebannt. Bei „augen“ so nah, dass nur die Augen ins Bild passen.
+      const nah = sch.bild === 'augen', muede = f.art === 'gloom';
+      const grund = g.createLinearGradient(0, 0, 0, H);
+      if (nah) { grund.addColorStop(0, '#ff5a1f'); grund.addColorStop(1, '#ffd36b'); } else if (muede) { grund.addColorStop(0, '#252a4a'); grund.addColorStop(1, '#4a4f78'); } else { grund.addColorStop(0, '#1b1650'); grund.addColorStop(1, '#6a2d9a'); }
+      g.fillStyle = grund; g.fillRect(0, 0, W, H);
+      if (nah) tempoLinien(0, 0, W, H, t, 'rgba(255,255,255,0.35)', 22, 6);
+      else if (muede) { const zf = zufallsQuelle(13); g.fillStyle = 'rgba(20,16,60,0.5)'; for (let k = 0; k < 26; k++) g.fillRect(zf() * W, 0, 2 + zf() * 4, H * (0.2 + zf() * 0.4)); }
+      else fokusLinien(W / 2, H * 0.48, klein * 0.42, Math.hypot(W, H), 40, 'rgba(255,255,255,0.3)', Math.floor(t * 12) + 1);
+      const z = zittern(muede ? 0 : nah ? 3 : 2), kr = nah ? Math.max(W * 0.62, H * 0.42) * (1 + 0.06 * u) : Math.min(W * 0.3, H * 0.2) * (1 + 0.12 * u);
+      g.save(); g.translate(W / 2 + z[0], (nah ? H / 2 - kr * 0.14 : H * 0.46) + z[1]); g.scale(kr, kr);
+      if (nah) zeichneKopf(fig, { gesicht: 'bang', t }); else zeichneBueste(fig, { gesicht: muede ? 'naja' : 'bang', t });
+      g.restore();
+    } else if (sch.bild === 'rivale') {
+      // Die anderen Spieler schauen entsetzt zu: je ein schräges Feld
+      const andere = spieler.map((sp, k) => k).filter((k) => k !== f.i).slice(0, 3), n = andere.length, schraeg = W * 0.06;
+      andere.forEach((k, nr) => {
+        const x0 = nr / n * W, x1 = (nr + 1) / n * W, fg = figurVon(k);
+        g.save();
+        g.beginPath(); g.moveTo(x0 + (nr ? schraeg : -4), -4); g.lineTo(x1 + (nr < n - 1 ? schraeg : 4), -4); g.lineTo(x1 - (nr < n - 1 ? schraeg : -4), H + 4); g.lineTo(x0 - (nr ? schraeg : 4), H + 4); g.closePath(); g.clip();
+        const grund = g.createLinearGradient(0, 0, 0, H); grund.addColorStop(0, farbMisch(fg.haar, '#1a1048', 0.5)); grund.addColorStop(1, farbMisch(fg.haar, '#ffffff', 0.2));
+        g.fillStyle = grund; g.fillRect(x0 - schraeg, 0, x1 - x0 + schraeg * 2, H);
+        const zf = zufallsQuelle(13 + nr); g.fillStyle = 'rgba(20,16,60,0.45)'; for (let q = 0; q < 12; q++) g.fillRect(x0 + zf() * (x1 - x0), 0, 2 + zf() * 4, H * (0.15 + zf() * 0.3));
+        const kr = Math.min((x1 - x0) * 0.34, H * 0.2), z = zittern(2);
+        g.translate((x0 + x1) / 2 + z[0] * (nr % 2 ? -1 : 1), H * 0.48 + z[1]); g.scale(kr, kr);
+        zeichneBueste(fg, { gesicht: 'schock', t: t + nr });
+        g.restore();
+        if (nr) { g.beginPath(); g.moveTo(x0 + schraeg, -4); g.lineTo(x0 - schraeg, H + 4); g.strokeStyle = TINTE; g.lineWidth = 9; g.stroke(); g.strokeStyle = '#ffffff'; g.lineWidth = 3.5; g.stroke(); }
+      });
+      comicText('!?', W * 0.5, H * 0.16, Math.min(W * 0.2, 90), { gross: 1 + 1.4 * Math.exp(-(t - sch.von) * 12), oben: '#ffffff', unten: '#ff5a5a' });
+    } else {
+      // Am Lochrand, von oben: Der Ball kommt, bleibt auf der Kante hängen, wackelt und fällt
+      g.fillStyle = F.gruen; g.fillRect(0, 0, W, H);
+      g.fillStyle = F.vorgruen; for (let k = 0; k < 8; k += 2) g.fillRect(0, k * H / 8, W, H / 8);
+      const R = klein * 0.2, cx = W * 0.5, cy = H * 0.5, kurz = f.art === 'gloom' || f.art === 'ok';
+      g.beginPath(); g.arc(cx, cy, R, 0, ZWEI_PI); g.fillStyle = '#10200f'; g.fill();
+      g.save(); g.clip(); g.fillStyle = '#2a3d28'; g.beginPath(); g.arc(cx + R * 0.25, cy + R * 0.3, R, 0, ZWEI_PI); g.fill(); g.restore();
+      g.beginPath(); g.arc(cx, cy, R, 0, ZWEI_PI); g.strokeStyle = '#ffffff'; g.lineWidth = 6; g.stroke(); g.strokeStyle = TINTE; g.lineWidth = 2; g.stroke();
+      const kommt = weich(Math.min(1, u / (kurz ? 0.75 : 0.4))), faellt = kurz ? klemme((u - 0.75) / 0.25, 0, 1) : klemme((u - 0.86) / 0.14, 0, 1);
+      const wackeln = kurz || faellt ? 0 : Math.sin(t * 16) * R * 0.05 * Math.min(1, (u - 0.4) * 4);
+      const d = misch(misch(R * 3.2, R * 0.92, kommt), 0, faellt * faellt) + wackeln, r = R * 0.52 * (1 - 0.35 * faellt);
+      g.globalAlpha = 1 - 0.55 * faellt;
+      g.fillStyle = 'rgba(10,40,20,0.3)'; g.beginPath(); g.ellipse(cx - d + r * 0.2, cy + r * 0.25, r, r * 0.9, 0, 0, ZWEI_PI); g.fill();
+      filmBall(cx - d, cy, r, kommt * 9 + wackeln * 0.2, ballFarbe);
+      g.globalAlpha = 1;
+      if (!kurz && u > 0.42 && !faellt) {
+        fokusLinien(cx, cy, klein * 0.44, Math.hypot(W, H), 36, 'rgba(255,255,255,0.3)', Math.floor(t * 14) + 1);
+        comicText('. . .', W * 0.5, H * 0.2, Math.min(W * 0.14, 70), { oben: '#ffffff', unten: '#bfe6ff', dreh: Math.sin(t * 20) * 0.02 });
+      }
+    }
+    // Schnitt: ein weißes Bild, dazu schwarze Balken wie im Kino
+    if (t - sch.von < 0.07) { g.fillStyle = `rgba(255,255,255,${0.9 * (1 - (t - sch.von) / 0.07)})`; g.fillRect(0, 0, W, H); }
+    g.fillStyle = '#0b0818'; g.fillRect(0, 0, W, H * 0.07); g.fillRect(0, H * 0.93, W, H * 0.07);
+    return;
+  }
+  // Das Ergebnis: großer Schriftzug, die Figur jubelt, nickt oder lässt den Kopf hängen
+  const tt = t - f.fall, froh = f.art === 'super' || f.art === 'jubel';
+  const farben = { super: ['#ff9d1f', '#ffe66b'], jubel: ['#ff5fa2', '#ffd36b'], ok: ['#2f8f5a', '#8fe08a'], gloom: ['#252a4a', '#4a4f78'] }[f.art];
+  const grund = g.createLinearGradient(0, 0, 0, H); grund.addColorStop(0, farben[0]); grund.addColorStop(1, farben[1]);
+  g.fillStyle = grund; g.fillRect(0, 0, W, H);
+  const kx = W * 0.5, kr = Math.min(W * 0.26, H * 0.17), huepf = froh ? Math.abs(Math.sin(tt * 9)) * kr * 0.25 : 0, ky = H * 0.6 - huepf;
+  if (froh) {
+    fokusLinien(kx, ky, kr * 1.8, Math.hypot(W, H), 46, 'rgba(255,255,255,0.45)', Math.floor(tt * 12) + 1);
+    // Konfetti
+    const zf = zufallsQuelle(51);
+    for (let k = 0; k < 40; k++) {
+      const x = zf() * W, fall = (tt * (0.25 + zf() * 0.3) + zf()) % 1, w = tt * (3 + zf() * 5) + k;
+      g.save(); g.translate(x + Math.sin(w) * 10, fall * H); g.rotate(w); g.fillStyle = ['#ffffff', '#fff36b', '#ff5fa2', '#5cc0ff', '#7dff8a'][k % 5]; g.fillRect(-5, -3, 10, 6 * Math.abs(Math.cos(w))); g.restore();
+    }
+    if (f.art === 'super') zeichneAura(kx, ky + kr * 3.2, kr * 6.5, 1, tt);
+  } else if (f.art === 'gloom') {
+    const zf = zufallsQuelle(13); g.fillStyle = 'rgba(20,16,60,0.5)';
+    for (let k = 0; k < 26; k++) g.fillRect(zf() * W, 0, 2 + zf() * 4, H * (0.2 + zf() * 0.4));
+  }
+  g.save(); g.translate(kx, ky); g.scale(kr, kr);
+  zeichneBueste(fig, { glut: f.art === 'super' ? 1 : 0, gesicht: froh ? 'freude' : f.art === 'ok' ? 'lachen' : 'naja', t: tt, jubel: froh });
+  g.restore();
+  if (tt < 0.5) comicText('PLOPP!', W * 0.78, H * 0.4, Math.min(W * 0.08, 40), { dreh: 0.12, oben: '#ffffff', unten: '#bfe6ff', gross: 1 + 1.2 * Math.exp(-tt * 14) });
+  comicText(f.name.toUpperCase(), W * 0.5, H * 0.2, Math.min(W * 0.17, H * 0.11), { dreh: -0.06, breit: W * 0.92, gross: 1 + 2 * Math.exp(-tt * 12),
+    oben: froh ? '#fff36b' : '#ffffff', unten: froh ? '#ff5a1f' : f.art === 'ok' ? '#c8ffd0' : '#9fb4ff' });
+  if (tt > 0.25) comicText(f.unter, W * 0.5, H * 0.2 + Math.min(W * 0.17, H * 0.11) * 0.95, Math.min(W * 0.06, 30), { dreh: -0.06, breit: W * 0.9, oben: '#ffffff', unten: '#ffffff' });
+  if (tt < 0.1) { g.fillStyle = `rgba(255,255,255,${1 - tt / 0.1})`; g.fillRect(0, 0, W, H); }
 }
 // Hintergrund des Titels: Abendhimmel, Strahlen, die erste Figur in voller Glut
 function zeichneTitelBild(zeit) {
@@ -3088,8 +3394,16 @@ function zeichneZiel(px) {
   // Auslauf
   // Auslauf, mit Spin länger oder kürzer, bei starkem Backspin zurück
   const roll = weite * s.roll * sw.roll, rs = roll < 0 ? -r : r;
-  g.strokeStyle = ziel.spin ? 'rgba(255,216,79,0.75)' : 'rgba(255,255,255,0.35)'; g.lineWidth = px * 2;
+  const spinFarbe = ziel.spin < 0 ? '#5cc0ff' : ziel.spin > 0 ? '#ffa23a' : 'rgba(255,255,255,0.35)';
+  if (ziel.spin) { g.strokeStyle = TINTE; g.lineWidth = px * 7; g.beginPath(); g.moveTo(ex + dx * rs, ey + dy * rs); g.lineTo(ex + dx * (rs + roll), ey + dy * (rs + roll)); g.stroke(); }
+  g.strokeStyle = spinFarbe; g.lineWidth = px * (ziel.spin ? 4 : 2);
   g.beginPath(); g.moveTo(ex + dx * rs, ey + dy * rs); g.lineTo(ex + dx * (rs + roll), ey + dy * (rs + roll)); g.stroke();
+  if (ziel.spin) {
+    // Pfeilspitze am Ende des Auslaufs
+    const sx = ex + dx * (rs + roll), sy = ey + dy * (rs + roll), v = Math.sign(roll) || 1, gr = px * 9;
+    g.beginPath(); g.moveTo(sx + dx * v * gr, sy + dy * v * gr); g.lineTo(sx - dy * gr * 0.7, sy + dx * gr * 0.7); g.lineTo(sx + dy * gr * 0.7, sy - dx * gr * 0.7); g.closePath();
+    g.fillStyle = spinFarbe; g.fill(); g.strokeStyle = TINTE; g.lineWidth = px * 1.5; g.stroke();
+  }
   // Wind verschiebt den Landepunkt: als kleiner Pfeil
   const T = Math.sqrt(8 * s.hoehe * sw.apex / 9.81);
   const wx = wind.x * T * 0.45, wy = wind.y * T * 0.45;
@@ -3131,6 +3445,16 @@ function zeichneBaelle() {
       const puls = 1 + 0.25 * Math.sin(performance.now() / 220);
       g.strokeStyle = 'rgba(255,255,255,0.7)'; g.lineWidth = 2;
       g.beginPath(); g.arc(bb.ball.x, bb.ball.y, bb.r + 8 * puls, 0, ZWEI_PI); g.stroke();
+    }
+    const dreht = i === aktiv ? (zustand === 'flug' && flug ? flug.spin : zustand === 'rollen' && rollen ? rollen.spin : 0) || 0 : 0;
+    if (dreht) {
+      // Spin: zwei Bögen wirbeln um den Ball, blau rückwärts (Backspin), orange vorwärts (Topspin)
+      const farbe = dreht < 0 ? '#5cc0ff' : '#ffa23a', w = Math.sign(dreht) * spielZeit * (10 + Math.abs(dreht) * 6), rr = bb.r + 5 + Math.abs(dreht) * 2;
+      g.lineCap = 'round';
+      for (const k of [0, 1]) {
+        g.beginPath(); g.arc(bb.ball.x, bb.ball.y, rr, w + k * Math.PI, w + k * Math.PI + 1.7);
+        g.strokeStyle = TINTE; g.lineWidth = 5.5; g.stroke(); g.strokeStyle = farbe; g.lineWidth = 3; g.stroke();
+      }
     }
     g.fillStyle = sp.farbe; g.strokeStyle = TINTE; g.lineWidth = 2;
     g.beginPath(); g.arc(bb.ball.x, bb.ball.y, bb.r, 0, ZWEI_PI); g.fill(); g.stroke();
@@ -3575,9 +3899,11 @@ function aktualisiereAnzeige() {
   $('#schlaeger span').textContent = s.putter ? `bis ${Math.round(putterWeite(sp))} m`
     : `${Math.round(schlaegerWeite(sp) * spinWerte(ziel.spin).carry)} m${ziel.spin ? ' · ' + SPIN_KURZ[ziel.spin] : ''}`;
   const spinK = $('#spinKnopf');
-  spinK.hidden = !!s.putter;
-  spinK.textContent = SPIN_KURZ[ziel.spin];
-  spinK.classList.toggle('an', ziel.spin !== 0);
+  spinK.hidden = !!s.putter || zustand === 'laden';
+  $('#spinText b').textContent = SPIN_NAME[ziel.spin] || 'Spin';
+  $('#spinText small').textContent = { '-2': 'zieht zurück', '-1': 'bleibt liegen', 0: 'ohne · tippen', 1: 'rollt weiter', 2: 'rollt sehr weit' }[ziel.spin];
+  $('#spinBall').style.setProperty('--spin', ziel.spin);
+  spinK.classList.toggle('back', ziel.spin < 0); spinK.classList.toggle('top', ziel.spin > 0);
   spinK.disabled = zustand !== 'zielen';
   if (s.putter || zustand !== 'zielen') $('#spinWahl').hidden = true;
   for (const b of document.querySelectorAll('[data-spin]')) b.classList.toggle('an', +b.dataset.spin === ziel.spin);
@@ -3886,6 +4212,7 @@ leinwand.addEventListener('pointerdown', (e) => {
   audioStart();
   if (fern.an) return;
   if (zustand === 'intro') { introZeit = 0; return; }
+  if (film) { filmUeberspringen(); return; }
   if (zustand === 'szene') { szeneUeberspringen(); return; }
   if (zustand !== 'zielen') return;
   zug = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), weg: 0 };
@@ -3968,6 +4295,7 @@ window.addEventListener('keyup', (e) => {
 });
 function knopfA(runter) {
   audioStart();
+  if (film) { if (runter) filmUeberspringen(); return; }
   if (zustand === 'intro') { if (runter) introZeit = 0; return; }
   if (zustand === 'szene') { if (runter) szeneUeberspringen(); return; }
   if (runter && zustand === 'zielen') meterStart();
@@ -4151,7 +4479,8 @@ runde.beiDaten = (d, von) => {
   else if (d.t === 'i') infoSetzen(String(d.h || ''), +d.ms || 5000);
   else if (d.t === 't' && FERN_TOENE.has(d.a)) ton(d.a);
   else if (d.t === 'r' && REAKTION_WORT[d.a]) reaktionZeigen(d.a, klemme(d.i | 0, 0, 3));
-  else if (d.t === 'e') effekt(d.a === 'sand' ? 'sand' : 'welle', +d.x || 0, +d.y || 0, klemme(d.s | 0, 0, 4));
+  else if (d.t === 'f') filmStarten(klemme(d.i | 0, 0, 3), klemme(d.s | 0, 1, 99), klemme(d.p | 0, 3, 5));
+  else if (d.t === 'e') effekt(['sand', 'back', 'top'].includes(d.a) ? d.a : 'welle', +d.x || 0, +d.y || 0, klemme(d.s | 0, 0, 4));
 };
 
 // Auf dem Schläger: Stand und Live-Daten schicken
@@ -4435,7 +4764,9 @@ function zeichne() {
   if (perspAktiv()) { zeichnePersp(spielZeit); zeichneStimmung(spielZeit, false); } else { zeichneLoch(spielZeit); zeichneStimmung(spielZeit, true); }
   zeichneEffekte();
   zeichneSzene();
+  zeichneSpinWort();
   zeichneReaktion();
+  zeichneFilm();
   if (!$('#spielAnzeige').hidden) zeichneWind();
   if (fern.an) zeichneFernSchwung();
 }
