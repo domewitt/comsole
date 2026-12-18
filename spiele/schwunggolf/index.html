@@ -1260,7 +1260,7 @@ function messMerke(a, mehr) { if (mess.an && sendet()) runde.sende(Object.assign
 function messSenden(jetzt) {
   if (!mess.an) return;
   const tz = ac ? ac.state : 'kein';
-  if (tz !== mess.ton) { mess.ton = tz; messMerke('ton', { s: tz }); }
+  if (tz !== mess.ton) { mess.ton = tz; messMerke('ton', { s: tz, sitzung: navigator.audioSession ? String(navigator.audioSession.type) : 'keine', laut: hauptLaut ? hauptLaut.gain.value : -1 }); }
   if (schwung.zustand !== mess.schwung) { mess.schwung = schwung.zustand; messMerke('schwung', { s: schwung.zustand, w: Math.round(schwung.winkel || 0), o: Math.round(schwung.oben || 0) }); }
   if (mess.roh.length && jetzt - mess.zeit >= 150) { mess.zeit = jetzt; runde.sende({ t: 'roh', d: mess.roh }); mess.roh = []; }
 }
@@ -1668,8 +1668,13 @@ function meterAbbrechen() { if (zustand === 'laden') { meter.an = false; zustand
 
 // ---------- Töne (alle im Code erzeugt) ----------
 let ac = null, hauptLaut = null, rauschen = null;
+// iPhone und iPad schalten Spieltöne aus dem Browser stumm, solange der Klingelton-Schalter auf lautlos steht
+// (die Sprachausgabe war davon nicht betroffen, darum fiel es erst ohne sie auf). Als „Wiedergabe“ angemeldet,
+// klingt das Spiel wie ein Video auch bei lautlosem Schalter. Die Lautstärke-Tasten gelten weiter.
+function tonSitzung() { try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) { /* ältere Geräte */ } }
 function audioStart() {
   if (STUMM || ac) return;
+  tonSitzung();
   try {
     ac = new (window.AudioContext || window.webkitAudioContext)();
     hauptLaut = ac.createGain(); hauptLaut.gain.value = 0.7; hauptLaut.connect(ac.destination);
