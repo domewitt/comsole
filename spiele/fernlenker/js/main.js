@@ -11,6 +11,10 @@
 //   funke { t:'p', a:[[id,x,y,z,w,vx,vz,vy,s,zustand], …] }  20× pro Sekunde: meine Autos (Gastgeber: auch die KI)
 //   sende { t:'w', d } Schuss/Ablage · { t:'h', g, a, art } Treffer · { t:'j', a } Störsender · { t:'b', a } Blitz · { t:'k', n } Kiste weg
 //   sende { t:'z', a, zeit, beste } im Ziel · { t:'ende', liste, cup } Ergebnis · { t:'abbruch' } zurück ins Menü
+// Handy als Controller für ein anderes Gerät der Runde (siehe „Handy als Controller“ weiter unten):
+//   sende { t:'fern', z, auto }                     an alle: ich bin Controller für Platz z (z null: ich fahre wieder selbst)
+//   sende/funke { t:'c', n, p:[Knöpfe, x, y, RT, LT, Lenkrad?] }  Handy -> Bildschirm: was gedrückt ist (sende bei Knöpfen, sonst funke); mit Lenkrad ist x die Neigung
+//   funke { t:'cs', m, dabei, r, n, ru, rn, it, me, … }  Bildschirm -> Handy: Platz, Runde, Gegenstand, Meldung
 import * as THREE from 'three';
 import { STRECKEN, baueStrecke, finde, punktBei } from './strecken.js';
 import { Auto, PHYSIK, AUTOTYPEN, autoTyp } from './auto.js';
@@ -72,7 +76,7 @@ addEventListener('resize', groesse);
 
 const ton = new Ton();
 const ein = new Eingabe();
-ein.beiAktivitaet = () => { ton.starten(); if (einst.musik && !ton.musikLaeuft) ton.musik(true); };
+ein.beiAktivitaet = () => { ton.starten(); if (einst.musik && !ton.musikLaeuft && !fernAn()) ton.musik(true); };
 
 // ---------- Spielzustand ----------
 const effekte = new Effekte(szene, einst.grafik > 0);
@@ -97,6 +101,21 @@ let wahl = 0, pauseWahl = 0, pause = false;
 let sichten = [];          // [{ x, y, b, h, kamera, auto, el }]
 let zeitAlt = performance.now(), funkZeit = 0;
 let autopilot = PARAM.has('autopilot'); // zum Prüfen: eigene Autos fährt die KI
+
+// ---------- Handy als Controller ----------
+// In einer Runde kann ein Gerät (das Handy) statt selbst zu fahren Controller für ein anderes Gerät sein, wie der
+// Schläger beim Schwunggolf: Es schickt nur, was gedrückt wird. Das andere Gerät (der Bildschirm: Fernseher, Tablet,
+// Laptop) fährt das Auto und zeigt es. Dort ist das Handy ein weiterer Controller (Quelle 'fern<Platz>') neben den
+// echten Controllern am Gerät. Der Gastgeber kann nicht Controller sein: Er fährt die KI und startet.
+let fernZiel = null;            // dieses Gerät ist Controller für diesen Platz (null: es fährt selbst)
+const fernGeraete = new Map();  // am Bildschirm: Platz -> { auto } Handys, die hier mitfahren
+const steuerer = new Map();     // Platz -> Ziel: alle Geräte der Runde, die gerade Controller sind
+let fernStand = null, fernNr = 0, fernKnoepfe = -1, fernAlt = '', fernUhr = 0, fernFunkUhr = 0, fernHtml = null, fernMeld = '';
+const fernEl = document.getElementById('fern');
+const fernAn = () => fernZiel !== null;
+const istFern = (q) => typeof q === 'string' && q.startsWith('fern');
+// Geräte, die Bildschirm sein können: alle anderen, die nicht selbst Controller sind
+const fernZiele = () => runde.spieler.filter((p) => p !== runde.ich && !steuerer.has(p));
 
 // ---------- Strecke laden ----------
 function aufraeumen(obj) {
@@ -373,7 +392,7 @@ function rennSchritt(dt) {
   const befehle = new Map();
   for (const a of spiel.autos) {
     if (a.mein && !a.fertig && !autopilot) {
-      const e = pause ? { lenk: 0, gas: 0, bremse: 0 } : kompass() ? kompassFahren(a) : ein.fahren(a.quelle, einst.autoGas);
+      const e = pause ? { lenk: 0, gas: 0, bremse: 0 } : kompass() && !ein.lenkrad(a.quelle) ? kompassFahren(a) : ein.fahren(a.quelle, einst.autoGas);
       befehle.set(a, laeuft ? e : { lenk: 0, gas: 0, bremse: 0 });
       if (!laeuft || pause) continue;
       if (e.feuer && kannFeuern(a)) spiel.waffen.benutze(a, e.rueck);
@@ -704,13 +723,15 @@ function meldungVon(a) {
   if (m && m.bis > rennen.zeit) return [m.text === 'Ziel!' ? `Ziel! ${a.rang}. Platz` : m.text, m.klein];
   return ['', false];
 }
+function startText() {
+  if (rennen.phase === 'zaehlen') return rennen.zaehler > 3 ? 'Bereit?' : String(Math.ceil(rennen.zaehler));
+  return rennen.zeit < 1 ? 'LOS!' : '';
+}
 const v3 = new THREE.Vector3();
 function hudZeichnen() {
   if (!rennen || vorschau) return;
   const n = spiel.autos.length;
-  let start = '';
-  if (rennen.phase === 'zaehlen') start = rennen.zaehler > 3 ? 'Bereit?' : String(Math.ceil(rennen.zaehler));
-  else if (rennen.zeit < 1) start = 'LOS!';
+  const start = startText();
   for (const s of sichten) {
     if (s.festAn) {
       if (!s.gross) continue;
@@ -757,7 +778,7 @@ let menuePunkte = [];
 function fahrerListe() {
   // Alle Fahrer, die beim Start dabei wären (für die Anzeige)
   if (inRunde() && !chef() && lobby) return lobby.fahrer;
-  const l = lokale.map((f) => ({ name: f.name, auto: f.auto, hier: true }));
+  const l = lokale.map((f) => ({ name: f.name, auto: f.auto, hier: true, fern: istFern(f.quelle) }));
   if (inRunde()) for (const [p, liste] of fremde) if (runde.spieler.includes(p)) for (const f of liste) l.push({ name: f.name, auto: f.auto });
   return l;
 }
@@ -766,6 +787,7 @@ function zeigeMenue() {
   // Im Rennen gibt es kein Menü (nur das Pausenmenü). Ein Tipp auf „LOS!“ ruft danach noch zeigeMenue() auf:
   // das hätte eine leere Tafel als Balken mitten ins Bild gelegt.
   if (modus === 'rennen') { if (!pause) menueAus(); return; }
+  if (fernAn()) { menueAus(); return; } // dieses Gerät ist Controller: Das Menü steht auf dem Bildschirm
   menueEl.className = '';
   let html = '<div class="tafel">';
   menuePunkte = [];
@@ -812,12 +834,17 @@ function zeigeMenue() {
       if (wahl === menuePunkte.length - 1 || (garage === null && k === lokale.length - 1)) garage = ty;
     });
     if (garage) html += autoKarte(garage);
+    if (gast) { // Handy als Controller: Das Auto fährt dann auf dem Bild eines anderen Geräts
+      const z = fernZiele();
+      punkt('Dieses Gerät', z.length ? '◀ Fährt selbst ▶' : 'Fährt selbst', (r) => fernWaehlen(r || 1), { werte: true, aus: !z.length });
+      html += '<div class="info">Oder als Controller: Dein Auto fährt dann auf dem Bild eines anderen Geräts (Fernseher, Tablet, Laptop), dieses hier steuert nur, auf Wunsch als Lenkrad zum Neigen.</div>';
+    }
     const liste = fahrerListe();
-    html += '<div class="fahrer">' + liste.map((f, k) => `<span style="background:${autoFarbe(k)}">${esc(f.name)}${f.auto ? ` · ${esc(autoTyp(f.auto).name)}` : ''}${f.hier ? ' ★' : ''}</span>`).join('') +
+    html += '<div class="fahrer">' + liste.map((f, k) => `<span style="background:${autoFarbe(k)}">${esc(f.name)}${f.auto ? ` · ${esc(autoTyp(f.auto).name)}` : ''}${f.fern ? ' · Handy' : ''}${f.hier ? ' ★' : ''}</span>`).join('') +
       (lokale.length < MAX_LOKAL ? '<span class="frei">+ A drücken zum Mitfahren</span>' : '') + '</div>';
     if (gast) punkt(lobby ? 'Warte auf den Gastgeber …' : 'Verbinde …', null, () => {}, { gross: true, aus: true });
     else punkt('<b>LOS!</b><small>A · START</small>', null, () => losFahren(), { gross: true, los: true, aus: lokale.length === 0 });
-    html += `<div class="hinweis">Weitere Controller: A drücken zum Mitmachen, B zum Aussteigen, X wechselt das eigene Auto${inRunde() ? ` · ${runde.spieler.length} Geräte in der Runde` : ''}</div>`;
+    html += `<div class="hinweis">Weitere Controller: A drücken zum Mitmachen, B zum Aussteigen, X wechselt das eigene Auto${inRunde() ? ` · ${runde.spieler.length} Geräte in der Runde · Handy als Controller für dieses Bild: dort „Dieses Gerät“ umstellen` : ''}</div>`;
   } else if (modus === 'ergebnis' || modus === 'cup') {
     const l = rennen.ergebnis || [];
     const imCup = !!cup;
@@ -865,7 +892,9 @@ function autoWechseln(k, r) {
   const l = lokale[k]; if (!l) return;
   const n = AUTOTYPEN.findIndex((t) => t.id === l.auto);
   l.auto = AUTOTYPEN[(Math.max(0, n) + r + AUTOTYPEN.length) % AUTOTYPEN.length].id;
-  einst.autos[k] = l.auto; sichern('einst', einst);
+  // Das Auto eines Handys merkt sich das Handy selbst (es erfährt es über den Stand)
+  if (istFern(l.quelle)) { const g = fernGeraete.get(+l.quelle.slice(4)); if (g) g.auto = l.auto; }
+  else { einst.autos[k] = l.auto; sichern('einst', einst); }
   meldSenden(); lobbySenden();
 }
 
@@ -877,13 +906,14 @@ function pauseMenue() {
     punkte.push(['Zum Menü', () => { runde.sende({ t: 'abbruch' }); cup = null; zurAuswahl(false); }]);
   }
   menuePunkte = punkte.map(([, a]) => ({ aktion: a }));
-  menueEl.innerHTML = `<div class="tafel"><h2>Pause</h2>${punkte.map(([l], k) => `<div class="zeile gross${k === pauseWahl ? ' an' : ''}" data-k="${k}">${l}</div>`).join('')}${inRunde() ? '<div class="hinweis">In der Runde fahren die anderen weiter.</div>' : '<div class="hinweis">Das Rennen steht.</div>'}</div>`;
+  menueEl.innerHTML = `<div class="tafel"><h2>Pause</h2>${punkte.map(([l], k) => `<div class="zeile gross${k === pauseWahl ? ' an' : ''}" data-k="${k}">${l}</div>`).join('')}${alleHier() ? '<div class="hinweis">Das Rennen steht.</div>' : '<div class="hinweis">In der Runde fahren die anderen weiter.</div>'}</div>`;
   menueEl.querySelectorAll('.zeile').forEach((el) => el.addEventListener('pointerdown', () => { menuePunkte[+el.dataset.k].aktion(); }));
 }
 
 function zurAuswahl(alsCup) {
   cup = alsCup ? { nr: 0, punkte: {}, namen: {} } : null;
-  if (!lokale.length) lokale.push({ quelle: ein.quellen().find((q) => q !== 'tastatur') || 'tastatur', name: fahrerName(0), auto: lokalesAuto(0) }); // per Touch/Maus gewählt
+  if (!lokale.length) lokale.push(standardFahrer()); // per Touch/Maus gewählt
+  fernEinsteigen();
   modus = 'auswahl'; wahl = 0; pause = false;
   vorschauStarten(cup ? 0 : einst.strecke);
   zeigeMenue();
@@ -921,9 +951,18 @@ function fahrerName(k) {
   if (inRunde() || (runde.namen && runde.namen[runde.ich])) return k === 0 ? grund : `${grund} ${k + 1}`;
   return `Spieler ${k + 1}`;
 }
+// still: von selbst eingetragen, hat noch nichts gedrückt. Kommt ein Handy als Controller dazu, macht er ihm Platz.
+function neuerFahrer(quelle, still = false) {
+  const k = lokale.length;
+  if (istFern(quelle)) { const p = +quelle.slice(4); return { quelle, name: netzName(p), auto: (fernGeraete.get(p) || {}).auto || lokalesAuto(k) }; }
+  return { quelle, name: fahrerName(k), auto: lokalesAuto(k), still };
+}
+// Der Fahrer, den das Gerät von selbst einträgt: der erste Controller (auch die Touch-Steuerung), sonst die Tastatur
+const standardFahrer = () => neuerFahrer(ein.quellen().find((q) => q !== 'tastatur' && !istFern(q)) || 'tastatur', true);
+function namenNeu() { lokale.forEach((l, k) => { if (!istFern(l.quelle)) l.name = fahrerName(k); }); }
 function mitmachen(quelle) {
   if (lokale.some((l) => l.quelle === quelle) || lokale.length >= MAX_LOKAL) return false;
-  lokale.push({ quelle, name: fahrerName(lokale.length), auto: lokalesAuto(lokale.length) });
+  lokale.push(neuerFahrer(quelle));
   ton.ok(); meldSenden(); lobbySenden();
   return true;
 }
@@ -951,11 +990,13 @@ function menueEingabe(dt) {
   }
   if (modus === 'laden') return;
   for (const q of quellen) {
-    const dabei = lokale.some((l) => l.quelle === q);
+    const fahrer = lokale.find((l) => l.quelle === q), dabei = !!fahrer;
+    if (fahrer && fahrer.still && Object.values(ein.jetzt.get(q) || {}).some((v) => v === true)) fahrer.still = false;
     // In der Auswahl: neue Controller steigen mit A ein
     if (modus === 'auswahl' && !dabei && ein.gedrueckt(q, 'a')) { mitmachen(q); zeigeMenue(); continue; }
-    if (modus === 'auswahl' && dabei && lokale[0].quelle !== q && ein.gedrueckt(q, 'b')) {
-      lokale = lokale.filter((l) => l.quelle !== q); lokale.forEach((l, k) => { l.name = fahrerName(k); });
+    // B: aussteigen. Der Erste auch, solange noch jemand anders mitfährt (z. B. nur das Handy soll fahren)
+    if (modus === 'auswahl' && dabei && (lokale[0].quelle !== q || lokale.length > 1) && ein.gedrueckt(q, 'b')) {
+      lokale = lokale.filter((l) => l.quelle !== q); namenNeu();
       ton.zurueck(); meldSenden(); lobbySenden(); zeigeMenue(); continue;
     }
     if (modus === 'auswahl' && dabei && q !== 'tastatur' && ein.gedrueckt(q, 'x')) { autoWechseln(lokale.findIndex((l) => l.quelle === q), 1); ton.klick(); zeigeMenue(); continue; }
@@ -968,7 +1009,7 @@ function menueEingabe(dt) {
       if (ein.menue(q, 'links', dt)) { p.aktion(-1); neu = true; ton.klick(); }
     }
     if (ein.gedrueckt(q, 'a') || (q !== 'tastatur' && ein.gedrueckt(q, 'start') && modus !== 'auswahl')) {
-      if (modus === 'titel' && lokale.length === 0) lokale.push({ quelle: q, name: fahrerName(0), auto: lokalesAuto(0) });
+      if (modus === 'titel' && lokale.length === 0) lokale.push(neuerFahrer(q));
       if (p && !p.aus) { ton.ok(); p.aktion(0); neu = true; }
     }
     if (q !== 'tastatur' && ein.gedrueckt(q, 'start') && modus === 'auswahl' && (!inRunde() || chef()) && lokale.length) { ton.ok(); losFahren(); return; }
@@ -988,12 +1029,16 @@ function naechsteWahl(r) {
 // ---------- Netz ----------
 runde.beiDaten = (d, von) => {
   if (!d || typeof d !== 'object') return;
+  if (d.t === 'fern') { fernNachricht(d, von); return; }
+  if (d.t === 'c') { if (fernGeraete.has(von)) ein.fernSetzen('fern' + von, d.p, +d.n || 0); return; }
+  if (d.t === 'cs') { if (von === fernZiel) fernStand = { ...d, zeit: performance.now() }; return; }
+  if (fernAn()) { if (d.t === 'lobby' && von === 0) lobby = d; return; } // als Controller läuft hier kein Rennen
   switch (d.t) {
     case 'meld': if (chef()) { fremde.set(von, (d.fahrer || []).slice(0, MAX_LOKAL).map((f) => ({ name: String(f.name || 'Gast').slice(0, 20), auto: autoTyp(f.auto).id }))); lobbySenden(); if (modus === 'auswahl') zeigeMenue(); } break;
     case 'lobby': if (von === 0) {
       lobby = d;
       // Der Gastgeber kennt mich noch nicht (meine Anmeldung kam zu früh): noch einmal melden
-      if (lokale.length && !(d.plaetze || []).includes(runde.ich)) meldSenden(); if (!chef() && modus !== 'rennen' && modus !== 'ergebnis' && modus !== 'cup') { if (modus !== 'auswahl') { modus = 'auswahl'; wahl = 0; } if (!lokale.length) mitmachenAutomatisch(); if (!vorschau || rennen?.strecke !== d.strecke) vorschauStarten(d.strecke); zeigeMenue(); } } break;
+      if (lokale.length && !(d.plaetze || []).includes(runde.ich)) meldSenden(); if (!chef() && modus !== 'rennen' && modus !== 'ergebnis' && modus !== 'cup') { if (modus !== 'auswahl') { modus = 'auswahl'; wahl = 0; } if (!lokale.length) mitmachenAutomatisch(); fernEinsteigen(); if (!vorschau || rennen?.strecke !== d.strecke) vorschauStarten(d.strecke); zeigeMenue(); } } break;
     case 'start': if (von === 0) { cup = d.cup ? (cup || { nr: 0, punkte: {}, namen: {} }) : null; rennenStarten({ strecke: d.strecke, runden: d.runden, stufe: d.stufe, grid: d.grid }); } break;
     case 'p': if (rennen && !vorschau) for (const z of d.a || []) {
       const a = spiel.autos.find((x) => x.id === z[0]);
@@ -1019,11 +1064,15 @@ runde.beiDaten = (d, von) => {
       rennenEnde(d.liste);
     } break;
     case 'cupstand': if (von === 0 && cup) { modus = 'cup'; zeigeMenue(); } break;
-    case 'abbruch': if (von === 0) { pause = false; cup = null; modus = 'auswahl'; wahl = 0; vorschauStarten(lobby ? lobby.strecke : 0); zeigeMenue(); } break;
+    case 'abbruch': if (von === 0) { pause = false; cup = null; modus = 'auswahl'; wahl = 0; fernEinsteigen(); vorschauStarten(lobby ? lobby.strecke : 0); zeigeMenue(); } break;
   }
 };
 runde.beiSpielern = (spieler) => {
   for (const p of [...fremde.keys()]) if (!spieler.includes(p)) fremde.delete(p);
+  for (const p of [...steuerer.keys()]) if (!spieler.includes(p)) steuerer.delete(p);
+  for (const p of [...fernGeraete.keys()]) if (!spieler.includes(p)) fernAbmelden(p);
+  if (fernAn() && !spieler.includes(fernZiel)) fernSetzen(null); // mein Bildschirm ist gegangen
+  if (fernAn()) { fernMelden(); return; } // wer neu ist, soll wissen, dass ich Controller bin
   // Autos von Geräten, die gegangen sind, verschwinden
   if (rennen && !vorschau) for (const a of [...spiel.autos]) if (!a.ki && !spieler.includes(a.platz)) { szene.remove(a.modell.wurzel, a.modell.fleck); spiel.autos = spiel.autos.filter((x) => x !== a); }
   if (chef()) lobbySenden(); else meldSenden();
@@ -1031,15 +1080,231 @@ runde.beiSpielern = (spieler) => {
 };
 function mitmachenAutomatisch() {
   // Gäste fahren gleich mit dem ersten Controller (oder Touch) mit
-  const qs = ein.quellen();
-  const q = qs.find((x) => x !== 'tastatur') || 'tastatur';
-  lokale.push({ quelle: q, name: fahrerName(0), auto: lokalesAuto(0) });
+  lokale.push(standardFahrer());
   meldSenden();
 }
 
+// ---------- Handy als Controller ----------
+function fernMelden(an) { if (inRunde()) runde.sende({ t: 'fern', z: fernZiel, auto: lokalesAuto(0) }, an); }
+// Reihum: selbst fahren, dann jedes Gerät, das Bildschirm sein kann
+function fernWaehlen(r) {
+  const liste = [null, ...fernZiele()];
+  fernSetzen(liste[(Math.max(0, liste.indexOf(fernZiel)) + r + liste.length) % liste.length]);
+}
+function fernSetzen(ziel) {
+  if (ziel === fernZiel || (ziel !== null && (chef() || !inRunde()))) return;
+  fernZiel = ziel; fernStand = null; fernKnoepfe = -1; fernHtml = null;
+  fernMelden();
+  if (fernAn()) {
+    lokale = []; meldSenden(); pause = false;
+    ton.motorenAus(); ton.musik(false);
+    menueAus();
+    fernEl.hidden = false;
+    wachBleiben();
+  } else {
+    fernEl.hidden = true;
+    if (dreh.soll) drehSperren(false);
+    modus = 'auswahl'; wahl = 0;
+    if (!lokale.length) mitmachenAutomatisch();
+    vorschauStarten(lobby ? lobby.strecke : 0);
+    if (einst.musik) ton.musik(true);
+    zeigeMenue();
+  }
+}
+// Jemand sagt, für wen er Controller ist (oder dass er wieder selbst fährt)
+function fernNachricht(d, von) {
+  const z = Number.isInteger(d.z) && d.z !== von && von !== 0 ? d.z : null;
+  if (z === null) steuerer.delete(von); else steuerer.set(von, z);
+  if (fernAn()) {
+    // Mein Bildschirm ist selbst Controller geworden. Haben wir uns gegenseitig gewählt, bleibt der kleinere Platz Bildschirm.
+    if (von === fernZiel && z !== null && (z !== runde.ich || runde.ich < von)) fernSetzen(null);
+    else if (z === runde.ich) { fernMelden(von); return; } // ich bin kein Bildschirm: Das Handy sucht sich ein anderes Gerät
+  }
+  if (z === runde.ich && !fernAn()) {
+    fernGeraete.set(von, { auto: autoTyp(d.auto).id });
+    ein.fernNeu('fern' + von);
+    if (modus === 'auswahl') fernEinsteigen();
+  } else fernAbmelden(von);
+  if (modus === 'auswahl' && !fernAn()) zeigeMenue();
+}
+// Am Bildschirm: Jedes angemeldete Handy fährt mit
+function fernEinsteigen() {
+  let neu = false;
+  for (const p of fernGeraete.keys()) {
+    const q = 'fern' + p;
+    if (lokale.some((l) => l.quelle === q)) continue;
+    if (lokale.length === 1 && lokale[0].still) lokale = []; // dieses Gerät ist dann nur der Bildschirm (A drücken: wieder mitfahren)
+    if (lokale.length >= MAX_LOKAL) break;
+    lokale.push(neuerFahrer(q)); neu = true;
+  }
+  if (neu) { meldSenden(); lobbySenden(); }
+}
+function fernAbmelden(p) {
+  if (!fernGeraete.delete(p)) return;
+  const q = 'fern' + p;
+  ein.fernWeg(q);
+  if (!lokale.some((l) => l.quelle === q)) return;
+  lokale = lokale.filter((l) => l.quelle !== q); namenNeu();
+  if (!lokale.length && modus === 'auswahl') lokale.push(standardFahrer()); // das Gerät fährt wieder selbst
+  meldSenden(); lobbySenden();
+}
+// Am Bildschirm: jedem Handy sagen, was bei seinem Auto los ist
+function fernFunken(dt) {
+  fernFunkUhr -= dt;
+  if (fernFunkUhr > 0 || !fernGeraete.size) return;
+  fernFunkUhr = 0.15;
+  for (const p of fernGeraete.keys()) {
+    const q = 'fern' + p, l = lokale.find((x) => x.quelle === q);
+    const d = { t: 'cs', m: modus, dabei: l ? 1 : 0, voll: lokale.length >= MAX_LOKAL ? 1 : 0, auto: l ? l.auto : '', chef: chef() || !inRunde() ? 1 : 0, ko: kompass() ? 1 : 0, pause: pause ? 1 : 0 };
+    const a = rennen && !vorschau ? spiel.autos.find((x) => x.mein && x.quelle === q) : null;
+    if (a) Object.assign(d, { f: a.farbe, r: a.rang || 1, n: spiel.autos.length, ru: Math.max(1, Math.min(rennen.runden, a.runde)), rn: rennen.runden, fe: a.fertig ? 1 : 0,
+      it: a.items.map((i) => i.art), mu: a.items[0] ? a.items[0].munition : 0, roll: a.itemRoll > 0 ? 1 : 0, me: meldungVon(a)[0], st: startText() });
+    runde.funke(d, p);
+  }
+}
+// Auf dem Handy: Eingaben schicken. Knöpfe sicher (sende), der Stick dazwischen 30-mal pro Sekunde (funke).
+// Ist nichts gedrückt, reicht ein Lebenszeichen ab und zu.
+function fernSteuern(dt) {
+  const s = fernStand, faehrt = !!(s && s.m === 'rennen' && s.n && !s.pause && !s.fe); // im Menü lenkt die Neigung nicht
+  radSchritt(dt, faehrt);
+  const p = ein.packen(radAn() && faehrt ? rad.lenk : null), text = p.join();
+  fernUhr -= dt;
+  if (p[0] !== fernKnoepfe) { fernKnoepfe = p[0]; fernAlt = text; fernUhr = 0.033; runde.sende({ t: 'c', n: ++fernNr, p }, fernZiel); }
+  else if (fernUhr <= 0) {
+    const ruhig = text === fernAlt && !p[0] && !p[1] && !p[2] && !p[3] && !p[4];
+    fernAlt = text; fernUhr = ruhig ? 0.3 : 0.033;
+    runde.funke({ t: 'c', n: ++fernNr, p }, fernZiel);
+  }
+}
+const FERN_RUETTELN = ['Getroffen!', 'Ausgerutscht!', 'Klebt!'];
+function fernZeichnen() {
+  const s = fernStand && performance.now() - fernStand.zeit < 2500 ? fernStand : null;
+  const bild = esc(netzName(fernZiel));
+  let mitte;
+  if (!s) mitte = `<p>Verbinde mit ${bild} …</p>`;
+  else if ((s.m === 'rennen' || s.m === 'ergebnis' || s.m === 'cup') && s.n) {
+    const it = Array.isArray(s.it) ? s.it.filter((x) => ITEMS[x]) : [];
+    const text = s.pause ? 'Pause' : s.st || s.me || (s.m !== 'rennen' ? 'Rennen vorbei' : '');
+    mitte = `<div class="fzeile"><div class="fplatz" style="color:${esc(s.f || '#fff')}">${s.r | 0}<small>/${s.n | 0}</small></div>` +
+      `<div class="fitem${it.length ? '' : ' leer'}${s.roll && it.length === 1 ? ' rollt' : ''}"${it.length ? ` style="border-color:${ITEMS[it[0]].farbe}"` : ''}>${it.length ? symbol(it[0]) + (s.mu > 1 ? `<b>×${s.mu | 0}</b>` : '') : ''}</div></div>` +
+      `<div class="frunde">${s.fe ? 'IM ZIEL' : `Runde ${s.ru | 0}/${s.rn | 0}`}${it.length > 1 ? ` · noch ${it.length - 1} im Vorrat` : ''}</div><div class="fmeld">${esc(text)}</div>`;
+    if (s.me !== fernMeld) { fernMeld = s.me; if (FERN_RUETTELN.includes(s.me)) try { navigator.vibrate?.(140); } catch { /* kein Rütteln */ } }
+  } else if (s.m === 'rennen') mitte = '<p>Das Rennen läuft schon. Beim nächsten bist du dabei.</p>';
+  else if (s.m === 'auswahl') {
+    mitte = s.dabei ? `<p>Du bist dabei mit <b>${esc(autoTyp(s.auto).name)}</b>.<br>X wechselt dein Auto${s.chef ? ', START fährt los' : ''}.</p>`
+      : s.voll ? '<p>Auf diesem Bild fahren schon vier mit.</p>' : '<p><b>A drücken</b> zum Mitfahren.</p>';
+  } else mitte = '<p>Im Menü: Steuerkreuz und A wählen auf dem großen Bild aus.</p>';
+  if (s && s.dabei && s.auto && s.auto !== einst.autos[0]) { einst.autos[0] = autoTyp(s.auto).id; sichern('einst', einst); }
+  const an = radAn();
+  if (an !== dreh.soll || (an && rad.lage !== dreh.lage)) drehSperren(an);
+  const html = `<div class="fkopf">${an ? 'LENKRAD' : 'FERNSTEUERUNG'}</div><div class="fziel">Dein Auto fährt auf dem Bild von <b>${bild}</b></div><div class="fstand">${mitte}</div>`;
+  if (html !== fernHtml) { fernHtml = html; fernTeil.inhalt.innerHTML = html; }
+  const hilfe = (an ? 'Handy quer halten und wie ein Lenkrad drehen' + (dreh.fehlt ? ' · Drehsperre am Handy einschalten, sonst dreht sich das Bild mit' : '') : rad.fehlt ? 'Kein Bewegungssensor: Der Stick lenkt' : s && s.ko ? 'Stick: dahin, wohin das Auto im Bild fahren soll' : 'Stick lenkt') +
+    ' · A Gas · B Bremse · X Gegenstand · Y zurück auf die Strecke';
+  const k = fernTeil.knopf;
+  setze(fernTeil.hilfe, hilfe);
+  setze(k.rad, an ? 'Lenkrad aus' : 'Lenkrad einschalten');
+  k.rad.classList.toggle('gross', !an && einst.rad !== false && !rad.fehlt);
+  k.um.hidden = !an; k.anderes.hidden = fernZiele().length < 2;
+  fernTeil.balken.hidden = !an;
+  if (an) fernTeil.marke.style.left = (50 + rad.lenk * 50).toFixed(1) + '%';
+}
+const setze = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+const fernTeil = { inhalt: fernEl.querySelector('.finhalt'), balken: fernEl.querySelector('.fbalken'), marke: fernEl.querySelector('.fbalken i'), hilfe: fernEl.querySelector('.fhilfe'), knopf: {} };
+for (const b of fernEl.querySelectorAll('[data-tun]')) fernTeil.knopf[b.dataset.tun] = b;
+// click, nicht pointerdown: Nur aus einem Tipp heraus erlaubt iOS den Bewegungssensor
+fernEl.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-tun]');
+  if (!b) return;
+  ton.starten(); ton.ok(); wachBleiben();
+  const tun = b.dataset.tun;
+  if (tun === 'selbst') fernSetzen(null);
+  else if (tun === 'anderes') { const z = fernZiele(); fernSetzen(z[(z.indexOf(fernZiel) + 1) % z.length]); }
+  else if (tun === 'um') { einst.radUm = !einst.radUm; sichern('einst', einst); }
+  else if (radAn()) { einst.rad = false; sichern('einst', einst); }
+  else radEinschalten();
+  if (tun === 'rad' || tun === 'um') dreh.soll = null; // aus dem Tipp heraus noch einmal sperren (Vollbild braucht einen Tipp)
+});
+
+// ---------- Lenkrad: das Handy quer halten und drehen ----------
+// Gelesen wird, wohin die Schwerkraft im Handy zeigt (devicemotion). Wie weit sie zur Seite kippt, ist der Lenkeinschlag:
+// Das geht aufrecht wie ein Lenkrad und auch flach wie ein Tablett. Welche Kante oben ist, merkt sich das Handy selbst
+// (lage), so stimmt es auch mit gesperrter Bildschirmdrehung. Gas, Bremse und Gegenstand bleiben die Knöpfe.
+const RAD_VOLL = Math.sin(32 * Math.PI / 180), RAD_TOT = Math.sin(2.5 * Math.PI / 180);
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const rad = { da: false, zeit: 0, sx: 0, sy: 0, lage: -1, lenk: 0, fehlt: false, wartet: 0, ueber: 0 };
+const radAn = () => einst.rad !== false && rad.da && performance.now() - rad.zeit < 600;
+function bildLage() {
+  let w = 0;
+  try { w = screen.orientation && typeof screen.orientation.angle === 'number' ? screen.orientation.angle : +window.orientation || 0; } catch { w = 0; }
+  return ((Math.round(w / 90) % 4) + 4) % 4;
+}
+addEventListener('devicemotion', (e) => {
+  const g = e.accelerationIncludingGravity;
+  if (!g || typeof g.x !== 'number' || typeof g.y !== 'number') return;
+  const l = Math.hypot(g.x, g.y, g.z || 0), v = IOS ? -1 : 1; // iOS meldet die Schwerkraft mit umgekehrtem Vorzeichen
+  if (l < 3) return;
+  // sx: Sinus des Drehwinkels gegenüber „Handy aufrecht“ (im Uhrzeigersinn), sy: der Kosinus dazu
+  rad.sx = -g.x * v / l; rad.sy = g.y * v / l;
+  rad.da = true; rad.fehlt = false; rad.zeit = performance.now();
+});
+function radSchritt(dt, faehrt) {
+  if (rad.wartet > 0 && (rad.wartet -= dt) <= 0 && !rad.da) rad.fehlt = true;
+  if (!radAn()) { rad.lenk = 0; return; }
+  if (rad.lage < 0) rad.lage = bildLage();
+  const wert = (lage) => { const w = lage * Math.PI / 2; return [rad.sx * Math.cos(w) + rad.sy * Math.sin(w), rad.sy * Math.cos(w) - rad.sx * Math.sin(w)]; };
+  let [s, c] = wert(rad.lage);
+  // Weit über den Anschlag gedreht und so geblieben (das Handy anders herum genommen): Die Kante, die jetzt oben ist, gilt.
+  // Im Rennen erst nach einer Weile, damit eine scharfe Kurve das Bild nicht umwirft.
+  if (Math.hypot(s, c) > 0.5 && (Math.abs(s) > 0.92 || c < 0)) {
+    rad.ueber += dt;
+    if (rad.ueber > (faehrt ? 1.5 : 0.3)) {
+      let beste = rad.lage;
+      for (let k = 0; k < 4; k++) if (wert(k)[1] > wert(beste)[1]) beste = k;
+      rad.lage = beste; rad.ueber = 0; [s, c] = wert(beste);
+    }
+  } else rad.ueber = 0;
+  const ziel = (einst.radUm ? -1 : 1) * Math.sign(s) * Math.max(0, Math.min(1, (Math.abs(s) - RAD_TOT) / (RAD_VOLL - RAD_TOT)));
+  rad.lenk += (ziel - rad.lenk) * Math.min(1, dt * 20);
+}
+function radEinschalten() {
+  einst.rad = true; sichern('einst', einst);
+  rad.lage = -1; rad.fehlt = false; rad.wartet = 2;
+  try {
+    if (typeof DeviceMotionEvent === 'undefined') rad.fehlt = true;
+    else if (typeof DeviceMotionEvent.requestPermission === 'function') DeviceMotionEvent.requestPermission().then((r) => { if (r !== 'granted') rad.fehlt = true; }).catch(() => { rad.fehlt = true; });
+  } catch { rad.fehlt = true; }
+}
+// Als Lenkrad darf sich das Bild nicht mitdrehen, sonst springen Gas und Bremse unter den Daumen weg.
+// Das macht die CoMsole (CoMsoleGeraet.drehsperre): Sie hält das Bild so, wie das Handy gerade gehalten wird (rad.lage),
+// auch auf dem iPhone. Ohne CoMsole bleibt nur die Sperre des Browsers (Vollbild, nicht auf dem iPhone), sonst der Hinweis.
+const dreh = { soll: false, fehlt: false, lage: -1 };
+function drehSperren(an) {
+  dreh.soll = an; dreh.fehlt = false; dreh.lage = an ? rad.lage : -1;
+  try { const g = window.CoMsoleGeraet; if (g && g.drehsperre && g.drehsperre(an ? Math.max(0, rad.lage) * 90 : null)) return; } catch { /* ältere CoMsole */ }
+  let oben = window;
+  try { if (window.top.document) oben = window.top; } catch { oben = window; }
+  try {
+    const o = oben.screen.orientation;
+    if (!an) { if (o && o.unlock) o.unlock(); return; }
+    if (!o || !o.lock) { dreh.fehlt = true; return; }
+    const art = String(o.type || '').startsWith('landscape') ? o.type : 'landscape';
+    const sperre = () => o.lock(art);
+    const voll = oben.document.fullscreenElement ? null : oben.document.documentElement.requestFullscreen;
+    Promise.resolve(voll ? voll.call(oben.document.documentElement).catch(() => {}) : null).then(sperre).catch(() => { if (dreh.soll) dreh.fehlt = true; });
+  } catch { if (an) dreh.fehlt = true; }
+}
+let wachSperre = null;
+function wachBleiben() {
+  try { if (navigator.wakeLock && !wachSperre) navigator.wakeLock.request('screen').then((w) => { wachSperre = w; w.addEventListener('release', () => { wachSperre = null; }); }).catch(() => {}); } catch { /* egal */ }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && fernAn()) wachBleiben(); });
+
 // ---------- Hauptschleife ----------
 // Steht das Rennen? In der Pause ja, außer in der Runde (die anderen Geräte lassen sich nicht anhalten).
-const steht = () => pause && !inRunde();
+// Sind alle anderen Geräte nur Controller für dieses Bild, fährt sonst niemand: Dann steht es auch.
+const alleHier = () => !inRunde() || runde.spieler.every((p) => p === runde.ich || fernGeraete.has(p));
+const steht = () => pause && alleHier();
 function pauseRuhe() {
   for (const a of spiel.autos) if (a.mein) { ton.motor(a, false); ton.quietschen(a, 0); }
 }
@@ -1048,7 +1313,9 @@ function schleife(t) {
   const dt = Math.min(0.05, Math.max(0.001, (t - zeitAlt) / 1000));
   zeitAlt = t;
   ein.aktualisieren();
+  if (fernAn()) { fernSteuern(dt); fernZeichnen(); return; } // Controller: kein Rennen, kein 3D-Bild
   menueEingabe(dt);
+  fernFunken(dt);
   // Pause hält das ganze Rennen an (Autos, KI, Uhr, Gegenstände). Nur in der Runde nicht: Dort fahren die anderen weiter.
   if (rennen && steht()) pauseRuhe(); else if (rennen) rennSchritt(dt);
   zeichnen(t / 1000, dt);
@@ -1123,6 +1390,6 @@ async function start() {
 start();
 
 // Für den Runde-Prüfstand (spiele/runde-pruefstand.html): lauf(sekunden) rechnet alle Instanzen im Gleichschritt
-window.schritt = (dt) => { ein.aktualisieren(); menueEingabe(dt); if (rennen && !steht()) rennSchritt(dt); };
+window.schritt = (dt) => { ein.aktualisieren(); if (fernAn()) { fernSteuern(dt); fernZeichnen(); return; } menueEingabe(dt); fernFunken(dt); if (rennen && !steht()) rennSchritt(dt); };
 // Für Prüfungen von außen (Konsole, Playwright)
-window.fernlenker = { spiel, einst, kamera: () => sichten[0] && sichten[0].kamera, kameraSchritt: (dt) => sichten[0] && sichten[0].festAn && festeKamera(sichten[0], 0, dt), get rennen() { return rennen; }, get modus() { return modus; }, rennSchritt, lokale: () => lokale, losFahren, zurAuswahl, mitmachen, set autopilot(v) { autopilot = v; } };
+window.fernlenker = { spiel, einst, kamera: () => sichten[0] && sichten[0].kamera, kameraSchritt: (dt) => sichten[0] && sichten[0].festAn && festeKamera(sichten[0], 0, dt), get rennen() { return rennen; }, get modus() { return modus; }, rennSchritt, lokale: () => lokale, losFahren, zurAuswahl, mitmachen, ein, fernSetzen, fernZiel: () => fernZiel, rad, dreh, set autopilot(v) { autopilot = v; } };
