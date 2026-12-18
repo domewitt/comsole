@@ -1261,6 +1261,8 @@ function messSenden(jetzt) {
   if (!mess.an) return;
   const tz = ac ? ac.state : 'kein';
   if (tz !== mess.ton) { mess.ton = tz; messMerke('ton', { s: tz, sitzung: navigator.audioSession ? String(navigator.audioSession.type) : 'keine', laut: hauptLaut ? hauptLaut.gain.value : -1 }); }
+  const az = !tonAnker ? 'kein' : tonAnker.paused ? 'pause' : tonAnker.muted ? 'stumm' : 'spielt';
+  if (az !== mess.anker) { mess.anker = az; messMerke('anker', { s: az }); }
   if (schwung.zustand !== mess.schwung) { mess.schwung = schwung.zustand; messMerke('schwung', { s: schwung.zustand, w: Math.round(schwung.winkel || 0), o: Math.round(schwung.oben || 0) }); }
   if (mess.roh.length && jetzt - mess.zeit >= 150) { mess.zeit = jetzt; runde.sende({ t: 'roh', d: mess.roh }); mess.roh = []; }
 }
@@ -1672,7 +1674,29 @@ let ac = null, hauptLaut = null, rauschen = null;
 // (die Sprachausgabe war davon nicht betroffen, darum fiel es erst ohne sie auf). Als „Wiedergabe“ angemeldet,
 // klingt das Spiel wie ein Video auch bei lautlosem Schalter. Die Lautstärke-Tasten gelten weiter.
 function tonSitzung() { try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) { /* ältere Geräte */ } }
+// Die Anmeldung allein reicht im Spielfenster der CoMsole nicht (gemessen mit 0.27: angemeldet, Ton läuft, trotzdem
+// stumm). Der bewährte Umweg: Eine stille Tonspur läuft in einem Audio-Element in Schleife. Solange sie spielt,
+// behandelt iOS die Seite wie ein Video, und die Spieltöne sind auch bei lautlosem Schalter zu hören.
+// Gestartet wird sie aus einem Tipp heraus; nach einer Pause (Seite verdeckt) startet der nächste Tipp sie wieder.
+let tonAnker = null;
+function tonAnkerStart() {
+  if (STUMM || !IOS_SENSOR) return;
+  try {
+    if (!tonAnker) {
+      const n = 4000, b = new Uint8Array(44 + n), v = new DataView(b.buffer);   // eine halbe Sekunde Stille, 8 kHz, 8 Bit, Mono
+      const text = (o, t) => { for (let i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i); };
+      text(0, 'RIFF'); v.setUint32(4, 36 + n, true); text(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); text(36, 'data'); v.setUint32(40, n, true);
+      b.fill(128, 44);
+      tonAnker = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' })));
+      tonAnker.loop = true; tonAnker.setAttribute('playsinline', ''); tonAnker.preload = 'auto';
+    }
+    if (tonAnker.paused) { const p = tonAnker.play(); if (p && p.catch) p.catch(() => {}); }
+  } catch (e) { /* dann bleibt es beim Lautlos-Schalter */ }
+}
+for (const art of ['pointerdown', 'touchend', 'click']) addEventListener(art, tonAnkerStart, true);
 function audioStart() {
+  tonAnkerStart();
   if (STUMM || ac) return;
   tonSitzung();
   try {
