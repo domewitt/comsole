@@ -128,9 +128,15 @@
   for (const art of ['pointerdown', 'touchend', 'keydown', 'click']) addEventListener(art, wecke, true);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) wecke(); });
   addEventListener('pageshow', wecke);
-  let gemeldet = false;
+  // Schläft der Ton, obwohl er laufen soll, weckt die CoMsole ihn erst selbst: Nach einer kurzen Unterbrechung
+  // (auf iOS etwa durch die Sprachausgabe eines Spiels) geht das ohne Tipp. Erst wenn er drei Sekunden lang
+  // nicht aufwacht, bittet sie den Spieler um einen Tipp.
+  let gemeldet = false, schlafZeit = 0;
   setInterval(() => {
-    const blockiert = !angehalten && !stumm && !document.hidden && [...kontexte].some(schlaeft);
+    const schlaf = !angehalten && !stumm && !document.hidden && [...kontexte].some(schlaeft);
+    schlafZeit = schlaf ? schlafZeit + 1 : 0;
+    if (schlaf) for (const k of kontexte) if (schlaeft(k)) k.comsoleWeck().catch(() => {});
+    const blockiert = schlafZeit >= 3;
     if (blockiert !== gemeldet) { gemeldet = blockiert; try { konsole && konsole.tonBlockiert && konsole.tonBlockiert(blockiert); } catch { /* egal */ } }
   }, 1000);
   const medien = new Set();

@@ -54,7 +54,7 @@ Wer mitten im Spiel steckt (in einem Level, einem Loch, einer Runde), muss jeder
 - **Am Ende** (verloren, gewonnen, Runde vorbei) stehen immer „Nochmal“ und „Zum Hauptmenü“ zur Wahl, nie eine Sackgasse.
 - Das Spielmenü ersetzt nicht die Pause der CoMsole (Abschnitt 3): Die Pause hält das Spiel nur an und führt zurück ins Regal, das Spielmenü führt durch das Spiel selbst.
 
-Ein Beispiel ist „Schwunggolf“ (`spiele/schwunggolf`): ☰, START oder Esc öffnen das Menü mit Weiterspielen, Loch neu beginnen, Neue Runde und Zum Titel.
+Ein Beispiel ist „Sayaswing Golf“ (`spiele/schwunggolf`): ☰, START oder Esc öffnen das Menü mit Weiterspielen, Loch neu beginnen, Neue Runde und Zum Titel.
 
 ### 3. Die Pause gehört der CoMsole
 Home-Taste, Select+Start, Pos1 und Umschalt+Esc öffnen das Pause-Menü der CoMsole. Diese Tasten nicht selbst belegen. START allein und Esc allein gehören dem Spiel (für sein Spielmenü). Im Pause-Menü bietet die CoMsole außerdem „Spiel neu starten“ (lädt die Karte neu, der Spielstand bleibt) und „Spiel beenden, zurück zum Regal“. In der Pause hält die CoMsole das Spiel an. Das klappt nur, wenn die Bildschleife über `requestAnimationFrame` läuft und die Spielzeit aus dem Abstand der Bilder gerechnet wird, nicht aus der Uhr. Sonst springt das Spiel nach der Pause.
