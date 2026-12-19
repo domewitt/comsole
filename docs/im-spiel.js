@@ -62,21 +62,14 @@
     };
   }
   // iOS spielt Web Audio sonst nur, wenn der Stummschalter am Handy auf „laut“ steht. Als Wiedergabe gilt er nicht.
-  // Aber: Auf „Wiedergabe“ gibt iOS kein Mikrofon frei (InvalidStateError). Darum steht die Seite nur, solange das
-  // Mikrofon an ist, auf „Wiedergabe und Aufnahme“ und danach sofort wieder auf „Wiedergabe“. Sonst bleibt der Ton in der
-  // Hörmuschel (das tut iOS auch bei „auto“). iOS übernimmt den Wechsel verzögert: Lehnt es eine Aufnahme darum noch ab,
-  // wartet das Spiel kurz und fragt neu.
-  const mikroStroeme = new Set();
-  let mikroWartet = 0;
-  const mikroLaeuft = () => {
-    if (mikroWartet > 0) return true;
-    for (const s of mikroStroeme) { if (s.getAudioTracks().some((t) => t.readyState === 'live')) return true; mikroStroeme.delete(s); }
-    return false;
-  };
+  // Aber: Solange die Seite auf „Wiedergabe“ steht und die CoMsole ihr stummes <audio> spielt, verweigert iOS das Mikrofon
+  // (InvalidStateError), und nach einer Aufnahme bleibt der Ton in der Hörmuschel. Will ein Spiel das Mikrofon, lässt die
+  // CoMsole darum beides bis zum Spielende weg: Die Seite steht auf „auto“ wie vor den Ton-Tricks, das stumme <audio> ruht.
+  // Dafür gilt in solchen Spielen wieder der Stummschalter.
+  let mikroGenutzt = false;
   const tonArt = () => {
-    const an = mikroLaeuft();
-    try { if (navigator.audioSession) navigator.audioSession.type = an ? 'play-and-record' : 'playback'; } catch { /* ältere Browser */ }
-    try { konsole && konsole.mikrofon && konsole.mikrofon(an); } catch { /* ältere CoMsole */ }
+    try { if (navigator.audioSession) navigator.audioSession.type = mikroGenutzt ? 'auto' : 'playback'; } catch { /* ältere Browser */ }
+    try { konsole && konsole.mikrofon && konsole.mikrofon(mikroGenutzt); } catch { /* ältere CoMsole */ }
   };
   tonArt();
   const md = navigator.mediaDevices;
@@ -84,30 +77,18 @@
     const echtesGum = md.getUserMedia.bind(md);
     md.getUserMedia = async (wunsch) => {
       if (!wunsch || !wunsch.audio) return echtesGum(wunsch);
-      mikroWartet++;
-      try {
-        tonArt();
-        for (let versuch = 0, gewartet = 0; ; versuch++) {
-          try {
-            const s = await echtesGum(wunsch);
-            mikroStroeme.add(s);
-            for (const t of s.getAudioTracks()) t.addEventListener('ended', tonArt);
-            return s;
-          } catch (e) {
-            // Der Wechsel ist noch nicht angekommen: bis zu drei Sekunden lang nachfragen
-            if (!e || e.name !== 'InvalidStateError' || gewartet >= 3000) throw e;
-            tonArt();
-            const pause = Math.min(500, 150 + versuch * 100);
-            await new Promise((r) => setTimeout(r, pause)); gewartet += pause;
-          }
+      mikroGenutzt = true;
+      tonArt();
+      for (let versuch = 0, gewartet = 0; ; versuch++) {
+        try { return await echtesGum(wunsch); } catch (e) {
+          // iOS übernimmt den Wechsel verzögert: bis zu drei Sekunden lang nachfragen
+          if (!e || e.name !== 'InvalidStateError' || gewartet >= 3000) throw e;
+          tonArt();
+          const pause = Math.min(500, 150 + versuch * 100);
+          await new Promise((r) => setTimeout(r, pause)); gewartet += pause;
         }
-      } finally { mikroWartet--; tonArt(); }
+      }
     };
-  }
-  if (window.MediaStreamTrack) {
-    // Mikrofon aus: gleich zurück auf „Wiedergabe“ (Lautsprecher)
-    const echtesStop = MediaStreamTrack.prototype.stop;
-    MediaStreamTrack.prototype.stop = function (...a) { const r = echtesStop.apply(this, a); if (this.kind === 'audio') setTimeout(tonArt, 0); return r; };
   }
   // Ton blockiert? Der Browser lässt Ton erst nach einem Tipp zu, und nach dem Zurückkehren aus dem Hintergrund
   // (iOS: „interrupted“) bleibt er oft aus. Dann weckt ihn die nächste Berührung oder Taste wieder.
