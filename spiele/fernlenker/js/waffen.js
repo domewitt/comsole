@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { finde, punktBei, BANDE_ABSTAND } from './strecken.js';
 
 // Wie viele Gegenstände ein Auto gleichzeitig dabeihaben kann
-export const MAX_ITEMS = 3;
+export const MAX_ITEMS = 1; // immer nur ein Gegenstand: Wer einen hat, bekommt aus der nächsten Kiste nichts (wegwerfen geht)
 
 // Die Symbole zeichnet js/symbole.js (eigene Zeichnungen statt Emojis)
 export const ITEMS = {
