@@ -31,6 +31,7 @@ const BUEHNE = (() => {
     oeffne(`${kopf('Was ist dieses Gerät?')}
       <p class="leise" style="margin:0">${NETZ ? 'Jedes Gerät in der Runde kann etwas anderes sein – zusammen seid ihr eine Band.' : 'Dein Gerät wird ein Instrument. In einer Runde kann jedes Handy ein anderes sein.'}</p>
       <div class="quellen rollen">${Object.entries(ROLLEN).map(([k, r]) => `<button data-a="rolle" data-w="${k}" data-fid="ro${k}" class="${mein === k ? 'an' : ''}"><b>${r.zeichen} ${r.name}</b><small>${r.text}</small></button>`).join('')}</div>
+      ${GASTGERAET() ? `<h4>Allein oder zusammen</h4><div class="quellen">${eckeKnoepfe()}</div>` : ''}
       ${NETZ ? `<small>Die anderen: ${runde.spieler.filter((p) => p !== runde.ich).map((p) => `${esc((runde.namen || {})[p] || 'Platz ' + (p + 1))} ${ROLLEN[S.rollen[p] || 'studio'].zeichen}`).join(' · ') || 'noch niemand'}</small>` : ''}`);
   }
   function rolle(r) {
@@ -67,7 +68,7 @@ const BUEHNE = (() => {
     else rec = `<button class="brec ${TASTEN.rec ? 'rot' : ''}" data-b="rec">${TASTEN.rec ? '■ Stopp' : '● Rec'}</button>`;
     const spur = TASTEN.rec && S.loops[TASTEN.spur] ? `<span class="bspur">→ ${esc(S.loops[TASTEN.spur].name)}</span>` : '';
     return `<button data-b="zu" aria-label="Bühne schließen">✕</button>
-      <button data-b="wechsel" class="bname">${r.zeichen} ${r.name} ▾</button>${spur}
+      <button data-b="wechsel" class="bname">${ECKE.an ? '🎧 ' : ''}${r.zeichen} ${r.name} ▾</button>${spur}
       <span class="bfrei"></span>
       ${rec}<button class="bplay" data-b="play" aria-label="${laeuft ? 'Stopp' : 'Abspielen'}">${laeuft ? '■' : '▶'}</button>`;
   }

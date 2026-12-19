@@ -31,6 +31,8 @@ Jedes Gerät kann ein einzelnes Instrument sein, weil es so mehr Spaß macht: �
 | 🪇 Percussion | Rassel, Tamburin, Klanghölzer, Kastagnetten, Kuhglocke, Triangel, Guiro, Bongo, Conga – tippen oder das Handy schütteln (Bewegungssensor) | Schlagzeug-Spur |
 | 💿 Scratch | Plattenteller drehen (vor, zurück, schnell, langsam), Cut-Knopf, Platten: Aaah, Fresh, Stab oder jeder Ton-Loop des Songs | Ton-Spur (der Gastgeber schneidet den Teller-Ausgang im Takt mit) |
 
+**Eigene Ecke:** Ein Gast kann auch für sich sein (☰ oder Rollen-Blatt → „🎧 Für mich spielen“). Dann hat sein Gerät einen eigenen Takt und eigenen Ton (Kopfhörer), probiert Tempo und Spuren aus, und nichts davon stört die anderen; sie sehen nur 🎧 an seinem Bläschen. „⤴ In die Session geben“ schickt seine neuen Spuren samt Ton in die gemeinsame Session, mit ihren Feldern in den Abschnitten (sonst im ersten Abschnitt an). Tempo und Änderungen an Spuren der anderen bleiben in der Ecke; danach holt sich das Gerät wieder den Stand der Session.
+
 Gäste spielen über den Gastgeber: Tasten, Schläge und Teller-Bewegungen gehen zu ihm, er hört sie sofort. Was ein Gast aufnimmt, schreibt er selbst ins gemeinsame Projekt.
 
 **Kopieren:** ⚙ einer Spur → „⧉ Spur verdoppeln“ (auch mit Ton) oder Noten „→ in“ eine andere Noten-Spur einfügen (passend wiederholt oder gekürzt, Schlagzeug nur zu Schlagzeug). In der Zeitleiste hat jedes angeschaltete Feld einen Griff ⟩: nach rechts ziehen kopiert den Loop über die nächsten Felder, auch über Abschnitte hinweg. Pads aus „Beat & Pads“ landen mit ● Rec jetzt ebenfalls in einer Schlagzeug-Spur.

@@ -38,7 +38,16 @@ const SUCHE = new URLSearchParams(location.search);
 const BILD = SUCHE.has('bild'), TEST = SUCHE.has('test'), STUMM = SUCHE.has('stumm');
 const runde = window.CoMsoleRunde || { ich: 0, spieler: [0], namen: {}, sende() {}, funke() {} };
 const NETZ = !!window.CoMsoleRunde;
-const GAST = () => NETZ && runde.ich !== 0;
+// Eigene Ecke: ein Gast spielt für sich, mit eigenem Takt und eigenem Ton (am besten Kopfhörer).
+// Solange schickt sein Gerät nichts in die Runde. Neue Spuren gibt er danach in die Session.
+const ECKE = { an: false, vorher: new Set(), teileVorher: new Set() };
+const GASTGERAET = () => NETZ && runde.ich !== 0;
+const GAST = () => GASTGERAET() && !ECKE.an; // in der eigenen Ecke ist das Gerät sein eigener Gastgeber
+{
+  const sende = runde.sende.bind(runde), funke = runde.funke.bind(runde);
+  runde.sende = (d, platz) => { if (!ECKE.an) sende(d, platz); };
+  runde.funke = (d, platz) => { if (!ECKE.an) funke(d, platz); };
+}
 const SPIELERFARBEN = ['#ff4f8b', '#4dd6ff', '#ffcf4d', '#8cff6b'];
 const SPURFARBEN = ['#ff5a5a', '#ffb340', '#ffe14d', '#8cff6b', '#3dffc8', '#5ad1ff', '#7b8cff', '#d36bff', '#ff5ac8'];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -94,7 +103,7 @@ function neuesProjekt() {
 }
 let S = (!GAST() && lies('stand', null)) || neuesProjekt();
 function heile() {
-  S.loops = S.loops || {}; S.teile = S.teile || {}; S.instrumente = S.instrumente || {}; S.rollen = S.rollen || {};
+  S.loops = S.loops || {}; S.teile = S.teile || {}; S.instrumente = S.instrumente || {}; S.rollen = S.rollen || {}; S.ecke = S.ecke || {};
   S.folge = (S.folge || []).filter((id) => S.teile[id]);
   if (!S.folge.length) { const n = neuerTeil('strophe'); S.teile[n.id] = n; S.folge = [n.id]; }
   for (const l of Object.values(S.loops)) { l.art = l.art || 'ton'; if (l.art === 'noten') { l.noten = l.noten || []; l.ziel = l.takte; } }
@@ -1466,7 +1475,7 @@ function blattMenue() {
     ${NETZ ? '<button data-a="rollen"><b>🎸 Was ist dieses Gerät?</b><small>Studio, Bildschirm, Mikro oder ein Instrument</small></button>' : '<button data-a="rollen"><b>🎸 Bühne</b><small>Gerät wird ein Instrument: Gitarre, Bass, Drums …</small></button>'}
     <button data-a="credits"><b>© Quellen</b><small>Urheber und Lizenzen</small></button>
     <button data-a="hilfe"><b>? So geht's</b><small>kurz erklärt</small></button>
-    ${GAST() ? '' : '<button data-a="neuProjekt"><b>✚ Neuer Song</b><small>alles leeren</small></button>'}
+    ${GASTGERAET() ? eckeKnoepfe() : '<button data-a="neuProjekt"><b>✚ Neuer Song</b><small>alles leeren</small></button>'}
    </div>
    <h4>Einstellungen</h4>
    <div class="chips">
@@ -1477,6 +1486,54 @@ function blattMenue() {
    <div class="reihe"><span class="leise">Aufnahme-Versatz ${einst.latenz} ms</span><button data-a="latenz" data-w="-10">◀ früher</button><button data-a="latenz" data-w="10">später ▶</button></div>
    <small>${NETZ ? `Runde: ${runde.spieler.length} ${runde.spieler.length === 1 ? 'Gerät' : 'Geräte'}. ${GAST() ? 'Der Gastgeber gibt den Takt vor.' : 'Du gibst den Takt vor.'}` : 'Mit Freunden: in der CoMsole über MULTIPLAYER eine Runde aufmachen, dann Loopwerk starten (bis 4 Leute).'}</small>`);
 }
+// ---- Eigene Ecke ----
+const eckeNeu = () => Object.keys(S.loops).filter((id) => !ECKE.vorher.has(id));
+function eckeKnoepfe() {
+  if (!ECKE.an) return '<button data-a="eckeAn"><b>🎧 Für mich spielen</b><small>eigener Takt und Ton, danach in die Session geben</small></button>';
+  const n = eckeNeu().length;
+  return `<button data-a="eckeTeilen" class="akz"><b>⤴ In die Session geben</b><small>${n ? `${n} neue ${n === 1 ? 'Spur' : 'Spuren'}` : 'noch keine neue Spur'}</small></button>
+    <button data-a="eckeAus"><b>✕ Zurück ohne Teilen</b><small>deine neuen Spuren verwerfen</small></button>`;
+}
+function eckeAn() {
+  if (!GASTGERAET() || ECKE.an) return;
+  setze(['ecke', String(runde.ich)], 1); // die anderen sehen 🎧 an deinem Bläschen
+  if (T.laeuft) stoppe(true);
+  ECKE.an = true; ECKE.vorher = new Set(Object.keys(S.loops)); ECKE.teileVorher = new Set(S.folge);
+  einst.tonHierVorher = einst.tonHier;
+  schliesseAlle(); zeichneSpaeter();
+  hinweis('Deine Ecke: eigener Takt, eigener Ton – Kopfhörer auf. Neue Spuren hören die anderen erst, wenn du sie in die Session gibst.', 5000);
+}
+function eckeAus(teilen) {
+  if (!ECKE.an) return;
+  const neu = eckeNeu().filter((id) => S.loops[id]);
+  if (!teilen && neu.length && !confirm(`${neu.length} neue ${neu.length === 1 ? 'Spur' : 'Spuren'} verwerfen?`)) return;
+  if (T.laeuft) stoppe(true);
+  if (TASTEN.rec) tastenRec();
+  const kopie = JSON.parse(JSON.stringify(S));
+  ECKE.an = false;
+  if (teilen) {
+    // Nur neue Spuren gehen raus, mit ihren Feldern in Abschnitten, die es in der Session gibt.
+    // Änderungen an Spuren der anderen, Tempo usw. bleiben in der Ecke.
+    const erster = [...ECKE.teileVorher][0];
+    for (const id of neu) {
+      const l = kopie.loops[id];
+      if (l.art === 'noten' && kopie.instrumente[l.klang]) { setze(['instrumente', l.klang], kopie.instrumente[l.klang]); sendeQuelle(l.klang); }
+      setze(['loops', id], l);
+      if (l.art !== 'noten') sendeQuelle(id);
+      let irgendwo = false;
+      for (const tid of ECKE.teileVorher) { const t = kopie.teile[tid]; if (t && t.loops[id]) { setze(['teile', tid, 'loops', id], t.loops[id]); irgendwo = true; } }
+      if (!irgendwo && erster) setze(['teile', erster, 'loops', id], '1');
+    }
+  }
+  setze(['ecke', String(runde.ich)], undefined);
+  // Zurück zum Stand der Session (ohne allen Ton nochmal zu schicken)
+  standDa = false;
+  const frag = (n) => { if (standDa || n > 3 || ECKE.an) return; runde.sende({ t: 'hallo', leicht: 1 }, 0); setTimeout(() => frag(n + 1), 2500); };
+  frag(0);
+  schliesseAlle(); zeichneSpaeter();
+  hinweis(teilen ? (neu.length ? `${neu.length} ${neu.length === 1 ? 'Spur ist' : 'Spuren sind'} jetzt in der Session.` : 'Zurück in der Session.') : 'Zurück in der Session.', 3500);
+}
+
 function blattCredits() {
   const l = Object.values(S.loops).filter((x) => x.art !== 'noten');
   oeffne(`${kopf('Quellen')}<div class="credits">${l.length ? l.map((x) => { const q = x.quelle || {}; return `<div><b>${esc(x.name)}</b>: ${esc(q.titel || '')}${q.urheber ? ' von ' + esc(q.urheber) : ''}${q.lizenz ? ` · ${q.lizenzUrl ? `<a href="${esc(q.lizenzUrl)}" target="_blank" rel="noopener">${esc(q.lizenz)}</a>` : esc(q.lizenz)}` : ''}${q.link ? ` · <a href="${esc(q.link)}" target="_blank" rel="noopener">Link</a>` : ''}</div>`; }).join('') : 'Noch keine Spuren.'}</div>
@@ -1491,6 +1548,7 @@ function blattHilfe() {
    <p><b>🎹 Tasten</b> spielen nur Töne der Song-Tonart, mit Piano, Synth & Co. oder deiner eigenen Stimme. MIDI-Keyboard: in Chrome am Computer oder auf Android.</p>
    <p><b>Beat &amp; Pads</b>: Stil wählen, Pads reintrommeln, mit ● Rec landen sie im Takt in einer Schlagzeug-Spur.</p>
    <p><b>Bühne:</b> ☰ → Bühne (in der Runde: „Was ist dieses Gerät?“) macht das Gerät zu einem Instrument: Keyboard, Gitarre (Akkord oben, über die Saiten wischen), Bass, Schlagzeug, Percussion (auch durch Schütteln), Scratch-Teller, Mikrofon – oder zum großen Bildschirm. ● Rec oben nimmt im Takt in eine neue Spur auf.</p>
+   <p><b>🎧 Für mich spielen</b> (Gäste in einer Runde, ☰): eigener Takt und Ton, die anderen hören nichts davon. Danach „⤴ In die Session“ – deine neuen Spuren landen bei allen.</p>
    <p><b>Kopieren:</b> Am Griff ⟩ eines Feldes nach rechts ziehen kopiert den Loop über die nächsten Felder. ⚙ → „⧉ Spur verdoppeln“ oder Noten in eine andere Spur einfügen.</p>
    <p>Controller: Steuerkreuz wählt, A drückt, B zurück, X Play/Stopp, Y Aufnahme, LB/RB Abschnitt, LT/RT Tempo.
    Tastatur: Pfeile, Enter, Leertaste Play, M Aufnahme, 1–8 und Q–I Pads, A–K Tasten (bei offenem Tasten-Blatt).</p></div>`);
@@ -1509,7 +1567,7 @@ function zeichne() {
   $('#bpmKnopf').innerHTML = `${S.bpm} <small>BPM</small>`;
   $('#tonart').textContent = tonartName(S.tonart);
   $('#modusTeil').classList.toggle('an', T.modus === 'teil'); $('#modusSong').classList.toggle('an', T.modus === 'song');
-  $('#spieler').innerHTML = NETZ ? runde.spieler.slice(0, 4).map((p) => `<span style="background:${SPIELERFARBEN[p % 4]}" title="${esc((runde.namen || {})[p] || 'Platz ' + (p + 1))}">${esc(((runde.namen || {})[p] || String(p + 1)).slice(0, 1).toUpperCase())}${S.rollen[p] && window.BUEHNE ? `<i>${window.BUEHNE.zeichen(S.rollen[p])}</i>` : ''}</span>`).join('') : '';
+  $('#spieler').innerHTML = NETZ ? runde.spieler.slice(0, 4).map((p) => `<span style="background:${SPIELERFARBEN[p % 4]}" title="${esc((runde.namen || {})[p] || 'Platz ' + (p + 1))}">${esc(((runde.namen || {})[p] || String(p + 1)).slice(0, 1).toUpperCase())}${S.ecke[p] ? '<i>🎧</i>' : S.rollen[p] && window.BUEHNE ? `<i>${window.BUEHNE.zeichen(S.rollen[p])}</i>` : ''}</span>`).join('') : '';
 
   const tj = teilJetzt();
   for (const b of $$('#stufe button')) b.classList.toggle('an', +b.dataset.s === tj.stufe);
@@ -1519,6 +1577,9 @@ function zeichne() {
   // Beat und Pads
   $('#stile').innerHTML = `<button data-a="stil" data-w="" class="${!S.stil ? 'an' : ''}" data-fid="stil-">Kein Beat</button>` + Object.entries(KLANG.STILE).map(([k, v]) => `<button data-a="stil" data-w="${k}" data-fid="stil${k}" class="${S.stil === k ? 'an' : ''}">${v.name}</button>`).join('');
   $('#padRec').classList.toggle('an', !!padRecAn());
+  const eb = $('#eckeBand'), n = ECKE.an ? eckeNeu().length : 0;
+  const eh = ECKE.an ? `<span>🎧 Deine Ecke${n ? ` · ${n} neu` : ''}</span><button data-a="eckeTeilen">⤴ In die Session</button><button data-a="eckeAus" aria-label="Ecke verlassen">✕</button>` : '';
+  eb.hidden = !ECKE.an || A.aktiv; if (eb.dataset.h !== eh) { eb.dataset.h = eh; eb.innerHTML = eh; }
   $('#padRaster').classList.toggle('an', einst.raster);
   if (fid) { const f = document.querySelector(`#app [data-fid="${CSS.escape(fid)}"]`); if (f && !BL.length) f.focus(); }
 }
@@ -1706,7 +1767,7 @@ runde.beiDaten = (d, von) => {
     let e = EMPFANG.get(d.id); if (!e) EMPFANG.set(d.id, (e = { teile: [], da: 0 }));
     if (e.teile[d.i] == null) { e.teile[d.i] = d.d; e.da++; }
     if (e.da === d.n) { EMPFANG.delete(d.id); const q = DSP.vonText(e.teile.join('')); QUELLE.set(d.id, q); DB.leg(d.id, q); FERTIG.delete(d.id); sampleVergessen(d.id); pruefeRender(true); zeichneSpaeter(); }
-  } else if (d.t === 'hallo' && !GAST()) sendeStand(von);
+  } else if (d.t === 'hallo' && !GAST() && !ECKE.an) { if (d.leicht) { runde.sende({ t: 'stand', S }, von); netzPos(true); } else sendeStand(von); }
   else if (d.t === 'stand' && GAST()) { standDa = true; S = d.S; heile(); FERTIG.clear(); pruefeRender(true); zeichneSpaeter(); hinweis('Projekt vom Gastgeber da.'); if (window.BUEHNE) window.BUEHNE.vielleichtFragen(); }
   else if (d.t === 'tr' && !GAST()) {
     if (d.a === 'play') { T.modus = d.m || T.modus; starte(T.modus, false, clamp(d.c ?? cur, 0, S.folge.length - 1)); }
@@ -1746,6 +1807,9 @@ const AKTION = {
   spielenFuer: (b) => { TASTEN.ziel = spurId; schliesseAlle(); if (window.BUEHNE) window.BUEHNE.zeige(b.dataset.w); },
   spielen: (b) => { schliesseAlle(); if (window.BUEHNE) window.BUEHNE.zeige(b.dataset.w); },
   rollen: () => window.BUEHNE && window.BUEHNE.rollenBlatt(),
+  eckeAn: () => eckeAn(),
+  eckeTeilen: () => eckeAus(true),
+  eckeAus: () => eckeAus(false),
   spurKopie: () => {
     const l = S.loops[spurId]; if (!l) return;
     const id = neueId(), k = JSON.parse(JSON.stringify(l));
