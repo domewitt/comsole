@@ -168,6 +168,10 @@ input::placeholder { color: var(--dunkelgrau); }
 .takt i { position: absolute; top: .42rem; right: .5rem; left: 1.6rem; font: italic 500 .6rem/1 var(--schrift); color: var(--grau); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .takt.jetzt i { color: #555; }
 #s-text .liste { max-height: 30vh; }
+.instr-liste { display: flex; flex-direction: column; gap: .6rem; }
+.instr-zeile { display: grid; grid-template-columns: 7.5rem 2.8rem 1fr 2.8rem; align-items: center; gap: .6rem; }
+.instr-zeile .wert { text-align: center; font-weight: 600; }
+#s-klang .kopf .haupt { margin-left: auto; }
 #x-treffer .song > button:first-child { padding: .8rem 0; }
 textarea { flex: 1; min-height: 6rem; resize: none; padding: .8rem 1.1rem; border: 1px solid var(--linie2); border-radius: var(--rund); background: rgba(255,255,255,.04); color: inherit; font: 500 .95rem/1.4 var(--schrift); user-select: text; -webkit-user-select: text; }
 textarea::placeholder { color: var(--dunkelgrau); }
@@ -274,7 +278,7 @@ body.bild #app { display: none; }
         <button id="doppelt">Tempo ×2</button>
         <button id="halb">Tempo ÷2</button>
         <button id="echt">Spielweise · ruhig</button>
-        <button id="klang">Klang · echt</button>
+        <button id="klang">Instrumente</button>
         <button id="text-knopf">Songtext</button>
         <button id="orig">Original · aus</button>
       </div>
@@ -287,6 +291,13 @@ body.bild #app { display: none; }
       </div>
       <div id="orig-bild" hidden><div id="yt-band"></div></div>
     </div>
+  </section>
+
+  <!-- Band: Stil und Instrumente -->
+  <section id="s-klang" hidden>
+    <div class="kopf"><button class="rund" id="i-zurueck" aria-label="Zurück">‹</button><h2>Band</h2><button class="haupt" id="i-spielen">Spielen</button></div>
+    <div class="instr-liste" id="i-liste"></div>
+    <p class="leise">Ein Stil stellt passende Instrumente ein. Danach lässt sich jedes einzeln ändern.</p>
   </section>
 
   <!-- Songtext suchen oder einfügen -->
@@ -1260,57 +1271,157 @@ function huelle(g, t, a, spitze, d, halt, ende) {
   g.gain.exponentialRampToValueAtTime(0.0001, ende + 0.08);
 }
 /* =====================================================================================
-   Echte Klänge: aufgenommene Einzeltöne (klang.js, aus dem Soundfont FluidR3_GM, siehe klang.LIZENZ.txt).
-   Je Instrument liegt jeder dritte Halbton vor; die Töne dazwischen entstehen durch schnelleres oder
-   langsameres Abspielen. Fehlt klang.js oder lädt sie noch, spielen die gerechneten Instrumente.
+   Klänge: aufgenommene Einzeltöne (klang.js, aus dem Soundfont FluidR3_GM, siehe klang.LIZENZ.txt)
+   und gerechnete Instrumente. Je Spur gibt es zehn Instrumente. Eine Aufnahme wird erst entpackt,
+   wenn ihr Instrument gewählt ist; bis dahin (oder ohne klang.js) spielt ein gerechneter Ersatz.
+   Zwischen den aufgenommenen Tönen wird gezogen (schneller oder langsamer abgespielt).
    ===================================================================================== */
+const HALTEN = new Set(['orgel', 'streicher', 'akkordeon', 'chor', 'floete', 'trompete', 'sax', 'geige', 'klarinette', 'mundharmonika', 'pfeifen']);   // Töne, die so lange klingen, wie man hält
 const Klang = {
-  puffer: {}, laedt: null, fertig: false,
-  will() { return (Band.einst.klang || 'echt') === 'echt'; },
-  an(instr) { return this.fertig && this.will() && !!this.puffer[instr]; },
+  puffer: {}, roh: null, laedt: null, bereitet: {},
   lade() {
     if (this.laedt) return this.laedt;
     return (this.laedt = (async () => {
       if (!window.PROBENRAUM_KLANG) await new Promise((ok, fehler) => { const s = document.createElement('script'); s.src = 'klang.js'; s.onload = ok; s.onerror = fehler; document.head.appendChild(s); });
-      const a = audio(), roh = window.PROBENRAUM_KLANG;
-      for (const instr in roh) {
-        this.puffer[instr] = {};
-        await Promise.all(Object.keys(roh[instr]).map(async (m) => {
-          const bin = atob(roh[instr][m]), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-          const buf = await a.decodeAudioData(bytes.buffer), x = buf.getChannelData(0);
-          // MP3 beginnt mit etwas Stille: den Anfang des Tons suchen, sonst käme jeder Schlag zu spät
-          let spitze = 0; for (let i = 0; i < x.length; i++) { const v = Math.abs(x[i]); if (v > spitze) spitze = v; }
-          let i0 = 0; while (i0 < x.length && Math.abs(x[i0]) < spitze * 0.02) i0++;
-          this.puffer[instr][m] = { buf, ab: Math.max(0, i0 / buf.sampleRate - 0.002), spitze };
-        }));
-        // Die Aufnahmen sind leise: auf gleiche Spitze bringen. Töne eines Instruments gemeinsam (das Verhältnis bleibt), Trommeln einzeln.
-        const P = this.puffer[instr], alle = Object.keys(roh[instr]), hoechste = Math.max(...alle.map((m) => P[m].spitze));
-        for (const m of alle) P[m].g = 0.6 / Math.max(1e-4, instr === 'schlagzeug' ? P[m].spitze : hoechste);
-        P.tasten = alle.map(Number).sort((x, y) => x - y);
-      }
-      this.fertig = true; delete window.PROBENRAUM_KLANG;
+      this.roh = window.PROBENRAUM_KLANG; delete window.PROBENRAUM_KLANG;
     })().catch(() => { this.laedt = null; }));
   },
-  // Ton spielen: nächstgelegene Aufnahme, auf die Tonhöhe gezogen. aus: Ausklingzeit nach dem Ende
-  ton(instr, ziel, t, midi, dauer, laut = 1, aus = 0.12) {
+  an(instr) { return !!this.puffer[instr]; },
+  bereite(instr) {
+    if (!instr || this.puffer[instr]) return Promise.resolve();
+    return this.bereitet[instr] || (this.bereitet[instr] = (async () => {
+      await this.lade(); const roh = this.roh?.[instr]; if (!roh) return;
+      const a = audio(), P = {};
+      await Promise.all(Object.keys(roh).map(async (m) => {
+        const bin = atob(roh[m]), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const buf = await a.decodeAudioData(bytes.buffer), x = buf.getChannelData(0), sr = buf.sampleRate;
+        let spitze = 0; for (let i = 0; i < x.length; i++) { const v = Math.abs(x[i]); if (v > spitze) spitze = v; }
+        // MP3 beginnt mit etwas Stille: den Anfang des Tons suchen, sonst käme jeder Schlag zu spät
+        let i0 = 0; while (i0 < x.length && Math.abs(x[i0]) < spitze * 0.02) i0++;
+        const p = { buf, ab: Math.max(0, i0 / sr - 0.002), spitze };
+        if (HALTEN.has(instr)) {   // Schleife im ruhigen Teil, an aufsteigenden Nulldurchgängen (sonst knackt es)
+          const null_ = (t) => { let i = Math.floor(t * sr); while (i < x.length - 1 && !(x[i] <= 0 && x[i + 1] > 0)) i++; return i / sr; };
+          const von = null_(0.8), bis = null_(Math.min(2.2, buf.duration - 0.3)); if (bis - von > 0.3) p.schleife = [von, bis];
+        }
+        P[m] = p;
+      }));
+      // Die Aufnahmen sind leise: auf gleiche Spitze bringen. Töne eines Instruments gemeinsam (das Verhältnis bleibt), Trommeln einzeln.
+      const alle = Object.keys(roh), hoechste = Math.max(...alle.map((m) => P[m].spitze));
+      for (const m of alle) P[m].g = 0.6 / Math.max(1e-4, instr === 'schlagzeug' ? P[m].spitze : hoechste);
+      P.tasten = alle.map(Number).sort((x, y) => x - y);
+      this.puffer[instr] = P;
+    })().catch(() => { delete this.bereitet[instr]; }));
+  },
+  // Ton spielen: nächstgelegene Aufnahme, auf die Tonhöhe gezogen. aus: Ausklingzeit, anschlag: Einschwingzeit
+  ton(instr, ziel, t, midi, dauer, laut = 1, aus = 0.12, anschlag = 0, filter = 0) {
     const P = this.puffer[instr]; let k = P.tasten[0]; for (const m of P.tasten) if (Math.abs(m - midi) < Math.abs(k - midi)) k = m;
     const q = ac.createBufferSource(), g = ac.createGain(), p = P[k];
     q.buffer = p.buf; q.playbackRate.value = 2 ** ((midi - k) / 12);
-    laut *= p.g; g.gain.setValueAtTime(laut, t);
-    if (dauer !== null) { g.gain.setValueAtTime(laut, t + dauer); g.gain.setTargetAtTime(0.0001, t + dauer, aus / 3); }
-    q.connect(g).connect(ziel); q.start(t, p.ab); if (dauer !== null) q.stop(t + dauer + aus * 2 + 0.05);
+    laut *= p.g;
+    if (anschlag) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(laut, t + anschlag); } else g.gain.setValueAtTime(laut, t);
+    if (dauer !== null) {
+      g.gain.setValueAtTime(laut, Math.max(t + anschlag, t + dauer)); g.gain.setTargetAtTime(0.0001, t + dauer, aus / 3);
+      if (p.schleife && dauer * q.playbackRate.value > p.schleife[1] - p.ab - 0.1) { q.loop = true; q.loopStart = p.schleife[0]; q.loopEnd = p.schleife[1]; }
+    }
+    let kette = q;
+    if (filter) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = filter; kette = q.connect(f); }
+    kette.connect(g).connect(ziel); q.start(t, p.ab); if (dauer !== null) q.stop(t + dauer + aus * 2 + 0.05);
   },
 };
+
+// Zehn Instrumente je Spur: [id, Name]. Aufgenommene stehen in klang.js unter ihrer id.
+const INSTRUMENTE = {
+  drums: [['akustik', 'Akustik'], ['rock', 'Rock'], ['jazz', 'Jazz-Becken'], ['808', '808'], ['909', '909'], ['boombap', 'Boom-Bap'], ['lofi', 'Lo-Fi'], ['elektro', 'Elektro'], ['perkussion', 'Perkussion'], ['synth', 'Synth']],
+  bass: [['bassfinger', 'E-Bass'], ['bassplek', 'Plektrum'], ['slap', 'Slap'], ['kontrabass', 'Kontrabass'], ['fretless', 'Fretless'], ['synthbass', 'Synth-Bass'], ['808', '808'], ['sub', 'Sub'], ['analog', 'Analog'], ['acid', 'Acid']],
+  tasten: [['klavier', 'Klavier'], ['epiano', 'E-Piano'], ['orgel', 'Orgel'], ['akustik', 'Akustikgitarre'], ['egitarre', 'E-Gitarre'], ['streicher', 'Streicher'], ['pad', 'Pad'], ['stab', 'Synth-Stab'], ['vibra', 'Vibraphon'], ['akkordeon', 'Akkordeon']],
+  melodie: [['floete', 'Flöte'], ['chor', 'Chor'], ['trompete', 'Trompete'], ['sax', 'Saxophon'], ['geige', 'Geige'], ['klarinette', 'Klarinette'], ['mundharmonika', 'Mundharmonika'], ['pfeifen', 'Pfeifen'], ['lead', 'Synth-Lead'], ['kalimba', 'Kalimba']],
+};
+// Lautstärke je Instrument, gemessen: gleiche mittlere Lautstärke wie das Standard-Instrument der Spur
+const LAUT = {
+  drums: { 808: 0.55, 909: 0.88, boombap: 0.81, elektro: 1.2, jazz: 1.6, lofi: 0.95, perkussion: 1.2, rock: 0.83, synth: 0.94 },
+  bass: { 808: 0.5, acid: 1.7, analog: 0.73, bassplek: 1.14, fretless: 0.96, kontrabass: 0.86, slap: 1.9, sub: 0.5, synthbass: 0.8 },
+  tasten: { akkordeon: 0.95, akustik: 0.96, egitarre: 1.7, epiano: 0.27, orgel: 0.6, streicher: 0.7, stab: 2.5, vibra: 0.85 },
+  melodie: { chor: 1.45, geige: 1.8, kalimba: 2.0, klarinette: 0.9, lead: 1.7, mundharmonika: 1.6, pfeifen: 1.05, sax: 1.25, trompete: 1.8 },
+};
+const lf = (spur) => LAUT[spur][instr(spur)] ?? 1;
+const GRUND_INSTR = { drums: 'akustik', bass: 'bassfinger', tasten: 'klavier', melodie: 'floete' };
+// Welches Instrument spielt die Spur? Eigene Wahl im Song, sonst die des Stils
+function instr(spur) { const s = Band.song; return s?.instr?.[spur] || STILE[s?.stil]?.instr?.[spur] || GRUND_INSTR[spur]; }
+// Welche Aufnahme braucht ein Instrument (für Klang.bereite)?
+function aufnahmeFuer(spur, id) { if (spur === 'drums') return KITS[id]?.probe || null; return Klang.roh ? (Klang.roh[id] ? id : null) : (['808', 'sub', 'analog', 'acid', 'pad', 'stab', 'lead'].includes(id) ? null : id); }
+function bereiteBand() { Klang.lade().then(() => { for (const sp of ['drums', 'bass', 'tasten', 'melodie']) Klang.bereite(aufnahmeFuer(sp, instr(sp))); }); }
+
+// Gerechnete Trommeln
+function boom(ziel, t, v, f0, f1, ab, d, klick = 0) {
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + ab);
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+  o.connect(g).connect(ziel); o.start(t); o.stop(t + d + 0.02);
+  if (klick) zisch(ziel, t, klick, 'highpass', 3000, 0.7, 0.012);
+}
+function zisch(ziel, t, v, typ, f, q, d) {
+  const r = ac.createBufferSource(), fi = ac.createBiquadFilter(), g = ac.createGain();
+  r.buffer = rauschPuffer(); fi.type = typ; fi.frequency.value = f; fi.Q.value = q;
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+  r.connect(fi).connect(g).connect(ziel); r.start(t, Math.random() * 0.5); r.stop(t + d + 0.02);
+}
+function klatsch(ziel, t, v, f = 1100) { for (const [o, l] of [[0, 0.012], [0.011, 0.012], [0.022, 0.16]]) zisch(ziel, t + o, v, 'bandpass', f, 0.9, l); }
+// Kits: probe = Aufnahme, dann je Teil [Ton, Lautstärke] (oder mehrere); sonst Funktionen
+const KITS = {
+  akustik: { probe: 'schlagzeug', kick: [36, 1.5], snare: [38, 1.25], hat: [42, 0.7], offen: [46, 0.5], becken: [49, 0.45] },
+  rock: { probe: 'schlagzeug', kick: [[35, 1.3], [36, 0.8]], snare: [40, 1.4], hat: [42, 0.8], offen: [46, 0.6], becken: [49, 0.6] },
+  jazz: { probe: 'schlagzeug', kick: [35, 0.7], snare: [38, 0.55], hat: [51, 0.55], offen: [44, 0.45], becken: [49, 0.3] },
+  boombap: { probe: 'schlagzeug', filter: 5000, kick: [[36, 1.6], [35, 0.6]], snare: [[40, 1.0], [39, 0.8]], hat: [42, 0.5], offen: [46, 0.35], becken: [49, 0.3] },
+  lofi: { probe: 'schlagzeug', filter: 1700, kick: [36, 1.7], snare: [38, 1.2], hat: [42, 0.55], offen: [46, 0.35], becken: [49, 0.25] },
+  perkussion: { probe: 'schlagzeug', kick: [64, 1.2], snare: [[60, 1.0], [37, 0.4]], hat: [70, 0.55], offen: [54, 0.45], becken: [56, 0.35] },
+  808: {
+    kick: (z, t, v) => boom(z, t, v * 1.2, 125, 46, 0.08, 0.9, 0.1),
+    snare: (z, t, v) => klatsch(z, t, v * 0.8),
+    hat: (z, t, v) => zisch(z, t, v * 0.32, 'highpass', 9000, 0.7, 0.035),
+    offen: (z, t, v) => zisch(z, t, v * 0.25, 'highpass', 8000, 0.7, 0.22),
+    becken: (z, t, v) => zisch(z, t, v * 0.25, 'highpass', 6000, 0.5, 1.0),
+  },
+  909: {
+    kick: (z, t, v) => boom(z, t, v * 1.1, 230, 52, 0.05, 0.34, 0.25),
+    snare: (z, t, v) => { zisch(z, t, v * 0.75, 'bandpass', 3000, 0.6, 0.2); boom(z, t, v * 0.4, 200, 170, 0.05, 0.08); klatsch(z, t, v * 0.35, 1400); },
+    hat: (z, t, v) => zisch(z, t, v * 0.3, 'highpass', 8500, 0.8, 0.05),
+    offen: (z, t, v) => zisch(z, t, v * 0.28, 'highpass', 7500, 0.8, 0.3),
+    becken: (z, t, v) => zisch(z, t, v * 0.25, 'highpass', 5500, 0.5, 1.2),
+  },
+  elektro: {
+    kick: (z, t, v) => boom(z, t, v, 400, 65, 0.03, 0.2, 0.15),
+    snare: (z, t, v) => zisch(z, t, v * 0.7, 'highpass', 2000, 0.7, 0.11),
+    hat: (z, t, v) => zisch(z, t, v * 0.3, 'highpass', 10000, 0.7, 0.025),
+    offen: (z, t, v) => zisch(z, t, v * 0.25, 'highpass', 9000, 0.7, 0.14),
+    becken: (z, t, v) => zisch(z, t, v * 0.22, 'highpass', 7000, 0.5, 0.7),
+  },
+  synth: null,   // die ursprünglichen gerechneten Trommeln
+};
+const verzerrung = (() => { let k = null; return () => { if (k) return k; k = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; k[i] = Math.tanh(2.2 * x); } return k; }; })();
+
 const INSTRUMENT = {
+  // Trommeln: Teil des gewählten Kits; ohne Aufnahme oder bei „Synth“ die gerechneten
+  trommel(teil, ziel, t, v) {
+    const k = KITS[instr('drums')]; v *= lf('drums');
+    if (k?.probe && Klang.an(k.probe)) {
+      const liste = Array.isArray(k[teil][0]) ? k[teil] : [k[teil]];
+      for (const [m, l] of liste) Klang.ton(k.probe, ziel, t, m, null, v * l, 0.12, 0, k.filter || 0);
+      return true;
+    }
+    if (k && !k.probe) { k[teil](ziel, t, v); return true; }
+    return false;
+  },
   kick(ziel, t, v) {
-    if (Klang.an('schlagzeug')) return Klang.ton('schlagzeug', ziel, t, 36, null, v * 1.5);
+    if (this.trommel('kick', ziel, t, v)) return;
+    v *= lf('drums');
     const o = ac.createOscillator(), g = ac.createGain();
     o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
     g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
     o.connect(g).connect(ziel); o.start(t); o.stop(t + 0.4);
   },
   snare(ziel, t, v) {
-    if (Klang.an('schlagzeug')) return Klang.ton('schlagzeug', ziel, t, 38, null, v * 1.25);
+    if (this.trommel('snare', ziel, t, v)) return;
+    v *= lf('drums');
     const r = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
     r.buffer = rauschPuffer(); f.type = 'bandpass'; f.frequency.value = 1800; f.Q.value = 0.7;
     g.gain.setValueAtTime(v * 0.9, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
@@ -1320,29 +1431,51 @@ const INSTRUMENT = {
     o.connect(g2).connect(ziel); o.start(t); o.stop(t + 0.1);
   },
   hihat(ziel, t, v, offen) {
-    if (Klang.an('schlagzeug')) return Klang.ton('schlagzeug', ziel, t, offen ? 49 : 42, null, v * (offen ? 0.45 : 0.7));
+    if (this.trommel(offen ? 'offen' : 'hat', ziel, t, v)) return;
+    v *= lf('drums');
     const r = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), d = offen ? 0.25 : 0.045;
     r.buffer = rauschPuffer(); f.type = 'highpass'; f.frequency.value = 7000;
     g.gain.setValueAtTime(v * 0.35, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
     r.connect(f).connect(g).connect(ziel); r.start(t, Math.random() * 0.5); r.stop(t + d + 0.02);
   },
+  becken(ziel, t, v) { if (!this.trommel('becken', ziel, t, v)) this.hihat(ziel, t, v * 1.4, true); },
   bass(ziel, t, midi, dauer, laut = 1) {
-    if (Klang.an('bass')) return Klang.ton('bass', ziel, t, midi, dauer, laut * 1.1, 0.1);
+    const id = instr('bass'); laut *= lf('bass');
+    if (Klang.an(id)) return Klang.ton(id, ziel, t, midi, dauer, laut * (id === 'kontrabass' ? 1.3 : 1.1), 0.1);
+    if (id === '808') {   // Sinus mit kurzem Fall in den Ton, leicht angezerrt
+      const o = ac.createOscillator(), w = ac.createWaveShaper(), g = ac.createGain(), f = hz(midi);
+      o.frequency.setValueAtTime(f * 1.5, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.05);
+      w.curve = verzerrung(); huelle(g, t, 0.004, 0.55 * laut, 0.4, 0.75, t + dauer);
+      o.connect(w).connect(g).connect(ziel); o.start(t); o.stop(t + dauer + 0.12); return;
+    }
+    if (id === 'sub') {
+      const o = ac.createOscillator(), o2 = ac.createOscillator(), g2 = ac.createGain(), g = ac.createGain();
+      o.frequency.value = hz(midi); o2.type = 'triangle'; o2.frequency.value = hz(midi) * 2; g2.gain.value = 0.15;
+      huelle(g, t, 0.01, 0.6 * laut, 0.3, 0.85, t + dauer);
+      o.connect(g); o2.connect(g2).connect(g); g.connect(ziel); for (const x of [o, o2]) { x.start(t); x.stop(t + dauer + 0.12); } return;
+    }
+    if (id === 'acid') {   // Sägezahn durch ein stark resonantes Filter, das schnell zufällt
+      const o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain();
+      o.type = 'sawtooth'; o.frequency.value = hz(midi); f.type = 'lowpass'; f.Q.value = 14;
+      f.frequency.setValueAtTime(600 + 2600 * laut, t); f.frequency.exponentialRampToValueAtTime(260, t + 0.16);
+      huelle(g, t, 0.003, 0.32 * laut, 0.15, 0.5, t + Math.min(dauer, 0.35));
+      o.connect(f).connect(g).connect(ziel); o.start(t); o.stop(t + Math.min(dauer, 0.35) + 0.12); return;
+    }
+    // Analog: Sägezahn und Sinus, gezupft (auch Ersatz, solange eine Aufnahme lädt)
     const o = ac.createOscillator(), s = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain();
-    const neu = Band.einst.klang !== 'schlicht';   // neu: gezupft – der Anschlag ist heller, der Ton klingt langsam ab
     o.type = 'sawtooth'; s.type = 'sine'; o.frequency.value = s.frequency.value = hz(midi);
-    f.type = 'lowpass'; f.Q.value = neu ? 1.2 : 2; f.frequency.setValueAtTime(neu ? 500 + 1300 * laut : 900, t); f.frequency.exponentialRampToValueAtTime(neu ? 220 : 260, t + (neu ? 0.18 : 0.25));
-    huelle(g, t, neu ? 0.004 : 0.008, 0.5 * laut, neu ? 0.5 : 0.2, neu ? 0.4 : 0.6, t + dauer);
+    f.type = 'lowpass'; f.Q.value = 1.2; f.frequency.setValueAtTime(500 + 1300 * laut, t); f.frequency.exponentialRampToValueAtTime(220, t + 0.18);
+    huelle(g, t, 0.004, 0.5 * laut, 0.5, 0.4, t + dauer);
     const sg = ac.createGain(); sg.gain.value = 0.8;
     o.connect(f); s.connect(sg).connect(f); f.connect(g).connect(ziel);
     o.start(t); s.start(t); o.stop(t + dauer + 0.12); s.stop(t + dauer + 0.12);
   },
-  // E-Piano (FM): Sinus, von einem zweiten Sinus moduliert; der Anschlag ist hell und wird schnell weich, der Ton klingt ab
+  // E-Piano (FM): Ersatz, solange eine Aufnahme lädt
   epiano(ziel, t, midi, dauer, laut = 1) {
     const f = hz(midi), tr = ac.createOscillator(), mod = ac.createOscillator(), tiefe = ac.createGain(), g = ac.createGain();
     const glocke = ac.createOscillator(), gg = ac.createGain();
     tr.frequency.value = f; mod.frequency.value = f; glocke.frequency.value = f * 4;
-    const hell = Math.min(1, 1200 / f);   // hohe Töne weniger Obertöne
+    const hell = Math.min(1, 1200 / f);
     tiefe.gain.setValueAtTime(f * 1.6 * laut * hell, t); tiefe.gain.exponentialRampToValueAtTime(f * 0.25 * hell + 0.001, t + 0.35);
     mod.connect(tiefe).connect(tr.frequency);
     const spitze = 0.2 * laut, ende = t + dauer;
@@ -1354,11 +1487,24 @@ const INSTRUMENT = {
     for (const o of [tr, mod, glocke]) { o.start(t); o.stop(ende + 0.4); }
   },
   tasten(ziel, t, toene, dauer, flaeche, laut = 1) {
-    if (Klang.an('klavier') && !flaeche) { for (const m of toene) Klang.ton('klavier', ziel, t, m, dauer, laut * (toene.length > 1 ? 1.2 : 1.6), 0.3); return; }
-    if (Band.einst.klang !== 'schlicht' && !flaeche) { for (const m of toene) this.epiano(ziel, t, m, dauer, laut * (toene.length > 1 ? 0.75 : 1)); return; }
+    const id = instr('tasten'), viele = toene.length > 1; laut *= lf('tasten');
+    if (Klang.an(id)) {
+      const art = { akustik: [0.014, 0.25, 0, 1.1], egitarre: [0.01, 0.2, 0, 1.1], streicher: [0, 0.35, 0.12, 1.0], orgel: [0, 0.08, 0.01, 0.9], akkordeon: [0, 0.1, 0.03, 0.9], vibra: [0, 0.5, 0, 1.2] }[id] || [0, 0.3, 0, 1.2];
+      toene.forEach((m, i) => Klang.ton(id, ziel, t + i * art[0], m, dauer, laut * art[3] * (viele ? 1 : 1.35), art[1], art[2]));   // Gitarren: angeschlagen, Ton für Ton
+      return;
+    }
+    if (id === 'stab') {   // kurzer Synth-Akkord, wie im House und Techno
+      const f = ac.createBiquadFilter(), g = ac.createGain(), l = Math.min(dauer, 0.3);
+      f.type = 'lowpass'; f.Q.value = 3; f.frequency.setValueAtTime(3500, t); f.frequency.exponentialRampToValueAtTime(500, t + l);
+      huelle(g, t, 0.003, 0.14 * laut, 0.2, 0.3, t + l); f.connect(g).connect(ziel);
+      for (const m of toene) for (const verstimmt of [-8, 8]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz(m); o.detune.value = verstimmt; o.connect(f); o.start(t); o.stop(t + l + 0.15); }
+      return;
+    }
+    if (id !== 'pad' && !flaeche) { for (const m of toene) this.epiano(ziel, t, m, dauer, laut * (viele ? 0.75 : 1)); return; }
+    // Pad: weiche Fläche aus verstimmten Dreiecken
     const f = ac.createBiquadFilter(), g = ac.createGain(), aus = ac.createGain(); aus.gain.value = laut; aus.connect(ziel); ziel = aus;
-    f.type = 'lowpass'; f.frequency.value = flaeche ? 1600 : 2600;
-    if (flaeche) huelle(g, t, 0.18, 0.16, 0.3, 0.8, t + dauer); else huelle(g, t, 0.006, 0.2, 0.5, 0.35, t + dauer);
+    f.type = 'lowpass'; f.frequency.value = 1600;
+    huelle(g, t, 0.18, 0.16, 0.3, 0.8, t + dauer);
     f.connect(g).connect(ziel);
     for (const m of toene) for (const verstimmt of [-4, 4]) {
       const o = ac.createOscillator(); o.type = 'triangle'; o.frequency.value = hz(m); o.detune.value = verstimmt;
@@ -1366,12 +1512,13 @@ const INSTRUMENT = {
     }
   },
   melodie(ziel, t, midi, dauer) {
-    if (Klang.an('floete')) return Klang.ton('floete', ziel, t, midi, dauer, 0.55, 0.12);
+    const id = instr('melodie'), lm = lf('melodie');
+    if (Klang.an(id)) return Klang.ton(id, ziel, t, midi, dauer, 0.55 * lm, id === 'kalimba' ? 0.3 : 0.12, ['geige', 'chor'].includes(id) ? 0.04 : 0);
     const o = ac.createOscillator(), vib = ac.createOscillator(), vg = ac.createGain(), f = ac.createBiquadFilter(), g = ac.createGain();
     o.type = 'square'; o.frequency.value = hz(midi); vib.frequency.value = 5.5; vg.gain.value = 6;
     vib.connect(vg).connect(o.detune);
     f.type = 'lowpass'; f.frequency.value = 2200;
-    huelle(g, t, 0.02, 0.13, 0.15, 0.7, t + dauer);
+    huelle(g, t, 0.02, 0.13 * lm, 0.15, 0.7, t + dauer);
     o.connect(f).connect(g).connect(ziel); o.start(t); vib.start(t); o.stop(t + dauer + 0.12); vib.stop(t + dauer + 0.12);
   },
   klick(ziel, t, betont) {
@@ -1389,13 +1536,25 @@ const INSTRUMENT = {
    ===================================================================================== */
 const STILE = {
   // Original: Bass und Anschläge so, wie sie im Song erkannt wurden; Schlagzeug wie „Gerade“
-  noten: { name: 'Noten', original: true, noten: true, k: [0, 8, 10], s: [4, 12], h: [0, 2, 4, 6, 8, 10, 12, 14], bass: [[0, 3, 'r'], [4, 2, 'r'], [6, 2, 'r'], [8, 3, 'r'], [12, 2, 'q'], [14, 2, 'r']], tasten: [[0, 6], [6, 2], [8, 6], [14, 2]] },
-  original: { name: 'Original', original: true, k: [0, 8, 10], s: [4, 12], h: [0, 2, 4, 6, 8, 10, 12, 14], bass: [[0, 3, 'r'], [4, 2, 'r'], [6, 2, 'r'], [8, 3, 'r'], [12, 2, 'q'], [14, 2, 'r']], tasten: [[0, 6], [6, 2], [8, 6], [14, 2]] },
-  gerade: { name: 'Gerade', k: [0, 8, 10], s: [4, 12], h: [0, 2, 4, 6, 8, 10, 12, 14], bass: [[0, 3, 'r'], [4, 2, 'r'], [6, 2, 'r'], [8, 3, 'r'], [12, 2, 'q'], [14, 2, 'r']], tasten: [[0, 6], [6, 2], [8, 6], [14, 2]] },
-  treibend: { name: 'Treibend', k: [0, 6, 8, 11], s: [4, 12], h: [...Array(16).keys()], bass: [0, 2, 4, 6, 8, 10, 12, 14].map((s) => [s, 1.6, s === 12 ? 'o' : 'r']), tasten: [[2, 1.5], [6, 1.5], [10, 1.5], [14, 1.5]] },
-  ballade: { name: 'Ballade', k: [0, 10], s: [8], h: [0, 2, 4, 6, 8, 10, 12, 14], leise: true, bass: [[0, 7, 'r'], [8, 6, 'q'], [14, 2, 'r']], tasten: [[0, 16]], flaeche: true },
-  shuffle: { name: 'Shuffle', k: [0, 8], s: [4, 12], h: [0, 2, 4, 6, 8, 10, 12, 14], swing: 1 / 3, bass: [[0, 2, 'r'], [2, 2, 'r'], [4, 2, 'q'], [6, 2, 'q'], [8, 2, 'o'], [10, 2, 'o'], [12, 2, 'q'], [14, 2, 'q']], tasten: [[0, 2], [6, 2], [8, 2], [14, 2]] },
-  halbzeit: { name: 'Halbzeit', k: [0, 6], s: [8], h: [0, 2, 4, 6, 8, 10, 12, 14], bass: [[0, 6, 'r'], [6, 2, 'r'], [8, 8, 'q']], tasten: [[0, 8], [8, 8]], flaeche: true },
+  noten: { name: 'Noten', original: true, noten: true, k: [0, 8, 10], s: [4, 12], h: [0, 2, 4, 6, 8, 10, 12, 14], bass: [[0, 3, 'r'], [4, 2, 'r'], [6, 2, 'r'], [8, 3, 'r'], [12, 2, 'q'], [14, 2, 'r']], tasten: [[0, 6], [6, 2], [8, 6], [14, 2]], instr: { drums: 'akustik', bass: 'bassfinger', tasten: 'klavier', melodie: 'floete' } },
+  original: { name: 'Original', original: true, k: [0, 8, 10], s: [4, 12], h: [0, 2, 4, 6, 8, 10, 12, 14], bass: [[0, 3, 'r'], [4, 2, 'r'], [6, 2, 'r'], [8, 3, 'r'], [12, 2, 'q'], [14, 2, 'r']], tasten: [[0, 6], [6, 2], [8, 6], [14, 2]], instr: { drums: 'akustik', bass: 'bassfinger', tasten: 'klavier', melodie: 'floete' } },
+  gerade: { name: 'Gerade', k: [0, 8, 10], s: [4, 12], h: [0, 2, 4, 6, 8, 10, 12, 14], bass: [[0, 3, 'r'], [4, 2, 'r'], [6, 2, 'r'], [8, 3, 'r'], [12, 2, 'q'], [14, 2, 'r']], tasten: [[0, 6], [6, 2], [8, 6], [14, 2]], instr: { drums: 'akustik', bass: 'bassfinger', tasten: 'klavier', melodie: 'floete' } },
+  treibend: { name: 'Treibend', k: [0, 6, 8, 11], s: [4, 12], h: [...Array(16).keys()], bass: [0, 2, 4, 6, 8, 10, 12, 14].map((s) => [s, 1.6, s === 12 ? 'o' : 'r']), tasten: [[2, 1.5], [6, 1.5], [10, 1.5], [14, 1.5]], instr: { drums: 'rock', bass: 'bassplek', tasten: 'egitarre', melodie: 'geige' } },
+  ballade: { name: 'Ballade', k: [0, 10], s: [8], h: [0, 2, 4, 6, 8, 10, 12, 14], leise: true, bass: [[0, 7, 'r'], [8, 6, 'q'], [14, 2, 'r']], tasten: [[0, 16]], flaeche: true, instr: { drums: 'akustik', bass: 'fretless', tasten: 'streicher', melodie: 'floete' } },
+  shuffle: { name: 'Shuffle', k: [0, 8], s: [4, 12], h: [0, 2, 4, 6, 8, 10, 12, 14], swing: 1 / 3, bass: [[0, 2, 'r'], [2, 2, 'r'], [4, 2, 'q'], [6, 2, 'q'], [8, 2, 'o'], [10, 2, 'o'], [12, 2, 'q'], [14, 2, 'q']], tasten: [[0, 2], [6, 2], [8, 2], [14, 2]], instr: { drums: 'akustik', bass: 'bassfinger', tasten: 'orgel', melodie: 'mundharmonika' } },
+  halbzeit: { name: 'Halbzeit', k: [0, 6], s: [8], h: [0, 2, 4, 6, 8, 10, 12, 14], bass: [[0, 6, 'r'], [6, 2, 'r'], [8, 8, 'q']], tasten: [[0, 8], [8, 8]], flaeche: true, instr: { drums: 'akustik', bass: 'bassfinger', tasten: 'pad', melodie: 'chor' } },
+  // Genres: Muster und passende Instrumente. oh: offene Hi-Hat, roll: zusätzliche Zweiunddreißigstel (Trap)
+  hiphop: { name: 'Hip-Hop', k: [0, 7, 10], s: [4, 12], h: [0, 2, 4, 6, 8, 10, 12, 14], swing: 0.18, bass: [[0, 3, 'r'], [7, 2, 'r'], [10, 4, 'r']], tasten: [[0, 8], [8, 8]], instr: { drums: 'boombap', bass: 'bassfinger', tasten: 'epiano', melodie: 'sax' } },
+  trap: { name: 'Trap', k: [0, 7, 10], s: [8], h: [...Array(16).keys()], roll: [6, 7, 14, 15], bass: [[0, 6, 'r'], [7, 3, 'r'], [10, 6, 'r']], tasten: [[0, 16]], flaeche: true, instr: { drums: '808', bass: '808', tasten: 'pad', melodie: 'kalimba' } },
+  techno: { name: 'Techno', k: [0, 4, 8, 12], s: [4, 12], h: [1, 3, 5, 7, 9, 11, 13, 15], oh: [2, 6, 10, 14], bass: [[2, 1.5, 'r'], [6, 1.5, 'r'], [10, 1.5, 'r'], [14, 1.5, 'o']], tasten: [[0, 1], [6, 1], [12, 1]], instr: { drums: '909', bass: 'acid', tasten: 'stab', melodie: 'lead' } },
+  house: { name: 'House', k: [0, 4, 8, 12], s: [4, 12], h: [], oh: [2, 6, 10, 14], bass: [[2, 2, 'r'], [6, 2, 'r'], [10, 2, 'o'], [14, 2, 'r']], tasten: [[2, 2], [6, 2], [10, 2], [14, 2]], instr: { drums: '909', bass: 'synthbass', tasten: 'klavier', melodie: 'chor' } },
+  disco: { name: 'Disco', k: [0, 4, 8, 12], s: [4, 12], h: [0, 4, 8, 12], oh: [2, 6, 10, 14], bass: [0, 2, 4, 6, 8, 10, 12, 14].map((s) => [s, 1.8, s % 4 === 2 ? 'o' : 'r']), tasten: [[2, 2], [6, 2], [10, 2], [14, 2]], instr: { drums: 'akustik', bass: 'bassfinger', tasten: 'streicher', melodie: 'chor' } },
+  funk: { name: 'Funk', k: [0, 3, 10], s: [4, 12], h: [...Array(16).keys()], bass: [[0, 1, 'r'], [3, 1, 'o'], [6, 1, 'r'], [8, 1, 'r'], [10, 1, 'q'], [11, 1, 'o'], [14, 1, 'r']], tasten: [[2, 1], [6, 1], [10, 1], [14, 1]], instr: { drums: 'rock', bass: 'slap', tasten: 'egitarre', melodie: 'trompete' } },
+  rock: { name: 'Rock', k: [0, 6, 8], s: [4, 12], h: [0, 2, 4, 6, 8, 10, 12, 14], bass: [0, 2, 4, 6, 8, 10, 12, 14].map((s) => [s, 1.8, 'r']), tasten: [[0, 8], [8, 8]], instr: { drums: 'rock', bass: 'bassplek', tasten: 'egitarre', melodie: 'geige' } },
+  reggae: { name: 'Reggae', k: [8], s: [8], h: [0, 2, 4, 6, 8, 10, 12, 14], swing: 0.12, bass: [[0, 3, 'r'], [4, 2, 'q'], [8, 4, 'r'], [14, 2, 'o']], tasten: [[4, 1], [12, 1]], instr: { drums: 'akustik', bass: 'bassfinger', tasten: 'orgel', melodie: 'mundharmonika' } },
+  bossa: { name: 'Bossa Nova', k: [0, 6, 8, 14], s: [0, 6, 10], h: [0, 2, 4, 6, 8, 10, 12, 14], leise: true, bass: [[0, 6, 'r'], [6, 2, 'q'], [8, 6, 'q'], [14, 2, 'r']], tasten: [[0, 3], [3, 3], [6, 4], [10, 3], [13, 3]], instr: { drums: 'perkussion', bass: 'kontrabass', tasten: 'akustik', melodie: 'floete' } },
+  lofi: { name: 'Lo-Fi', k: [0, 7, 10], s: [4, 12], h: [0, 2, 4, 6, 8, 10, 12, 14], swing: 0.25, leise: true, bass: [[0, 6, 'r'], [10, 4, 'r']], tasten: [[0, 16]], instr: { drums: 'lofi', bass: 'fretless', tasten: 'epiano', melodie: 'kalimba' } },
+  jazz: { name: 'Jazz', k: [0], s: [], h: [0, 6, 8, 14], swing: 1 / 3, leise: true, bass: [[0, 4, 'r'], [4, 4, 'q'], [8, 4, 'o'], [12, 4, 'q']], tasten: [[2, 2], [10, 2]], instr: { drums: 'jazz', bass: 'kontrabass', tasten: 'klavier', melodie: 'sax' } },
 };
 const STIL_FOLGE = Object.keys(STILE);
 
@@ -1491,7 +1650,7 @@ const Band = {
   sechzehntel() { return 60 / (this.song.bpm * this.einst.tempo) / 4; },
   start(abTakt) {
     audio(); for (const s of SPUREN) this.busFuer(s.id);
-    hall.gain.value = this.einst.klang === 'schlicht' ? 0 : 0.16;
+    hall.gain.value = 0.16;
     if (abTakt === undefined) abTakt = this.schleife ? this.schleife.von : 0;
     this.schritt = abTakt * 16; this.zeit = ac.currentTime + 0.08; this.laeuft = true;
     this.einzaehlen = this.einst.einzaehlen ? 4 : 0;
@@ -1499,9 +1658,10 @@ const Band = {
     if (this.mitOriginal) { this.einzaehlen = 0; Original.los(this.schritt, this.einst.einzaehlen); }
     // Melodie nach Startschritt sortiert nachschlagen
     const index = (noten) => { const m = new Map(); for (const n of noten || []) { if (!m.has(n.p)) m.set(n.p, []); m.get(n.p).push(n); } return m; };
-    const ruhig = this.einst.weise !== 'genau', g = ruhig ? geglaettet(this.song) : {};
-    this.spiel = { drums: g.drums || this.song.drums, anschlag: g.anschlag || this.song.anschlag };
-    this.melodieIndex = index(g.mel || this.song.mel); this.bassIndex = index(g.bass || this.song.bass); this.notenIndex = index(g.noten || this.song.noten);
+    const ruhig = this.einst.weise !== 'genau', melRuhig = this.einst.melWeise !== 'original', g = ruhig || melRuhig ? geglaettet(this.song) : {}, r = ruhig ? g : {};
+    this.spiel = { drums: r.drums || this.song.drums, anschlag: r.anschlag || this.song.anschlag };
+    this.melodieIndex = index((melRuhig && g.mel) || this.song.mel); this.bassIndex = index(r.bass || this.song.bass); this.notenIndex = index(r.noten || this.song.noten);
+    bereiteBand();
   },
   stopp() { this.laeuft = false; Original.halt(); for (const id in this.busse) { const g = this.busse[id]; g.gain.cancelScheduledValues(ac.currentTime); g.gain.setValueAtTime(0, ac.currentTime); g.disconnect(); } this.busse = {}; },
   // Bildschleife ruft das auf: alles bis 0,25 s voraus planen
@@ -1557,7 +1717,9 @@ const Band = {
     if (schlaegt(0, stil.k)) INSTRUMENT.kick(dr, t, v);
     if (schlaegt(1, stil.s)) INSTRUMENT.snare(dr, t, v * (stil.leise ? 0.6 : 1));
     if (schlaegt(2, stil.h)) INSTRUMENT.hihat(dr, t, (s % 4 === 0 ? 1 : 0.6) * v, false);
-    if (s === 0 && schritt % (16 * 8) === 0) INSTRUMENT.hihat(dr, t, v * 1.4, true);   // alle acht Takte ein Becken
+    if (!muster && stil.oh?.includes(s)) INSTRUMENT.hihat(dr, t, v * 0.8, true);
+    if (!muster && stil.roll?.includes(s)) INSTRUMENT.hihat(dr, t + d / 2, v * 0.45, false);   // Trap: Hi-Hat-Wirbel in Zweiunddreißigsteln
+    if (s === 0 && schritt % (16 * 8) === 0) INSTRUMENT.becken(dr, t, v);   // alle acht Takte ein Becken
     // Bass: die erkannten Töne, sonst das Muster des Stils auf dem Grundton
     const echt = this.einst.weise === 'genau', wann = (n) => (echt && n.o ? Math.max(ac.currentTime, t + n.o * d) : t);   // echtes Timing: neben dem Raster, wie gehört
     if (original) for (const n of this.bassIndex.get(schritt) || []) INSTRUMENT.bass(this.busFuer('bass'), wann(n), n.m + tr, n.d * d - 0.02, 0.6 + 0.4 * (n.v ?? 1));
@@ -1744,7 +1906,7 @@ function zeichneBand() {
   $('#k-wert').textContent = (Band.einst.transpo > 0 ? '+' : Band.einst.transpo < 0 ? '−' : '±') + Math.abs(Band.einst.transpo);
   $('#stil').textContent = 'Stil · ' + (STILE[s.stil] || STILE.gerade).name;
   $('#einzaehlen').classList.toggle('an', Band.einst.einzaehlen);
-  $('#klang').textContent = 'Klang · ' + (Band.einst.klang || 'echt'); if (Klang.will()) Klang.lade(); if (hall) hall.gain.value = Band.einst.klang === 'schlicht' ? 0 : 0.16;
+  Klang.lade();
   Original.zeichne();
   $('#echt').textContent = 'Spielweise · ' + (Band.einst.weise === 'genau' ? 'genau' : 'ruhig');
   $('#schleife').textContent = Band.schleife ? `Schleife ${Band.schleife.von + 1}–${Band.schleife.bis + 1}` : 'Schleife';
@@ -1806,7 +1968,42 @@ $('#t-hoch').onclick = () => { einstellen(() => { Band.einst.tempo = Math.min(1.
 $('#k-runter').onclick = () => { einstellen(() => { Band.einst.transpo = Math.max(-7, Band.einst.transpo - 1); }); if (Band.laeuft && (Band.mitOriginal || Original.geht())) neuStarten(); };
 $('#k-hoch').onclick = () => { einstellen(() => { Band.einst.transpo = Math.min(7, Band.einst.transpo + 1); }); if (Band.laeuft && (Band.mitOriginal || Original.geht())) neuStarten(); };
 $('#einzaehlen').onclick = () => einstellen(() => { Band.einst.einzaehlen = !Band.einst.einzaehlen; });
-$('#klang').onclick = () => einstellen(() => { Band.einst.klang = { echt: 'neu', neu: 'schlicht', schlicht: 'echt' }[Band.einst.klang || 'echt']; });
+$('#klang').onclick = () => BandSeite.oeffne();
+/* Bildschirm „Band“: Stil, je Spur ein Instrument, Melodie ruhig oder original */
+const BandSeite = {
+  stile() { const s = Band.song; return STIL_FOLGE.filter((k) => !(k === 'noten' && !s.noten) && !(k === 'original' && !s.bass)); },
+  oeffne() {
+    const liste = $('#i-liste'); liste.replaceChildren();
+    const zeile = (name, wert, schritt) => {
+      const z = document.createElement('div'); z.className = 'instr-zeile';
+      const l = document.createElement('span'); l.className = 'etikett'; l.textContent = name;
+      const runter = document.createElement('button'); runter.className = 'rund'; runter.textContent = '‹'; runter.setAttribute('aria-label', name + ' zurück');
+      const w = document.createElement('span'); w.className = 'wert';
+      const hoch = document.createElement('button'); hoch.className = 'rund'; hoch.textContent = '›'; hoch.setAttribute('aria-label', name + ' weiter');
+      const neu = () => { w.textContent = wert(); };
+      runter.onclick = () => { schritt(-1); this.zeichne(); }; hoch.onclick = () => { schritt(1); this.zeichne(); };
+      z.append(l, runter, w, hoch); liste.append(z); this.anzeigen.push(neu);
+    };
+    this.anzeigen = [];
+    zeile('Stil', () => (STILE[Band.song.stil] || STILE.gerade).name, (d) => {
+      const s = Band.song, l = this.stile(); s.stil = l[(l.indexOf(s.stil) + d + l.length) % l.length]; delete s.instr; speichereSong(); bereiteBand(); zeichneBand();
+    });
+    for (const sp of ['drums', 'bass', 'tasten', 'melodie']) {
+      const name = SPUREN.find((x) => x.id === sp).name, l = INSTRUMENTE[sp];
+      zeile(name, () => l.find(([id]) => id === instr(sp))?.[1] || '–', (d) => {
+        const s = Band.song, i = l.findIndex(([id]) => id === instr(sp));
+        s.instr = { ...(s.instr || {}), [sp]: l[(i + d + l.length) % l.length][0] }; speichereSong(); Klang.bereite(aufnahmeFuer(sp, s.instr[sp]));
+      });
+    }
+    zeile('Melodie spielt', () => (Band.einst.melWeise === 'original' ? 'wie gehört' : 'ruhig'), () => {
+      Band.einst.melWeise = Band.einst.melWeise === 'original' ? 'ruhig' : 'original'; sichere('einst', Band.einst); neuStarten();
+    });
+    this.zeichne(); zeige('s-klang'); bereiteBand();
+  },
+  zeichne() { for (const f of this.anzeigen) f(); $('#i-spielen').textContent = Band.laeuft ? 'Stopp' : 'Spielen'; },
+};
+$('#i-zurueck').onclick = () => zeige('s-band');
+$('#i-spielen').onclick = () => { spielenUmschalten(); BandSeite.zeichne(); };
 const neuStarten = () => { if (Band.laeuft) { const t = Math.max(0, Band.taktJetzt()); Band.stopp(); Band.start(t); } };
 $('#orig').onclick = () => { einstellen(() => { Band.einst.original = { aus: 'leise', leise: 'laut', laut: 'aus' }[Band.einst.original || 'aus']; }); if (Band.laeuft && (Band.mitOriginal !== Original.geht())) neuStarten(); };
 $('#orig-ok').onclick = () => { const id = videoId($('#orig-link').value); if (!id) return melde('Das ist kein YouTube-Link.'); Band.song.video = id; speichereSong(); zeichneBand(); };
@@ -1852,7 +2049,7 @@ $('#halb').onclick = () => {
 function nachUmrechnen() { if (Band.laeuft) { Band.stopp(); zeigeStopp(); } Band.schleife = null; gewaehlt = -1; speichereSong(); zeichneBand(); melde(`Jetzt ${Math.round(Band.song.bpm)} BPM, ${Band.song.takte.length} Takte.`); }
 
 $('#mehr-knopf').onclick = () => { const m = $('#mehr'); m.hidden = !m.hidden; $('#mehr-knopf').classList.toggle('an', !m.hidden); };
-$('#stil').onclick = () => { const s = Band.song; do s.stil = STIL_FOLGE[(STIL_FOLGE.indexOf(s.stil) + 1) % STIL_FOLGE.length]; while ((s.stil === 'noten' && !s.noten) || (s.stil === 'original' && !s.bass)); speichereSong(); zeichneBand(); };
+$('#stil').onclick = () => { const s = Band.song, l = BandSeite.stile(); s.stil = l[(l.indexOf(s.stil) + 1) % l.length]; delete s.instr; speichereSong(); bereiteBand(); zeichneBand(); };
 $('#schleife').onclick = () => {
   if (Band.schleife) Band.schleife = null;
   else { const t = Math.max(0, Band.taktJetzt() >= 0 ? Band.taktJetzt() : gewaehlt >= 0 ? gewaehlt : 0); Band.schleife = { von: t - (t % 4), bis: Math.min(Band.song.takte.length - 1, t - (t % 4) + 3) }; }
@@ -2423,7 +2620,7 @@ $('#m-start').onclick = (e) => { if (!sicher(e.currentTarget)) return; if (vorMe
 
 function zurueck() {
   if (ansicht === 's-menue') menueZu();
-  else if (ansicht === 's-text') zeige('s-band');
+  else if (ansicht === 's-text' || ansicht === 's-klang') zeige('s-band');
   else if (ansicht === 's-band' && gewaehlt >= 0) { gewaehlt = -1; zeichneBand(); }
   else menueAuf();   // nichts abzubrechen: B öffnet das Menü
 }
@@ -2486,6 +2683,7 @@ function schleife(jetzt) {
     }
     Liedtext.zeige();
   }
+  if (ansicht === 's-klang') Band.plane();
   if (ansicht === 's-hoeren') zeichneOhr();
   requestAnimationFrame(schleife);
 }
