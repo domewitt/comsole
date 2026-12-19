@@ -106,7 +106,13 @@ function heile() {
   S.loops = S.loops || {}; S.teile = S.teile || {}; S.instrumente = S.instrumente || {}; S.rollen = S.rollen || {}; S.ecke = S.ecke || {};
   S.folge = (S.folge || []).filter((id) => S.teile[id]);
   if (!S.folge.length) { const n = neuerTeil('strophe'); S.teile[n.id] = n; S.folge = [n.id]; }
-  for (const l of Object.values(S.loops)) { l.art = l.art || 'ton'; if (l.art === 'noten') { l.noten = l.noten || []; l.ziel = l.takte; } }
+  for (const l of Object.values(S.loops)) {
+    l.art = l.art || 'ton';
+    if (l.art !== 'noten') continue;
+    l.noten = l.noten || []; l.ziel = l.takte;
+    // Spuren von früher: beim Einspielen fest auf Sechzehntel gerastet
+    if (l.q == null) l.q = l.noten.length && l.noten.every((n) => Number.isInteger(n[0])) ? 1 : 0;
+  }
   for (const t of Object.values(S.teile)) {
     t.loops = t.loops || {}; t.pads = t.pads || [];
     for (const id of Object.keys(t.loops)) { if (t.loops[id] === true) t.loops[id] = '1'; if (!S.loops[id] || !/1/.test(t.loops[id])) delete t.loops[id]; }
@@ -116,7 +122,7 @@ function heile() {
 let cur = 0; // gewählte Stelle in der Folge
 heile();
 const teilJetzt = () => S.teile[S.folge[clamp(cur, 0, S.folge.length - 1)]];
-const einst = Object.assign({ metronom: false, tonHier: false, raster: true, latenz: 0, einzaehlen: 1, aufFaktor: 1, aufArt: 'ton' }, lies('einst', {}));
+const einst = Object.assign({ metronom: false, tonHier: false, raster: true, rasterQ: 1, latenz: 0, einzaehlen: 1, aufFaktor: 1, aufArt: 'ton', echoWeg: true, browserEcho: true, latMess: null }, lies('einst', {}));
 const merkEinst = () => schreib('einst', einst);
 
 // Muster einer Spur in einem Abschnitt: '1' = jede Wiederholung, '0001' = nur jede vierte,
@@ -127,6 +133,26 @@ const schritteVon = (l) => Math.max(1, Math.round((l.art === 'noten' ? l.takte :
 const slotsIn = (teil, l) => Math.max(1, Math.ceil((teil.takte * 16) / schritteVon(l) - 1e-6));
 const MUSTER = [['1', 'Immer'], ['10', 'Jede 2.'], ['0001', 'Jede 4.'], ['einmal', 'Nur 1×']];
 function musterAus(art, teil, l) { return art === 'einmal' ? '1' + '0'.repeat(slotsIn(teil, l) - 1) : art; }
+// Raster einer Spur: l.q = Feldgröße in Sechzehnteln (0 = aus), l.qs = wie stark (1 = genau, 0.5 = halber Weg).
+// Noten bleiben so gespeichert, wie sie gespielt wurden; das Raster wirkt beim Abspielen und Zeichnen
+// und lässt sich jederzeit umstellen. Ton-Spuren werden damit neu gerechnet (DSP.rasteTon).
+const RASTER = [[0, 'Aus'], [4, '¼'], [2, '⅛'], [1, '1⁄16'], [4 / 3, 'Triolen']];
+const rasterVon = (l) => RASTER.find((r) => Math.abs(r[0] - (l.q || 0)) < 0.01) || RASTER[0];
+function rasterStelle(pos, l, LL) {
+  if (!l.q) return pos;
+  let p = pos + (Math.round(pos / l.q) * l.q - pos) * (l.qs ?? 1);
+  if (p >= LL - 0.005) p -= LL;
+  return p < 0 ? 0 : p;
+}
+// Noten einer Spur, wie sie klingen: [stelle, länge, midi, stärke, nummer in l.noten]
+const NOTENQ = new Map();
+function notenVon(l) {
+  const LL = schritteVon(l), k = `${l.q || 0}|${l.qs ?? 1}|${LL}`, alt = NOTENQ.get(l.id);
+  if (alt && alt.noten === l.noten && alt.k === k) return alt.r;
+  const r = l.noten.map((n, i) => [rasterStelle(n[0], l, LL), n[1], n[2], n[3], i]);
+  NOTENQ.set(l.id, { noten: l.noten, k, r });
+  return r;
+}
 // Wie lang die erste Spur ist: das Grundmaß der Loop-Station
 const basisTakte = () => { const l = Object.values(S.loops)[0]; return l ? Math.max(1, l.art === 'noten' ? l.takte : l.ziel) : teilJetzt().takte; };
 const istLeer = () => !Object.keys(S.loops).length;
@@ -198,15 +224,16 @@ function baueKnoten(ctx, ziel) {
   const master = ctx.createGain(); master.gain.value = 0.85;
   const komp = ctx.createDynamicsCompressor();
   komp.threshold.value = -12; komp.ratio.value = 4; komp.attack.value = 0.004; komp.release.value = 0.2;
-  master.connect(komp).connect(ziel);
+  const aus = ctx.createGain(); aus.connect(ziel); // alles, was aus dem Lautsprecher kommt (fürs Herausrechnen beim Aufnehmen)
+  master.connect(komp).connect(aus);
   const musik = ctx.createGain(); musik.connect(master);
   const filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 20000; filter.Q.value = 0.8;
   const loops = ctx.createGain(); loops.connect(filter).connect(musik);
   const trommeln = ctx.createGain(); trommeln.gain.value = 0.8; trommeln.connect(musik);
   const fx = ctx.createGain(); fx.gain.value = 0.75; fx.connect(master);
-  const klick = ctx.createGain(); klick.gain.value = 0.6; klick.connect(ziel);
+  const klick = ctx.createGain(); klick.gain.value = 0.6; klick.connect(aus);
   const kratz = ctx.createGain(); kratz.connect(master); // Scratch-Teller
-  return { ctx, master, musik, filter, loops, trommeln, fx, klick, kratz, aktiv: new Map() };
+  return { ctx, master, aus, musik, filter, loops, trommeln, fx, klick, kratz, aktiv: new Map() };
 }
 
 const QUELLE = new Map();  // id → Float32Array (DSP.SR, mono): der Ausschnitt mit etwas Rand
@@ -215,7 +242,7 @@ const RECHNET = new Set();
 
 // Halbtöne, um die eine Spur verschoben wird: Tonart angleichen + eigene Verschiebung
 function wirkHalb(l) { if (l.klang === 'drums') return 0; return (l.anpassen && l.tonart && S.tonart ? DSP.abstand(l.tonart, S.tonart) : 0) + (l.halb || 0); }
-function schluessel(l) { return [S.bpm, l.a, l.b, l.ziel, wirkHalb(l), l.autotune, S.tonart ? S.tonart.grund + S.tonart.modus : '-'].join('|'); }
+function schluessel(l) { return [S.bpm, l.a, l.b, l.ziel, wirkHalb(l), l.autotune, S.tonart ? S.tonart.grund + S.tonart.modus : '-', l.q || 0, l.qs ?? 1].join('|'); }
 
 let rechenZeit = null;
 function pruefeRender(sofort) { clearTimeout(rechenZeit); rechenZeit = setTimeout(rechneNaechste, sofort ? 0 : 350); }
@@ -241,6 +268,7 @@ function rechne(l) {
     const ziel = S.tonart || l.tonart || { grund: 0, modus: 'dur' };
     seg = DSP.autotune(seg, { grund: (((ziel.grund - halb) % 12) + 12) % 12, modus: ziel.modus }, l.autotune);
   }
+  if (l.q) seg = DSP.rasteTon(seg, (l.ziel * 16) / l.q, l.qs ?? 1);
   const len = Math.max(64, Math.round(((l.ziel * 240) / S.bpm) * ac.sampleRate));
   const d = DSP.wandle(seg, len, halb, ac.sampleRate);
   const buf = ac.createBuffer(1, len, ac.sampleRate);
@@ -322,7 +350,7 @@ function plane(Z, pos, t, d, song, live) {
     const LL = schritteVon(l), im = s % LL, an = !l.stumm && musterAn(teil.loops[l.id], Math.floor(s / LL));
     if (l.art === 'noten') {
       if (!an) continue;
-      for (const n of l.noten) {
+      for (const n of notenVon(l)) {
         if (Math.floor(n[0]) !== im) continue;
         if (live && T.skip.delete(`n:${l.id}:${teil.id}:${s}:${n[2]}`)) continue;
         spieleTon(ctx, Z.loops, l.klang, n[2] + wirkHalb(l), t + (n[0] - im) * d, Math.min(n[1], L - s) * d, (n[3] || 0.85) * (l.vol ?? 0.9));
@@ -363,7 +391,7 @@ function stoppeQuelle(a, t) {
 // Taktgeber: plant immer 120 ms im Voraus (läuft weiter, wenn die Bildschleife pausiert)
 function takt() {
   if (!ac) return;
-  if (A.aktiv && A.ende && ac.currentTime > A.ende + latenz() + 0.2) aufnahmeFertig();
+  if (A.aktiv && A.ende && ac.currentTime > A.ende + Math.max(latenz(), A.ref ? 0.3 : 0) + 0.2) aufnahmeFertig();
   if (A.aktiv && A.instrument && ac.currentTime - A.start > 4) instrumentStopp();
   if (A.aktiv && A.basis && ac.currentTime - A.start > 40) basisStopp();
   if (A.aktiv && !A.frei && !A.basis && !A.instrument && !A.ende && ac.currentTime - latenz() > A.start + 16 * 16 * schrittDauer()) aufnahmeStopp();
@@ -496,18 +524,26 @@ async function sichern(blob, name) {
 // oder frei (Mitschnitt von YouTube, SoundCloud, Bibliothek, danach Zuschnitt).
 // basis: der erste Loop, frei wie bei einer Loop-Station (tippen, singen, tippen). instrument: ein Klang für die Tasten.
 // art: 'ton' wird eine Ton-Spur, 'summen' eine Noten-Spur.
-const A = { aktiv: false, frei: false, basis: false, instrument: false, art: 'ton', start: 0, ende: null, takte: 0, bloecke: [], knoten: null, teilI: 0, quelle: null, spieler: null };
+const A = { aktiv: false, frei: false, basis: false, instrument: false, art: 'ton', start: 0, ende: null, takte: 0, bloecke: [], ref: false, knoten: null, teilI: 0, quelle: null, spieler: null };
 let mikStrom = null, tabStrom = null;
-const latenz = () => hoerVerzug() + 0.015 + (einst.latenz || 0) / 1000;
+// Verzug zwischen „klingt aus dem Lautsprecher“ und „steht in der Aufnahme“. Sobald beim Aufnehmen einmal
+// die laufenden Spuren im Mikrofon gefunden wurden, ist er gemessen (einst.latMess), vorher geschätzt.
+const latenz = () => hoerVerzug() + (einst.latMess ?? 0.015) + (einst.latenz || 0) / 1000;
+function latenzGemessen(verzug) {
+  const neu = clamp(verzug - hoerVerzug(), 0, 0.4);
+  einst.latMess = einst.latMess != null && Math.abs(einst.latMess - neu) < 0.03 ? (einst.latMess + neu) / 2 : neu;
+  merkEinst();
+}
 
 async function mikrofon(roh) {
-  const art = roh ? 'roh' : 'singen';
+  const art = roh ? 'roh' : einst.browserEcho ? 'singen' : 'singenOhne';
   try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch { /* egal */ }
   if (mikStrom && mikStrom.art === art && mikStrom.s.active) return mikStrom.s;
   if (mikStrom) mikStrom.s.getTracks().forEach((t) => t.stop());
-  // Singen: Echo-Unterdrückung an (der Beat aus dem Lautsprecher bleibt draußen).
+  // Singen: Echo-Filter des Browsers an (abschaltbar im Menü). Verlassen kann man sich darauf nicht, deshalb
+  // rechnet Loopwerk die laufenden Spuren nach der Aufnahme selbst heraus (DSP.echoWeg).
   // Mitschneiden über Lautsprecher: aus, sonst löscht der Browser genau die Musik.
-  const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: !roh, noiseSuppression: false, autoGainControl: false } });
+  const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: !roh && !!einst.browserEcho, noiseSuppression: false, autoGainControl: false } });
   mikStrom = { art, s }; return s;
 }
 const kannTab = () => !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !matchMedia('(pointer: coarse)').matches;
@@ -521,31 +557,66 @@ async function tabTon() {
   tabStrom = s; return s;
 }
 
-function mitschnittStart(strom) {
-  const src = strom instanceof AudioNode ? strom : ac.createMediaStreamSource(strom), node = ac.createScriptProcessor(2048, 1, 1), still = ac.createGain();
-  still.gain.value = 0; A.bloecke = [];
+// mitRef: neben dem Mikrofon wird mitgeschrieben, was gerade aus dem Lautsprecher kommt (gleiche Uhr,
+// gleiche Blöcke). Damit lassen sich die laufenden Spuren nachher aus der Aufnahme herausrechnen.
+function mitschnittStart(strom, mitRef) {
+  const src = strom instanceof AudioNode ? strom : ac.createMediaStreamSource(strom), still = ac.createGain();
+  const ref = !!(mitRef && einst.echoWeg && G.aus), node = ac.createScriptProcessor(2048, ref ? 2 : 1, 1);
+  let weiche = null;
+  still.gain.value = 0; A.bloecke = []; A.ref = ref;
+  const bloecke = A.bloecke;
   node.onaudioprocess = (e) => {
     const d = e.inputBuffer.getChannelData(0), n = d.length / ac.sampleRate;
     // Der Block wurde ungefähr zwei Blocklängen vor seiner Abspielzeit aufgenommen
     const t = e.playbackTime != null ? e.playbackTime - 2 * n : ac.currentTime - n;
-    A.bloecke.push({ t, d: d.slice() });
-    if (A.frei && A.bloecke.length % 8 === 0) zeigeBand();
+    bloecke.push({ t, d: d.slice(), r: ref ? e.inputBuffer.getChannelData(1).slice() : null });
+    if (A.frei && bloecke.length % 8 === 0) zeigeBand();
   };
-  src.connect(node).connect(still).connect(ac.destination);
-  A.knoten = { src, node, still };
+  if (ref) { weiche = ac.createChannelMerger(2); src.connect(weiche, 0, 0); G.aus.connect(weiche, 0, 1); weiche.connect(node); }
+  else src.connect(node);
+  node.connect(still).connect(ac.destination);
+  A.knoten = { src, node, still, weiche };
 }
 function mitschnittEnde() {
   if (!A.knoten) return;
-  try { A.knoten.src.disconnect(); A.knoten.node.disconnect(); A.knoten.still.disconnect(); } catch { /* egal */ }
+  try { A.knoten.src.disconnect(A.knoten.weiche || A.knoten.node); A.knoten.node.disconnect(); A.knoten.still.disconnect(); if (A.knoten.weiche) { G.aus.disconnect(A.knoten.weiche); A.knoten.weiche.disconnect(); } } catch { /* egal */ }
   A.knoten.node.onaudioprocess = null; A.knoten = null;
 }
-function mitschnittDaten(von, bis) {
+function mitschnittDaten(von, bis, kanal = 'd', bloecke = A.bloecke) {
   const sr = ac.sampleRate, n = Math.max(1, Math.round((bis - von) * sr)), out = new Float32Array(n);
-  for (const b of A.bloecke) {
-    const o = Math.round((b.t - von) * sr);
-    for (let j = 0; j < b.d.length; j++) { const i = o + j; if (i >= 0 && i < n) out[i] = b.d[j]; }
+  // Die Blöcke hängen lückenlos aneinander: nur der erste wird nach seiner Zeit gesetzt, die anderen direkt dahinter.
+  // (Jeden einzeln zu runden verschiebt mal einen um eine Abtastung – das stört beim Herausrechnen des Echos.)
+  // Erst bei einem echten Aussetzer (mehr als ein halber Block daneben) wird neu angesetzt.
+  let o = null;
+  for (const b of bloecke) {
+    const q = b[kanal], soll = (b.t - von) * sr;
+    if (o == null || Math.abs(soll - o) > b.d.length / 2) o = Math.round(soll);
+    if (q && o < n && o + q.length > 0) for (let j = Math.max(0, -o); j < q.length && o + j < n; j++) out[o + j] = q[j];
+    o += b.d.length;
   }
   return out;
+}
+// Echo herausrechnen: nebenher in einem Worker (dsp.js lädt sich dort selbst), damit der Takt nicht stolpert.
+// Geht kein Worker, rechnet die Seite selbst.
+let echoArbeiter = null, echoNr = 0;
+const echoWarten = new Map();
+function echoRechnen(x, r, sr) {
+  return new Promise((ok) => {
+    const nix = () => ok({ y: DSP.resample(x, sr, DSP.SR), db: 0, verzug: null });
+    const selbst = () => { try { ok(DSP.echoVonRoh(x, r, sr)); } catch { nix(); } };
+    if (echoArbeiter === false) return selbst();
+    try {
+      if (!echoArbeiter) {
+        echoArbeiter = new Worker('dsp.js');
+        echoArbeiter.onmessage = (e) => { const f = echoWarten.get(e.data.id); echoWarten.delete(e.data.id); if (f) f(e.data); };
+        echoArbeiter.onerror = () => { echoArbeiter = false; const alle = [...echoWarten.values()]; echoWarten.clear(); for (const f of alle) f(null); };
+      }
+      const id = ++echoNr;
+      const uhr = setTimeout(() => { if (echoWarten.delete(id)) nix(); }, 20000);
+      echoWarten.set(id, (d) => { clearTimeout(uhr); if (d) ok(d); else selbst(); });
+      echoArbeiter.postMessage({ id, x, r, sr });
+    } catch { echoArbeiter = false; selbst(); }
+  });
 }
 function zeigeBand() {
   const b = $('#aufnahmeBand');
@@ -658,7 +729,7 @@ async function aufnahme(intern) {
     mitschnittStart(s); Object.assign(A, { aktiv: true, frei: true, spieler: null }); zeigeBand(); zeichneSpaeter();
     return;
   }
-  mitschnittStart(intern || s);
+  mitschnittStart(intern || s, !intern);
   const n = einst.einzaehlen, d = schrittDauer(), tk = 16 * d;
   const takte = einst.aufFaktor ? aufTakte(einst.aufFaktor) : 0;
   Object.assign(A, { aktiv: true, frei: false, basis: false, instrument: false, art: einst.aufArt === 'summen' ? 'summen' : 'ton', ende: null, takte: 0, teilI: cur });
@@ -697,17 +768,33 @@ function aufnahmeFertig() {
   if (!A.ende) { // 16 Takte voll oder Transport gestoppt
     A.takte = 16; A.ende = A.start + 16 * schrittDauer() * 16;
   }
-  const lat = A.intern ? 0 : latenz(), x = mitschnittDaten(A.start + lat, A.ende + lat);
-  mitschnittEnde(); A.aktiv = false; zeigeBand();
-  const y = DSP.normalisiere(DSP.resample(x, ac.sampleRate, DSP.SR));
-  if (DSP.spitze(x) < 0.003) { hinweis('Da war nichts zu hören – ist das Mikrofon an?'); A.ende = null; zeichneSpaeter(); return; }
-  A.ende = null;
-  if (A.art === 'summen') { const l = notenAusSummen(y, A.takte, A.teilI); if (l) hinweis(`${l.name}: ${l.noten.length} Noten erkannt – Klang und Tonlage unter ⚙.`, 4500); return; }
-  const n = Object.keys(S.loops).length + 1;
-  const l = neueSpur({ x: y, a: 0, b: y.length / DSP.SR, takte: A.takte, quelle: { art: 'mikro', titel: A.intern ? 'Scratch' : 'Eigene Aufnahme' }, name: (A.intern ? 'Scratch ' : 'Loop ') + n, teilI: A.teilI, tempoBekannt: true });
-  A.intern = null;
-  hinweis(`${l.name}: ${A.takte} ${A.takte === 1 ? 'Takt' : 'Takte'} – läuft schon mit.`);
+  const { start: von, ende: bis, takte, art, teilI, intern, bloecke, ref } = A;
+  mitschnittEnde(); A.aktiv = false; A.ende = null; A.intern = null; zeigeBand(); zeichneSpaeter();
+  // y: der Loop als Ton (DSP.SR). echo: ob die laufenden Spuren herausgerechnet wurden.
+  const fertig = (y, echo) => {
+    if (DSP.spitze(y) < (echo && echo.db > 12 ? 0.02 : 0.003)) return hinweis(echo ? 'Außer den laufenden Spuren war nichts zu hören – ist das Mikrofon nah genug?' : 'Da war nichts zu hören – ist das Mikrofon an?', 4500);
+    y = DSP.normalisiere(y);
+    if (art === 'summen') { const l = notenAusSummen(y, takte, teilI); if (l) hinweis(`${l.name}: ${l.noten.length} Noten erkannt – Klang, Raster und einzelne Noten unter ⚙.`, 4500); return; }
+    const n = Object.keys(S.loops).length + 1;
+    const l = neueSpur({ x: y, a: 0, b: y.length / DSP.SR, takte, quelle: { art: 'mikro', titel: intern ? 'Scratch' : 'Eigene Aufnahme' }, name: (intern ? 'Scratch ' : 'Loop ') + n, teilI, tempoBekannt: true });
+    hinweis(`${l.name}: ${takte} ${takte === 1 ? 'Takt' : 'Takte'} – läuft schon mit.${echo ? ' Die laufenden Spuren sind herausgerechnet.' : ''}`, echo ? 4500 : 3400);
+  };
+  if (intern || !ref || !bloecke.length) {
+    const lat = intern ? 0 : latenz();
+    return fertig(DSP.resample(mitschnittDaten(von + lat, bis + lat, 'd', bloecke), ac.sampleRate, DSP.SR), false);
+  }
+  // Mit Vorlauf (Einzählen: da singt noch niemand, das Echo ist allein zu hören) und etwas Nachlauf
+  const t0 = Math.max(bloecke[0].t, von - 4), t1 = bis + 0.7;
+  echoRechnen(mitschnittDaten(t0, t1, 'd', bloecke), mitschnittDaten(t0, t1, 'r', bloecke), ac.sampleRate).then((o) => {
+    const da = o.verzug != null;
+    if (da && o.verzug > 0.004 && o.verzug < 0.42) latenzGemessen(o.verzug);
+    letztesEcho = da ? { db: o.db, ms: Math.round(o.verzug * 1000) } : null;
+    const lat = latenz(), i0 = Math.round((von + lat - t0) * DSP.SR), len = Math.round((bis - von) * DSP.SR), y = new Float32Array(len);
+    y.set(o.y.subarray(clamp(i0, 0, o.y.length), clamp(i0 + len, 0, o.y.length)), Math.max(0, -i0));
+    fertig(y, da ? o : null);
+  });
 }
+let letztesEcho = null; // was die letzte Aufnahme ergab (steht im Menü)
 // Aufnahme-Länge: ein Vielfaches des ersten Loops (höchstens 16 Takte)
 const aufTakte = (faktor) => clamp(istLeer() ? 4 * faktor : basisTakte() * faktor, 1, 16);
 
@@ -718,13 +805,14 @@ function notenAusSummen(y, takte, teilI) {
   if (!noten.length) { hinweis('Keine Töne erkannt – deutlich summen, ein Ton nach dem anderen.', 4500); return null; }
   const insts = Object.keys(S.instrumente);
   const n = Object.values(S.loops).filter((l) => l.art === 'noten').length + 1;
-  return neueNotenSpur({ takte, noten, name: 'Melodie ' + n, klang: insts.length ? insts[insts.length - 1] : 'piano', teilI });
+  return neueNotenSpur({ takte, noten, name: 'Melodie ' + n, klang: insts.length ? insts[insts.length - 1] : 'piano', teilI, q: 1 });
 }
-function neueNotenSpur({ takte, noten, name, klang, teilI }) {
+function neueNotenSpur({ takte, noten, name, klang, teilI, q }) {
   const erste = istLeer(), id = neueId();
   const l = {
     id, art: 'noten', name, farbe: SPURFARBEN[Object.keys(S.loops).length % SPURFARBEN.length], von: runde.ich, quelle: { art: 'noten', titel: 'Noten' },
     takte, ziel: takte, noten, klang, tonart: S.tonart ? { ...S.tonart } : null, anpassen: true, halb: 0, vol: 0.9,
+    q: q ?? (einst.raster ? einst.rasterQ || 1 : 0), qs: 1,
   };
   setze(['loops', id], l);
   spurEinsetzen(id, teilI, erste);
@@ -780,7 +868,7 @@ function neueSpur({ x, a, b, takte, quelle, name, tonart, teilI, tempoBekannt })
   if (!S.tonart && tonart) { setze(['tonart'], { grund: tonart.grund, modus: tonart.modus }); setTimeout(() => hinweis(`Tonart erkannt: ${tonartName(tonart)} – alle Spuren passen sich an.`), 1500); }
   const l = {
     id, art: 'ton', name: name || quelle.titel || 'Spur', farbe: SPURFARBEN[Object.keys(S.loops).length % SPURFARBEN.length], von: runde.ich, quelle,
-    a: a - c0, b: b - c0, takte, ziel: takte, tonart: tonart ? { grund: tonart.grund, modus: tonart.modus } : null, anpassen: !!tonart, halb: 0, autotune: 0, vol: 0.9, versatz: 0,
+    a: a - c0, b: b - c0, takte, ziel: takte, tonart: tonart ? { grund: tonart.grund, modus: tonart.modus } : null, anpassen: !!tonart, halb: 0, autotune: 0, vol: 0.9, versatz: 0, q: 0, qs: 1,
   };
   QUELLE.set(id, q); DB.leg(id, q);
   setze(['loops', id], l);
@@ -861,7 +949,7 @@ function tastenRec(instr) {
   const takte = clamp(istLeer() ? teilJetzt().takte : basisTakte(), 1, 16);
   const l = neueNotenSpur({ takte, noten: [], name: `${name} ${n}`, klang, teilI: cur });
   TASTEN.spur = l.id; TASTEN.neu = true; TASTEN.rec = true; tastenUI();
-  hinweis(`Spiel los – alles landet in „${l.name}“ (${takte} ${takte === 1 ? 'Takt' : 'Takte'}), im Takt eingerastet.`, 4000);
+  hinweis(`Spiel los – alles landet in „${l.name}“ (${takte} ${takte === 1 ? 'Takt' : 'Takte'})${l.q ? `, eingerastet auf ${rasterVon(l)[1]}` : ', frei ohne Raster'}. Raster später ändern: ⚙ der Spur.`, 4500);
 }
 // Ein einzelner Schlag oder gezupfter Ton: sofort hören, beim Aufnehmen mit fester Länge notieren
 function schlag(midi, v, klang) {
@@ -873,17 +961,18 @@ function schlag(midi, v, klang) {
     const p = posGerade(); if (p) notiere({ p, midi, v, len: klang === 'drums' ? 1 : 2 });
   }
 }
-// Eine gespielte Note in die Spur schreiben, eingerastet auf Sechzehntel
+// Eine gespielte Note in die Spur schreiben: so, wie sie gespielt wurde. Das Raster der Spur zieht sie beim Abspielen zurecht.
 function notiere(e) {
   const l = S.loops[TASTEN.spur], p1 = posGerade(); if (!l || !p1) return;
   const p0 = e.p, LL = schritteVon(l), L = p0.L;
-  const roh = einst.raster ? Math.round(p0.f) : Math.round(p0.f * 100) / 100;
+  const roh = Math.round(p0.f * 100) / 100;
   let len = p1.f - p0.f; if (len < 0) len += L;
-  len = e.len || Math.max(1, Math.round(len));
+  len = e.len || Math.max(l.q ? 1 : 0.25, l.q ? Math.round(len) : Math.round(len * 4) / 4);
   const stelle = ((roh % LL) + LL) % LL, midi = e.midi - wirkHalb(l);
   // Schon live gehört: nicht in derselben Runde nochmal spielen
   if (!GAST() && p0.k != null) {
-    const teil = S.teile[S.folge[p0.i]], s = ((Math.floor(roh) % L) + L) % L;
+    let schub = rasterStelle(stelle, l, LL) - stelle; if (schub > LL / 2) schub -= LL; else if (schub < -LL / 2) schub += LL;
+    const teil = S.teile[S.folge[p0.i]], s = ((Math.floor(roh + schub) % L) + L) % L;
     const dk = (s - p0.s + L) % L, kq = p0.k + (dk <= L / 2 ? dk : dk - L);
     if (teil && kq >= T.k) T.skip.add(`n:${l.id}:${teil.id}:${s}:${midi}`);
   }
@@ -1288,6 +1377,7 @@ function zZieh(e) {
 // --- Spur bearbeiten ---
 let blattSpurEl = null, spurId = null;
 function blattSpur(id) {
+  if (id !== spurId || !blattSpurEl) Object.assign(ROLLE, { wahl: null, zieh: null, links: 0, bereich: null });
   spurId = id;
   const html = spurHtml();
   if (!html) return;
@@ -1308,14 +1398,19 @@ function spurHtml() {
   const kopfzeilen = `${kopf(`<span style="color:${l.farbe}">●</span> ${esc(l.name)}`)}
    <div class="zeile"><span>Name</span><input type="text" id="spurName" data-fid="sn" value="${esc(l.name)}" maxlength="24"></div>`;
   const laut = `<div class="zeile"><span>Lautstärke</span><input type="range" id="spurVol" min="0" max="1.4" step="0.05" value="${l.vol ?? 0.9}" data-fid="sv"></div>`;
+  const rasterTeil = `<h4>Im Takt einrasten <small>(${noten ? 'zieht jede Note aufs Raster – jederzeit umstellbar, nichts geht verloren' : 'schiebt jeden Schlag und jede Silbe aufs Raster – für Beatbox, Klopfen, Schlagzeug'})</small></h4>
+   <div class="chips">${RASTER.map(([q, n], i) => `<button data-a="spurRaster" data-w="${q}" data-fid="sr${i}" class="${rasterVon(l)[0] === q ? 'an' : ''}">${n}</button>`).join('')}${l.q ? `<button data-a="spurRasterStark" data-fid="srs" class="${(l.qs ?? 1) < 1 ? 'an' : ''}">Nur halb (lockerer)</button>` : ''}</div>`;
+  const rolleTeil = (was) => `<h4>${was} <small>(${l.noten.length} in ${l.takte} ${l.takte === 1 ? 'Takt' : 'Takten'})</small></h4>
+   <div class="rollwand" id="rollwand"><canvas id="rolle" class="rolle"></canvas><i id="rollLinie"></i></div>
+   ${notenKnoepfe(l)}`;
   const andere = Object.values(S.loops).filter((x) => x.id !== l.id && x.art === 'noten' && (x.klang === 'drums') === (l.klang === 'drums'));
   const kopieren = `<h4>Kopieren</h4>
    <div class="reihe"><button data-a="spurKopie" data-fid="kop">⧉ Spur verdoppeln</button>${noten && l.noten.length ? andere.map((x) => `<button data-a="notenIn" data-w="${x.id}" data-fid="ni${x.id}">→ in „${esc(x.name)}“</button>`).join('') : ''}</div>
    <small>Tipp: In der Zeitleiste am Griff ⟩ eines Loops ziehen, um ihn über mehr Felder zu kopieren.</small>`;
   if (noten && l.klang === 'drums') {
     return `${kopfzeilen}${musterTeil}
-     <h4>Schläge <small>(${l.noten.length} in ${l.takte} ${l.takte === 1 ? 'Takt' : 'Takten'})</small></h4>
-     <canvas id="rolle" class="rolle"></canvas>
+     ${rolleTeil('Schläge')}
+     ${rasterTeil}
      <div class="reihe"><span class="leise">Länge</span>${[1, 2, 4, 8].map((t) => `<button data-a="notenTakte" data-w="${t}" data-fid="nt${t}" class="${l.takte === t ? 'an' : ''}">${t} T</button>`).join('')}<button data-a="notenLeer" data-fid="nl">Leeren</button></div>
      ${laut}${kopieren}
      <div class="reihe"><button data-a="spielenFuer" data-w="drums" data-fid="tf">🥁 Dazutrommeln</button><button data-a="spielenFuer" data-w="perk" data-fid="tf2">🪇 Percussion dazu</button><button data-a="spurWeg" data-fid="sw" class="rot">Spur löschen</button><button data-a="zu" class="akz" style="margin-left:auto">Fertig</button></div>`;
@@ -1326,8 +1421,8 @@ function spurHtml() {
      <h4>Klang</h4>
      <div class="chips">${KLANG.TOENE.map((t) => `<button data-a="spurKlang" data-w="${t.id}" data-fid="sk${t.id}" class="${l.klang === t.id ? 'an' : ''}">${t.name}</button>`).join('')}${insts.map((i) => `<button data-a="spurKlang" data-w="${i.id}" data-fid="sk${i.id}" class="${l.klang === i.id ? 'an' : ''}">🗣 ${esc(i.name)}</button>`).join('')}<button data-a="instNeu" data-fid="skneu">＋ Eigenes</button></div>
      ${tonlage}
-     <h4>Noten <small>(${l.noten.length} in ${l.takte} ${l.takte === 1 ? 'Takt' : 'Takten'})</small></h4>
-     <canvas id="rolle" class="rolle"></canvas>
+     ${rolleTeil('Noten')}
+     ${rasterTeil}
      <div class="reihe"><span class="leise">Länge</span>${[1, 2, 4, 8].map((t) => `<button data-a="notenTakte" data-w="${t}" data-fid="nt${t}" class="${l.takte === t ? 'an' : ''}">${t} T</button>`).join('')}<button data-a="notenLeer" data-fid="nl">Noten leeren</button></div>
      ${laut}${kopieren}
      <div class="reihe"><button data-a="tastenFuer" data-fid="tf">🎹 Mit Tasten dazuspielen</button><button data-a="spurWeg" data-fid="sw" class="rot">Spur löschen</button><button data-a="zu" class="akz" style="margin-left:auto">Fertig</button></div>`;
@@ -1337,6 +1432,7 @@ function spurHtml() {
    <div class="reihe"><span class="leise">Aufgenommen: ${taktTxt(l.takte)} ${l.takte > 1 ? 'Takte' : 'Takt'} · spielt über</span>
     ${[0.5, 1, 2, 3, 4, 8, 16].map((t) => `<button data-a="spurZiel" data-w="${t}" data-fid="sz${t}" class="${l.ziel === t ? 'an' : ''}">${taktTxt(t)}</button>`).join('')}</div>
    <small>Mehr Takte = langsamer gestreckt (Tonhöhe bleibt), weniger = schneller.</small>
+   ${rasterTeil}
    ${tonlage}
    <div class="reihe"><span class="leise">${l.tonart ? `Erkannt: ${tonartName(l.tonart)}` : 'Keine Tonart (Schlagzeug/Geräusch)'}</span>
     ${l.tonart ? `<button data-a="spurAnpassen" data-fid="sa" class="${l.anpassen ? 'an' : ''}">An Song-Tonart anpassen</button>` : ''}</div>
@@ -1349,20 +1445,143 @@ function spurHtml() {
    <small>Quelle: ${esc(q.titel || '–')}${q.urheber ? ' · ' + esc(q.urheber) : ''}${q.lizenz ? ' · ' + esc(q.lizenz) : ''}</small>
    <div class="reihe"><button data-a="spurNeuSchneiden" data-fid="sns">✂ Neu zuschneiden</button><button data-a="spurWeg" data-fid="sw" class="rot">Spur löschen</button><button data-a="zu" class="akz" style="margin-left:auto">Fertig</button></div>`;
 }
-// Noten als kleine Klavierrolle
-function rolleZeichnen() {
-  const c = $('#rolle'), l = S.loops[spurId]; if (!c || !l || l.art !== 'noten') return;
-  const dpr = Math.min(2, devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight;
-  c.width = w * dpr; c.height = h * dpr;
+// --- Klavierrolle: Noten ansehen und einzeln ändern ---
+// Tippen auf eine leere Stelle setzt eine Note, Tippen auf eine Note wählt sie. Ziehen verschiebt sie
+// (Zeit und Tonhöhe), am rechten Ende ziehen ändert die Länge. Leere Stelle ziehen blättert.
+// Für Controller und Tastatur gibt es dieselben Schritte als Knöpfe unter der Rolle.
+const ROLLE = { wahl: null, zieh: null, links: 0, bereich: null };
+const rolleRaster = (l) => l.q || 0.25; // Schrittweite beim Schieben
+const rund2 = (v) => Math.round(v * 100) / 100;
+function rolleMass(l) {
+  const dr = l.klang === 'drums', LL = schritteVon(l);
+  let reihen = [];
+  if (dr) {
+    const da = new Set(l.noten.map((n) => n[2])), perk = [...da].some((m) => KLANG.SCHLAG[m] && KLANG.SCHLAG[m].art === 'perk');
+    reihen = KLANG.SCHLAG.map((x, i) => i).filter((i) => da.has(i) || (perk ? KLANG.SCHLAG[i].art === 'perk' : KLANG.SCHLAG[i].art !== 'perk' && KLANG.SCHLAG[i].art !== 'dj'));
+  } else {
+    const ms = l.noten.map((n) => n[2]), m0 = ms.length ? Math.min(...ms) : 60 - wirkHalb(l), m1 = ms.length ? Math.max(...ms) : m0 + 7;
+    // Der Ausschnitt wächst mit, springt aber beim Bearbeiten nicht wieder zusammen
+    const b = ROLLE.bereich && ROLLE.bereich.id === l.id ? ROLLE.bereich : (ROLLE.bereich = { id: l.id, lo: m0 - 3, hi: Math.max(m1 + 3, m0 + 11) });
+    b.lo = Math.max(0, Math.min(b.lo, m0 - 3)); b.hi = Math.min(127, Math.max(b.hi, m1 + 3));
+    for (let m = b.hi; m >= b.lo; m--) reihen.push(m);
+  }
+  const wand = $('#rollwand'), breit = wand ? wand.clientWidth : 320, LW = 46, zh = dr ? 24 : 17, px = Math.max(14, (breit - LW) / LL);
+  return { dr, LL, reihen, LW, zh, px, w: Math.round(LW + LL * px), h: reihen.length * zh };
+}
+function notenKnoepfe(l) {
+  const n = l.noten[ROLLE.wahl];
+  if (!n) return `<small>Leere Stelle tippen: ${l.klang === 'drums' ? 'Schlag setzen. Schlag ziehen: verschieben.' : 'Note setzen. Note ziehen: verschieben. Am rechten Ende ziehen: Länge.'} Leere Stelle ziehen: blättern.</small>
+   ${l.noten.length ? '<div class="reihe"><button data-a="noteWahl" data-w="1" data-fid="nw2">Erste Note wählen ›</button></div>' : ''}`;
+  const dr = l.klang === 'drums', name = dr ? (KLANG.SCHLAG[n[2]] || {}).name || '?' : notenName(n[2] + wirkHalb(l));
+  return `<div class="reihe noteknopf"><button data-a="noteWahl" data-w="-1" data-fid="nw1" aria-label="vorige Note">‹</button><b>${esc(name)}</b><button data-a="noteWahl" data-w="1" data-fid="nw2" aria-label="nächste Note">›</button>
+    <button data-a="noteZeit" data-w="-1" data-fid="nz1" aria-label="früher">◀</button><button data-a="noteZeit" data-w="1" data-fid="nz2" aria-label="später">▶</button>
+    <button data-a="noteHoehe" data-w="-1" data-fid="nh1" aria-label="tiefer">▼</button><button data-a="noteHoehe" data-w="1" data-fid="nh2" aria-label="höher">▲</button>
+    ${dr ? '' : '<button data-a="noteLang" data-w="-1" data-fid="nl1">kürzer</button><button data-a="noteLang" data-w="1" data-fid="nl2">länger</button>'}
+    <button data-a="noteWeg" data-fid="nweg" class="rot" aria-label="Note löschen">🗑</button></div>`;
+}
+function rolleZeichnen(entwurf) {
+  const c = $('#rolle'), wand = $('#rollwand'), l0 = S.loops[spurId]; if (!c || !wand || !l0 || l0.art !== 'noten') return;
+  const l = entwurf ? { ...l0, id: l0.id + '~', noten: entwurf } : l0, M = rolleMass(l0);
+  if (!c.dataset.da) {
+    c.dataset.da = '1';
+    c.addEventListener('pointerdown', rolleDruck); c.addEventListener('pointermove', rolleZieh);
+    c.addEventListener('pointerup', rolleLos); c.addEventListener('pointercancel', () => { ROLLE.zieh = null; rolleZeichnen(); });
+    c.style.width = M.w + 'px'; c.style.height = M.h + 'px';
+    wand.scrollLeft = ROLLE.links;
+    wand.addEventListener('scroll', () => { ROLLE.links = wand.scrollLeft; rolleZeichnen(ROLLE.zieh && ROLLE.zieh.entwurf); });
+  }
+  const dpr = Math.min(2, devicePixelRatio || 1), { LL, LW, zh, px, reihen } = M;
+  c.style.width = M.w + 'px'; c.style.height = M.h + 'px';
+  c.width = M.w * dpr; c.height = M.h * dpr;
   const g = c.getContext('2d'); g.scale(dpr, dpr);
-  notenBild(g, l, w, h, true);
+  const halb = wirkHalb(l0), leiter = S.tonart ? DSP.LEITER[S.tonart.modus].map((x) => (x + S.tonart.grund) % 12) : null;
+  reihen.forEach((m, i) => {
+    const pc = (((m + halb) % 12) + 12) % 12;
+    g.fillStyle = M.dr ? (i % 2 ? '#101018' : '#0b0b0f') : leiter && !leiter.includes(pc) ? '#08080b' : pc === (S.tonart ? S.tonart.grund : 0) ? '#1c1c2c' : '#12121a';
+    g.fillRect(0, i * zh, M.w, zh - 1);
+  });
+  for (let st = 0; st <= LL; st++) { g.fillStyle = st % 16 === 0 ? 'rgba(255,255,255,.34)' : st % 4 === 0 ? 'rgba(255,255,255,.15)' : 'rgba(255,255,255,.05)'; g.fillRect(Math.round(LW + st * px), 0, 1, M.h); }
+  for (const n of notenVon(l)) {
+    const i = reihen.indexOf(n[2]); if (i < 0) continue;
+    const x = LW + n[0] * px, w = Math.max(5, (M.dr ? Math.min(n[1], 1) : n[1]) * px - 1), wahl = n[4] === ROLLE.wahl;
+    g.globalAlpha = 0.45 + 0.55 * Math.min(1, n[3] || 0.85); g.fillStyle = l0.farbe; g.fillRect(x + 0.5, i * zh + 1, w, zh - 3); g.globalAlpha = 1;
+    if (wahl) { g.strokeStyle = '#fff'; g.lineWidth = 2; g.strokeRect(x + 0.5, i * zh + 1, w, zh - 3); if (!M.dr) { g.fillStyle = '#fff'; g.fillRect(x + w - 4, i * zh + 3, 3, zh - 7); } }
+  }
+  // Namen am linken Rand, bleiben beim Blättern stehen
+  const x0 = wand.scrollLeft;
+  g.fillStyle = 'rgba(11,11,15,.9)'; g.fillRect(x0, 0, LW - 2, M.h);
+  g.textBaseline = 'middle';
+  reihen.forEach((m, i) => {
+    const pc = (((m + halb) % 12) + 12) % 12, c0 = !M.dr && pc === 0;
+    g.font = `${c0 ? 700 : 500} ${M.dr ? 11 : 10}px system-ui, sans-serif`;
+    g.fillStyle = M.dr || !leiter || leiter.includes(pc) ? '#d8d5e8' : '#66647a';
+    g.fillText(M.dr ? String((KLANG.SCHLAG[m] || {}).name || '').slice(0, 7) : notenName(m + halb), x0 + 4, i * zh + zh / 2);
+  });
+}
+function rolleStelle(e, M) {
+  const r = e.currentTarget.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  return { x, y, st: (x - M.LW) / M.px, zeile: clamp(Math.floor(y / M.zh), 0, M.reihen.length - 1) };
+}
+function rolleProbe(l, midi, v = 0.8) { if (audio() && !GAST()) spieleTon(ac, l.klang === 'drums' ? G.trommeln : G.loops, l.klang, midi + wirkHalb(l), ac.currentTime, l.klang === 'drums' ? null : 0.3, v * (l.vol ?? 0.9)); }
+function rolleDruck(e) {
+  const l = S.loops[spurId]; if (!l) return;
+  const M = rolleMass(l), p = rolleStelle(e, M), midi = M.reihen[p.zeile];
+  e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId);
+  const treffer = [...notenVon(l)].reverse().find((n) => n[2] === midi && p.st >= n[0] - 3 / M.px && p.st <= n[0] + Math.max(M.dr ? 1 : n[1], 6 / M.px) + 3 / M.px);
+  if (!treffer) { ROLLE.zieh = { art: 'leer', x0: e.clientX, links: $('#rollwand').scrollLeft, weg: false, p }; return; }
+  const breit = treffer[1] * M.px, amEnde = !M.dr && p.x > M.LW + (treffer[0] + treffer[1]) * M.px - Math.max(10, Math.min(18, breit * 0.35)) && breit > 12;
+  ROLLE.wahl = treffer[4];
+  ROLLE.zieh = { art: amEnde ? 'lang' : 'schieb', i: treffer[4], ab: p.st - treffer[0], x0: e.clientX, y0: e.clientY, weg: false, entwurf: null };
+  rolleProbe(l, midi, treffer[3]);
+  rolleZeichnen();
+}
+function rolleZieh(e) {
+  const z = ROLLE.zieh, l = S.loops[spurId]; if (!z || !l) return;
+  if (z.art === 'leer') { const dx = e.clientX - z.x0; if (Math.abs(dx) > 6) z.weg = true; if (z.weg) $('#rollwand').scrollLeft = z.links - dx; return; }
+  if (!z.weg && Math.hypot(e.clientX - z.x0, e.clientY - z.y0) < 5) return;
+  z.weg = true;
+  const M = rolleMass(l), p = rolleStelle(e, M), q = rolleRaster(l), alt = l.noten[z.i]; if (!alt) return;
+  const neu = l.noten.map((n) => n.slice()), n = neu[z.i];
+  if (z.art === 'lang') n[1] = rund2(clamp(Math.round((p.st - rasterStelle(alt[0], l, M.LL)) / q) * q, q, M.LL));
+  else {
+    n[0] = rund2(clamp(Math.round((p.st - z.ab) / q) * q, 0, M.LL - q));
+    const midi = M.reihen[p.zeile];
+    if (midi !== (z.entwurf ? z.entwurf[z.i][2] : alt[2])) rolleProbe(l, midi, n[3]);
+    n[2] = midi;
+  }
+  z.entwurf = neu; rolleZeichnen(neu);
+}
+function rolleLos() {
+  const z = ROLLE.zieh, l = S.loops[spurId]; ROLLE.zieh = null; if (!z || !l) return;
+  if (z.art === 'leer') {
+    if (z.weg) return;
+    const M = rolleMass(l), q = l.q || 1, st = rund2(Math.floor(z.p.st / q + 1e-6) * q), midi = M.reihen[z.p.zeile];
+    if (z.p.st < 0 || st >= M.LL) return;
+    if (ROLLE.wahl != null) { ROLLE.wahl = null; spurNeu(); return; } // erst abwählen, dann setzt der nächste Tipp eine Note
+    ROLLE.wahl = l.noten.length;
+    rolleProbe(l, midi);
+    setze(['loops', l.id, 'noten'], [...l.noten, [st, M.dr ? 1 : Math.max(1, rund2(q)), midi, 0.85]]);
+    return;
+  }
+  if (z.weg && z.entwurf) setze(['loops', l.id, 'noten'], z.entwurf); else spurNeu();
+}
+function spurNeu() { if (blattSpurEl && S.loops[spurId]) { inhalt(blattSpurEl, spurHtml()); rolleZeichnen(); } }
+// Die gewählte Note ändern (Knöpfe unter der Rolle)
+function noteAendern(f) {
+  const l = S.loops[spurId]; if (!l || !l.noten[ROLLE.wahl]) return;
+  const neu = l.noten.map((n) => n.slice()), n = neu[ROLLE.wahl], LL = schritteVon(l);
+  if (l.q) n[0] = rund2(rasterStelle(n[0], { q: l.q, qs: 1 }, LL)); // ab jetzt liegt sie dort, wo man sie sieht
+  if (f(n, l, LL) === false) return;
+  setze(['loops', l.id, 'noten'], neu);
+  const wand = $('#rollwand'), M = rolleMass(l);
+  if (wand) { const x = M.LW + n[0] * M.px; if (x < wand.scrollLeft + M.LW || x > wand.scrollLeft + wand.clientWidth - 30) wand.scrollLeft = x - M.LW - 40; }
 }
 function notenBild(g, l, w, h, raster) {
   const LL = schritteVon(l), ms = l.noten.map((n) => n[2]), dr = l.klang === 'drums';
   const lo = dr ? -1 : Math.min(...ms, 60) - 1, hi = dr ? Math.max(...ms, 7) + 1 : Math.max(...ms, lo + 12) + 1, zh = h / (hi - lo + 1);
   if (raster) for (let s = 0; s <= LL; s += 4) { g.fillStyle = s % 16 ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.22)'; g.fillRect(Math.round((s / LL) * w), 0, 1, h); }
   g.fillStyle = raster ? l.farbe : 'rgba(0,0,0,.55)';
-  for (const n of l.noten) g.fillRect((n[0] / LL) * w + 0.5, h - (n[2] - lo + 1) * zh, Math.max(2, (n[1] / LL) * w - 1), Math.max(2, zh - 1));
+  for (const n of notenVon(l)) g.fillRect((n[0] / LL) * w + 0.5, h - (n[2] - lo + 1) * zh, Math.max(2, (n[1] / LL) * w - 1), Math.max(2, zh - 1));
 }
 
 // --- Tonart ---
@@ -1483,7 +1702,13 @@ function blattMenue() {
     <button data-a="metronom" class="${einst.metronom ? 'an' : ''}">Metronom</button>
     ${GAST() ? `<button data-a="tonHier" class="${einst.tonHier ? 'an' : ''}">Ton auch auf diesem Gerät</button>` : ''}
    </div>
-   <div class="reihe"><span class="leise">Aufnahme-Versatz ${einst.latenz} ms</span><button data-a="latenz" data-w="-10">◀ früher</button><button data-a="latenz" data-w="10">später ▶</button></div>
+   <h4>Mikrofon <small>(beim Aufnehmen über Lautsprecher)</small></h4>
+   <div class="chips">
+    <button data-a="echoWeg" class="${einst.echoWeg ? 'an' : ''}">Laufende Spuren herausrechnen</button>
+    <button data-a="browserEcho" class="${einst.browserEcho ? 'an' : ''}">Echo-Filter des Browsers</button>
+   </div>
+   <small>${einst.echoWeg ? 'Loopwerk merkt sich, was beim Aufnehmen aus dem Lautsprecher kam, und zieht es danach aus der Aufnahme ab.' : 'Aus: die Aufnahme bleibt, wie das Mikrofon sie hört.'}${letztesEcho ? ` Letzte Aufnahme: ${letztesEcho.db} dB leiser, Weg Lautsprecher → Mikrofon ${letztesEcho.ms} ms.` : ''} Klingt die Stimme dumpf oder abgehackt: den Echo-Filter des Browsers ausschalten.</small>
+   <div class="reihe"><span class="leise">Aufnahme-Versatz ${einst.latenz} ms${einst.latMess != null ? ` · Gerät gemessen: ${Math.round((hoerVerzug() + einst.latMess) * 1000)} ms` : ' · Gerät noch nicht gemessen'}</span><button data-a="latenz" data-w="-10">◀ früher</button><button data-a="latenz" data-w="10">später ▶</button></div>
    <small>${NETZ ? `Runde: ${runde.spieler.length} ${runde.spieler.length === 1 ? 'Gerät' : 'Geräte'}. ${GAST() ? 'Der Gastgeber gibt den Takt vor.' : 'Du gibst den Takt vor.'}` : 'Mit Freunden: in der CoMsole über MULTIPLAYER eine Runde aufmachen, dann Loopwerk starten (bis 4 Leute).'}</small>`);
 }
 // ---- Eigene Ecke ----
@@ -1545,6 +1770,8 @@ function blattHilfe() {
    <p><b>● Aufnehmen</b> legt die nächste Spur obendrauf: als Ton, als gesummte Melodie (wird zu Noten) oder als eigenes Instrument. Länge: wie Loop 1, doppelt, vierfach oder bis Stopp.</p>
    <p><b>Zeitleiste:</b> Jede Zeile ist eine Spur, jedes Feld eine Wiederholung. Feld antippen schaltet es an oder aus – so spielt eine Spur immer, abwechselnd, nur jede 4. Runde oder einmal. Name antippen: stumm. ⚙: Klang, Länge, Tonlage, Autotune, Muster.</p>
    <p><b>Abschnitte</b> oben (Strophe, Refrain …) antippen zum Wechseln, nochmal antippen zum Ändern oder Löschen. ▶ im Modus <b>Teil</b> spielt den gewählten Abschnitt in Schleife, <b>Song</b> alle nacheinander.</p>
+   <p><b>Raster und Noten:</b> ⚙ einer Noten-Spur zeigt die Klavierrolle. „Im Takt einrasten“ zieht alle Noten auf ¼, ⅛, 1⁄16 oder Triolen – umstellen oder ausschalten geht jederzeit. In der Rolle: leere Stelle tippen setzt eine Note, Note ziehen verschiebt sie, am rechten Ende ziehen ändert die Länge, 🗑 löscht. Ton-Spuren (Beatbox, Klopfen) lassen sich genauso einrasten.</p>
+   <p><b>Über Lautsprecher aufnehmen:</b> Loopwerk rechnet die laufenden Spuren aus der Mikrofon-Aufnahme heraus und misst dabei, wie lange der Ton vom Lautsprecher bis ins Mikrofon braucht. Mit Kopfhörern ist die Aufnahme trotzdem am saubersten.</p>
    <p><b>🎹 Tasten</b> spielen nur Töne der Song-Tonart, mit Piano, Synth & Co. oder deiner eigenen Stimme. MIDI-Keyboard: in Chrome am Computer oder auf Android.</p>
    <p><b>Beat &amp; Pads</b>: Stil wählen, Pads reintrommeln, mit ● Rec landen sie im Takt in einer Schlagzeug-Spur.</p>
    <p><b>Bühne:</b> ☰ → Bühne (in der Runde: „Was ist dieses Gerät?“) macht das Gerät zu einem Instrument: Keyboard, Gitarre (Akkord oben, über die Saiten wischen), Bass, Schlagzeug, Percussion (auch durch Schütteln), Scratch-Teller, Mikrofon – oder zum großen Bildschirm. ● Rec oben nimmt im Takt in eine neue Spur auf.</p>
@@ -1587,7 +1814,7 @@ function zeichne() {
 const ZL = { nw: 120, bw: 60, starts: [], takte: 0 };
 const WELLBILD = new Map(); // id → { k, url }: kleines Bild einer Wiederholung für die Felder
 function wellBild(l) {
-  const f = FERTIG.get(l.id), k = l.art === 'noten' ? JSON.stringify(l.noten) + l.takte : f ? f.schl : null;
+  const f = FERTIG.get(l.id), k = l.art === 'noten' ? JSON.stringify(l.noten) + l.takte + '|' + (l.q || 0) + '|' + (l.qs ?? 1) : f ? f.schl : null;
   if (!k) return '';
   const alt = WELLBILD.get(l.id); if (alt && alt.k === k) return alt.url;
   const c = document.createElement('canvas'); c.width = 240; c.height = 60;
@@ -1718,6 +1945,7 @@ function bild() {
   let p = null;
   if (GAST()) { if (HP.l) { const d = (performance.now() - HP.at) / 1000 / schrittDauer(); p = { i: HP.i, s: Math.floor(HP.s + d), f: HP.s + d, L: S.teile[S.folge[HP.i]] ? S.teile[S.folge[HP.i]].takte * 16 : 16 }; } }
   else p = posJetzt();
+  rollLinie(p);
   for (const el of $$('#zeit .lauf')) el.style.width = '0';
   const linie = $('#kopfLinie');
   if (p && p.k !== undefined && p.k < 0) { if (linie) linie.style.display = 'none'; return; }
@@ -1733,6 +1961,15 @@ function bild() {
     }
   }
   if (!GAST() && NETZ && performance.now() - letzteNetzPos > 200) netzPos();
+}
+
+// Spielkopf in der Klavierrolle
+function rollLinie(p) {
+  const el = $('#rollLinie'); if (!el) return;
+  const l = S.loops[spurId];
+  if (!p || !l || l.art !== 'noten' || (p.k !== undefined && p.k < 0)) { el.style.display = 'none'; return; }
+  const M = rolleMass(l);
+  el.style.display = 'block'; el.style.transform = `translateX(${M.LW + ((p.f % p.L) % M.LL) * M.px}px)`;
 }
 
 // ================= 10. Runde =================
@@ -1848,7 +2085,25 @@ const AKTION = {
   musterUeberall: () => { const p = teilJetzt().loops[spurId]; for (const id of Object.keys(S.teile)) setze(['teile', id, 'loops', spurId], p || undefined); hinweis('In allen Abschnitten gleich.'); },
   spurKlang: (b) => { setze(['loops', spurId, 'klang'], b.dataset.w); samplerVorbereiten(); },
   notenTakte: (b) => { const l = S.loops[spurId], t = +b.dataset.w; setze(['loops', spurId, 'noten'], l.noten.filter((n) => n[0] < t * 16).map((n) => [n[0], Math.min(n[1], t * 16 - n[0]), n[2], n[3]])); setze(['loops', spurId, 'takte'], t); setze(['loops', spurId, 'ziel'], t); spurEinsetzenLaenge(spurId); },
-  notenLeer: () => setze(['loops', spurId, 'noten'], []),
+  notenLeer: () => { ROLLE.wahl = null; setze(['loops', spurId, 'noten'], []); },
+  spurRaster: (b) => { const q = +b.dataset.w; if (q && S.loops[spurId] && S.loops[spurId].art === 'noten') { einst.rasterQ = q; merkEinst(); } setze(['loops', spurId, 'q'], q); },
+  spurRasterStark: () => setze(['loops', spurId, 'qs'], (S.loops[spurId].qs ?? 1) < 1 ? 1 : 0.5),
+  noteWahl: (b) => {
+    const l = S.loops[spurId]; if (!l || !l.noten.length) return;
+    const folge = notenVon(l).slice().sort((x, y) => x[0] - y[0] || x[2] - y[2]).map((n) => n[4]), i = folge.indexOf(ROLLE.wahl);
+    ROLLE.wahl = folge[i < 0 ? 0 : (i + +b.dataset.w + folge.length) % folge.length];
+    const n = l.noten[ROLLE.wahl]; rolleProbe(l, n[2], n[3]); spurNeu();
+    const wand = $('#rollwand'), M = rolleMass(l), x = M.LW + notenVon(l)[ROLLE.wahl][0] * M.px;
+    if (wand && (x < wand.scrollLeft + M.LW || x > wand.scrollLeft + wand.clientWidth - 30)) wand.scrollLeft = x - M.LW - 40;
+  },
+  noteZeit: (b) => noteAendern((n, l, LL) => { const q = rolleRaster(l); n[0] = rund2((((n[0] + +b.dataset.w * q) % LL) + LL) % LL); if (n[0] > LL - q / 2) n[0] = 0; }),
+  noteHoehe: (b) => noteAendern((n, l) => {
+    if (l.klang !== 'drums') { n[2] = clamp(n[2] + +b.dataset.w, 12, 108); rolleProbe(l, n[2], n[3]); return; }
+    const r = rolleMass(l).reihen, i = r.indexOf(n[2]) - +b.dataset.w; if (i < 0 || i >= r.length) return false;
+    n[2] = r[i]; rolleProbe(l, n[2], n[3]);
+  }),
+  noteLang: (b) => noteAendern((n, l, LL) => { const q = rolleRaster(l) < 1 ? 1 : rolleRaster(l); n[1] = rund2(clamp(n[1] + +b.dataset.w * q, Math.min(q, 1), LL)); }),
+  noteWeg: () => { const l = S.loops[spurId], i = ROLLE.wahl; if (!l || !l.noten[i]) return; ROLLE.wahl = null; setze(['loops', l.id, 'noten'], l.noten.filter((n, j) => j !== i)); },
   neuDatei: () => $('#datei').click(),
   neuFrei: () => { schliesseAlle(); freiStart(kannTab() ? 'tab' : 'mikro', null, { art: 'mitschnitt', titel: 'Mitschnitt' }); },
   einfuegen: async () => { try { const t = await navigator.clipboard.readText(); $('#netzLink').value = t; blattNeu.link = t; netzLaden(t); } catch { hinweis('Einfügen geht hier nicht – lange auf das Feld drücken.'); } },
@@ -1915,6 +2170,8 @@ const AKTION = {
   autoFx: () => { setze(['autoFx'], !S.autoFx); schliesse(); blattMenue(); },
   metronom: () => { einst.metronom = !einst.metronom; merkEinst(); schliesse(); blattMenue(); },
   tonHier: () => { einst.tonHier = !einst.tonHier; merkEinst(); audio(); if (!einst.tonHier) stoppe(true); schliesse(); blattMenue(); },
+  echoWeg: () => { einst.echoWeg = !einst.echoWeg; merkEinst(); schliesse(); blattMenue(); },
+  browserEcho: () => { einst.browserEcho = !einst.browserEcho; merkEinst(); schliesse(); blattMenue(); },
   latenz: (b) => { einst.latenz = clamp(einst.latenz + +b.dataset.w, -300, 300); merkEinst(); schliesse(); blattMenue(); },
 };
 // Spur länger gemacht: der Abschnitt, in dem sie läuft, wächst mit
@@ -1953,7 +2210,7 @@ function knoepfe() {
   $('#modusSong').onclick = () => modusWahl('song');
   for (const b of $$('#stufe button')) b.onclick = () => setze(['teile', teilJetzt().id, 'stufe'], +b.dataset.s);
   $('#padRec').onclick = () => { if (TASTEN.rec) tastenRec(); else tastenRec('drums'); };
-  $('#padRaster').onclick = () => { einst.raster = !einst.raster; merkEinst(); zeichneSpaeter(); };
+  $('#padRaster').onclick = () => { einst.raster = !einst.raster; merkEinst(); const l = TASTEN.rec && S.loops[TASTEN.spur]; if (l) setze(['loops', l.id, 'q'], einst.raster ? einst.rasterQ || 1 : 0); zeichneSpaeter(); };
   $('#padZurueck').onclick = () => notenZurueck();
   $('#padLeer').onclick = () => { const t = teilJetzt(); setze(['teile', t.id, 'pads'], []); };
   const reiter = (w) => { $('#fSpuren').classList.toggle('sicht', w === 's'); $('#fPads').classList.toggle('sicht', w === 'p'); $('#rSpuren').classList.toggle('an', w === 's'); $('#rPads').classList.toggle('an', w === 'p'); };
