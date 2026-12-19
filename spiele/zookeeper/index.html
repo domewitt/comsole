@@ -143,9 +143,8 @@ button:focus:not(:focus-visible) { outline: none; }
 .titelblatt .blatt { height: 100%; aspect-ratio: 1; transform: rotate(-3deg); }
 
 /* ?bild: nur das Kartenbild für die Presse (788 × 860) */
-body.bild #app { position: relative; padding: 0; }
-body.bild h1 { position: absolute; left: 2.6rem; top: 2.2rem; font-size: 8.4rem; }
-body.bild .blatt { position: absolute; box-shadow: 0 .5rem 0 rgba(31,77,58,.25); }
+body.bild #app { padding: 0; }
+body.bild canvas { display: block; width: 100%; height: 100%; }
 </style>
 </head>
 <body>
@@ -1027,12 +1026,35 @@ function bildschleife(t) {
 
 if (bildModus) {
   // Kartenbild: der Titel und drei gemalte Tiere auf Papier. Unten bleibt Platz für den Kartentitel.
+  // Gemalt wird auf eine Leinwand: Die Handy-Presse nimmt das Kartenbild von der größten Leinwand der Seite.
   document.body.classList.add('bild');
-  const lege = (striche, stil) => { const b = blatt(striche); b.setAttribute('style', stil); return b; };
-  app.append(el('h1', {}, 'Zoo', el('br'), el('i', {}, 'keeper')),
-    lege(FISCH, 'width:136px;right:170px;top:16px;transform:rotate(7deg)'),
-    lege(ELEFANT, 'width:390px;left:48px;top:335px;transform:rotate(-5deg)'),
-    lege(SCHLANGE, 'width:280px;right:36px;top:385px;transform:rotate(4deg)'));
+  const leinwand = el('canvas', { 'aria-label': 'Kartenbild' });
+  app.append(leinwand);
+  const maleKartenbild = () => {
+    const w = leinwand.width = innerWidth || 788, h = leinwand.height = innerHeight || 860, c = leinwand.getContext('2d');
+    const f = Math.max(w / 788, h / 860);
+    c.fillStyle = '#f1e2b8'; c.fillRect(0, 0, w, h);
+    c.setTransform(f, 0, 0, f, (w - 788 * f) / 2, (h - 860 * f) / 2);     // gezeichnet wird auf 788 × 860, randlos eingepasst
+    c.fillStyle = 'rgba(31,77,58,.09)';
+    for (let y = 14; y < 860; y += 28) for (let x = 14; x < 788; x += 28) { c.beginPath(); c.arc(x, y, 1.8, 0, 7); c.fill(); }
+    // Die Schrift ist je nach Gerät verschieden breit: so groß, dass KEEPER sicher hineinpasst
+    let px = 190;
+    c.textBaseline = 'alphabetic'; c.font = `900 ${px}px ${PLAKAT}`;
+    px = Math.min(px, Math.floor(px * 690 / c.measureText('KEEPER').width)); c.font = `900 ${px}px ${PLAKAT}`;
+    c.fillStyle = '#1f4d3a'; c.fillText('ZOO', 44, 40 + px * 0.8);
+    c.fillStyle = '#e8702a'; c.fillText('KEEPER', 44, 40 + px * 1.64);
+    const lege = (striche, x, y, kante, grad) => {
+      c.save(); c.translate(x + kante / 2, y + kante / 2); c.rotate(grad * Math.PI / 180); c.translate(-kante / 2, -kante / 2);
+      c.fillStyle = 'rgba(31,77,58,.25)'; c.fillRect(0, 10, kante, kante);
+      c.fillStyle = '#fffdf6'; c.fillRect(0, 0, kante, kante);
+      maleStriche(c, striche, kante);
+      c.restore();
+    };
+    lege(FISCH, 470, 24, 150, 7); lege(ELEFANT, 48, 395, 390, -5); lege(SCHLANGE, 472, 440, 280, 4);
+    c.setTransform(1, 0, 0, 1, 0, 0);
+  };
+  maleKartenbild();
+  addEventListener('resize', maleKartenbild);
 } else {
   if (testModus && !gast()) { if (!netzAn()) anzahl = +q.get('spieler') || 4; starte(); verteile(); }
   zeige();
