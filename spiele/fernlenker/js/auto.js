@@ -212,7 +212,7 @@ export class Auto {
     this.modell.wurzel.userData.auto = this;
   }
 
-  // Bis zu MAX_ITEMS Gegenstände im Vorrat, benutzt wird immer der vorderste
+  // Ein Auto trägt höchstens einen Gegenstand (MAX_ITEMS)
   get item() { return this.items[0] ? this.items[0].art : null; }
   get munition() { return this.items[0] ? this.items[0].munition : 0; }
 

@@ -19,13 +19,11 @@
   .item .sym { width: 82%; height: 82%; filter: drop-shadow(0 2px 2px #0009); }
   .item.leer { border-color: #ffffff40 !important; }
   .item.leer > b, .item.leer > .sym { display: none; }
-  .item .vorrat { position: absolute; top: calc(100% + 6px); left: 0; right: 0; display: flex; justify-content: center; gap: 8%; }
-  .item .vorrat i { width: 46%; aspect-ratio: 1; min-width: 26px; border-radius: 22%; background: linear-gradient(160deg, #ffffff26, #00000070); border: 2px solid #ffffff90; display: grid; place-items: center; box-shadow: 0 3px 8px #0008; }
-  .item .vorrat i.frei { opacity: 0.3; border-style: dashed; }
-  .item .vorrat i .sym { width: 86%; height: 86%; }
-  .item .vorrat i.rollt { animation: wackeln 0.12s infinite alternate; }
-  .tafelchen .item .vorrat { top: auto; bottom: calc(100% + 4px); }
-  .tafelchen.lo .item .vorrat, .tafelchen.ro .item .vorrat { top: calc(100% + 4px); bottom: auto; }
+  #hud .weg { position: absolute; right: calc(3% + clamp(52px, 12vmin, 100px) + 8px); top: 3%; width: clamp(34px, 6.5vmin, 48px); height: clamp(34px, 6.5vmin, 48px); padding: 0; border-radius: 50%; font: 900 clamp(15px, 3vmin, 22px) system-ui, sans-serif; color: #fff; background: #10131de0; border: 2px solid #ffffff90; box-shadow: 0 3px 8px #0008; pointer-events: auto; touch-action: manipulation; cursor: pointer; }
+  #hud .weg[hidden] { display: none; }
+  #hud .weg:active { background: #c0392b; }
+  #hud .tafelchen .weg { right: auto; left: 100%; top: 50%; margin: 0 0.5em; transform: translateY(-50%); }
+  #hud .tafelchen.ro .weg, #hud .tafelchen.ru .weg { left: auto; right: 100%; }
   .garage { margin: 0.4em 0.9em 0.6em; padding: 0.6em 0.8em; border-radius: 12px; background: #ffffff0a; border: 1px solid #ffffff1a; font-size: clamp(12px, 2.2vmin, 16px); }
   .garage .gkopf b { color: #ffd36a; font-size: 1.15em; font-style: italic; } .garage .gkopf span { opacity: 0.7; font-weight: 700; }
   .garage .gtext { opacity: 0.8; margin: 0.15em 0 0.45em; }
@@ -123,6 +121,8 @@
   #fern .fbalken[hidden], #fern button[hidden] { display: none; }
   #fern .fbalken i { position: absolute; top: 50%; width: 1.5em; height: 1.5em; margin: -0.75em 0 0 -0.75em; border-radius: 50%; background: #ffb020; border: 3px solid #fff; box-shadow: 0 2px 6px #000a; }
   #fern .fknoepfe { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6em; margin-top: 0.6em; }
+  #fern button.fweg { margin: 0.2em 0 0.5em; font-size: 1em; padding: 0.6em 1.4em; background: #c0392b40; border-color: #ff8a7a; }
+  #fern button.fweg.aus { visibility: hidden; }
   #fern button.gross { background: #ffb020; border-color: #fff; color: #1a1206; font-size: 1.05em; }
   #fern button { font: inherit; font-weight: 800; font-size: 0.85em; color: #fff; padding: 0.5em 1em; border-radius: 999px; background: #ffffff14; border: 2px solid #ffffff40; touch-action: manipulation; }
   @media (orientation: landscape) { #fern { padding-left: 26vw; padding-right: 26vw; } #fern .fstand { min-height: 24vmin; } }
@@ -138,6 +138,7 @@
 <div id="fern" hidden>
   <div class="finhalt"></div>
   <div class="fbalken" hidden><i></i></div>
+  <button data-tun="weg" class="fweg aus">✕ Gegenstand wegwerfen</button>
   <div class="fhilfe"></div>
   <div class="fknoepfe"><button data-tun="rad">Lenkrad einschalten</button><button data-tun="um" hidden>Lenkung umdrehen</button><button data-tun="anderes" hidden>Anderes Gerät</button><button data-tun="selbst">Selbst fahren</button></div>
 </div>

@@ -174,6 +174,7 @@ export class Ton {
   ziel() { [523, 659, 784, 1046, 784, 1046].forEach((f, i) => this.ton(f, 0.22, { typ: 'square', laut: 0.08, nach: i * 0.11 })); }
   klick() { this.ton(660, 0.05, { typ: 'square', laut: 0.06 }); }
   ok() { this.ton(880, 0.08, { typ: 'square', laut: 0.07 }); this.ton(1320, 0.12, { typ: 'square', laut: 0.06, nach: 0.06 }); }
+  weg(a) { this.ton(520, 0.16, { typ: 'triangle', bis: 180, laut: 0.1, ort: a }); }
   zurueck() { this.ton(440, 0.1, { typ: 'square', laut: 0.06, bis: 330 }); }
 
   // ---- Musik: kleiner Elektro-Loop, 16 Schritte, rechnet immer ein Stück voraus ----

@@ -2,15 +2,15 @@
 // 'tastatur', 'pad0', 'pad1', … Die Touch-Steuerung der CoMsole kommt als ganz normales Pad an.
 //
 // Im Rennen: Stick/Steuerkreuz lenkt, A oder Stick hoch = Gas, B oder Stick runter = Bremse/Rückwärts,
-// X, LB oder RB = Gegenstand (mit runter: nach hinten), Y = zurück auf die Strecke, START = Pause.
-// Tastatur: Pfeile oder WASD, Leertaste = Gegenstand, R = zurück auf die Strecke, Esc/P = Pause.
+// X oder RB = Gegenstand (mit runter: nach hinten), LB = Gegenstand wegwerfen, Y = zurück auf die Strecke, START = Pause.
+// Tastatur: Pfeile oder WASD, Leertaste = Gegenstand, Q = wegwerfen, R = zurück auf die Strecke, Esc/P = Pause.
 // Lenkung „Himmelsrichtung“: Stick/Pfeile zeigen die Fahrtrichtung im Bild, Gas kommt vom Stick, X (Tastatur) bremst.
 
 // In einer Runde kann ein anderes Gerät (ein Handy) Controller für dieses Gerät sein: Quelle 'fern<Platz>'.
 // Das Handy legt alles, was dort gedrückt wird, zu einem Controller zusammen (packen) und schickt es her (fernSetzen).
 
 const TOT = 0.22;
-const FERN_BITS = ['hoch', 'runter', 'links', 'rechts', 'a', 'b', 'x', 'y', 'start'];
+const FERN_BITS = ['hoch', 'runter', 'links', 'rechts', 'a', 'b', 'x', 'y', 'start', 'weg'];
 const r2 = (v) => Math.round(v * 100) / 100;
 const kl = (v, lo = -1) => Math.max(lo, Math.min(1, +v || 0));
 // Was sich aus Stick und Triggern ergibt (bei echtem Controller und bei der Fernsteuerung gleich)
@@ -29,6 +29,7 @@ export class Eingabe {
     this.jetzt = new Map();
     this.wiederholen = new Map();
     this.fern = new Map(); // 'fern<Platz>' -> { roh, zeit, nr }
+    this.puls = new Map(); // Knopf auf dem Bildschirm angetippt: zählt kurz als gedrückte Taste
     this.beiAktivitaet = null;
     addEventListener('keydown', (e) => {
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Tab'].includes(e.key)) e.preventDefault();
@@ -59,6 +60,9 @@ export class Eingabe {
     roh.rad = p[5] ? 1 : 0; // das Handy wird als Lenkrad geneigt: lenkt immer wie im Auto
     this.fern.set(q, { roh, zeit: performance.now(), nr });
   }
+  // Ein Knopf im Bild (z. B. „Wegwerfen“ auf dem Handy) wirkt wie eine kurz gedrückte Taste dieses Geräts
+  tippen(taste, ms = 160) { this.puls.set(taste, performance.now() + ms); }
+
   fernNeu(q) { const f = this.fern.get(q); if (f) f.nr = 0; else this.fern.set(q, { roh: {}, zeit: 0, nr: 0 }); }
   lenkrad(q) { return !!(this.jetzt.get(q) || {}).rad; }
   fernWeg(q) { this.fern.delete(q); this.jetzt.delete(q); this.vorher.delete(q); }
@@ -99,6 +103,7 @@ export class Eingabe {
       return {
         hoch: t('ArrowUp', 'KeyW'), runter: t('ArrowDown', 'KeyS'), links: t('ArrowLeft', 'KeyA'), rechts: t('ArrowRight', 'KeyD'),
         a: t('Space', 'Enter', 'NumpadEnter'), b: t('Escape', 'Backspace', 'KeyX'), x: t('Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft'), y: t('KeyR'),
+        weg: t('KeyQ') || (this.puls.get('weg') || 0) > performance.now(),
         start: t('Escape', 'KeyP'), lenkAchse: 0, gasAchse: 0, bremsAchse: 0,
       };
     }
@@ -113,7 +118,7 @@ export class Eingabe {
     const ax = p.axes[0] || 0, ay = p.axes[1] || 0;
     return {
       hoch: k(12) || ay < -0.5, runter: k(13) || ay > 0.5, links: k(14) || ax < -0.5, rechts: k(15) || ax > 0.5,
-      a: k(0), b: k(1), x: k(2) || k(4) || k(5), y: k(3), start: k(9),
+      a: k(0), b: k(1), x: k(2) || k(5), y: k(3), weg: k(4), start: k(9),
       ...achsen(ax, ay, w(7), w(6)),
     };
   }
@@ -148,7 +153,7 @@ export class Eingabe {
       const taste = q === 'tastatur';
       return {
         lenk: 0, gas: taste ? 0 : Math.max(e.a ? 1 : 0, e.gasRT || 0), bremse: taste ? (e.b ? 1 : 0) : Math.max(e.b ? 1 : 0, e.bremsLT || 0),
-        feuer: this.gedrueckt(q, 'x'), rueck: false, zurueck: this.gedrueckt(q, 'y'),
+        feuer: this.gedrueckt(q, 'x'), rueck: false, zurueck: this.gedrueckt(q, 'y'), weg: this.gedrueckt(q, 'weg'),
       };
     }
     let lenk = (e.rechts ? 1 : 0) - (e.links ? 1 : 0);
@@ -159,7 +164,7 @@ export class Eingabe {
     if (autoGas && !bremse) gas = 1;
     return {
       lenk: Math.max(-1, Math.min(1, lenk)), gas, bremse,
-      feuer: this.gedrueckt(q, 'x'), rueck: !!e.runter, zurueck: this.gedrueckt(q, 'y'),
+      feuer: this.gedrueckt(q, 'x'), rueck: !!e.runter, zurueck: this.gedrueckt(q, 'y'), weg: this.gedrueckt(q, 'weg'),
     };
   }
 }
