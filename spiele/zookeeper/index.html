@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Zookeeper</title>
+<style>
+/* Optik: Zooschild. Sandfarbener Grund, Waldgrün für Schrift und Tasten, Orange als Akzent, Zeichenblätter aus weißem Papier.
+   Aufbau: Kopfzeile, eine Seite in der Mitte (Titel, Zeichenbrett, Galerie …), unten die Tasten. */
+:root {
+  color-scheme: light;
+  --sand: #f1e2b8; --hell: #fbf4dc; --wald: #1f4d3a; --blatt: #2f6b46; --tinte: #22302a; --orange: #e8702a;
+  --papier: #fffdf6; --blass: #6b7558; --rot: #c8452f;
+  --plakat: "Avenir Next Condensed", "Roboto Condensed", "sans-serif-condensed", "Arial Narrow", Impact, sans-serif;
+  --text: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: clamp(15px, 1.3vmin + 10px, 26px);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--sand); color: var(--wald); font: 500 1rem/1.35 var(--text); overflow: hidden;
+  background-image: radial-gradient(rgba(31,77,58,.09) 1.5px, transparent 1.6px);
+  background-size: 1.4rem 1.4rem;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+}
+#app {
+  height: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: .6rem;
+  padding: calc(.7rem + env(safe-area-inset-top)) calc(.9rem + env(safe-area-inset-right)) calc(.9rem + env(safe-area-inset-bottom)) calc(.9rem + env(safe-area-inset-left));
+}
+.kopf { display: flex; justify-content: space-between; align-items: center; gap: .8rem; font: 700 .8rem/1 var(--plakat); letter-spacing: .12em; text-transform: uppercase; color: var(--blass); }
+.kopf > span { white-space: nowrap; }
+@media (max-width: 430px) { .kopf .lang { display: none; } }   /* schmal: nur ☰, damit der Name des Zookeepers Platz hat */
+.kopf > span:last-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+.kopf b { color: var(--wald); font-size: 1.15rem; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.menueknopf { padding: .35rem .7rem; border: 1.5px solid var(--wald); border-radius: .4rem; background: transparent; color: var(--wald); font: inherit; letter-spacing: .1em; text-transform: uppercase; }
+
+h1 { margin: 0; font: 900 clamp(2.6rem, 13vmin, 5.6rem)/.86 var(--plakat); text-transform: uppercase; letter-spacing: .01em; }
+h1 i { font-style: normal; color: var(--orange); }
+h2 { margin: 0; font: 800 1.7rem/1.05 var(--plakat); text-transform: uppercase; letter-spacing: .03em; text-wrap: balance; overflow-wrap: anywhere; }
+button { font: inherit; color: inherit; cursor: pointer; }
+
+/* Eine Seite: schmal und mittig (Text), oder .voll über die ganze Fläche (Zeichenbrett, Galerie, Diashow) */
+.seite { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: safe center; overflow: auto; gap: .9rem; max-width: 32rem; width: 100%; margin: 0 auto; }
+.seite.voll { max-width: 70rem; justify-content: flex-start; overflow: hidden; gap: .6rem; }
+.seite p { margin: 0; text-wrap: balance; }
+.klein { color: var(--blass); font-size: .9rem; }
+.tierwort { color: var(--orange); text-transform: uppercase; font-family: var(--plakat); font-weight: 800; letter-spacing: .03em; overflow-wrap: anywhere; }
+.regeln { margin: 0; padding: 0; list-style: none; display: grid; gap: .4rem; counter-reset: r; font-size: .95rem; }
+.regeln li { counter-increment: r; display: grid; grid-template-columns: 1.6rem 1fr; }
+.regeln li::before { content: counter(r); font: 800 1rem/1.35 var(--plakat); color: var(--orange); }
+@media (max-height: 620px) { .regeln { display: none; } .seite { gap: .6rem; } }
+@media (max-height: 520px) { .wegdamit { display: none !important; } }
+
+/* Tasten */
+.leiste { display: flex; gap: .6rem; flex-wrap: wrap; }
+.taste {
+  flex: 1 1 8rem; padding: .8rem 1rem; border: 2px solid var(--wald); border-radius: .5rem; background: var(--wald); color: var(--hell);
+  font: 800 1.1rem/1 var(--plakat); letter-spacing: .08em; text-transform: uppercase;
+}
+.taste.leise { flex: 0 1 auto; background: transparent; color: var(--wald); }
+.taste.gut { background: var(--orange); border-color: var(--orange); color: #fff; }
+.taste:disabled { opacity: .35; cursor: default; }
+body.tasten button:focus, body.tasten input:focus { outline: 4px solid var(--orange); outline-offset: 3px; }
+button:focus:not(:focus-visible) { outline: none; }
+
+/* Auswahl am Titel: Spielerzahl und Rundenzahl */
+.wahlzeile { display: grid; grid-template-columns: auto 1fr; gap: .6rem; align-items: center; }
+.zahlen { display: flex; gap: .35rem; }
+.zahl { flex: 1; padding: .5rem 0; border: 2px solid var(--wald); border-radius: .4rem; background: transparent; font: 800 1.2rem/1 var(--plakat); color: var(--wald); }
+.zahl.an { background: var(--wald); color: var(--hell); }
+.schilder { display: flex; justify-content: center; gap: .4rem; flex-wrap: wrap; }
+.schilder span { padding: .25rem .7rem; border-radius: 999px; background: var(--hell); border: 1.5px solid var(--wald); font-weight: 700; font-size: .9rem; }
+.schilder span.fertig { background: var(--blatt); border-color: var(--blatt); color: var(--hell); }
+.schilder span.erster { background: var(--orange); border-color: var(--orange); color: #fff; }
+
+/* Der Zookeeper schreibt sein Tier auf */
+.tierfeld {
+  width: 100%; padding: .8rem 1rem; border: 3px solid var(--wald); border-radius: .5rem; background: var(--papier); color: var(--tinte);
+  font: 800 1.6rem/1.1 var(--plakat); letter-spacing: .04em; text-transform: uppercase; text-align: center;
+  user-select: text; -webkit-user-select: text;
+}
+.tierfeld::placeholder { color: #b9b39c; text-transform: none; font-weight: 600; letter-spacing: 0; }
+
+/* Zeichnen: oben Tier und Countdown, darunter das Brett. Quer liegt die Ansage links neben dem Brett. */
+.malplatz { display: grid; grid-template-rows: auto auto 1fr auto; gap: .5rem; }
+.malinfo { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.malinfo .tierwort { font-size: clamp(1.5rem, 7vmin, 3rem); line-height: 1; }
+.uhr { font: 900 clamp(2.6rem, 13vmin, 5rem)/.8 var(--plakat); color: var(--wald); font-variant-numeric: tabular-nums; min-width: 1.2ch; text-align: right; }
+.uhr.knapp { color: var(--rot); }
+.balken { height: .55rem; border-radius: 999px; background: rgba(31,77,58,.18); overflow: hidden; }
+.balken i { display: block; height: 100%; width: 100%; background: var(--orange); transform-origin: left center; }
+.brettplatz, .diaplatz { position: relative; min-height: 0; min-width: 0; overflow: hidden; }
+.brettplatz canvas, .diaplatz canvas { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border-radius: .7rem; background: var(--papier); box-shadow: 0 .3rem 0 rgba(31,77,58,.25); }
+#brett { touch-action: none; cursor: crosshair; }
+#brett.zu { opacity: .75; cursor: default; }
+/* Zeiger für Controller und Tastatur */
+.zeiger { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 3px solid var(--orange); border-radius: 50%; pointer-events: none; }
+.zeiger.unten { background: var(--orange); }
+.zeiger[hidden] { display: none; }
+@media (orientation: landscape) and (max-height: 640px) {
+  .malplatz { grid-template-columns: minmax(9rem, 30%) 1fr; grid-template-rows: auto auto 1fr; column-gap: 1rem; }
+  .malplatz .brettplatz { grid-column: 2; grid-row: 1 / -1; }
+  .malinfo { flex-direction: column; align-items: flex-start; }
+  .uhr { text-align: left; }
+}
+/* Wer nicht malt, sieht das Tier und die Uhr groß */
+.zuschauen { text-align: center; align-items: center; }
+.zuschauen .uhr { font-size: clamp(5rem, 30vmin, 11rem); text-align: center; }
+.zuschauen .tierwort { font-size: clamp(2rem, 10vmin, 4rem); line-height: 1; }
+.zuschauen .balken { width: 100%; }
+
+/* Galerie: alle Blätter gleich groß, so groß wie der Platz erlaubt (rechnet passeAn) */
+.galerie { flex: 1; min-height: 0; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-content: center; overflow: auto; }
+.blatt { padding: 0; border: 3px solid transparent; border-radius: .6rem; background: var(--papier); color: var(--tinte); display: flex; flex-direction: column; box-shadow: 0 .2rem 0 rgba(31,77,58,.22); overflow: hidden; }
+.blatt.markiert, .blatt.sieger { border-color: var(--orange); box-shadow: 0 0 0 3px var(--orange); }
+.blatt .schild { height: 26px; font: 700 14px/26px var(--text); padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; background: var(--hell); }
+.blatt.sieger .schild { background: var(--orange); color: #fff; }
+.bildflaeche { aspect-ratio: 1; width: 100%; }
+.bildflaeche svg { display: block; width: 100%; height: 100%; }
+.bildflaeche path { fill: none; stroke: var(--tinte); stroke-width: 14; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Ende: Diashow groß, darüber der Punktestand, darunter die Tasten. Quer steht die Diashow links. */
+.endplatz { display: grid; grid-template-rows: auto 1fr auto; gap: .6rem; }
+.endkopf, .endtasten { display: flex; flex-direction: column; gap: .5rem; min-width: 0; }
+@media (orientation: landscape) and (max-height: 640px) {
+  .endplatz { grid-template-columns: minmax(0, 42%) 1fr; grid-template-rows: auto 1fr; column-gap: 1rem; }
+  .endplatz .diaplatz { grid-column: 1; grid-row: 1 / -1; }
+  .endkopf, .endtasten { grid-column: 2; }
+  .endtasten { align-self: end; }
+}
+
+/* Spielmenü: ☰, START, Esc oder B */
+#spielMenue { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: rgba(31,77,58,.8);
+  padding: calc(1rem + env(safe-area-inset-top)) calc(1rem + env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom)) calc(1rem + env(safe-area-inset-left)); }
+#spielMenue[hidden] { display: none; }
+#spielMenue .bogen { width: min(22rem, 100%); display: flex; flex-direction: column; gap: .6rem; padding: 1.2rem; border: 3px solid var(--wald); border-radius: .6rem; background: var(--sand); }
+#spielMenue p { margin: 0; }
+#spielMenue .taste { flex: none; }
+#spielMenue .taste.frage { background: var(--rot); border-color: var(--rot); color: #fff; }
+
+/* Titel: ein gemaltes Blatt nimmt nur den Platz, der übrig ist */
+.titelblatt { flex: 0 1 26vh; min-height: 4.5rem; display: flex; justify-content: center; }
+.titelblatt .blatt { height: 100%; aspect-ratio: 1; transform: rotate(-3deg); }
+
+/* ?bild: nur das Kartenbild für die Presse (788 × 860) */
+body.bild #app { position: relative; padding: 0; }
+body.bild h1 { position: absolute; left: 2.6rem; top: 2.2rem; font-size: 8.4rem; }
+body.bild .blatt { position: absolute; box-shadow: 0 .5rem 0 rgba(31,77,58,.25); }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+// Zookeeper: ein Mal-Partyspiel für 3 bis 8, jeder am eigenen Handy.
+// Einer ist der Zookeeper. Er denkt sich ein Tier aus, schreibt es auf und sagt es laut. Dann läuft ein langsamer
+// Countdown von 5 (rund 7,5 Sekunden), und alle anderen malen das Tier mit dem Finger: ein Stift, eine Farbe, eine Dicke.
+// Danach sehen alle zugleich alle Bilder, ohne Namen. Der Zookeeper kürt blind sein Lieblingsbild,
+// wer es gemalt hat, ist der nächste Zookeeper. Am Ende läuft eine Diashow aller Bilder, die jedes Gerät als Video
+// aufnimmt, zum Teilen oder Sichern als Datei. Gespeichert wird davon nichts: Nach dem Spiel sind die Bilder weg.
+//
+// Zwei Arten zu spielen:
+//  - Runde (jeder auf seinem Gerät, im WLAN oder übers Internet, siehe REGELN.md): Der Gastgeber (Platz 0) führt den Stand.
+//      Gerät → Gastgeber   sende({ t: 'tun', was, x }, 0)       eine Taste, das Tier oder die fertige Zeichnung
+//      Gerät → Gastgeber   sende({ t: 'hallo' }, 0)             bin (wieder) da, schick mir alles
+//      Gastgeber → alle    sende({ t: 'stand', … })             der Stand (ohne Bilder, damit er klein bleibt)
+//      Gastgeber → alle    sende({ t: 'bilder', lauf, bilder }) die Bilder zur Wahl, gemischt und ohne Namen
+//      Gastgeber → alle    sende({ t: 'eintrag', e })           eine fertige Runde mit Namen, für Galerie und Diashow
+//    Den Countdown zählt jedes Gerät selbst und schickt am Ende seine Zeichnung. Der Gastgeber wartet noch kurz auf Nachzügler.
+//  - Ein Gerät reihum (allein, ohne Runde): Der Zookeeper tippt das Tier ein, dann malt einer nach dem anderen.
+//
+// Eine Zeichnung ist eine Liste von Strichen, ein Strich eine Liste [x, y, x, y, …] mit ganzen Zahlen von 0 bis 1000.
+// Spielmenü: ☰, START, Esc oder B. Adressen: ?bild (Kartenbild), ?test (gleich ins Spiel, ein Gerät, 4 Spieler), ?stumm.
+
+const app = document.getElementById('app');
+const q = new URLSearchParams(location.search);
+const bildModus = q.has('bild'), testModus = q.has('test'), stumm = q.has('stumm');
+const ZAHLEN = 5;                 // der Countdown zählt von 5 …
+const ZEIT_JE_ZAHL = 1.5;         // … aber langsam: jede Zahl steht anderthalb Sekunden
+const MALZEIT = ZAHLEN * ZEIT_JE_ZAHL;
+const NACHFRIST = 5;              // so lange wartet der Gastgeber nach dem Countdown noch auf Zeichnungen
+const MAX_PUNKTE = 700;           // mehr Punkte hat keine Zeichnung (hält die Funksprüche klein)
+const STIFT = 14;                 // Strichdicke auf dem 1000er-Brett, für alle gleich
+const TIERE = ['Elefant', 'Giraffe', 'Löwe', 'Pinguin', 'Krokodil', 'Faultier', 'Känguru', 'Flamingo', 'Nashorn', 'Zebra', 'Affe', 'Eisbär',
+  'Schildkröte', 'Tintenfisch', 'Igel', 'Eule', 'Kamel', 'Seepferdchen', 'Fledermaus', 'Schnecke', 'Hai', 'Papagei', 'Erdmännchen', 'Biber',
+  'Qualle', 'Pfau', 'Nilpferd', 'Otter', 'Chamäleon', 'Tiger', 'Robbe', 'Strauß', 'Hummer', 'Koala', 'Maulwurf', 'Schmetterling', 'Wal',
+  'Stachelschwein', 'Lama', 'Frosch', 'Spinne', 'Gorilla', 'Storch', 'Dackel', 'Eichhörnchen', 'Ameisenbär', 'Rochen', 'Huhn', 'Schlange', 'Panda'];
+
+// ---------- Speicher ----------
+// Gemerkt werden nur Einstellungen und ein Zähler. Die Bilder bleiben im Arbeitsspeicher und sind nach dem Spiel weg.
+function lies(k, vorgabe) { try { const v = localStorage.getItem(k); return v == null ? vorgabe : JSON.parse(v); } catch { return vorgabe; } }
+function merke(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* voll oder gesperrt */ } }
+let anzahl = Math.min(8, Math.max(3, +lies('anzahl', 4) || 4));   // Spielerzahl beim Spiel auf einem Gerät
+let runden = [5, 8, 12].includes(+lies('runden', 8)) ? +lies('runden', 8) : 8;
+let gemalt = +lies('gemalt', 0) || 0;                            // so viele Tiere wurden auf diesem Gerät schon gemalt
+
+// ---------- Runde ----------
+const netz = window.CoMsoleRunde || { ich: 0, spieler: [0], sende() {}, funke() {} }; // ohne CoMsole: allein
+const netzAn = () => netz.spieler.length > 1 && netz.spieler.includes(0);
+const gast = () => netzAn() && netz.ich !== 0;
+const netzName = (p) => String((netz.namen && netz.namen[p]) || 'Platz ' + (p + 1)).slice(0, 20);
+
+// ---------- Der Stand ----------
+// S führt der Gastgeber (oder wer allein spielt) und schickt ihn an alle. Bilder stehen nicht drin.
+//   seite: titel · denken (Zookeeper wählt das Tier) · bereit (ein Gerät: weitergeben) · malen · wahl · sieger · ende
+//   lauf zählt jeden Mal-Durchgang, daran erkennt jedes Gerät, dass ein neuer Countdown beginnt
+let S = leererStand();
+let B = [], Blauf = -1;            // die Bilder zur Wahl (gemischt, ohne Namen) und zu welchem Lauf sie gehören
+let verlauf = [];                  // fertige Runden: { nr, tier, zoo, bilder: [{ name, striche }], sieger }
+let bilderVon = {}, autoren = [];  // nur beim Gastgeber: Zeichnung je Platz, und wer welches Bild in B gemalt hat
+let frist = 0;                     // nur beim Gastgeber: Sekunden, bis er nicht länger auf Zeichnungen wartet
+function leererStand() {
+  return { t: 'stand', seite: 'titel', modus: 'allein', spieler: [], namen: {}, siege: {}, nr: 1, runden: 8, zoo: 0, tier: '',
+    reihe: [], fertig: [], maler: 0, lauf: 0, anzahl: 0, markiert: -1, sieger: -1, naechster: -1 };
+}
+const name = (p) => S.namen[p] ?? ('Spieler ' + (p + 1));
+const eintrag = (nr) => verlauf.find((e) => e.nr === nr);
+// Bin ich in dieser Runde Zookeeper? Auf einem Gerät gilt die Frage dem, der es gerade hält.
+const ichZoo = () => S.modus === 'allein' || S.zoo === netz.ich;
+const ichMaler = () => S.modus === 'allein' || S.reihe.includes(netz.ich);
+function verteile() { if (netzAn() && netz.ich === 0) netz.sende(S); }
+
+// Alles, was über das Netz kommt, wird geprüft und gekürzt, bevor es jemand zu sehen bekommt
+const klemm = (v) => Math.max(0, Math.min(1000, Math.round(+v) || 0));
+function saubereStriche(x) {
+  const aus = [];
+  let punkte = 0;
+  if (!Array.isArray(x)) return aus;
+  for (const s of x.slice(0, 300)) {
+    if (!Array.isArray(s)) continue;
+    const z = [];
+    for (let i = 0; i + 1 < s.length && punkte < MAX_PUNKTE; i += 2, punkte++) z.push(klemm(s[i]), klemm(s[i + 1]));
+    if (z.length) aus.push(z);
+  }
+  return aus;
+}
+const sauberesTier = (x) => String(x ?? '').replace(/\s+/g, ' ').trim().slice(0, 28);
+function saubererEintrag(e) {
+  if (!e || typeof e !== 'object' || !Array.isArray(e.bilder)) return null;
+  return { nr: +e.nr || 0, tier: sauberesTier(e.tier), zoo: String(e.zoo ?? '').slice(0, 20), sieger: +e.sieger || 0,
+    bilder: e.bilder.slice(0, 8).map((b) => ({ name: String(b?.name ?? '').slice(0, 20), striche: saubereStriche(b?.striche) })) };
+}
+
+// ---------- Töne ----------
+let ac = null;
+function ton(f, dauer = 0.1, nach = 0, art = 'triangle') {
+  if (stumm) return;
+  try {
+    if (!ac) { const K = window.AudioContext || window.webkitAudioContext; if (!K) return; ac = new K(); }
+    if (ac.state === 'suspended') ac.resume().catch(() => {});
+    const t = ac.currentTime + nach, o = ac.createOscillator(), l = ac.createGain();
+    o.type = art; o.frequency.setValueAtTime(f, t);
+    l.gain.setValueAtTime(0.09, t); l.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
+    o.connect(l).connect(ac.destination); o.start(t); o.stop(t + dauer + 0.02);
+  } catch { /* kein Ton */ }
+}
+const tonZahl = (z) => ton(z <= 1 ? 784 : 523, 0.16);                                 // der Countdown tickt
+const tonGong = () => { ton(392, 0.5, 0, 'sine'); ton(196, 0.7, 0, 'sine'); };       // Stifte weg!
+const tonSieger = () => [659, 784, 988, 1319].forEach((f, k) => ton(f, 0.16, k * 0.09));
+const tonEnde = () => [523, 659, 784, 1047, 784, 1047].forEach((f, k) => ton(f, 0.18, k * 0.12));
+
+// ---------- Bauen ----------
+function el(tag, attribute = {}, ...kinder) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attribute)) {
+    if (k === 'klick') e.addEventListener('click', v); else if (k === 'html') e.innerHTML = v; else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
+  }
+  e.append(...kinder.filter((k) => k != null && k !== false));
+  return e;
+}
+const taste = (text, klick, art = '', aus = false) => el('button', { class: 'taste ' + art, disabled: aus, klick }, text);
+const leiste = (...t) => el('div', { class: 'leiste' }, ...t);
+const tierwort = (t = S.tier) => el('span', { class: 'tierwort' }, t);
+const kopf = () => el('div', { class: 'kopf' },
+  el('span', {}, 'Runde ', el('b', {}, S.nr + '/' + S.runden)),
+  el('button', { class: 'menueknopf', 'aria-label': 'Menü', klick: () => menueZeigen() }, '☰', el('span', { class: 'lang' }, ' Menü')),
+  el('span', {}, 'Zookeeper ', el('b', {}, name(S.zoo))));
+
+// Eine Zeichnung als SVG. Die Striche sind geprüfte ganze Zahlen, darum darf der Pfad als Text gebaut werden.
+function bildflaeche(striche) {
+  let d = '';
+  for (const s of striche) {
+    d += `M${s[0]} ${s[1]}`;
+    if (s.length === 2) d += 'h.01';          // ein einzelner Punkt: mit rundem Strichende wird er sichtbar
+    for (let i = 2; i < s.length; i += 2) d += `L${s[i]} ${s[i + 1]}`;
+  }
+  return el('div', { class: 'bildflaeche', html: `<svg viewBox="0 0 1000 1000" aria-hidden="true"><path d="${d}"/></svg>` });
+}
+// Ein Blatt in der Galerie: als Taste (klick) oder nur zum Ansehen, mit oder ohne Namensschild
+function blatt(striche, { schild = null, art = '', klick = null, hinweis = 'Bild' } = {}) {
+  return el(klick ? 'button' : 'div', { class: 'blatt ' + art, klick, 'aria-label': klick ? hinweis : null },
+    bildflaeche(striche), schild != null ? el('div', { class: 'schild' }, schild) : null);
+}
+const galerie = (mitSchild, ...blaetter) => el('div', { class: 'galerie', 'data-fuss': mitSchild ? '1' : null }, ...blaetter);
+
+// Größen, die CSS allein nicht kann: Brett und Diashow so groß wie möglich, Galerieblätter alle gleich und ohne Scrollen
+function passeAn() {
+  const brett = document.getElementById('brett');
+  if (brett) {
+    const p = brett.parentElement, kante = Math.max(80, Math.floor(Math.min(p.clientWidth, p.clientHeight - 6)));
+    if (brettKante !== kante || brett.width !== Math.round(kante * (devicePixelRatio || 1))) {
+      brettKante = kante;
+      brett.style.width = brett.style.height = kante + 'px';
+      brett.width = brett.height = Math.round(kante * (devicePixelRatio || 1));
+      maleBrett();
+    }
+    zeigeZeiger();
+  }
+  const d = document.getElementById('dia');
+  if (d) {
+    const p = d.parentElement, b = Math.max(90, Math.floor(Math.min(p.clientWidth, (p.clientHeight - 6) * DIA_B / DIA_H)));
+    d.style.width = b + 'px'; d.style.height = Math.round(b * DIA_H / DIA_B) + 'px';
+  }
+  const g = app.querySelector('.galerie');
+  if (g && g.children.length) {
+    const n = g.children.length, W = g.clientWidth - 6, H = g.clientHeight - 6, fuss = g.dataset.fuss ? 26 : 0;
+    let beste = 0;
+    for (let spalten = 1; spalten <= n; spalten++) {
+      const zeilen = Math.ceil(n / spalten);
+      beste = Math.max(beste, Math.min((W - 10 * (spalten - 1)) / spalten, (H - 10 * (zeilen - 1)) / zeilen - fuss));
+    }
+    for (const c of g.children) c.style.width = Math.max(70, Math.floor(beste)) + 'px';
+  }
+}
+addEventListener('resize', passeAn);
+if (window.ResizeObserver) new ResizeObserver(passeAn).observe(app);
+
+// ---------- Gemalte Tiere für Titel und Kartenbild: eigene Zeichnungen, im Code erzeugt ----------
+// Ein leicht wackliger Bogen, damit es nach Fingerzeichnung aussieht
+function bogen(cx, cy, rx, ry, von = 0, bis = 360, n = 26) {
+  const z = [];
+  for (let i = 0; i <= n; i++) {
+    const w = (von + (bis - von) * i / n) * Math.PI / 180, wackel = 1 + 0.03 * Math.sin(i * 1.9 + cx * 0.01);
+    z.push(Math.round(cx + Math.cos(w) * rx * wackel), Math.round(cy + Math.sin(w) * ry * wackel));
+  }
+  return z;
+}
+const ELEFANT = [bogen(560, 520, 270, 190, -160, 185), bogen(270, 420, 130, 125, 20, 330), bogen(360, 400, 75, 120, -110, 150, 16),
+  [185, 510, 150, 600, 150, 700, 185, 770, 240, 760], [400, 700, 395, 850, 470, 850, 470, 710], [650, 705, 648, 850, 725, 850, 722, 680],
+  [225, 390], [828, 470, 880, 520, 872, 590], [150, 520, 95, 500, 70, 545]];
+const FISCH = [bogen(440, 500, 280, 170), [700, 500, 880, 370, 860, 500, 885, 640, 700, 500], [270, 450], bogen(330, 540, 60, 30, 20, 160, 8),
+  [430, 340, 500, 250, 580, 345], [520, 420, 560, 500, 520, 580], [120, 330], [80, 250], [130, 170]];
+const SCHLANGE = [[110, 640, 180, 540, 270, 520, 350, 600, 430, 690, 520, 700, 600, 610, 670, 500, 760, 470, 840, 520],
+  bogen(850, 440, 85, 70, 60, 400, 18), [820, 420], [880, 415], [925, 470, 980, 480, 1000, 455], [980, 480, 1000, 505],
+  [120, 640, 80, 700, 60, 690]];
+
+// ---------- Spielmenü: aus jeder Runde zurück ----------
+// Auf einem Gerät steht der Countdown still, solange das Menü offen ist. In der Runde zählt jedes Gerät für sich weiter,
+// so wie bei der Pause der CoMsole. Neu beginnen, beenden und zum Titel: Das macht der Gastgeber für alle.
+const menue = el('div', { id: 'spielMenue', hidden: true });
+document.body.append(menue);
+menue.addEventListener('click', (e) => { if (e.target === menue) menueSchliessen(); });
+let menueFrage = null;
+const menueOffen = () => !menue.hidden;
+function menueZeigen() {
+  if (bildModus || S.seite === 'titel') return;
+  menueFrage = null; menue.hidden = false; ton(520, 0.05);
+  stiftHoch();
+  menueBauen();
+}
+function menueBauen() {
+  const kostet = S.seite !== 'ende';
+  const knopf = (was, text, tun) => {
+    const frag = menueFrage === was;
+    return el('button', { class: 'taste' + (was === 'weiter' ? '' : ' leise') + (frag ? ' frage' : ''), klick: () => {
+      if (kostet && was !== 'weiter' && !frag) { menueFrage = was; ton(330, 0.06); menueBauen(); return; }
+      menueSchliessen(); tun();
+    } }, frag ? 'Wirklich? Noch mal drücken' : text);
+  };
+  const mitten = ['denken', 'bereit', 'malen', 'wahl'].includes(S.seite);
+  menue.replaceChildren(el('div', { class: 'bogen' },
+    el('h2', {}, 'Menü'),
+    el('p', { class: 'klein' }, S.seite === 'ende' ? 'Diashow' : `Runde ${S.nr} von ${S.runden} · Zookeeper: ${name(S.zoo)}`),
+    knopf('weiter', 'Weiterspielen', () => {}),
+    !gast() && mitten ? knopf('rundeNeu', 'Runde neu beginnen', () => tu('rundeNeu')) : null,
+    !gast() && S.seite !== 'ende' && verlauf.length ? knopf('schluss', 'Spiel beenden: zur Diashow', () => tu('schluss')) : null,
+    !gast() ? knopf('titel', 'Zum Titel', () => tu('titel'))
+      : el('p', { class: 'klein' }, `Runde neu beginnen, beenden und Zum Titel: Das macht ${netzName(0)} für alle.`)));
+  if (document.body.classList.contains('tasten')) (menue.querySelector('.frage') || menue.querySelector('button'))?.focus();
+}
+function menueSchliessen() {
+  if (!menueOffen()) return;
+  menueFrage = null; menue.hidden = true; ton(440, 0.05);
+  if (menue.contains(document.activeElement)) document.activeElement.blur();
+  fokus();
+}
+
+// ---------- Seiten ----------
+// Manche Seiten dürfen nicht bei jeder Nachricht neu gebaut werden: Beim Malen ginge der Strich unter dem Finger verloren,
+// beim Tier-Eintippen die Tastatur. gebaut merkt sich, was steht, dann wird nur das Nötige aufgefrischt.
+let gebaut = '';
+function zeige() {
+  const s = S.seite;
+  // Ein neuer Mal-Durchgang: Brett leeren, eigener Countdown läuft los
+  if (s === 'malen' && meinLauf !== S.lauf) {
+    meinLauf = S.lauf; striche = []; punkte = 0; aktiv.clear(); zeiger.an = false; zeiger.unten = false; zeiger.x = zeiger.y = 500;
+    abgegeben = S.modus === 'netz' && S.fertig.includes(netz.ich);
+    uhr = MALZEIT; uhrLaeuft = !abgegeben; letzteZahl = ZAHLEN + 1;
+  }
+  if (s !== 'malen') { uhrLaeuft = false; if (s !== 'bereit') meinLauf = -1; }   // danach ist jeder Lauf wieder neu
+  if (s !== 'ende') diaAus();
+  const schluessel = s === 'malen' ? 'malen:' + S.lauf : s === 'denken' ? `denken:${S.nr}:${S.zoo}:${S.lauf}:${netz.ich}` : '';
+  if (schluessel && schluessel === gebaut) { if (s === 'malen') malStatus(); if (menueOffen()) menueBauen(); return; }
+  gebaut = schluessel;
+  brettKante = 0;
+  app.replaceChildren();
+  if (s === 'titel') seiteTitel();
+  else if (s === 'denken') seiteDenken();
+  else if (s === 'bereit') seiteBereit();
+  else if (s === 'malen') seiteMalen();
+  else if (s === 'wahl') seiteWahl();
+  else if (s === 'sieger') seiteSieger();
+  else if (s === 'ende') seiteEnde();
+  passeAn();
+  if (menueOffen()) { if (s === 'titel') menueSchliessen(); else menueBauen(); return; }
+  fokus();
+}
+// Mit Controller oder Tastatur liegt der Zeiger gleich auf der wichtigsten Taste
+function fokus() {
+  if (document.body.classList.contains('tasten')) (app.querySelector('.taste:not(.leise):not(:disabled)') || app.querySelector('button:not(:disabled)'))?.focus();
+}
+
+function seiteTitel() {
+  const regeln = el('ol', { class: 'regeln' },
+    el('li', {}, 'Einer ist Zookeeper: Er denkt sich ein Tier aus und sagt es laut.'),
+    el('li', {}, 'Ein langsamer Countdown von 5. So lange malen alle anderen das Tier mit dem Finger.'),
+    el('li', {}, 'Alle sehen alle Bilder. Der Zookeeper kürt sein Lieblingsbild, wer es gemalt hat, ist der Nächste.'));
+  const kopfteil = [el('h1', {}, 'Zoo', el('br'), el('i', {}, 'keeper')), el('div', { class: 'titelblatt wegdamit' }, blatt(ELEFANT)), regeln];
+  const rundenWahl = el('div', { class: 'wahlzeile' }, el('span', { class: 'klein' }, 'Runden'),
+    el('div', { class: 'zahlen' }, ...[5, 8, 12].map((n) => el('button', { class: 'zahl' + (n === runden ? ' an' : ''), 'aria-pressed': String(n === runden),
+      klick: () => { runden = n; merke('runden', n); ton(520 + n * 20, 0.05); zeige(); } }, String(n)))));
+  const fuss = el('p', { class: 'klein' }, gemalt ? `Auf diesem Gerät wurden schon ${gemalt} Tiere gemalt.` : 'Am Ende gibt es alle Bilder als Diashow und als Video zum Verschicken.');
+  if (netzAn()) {
+    const sp = [...netz.spieler].sort((a, b) => a - b), genug = sp.length >= 3;
+    app.append(el('div', { class: 'seite' }, ...kopfteil,
+      el('div', { class: 'schilder' }, ...sp.map((p) => el('span', {}, netzName(p)))),
+      gast() ? el('p', {}, `Ihr spielt in einer Runde, jeder an seinem Gerät. ${netzName(0)} startet das Spiel.`) : rundenWahl,
+      gast() ? null : leiste(taste(genug ? `Spiel starten (${sp.length})` : 'Mindestens 3 Spieler', () => tu('start'), '', !genug)),
+      !genug ? el('p', { class: 'klein' }, 'Zookeeper braucht einen Zookeeper und mindestens zwei, die malen.') : null, fuss));
+    return;
+  }
+  app.append(el('div', { class: 'seite' }, ...kopfteil,
+    el('p', { class: 'klein' }, 'Ein Gerät für alle, es geht reihum. Schöner ist es als Runde, jeder am eigenen Handy (im Regal: MULTIPLAYER).'),
+    el('div', { class: 'wahlzeile' }, el('span', { class: 'klein' }, 'Spieler'),
+      el('div', { class: 'zahlen' }, ...[3, 4, 5, 6, 7, 8].map((n) => el('button', { class: 'zahl' + (n === anzahl ? ' an' : ''), 'aria-pressed': String(n === anzahl),
+        klick: () => { anzahl = n; merke('anzahl', n); ton(520 + n * 30, 0.05); zeige(); } }, String(n))))),
+    rundenWahl,
+    leiste(taste('Spiel starten', () => tu('start'))), fuss));
+}
+
+// Der Zookeeper schreibt sein Tier auf. Wer nicht tippen mag (oder nur einen Controller hat), würfelt eins.
+let tierEntwurf = '';
+function tierLos() {
+  const t = sauberesTier(tierEntwurf);
+  if (!t) { ton(196, 0.2, 0, 'sawtooth'); document.getElementById('tier')?.focus(); return; }
+  tierEntwurf = '';
+  tu('tier', t);
+}
+function seiteDenken() {
+  if (!ichZoo()) {
+    app.append(kopf(), el('div', { class: 'seite' },
+      el('h2', {}, `${name(S.zoo)} ist Zookeeper`),
+      el('p', {}, `${name(S.zoo)} denkt sich gerade ein Tier aus. Finger bereit: Sobald es dasteht, läuft der Countdown, und ihr malt.`),
+      el('p', { class: 'klein' }, ichMalerGleich() ? 'Ein Stift, eine Farbe, kein Radierer. Viel Glück.' : 'Du bist ab der nächsten Runde dabei.')));
+    return;
+  }
+  tierEntwurf = '';
+  const feld = el('input', { id: 'tier', class: 'tierfeld', type: 'text', maxlength: '28', placeholder: 'Tier eintippen', autocomplete: 'off',
+    autocapitalize: 'words', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'go', 'aria-label': 'Dein Tier' });
+  feld.addEventListener('input', () => { tierEntwurf = feld.value; });
+  app.append(kopf(), el('div', { class: 'seite' },
+    el('h2', {}, S.modus === 'allein' ? `Gerät an ${name(S.zoo)}: Zookeeper` : 'Du bist Zookeeper!'),
+    el('p', {}, S.modus === 'allein' ? 'Denk dir ein Tier aus, schreib es auf und sag es laut. Dann geht das Gerät reihum, jeder malt.'
+      : 'Denk dir ein Tier aus, schreib es auf und sag es laut. Mit „Los“ läuft bei allen der Countdown.'),
+    feld,
+    leiste(taste('🎲 Zufallstier', () => { tierEntwurf = feld.value = TIERE[Math.floor(Math.random() * TIERE.length)]; ton(660, 0.06); }, 'leise'),
+      taste('Los!', tierLos, 'gut'))));
+}
+const ichMalerGleich = () => S.spieler.includes(netz.ich);
+
+// Ein Gerät: weitergeben an den Nächsten, der malt
+function seiteBereit() {
+  const p = S.reihe[S.maler];
+  app.append(kopf(), el('div', { class: 'seite' },
+    el('h2', {}, `Gerät an ${name(p)}`),
+    el('p', {}, 'Gesucht: ', tierwort()),
+    el('p', { class: 'klein' }, `Mit „Los“ läuft der Countdown von ${ZAHLEN}, langsam gezählt. Bei 0 ist Schluss. (${S.maler + 1} von ${S.reihe.length})`),
+    leiste(taste(`Ich bin ${name(p)}: Los!`, () => tu('los'), 'gut'))));
+}
+
+function seiteMalen() {
+  const uhrTeil = el('div', { class: 'uhr', id: 'uhr' }, String(ZAHLEN)), balken = el('div', { class: 'balken' }, el('i', { id: 'balken' }));
+  if (!ichMaler()) {
+    // Zookeeper und Zuschauer: Tier und Uhr groß, dazu wer schon abgegeben hat
+    app.append(kopf(), el('div', { class: 'seite zuschauen' },
+      el('p', { class: 'klein' }, S.zoo === netz.ich ? 'Dein Zoo malt gerade' : 'Die anderen malen gerade'), tierwort(), uhrTeil, balken,
+      el('div', { class: 'schilder', id: 'malerliste' }), el('p', { class: 'klein', id: 'malhinweis' })));
+  } else {
+    const brett = el('canvas', { id: 'brett', 'aria-label': 'Zeichenbrett' });
+    brett.addEventListener('pointerdown', (e) => {
+      if (!darfMalen() || menueOffen()) return;
+      e.preventDefault();
+      try { brett.setPointerCapture(e.pointerId); } catch { /* geht auch ohne */ }
+      zeiger.an = false; zeigeZeiger();
+      stiftAb(e.pointerId, ...brettOrt(e));
+    });
+    brett.addEventListener('pointermove', (e) => { if (aktiv.has(e.pointerId)) { e.preventDefault(); stiftZieh(e.pointerId, ...brettOrt(e)); } });
+    for (const n of ['pointerup', 'pointercancel']) brett.addEventListener(n, (e) => aktiv.delete(e.pointerId));
+    app.append(kopf(), el('div', { class: 'seite voll malplatz' },
+      el('div', { class: 'malinfo' }, tierwort(), uhrTeil), balken,
+      el('div', { class: 'brettplatz' }, brett, el('div', { class: 'zeiger', id: 'zeiger', hidden: true })),
+      el('p', { class: 'klein', id: 'malhinweis' })));
+  }
+  malStatus(); zeigeUhr();
+}
+// Was sich beim Malen ändert, ohne die Seite neu zu bauen: wer schon abgegeben hat, und der Hinweis unter dem Brett
+function malStatus() {
+  const liste = document.getElementById('malerliste');
+  if (liste) liste.replaceChildren(...S.reihe.map((p) => el('span', { class: S.fertig.includes(p) ? 'fertig' : null }, (S.fertig.includes(p) ? '✓ ' : '') + name(p))));
+  const h = document.getElementById('malhinweis');
+  if (h) h.textContent = !ichMaler() ? (uhrLaeuft ? '' : 'Zeit ist um. Gleich kommen die Bilder.')
+    : abgegeben ? 'Abgegeben! Gleich seht ihr alle Bilder.' : 'Male mit dem Finger. Controller: Stick bewegt den Stift, A malt.';
+  document.getElementById('brett')?.classList.toggle('zu', abgegeben);
+}
+
+// Alle sehen zugleich alle Bilder, gemischt und ohne Namen. Nur der Zookeeper kann eins antippen und küren.
+function seiteWahl() {
+  const da = S.modus === 'allein' || Blauf === S.lauf, zoo = ichZoo();
+  const blaetter = da ? B.map((s, i) => blatt(s, { art: i === S.markiert ? 'markiert' : '', hinweis: 'Bild ' + (i + 1),
+    klick: zoo ? () => tu('markiere', i) : null })) : [];
+  app.append(kopf(), el('div', { class: 'seite voll' },
+    zoo ? el('h2', {}, S.modus === 'allein' ? `${name(S.zoo)} wählt: bestes Bild?` : 'Welches Bild gewinnt?')
+      : el('h2', {}, `${name(S.zoo)} wählt …`),
+    el('p', { class: 'klein' }, 'Gesucht war: ', tierwort(), zoo ? '. Tipp ein Bild an, die Namen bleiben geheim.' : '. Wer was gemalt hat, bleibt noch geheim.'),
+    da ? galerie(false, ...blaetter) : el('p', {}, 'Die Bilder kommen …'),
+    zoo ? leiste(taste(S.markiert < 0 ? 'Erst ein Bild antippen' : 'Dieses Bild gewinnt!', () => tu('kuere'), 'gut', S.markiert < 0)) : null));
+}
+
+function seiteSieger() {
+  const e = eintrag(S.nr), letzte = S.nr >= S.runden;
+  if (!e) { app.append(kopf(), el('div', { class: 'seite' }, el('p', {}, 'Die Bilder kommen …'))); return; }
+  const sieger = e.bilder[e.sieger]?.name ?? '?', darf = !gast() || netz.ich === S.naechster;
+  app.append(kopf(), el('div', { class: 'seite voll' },
+    el('h2', {}, `👑 ${sieger} gewinnt!`),
+    el('p', { class: 'klein' }, 'Gesucht war: ', tierwort(e.tier), letzte ? '.' : `. ${sieger} ist der nächste Zookeeper.`),
+    galerie(true, ...e.bilder.map((b, i) => blatt(b.striche, { schild: (i === e.sieger ? '👑 ' : '') + b.name, art: i === e.sieger ? 'sieger' : '' }))),
+    darf ? leiste(taste(letzte ? 'Zur Diashow' : 'Nächste Runde', () => tu('weiter')))
+      : el('p', { class: 'klein' }, `Weiter geht es, wenn ${name(S.naechster)} oder ${netzName(0)} drückt.`)));
+}
+
+// Punktestand: wer wie oft gekürt wurde
+function rangliste() {
+  const liste = [...S.spieler].sort((a, b) => (S.siege[b] || 0) - (S.siege[a] || 0));
+  const beste = S.siege[liste[0]] || 0;
+  return liste.map((p) => ({ name: name(p), siege: S.siege[p] || 0, erster: beste > 0 && (S.siege[p] || 0) === beste }));
+}
+function seiteEnde() {
+  diaAn();
+  app.append(el('div', { class: 'seite voll endplatz' },
+    el('div', { class: 'endkopf' }, el('h2', {}, 'Feierabend im Zoo'),
+      el('div', { class: 'schilder' }, ...rangliste().map((r) => el('span', { class: r.erster ? 'erster' : null }, `${r.erster ? '👑 ' : ''}${r.name} · ${r.siege}`)))),
+    el('div', { class: 'diaplatz' }, dia.leinwand),
+    el('div', { class: 'endtasten' }, el('div', { class: 'leiste', id: 'videozeile' }),
+      gast() ? el('p', { class: 'klein' }, `${netzName(0)} kann gleich noch einmal starten.`)
+        : leiste(taste('Nochmal', () => tu('start')), taste('Zum Titel', () => tu('titel'), 'leise')))));
+  videoZeile();
+}
+
+// ---------- Zeichenbrett ----------
+// striche ist die eigene Zeichnung dieses Durchgangs. aktiv: Zeiger-Nummer -> der Strich, der gerade unter ihr entsteht.
+let striche = [], punkte = 0, brettKante = 0, meinLauf = -1, abgegeben = false;
+const aktiv = new Map();
+let uhr = 0, uhrLaeuft = false, letzteZahl = 0;
+const zeiger = { x: 500, y: 500, an: false, unten: false };   // Stift für Controller und Tastatur
+const gehalten = new Set();                                    // gedrückte Tasten der Tastatur
+const darfMalen = () => S.seite === 'malen' && uhrLaeuft && !abgegeben && ichMaler();
+function brettOrt(e) {
+  const r = document.getElementById('brett').getBoundingClientRect();
+  return [klemm((e.clientX - r.left) / r.width * 1000), klemm((e.clientY - r.top) / r.height * 1000)];
+}
+function stiftAb(id, x, y) {
+  if (punkte >= MAX_PUNKTE) return;
+  const s = [x, y];
+  striche.push(s); aktiv.set(id, s); punkte++;
+  maleStueck(s);
+}
+function stiftZieh(id, x, y) {
+  const s = aktiv.get(id);
+  if (!s || punkte >= MAX_PUNKTE) return;
+  const dx = x - s[s.length - 2], dy = y - s[s.length - 1];
+  if (dx * dx + dy * dy < 36) return;          // erst ab 6 Einheiten Abstand ein neuer Punkt
+  s.push(x, y); punkte++;
+  maleStueck(s);
+}
+function stiftHoch() { aktiv.clear(); zeiger.unten = false; gehalten.clear(); zeigeZeiger(); }
+// Striche auf eine Leinwand malen: kante ist die Seitenlänge in Pixeln, anteil < 1 malt nur den Anfang (für die Diashow)
+function maleStriche(c, liste, kante, anteil = 1, ox = 0, oy = 0) {
+  const f = kante / 1000;
+  let rest = anteil >= 1 ? Infinity : Math.ceil(liste.reduce((n, s) => n + s.length / 2, 0) * anteil);
+  c.strokeStyle = c.fillStyle = '#22302a'; c.lineWidth = STIFT * f; c.lineCap = c.lineJoin = 'round';
+  for (const s of liste) {
+    if (rest <= 0) break;
+    c.beginPath(); c.moveTo(ox + s[0] * f, oy + s[1] * f);
+    if (s.length === 2) c.lineTo(ox + s[0] * f + 0.01, oy + s[1] * f);
+    for (let i = 2; i < s.length && rest > 1; i += 2, rest--) c.lineTo(ox + s[i] * f, oy + s[i + 1] * f);
+    rest--;
+    c.stroke();
+  }
+}
+function maleBrett() {
+  const b = document.getElementById('brett');
+  if (!b) return;
+  const c = b.getContext('2d');
+  c.clearRect(0, 0, b.width, b.height);
+  maleStriche(c, striche, b.width);
+}
+// Nur das letzte Stück eines Strichs nachziehen, das ganze Brett neu zu malen wäre bei jedem Punkt zu viel
+function maleStueck(s) {
+  const b = document.getElementById('brett');
+  if (!b) return;
+  maleStriche(b.getContext('2d'), [s.slice(-4)], b.width);
+}
+function zeigeZeiger() {
+  const z = document.getElementById('zeiger'), b = document.getElementById('brett');
+  if (!z || !b) return;
+  z.hidden = !zeiger.an || !darfMalen();
+  z.classList.toggle('unten', zeiger.unten);
+  z.style.left = b.offsetLeft - brettKante / 2 + zeiger.x / 1000 * brettKante + 'px';
+  z.style.top = b.offsetTop - brettKante / 2 + zeiger.y / 1000 * brettKante + 'px';
+}
+// Stift mit Stick, Steuerkreuz oder Pfeiltasten: bewegen, A oder Leertaste gedrückt halten malt
+function stiftSchritt(dt, ax, ay, drueckt) {
+  if (!ax && !ay && !drueckt && !zeiger.unten) return;
+  zeiger.an = true;
+  zeiger.x = Math.max(0, Math.min(1000, zeiger.x + ax * 560 * dt)); zeiger.y = Math.max(0, Math.min(1000, zeiger.y + ay * 560 * dt));
+  const x = Math.round(zeiger.x), y = Math.round(zeiger.y);
+  if (drueckt && !zeiger.unten) stiftAb('zeiger', x, y); else if (drueckt) stiftZieh('zeiger', x, y); else aktiv.delete('zeiger');
+  zeiger.unten = drueckt;
+  zeigeZeiger();
+}
+function zeigeUhr() {
+  const u = document.getElementById('uhr'), b = document.getElementById('balken');
+  const zahl = uhrLaeuft ? Math.max(1, Math.ceil(uhr / ZEIT_JE_ZAHL)) : (S.seite === 'malen' && uhr <= 0 ? 0 : ZAHLEN);
+  if (u) { u.textContent = String(zahl); u.classList.toggle('knapp', zahl <= 2); }
+  if (b) b.style.transform = `scaleX(${Math.max(0, uhr / MALZEIT)})`;
+  return zahl;
+}
+// Der Countdown ist um (oder war es schon): Zeichnung abgeben. In der Runde geht sie an den Gastgeber.
+function abgeben() {
+  uhr = 0; uhrLaeuft = false;
+  const maler = ichMaler() && !abgegeben;
+  stiftHoch();
+  tonGong();
+  if (maler) {
+    abgegeben = true;
+    gemalt++; merke('gemalt', gemalt);
+    tu('bild', { lauf: S.lauf, striche });
+  }
+  zeigeUhr(); malStatus();
+}
+
+// ---------- Spielablauf (nur beim Gastgeber oder allein) ----------
+function mische(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const irgendwer = () => S.spieler[Math.floor(Math.random() * S.spieler.length)];
+function starte() {
+  const netzSpiel = netzAn();
+  S = leererStand(); verlauf = [];
+  S.modus = netzSpiel ? 'netz' : 'allein';
+  S.spieler = netzSpiel ? [...netz.spieler].sort((a, b) => a - b) : [...Array(anzahl).keys()];
+  for (const p of S.spieler) { S.namen[p] = netzSpiel ? netzName(p) : 'Spieler ' + (p + 1); S.siege[p] = 0; }
+  S.runden = runden;
+  if (netzSpiel) netz.sende({ t: 'neu' });   // alte Bilder weg, auf allen Geräten
+  neueRunde(irgendwer());          // der erste Zookeeper wird ausgelost
+}
+function neueRunde(zoo) {
+  S.zoo = zoo; S.tier = ''; S.reihe = []; S.fertig = []; S.maler = 0; S.markiert = -1; S.sieger = -1; S.naechster = -1; S.anzahl = 0;
+  S.lauf++;
+  B = []; Blauf = -1; bilderVon = {}; autoren = []; frist = 0;
+  S.seite = 'denken';
+}
+// Alle Zeichnungen sind da (oder die Nachfrist ist um): mischen und allen zeigen
+function zurWahl() {
+  frist = 0;
+  autoren = mische(S.reihe.filter((p) => bilderVon[p]));
+  if (!autoren.length) { neueRunde(S.zoo); return; }       // niemand hat abgegeben: die Runde beginnt neu
+  B = autoren.map((p) => bilderVon[p]); Blauf = S.lauf;
+  S.anzahl = B.length; S.markiert = -1; S.seite = 'wahl';
+  if (S.modus === 'netz') netz.sende({ t: 'bilder', lauf: S.lauf, bilder: B });
+}
+function kuere() {
+  const gewinner = autoren[S.markiert];
+  S.sieger = S.markiert; S.naechster = gewinner;
+  S.siege[gewinner] = (S.siege[gewinner] || 0) + 1;
+  const e = { nr: S.nr, tier: S.tier, zoo: name(S.zoo), sieger: S.markiert, bilder: B.map((s, i) => ({ name: name(autoren[i]), striche: s })) };
+  verlauf = [...verlauf.filter((x) => x.nr !== e.nr), e];
+  if (S.modus === 'netz') netz.sende({ t: 'eintrag', e });
+  S.seite = 'sieger';
+}
+function weiter() {
+  if (S.nr >= S.runden) { S.seite = 'ende'; return; }
+  S.nr++;
+  neueRunde(S.spieler.includes(S.naechster) ? S.naechster : irgendwer());
+}
+
+// Eine Taste. In der Runde entscheidet der Gastgeber, die anderen Geräte schicken ihm nur, was gedrückt wurde.
+function tu(was, x, von = netz.ich) {
+  if (gast()) { netz.sende({ t: 'tun', was, x }, 0); return; }
+  const netzSpiel = S.modus === 'netz', s = S.seite;
+  const lenker = !netzSpiel || von === 0, zoo = !netzSpiel || von === S.zoo;
+  const vorher = S.seite;
+  if (was === 'start' && lenker && (s === 'titel' || s === 'ende')) { if (netzAn() && netz.spieler.length < 3) return; starte(); }
+  else if (was === 'titel' && lenker) { S = leererStand(); verlauf = []; B = []; }
+  else if (was === 'rundeNeu' && lenker && ['denken', 'bereit', 'malen', 'wahl'].includes(s)) neueRunde(S.zoo);
+  else if (was === 'schluss' && lenker && s !== 'titel' && s !== 'ende' && verlauf.length) { S.seite = 'ende'; frist = 0; }
+  else if (was === 'tier' && s === 'denken' && zoo) {
+    const t = sauberesTier(x);
+    if (!t) return;
+    S.tier = t; S.reihe = S.spieler.filter((p) => p !== S.zoo); S.fertig = []; S.maler = 0; bilderVon = {};
+    S.lauf++;
+    if (netzSpiel) { S.seite = 'malen'; frist = MALZEIT + NACHFRIST; } else S.seite = 'bereit';
+  }
+  else if (was === 'los' && !netzSpiel && s === 'bereit') { S.lauf++; S.seite = 'malen'; }
+  else if (was === 'bild' && s === 'malen') {
+    const wer = netzSpiel ? von : S.reihe[S.maler];
+    if (!x || x.lauf !== S.lauf || !S.reihe.includes(wer) || S.fertig.includes(wer)) return;
+    bilderVon[wer] = saubereStriche(x.striche); S.fertig.push(wer);
+    if (netzSpiel) { if (S.reihe.every((p) => S.fertig.includes(p))) zurWahl(); }
+    else if (++S.maler >= S.reihe.length) zurWahl(); else S.seite = 'bereit';
+  }
+  else if (was === 'markiere' && s === 'wahl' && zoo && Number.isInteger(x) && x >= 0 && x < B.length) S.markiert = x;
+  else if (was === 'kuere' && s === 'wahl' && zoo && S.markiert >= 0 && S.markiert < B.length) kuere();
+  else if (was === 'weiter' && s === 'sieger' && (lenker || von === S.naechster)) weiter();
+  else return;    // nichts passiert
+  klang(vorher);
+  verteile();
+  zeige();
+}
+// Töne passend zur Änderung, auf jedem Gerät gleich
+function klang(vorher) {
+  if (S.seite === vorher) { if (S.seite !== 'malen') ton(520, 0.04); return; }
+  if (S.seite === 'sieger') tonSieger();
+  else if (S.seite === 'ende') tonEnde();
+  else if (S.seite === 'malen') ton(880, 0.2);
+  else if (S.seite === 'wahl') { ton(523, 0.1); ton(659, 0.14, 0.1); }
+  else ton(440, 0.06);
+}
+
+// ---------- Runde: Daten und Spieler ----------
+netz.beiDaten = (d, von) => {
+  if (!d || typeof d !== 'object') return;
+  if (netz.ich === 0) {
+    if (d.t === 'tun' && netzAn()) tu(String(d.was), d.x, von);
+    else if (d.t === 'hallo') schickAlles(von);
+    return;
+  }
+  if (von !== 0) return;
+  if (d.t === 'bilder' && Array.isArray(d.bilder)) { B = d.bilder.slice(0, 8).map(saubereStriche); Blauf = +d.lauf; if (S.seite === 'wahl') zeige(); }
+  else if (d.t === 'eintrag') { const e = saubererEintrag(d.e); if (e) verlauf = [...verlauf.filter((x) => x.nr !== e.nr), e].sort((a, b) => a.nr - b.nr); if (S.seite === 'sieger') zeige(); }
+  else if (d.t === 'neu') { verlauf = []; B = []; Blauf = -1; }
+  else if (d.t === 'stand') {
+    const vorher = S.seite, feld = (x) => (Array.isArray(x) ? x.filter(Number.isInteger) : []);
+    S = { ...leererStand(), ...d, spieler: feld(d.spieler), reihe: feld(d.reihe), fertig: feld(d.fertig), tier: sauberesTier(d.tier),
+      namen: Object.fromEntries(Object.entries(d.namen || {}).map(([p, n]) => [p, String(n).slice(0, 20)])), siege: { ...(d.siege || {}) } };
+    if (S.seite === 'titel') { verlauf = []; B = []; }
+    klang(vorher);
+    zeige();
+  }
+};
+// Wer neu dazukommt oder seine Karte neu lädt, bekommt alles noch einmal: fertige Runden, Bilder zur Wahl, Stand
+function schickAlles(p) {
+  if (!netzAn() || netz.ich !== 0 || S.modus !== 'netz') return;
+  netz.sende({ t: 'neu' }, p);
+  for (const e of verlauf) netz.sende({ t: 'eintrag', e }, p);
+  if (S.seite === 'wahl') netz.sende({ t: 'bilder', lauf: S.lauf, bilder: B }, p);
+  netz.sende(S, p);
+}
+netz.beiSpielern = () => {
+  if (netz.ich !== 0) { if (!netzAn()) { S = leererStand(); verlauf = []; zeige(); } else if (S.seite === 'titel') zeige(); return; }
+  if (S.modus !== 'netz' || S.seite === 'titel') { zeige(); return; }   // Titel: Liste der Spieler neu zeigen
+  // Neue Spieler machen ab der nächsten Runde mit, Gegangene fallen raus
+  const jetzt = [...netz.spieler].sort((a, b) => a - b);
+  for (const p of jetzt) { if (!(p in S.siege)) S.siege[p] = 0; S.namen[p] = netzName(p); }
+  S.spieler = jetzt;
+  const mitten = ['denken', 'malen', 'wahl'].includes(S.seite);
+  if (jetzt.length < 3 && S.seite !== 'ende') { if (verlauf.length) { S.seite = 'ende'; frist = 0; } else { S = leererStand(); B = []; } }   // zu wenige: Schluss
+  else if (mitten && !jetzt.includes(S.zoo)) neueRunde(irgendwer());                                           // der Zookeeper ist weg
+  else if (S.seite === 'malen') {
+    S.reihe = S.reihe.filter((p) => jetzt.includes(p));
+    if (!S.reihe.length) neueRunde(S.zoo); else if (S.reihe.every((p) => S.fertig.includes(p))) zurWahl();
+  }
+  verteile(); zeige();
+};
+
+// ---------- Diashow und Video ----------
+// Am Ende läuft auf jeder CoMsole dieselbe Diashow auf einer Leinwand. Der erste Durchlauf wird als Video aufgenommen
+// (MediaRecorder, MP4 wo der Browser es kann, sonst WebM). Das Video liegt nur im Arbeitsspeicher, bis man es teilt oder sichert.
+const DIA_B = 720, DIA_H = 960;
+const PLAKAT = '"Avenir Next Condensed","Roboto Condensed","Arial Narrow",Impact,sans-serif';
+const dia = { leinwand: null, an: false, zeit: 0, plan: [], dauer: 0, rekorder: null, teile: [], datei: null, lage: 'aus' };
+function diaAn() {
+  if (dia.an) return;
+  if (!dia.leinwand) { dia.leinwand = el('canvas', { id: 'dia', width: DIA_B, height: DIA_H, 'aria-label': 'Diashow aller Bilder' }); }
+  // Der Plan: Vorspann, je Runde Ansage · alle Bilder · Siegerbild, dann der Abspann mit dem Punktestand
+  dia.plan = []; let ab = 0;
+  const dazu = (art, dauer, e) => { dia.plan.push({ art, ab, dauer, e }); ab += dauer; };
+  dazu('vorspann', 2.2);
+  for (const e of verlauf) { dazu('ansage', 1.5, e); dazu('alle', 2.7, e); dazu('sieger', 2.7, e); }
+  dazu('abspann', 3.2);
+  dia.dauer = ab; dia.zeit = 0; dia.an = true; dia.datei = null; dia.teile = []; dia.lage = 'aus';
+  dia.rang = rangliste(); dia.datum = new Date();
+  maleDia(0);
+  if (!verlauf.length) return;
+  // Aufnahme starten. Geht es nicht (alter Browser), bleibt die Diashow zum Ansehen.
+  try {
+    const art = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find((a) => MediaRecorder.isTypeSupported(a));
+    if (!art) throw new Error('kein Format');
+    const r = new MediaRecorder(dia.leinwand.captureStream(30), { mimeType: art, videoBitsPerSecond: 1200000 });
+    r.ondataavailable = (e) => { if (e.data && e.data.size && dia.rekorder === r) dia.teile.push(e.data); };
+    r.onstop = () => {
+      if (dia.rekorder !== r) return;
+      dia.rekorder = null;
+      const typ = art.split(';')[0], d = dia.datum, zwei = (n) => String(n).padStart(2, '0');
+      dia.datei = new File(dia.teile, `zookeeper-${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())}.${typ === 'video/mp4' ? 'mp4' : 'webm'}`, { type: typ });
+      dia.teile = []; dia.lage = dia.datei.size ? 'fertig' : 'gehtnicht';
+      videoZeile();
+    };
+    r.onerror = () => { if (dia.rekorder === r) { dia.rekorder = null; dia.lage = 'gehtnicht'; videoZeile(); } };
+    dia.rekorder = r; dia.lage = 'nimmt';
+    r.start(1000);
+  } catch { dia.rekorder = null; dia.lage = 'gehtnicht'; }
+}
+function diaAus() {
+  if (!dia.an) return;
+  dia.an = false; dia.datei = null; dia.teile = [];
+  const r = dia.rekorder; dia.rekorder = null;
+  try { if (r && r.state !== 'inactive') r.stop(); } catch { /* war schon aus */ }
+}
+function diaSchritt(dt) {
+  if (!dia.an || !verlauf.length) return;
+  dia.zeit += dt;
+  if (dia.zeit >= dia.dauer) {
+    // Erster Durchlauf zu Ende: Aufnahme abschließen. Danach läuft die Diashow einfach weiter im Kreis.
+    if (dia.rekorder && dia.rekorder.state !== 'inactive') { maleDia(dia.dauer - 0.01); try { dia.rekorder.stop(); } catch { dia.lage = 'gehtnicht'; } }
+    dia.zeit = 0;
+  }
+  maleDia(dia.zeit);
+  const f = document.getElementById('fortschritt');
+  if (f && dia.lage === 'nimmt') f.textContent = `Video-Aufnahme … ${Math.min(99, Math.floor(dia.zeit / dia.dauer * 100))} %`;
+}
+// Die Tasten unter der Diashow: erst der Fortschritt der Aufnahme, dann Teilen und Sichern
+function videoZeile() {
+  const z = document.getElementById('videozeile');
+  if (!z) return;
+  if (!verlauf.length) z.replaceChildren(el('p', { class: 'klein' }, 'Diesmal gibt es keine Bilder.'));
+  else if (dia.lage === 'nimmt') z.replaceChildren(taste('Video-Aufnahme …', () => {}, 'leise', true));
+  else if (dia.lage === 'fertig') {
+    const kannTeilen = (() => { try { return !!navigator.canShare && navigator.canShare({ files: [dia.datei] }); } catch { return false; } })();
+    z.replaceChildren(...[kannTeilen ? taste('↗ Video teilen', teileVideo, 'gut') : null, taste('⤓ Video sichern', sichereVideo, kannTeilen ? 'leise' : 'gut')].filter(Boolean));
+  }
+  else z.replaceChildren(el('p', { class: 'klein' }, 'Dieser Browser kann kein Video aufnehmen. Die Diashow läuft hier zum Ansehen.'));
+  const knopf = z.querySelector('button:disabled');
+  if (knopf) knopf.id = 'fortschritt';
+}
+async function teileVideo() {
+  if (!dia.datei) return;
+  try { await navigator.share({ files: [dia.datei], title: 'Zookeeper' }); } catch (e) { if (e.name !== 'AbortError') sichereVideo(); }
+}
+function sichereVideo() {
+  if (!dia.datei) return;
+  const a = el('a', { href: URL.createObjectURL(dia.datei), download: dia.datei.name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
+// Ein Bild der Diashow malen. zeit in Sekunden seit dem Anfang.
+function maleDia(zeit) {
+  const c = dia.leinwand.getContext('2d'), teil = dia.plan.find((p) => zeit < p.ab + p.dauer) || dia.plan[dia.plan.length - 1];
+  const u = zeit - teil.ab, e = teil.e, mitte = DIA_B / 2;
+  c.fillStyle = '#f1e2b8'; c.fillRect(0, 0, DIA_B, DIA_H);
+  c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+  // Text, der sich so lange kleiner macht, bis er in die Breite passt
+  const schreib = (text, y, px, farbe = '#1f4d3a', breite = DIA_B - 80, x = mitte, gewicht = 800) => {
+    c.fillStyle = farbe;
+    for (;;) { c.font = `${gewicht} ${px}px ${PLAKAT}`; if (c.measureText(text).width <= breite || px <= 16) break; px -= 2; }
+    c.fillText(text, x, y);
+  };
+  const eck = (x, y, kante) => { c.beginPath(); if (c.roundRect) c.roundRect(x, y, kante, kante, 18); else c.rect(x, y, kante, kante); };   // ältere Browser: eckig
+  const papier = (x, y, kante, rand = false) => {
+    c.fillStyle = 'rgba(31,77,58,.25)'; eck(x, y + 7, kante); c.fill();
+    c.fillStyle = '#fffdf6'; eck(x, y, kante); c.fill();
+    if (rand) { c.strokeStyle = '#e8702a'; c.lineWidth = 8; eck(x, y, kante); c.stroke(); }
+  };
+  if (teil.art === 'vorspann') {
+    schreib('ZOO', 330, 200); schreib('KEEPER', 500, 200, '#e8702a');
+    schreib(`${verlauf.length} ${verlauf.length === 1 ? 'Tier' : 'Tiere'}, gemalt in ${MALZEIT.toLocaleString('de-DE')} Sekunden`, 600, 40, '#1f4d3a', DIA_B - 80, mitte, 700);
+    schreib(dia.rang.map((r) => r.name).join(' · '), 670, 32, '#6b7558', DIA_B - 80, mitte, 600);
+    schreib(dia.datum.toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }), 730, 28, '#6b7558', DIA_B - 80, mitte, 600);
+  } else if (teil.art === 'ansage') {
+    schreib(`RUNDE ${e.nr}`, 330, 44, '#6b7558');
+    schreib(`Zookeeper ${e.zoo} sucht:`, 400, 44, '#1f4d3a', DIA_B - 80, mitte, 700);
+    schreib(e.tier.toUpperCase(), 540, 130, '#e8702a');
+  } else if (teil.art === 'alle') {
+    // Alle Bilder der Runde in einem Raster, sie malen sich gleichzeitig
+    schreib(e.tier.toUpperCase(), 100, 64, '#e8702a');
+    const n = e.bilder.length, spalten = n <= 1 ? 1 : n <= 4 ? 2 : 3, zeilen = Math.ceil(n / spalten), lu = 22, fuss = 44;
+    const kante = Math.floor(Math.min((DIA_B - 60 - lu * (spalten - 1)) / spalten, (DIA_H - 190 - lu * (zeilen - 1)) / zeilen - fuss));
+    const hoch = zeilen * (kante + fuss) + (zeilen - 1) * lu, oben = 135 + (DIA_H - 175 - hoch) / 2;
+    e.bilder.forEach((b, i) => {
+      const z = Math.floor(i / spalten), inZeile = Math.min(spalten, n - z * spalten);
+      const x = mitte - (inZeile * kante + (inZeile - 1) * lu) / 2 + (i % spalten) * (kante + lu), y = oben + z * (kante + fuss + lu);
+      papier(x, y, kante);
+      maleStriche(c, b.striche, kante, Math.min(1, u / 1.3), x, y);
+      c.textAlign = 'center'; schreib(b.name, y + kante + 34, 28, '#1f4d3a', kante, x + kante / 2, 700);
+    });
+  } else if (teil.art === 'sieger') {
+    const b = e.bilder[e.sieger] || { name: '?', striche: [] }, kante = 620, x = mitte - kante / 2, y = 190;
+    schreib(`👑 ${b.name}`, 110, 72);
+    schreib(`gewinnt mit: ${e.tier}`, 160, 34, '#6b7558', DIA_B - 80, mitte, 600);
+    papier(x, y, kante, true);
+    maleStriche(c, b.striche, kante, Math.min(1, u / 1.3), x, y);
+    schreib(`Runde ${e.nr} · Zookeeper ${e.zoo}`, 880, 30, '#6b7558', DIA_B - 80, mitte, 600);
+  } else {
+    schreib('FEIERABEND IM ZOO', 190, 76);
+    dia.rang.slice(0, 8).forEach((r, i) => {
+      const y = 300 + i * 68;
+      c.textAlign = 'left'; schreib((r.erster ? '👑 ' : '') + r.name, y, 46, r.erster ? '#e8702a' : '#1f4d3a', 440, 110, 700);
+      c.textAlign = 'right'; schreib(String(r.siege), y, 50, r.erster ? '#e8702a' : '#1f4d3a', 100, DIA_B - 110);
+    });
+    c.textAlign = 'center';
+  }
+  schreib('ZOOKEEPER · gespielt auf der CoMsole', DIA_H - 26, 22, '#6b7558', DIA_B - 80, mitte, 700);
+}
+
+// ---------- Controller und Tastatur: Steuerkreuz wandert über die Tasten, A drückt. Beim Malen führen sie den Stift. ----------
+function wandere(dx, dy) {
+  document.body.classList.add('tasten');
+  const bereich = menueOffen() ? menue : app;
+  const alle = [...bereich.querySelectorAll('button:not(:disabled), input')], von = document.activeElement;
+  if (!alle.includes(von)) { (bereich.querySelector('.taste:not(.leise):not(:disabled)') || alle[0])?.focus(); return; }   // erster Druck: die wichtigste Taste
+  const r = von.getBoundingClientRect(), ax = r.left + r.width / 2, ay = r.top + r.height / 2;
+  let ziel = null, bester = Infinity;
+  for (const b of alle) {
+    if (b === von) continue;
+    const o = b.getBoundingClientRect(), x = o.left + o.width / 2 - ax, y = o.top + o.height / 2 - ay;
+    const vor = dx ? x * dx : y * dy, quer = dx ? Math.abs(y) : Math.abs(x);
+    if (vor <= 4) continue;
+    const weit = vor + quer * 2.5;
+    if (weit < bester) { bester = weit; ziel = b; }
+  }
+  ziel?.focus();
+}
+const RICHTUNG = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+addEventListener('keydown', (e) => {
+  const imFeld = document.activeElement?.tagName === 'INPUT';
+  // Esc allein: Spielmenü auf und zu. Umschalt+Esc und Pos1 gehören der CoMsole.
+  if (e.key === 'Escape' && !e.shiftKey) { e.preventDefault(); menueOffen() ? menueSchliessen() : menueZeigen(); return; }
+  if (darfMalen() && !menueOffen()) {
+    // Beim Malen: Pfeiltasten bewegen den Stift, Leertaste gedrückt halten malt
+    if (RICHTUNG[e.key] || e.key === ' ') { e.preventDefault(); gehalten.add(e.key); }
+    return;
+  }
+  const d = RICHTUNG[e.key];
+  if (d && !(imFeld && d[0])) { e.preventDefault(); wandere(...d); }
+  if (e.key === 'Enter' && imFeld) { e.preventDefault(); tierLos(); }
+});
+addEventListener('keyup', (e) => gehalten.delete(e.key));
+addEventListener('blur', () => gehalten.clear());
+addEventListener('pointerdown', () => document.body.classList.remove('tasten'));
+let padVorher = new Set();
+function controller(dt) {
+  const jetzt = new Set();
+  let pads = [], sx = 0, sy = 0;
+  try { pads = [...(navigator.getGamepads?.() || [])]; } catch { /* keine */ }
+  for (const p of pads) {
+    if (!p) continue;
+    const k = (i) => !!(p.buttons[i] && p.buttons[i].pressed), ax = p.axes[0] || 0, ay = p.axes[1] || 0;
+    if (k(12) || ay < -0.6) jetzt.add('hoch'); if (k(13) || ay > 0.6) jetzt.add('runter');
+    if (k(14) || ax < -0.6) jetzt.add('links'); if (k(15) || ax > 0.6) jetzt.add('rechts');
+    if (k(0)) jetzt.add('a');
+    if (k(1)) jetzt.add('b');
+    if (k(9)) jetzt.add('start');
+    // Für den Stift: der Stick fein, das Steuerkreuz mit vollem Ausschlag
+    if (Math.hypot(ax, ay) > 0.18) { sx += ax; sy += ay; }
+    sx += (k(15) ? 1 : 0) - (k(14) ? 1 : 0); sy += (k(13) ? 1 : 0) - (k(12) ? 1 : 0);
+  }
+  const neu = (n) => jetzt.has(n) && !padVorher.has(n);
+  if (darfMalen() && !menueOffen()) {
+    sx += (gehalten.has('ArrowRight') ? 1 : 0) - (gehalten.has('ArrowLeft') ? 1 : 0); sy += (gehalten.has('ArrowDown') ? 1 : 0) - (gehalten.has('ArrowUp') ? 1 : 0);
+    const laenge = Math.hypot(sx, sy);
+    if (laenge > 1) { sx /= laenge; sy /= laenge; }
+    stiftSchritt(dt, sx, sy, jetzt.has('a') || gehalten.has(' '));
+  } else {
+    if (neu('links')) wandere(-1, 0); if (neu('rechts')) wandere(1, 0); if (neu('hoch')) wandere(0, -1); if (neu('runter')) wandere(0, 1);
+    if (neu('a')) {
+      document.body.classList.add('tasten');
+      const b = document.activeElement;
+      if (b && b.tagName === 'BUTTON' && (menueOffen() ? menue : app).contains(b)) b.click(); else if (!b || b.tagName !== 'INPUT') wandere(0, 1);
+    }
+  }
+  // START öffnet und schließt das Spielmenü. B hat sonst nichts zu tun, also auch: B öffnet es, B schließt es.
+  if (neu('start') || neu('b')) { document.body.classList.add('tasten'); menueOffen() ? menueSchliessen() : menueZeigen(); }
+  padVorher = jetzt;
+}
+
+// ---------- Die Bildschleife: Zeit kommt aus dem Abstand der Bilder, so hält die Pause der CoMsole alles an ----------
+let zuletztBild = 0;
+function schritt(dt) {
+  controller(dt);
+  // Der eigene Countdown. Auf einem Gerät steht er, solange das Spielmenü offen ist.
+  if (uhrLaeuft && S.seite === 'malen' && !(menueOffen() && S.modus === 'allein')) {
+    uhr -= dt;
+    if (uhr <= 0) abgeben();
+    else { const zahl = zeigeUhr(); if (zahl !== letzteZahl) { letzteZahl = zahl; tonZahl(zahl); } }
+  }
+  // Der Gastgeber wartet nach dem Countdown nicht ewig auf Geräte, die pausieren oder weg sind
+  if (frist > 0 && S.seite === 'malen' && S.modus === 'netz' && netz.ich === 0) {
+    frist -= dt;
+    if (frist <= 0) { const vorher = S.seite; zurWahl(); klang(vorher); verteile(); zeige(); }
+  }
+  if (S.seite === 'ende') diaSchritt(dt);
+}
+function bildschleife(t) {
+  const dt = Math.min(0.1, Math.max(0, (t - zuletztBild) / 1000 || 0));
+  zuletztBild = t;
+  schritt(dt);
+  requestAnimationFrame(bildschleife);
+}
+
+if (bildModus) {
+  // Kartenbild: der Titel und drei gemalte Tiere auf Papier. Unten bleibt Platz für den Kartentitel.
+  document.body.classList.add('bild');
+  const lege = (striche, stil) => { const b = blatt(striche); b.setAttribute('style', stil); return b; };
+  app.append(el('h1', {}, 'Zoo', el('br'), el('i', {}, 'keeper')),
+    lege(FISCH, 'width:136px;right:170px;top:16px;transform:rotate(7deg)'),
+    lege(ELEFANT, 'width:390px;left:48px;top:335px;transform:rotate(-5deg)'),
+    lege(SCHLANGE, 'width:280px;right:36px;top:385px;transform:rotate(4deg)'));
+} else {
+  if (testModus && !gast()) { if (!netzAn()) anzahl = +q.get('spieler') || 4; starte(); verteile(); }
+  zeige();
+  if (gast()) netz.sende({ t: 'hallo' }, 0);     // falls das Spiel schon läuft: Stand holen
+  requestAnimationFrame(bildschleife);
+}
+</script>
+</body>
+</html>
