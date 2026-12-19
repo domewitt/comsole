@@ -9,7 +9,33 @@ Ein Loop-Studio, in dem in fünf Minuten ein Song entsteht, der nach etwas kling
 3. **● Aufnehmen:** Ein Blatt fragt zwei Dinge: Einzählen (ohne, 1 oder 2 Takte, mit großer Countdown-Zahl) und Länge (1, 2, 4, 8 Takte oder „bis Stopp“). Bei fester Länge hört die Aufnahme von selbst auf. Bei „bis Stopp“ beendet nochmal ● am Taktende, und so viele Takte man aufgenommen hat, so lang wird der Loop. Danach lässt sie sich über mehr Takte strecken.
 4. **Teile:** Intro, Strophe, Refrain, Bridge, Ende liegen als Kette oben. Die letzte Kachel „＋ Teil“ fügt einen Teil hinter dem gewählten an. Den gewählten Teil nochmal antippen öffnet sein Blatt: Art, Länge, Beat, früher/später, Kopie dahinter und Löschen (zweimal tippen). Modus **Teil** spielt den gewählten Teil in Schleife (Wechsel am nächsten Takt, wie bei einer Loop-Station), **Song** alles nacheinander.
 5. **Beat & Pads:** Ein Beat-Stil für den Song (Boom Bap, Pop, House, Trap, Reggaeton, Rock, Lo-Fi, Funk), je Teil Aus/Leicht/Voll. 8 Drum- und 8 DJ-Pads, mit „● Pads aufnehmen“ landen sie im Takt eingerastet im Teil.
-6. **💾 Song als WAV** über das Menü.
+6. **💾 Song als MP3 oder WAV** über das Menü.
+
+## Loop-Station und Noten (0.3)
+
+Man fängt mit einem Loop an: ● tippen, singen oder beatboxen, nochmal tippen. Daraus werden Takte und Tempo. Jede weitere Aufnahme ist eine Zeile in der Zeitleiste, jedes Feld eine Wiederholung (immer, jede 2., jede 4., einmal). Oben liegen die Abschnitte (Strophe, Refrain …) als farbige Bänder. Gesummte Melodien werden zu Noten, die eigene Stimme („Aaah“) wird ein Instrument für die Tasten.
+
+## Band aus Geräten (0.4)
+
+Jedes Gerät kann ein einzelnes Instrument sein, weil es so mehr Spaß macht: ☰ → „Was ist dieses Gerät?“. Gäste werden beim Beitreten einmal gefragt. Die Rolle steht als Zeichen an ihrem Bläschen.
+
+| Rolle | Spielen | ● Rec landet in |
+|---|---|---|
+| 🎛 Studio | alles wie bisher | – |
+| 🖥 Bildschirm | nur die Zeitleiste, groß (z. B. Computer am Fernseher) | – |
+| 🎤 Mikrofon | riesige Knöpfe Singen / Summen, Einzählen und Länge | Ton- oder Noten-Spur |
+| 🎹 Keyboard | 8 Tasten der Song-Tonart, Klang wählbar, ± Oktave, mehrere Finger | Noten-Spur |
+| 🎸 Gitarre | Akkorde der Tonart oben, über 6 Saiten wischen oder zupfen (Karplus-Strong) | Noten-Spur |
+| 🎻 Bass | 8 tiefe Saiten-Töne der Tonleiter, 1 = Grundton | Noten-Spur |
+| 🥁 Schlagzeug | 8 große Pads, oben fester, unten leiser | Schlagzeug-Spur |
+| 🪇 Percussion | Rassel, Tamburin, Klanghölzer, Kastagnetten, Kuhglocke, Triangel, Guiro, Bongo, Conga – tippen oder das Handy schütteln (Bewegungssensor) | Schlagzeug-Spur |
+| 💿 Scratch | Plattenteller drehen (vor, zurück, schnell, langsam), Cut-Knopf, Platten: Aaah, Fresh, Stab oder jeder Ton-Loop des Songs | Ton-Spur (der Gastgeber schneidet den Teller-Ausgang im Takt mit) |
+
+Gäste spielen über den Gastgeber: Tasten, Schläge und Teller-Bewegungen gehen zu ihm, er hört sie sofort. Was ein Gast aufnimmt, schreibt er selbst ins gemeinsame Projekt.
+
+**Kopieren:** ⚙ einer Spur → „⧉ Spur verdoppeln“ (auch mit Ton) oder Noten „→ in“ eine andere Noten-Spur einfügen (passend wiederholt oder gekürzt, Schlagzeug nur zu Schlagzeug). In der Zeitleiste hat jedes angeschaltete Feld einen Griff ⟩: nach rechts ziehen kopiert den Loop über die nächsten Felder, auch über Abschnitte hinweg. Pads aus „Beat & Pads“ landen mit ● Rec jetzt ebenfalls in einer Schlagzeug-Spur.
+
+**Speichern:** ☰ → Song als MP3 (160 kbit/s, mit lamejs, LGPL, liegt als `lame.min.js` bei und wird erst beim Speichern geladen) oder als WAV.
 
 ## Was automatisch passiert
 
@@ -45,6 +71,7 @@ Hochformat: Teile-Kette, darunter umschaltbar „Spuren“ oder „Beat & Pads�
 - Ausprobiert mit erzeugten Testsignalen, Fake-Mikrofon und dem Runde-Prüfstand. Mit echten YouTube- und SoundCloud-Links und echter Musik noch nicht.
 - Die Verzögerung von Mikrofon und Lautsprecher ist geschätzt. Passt eine Aufnahme nicht genau, hilft „Versatz“ in der Spur oder „Aufnahme-Versatz“ im Menü.
 - Der Tab-Mitschnitt braucht in der CoMsole `display-capture` im Spielrahmen (ist eingetragen) und Chrome oder Edge am Computer. Safari und Handys nehmen das Mikrofon.
+- Schütteln braucht einen Bewegungssensor (Handy). Am iPhone fragt der Browser einmal um Erlaubnis.
 - Tonart-Erkennung verwechselt manchmal Dur und die parallele Moll-Tonart. Für das Angleichen ist das egal (gleiche Töne), nur der Name stimmt dann nicht.
 - Mitschnitte aus YouTube und SoundCloud sind für das eigene Spielen gedacht. Zum Weitergeben eigene Aufnahmen, Starter-Klänge oder freie Musik mit Namensnennung nehmen.
 
@@ -52,5 +79,7 @@ Hochformat: Teile-Kette, darunter umschaltbar „Spuren“ oder „Beat & Pads�
 
 - Echte Links und Musik durchtesten, Latenz je Gerät einmessen (Klick abspielen und mit dem Mikro zurückhören).
 - Gesang vom Beat trennen (Stimme/Instrument), Handshake hat dafür schon Ideen.
-- Mehr Pads-Sätze (808, Percussion, Vocal-Chops) und Fills am Teilende.
+- Mehr Pads-Sätze (808, Vocal-Chops) und Fills am Teilende.
+- Scratch eines Gastes auch auf seinem eigenen Gerät aufnehmen; Laufzeit zum Gastgeber ausmessen.
+- Gitarre mit Barré-Griffen frei wählen, Bass mit Bünden.
 - Song als Karte teilen: Projekt samt Ton als Datei, die man per WhatsApp schickt.

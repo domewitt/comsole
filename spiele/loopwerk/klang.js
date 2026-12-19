@@ -60,6 +60,50 @@ const KLANG = (() => {
     },
   };
 
+  // ---------- Percussion (für das Handy als Rassel, Tamburin & Co.) ----------
+  const PERK = {
+    rassel(ctx, z, t, v) { // Shaker: kurzes, weiches Rauschen
+      const { g } = rauschStoss(ctx, z, t, v * 0.32, 0.09, 'bandpass', 6500, 1.2);
+      g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 0.32, t + 0.025); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+    },
+    tamburin(ctx, z, t, v) { // Schellen: mehrere helle, leicht verstimmte Klingeltöne
+      for (const f of [5100, 6230, 7410, 8800]) { const o = osz(ctx, 'square', f * (0.99 + Math.random() * 0.02), t, 0.3); const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 4000; o.connect(hp).connect(huelle(ctx, t, v * 0.035, 0.22)).connect(z); }
+      rauschStoss(ctx, z, t, v * 0.25, 0.16, 'highpass', 6000);
+    },
+    hoelzer(ctx, z, t, v) { // Klanghölzer (Claves)
+      const o = osz(ctx, 'sine', 2500, t, 0.08); o.connect(huelle(ctx, t, v * 0.6, 0.06, 0.0005)).connect(z);
+    },
+    kastagnetten(ctx, z, t, v) {
+      for (const d of [0, 0.018]) { const o = osz(ctx, 'triangle', 1900, t + d, 0.04); o.connect(huelle(ctx, t + d, v * 0.35, 0.03, 0.0005)).connect(z); rauschStoss(ctx, z, t + d, v * 0.3, 0.02, 'bandpass', 3800, 2); }
+    },
+    kuhglocke(ctx, z, t, v) {
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 800; bp.Q.value = 2;
+      const g = huelle(ctx, t, v * 0.25, 0.35, 0.001); bp.connect(g).connect(z);
+      for (const f of [540, 800]) osz(ctx, 'square', f, t, 0.4).connect(bp);
+    },
+    triangel(ctx, z, t, v) {
+      for (const [f, a] of [[4200, 1], [7300, 0.5], [10500, 0.3]]) osz(ctx, 'sine', f, t, 1.6).connect(huelle(ctx, t, v * 0.12 * a, 1.5, 0.001)).connect(z);
+    },
+    guiro(ctx, z, t, v) { // Ratschen: viele kleine Klicks
+      for (let i = 0; i < 9; i++) rauschStoss(ctx, z, t + i * 0.022, v * 0.3, 0.015, 'bandpass', 2600, 3);
+    },
+    bongo(ctx, z, t, v) {
+      const o = osz(ctx, 'sine', 420, t, 0.25); o.frequency.exponentialRampToValueAtTime(340, t + 0.12);
+      o.connect(huelle(ctx, t, v * 0.7, 0.18, 0.001)).connect(z);
+    },
+    conga(ctx, z, t, v) {
+      const o = osz(ctx, 'sine', 230, t, 0.35); o.frequency.exponentialRampToValueAtTime(190, t + 0.15);
+      o.connect(huelle(ctx, t, v * 0.8, 0.28, 0.001)).connect(z);
+      rauschStoss(ctx, z, t, v * 0.12, 0.02, 'bandpass', 1800);
+    },
+  };
+  const PERKUSSION = [
+    { id: 'rassel', name: 'Rassel', zeichen: '🪇' }, { id: 'tamburin', name: 'Tamburin', zeichen: '🔔' },
+    { id: 'hoelzer', name: 'Klanghölzer', zeichen: '🥢' }, { id: 'kastagnetten', name: 'Kastagnetten', zeichen: '💃' },
+    { id: 'kuhglocke', name: 'Kuhglocke', zeichen: '🐄' }, { id: 'triangel', name: 'Triangel', zeichen: '🔺' },
+    { id: 'guiro', name: 'Guiro', zeichen: '〰' }, { id: 'bongo', name: 'Bongo', zeichen: '🪘' }, { id: 'conga', name: 'Conga', zeichen: '🥁' },
+  ];
+
   // ---------- DJ-Effekte ----------
   const DJ = {
     horn(ctx, z, t, v) {
@@ -131,7 +175,7 @@ const KLANG = (() => {
   ];
 
   function spiele(ctx, ziel, id, t, v = 0.9, dauer) {
-    const f = TROMMEL[id] || DJ[id];
+    const f = TROMMEL[id] || DJ[id] || PERK[id];
     if (f) f(ctx, ziel, t, v, dauer);
   }
 
@@ -231,7 +275,27 @@ const KLANG = (() => {
     { id: 'glocke', name: 'Glocke' },
     { id: 'flaeche', name: 'Fläche' },
     { id: 'orgel', name: 'Orgel' },
+    { id: 'gitarre', name: 'Gitarre' },
+    { id: 'zupfbass', name: 'E-Bass' },
   ];
+
+  // Saite nach Karplus-Strong: ein kurzer Rauschstoß läuft durch eine Verzögerung so lang wie eine
+  // Schwingung und wird dabei immer weicher. Ganzzahlige Länge, den Rest gleicht die Abspielrate aus.
+  const saiten = new WeakMap();
+  function saite(ctx, midi, bass) {
+    let m = saiten.get(ctx); if (!m) saiten.set(ctx, (m = new Map()));
+    const k = midi + (bass ? 'b' : 'g'); let s = m.get(k);
+    if (s) return s;
+    const sr = ctx.sampleRate, f = midiHz(midi), N = Math.max(2, Math.round(sr / f)), len = Math.round(sr * (bass ? 2.2 : 3));
+    const d = new Float32Array(len), daempf = bass ? 0.994 : 0.9965;
+    let vor = 0;
+    for (let i = 0; i < N; i++) { const r = Math.random() * 2 - 1; vor = bass ? vor * 0.6 + r * 0.4 : vor * 0.25 + r * 0.75; d[i] = vor; }
+    for (let i = N; i < len; i++) d[i] = daempf * 0.5 * (d[i - N] + d[i - N + 1 < i ? i - N + 1 : i - N]);
+    let mx = 0; for (let i = 0; i < len; i++) mx = Math.max(mx, Math.abs(d[i]));
+    for (let i = 0; i < len; i++) d[i] /= mx || 1;
+    const buf = ctx.createBuffer(1, len, sr); buf.getChannelData(0).set(d);
+    s = { buf, rate: (N * f) / sr }; m.set(k, s); return s;
+  }
 
   // Spielt eine Note. dauer = null: klingt, bis stop(t) kommt (gehaltene Taste).
   // Zwei Hüllen: „form“ ist der Klang (Anschlag, Abklingen), „frei“ das Loslassen.
@@ -245,7 +309,14 @@ const KLANG = (() => {
     const tief = (cut, q = 0.7) => { const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = cut; lp.Q.value = q; lp.connect(form); return lp; };
     const g = form.gain; g.setValueAtTime(0.0001, t);
     let los = 0.12;
-    if (klang === 'synth') {
+    if (klang === 'gitarre' || klang === 'zupfbass') {
+      // Gezupfte Saite (Karplus-Strong), einmal je Ton gerechnet
+      const b = saite(ctx, midi, klang === 'zupfbass');
+      const src = ctx.createBufferSource(); src.buffer = b.buf; src.playbackRate.value = b.rate;
+      const nach = klang === 'zupfbass' ? tief(900, 0.9) : form;
+      src.connect(nach); src.start(t); quellen.push(src);
+      g.setValueAtTime(v * (klang === 'zupfbass' ? 1.1 : 0.75), t); los = 0.07;
+    } else if (klang === 'synth') {
       const lp = tief(2400, 2); lp.frequency.setValueAtTime(5200, t); lp.frequency.exponentialRampToValueAtTime(1400, t + 0.4);
       o('sawtooth', f * 0.997, 0.5, lp); o('sawtooth', f * 1.003, 0.5, lp);
       g.linearRampToValueAtTime(v * 0.42, t + 0.01); g.setTargetAtTime(v * 0.3, t + 0.05, 0.2);
@@ -276,5 +347,39 @@ const KLANG = (() => {
     return { stop };
   }
 
-  return { PADS, spiele, STILE, beatSchritt, klick, STARTER, starter, TOENE, note, midiHz };
+  // Alle Schlagklänge in fester Reihenfolge: eine Schlagzeug-Spur speichert den Platz in dieser Liste
+  // als „Note“. Neue Klänge nur hinten anhängen, sonst klingen alte Songs anders.
+  const SCHLAG = [...PADS.map((p) => ({ id: p.id, name: p.name.replace(/\u00AD/g, ''), art: p.art })), ...PERKUSSION.map((p) => ({ id: p.id, name: p.name, art: 'perk' }))];
+
+  // ---------- Platten für den Scratch-Teller ----------
+  // Rein rechnerisch erzeugt (keine Aufnahmen): ein gesungenes „Aaah“, ein Orchester-Stab und ein „Fresh“-Ruf.
+  function platte(id, sr) {
+    const n = Math.round(sr * (id === 'stab' ? 0.9 : 1.4)), x = new Float32Array(n), TAU = Math.PI * 2;
+    if (id === 'ahh') { // Sägezahn-Stimme durch Formanten von „a“
+      const fo = [[800, 1], [1150, 0.5], [2900, 0.25]];
+      let ph = 0;
+      for (let i = 0; i < n; i++) {
+        const t = i / sr, f0 = 196 * (1 + 0.012 * Math.sin(TAU * 5.5 * t)); ph += f0 / sr;
+        let y = 0;
+        for (let h = 1; h * f0 < 4000; h++) { const fh = h * f0; let a = 0; for (const [ff, aa] of fo) a += aa / (1 + ((fh - ff) / 90) ** 2); y += (a / h) * Math.sin(TAU * h * ph); }
+        x[i] = y * Math.min(1, t * 20) * Math.min(1, (n / sr - t) * 6);
+      }
+    } else if (id === 'stab') { // Moll-Akkord, hart angeschlagen
+      for (const f of [220, 261.6, 329.6, 440, 523.3]) for (let h = 1; h < 12; h++) for (let i = 0; i < n; i++) x[i] += Math.sin((TAU * f * h * i) / sr) / h * Math.exp((-i / sr) * 4.5);
+    } else { // „Fresh“: Zischlaut, dann ein Vokal mit fallender Tonhöhe
+      let ph = 0;
+      for (let i = 0; i < n; i++) {
+        const t = i / sr;
+        if (t < 0.18) { x[i] = (Math.random() * 2 - 1) * 0.5 * Math.min(1, t * 40); continue; }
+        const f0 = 260 - (t - 0.18) * 90; ph += f0 / sr;
+        let y = 0; for (let h = 1; h < 14; h++) { const fh = h * f0; y += (1 / h) * (1 / (1 + ((fh - 600) / 120) ** 2) + 0.6 / (1 + ((fh - 1900) / 200) ** 2)) * Math.sin(TAU * h * ph); }
+        x[i] = y * Math.min(1, (t - 0.18) * 30) * Math.max(0, 1 - (t - 0.18) / 1.1);
+      }
+    }
+    let m = 0; for (const v of x) m = Math.max(m, Math.abs(v)); if (m) for (let i = 0; i < n; i++) x[i] *= 0.9 / m;
+    return x;
+  }
+  const PLATTEN = [{ id: 'ahh', name: 'Aaah' }, { id: 'fresh', name: 'Fresh' }, { id: 'stab', name: 'Stab' }];
+
+  return { PADS, PERKUSSION, SCHLAG, PLATTEN, platte, spiele, STILE, beatSchritt, klick, STARTER, starter, TOENE, note, midiHz };
 })();

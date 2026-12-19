@@ -94,7 +94,7 @@ function neuesProjekt() {
 }
 let S = (!GAST() && lies('stand', null)) || neuesProjekt();
 function heile() {
-  S.loops = S.loops || {}; S.teile = S.teile || {}; S.instrumente = S.instrumente || {};
+  S.loops = S.loops || {}; S.teile = S.teile || {}; S.instrumente = S.instrumente || {}; S.rollen = S.rollen || {};
   S.folge = (S.folge || []).filter((id) => S.teile[id]);
   if (!S.folge.length) { const n = neuerTeil('strophe'); S.teile[n.id] = n; S.folge = [n.id]; }
   for (const l of Object.values(S.loops)) { l.art = l.art || 'ton'; if (l.art === 'noten') { l.noten = l.noten || []; l.ziel = l.takte; } }
@@ -196,7 +196,8 @@ function baueKnoten(ctx, ziel) {
   const trommeln = ctx.createGain(); trommeln.gain.value = 0.8; trommeln.connect(musik);
   const fx = ctx.createGain(); fx.gain.value = 0.75; fx.connect(master);
   const klick = ctx.createGain(); klick.gain.value = 0.6; klick.connect(ziel);
-  return { ctx, master, musik, filter, loops, trommeln, fx, klick, aktiv: new Map() };
+  const kratz = ctx.createGain(); kratz.connect(master); // Scratch-Teller
+  return { ctx, master, musik, filter, loops, trommeln, fx, klick, kratz, aktiv: new Map() };
 }
 
 const QUELLE = new Map();  // id → Float32Array (DSP.SR, mono): der Ausschnitt mit etwas Rand
@@ -204,7 +205,7 @@ const FERTIG = new Map();  // id → { buf, bpm, schl, welle }: fertig gerechnet
 const RECHNET = new Set();
 
 // Halbtöne, um die eine Spur verschoben wird: Tonart angleichen + eigene Verschiebung
-function wirkHalb(l) { return (l.anpassen && l.tonart && S.tonart ? DSP.abstand(l.tonart, S.tonart) : 0) + (l.halb || 0); }
+function wirkHalb(l) { if (l.klang === 'drums') return 0; return (l.anpassen && l.tonart && S.tonart ? DSP.abstand(l.tonart, S.tonart) : 0) + (l.halb || 0); }
 function schluessel(l) { return [S.bpm, l.a, l.b, l.ziel, wirkHalb(l), l.autotune, S.tonart ? S.tonart.grund + S.tonart.modus : '-'].join('|'); }
 
 let rechenZeit = null;
@@ -262,6 +263,7 @@ function sampleBuf(instId, midi) {
 function sampleVergessen(id) { for (const k of [...SAMPLE.keys()]) if (k.startsWith(id + '|')) SAMPLE.delete(k); }
 // Eine Note mit eingebautem Klang oder eigenem Instrument. dauer = null: bis stop(t).
 function spieleTon(ctx, ziel, klang, midi, t, dauer, v) {
+  if (klang === 'drums') { const p = KLANG.SCHLAG[midi]; if (p) KLANG.spiele(ctx, ziel, p.id, t, v); return { stop() {} }; }
   if (!S.instrumente[klang]) return KLANG.note(ctx, ziel, KLANG.TOENE.some((x) => x.id === klang) ? klang : 'piano', midi, t, dauer, v);
   const b = sampleBuf(klang, midi); if (!b) return null;
   const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = b; g.gain.value = v;
@@ -435,8 +437,8 @@ function waehleTeil(i) {
   const el = $(`#zeit .zab[data-i="${cur}"]`); if (el) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
-// Song als WAV: derselbe Plan im OfflineAudioContext
-async function songSpeichern() {
+// Song als MP3 oder WAV: derselbe Plan im OfflineAudioContext
+async function songSpeichern(format = 'mp3') {
   if (!audio()) return;
   for (const l of Object.values(S.loops)) { const f = FERTIG.get(l.id); if (QUELLE.has(l.id) && (!f || f.schl !== schluessel(l))) rechne(l); }
   const d = schrittDauer();
@@ -450,7 +452,23 @@ async function songSpeichern() {
   }
   hinweis('Song wird gemischt …', 8000);
   const buf = await off.startRendering();
-  await sichern(DSP.wav(buf), 'loopwerk-song.wav');
+  if (format === 'wav') return sichern(DSP.wav(buf), 'loopwerk-song.wav');
+  try { await sichern(await alsMp3(buf), 'loopwerk-song.mp3'); }
+  catch { hinweis('MP3 ging nicht – ich speichere als WAV.'); await sichern(DSP.wav(buf), 'loopwerk-song.wav'); }
+}
+// MP3 mit lamejs (LGPL, liegt der Karte bei: lame.min.js). Wird erst geladen, wenn man es braucht.
+async function alsMp3(buf) {
+  await ladeSkript('lame.min.js', () => !!window.lamejs);
+  hinweis('MP3 wird gepresst …', 8000);
+  const enc = new window.lamejs.Mp3Encoder(2, buf.sampleRate, 160), L = buf.getChannelData(0), R = buf.getChannelData(1), BLK = 1152, raus = [];
+  const ganz = (a, i0, n) => { const r = new Int16Array(n); for (let i = 0; i < n; i++) { const v = Math.max(-1, Math.min(1, a[i0 + i])); r[i] = v < 0 ? v * 32768 : v * 32767; } return r; };
+  for (let i = 0, k = 0; i < L.length; i += BLK, k++) {
+    const n = Math.min(BLK, L.length - i), d = enc.encodeBuffer(ganz(L, i, n), ganz(R, i, n));
+    if (d.length) raus.push(new Uint8Array(d));
+    if (k % 300 === 0) await new Promise((ok) => setTimeout(ok)); // Bildschirm nicht einfrieren
+  }
+  const e = enc.flush(); if (e.length) raus.push(new Uint8Array(e));
+  return new Blob(raus, { type: 'audio/mpeg' });
 }
 async function sichern(blob, name) {
   const datei = new File([blob], name, { type: blob.type });
@@ -495,7 +513,7 @@ async function tabTon() {
 }
 
 function mitschnittStart(strom) {
-  const src = ac.createMediaStreamSource(strom), node = ac.createScriptProcessor(2048, 1, 1), still = ac.createGain();
+  const src = strom instanceof AudioNode ? strom : ac.createMediaStreamSource(strom), node = ac.createScriptProcessor(2048, 1, 1), still = ac.createGain();
   still.gain.value = 0; A.bloecke = [];
   node.onaudioprocess = (e) => {
     const d = e.inputBuffer.getChannelData(0), n = d.length / ac.sampleRate;
@@ -621,15 +639,17 @@ function instrumentStopp() {
   blattTasten();
 }
 // Im Takt einsingen oder einspielen: einst.einzaehlen Takte vorzählen, Länge = einst.aufFaktor × erster Loop (0 = bis Stopp)
-async function aufnahme() {
+async function aufnahme(intern) {
   if (!audio() || A.aktiv) return;
-  let s; try { s = await mikrofon(false); } catch { return hinweis('Kein Mikrofon – bitte im Browser erlauben.'); }
-  if (GAST()) { // Gäste: frei aufnehmen, dann auf das Tempo zuschneiden
+  let s = null;
+  if (intern) A.intern = intern; // ein Knoten im Spiel (Scratch-Teller), kein Mikrofon
+  else { A.intern = null; try { s = await mikrofon(false); } catch { return hinweis('Kein Mikrofon – bitte im Browser erlauben.'); } }
+  if (GAST() && !intern) { // Gäste: frei aufnehmen, dann auf das Tempo zuschneiden
     A.quelle = { art: 'mikro', titel: 'Aufnahme' };
     mitschnittStart(s); Object.assign(A, { aktiv: true, frei: true, spieler: null }); zeigeBand(); zeichneSpaeter();
     return;
   }
-  mitschnittStart(s);
+  mitschnittStart(intern || s);
   const n = einst.einzaehlen, d = schrittDauer(), tk = 16 * d;
   const takte = einst.aufFaktor ? aufTakte(einst.aufFaktor) : 0;
   Object.assign(A, { aktiv: true, frei: false, basis: false, instrument: false, art: einst.aufArt === 'summen' ? 'summen' : 'ton', ende: null, takte: 0, teilI: cur });
@@ -668,14 +688,15 @@ function aufnahmeFertig() {
   if (!A.ende) { // 16 Takte voll oder Transport gestoppt
     A.takte = 16; A.ende = A.start + 16 * schrittDauer() * 16;
   }
-  const lat = latenz(), x = mitschnittDaten(A.start + lat, A.ende + lat);
+  const lat = A.intern ? 0 : latenz(), x = mitschnittDaten(A.start + lat, A.ende + lat);
   mitschnittEnde(); A.aktiv = false; zeigeBand();
   const y = DSP.normalisiere(DSP.resample(x, ac.sampleRate, DSP.SR));
   if (DSP.spitze(x) < 0.003) { hinweis('Da war nichts zu hören – ist das Mikrofon an?'); A.ende = null; zeichneSpaeter(); return; }
   A.ende = null;
   if (A.art === 'summen') { const l = notenAusSummen(y, A.takte, A.teilI); if (l) hinweis(`${l.name}: ${l.noten.length} Noten erkannt – Klang und Tonlage unter ⚙.`, 4500); return; }
   const n = Object.keys(S.loops).length + 1;
-  const l = neueSpur({ x: y, a: 0, b: y.length / DSP.SR, takte: A.takte, quelle: { art: 'mikro', titel: 'Eigene Aufnahme' }, name: 'Loop ' + n, teilI: A.teilI, tempoBekannt: true });
+  const l = neueSpur({ x: y, a: 0, b: y.length / DSP.SR, takte: A.takte, quelle: { art: 'mikro', titel: A.intern ? 'Scratch' : 'Eigene Aufnahme' }, name: (A.intern ? 'Scratch ' : 'Loop ') + n, teilI: A.teilI, tempoBekannt: true });
+  A.intern = null;
   hinweis(`${l.name}: ${A.takte} ${A.takte === 1 ? 'Takt' : 'Takte'} – läuft schon mit.`);
 }
 // Aufnahme-Länge: ein Vielfaches des ersten Loops (höchstens 16 Takte)
@@ -770,7 +791,12 @@ function spurWeg(id) {
 // Tasten spielen nur Töne der Song-Tonart, so passt alles. Mit „● Aufnehmen“ landen die Noten
 // in einer neuen Noten-Spur (Länge wie der erste Loop), solange man spielt, Runde für Runde obendrauf.
 // Ein MIDI-Keyboard spielt alle Töne (Chrome am Computer und Android; am iPhone kann der Browser kein MIDI).
-const TASTEN = { klang: 'piano', oktave: 0, rec: false, spur: null, an: new Map() };
+const TASTEN = { klang: 'piano', oktave: 0, rec: false, spur: null, neu: false, instr: 'tasten', ziel: null, verlauf: [], an: new Map() };
+// Was man spielt → Name der neuen Spur und fester Klang (Tasten: frei wählbar)
+const SPIELART = { tasten: ['Tasten', null], gitarre: ['Gitarre', 'gitarre'], bass: ['Bass', 'zupfbass'], drums: ['Drums', 'drums'], perk: ['Percussion', 'drums'] };
+const spielKlang = (instr = TASTEN.instr) => (SPIELART[instr] || SPIELART.tasten)[1] || TASTEN.klang;
+// Nach jeder Änderung: Tasten-Blatt und Bühne neu zeichnen (nur was offen ist)
+function tastenUI() { if (blattTastenEl) blattTasten(); if (window.BUEHNE) window.BUEHNE.neu(); zeichneSpaeter(); }
 const TASTENKEYS = ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k'];
 function tastenToene() {
   const t = S.tonart || { grund: 9, modus: 'moll' }, grund = 60 + t.grund - (t.grund > 6 ? 12 : 0) + 12 * TASTEN.oktave;
@@ -784,9 +810,9 @@ function posGerade() {
   const L = teil.takte * 16, f = HP.s + (performance.now() - HP.at) / 1000 / schrittDauer();
   return { i: HP.i, f: HP.m === 'teil' ? f % L : f, L };
 }
-function tonAn(midi, key, v = 0.85, vonNetz) {
+function tonAn(midi, key, v = 0.85, vonNetz, klangWahl) {
   if (!audio() || TASTEN.an.has(key)) return;
-  const klang = vonNetz ? vonNetz.klang : TASTEN.klang;
+  const klang = vonNetz ? vonNetz.klang : klangWahl || TASTEN.klang;
   const hier = !GAST() || einst.tonHier || vonNetz;
   const h = hier ? spieleTon(ac, G.loops, klang, midi, ac.currentTime, null, v) : null;
   TASTEN.an.set(key, { h, midi, v, p: !vonNetz && TASTEN.rec ? posGerade() : null });
@@ -803,21 +829,40 @@ function tonAus(key, vonNetz) {
 }
 function tasteLeuchtet(midi, an) { const b = $(`#tasten [data-ton="${midi}"]`); if (b) b.classList.toggle('hau', an); }
 // Aufnahme an: neue Noten-Spur anlegen, Song starten (mit einem Takt Einzählen, wenn er stand)
-function tastenRec() {
+function tastenRec(instr) {
   if (TASTEN.rec) {
     TASTEN.rec = false;
     const l = S.loops[TASTEN.spur];
-    if (l && !l.noten.length) { spurWeg(l.id); hinweis('Keine Noten gespielt – Spur wieder weg.'); }
-    else if (l) hinweis(`${l.name}: ${l.noten.length} Noten.`);
-    TASTEN.spur = null; blattTasten(); return;
+    if (l && !l.noten.length && TASTEN.neu) { spurWeg(l.id); hinweis('Nichts gespielt – Spur wieder weg.'); }
+    else if (l) hinweis(`${l.name}: ${l.noten.length} ${l.klang === 'drums' ? 'Schläge' : 'Noten'}.`);
+    TASTEN.spur = null; TASTEN.ziel = null; tastenUI(); return;
   }
+  if (instr) TASTEN.instr = instr;
   if (!GAST() && !T.laeuft) starte('teil', 1);
   if (GAST() && !HP.l) return hinweis('Erst ▶ drücken – dann spielst du in den laufenden Song.');
-  const n = Object.values(S.loops).filter((l) => l.art === 'noten').length + 1;
+  const klang = spielKlang(), dr = klang === 'drums';
+  // „Dazuspielen“: in eine vorhandene Spur, wenn sie passt (Schlagzeug nur zu Schlagzeug)
+  const z = S.loops[TASTEN.ziel];
+  if (z && z.art === 'noten' && (z.klang === 'drums') === dr) {
+    TASTEN.spur = z.id; TASTEN.neu = false; TASTEN.rec = true; tastenUI();
+    return hinweis(`Spiel los – kommt obendrauf in „${z.name}“.`, 3500);
+  }
+  const [name] = SPIELART[TASTEN.instr] || SPIELART.tasten;
+  const n = Object.values(S.loops).filter((l) => l.name.startsWith(name)).length + 1;
   const takte = clamp(istLeer() ? teilJetzt().takte : basisTakte(), 1, 16);
-  const l = neueNotenSpur({ takte, noten: [], name: 'Tasten ' + n, klang: TASTEN.klang, teilI: cur });
-  TASTEN.spur = l.id; TASTEN.rec = true; blattTasten();
+  const l = neueNotenSpur({ takte, noten: [], name: `${name} ${n}`, klang, teilI: cur });
+  TASTEN.spur = l.id; TASTEN.neu = true; TASTEN.rec = true; tastenUI();
   hinweis(`Spiel los – alles landet in „${l.name}“ (${takte} ${takte === 1 ? 'Takt' : 'Takte'}), im Takt eingerastet.`, 4000);
+}
+// Ein einzelner Schlag oder gezupfter Ton: sofort hören, beim Aufnehmen mit fester Länge notieren
+function schlag(midi, v, klang) {
+  if (!audio()) return;
+  const hier = !GAST() || einst.tonHier;
+  if (hier) { const h = spieleTon(ac, klang === 'drums' ? G.trommeln : G.loops, klang, midi, ac.currentTime, klang === 'drums' ? null : 1.5, v); if (h && klang === 'drums') h.stop(0); }
+  if (GAST()) runde.sende({ t: 'schlag', m: midi, v, klang }, 0);
+  if (TASTEN.rec && S.loops[TASTEN.spur] && (S.loops[TASTEN.spur].klang === 'drums') === (klang === 'drums')) {
+    const p = posGerade(); if (p) notiere({ p, midi, v, len: klang === 'drums' ? 1 : 2 });
+  }
 }
 // Eine gespielte Note in die Spur schreiben, eingerastet auf Sechzehntel
 function notiere(e) {
@@ -825,7 +870,7 @@ function notiere(e) {
   const p0 = e.p, LL = schritteVon(l), L = p0.L;
   const roh = einst.raster ? Math.round(p0.f) : Math.round(p0.f * 100) / 100;
   let len = p1.f - p0.f; if (len < 0) len += L;
-  len = Math.max(1, Math.round(len));
+  len = e.len || Math.max(1, Math.round(len));
   const stelle = ((roh % LL) + LL) % LL, midi = e.midi - wirkHalb(l);
   // Schon live gehört: nicht in derselben Runde nochmal spielen
   if (!GAST() && p0.k != null) {
@@ -833,6 +878,7 @@ function notiere(e) {
     const dk = (s - p0.s + L) % L, kq = p0.k + (dk <= L / 2 ? dk : dk - L);
     if (teil && kq >= T.k) T.skip.add(`n:${l.id}:${teil.id}:${s}:${midi}`);
   }
+  TASTEN.verlauf.push({ id: l.id, n: l.noten.length });
   setze(['loops', l.id, 'noten'], [...l.noten, [stelle, Math.min(len, LL), midi, Math.round(e.v * 100) / 100]]);
 }
 let midiZugang = null;
@@ -1126,6 +1172,11 @@ function blattNeu(art) {
        <button data-a="neuMikro" class="akz"><b>🎤 Einsingen</b><small>Mikrofon, im Takt auf den Loops</small></button>
        <button data-a="neuSummen"><b>🎵 Melodie summen</b><small>wird zu Noten – mit Piano, Synth oder deiner Stimme</small></button>
        <button data-a="tasten"><b>🎹 Tasten</b><small>spielen und aufnehmen, auch mit MIDI-Keyboard</small></button>
+       <button data-a="spielen" data-w="gitarre"><b>🎸 Gitarre</b><small>Akkord wählen, über die Saiten wischen</small></button>
+       <button data-a="spielen" data-w="bass"><b>🎸 Bass</b><small>Saiten zupfen</small></button>
+       <button data-a="spielen" data-w="drums"><b>🥁 Schlagzeug</b><small>Pads trommeln</small></button>
+       <button data-a="spielen" data-w="perk"><b>🪇 Percussion</b><small>Rassel, Tamburin … auch durch Schütteln</small></button>
+       <button data-a="spielen" data-w="scratch"><b>💿 Scratch-Teller</b><small>Platte drehen wie ein DJ</small></button>
        <button data-a="instNeu"><b>🗣 Eigenes Instrument</b><small>„Aaah“ aufnehmen, dann auf den Tasten spielen</small></button>
        <button data-a="neuArt" data-w="netz"><b>▶ YouTube / SoundCloud</b><small>Link einfügen, Stelle mitschneiden</small></button>
        <button data-a="neuArt" data-w="bib"><b>♫ Freie Musik</b><small>Openverse, Internet Archive</small></button>
@@ -1248,6 +1299,18 @@ function spurHtml() {
   const kopfzeilen = `${kopf(`<span style="color:${l.farbe}">●</span> ${esc(l.name)}`)}
    <div class="zeile"><span>Name</span><input type="text" id="spurName" data-fid="sn" value="${esc(l.name)}" maxlength="24"></div>`;
   const laut = `<div class="zeile"><span>Lautstärke</span><input type="range" id="spurVol" min="0" max="1.4" step="0.05" value="${l.vol ?? 0.9}" data-fid="sv"></div>`;
+  const andere = Object.values(S.loops).filter((x) => x.id !== l.id && x.art === 'noten' && (x.klang === 'drums') === (l.klang === 'drums'));
+  const kopieren = `<h4>Kopieren</h4>
+   <div class="reihe"><button data-a="spurKopie" data-fid="kop">⧉ Spur verdoppeln</button>${noten && l.noten.length ? andere.map((x) => `<button data-a="notenIn" data-w="${x.id}" data-fid="ni${x.id}">→ in „${esc(x.name)}“</button>`).join('') : ''}</div>
+   <small>Tipp: In der Zeitleiste am Griff ⟩ eines Loops ziehen, um ihn über mehr Felder zu kopieren.</small>`;
+  if (noten && l.klang === 'drums') {
+    return `${kopfzeilen}${musterTeil}
+     <h4>Schläge <small>(${l.noten.length} in ${l.takte} ${l.takte === 1 ? 'Takt' : 'Takten'})</small></h4>
+     <canvas id="rolle" class="rolle"></canvas>
+     <div class="reihe"><span class="leise">Länge</span>${[1, 2, 4, 8].map((t) => `<button data-a="notenTakte" data-w="${t}" data-fid="nt${t}" class="${l.takte === t ? 'an' : ''}">${t} T</button>`).join('')}<button data-a="notenLeer" data-fid="nl">Leeren</button></div>
+     ${laut}${kopieren}
+     <div class="reihe"><button data-a="spielenFuer" data-w="drums" data-fid="tf">🥁 Dazutrommeln</button><button data-a="spielenFuer" data-w="perk" data-fid="tf2">🪇 Percussion dazu</button><button data-a="spurWeg" data-fid="sw" class="rot">Spur löschen</button><button data-a="zu" class="akz" style="margin-left:auto">Fertig</button></div>`;
+  }
   if (noten) {
     const insts = Object.values(S.instrumente);
     return `${kopfzeilen}${musterTeil}
@@ -1257,7 +1320,7 @@ function spurHtml() {
      <h4>Noten <small>(${l.noten.length} in ${l.takte} ${l.takte === 1 ? 'Takt' : 'Takten'})</small></h4>
      <canvas id="rolle" class="rolle"></canvas>
      <div class="reihe"><span class="leise">Länge</span>${[1, 2, 4, 8].map((t) => `<button data-a="notenTakte" data-w="${t}" data-fid="nt${t}" class="${l.takte === t ? 'an' : ''}">${t} T</button>`).join('')}<button data-a="notenLeer" data-fid="nl">Noten leeren</button></div>
-     ${laut}
+     ${laut}${kopieren}
      <div class="reihe"><button data-a="tastenFuer" data-fid="tf">🎹 Mit Tasten dazuspielen</button><button data-a="spurWeg" data-fid="sw" class="rot">Spur löschen</button><button data-a="zu" class="akz" style="margin-left:auto">Fertig</button></div>`;
   }
   return `${kopfzeilen}${musterTeil}
@@ -1273,6 +1336,7 @@ function spurHtml() {
    <h4>Lautstärke und Versatz</h4>
    ${laut}
    <div class="reihe"><span class="leise">Versatz ${l.versatz || 0} ms</span><button data-a="spurVersatz" data-w="-10" data-fid="sv1">◀ früher</button><button data-a="spurVersatz" data-w="10" data-fid="sv2">später ▶</button></div>
+   ${kopieren}
    <small>Quelle: ${esc(q.titel || '–')}${q.urheber ? ' · ' + esc(q.urheber) : ''}${q.lizenz ? ' · ' + esc(q.lizenz) : ''}</small>
    <div class="reihe"><button data-a="spurNeuSchneiden" data-fid="sns">✂ Neu zuschneiden</button><button data-a="spurWeg" data-fid="sw" class="rot">Spur löschen</button><button data-a="zu" class="akz" style="margin-left:auto">Fertig</button></div>`;
 }
@@ -1285,8 +1349,8 @@ function rolleZeichnen() {
   notenBild(g, l, w, h, true);
 }
 function notenBild(g, l, w, h, raster) {
-  const LL = schritteVon(l), ms = l.noten.map((n) => n[2]);
-  const lo = Math.min(...ms, 60) - 1, hi = Math.max(...ms, lo + 12) + 1, zh = h / (hi - lo + 1);
+  const LL = schritteVon(l), ms = l.noten.map((n) => n[2]), dr = l.klang === 'drums';
+  const lo = dr ? -1 : Math.min(...ms, 60) - 1, hi = dr ? Math.max(...ms, 7) + 1 : Math.max(...ms, lo + 12) + 1, zh = h / (hi - lo + 1);
   if (raster) for (let s = 0; s <= LL; s += 4) { g.fillStyle = s % 16 ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.22)'; g.fillRect(Math.round((s / LL) * w), 0, 1, h); }
   g.fillStyle = raster ? l.farbe : 'rgba(0,0,0,.55)';
   for (const n of l.noten) g.fillRect((n[0] / LL) * w + 0.5, h - (n[2] - lo + 1) * zh, Math.max(2, (n[1] / LL) * w - 1), Math.max(2, zh - 1));
@@ -1324,6 +1388,9 @@ function blattAufnahme() {
   else { blattAufEl = oeffne(html, () => { blattAufEl = null; }); setTimeout(() => { const l = $('[data-a="aufLos"]', blattAufEl); if (l) l.focus(); }, 40); }
 }
 
+// Aufnahme-Wahl geändert: das Blatt neu zeichnen, oder die Mikrofon-Bühne
+function aufWahlNeu() { if (!blattAufEl && window.BUEHNE && window.BUEHNE.auf()) window.BUEHNE.neu(true); else blattAufnahme(); }
+
 // --- Tasten ---
 let blattTastenEl = null;
 function blattTasten() {
@@ -1337,7 +1404,7 @@ function blattTasten() {
    <small>Nur Töne aus ${tonartName(S.tonart || { grund: 9, modus: 'moll' })} – es passt immer. ${TASTEN.rec ? 'Jede Runde kommt obendrauf.' : '„● Rec“ legt eine neue Noten-Spur an, so lang wie der erste Loop.'}</small>
    <button data-a="midi" data-fid="midi">🎛 MIDI-Keyboard verbinden</button>`;
   if (blattTastenEl && BL.some((b) => b.el === blattTastenEl)) inhalt(blattTastenEl, html);
-  else blattTastenEl = oeffne(html, () => { blattTastenEl = null; for (const k of [...TASTEN.an.keys()]) if (!k.startsWith('m')) tonAus(k); if (TASTEN.rec) tastenRec(); });
+  else blattTastenEl = oeffne(html, () => { blattTastenEl = null; for (const k of [...TASTEN.an.keys()]) if (!k.startsWith('m')) tonAus(k); if (TASTEN.rec && !(window.BUEHNE && window.BUEHNE.auf())) tastenRec(); });
   for (const b of $$('#tasten [data-ton]')) {
     const m = +b.dataset.ton;
     b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); tonAn(m, 'p' + e.pointerId); });
@@ -1394,7 +1461,9 @@ function blattTeilNeu() {
 function blattMenue() {
   oeffne(`${kopf('Loopwerk')}
    <div class="quellen">
-    <button data-a="speichern" class="akz"><b>💾 Song als WAV</b><small>ganzer Song mit allen Teilen</small></button>
+    <button data-a="speichern" data-w="mp3" class="akz"><b>💾 Song als MP3</b><small>klein, zum Teilen</small></button>
+    <button data-a="speichern" data-w="wav"><b>💾 Song als WAV</b><small>beste Qualität, groß</small></button>
+    ${NETZ ? '<button data-a="rollen"><b>🎸 Was ist dieses Gerät?</b><small>Studio, Bildschirm, Mikro oder ein Instrument</small></button>' : '<button data-a="rollen"><b>🎸 Bühne</b><small>Gerät wird ein Instrument: Gitarre, Bass, Drums …</small></button>'}
     <button data-a="credits"><b>© Quellen</b><small>Urheber und Lizenzen</small></button>
     <button data-a="hilfe"><b>? So geht's</b><small>kurz erklärt</small></button>
     ${GAST() ? '' : '<button data-a="neuProjekt"><b>✚ Neuer Song</b><small>alles leeren</small></button>'}
@@ -1420,7 +1489,9 @@ function blattHilfe() {
    <p><b>Zeitleiste:</b> Jede Zeile ist eine Spur, jedes Feld eine Wiederholung. Feld antippen schaltet es an oder aus – so spielt eine Spur immer, abwechselnd, nur jede 4. Runde oder einmal. Name antippen: stumm. ⚙: Klang, Länge, Tonlage, Autotune, Muster.</p>
    <p><b>Abschnitte</b> oben (Strophe, Refrain …) antippen zum Wechseln, nochmal antippen zum Ändern oder Löschen. ▶ im Modus <b>Teil</b> spielt den gewählten Abschnitt in Schleife, <b>Song</b> alle nacheinander.</p>
    <p><b>🎹 Tasten</b> spielen nur Töne der Song-Tonart, mit Piano, Synth & Co. oder deiner eigenen Stimme. MIDI-Keyboard: in Chrome am Computer oder auf Android.</p>
-   <p><b>Beat &amp; Pads</b>: Stil wählen, Pads reintrommeln, mit ● Rec landen sie im Takt.</p>
+   <p><b>Beat &amp; Pads</b>: Stil wählen, Pads reintrommeln, mit ● Rec landen sie im Takt in einer Schlagzeug-Spur.</p>
+   <p><b>Bühne:</b> ☰ → Bühne (in der Runde: „Was ist dieses Gerät?“) macht das Gerät zu einem Instrument: Keyboard, Gitarre (Akkord oben, über die Saiten wischen), Bass, Schlagzeug, Percussion (auch durch Schütteln), Scratch-Teller, Mikrofon – oder zum großen Bildschirm. ● Rec oben nimmt im Takt in eine neue Spur auf.</p>
+   <p><b>Kopieren:</b> Am Griff ⟩ eines Feldes nach rechts ziehen kopiert den Loop über die nächsten Felder. ⚙ → „⧉ Spur verdoppeln“ oder Noten in eine andere Spur einfügen.</p>
    <p>Controller: Steuerkreuz wählt, A drückt, B zurück, X Play/Stopp, Y Aufnahme, LB/RB Abschnitt, LT/RT Tempo.
    Tastatur: Pfeile, Enter, Leertaste Play, M Aufnahme, 1–8 und Q–I Pads, A–K Tasten (bei offenem Tasten-Blatt).</p></div>`);
 }
@@ -1438,7 +1509,7 @@ function zeichne() {
   $('#bpmKnopf').innerHTML = `${S.bpm} <small>BPM</small>`;
   $('#tonart').textContent = tonartName(S.tonart);
   $('#modusTeil').classList.toggle('an', T.modus === 'teil'); $('#modusSong').classList.toggle('an', T.modus === 'song');
-  $('#spieler').innerHTML = NETZ ? runde.spieler.slice(0, 4).map((p) => `<span style="background:${SPIELERFARBEN[p % 4]}" title="${esc((runde.namen || {})[p] || 'Platz ' + (p + 1))}">${esc(((runde.namen || {})[p] || String(p + 1)).slice(0, 1).toUpperCase())}</span>`).join('') : '';
+  $('#spieler').innerHTML = NETZ ? runde.spieler.slice(0, 4).map((p) => `<span style="background:${SPIELERFARBEN[p % 4]}" title="${esc((runde.namen || {})[p] || 'Platz ' + (p + 1))}">${esc(((runde.namen || {})[p] || String(p + 1)).slice(0, 1).toUpperCase())}${S.rollen[p] && window.BUEHNE ? `<i>${window.BUEHNE.zeichen(S.rollen[p])}</i>` : ''}</span>`).join('') : '';
 
   const tj = teilJetzt();
   for (const b of $$('#stufe button')) b.classList.toggle('an', +b.dataset.s === tj.stufe);
@@ -1447,7 +1518,7 @@ function zeichne() {
 
   // Beat und Pads
   $('#stile').innerHTML = `<button data-a="stil" data-w="" class="${!S.stil ? 'an' : ''}" data-fid="stil-">Kein Beat</button>` + Object.entries(KLANG.STILE).map(([k, v]) => `<button data-a="stil" data-w="${k}" data-fid="stil${k}" class="${S.stil === k ? 'an' : ''}">${v.name}</button>`).join('');
-  $('#padRec').classList.toggle('an', padRec);
+  $('#padRec').classList.toggle('an', !!padRecAn());
   $('#padRaster').classList.toggle('an', einst.raster);
   if (fid) { const f = document.querySelector(`#app [data-fid="${CSS.escape(fid)}"]`); if (f && !BL.length) f.focus(); }
 }
@@ -1479,6 +1550,7 @@ function zeitleiste() {
       <div class="quellen klein">
        <button data-a="ersterSummen" data-fid="ersum"><b>🎵 Melodie summen</b><small>wird zu Noten</small></button>
        <button data-a="tasten" data-fid="ertast"><b>🎹 Tasten</b><small>Piano, Synth, MIDI</small></button>
+       <button data-a="spielen" data-w="drums" data-fid="erdr"><b>🥁 Schlagzeug</b><small>oder Gitarre, Bass, Scratch …</small></button>
        <button data-a="instNeu" data-fid="erinst"><b>🗣 Eigenes Instrument</b><small>deine Stimme als Klang</small></button>
        <button data-a="neu" data-fid="erneu"><b>＋ Andere Quelle</b><small>YouTube, SoundCloud, freie Musik, Datei, Starter</small></button>
       </div></div>`;
@@ -1503,7 +1575,7 @@ function zeitleiste() {
       let h = '';
       for (let j = 0; j < n; j++) {
         const x0 = x00 + j * rund, x1 = Math.min(xe, x0 + rund), an = musterAn(p, j);
-        h += `<button class="zf ${an ? 'an' : ''}" data-a="zelle" data-l="${l.id}" data-i="${i}" data-j="${j}" data-fid="z${l.id}_${i}_${j}" style="left:${x0 + 2}px;width:${Math.max(6, x1 - x0 - 4)}px;${bild ? `background-image:url(${bild});background-size:${rund - 4}px 100%` : ''}" aria-label="${esc(l.name)}, ${esc(teilName(t))}, Runde ${j + 1}: ${an ? 'an' : 'aus'}"></button>`;
+        h += `<button class="zf ${an ? 'an' : ''}" data-a="zelle" data-l="${l.id}" data-i="${i}" data-j="${j}" data-fid="z${l.id}_${i}_${j}" style="left:${x0 + 2}px;width:${Math.max(6, x1 - x0 - 4)}px;${bild ? `background-image:url(${bild});background-size:${rund - 4}px 100%` : ''}" aria-label="${esc(l.name)}, ${esc(teilName(t))}, Runde ${j + 1}: ${an ? 'an' : 'aus'}">${an ? '<i class="griff" aria-hidden="true">⟩</i>' : ''}</button>`;
       }
       return h;
     }).join('');
@@ -1521,6 +1593,39 @@ function zeitleiste() {
     <i id="kopfLinie"></i></div>`;
 }
 
+// Loop langziehen: am Griff ⟩ nach rechts ziehen schaltet die folgenden Felder derselben Spur an,
+// zurückziehen nimmt sie wieder weg. So kopiert man einen Loop über mehrere Runden und Abschnitte.
+let zugEben = false;
+document.addEventListener('pointerdown', (e) => {
+  const g = e.target.closest('#zeit .griff'); if (!g) return;
+  const start = g.closest('.zf'), zeile = start.closest('.zb'), felder = [...zeile.querySelectorAll('.zf')], i0 = felder.indexOf(start);
+  const vorher = felder.map((f) => f.classList.contains('an'));
+  e.preventDefault(); e.stopPropagation(); g.setPointerCapture(e.pointerId);
+  let bis = i0;
+  const zieh = (ev) => {
+    const x = ev.clientX; let k = i0;
+    felder.forEach((f, i) => { if (i > i0 && f.getBoundingClientRect().left < x) k = i; });
+    bis = k;
+    felder.forEach((f, i) => f.classList.toggle('an', i > i0 && i <= bis ? true : vorher[i]));
+    const box = $('#zeit'), r = box.getBoundingClientRect(); // am Rand weiterscrollen
+    if (x > r.right - 30) box.scrollLeft += 12; else if (x < r.left + ZL.nw + 10) box.scrollLeft -= 12;
+  };
+  const los = () => {
+    g.removeEventListener('pointermove', zieh); g.removeEventListener('pointerup', los); g.removeEventListener('pointercancel', los);
+    if (bis === i0) return; // nur getippt: normales Umschalten
+    zugEben = true; setTimeout(() => { zugEben = false; }, 400);
+    const id = start.dataset.l, l = S.loops[id];
+    for (const [i, idTeil] of S.folge.entries()) {
+      const t = S.teile[idTeil], n = slotsIn(t, l), m = felder.filter((f) => +f.dataset.i === i);
+      if (!m.length || !m.some((f, j) => (f.classList.contains('an')) !== musterAn(t.loops[id], j))) continue;
+      const neu = m.map((f) => (f.classList.contains('an') ? '1' : '0')).join('').padEnd(n, '0');
+      setze(['teile', t.id, 'loops', id], !/1/.test(neu) ? undefined : /^1+$/.test(neu) ? '1' : neu);
+    }
+    hinweis(`${S.loops[id].name}: ${bis - i0} ${bis - i0 === 1 ? 'Feld' : 'Felder'} dazu.`);
+  };
+  g.addEventListener('pointermove', zieh); g.addEventListener('pointerup', los); g.addEventListener('pointercancel', los);
+}, true);
+
 function padsBauen() {
   $('#pads').innerHTML = KLANG.PADS.map((p) => `<button class="pad ${p.art === 'dj' ? 'dj' : ''}" data-pad="${p.id}" data-fid="p${p.id}">${p.name}<small>${p.taste.toUpperCase()}</small></button>`).join('');
   for (const b of $$('#pads .pad')) b.addEventListener('pointerdown', (e) => { e.preventDefault(); padHau(b.dataset.pad); });
@@ -1530,24 +1635,16 @@ function blink(id) {
   el.classList.add('hau'); setTimeout(() => el.classList.remove('hau'), 90);
 }
 
-let padRec = false;
-const padVerlauf = [];
+const padRecAn = () => TASTEN.rec && S.loops[TASTEN.spur] && S.loops[TASTEN.spur].klang === 'drums';
+// Letzten eingespielten Schlag oder Ton wieder weg
+function notenZurueck() { const v = TASTEN.verlauf.pop(); const l = v && S.loops[v.id]; if (l) setze(['loops', l.id, 'noten'], l.noten.slice(0, v.n)); }
 function padHau(id, v = 0.9, vonNetz) {
   if (!audio()) return;
   const pad = KLANG.PADS.find((p) => p.id === id); if (!pad) return;
   blink(id);
-  if (GAST() && !vonNetz) { runde.sende({ t: 'pad', p: id, v, rec: padRec }, 0); if (!einst.tonHier) return; }
+  if (!vonNetz && padRecAn()) { const p = posGerade(); if (p) notiere({ p, midi: KLANG.SCHLAG.findIndex((x) => x.id === id), v, len: 1 }); }
+  if (GAST() && !vonNetz) { runde.sende({ t: 'pad', p: id, v }, 0); if (!einst.tonHier) return; }
   KLANG.spiele(ac, pad.art === 'dj' ? G.fx : G.trommeln, id, ac.currentTime, v);
-  const rec = vonNetz ? vonNetz.rec : padRec;
-  if (!rec || GAST() || !T.laeuft) return;
-  const p = posJetzt(); if (!p || p.k < 0) return;
-  const teil = S.teile[S.folge[p.i]], L = teil.takte * 16;
-  let q = einst.raster ? Math.round(p.f) : Math.round(p.f * 100) / 100;
-  if (q >= L) q -= L;
-  const dk = (Math.floor(q) - p.s + L) % L, kq = p.k + (dk <= L / 2 ? dk : dk - L);
-  if (kq >= T.k) T.skip.add(teil.id + ':' + Math.floor(q) + ':' + id); // ist schon live erklungen
-  padVerlauf.push({ teil: teil.id, n: teil.pads.length });
-  setze(['teile', teil.id, 'pads'], [...teil.pads, [q, id, Math.round(v * 100) / 100]]);
 }
 
 // Bildschleife: Fortschritt, Controller
@@ -1610,12 +1707,14 @@ runde.beiDaten = (d, von) => {
     if (e.teile[d.i] == null) { e.teile[d.i] = d.d; e.da++; }
     if (e.da === d.n) { EMPFANG.delete(d.id); const q = DSP.vonText(e.teile.join('')); QUELLE.set(d.id, q); DB.leg(d.id, q); FERTIG.delete(d.id); sampleVergessen(d.id); pruefeRender(true); zeichneSpaeter(); }
   } else if (d.t === 'hallo' && !GAST()) sendeStand(von);
-  else if (d.t === 'stand' && GAST()) { standDa = true; S = d.S; heile(); FERTIG.clear(); pruefeRender(true); zeichneSpaeter(); hinweis('Projekt vom Gastgeber da.'); }
+  else if (d.t === 'stand' && GAST()) { standDa = true; S = d.S; heile(); FERTIG.clear(); pruefeRender(true); zeichneSpaeter(); hinweis('Projekt vom Gastgeber da.'); if (window.BUEHNE) window.BUEHNE.vielleichtFragen(); }
   else if (d.t === 'tr' && !GAST()) {
     if (d.a === 'play') { T.modus = d.m || T.modus; starte(T.modus, false, clamp(d.c ?? cur, 0, S.folge.length - 1)); }
     else if (d.a === 'stopp') stoppe();
     else if (d.a === 'modus') modusWahl(d.m);
-  } else if (d.t === 'pad' && !GAST()) padHau(d.p, d.v || 0.9, { rec: !!d.rec });
+  } else if (d.t === 'pad' && !GAST()) padHau(d.p, d.v || 0.9, {});
+  else if (d.t === 'schlag' && !GAST()) { if (audio()) spieleTon(ac, d.klang === 'drums' ? G.trommeln : G.loops, d.klang, +d.m, ac.currentTime, d.klang === 'drums' ? null : 1.5, +d.v || 0.85); }
+  else if ((d.t === 'kr' || d.t === 'krRec') && !GAST() && window.BUEHNE) window.BUEHNE.netz(d, von);
   else if (d.t === 'ton' && !GAST()) { const k = 'g' + von + ':' + d.k; if (d.an) tonAn(+d.m, k, +d.v || 0.85, { klang: d.klang }); else tonAus(k, true); }
   else if (d.t === 'pos' && GAST()) gastFolgt(d);
 };
@@ -1643,13 +1742,35 @@ const AKTION = {
   ersterLoop: () => recTaste(),
   ersterSummen: () => AKTION.neuSummen(),
   tasten: () => { schliesseAlle(); blattTasten(); },
-  tastenFuer: () => { const l = S.loops[spurId]; if (l) TASTEN.klang = l.klang; schliesseAlle(); blattTasten(); },
+  tastenFuer: () => { const l = S.loops[spurId]; if (l) { TASTEN.klang = l.klang; TASTEN.ziel = l.id; } TASTEN.instr = 'tasten'; schliesseAlle(); blattTasten(); },
+  spielenFuer: (b) => { TASTEN.ziel = spurId; schliesseAlle(); if (window.BUEHNE) window.BUEHNE.zeige(b.dataset.w); },
+  spielen: (b) => { schliesseAlle(); if (window.BUEHNE) window.BUEHNE.zeige(b.dataset.w); },
+  rollen: () => window.BUEHNE && window.BUEHNE.rollenBlatt(),
+  spurKopie: () => {
+    const l = S.loops[spurId]; if (!l) return;
+    const id = neueId(), k = JSON.parse(JSON.stringify(l));
+    Object.assign(k, { id, name: (l.name + ' ²').slice(0, 24), von: runde.ich, farbe: SPURFARBEN[Object.keys(S.loops).length % SPURFARBEN.length] });
+    if (l.art !== 'noten') { const q = QUELLE.get(l.id); if (!q) return hinweis('Der Ton dieser Spur ist noch nicht da.'); QUELLE.set(id, q); DB.leg(id, q); }
+    setze(['loops', id], k);
+    for (const t of Object.values(S.teile)) if (t.loops[l.id]) setze(['teile', t.id, 'loops', id], t.loops[l.id]);
+    if (NETZ && l.art !== 'noten') sendeQuelle(id);
+    pruefeRender(true); schliesseAlle(); blattSpur(id);
+    hinweis(`„${k.name}“ ist eine Kopie – ändere sie, ohne das Original anzufassen.`, 3500);
+  },
+  notenIn: (b) => {
+    const q = S.loops[spurId], z = S.loops[b.dataset.w]; if (!q || !z) return;
+    const LQ = schritteVon(q), LZ = schritteVon(z), neu = [...z.noten], halb = wirkHalb(q) - wirkHalb(z);
+    for (let o = 0; o < LZ; o += LQ) for (const n of q.noten) { const st = n[0] + o; if (st < LZ) neu.push([st, Math.min(n[1], LZ - st), n[2] + halb, n[3]]); }
+    TASTEN.verlauf.push({ id: z.id, n: z.noten.length });
+    setze(['loops', z.id, 'noten'], neu);
+    hinweis(`Noten aus „${q.name}“ stecken jetzt auch in „${z.name}“.`, 3500);
+  },
   instNeu: () => { schliesseAlle(); instrumentStart(); },
   tastKlang: (b) => { TASTEN.klang = b.dataset.w; blattTasten(); const t = tastenToene(); tonAn(t[0], 'probe', 0.7); setTimeout(() => tonAus('probe'), 350); },
   tastOkt: (b) => { TASTEN.oktave = clamp(TASTEN.oktave + +b.dataset.w, -2, 2); blattTasten(); },
-  tastRec: () => tastenRec(),
+  tastRec: () => tastenRec(TASTEN.rec ? null : 'tasten'),
   midi: () => midiAn(),
-  aufArt: (b) => { einst.aufArt = b.dataset.w; merkEinst(); blattAufnahme(); },
+  aufArt: (b) => { einst.aufArt = b.dataset.w; merkEinst(); aufWahlNeu(); },
   zelle: (b) => {
     const l = S.loops[b.dataset.l], teil = S.teile[S.folge[+b.dataset.i]]; if (!l || !teil) return;
     const n = slotsIn(teil, l), j = +b.dataset.j, m = musterVoll(teil.loops[l.id], n).split('');
@@ -1713,8 +1834,8 @@ const AKTION = {
     if (!f.includes(id)) setze(['teile', id], undefined);
     schliesse(); hinweis(`${name} gelöscht.`);
   },
-  aufEin: (b) => { einst.einzaehlen = +b.dataset.w; merkEinst(); blattAufnahme(); },
-  aufLang: (b) => { einst.aufFaktor = +b.dataset.w; merkEinst(); blattAufnahme(); },
+  aufEin: (b) => { einst.einzaehlen = +b.dataset.w; merkEinst(); aufWahlNeu(); },
+  aufLang: (b) => { einst.aufFaktor = +b.dataset.w; merkEinst(); aufWahlNeu(); },
   aufLos: () => { schliesseAlle(); if (einst.aufArt === 'instrument') return instrumentStart(); if (basisFrei()) return basisStart(einst.aufArt === 'summen' ? 'summen' : 'ton'); aufnahme(); },
   tempo: (b) => setze(['bpm'], clamp(S.bpm + +b.dataset.w, 50, 200)),
   tap: () => {
@@ -1723,7 +1844,7 @@ const AKTION = {
     else hinweis('Weiter tippen …', 900);
   },
   stil: (b) => { const st = b.dataset.w || null; setze(['stil'], st); if (st && !Object.keys(S.loops).length) setze(['bpm'], KLANG.STILE[st].bpm); if (!T.laeuft && !GAST() && st) starte(T.modus); },
-  speichern: () => { schliesseAlle(); songSpeichern(); },
+  speichern: (b) => { schliesseAlle(); songSpeichern(b.dataset.w || 'mp3'); },
   credits: () => blattCredits(),
   hilfe: () => blattHilfe(),
   neuProjekt: () => { if (!confirm('Wirklich alles leeren?')) return; stoppe(); for (const id of [...Object.keys(S.loops), ...Object.keys(S.instrumente)]) { DB.weg(id); QUELLE.delete(id); FERTIG.delete(id); sampleVergessen(id); } TASTEN.spur = null; TASTEN.rec = false; S = neuesProjekt(); cur = 0; heile(); speichern(); if (NETZ) runde.sende({ t: 'stand', S }); schliesseAlle(); zeichne(); },
@@ -1742,6 +1863,7 @@ function teilEinfuegen(id) { const f = S.folge.slice(); f.splice(cur + 1, 0, id)
 
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-a]'); if (!b) return;
+  if (zugEben && b.dataset.a === 'zelle') { zugEben = false; return; }
   const f = AKTION[b.dataset.a]; if (f) { audio(); f(b, e); }
 });
 document.addEventListener('input', (e) => {
@@ -1766,9 +1888,9 @@ function knoepfe() {
   $('#modusTeil').onclick = () => modusWahl('teil');
   $('#modusSong').onclick = () => modusWahl('song');
   for (const b of $$('#stufe button')) b.onclick = () => setze(['teile', teilJetzt().id, 'stufe'], +b.dataset.s);
-  $('#padRec').onclick = () => { padRec = !padRec; if (padRec && !T.laeuft && !GAST()) starte(T.modus); hinweis(padRec ? 'Pads landen jetzt im Teil – einfach mittrommeln.' : 'Pads spielen nur noch live.'); zeichneSpaeter(); };
+  $('#padRec').onclick = () => { if (TASTEN.rec) tastenRec(); else tastenRec('drums'); };
   $('#padRaster').onclick = () => { einst.raster = !einst.raster; merkEinst(); zeichneSpaeter(); };
-  $('#padZurueck').onclick = () => { const v = padVerlauf.pop(); if (!v || !S.teile[v.teil]) return; setze(['teile', v.teil, 'pads'], S.teile[v.teil].pads.slice(0, v.n)); };
+  $('#padZurueck').onclick = () => notenZurueck();
   $('#padLeer').onclick = () => { const t = teilJetzt(); setze(['teile', t.id, 'pads'], []); };
   const reiter = (w) => { $('#fSpuren').classList.toggle('sicht', w === 's'); $('#fPads').classList.toggle('sicht', w === 'p'); $('#rSpuren').classList.toggle('an', w === 's'); $('#rPads').classList.toggle('an', w === 'p'); };
   $('#rSpuren').onclick = () => reiter('s');

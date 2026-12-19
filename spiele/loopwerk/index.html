@@ -190,6 +190,70 @@ small,.leise{color:var(--leise)}
  .flaeche{padding:8px;gap:8px}
 }
 #bild{position:fixed;inset:0;width:100%;height:100%;display:block}
+
+/* Bühne: dieses Gerät ist ein Instrument (ganzer Bildschirm) */
+#buehne{position:fixed;inset:0;z-index:25;background:var(--bg);display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px;
+ padding:calc(8px + env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+.bkopf{display:flex;align-items:center;gap:8px}
+.bkopf .bname{border-radius:24px}
+.bfrei{flex:1}
+.bspur{font-size:13px;color:var(--leise);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bkopf .bplay{width:64px;font-size:22px;background:var(--akz);border-color:var(--akz)}
+.bkopf .brec.rot,.rot{background:var(--rec);border-color:var(--rec);color:#fff}
+.brett{display:flex;flex-direction:column;gap:10px;min-height:0}
+.brett .chips{flex:0 0 auto}
+.bt-tipp{text-align:center}
+.brett [data-ton],.brett [data-n],#saiten,#teller,#cut{touch-action:none}
+.bt-tasten{flex:1;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:1fr 1fr;gap:8px}
+.bt-tasten button,.bt-bass button{height:100%;font-size:26px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.bt-tasten button.grund,.bt-bass button.grund{border-color:var(--akz)}
+.bt-tasten button.hau,.bt-bass button.hau,.bt-pads button.hau{background:var(--akz);border-color:var(--akz);color:#fff}
+.bt-akkorde{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.bt-akkorde button{padding:0;font-size:17px;min-height:56px}
+.bt-saiten{flex:1;display:flex;flex-direction:column;justify-content:space-around;border-radius:18px;background:linear-gradient(90deg,#3b2a1c,#5a3f28 40%,#3b2a1c);border:1px solid var(--rand);padding:0 6px}
+.bt-saiten i{display:block;height:var(--d);background:linear-gradient(#eee,#999);border-radius:2px;box-shadow:0 2px 3px rgba(0,0,0,.5)}
+.bt-saiten i.schwing{animation:schwing .35s}
+@keyframes schwing{20%{transform:translateY(2px)}40%{transform:translateY(-2px)}60%{transform:translateY(1px)}80%{transform:translateY(-1px)}}
+.bt-bass{flex:1;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:1fr 1fr;gap:8px}
+.bt-bass button{background:linear-gradient(#2a2a33,#1d1d24);border-width:2px}
+.bt-bass button small{font-size:13px}
+.bt-pads{flex:1;display:grid;grid-template-columns:repeat(2,1fr);grid-auto-rows:1fr;gap:10px}
+.bt-pads button{height:100%;font-size:20px;border-radius:18px;white-space:normal}
+.bt-pads.perk{grid-template-columns:repeat(3,1fr)}
+.bt-pads.perk button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:15px}
+.bt-pads.perk button span{font-size:30px}
+.bt-dj{flex:1;display:grid;grid-template-columns:1fr 84px;gap:10px;min-height:0}
+#teller{width:100%;height:100%;min-height:0}
+.bt-fader{display:flex;flex-direction:column;gap:10px}
+.bt-fader button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:26px;padding:0}
+.bt-fader button small{font-size:12px}
+#cut{flex:2}
+#cut.hau{background:var(--rec);border-color:var(--rec)}
+.bt-mikro{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bt-riesig{height:100%;min-height:140px;font-size:28px;border-radius:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;flex:1}
+.bt-riesig small{font-size:14px;color:inherit;opacity:.8}
+.brett .wahlen{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+@media (orientation:landscape){
+ .bt-tasten{grid-template-columns:repeat(8,1fr);grid-template-rows:1fr}
+ .bt-bass{grid-template-columns:repeat(8,1fr);grid-template-rows:1fr}
+ .bt-pads{grid-template-columns:repeat(4,1fr)}
+ .bt-pads.perk{grid-template-columns:repeat(5,1fr)}
+ .bt-dj{grid-template-columns:1fr 110px}
+}
+.rollen button b{font-size:17px}
+#spieler span{position:relative}
+#spieler span i{position:absolute;right:-6px;bottom:-6px;font-style:normal;font-size:13px}
+/* Griff zum Langziehen eines Loops */
+.zf .griff{position:absolute;right:-2px;top:0;bottom:0;width:22px;display:grid;place-items:center;font-style:normal;font-weight:900;color:#111;background:rgba(255,255,255,.35);border-radius:0 8px 8px 0;touch-action:none;cursor:ew-resize}
+/* Bildschirm-Gerät: nur die Zeitleiste, groß */
+body.bildschirm .reiter,body.bildschirm .transport,body.bildschirm #fPads,body.bildschirm #bpmKnopf,body.bildschirm #tonart{display:none!important}
+body.bildschirm #app{grid-template-rows:auto minmax(0,1fr)}
+body.bildschirm .haupt{grid-template-columns:1fr!important}
+body.bildschirm #fSpuren{display:block!important}
+body.auf-buehne #hinweis{top:auto;bottom:calc(16px + env(safe-area-inset-bottom))}
+#bsZurueck{display:none}
+body.bildschirm #bsZurueck{display:block;position:fixed;top:calc(8px + env(safe-area-inset-top));right:10px;z-index:20}
+body.bildschirm #menue{display:none}
 </style>
 </head>
 <body>
@@ -237,5 +301,6 @@ small,.leise{color:var(--leise)}
 <script src="dsp.js"></script>
 <script src="klang.js"></script>
 <script src="app.js"></script>
+<script src="instrumente.js"></script>
 </body>
 </html>
