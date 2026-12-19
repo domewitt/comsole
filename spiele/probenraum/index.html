@@ -92,7 +92,9 @@ input::placeholder { color: var(--dunkelgrau); }
 #video[hidden] { display: none; }
 #orig-bild { width: 15rem; max-width: 100%; aspect-ratio: 16/9; background: #000; border-radius: var(--rund); overflow: hidden; border: 1px solid var(--linie); }
 #orig-bild iframe { width: 100%; height: 100%; border: 0; }
-#orig-bild[hidden], #orig-zeile[hidden] { display: none; }
+#orig-bild[hidden], #orig-zeile[hidden], #orig-spuren[hidden] { display: none; }
+#orig-spuren { display: flex; gap: .4rem; flex-wrap: wrap; }
+#orig-spuren button:not(.an) { opacity: .45; text-decoration: line-through; }
 #orig-zeile { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
 #orig-zeile input { flex: 1; min-width: 10rem; }
 .wahlen { display: flex; gap: 1.6rem; flex-wrap: wrap; }
@@ -288,6 +290,7 @@ body.bild #app { display: none; }
         <button id="orig-frueher" aria-label="Original früher">Original ‹</button>
         <button id="orig-spaeter" aria-label="Original später">Original ›</button>
         <span id="orig-info" class="etikett"></span>
+        <div id="orig-spuren" hidden><button>Schlagzeug</button><button>Bass</button><button>Rest</button><button>Gesang</button></div>
       </div>
       <div id="orig-bild" hidden><div id="yt-band"></div></div>
     </div>
@@ -357,13 +360,13 @@ function akkordName(a, tonart, verschiebung = 0) { return a ? tonName(a.r + vers
 /* =====================================================================================
    Ton: ein gemeinsamer AudioContext, erst nach der ersten Eingabe
    ===================================================================================== */
-let ac = null, master = null, hall = null;
+let ac = null, master = null, hall = null, ausgang = null;
 function audio() {
   if (!ac) {
     ac = new (window.AudioContext || window.webkitAudioContext)();
     const komp = ac.createDynamicsCompressor(); komp.threshold.value = -14; komp.ratio.value = 4;
     master = ac.createGain(); master.gain.value = STUMM ? 0 : 0.8;
-    master.connect(komp).connect(ac.destination);
+    master.connect(komp).connect(ac.destination); ausgang = komp;
     // Raumklang: kurzer, selbst erzeugter Hall (abklingendes Rauschen), nur ein wenig dazugemischt
     const n = Math.floor(ac.sampleRate * 1.4), puls = ac.createBuffer(2, n, ac.sampleRate);
     for (let k = 0; k < 2; k++) { const x = puls.getChannelData(k); let a = 0; for (let i = 0; i < n; i++) { a = 0.6 * a + 0.4 * (Math.random() * 2 - 1); x[i] = a * Math.exp(-i / ac.sampleRate / 0.32); } }
@@ -598,14 +601,18 @@ function notenAus(F, O, ein = 0.5, rahmen = 0.3, minLaenge = 5, toleranz = 11) {
 
 // Aufnahme fürs Notenohr: Mono mit 22 050 Hz, laufend heruntergerechnet (Tiefpass 10 kHz, 63 Stützstellen).
 // Jedes Stück Musik ohne Unterbrechung ist eine Spur mit ihrer Songzeit am Anfang und dem Abspieltempo.
+const zuInt16 = (x) => { const y = new Int16Array(x.length); for (let i = 0; i < x.length; i++) y[i] = Math.max(-32768, Math.min(32767, Math.round(x[i] * 32767))); return y; };
+const zuFloat = (x) => { const y = new Float32Array(x.length); for (let i = 0; i < x.length; i++) y[i] = x[i] / 32768; return y; };
+const ladeSkript = (src) => new Promise((ok, fehler) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = () => fehler(new Error(src + ' lädt nicht')); document.head.append(e); });
 const Aufnahme = {
   neu(t0, tempo, sr) {
     const fc = 10000 / sr, N = 63, h = new Float32Array(N); let summe = 0;
     for (let i = 0; i < N; i++) { const k = i - 31; h[i] = (k === 0 ? 2 * fc : Math.sin(2 * Math.PI * fc * k) / (Math.PI * k)) * (0.54 - 0.46 * Math.cos(2 * Math.PI * i / (N - 1))); summe += h[i]; }
     for (let i = 0; i < N; i++) h[i] /= summe;
-    return { t0, tempo, r: sr / BP.sr, h, ein: new Float32Array(0), basis: 0, j: 0, teile: [], laenge: 0 };
+    return { t0, tempo, r: sr / BP.sr, h, ein: new Float32Array(0), basis: 0, j: 0, teile: [], laenge: 0, roh: [], rsr: sr };
   },
   dazu(a, l, r) {
+    a.roh.push([zuInt16(l), zuInt16(r)]);
     const n = l.length, alt = a.ein.length, ein = new Float32Array(alt + n); ein.set(a.ein);
     for (let i = 0; i < n; i++) ein[alt + i] = (l[i] + r[i]) / 2;
     const aus = new Float32Array(Math.ceil(n / a.r) + 2), h = a.h; let k = 0, j = a.j;
@@ -1802,7 +1809,7 @@ function zeigeStart() {
     n.textContent = s.titel; w.textContent = `${Math.round(s.bpm)} BPM · ${s.takte.length} Takte`; a.append(n, w);
     a.onclick = () => oeffneBand(i);
     const l = document.createElement('button'); l.className = 'rund'; l.textContent = '×'; l.setAttribute('aria-label', 'Löschen');
-    l.onclick = () => { if (l.dataset.sicher) { songs.splice(i, 1); sichere('songs', songs); zeigeStart(); } else { l.dataset.sicher = 1; l.classList.remove('rund'); l.textContent = 'Löschen?'; } };
+    l.onclick = () => { if (l.dataset.sicher) { if (songs[i].id) Ablage.weg(songs[i].id); songs.splice(i, 1); sichere('songs', songs); zeigeStart(); } else { l.dataset.sicher = 1; l.classList.remove('rund'); l.textContent = 'Löschen?'; } };
     z.append(a, l); liste.append(z);
   });
   zeige('s-start');
@@ -1817,6 +1824,203 @@ let gewaehlt = -1, schlag = 0;   // gewählter Takt und Schlag darin (0–3) zum
    Original dazu: Das YouTube-Video läuft leise im Hintergrund mit. Die Karte nimmt davon nichts auf.
    Geht nur in Originaltonart und bei den Geschwindigkeiten, die YouTube kann.
    ===================================================================================== */
+/* =====================================================================================
+   Studio: das Original, in Spuren zerlegt (Schlagzeug, Bass, Rest, Gesang).
+   Beim Zuhören schneidet die Karte den Ton mit (nur bei normalem Tempo) und legt ihn im Browser ab.
+   Ein neuronales Netz (Demucs, siehe trenner.LIZENZ.txt) zerlegt ihn; dehnen.js ändert Tempo und Tonhöhe.
+   ===================================================================================== */
+const MODELL_ADRESSE = ADRESSE.get('modell') || 'trenner.onnx';
+const neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const Ablage = {
+  db: null,
+  oeffne() { return this.db || (this.db = new Promise((ok, nein) => { const r = indexedDB.open('probenraum', 1); r.onupgradeneeded = () => r.result.createObjectStore('mix'); r.onsuccess = () => ok(r.result); r.onerror = () => nein(r.error); })); },
+  async tu(modus, f) { const db = await this.oeffne(); return new Promise((ok, nein) => { const tx = db.transaction('mix', modus), r = f(tx.objectStore('mix')); tx.oncomplete = () => ok(r.result); tx.onerror = () => nein(tx.error); }); },
+  lege(id, v) { return this.tu('readwrite', (s) => s.put(v, id)); },
+  hole(id) { return this.tu('readonly', (s) => s.get(id)); },
+  weg(id) { return this.tu('readwrite', (s) => s.delete(id)).catch(() => {}); },
+};
+const Trenner = (() => {
+  const SR = 44100, N = 4096, HOP = 1024, BINS = 2048, L = 343980, LE = Math.ceil(L / HOP);
+  const rev = new Uint32Array(N), cos = new Float64Array(N / 2), sin = new Float64Array(N / 2);
+  { const b = Math.log2(N); for (let i = 0; i < N; i++) { let r = 0; for (let k = 0; k < b; k++) r |= ((i >> k) & 1) << (b - 1 - k); rev[i] = r; }
+    for (let i = 0; i < N / 2; i++) { cos[i] = Math.cos(2 * Math.PI * i / N); sin[i] = Math.sin(2 * Math.PI * i / N); } }
+  function fft(re, im, invers) {
+    for (let i = 0; i < N; i++) { const j = rev[i]; if (j > i) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+    const vz = invers ? 1 : -1;
+    for (let len = 2; len <= N; len <<= 1) { const h = len >> 1, st = N / len;
+      for (let i = 0; i < N; i += len) for (let k = 0; k < h; k++) { const wr = cos[k * st], wi = vz * sin[k * st], a = i + k, b = a + h;
+        const xr = re[b] * wr - im[b] * wi, xi = re[b] * wi + im[b] * wr; re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi; } }
+  }
+  const FENSTER = Float64Array.from({ length: N }, (_, n) => 0.5 - 0.5 * Math.cos(2 * Math.PI * n / N));
+  const spiegeln = (x, links, rechts) => { const n = x.length, y = new Float32Array(n + links + rechts); for (let i = 0; i < y.length; i++) { let j = i - links; if (j < 0) j = -j; if (j >= n) j = 2 * (n - 1) - j; y[i] = x[j]; } return y; };
+  // Spektrum wie Demucs: [4][2048][336], Kanal 0 Re/Im, Kanal 1 Re/Im
+  function spek(kanaele) {
+    const aus = new Float32Array(4 * BINS * LE), re = new Float64Array(N), im = new Float64Array(N), norm = 1 / Math.sqrt(N);
+    kanaele.forEach((x, c) => {
+      const pad = HOP / 2 * 3, y = spiegeln(spiegeln(x, pad, pad + LE * HOP - x.length), N / 2, N / 2);
+      for (let t = 0; t < LE; t++) { const a = (t + 2) * HOP;
+        for (let n = 0; n < N; n++) { re[n] = y[a + n] * FENSTER[n]; im[n] = 0; }
+        fft(re, im, false);
+        for (let k = 0; k < BINS; k++) { aus[((c * 2) * BINS + k) * LE + t] = re[k] * norm; aus[((c * 2 + 1) * BINS + k) * LE + t] = im[k] * norm; } }
+    });
+    return aus;
+  }
+  // Spektrum einer Quelle und eines Kanals zurück in den Ton
+  function ispek(sp, s, c) {
+    const T = LE + 4, pad = HOP / 2 * 3, gesamt = (T - 1) * HOP + N, y = new Float64Array(gesamt), wsum = new Float64Array(gesamt);
+    const re = new Float64Array(N), im = new Float64Array(N), basis = s * 4 * BINS * LE, skal = Math.sqrt(N) / N;
+    for (let f = 0; f < T; f++) {
+      const t = f - 2;
+      if (t >= 0 && t < LE) {
+        re.fill(0); im.fill(0);
+        for (let k = 0; k < BINS; k++) { re[k] = sp[basis + ((c * 2) * BINS + k) * LE + t]; im[k] = sp[basis + ((c * 2 + 1) * BINS + k) * LE + t]; }
+        for (let k = 1; k < N / 2; k++) { re[N - k] = re[k]; im[N - k] = -im[k]; }
+        im[0] = 0; re[N / 2] = 0; im[N / 2] = 0;
+        fft(re, im, true);
+        for (let n = 0; n < N; n++) y[f * HOP + n] += re[n] * skal * FENSTER[n];
+      }
+      for (let n = 0; n < N; n++) wsum[f * HOP + n] += FENSTER[n] * FENSTER[n];
+    }
+    const aus = new Float32Array(L);
+    for (let i = 0; i < L; i++) { const j = N / 2 + pad + i, w = wsum[j]; aus[i] = w > 1e-11 ? y[j] / w : 0; }
+    return aus;
+  }
+  let sitzung = null;
+  return {
+    SR,
+    sitzung(melde) {
+      return sitzung || (sitzung = (async () => {
+        if (!window.ort) await ladeSkript('ort.webgpu.min.js');
+        ort.env.wasm.wasmPaths = new URL('./', location.href).href;
+        // Die Laufzeit liegt gezippt bei (7 statt 29 MB) und wird hier entpackt
+        const w = await fetch('ort-wasm-simd-threaded.asyncify.wasm.gz'); if (!w.ok) throw new Error('keine Laufzeit');
+        ort.env.wasm.wasmBinary = await new Response(w.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+        ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1;
+        const a = await fetch(MODELL_ADRESSE); if (!a.ok) throw new Error('kein Modell');
+        const groesse = +a.headers.get('content-length') || 0, leser = a.body.getReader(), teile = []; let da = 0;
+        for (;;) { const { done, value } = await leser.read(); if (done) break; teile.push(value); da += value.length; if (groesse) melde(`lädt ${Math.round(da / groesse * 100)} %`); }
+        const bytes = new Uint8Array(da); let o = 0; for (const t of teile) { bytes.set(t, o); o += t.length; }
+        for (const ep of ['gpu' in navigator ? 'webgpu' : null, 'wasm'].filter(Boolean)) {
+          try { return await ort.InferenceSession.create(bytes, { executionProviders: [ep], graphOptimizationLevel: 'all' }); } catch (e) { console.warn('Trenner', ep, e); }
+        }
+        throw new Error('keine Rechenart');
+      })().catch((e) => { sitzung = null; throw e; }));
+    },
+    // Stereo-Ton (44,1 kHz) in vier Spuren zerlegen: [[l, r] Schlagzeug, Bass, Rest, Gesang]
+    async trenne(kl, kr, melde) {
+      const s = await this.sitzung(melde), n = kl.length, kan = [kl, kr];
+      let summe = 0, quad = 0; for (let i = 0; i < n; i++) { const v = (kl[i] + kr[i]) / 2; summe += v; quad += v * v; }
+      const mittel = summe / n, std = Math.sqrt(quad / n - mittel * mittel) || 1;
+      const aus = [0, 1, 2, 3].map(() => [new Float32Array(n), new Float32Array(n)]), gew = new Float32Array(n);
+      const rampe = new Float32Array(L); for (let i = 0; i < L; i++) rampe[i] = i < L / 2 ? i + 1 : L - i; const rmax = L / 2; for (let i = 0; i < L; i++) rampe[i] /= rmax;
+      const schritt = Math.floor(L * 0.75), zahl = Math.max(1, Math.ceil(Math.max(0, n - L) / schritt) + 1);
+      for (let a = 0, nr = 0; ; a += schritt, nr++) {
+        melde(`zerlegt ${Math.round(nr / zahl * 100)} %`);
+        await new Promise((weiter) => setTimeout(weiter));
+        const l = Math.min(L, n - a), stueck = kan.map((x) => { const y = new Float32Array(L); for (let i = 0; i < l; i++) y[i] = (x[a + i] - mittel) / std; return y; });
+        const mag = spek(stueck), mix = new Float32Array(2 * L); mix.set(stueck[0]); mix.set(stueck[1], L);
+        const r = await s.run({ mix: new ort.Tensor('float32', mix, [1, 2, L]), mag: new ort.Tensor('float32', mag, [1, 4, BINS, LE]) });
+        const sp = await r.spek.getData(), zeit = await r.zeit.getData();
+        r.spek.dispose?.(); r.zeit.dispose?.();
+        for (let q = 0; q < 4; q++) for (let c = 0; c < 2; c++) {
+          const y = ispek(sp, q, c), zz = zeit.subarray((q * 2 + c) * L, (q * 2 + c + 1) * L), z = aus[q][c];
+          for (let i = 0; i < l; i++) z[a + i] += (y[i] + zz[i]) * rampe[i];
+        }
+        for (let i = 0; i < l; i++) gew[a + i] += rampe[i];
+        if (a + L >= n) break;
+      }
+      for (const q of aus) for (const z of q) for (let i = 0; i < n; i++) z[i] = z[i] / (gew[i] || 1) * std + mittel;
+      return aus;
+    },
+  };
+})();
+const Studio = {
+  id: null, roh: null, puffer: null, key: '', status: '', rechnet: null, dehnt: null, quellen: [], bus: null, startT: 0, startO: 0, tempo: 1, spielt: false, arbeiter: [],
+  hat(s) { return !!s?.mix && !!s.zeiten; },
+  bereit(s) { return !!this.roh && this.id === s.id; },
+  fertig(tempo, ht) { return !!this.puffer && this.key === tempo + '|' + ht; },
+  zeige(text) { this.status = text; if (ansicht === 's-band') Original.zeichne(); },
+  // Mitschnitt nach dem Zuhören: Stücke mit normalem Tempo an ihre Songzeit legen, auf 44,1 kHz bringen, ablegen, zerlegen
+  async ausAufnahme(song, aufnahmen) {
+    try {
+      const teile = aufnahmen.filter((a) => a.tempo === 1 && a.roh.length); if (!teile.length) return;
+      const sr = teile[0].rsr; let ende = 0;
+      for (const a of teile) ende = Math.max(ende, a.t0 + a.roh.reduce((x, b) => x + b[0].length, 0) / sr);
+      const n = Math.ceil(ende * sr); if (n < sr * 10) return;
+      const buf = new AudioBuffer({ numberOfChannels: 2, length: n, sampleRate: sr }), L = buf.getChannelData(0), R = buf.getChannelData(1);
+      for (const a of teile) { let o = Math.max(0, Math.round(a.t0 * sr)); for (const [l, r] of a.roh) { for (let i = 0; i < l.length && o + i < n; i++) { L[o + i] = l[i] / 32768; R[o + i] = r[i] / 32768; } o += l.length; } }
+      const off = new OfflineAudioContext(2, Math.ceil(n * Trenner.SR / sr), Trenner.SR), q = off.createBufferSource(); q.buffer = buf; q.connect(off.destination); q.start();
+      const x = await off.startRendering();
+      await Ablage.lege(song.id, { l: zuInt16(x.getChannelData(0)), r: zuInt16(x.getChannelData(1)) });
+      song.mix = true; sichere('songs', songs);
+      this.trenne(song);
+    } catch (e) { console.warn('Mitschnitt', e); }
+  },
+  trenne(song, nochmal) {
+    if (this.rechnet || (this.fehlgeschlagen === song.id && !nochmal)) return this.rechnet;
+    this.rechnet = true;   // vor dem ersten Neuzeichnen setzen: zeige() ruft sonst wieder trenne() auf
+    return (this.rechnet = (async () => {
+      try {
+        this.zeige('lädt Mitschnitt');
+        const mix = await Ablage.hole(song.id); if (!mix) throw new Error('kein Mitschnitt');
+        const stems = await Trenner.trenne(zuFloat(mix.l), zuFloat(mix.r), (t) => this.zeige(t));
+        this.halt(); this.id = song.id; this.roh = stems; this.puffer = null; this.key = ''; this.zeige('');
+        this.gesang(song, stems[3]);
+      } catch (e) {
+        console.warn('Trennen', e);
+        this.fehlgeschlagen = song.id;
+        this.zeige(e.message === 'kein Modell' ? 'Trenner fehlt in der Karte' : e.message === 'kein Mitschnitt' ? 'Mitschnitt fehlt' : 'Trennen ging nicht');
+      } finally { this.rechnet = null; if (ansicht === 's-band') zeichneBand(); }
+    })());
+  },
+  // Gesang je Sechzehntel (0–9) für den Songtext; liegt schon ein Text mit Zeiten vor, wird er daran neu angelegt
+  gesang(song, [l, r]) {
+    const z = song.zeiten, n16 = song.takte.length * 16, sr = Trenner.SR, werte = [];
+    const zeit = (p) => { const i = Math.floor(p / 4), n = z.length - 1; return i >= n ? z[n] + (p / 4 - n) * (z[n] - z[n - 1]) : z[i] + (p % 4) / 4 * (z[i + 1] - z[i]); };
+    for (let p = 0; p < n16; p++) {
+      const a = Math.max(0, Math.round(zeit(p) * sr)), b = Math.min(l.length, Math.round(zeit(p + 1) * sr)); let q = 0;
+      for (let i = a; i < b; i++) { const v = (l[i] + r[i]) / 2; q += v * v; }
+      werte.push(b > a ? Math.sqrt(q / (b - a)) : 0);
+    }
+    const sortiert = werte.filter((v) => v > 0).sort((x, y) => x - y), oben = sortiert[Math.floor(sortiert.length * 0.95)] || 1;
+    song.gesangSpur = werte.map((v) => Math.min(9, Math.round(9 * v / oben))).join('');
+    if (song.textRoh) Liedtext.setze(song, song.textRoh.roh, song.textRoh.quelle, song.textRoh.dauer, true);
+    sichere('songs', songs);
+  },
+  // Tempo und Tonhöhe: Schlagzeug nur gedehnt (WSOLA), die anderen Spuren gedehnt und umgestimmt (Phase-Vocoder)
+  vorbereiten(tempo, ht) {
+    const key = tempo + '|' + ht; if (!this.roh || this.key === key) return;
+    this.key = key; this.puffer = null;
+    const fertig = (aus) => { if (this.key !== key) return; this.puffer = aus.map(([l, r]) => { const b = audio().createBuffer(2, l.length, Trenner.SR); b.copyToChannel(l, 0); b.copyToChannel(r, 1); return b; }); this.zeige(''); if (Band.laeuft && !Band.mitOriginal) neuStarten(); };
+    if (tempo === 1 && ht === 0) return fertig(this.roh);
+    this.zeige('stimmt um');
+    Promise.all(this.roh.map(([l, r], q) => this.dehne(q, l, r, tempo, q === 0 ? 0 : ht, q === 0 ? 'wsola' : 'pv'))).then(fertig, (e) => { console.warn('Dehnen', e); if (this.key === key) this.zeige('Umstimmen ging nicht'); });
+  },
+  dehne(q, l, r, tempo, halbtoene, art) {
+    const w = this.arbeiter[q] || (this.arbeiter[q] = new Worker('dehnen.js')), id = Math.random();
+    return new Promise((ok, nein) => {
+      w.onmessage = (e) => { if (e.data.id === id) ok([e.data.l, e.data.r]); };
+      w.onerror = nein;
+      w.postMessage({ id, l: l.slice(), r: r.slice(), tempo, halbtoene, art });
+    });
+  },
+  stumm() { const aus = Band.einst.origAus || []; this.quellen.forEach((x, q) => { x.g.gain.value = aus[q] ? 0 : 1; }); },
+  // Ab Originalzeit o spielen (auch negativ: dann später einsetzen)
+  los(o) {
+    this.halt(); if (!this.puffer) return;
+    const t = ac.currentTime + 0.06, tempo = Band.einst.tempo, aus = Band.einst.origAus || [];
+    if (!this.bus) { this.bus = ac.createGain(); this.bus.connect(ausgang); }
+    this.bus.gain.value = STUMM ? 0 : Original.laut() / 75;
+    this.quellen = this.puffer.map((b, q) => {
+      const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = b; g.gain.value = aus[q] ? 0 : 1; src.connect(g).connect(this.bus);
+      if (o >= 0) src.start(t, o / tempo); else src.start(t - o / tempo);
+      return { src, g };
+    });
+    this.startT = t; this.startO = o; this.tempo = tempo; this.spielt = true;
+  },
+  jetzt() { return this.spielt ? this.startO + (ac.currentTime - this.startT) * this.tempo : null; },
+  halt() { for (const x of this.quellen) { try { x.src.stop(); } catch { /* schon aus */ } x.g.disconnect(); } this.quellen = []; this.spielt = false; },
+};
 const Original = {
   spieler: null, bereit: false, video: null, raten: [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2], rate: 1,
   ankerV: 0, ankerT: 0, letzte: -1, ziel: null, zielBis: 0, gilt: false, neu: false, laeuft: false,
@@ -1825,6 +2029,7 @@ const Original = {
   grund() {
     const s = Band.song, e = Band.einst;
     if (!e.original || e.original === 'aus') return 'aus';
+    if (Studio.hat(s)) return !Studio.bereit(s) || !Studio.fertig(e.tempo, e.transpo) ? Studio.status || 'zerlegt' : null;
     if (!s.video || !s.zeiten) return 'Link fehlt';
     if (location.protocol === 'file:') return 'nur in der CoMsole';
     if (e.transpo !== 0) return 'nur in Originaltonart';
@@ -1835,7 +2040,7 @@ const Original = {
   geht() { return this.grund() === null; },
   // Videozeit eines Schritts (Sechzehntel), aus den gehörten Schlagzeiten
   zeitVon(schritt) {
-    const z = Band.song.zeiten, i = Math.floor(schritt / 4), n = z.length - 1, v = (Band.einst.origVersatz || 0) / 1000;
+    const z = Band.song.zeiten, i = Math.floor(schritt / 4), n = z.length - 1, v = Studio.hat(Band.song) ? 0 : (Band.einst.origVersatz || 0) / 1000;
     if (i >= n) return z[n] + (schritt / 4 - n) * (z[n] - z[n - 1]) + v;
     return z[i] + (schritt % 4) / 4 * (z[i + 1] - z[i]) + v;
   },
@@ -1855,15 +2060,17 @@ const Original = {
     });
   },
   los(schritt, vorlauf) {
+    if (Studio.hat(Band.song)) { this.rate = Band.einst.tempo; this.neu = true; return Studio.los(this.zeitVon(schritt) - (vorlauf ? 4 * (this.zeitVon(4) - this.zeitVon(0)) : 0)); }
     this.rate = Band.einst.tempo; this.spieler.setPlaybackRate(this.rate); this.spieler.setVolume(this.laut()); this.spieler.unMute?.();
     this.springe(schritt, vorlauf ? 4 * (this.zeitVon(4) - this.zeitVon(0)) : 0); this.spieler.playVideo();
   },
   // vorlauf: so viele Sekunden früher einsteigen (ein Takt Anlauf statt Einzählen)
-  springe(schritt, vorlauf = 0) { this.gilt = false; this.letzte = -1; this.ziel = Math.max(0, this.zeitVon(schritt) - vorlauf); this.zielBis = performance.now() + 4000; this.spieler.seekTo(this.ziel, true); },
-  halt() { if (this.spieler && this.bereit) this.spieler.pauseVideo(); this.gilt = false; },
+  springe(schritt, vorlauf = 0) { if (Studio.hat(Band.song)) { this.neu = true; return Studio.los(this.zeitVon(schritt)); } this.gilt = false; this.letzte = -1; this.ziel = Math.max(0, this.zeitVon(schritt) - vorlauf); this.zielBis = performance.now() + 4000; this.spieler.seekTo(this.ziel, true); },
+  halt() { Studio.halt(); if (this.spieler && this.bereit) this.spieler.pauseVideo(); this.gilt = false; },
   // Wo ist das Video jetzt? YouTube meldet die Zeit nur ab und zu neu; dazwischen läuft die eigene Uhr weiter
   // und wird sanft nachgeführt. null: Video spielt (noch) nicht.
   folge() {
+    if (Studio.hat(Band.song)) return Studio.jetzt();
     if (!this.laeuft) return null;
     const v = this.spieler.getCurrentTime(), t = ac.currentTime;
     if (!this.gilt) {
@@ -1883,9 +2090,17 @@ const Original = {
     const e = Band.einst, s = Band.song, g = this.grund(), an = e.original && e.original !== 'aus';
     $('#orig').textContent = 'Original · ' + (!an ? 'aus' : g && g !== 'lädt' ? g : e.original);
     $('#orig').classList.toggle('an', !!an && !g);
-    $('#orig-zeile').hidden = !an; $('#orig-bild').hidden = !an || !s.video || location.protocol === 'file:';
-    $('#orig-link').hidden = $('#orig-ok').hidden = !!s.video;
-    $('#orig-frueher').hidden = $('#orig-spaeter').hidden = !s.video;
+    const spuren = Studio.hat(s);
+    $('#orig-zeile').hidden = !an; $('#orig-bild').hidden = !an || spuren || !s.video || location.protocol === 'file:';
+    $('#orig-link').hidden = $('#orig-ok').hidden = spuren || !!s.video;
+    $('#orig-frueher').hidden = $('#orig-spaeter').hidden = spuren || !s.video;
+    $('#orig-spuren').hidden = !spuren;
+    if (spuren) {
+      $('#orig-spuren').querySelectorAll('button').forEach((b, q) => b.classList.toggle('an', !e.origAus?.[q]));
+      if (an) { if (!Studio.bereit(s)) Studio.trenne(s); else Studio.vorbereiten(e.tempo, e.transpo); }
+      if (Studio.bus) Studio.bus.gain.value = STUMM ? 0 : this.laut() / 75;
+      return;
+    }
     $('#orig-info').textContent = !s.video ? '' : (e.origVersatz ? (e.origVersatz > 0 ? '+' : '−') + Math.abs(e.origVersatz) + ' ms' : '');
     if (an && s.video) this.lade();
     if (!an && this.laeuft) this.halt();
@@ -2005,7 +2220,10 @@ const BandSeite = {
 $('#i-zurueck').onclick = () => zeige('s-band');
 $('#i-spielen').onclick = () => { spielenUmschalten(); BandSeite.zeichne(); };
 const neuStarten = () => { if (Band.laeuft) { const t = Math.max(0, Band.taktJetzt()); Band.stopp(); Band.start(t); } };
-$('#orig').onclick = () => { einstellen(() => { Band.einst.original = { aus: 'leise', leise: 'laut', laut: 'aus' }[Band.einst.original || 'aus']; }); if (Band.laeuft && (Band.mitOriginal !== Original.geht())) neuStarten(); };
+$('#orig-spuren').querySelectorAll('button').forEach((b, q) => { b.onclick = () => {
+  const aus = Band.einst.origAus = Band.einst.origAus || [false, false, false, false]; aus[q] = !aus[q]; sichere('einst', Band.einst); Studio.stumm(); Original.zeichne();
+}; });
+$('#orig').onclick = () => { Studio.fehlgeschlagen = null; einstellen(() => { Band.einst.original = { aus: 'leise', leise: 'laut', laut: 'aus' }[Band.einst.original || 'aus']; }); if (Band.laeuft && (Band.mitOriginal !== Original.geht())) neuStarten(); };
 $('#orig-ok').onclick = () => { const id = videoId($('#orig-link').value); if (!id) return melde('Das ist kein YouTube-Link.'); Band.song.video = id; speichereSong(); zeichneBand(); };
 $('#orig-frueher').onclick = () => einstellen(() => { Band.einst.origVersatz = Math.max(-400, (Band.einst.origVersatz || 0) + 20); });   // Band später = Original wirkt früher
 $('#orig-spaeter').onclick = () => einstellen(() => { Band.einst.origVersatz = Math.min(400, (Band.einst.origVersatz || 0) - 20); });
@@ -2109,6 +2327,10 @@ const Liedtext = {
   // Gesang je Sechzehntel aus der erkannten Melodie: klingt (1) und Toneinsatz (1)
   gesang(s) {
     const n = s.takte.length * 16, an = new Float32Array(n), ein = new Float32Array(n);
+    if (s.gesangSpur) {   // aus der abgetrennten Gesangsspur: Stärke 0–9 je Sechzehntel
+      const g = s.gesangSpur; for (let p = 0; p < n && p < g.length; p++) { const v = +g[p], vor = p ? +g[p - 1] : 0; an[p] = v >= 3 ? 1 : 0; ein[p] = v >= 3 && (vor < 2 || v - vor >= 4) ? 1 : 0; }
+      return { n, an, ein };
+    }
     for (const t of s.mel || []) { if (t.p >= 0 && t.p < n) ein[t.p] = 1; for (let p = Math.max(0, t.p); p < Math.min(n, t.p + t.d); p++) an[p] = 1; }
     return { n, an, ein };
   },
@@ -2210,10 +2432,12 @@ const Liedtext = {
     const text = mitText.map((z) => { const p = Math.max(letzte + 1, Math.max(0, z.p)); letzte = p; return { p, x: z.x }; }).filter((z) => z.p < n16);
     return { text, transponiert: tr0, anker: best.paare.length, von: S.length };
   },
-  setze(s, roh, quelle, dauer) {
+  setze(s, roh, quelle, dauer, still) {
+    if (roh.length < 20000) s.textRoh = { roh, quelle: quelle || null, dauer: dauer || null };
     const akkordblatt = this.blatt(roh), ausBlatt = akkordblatt && this.mitBlatt(s, akkordblatt);
     if (ausBlatt && ausBlatt.text.length) {
       s.text = ausBlatt.text; s.textQuelle = quelle || null; this.tippIndex = -1;
+      if (still) return sichere('songs', songs);
       speichereSong(); zeige('s-band'); zeichneBand();
       return melde(`${ausBlatt.text.length} Zeilen über die Akkorde angelegt (${ausBlatt.anker} von ${ausBlatt.von} Akkorden wiedergefunden${ausBlatt.transponiert ? ', Blatt steht in einer anderen Tonart' : ''}).`);
     }
@@ -2228,6 +2452,7 @@ const Liedtext = {
       info = `${r.text.length} Zeilen mit Zeiten` + (Math.abs(r.versatz) >= 0.5 ? `, um ${r.versatz.toFixed(1).replace('.', ',')} s an den Gesang angepasst` : '');
     } else { s.text = this.ohneZeit(s, zeilen); info = `${zeilen.length} Zeilen auf den Gesang verteilt – beim Spielen „Antippen“, wenn es nicht passt`; }
     s.text.sort((a, b) => a.p - b.p); s.textQuelle = quelle || null; this.tippIndex = -1;
+    if (still) return sichere('songs', songs);
     speichereSong(); zeige('s-band'); zeichneBand(); melde(info + '.');
   },
   // Beim Spielen: aktuelle und nächste Zeile zeigen (nur bei Änderung neu schreiben)
@@ -2525,13 +2750,14 @@ async function fertig() {
   wertetAus = true; $('#los').disabled = true; Ohr.noten = null;
   try { $('#l-akkord').textContent = ''; $('#l-werte').textContent = 'Noten heraushören …'; Ohr.noten = await Notenohr.hoere(Ohr.spuren, (f) => { $('#l-werte').textContent = `Noten heraushören … ${Math.round(f * 100)} %`; }); }
   catch (e) { console.warn('Notenohr:', e); melde('Das Notenohr lädt nicht – ich nehme die einfache Erkennung.'); }
-  wertetAus = false; $('#los').disabled = false; Ohr.spuren = [];
+  wertetAus = false; $('#los').disabled = false; const aufnahmen = Ohr.spuren; Ohr.spuren = [];
   if (ansicht !== 's-hoeren') return;   // inzwischen weggegangen
   const song = werteAus(ytTitel);
   if (!song) { melde('Das war zu kurz oder zu leise. Lass den Song länger laufen.'); return; }
   if (yt && ytBereit) { song.quelle = 'video'; song.dauer = Math.round(yt.getDuration?.() || 0) || undefined; song.video = yt.getVideoData?.().video_id || videoId($('#link').value) || undefined; } else song.quelle = 'mikro';
-  songs.push(song); sichere('songs', songs);
+  song.id = neueId(); songs.push(song); sichere('songs', songs);
   oeffneBand(songs.length - 1);
+  Studio.ausAufnahme(song, aufnahmen);
   melde(`${song.takte.length} Takte erkannt. Falsche Akkorde: Takt antippen und korrigieren.`);
 }
 // Anzeige beim Zuhören: Tonklassen als Balken, dazu Akkord und vorläufiges Tempo
