@@ -6,7 +6,8 @@
 <title>Probenraum</title>
 <style>
 /* Probenraum: eine Band zum Mitspielen.
-   Die Karte hört einem Song zu (Ton des Tabs oder Mikrofon), erkennt Tempo, Takte, Akkorde, Bass und Melodie
+   Die Karte hört einem Song zu (Ton des Tabs oder Mikrofon), erkennt Tempo, Takte, Akkorde, Bass, Schlagzeug, Melodie
+   und mit einem kleinen neuronalen Netz (Basic Pitch) die gespielten Noten
    und spielt ihn danach mit eigenen, synthetischen Instrumenten nach. Jede Spur lässt sich abschalten,
    Tempo und Tonart frei einstellen.
    Optik: Proberaum bei Nacht. Schwarz und Weiß, Akustikschaum an der Wand, ein Mischpult unten.
@@ -89,6 +90,13 @@ input::placeholder { color: var(--dunkelgrau); }
 #video { width: 100%; max-height: 30vh; aspect-ratio: 16/9; background: #000; border-radius: var(--rund); overflow: hidden; border: 1px solid var(--linie); }
 #video iframe { width: 100%; height: 100%; border: 0; }
 #video[hidden] { display: none; }
+#orig-bild { width: 15rem; max-width: 100%; aspect-ratio: 16/9; background: #000; border-radius: var(--rund); overflow: hidden; border: 1px solid var(--linie); }
+#orig-bild iframe { width: 100%; height: 100%; border: 0; }
+#orig-bild[hidden], #orig-zeile[hidden], #orig-spuren[hidden] { display: none; }
+#orig-spuren { display: flex; gap: .4rem; flex-wrap: wrap; }
+#orig-spuren button:not(.an) { opacity: .45; text-decoration: line-through; }
+#orig-zeile { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
+#orig-zeile input { flex: 1; min-width: 10rem; }
 .wahlen { display: flex; gap: 1.6rem; flex-wrap: wrap; }
 .buehne { flex: 1; min-height: 8rem; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6rem; border: 1px solid var(--linie); border-radius: var(--rund); background: rgba(0,0,0,.35); overflow: hidden; }
 #ohr { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -110,6 +118,7 @@ input::placeholder { color: var(--dunkelgrau); }
 }
 .takt small { position: absolute; top: .45rem; left: .6rem; font: 600 .58rem/1 var(--schrift); color: var(--dunkelgrau); letter-spacing: .08em; }
 .takt .zwei { color: var(--grau); }
+#e-schlag button.wechsel:not(.an) { text-decoration: underline; text-underline-offset: 3px; }
 .takt svg { position: absolute; left: 10%; bottom: .45rem; width: 80%; height: .55rem; pointer-events: none; }
 .takt svg rect { fill: var(--grau); }
 .takt.schleife { background: rgba(255,255,255,.1); border-color: var(--linie2); }
@@ -149,6 +158,25 @@ input::placeholder { color: var(--dunkelgrau); }
 .menue h2 { margin-bottom: .8rem; white-space: normal; font-size: 1.6rem; }
 .menue button { min-height: 3rem; }
 #mehr { display: flex; gap: .6rem; flex-wrap: wrap; }
+/* Songtext: die aktuelle Zeile groß, die nächste leise; im Takt das erste Wort */
+#liedzeile { display: flex; align-items: center; gap: .6rem; padding: .2rem 0; }
+#liedzeile[hidden] { display: none; }
+#liedzeile .zeilen { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .25rem; }
+#lz-jetzt { font: 700 clamp(1.1rem, 3.4vmin, 1.7rem)/1.15 var(--schrift); letter-spacing: -.01em; min-height: 1.15em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#lz-jetzt.still { color: var(--grau); }
+#lz-naechste { color: var(--grau); font-size: .9rem; min-height: 1.2em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#liedzeile button { min-height: 2.3rem; padding: .35rem .9rem; }
+#liedzeile button.rund { width: 2.3rem; padding: 0; }
+.takt i { position: absolute; top: .42rem; right: .5rem; left: 1.6rem; font: italic 500 .6rem/1 var(--schrift); color: var(--grau); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.takt.jetzt i { color: #555; }
+#s-text .liste { max-height: 30vh; }
+.instr-liste { display: flex; flex-direction: column; gap: .6rem; }
+.instr-zeile { display: grid; grid-template-columns: 7.5rem 2.8rem 1fr 2.8rem; align-items: center; gap: .6rem; }
+.instr-zeile .wert { text-align: center; font-weight: 600; }
+#s-klang .kopf .haupt { margin-left: auto; }
+#x-treffer .song > button:first-child { padding: .8rem 0; }
+textarea { flex: 1; min-height: 6rem; resize: none; padding: .8rem 1.1rem; border: 1px solid var(--linie2); border-radius: var(--rund); background: rgba(255,255,255,.04); color: inherit; font: 500 .95rem/1.4 var(--schrift); user-select: text; -webkit-user-select: text; }
+textarea::placeholder { color: var(--dunkelgrau); }
 #mehr[hidden] { display: none; }
 
 #meldung { position: fixed; left: 50%; bottom: calc(1.2rem + env(safe-area-inset-bottom)); transform: translate(-50%, 1rem); max-width: 88vw; background: var(--weiss); color: var(--schwarz); padding: .7rem 1.2rem; border-radius: 999px; font-weight: 600; font-size: .9rem; opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; z-index: 9; text-align: center; }
@@ -217,9 +245,15 @@ body.bild #app { display: none; }
       <button class="rund" id="b-menue" aria-label="Menü">☰</button>
     </div>
     <div id="takte"></div>
+    <div id="liedzeile" hidden>
+      <button class="rund" id="lz-frueher" aria-label="Text früher">‹</button>
+      <div class="zeilen"><span id="lz-jetzt"></span><span id="lz-naechste"></span></div>
+      <button class="rund" id="lz-spaeter" aria-label="Text später">›</button>
+      <button id="lz-tippen">Antippen</button>
+    </div>
     <div id="bearbeiten" hidden>
       <span class="etikett" id="e-takt">Takt</span>
-      <div class="wahl" id="e-haelfte"><button data-h="0">1</button><button data-h="1">2</button></div>
+      <div class="wahl" id="e-schlag"><button data-s="0">1</button><button data-s="1">2</button><button data-s="2">3</button><button data-s="3">4</button></div>
       <button class="rund" id="e-runter" aria-label="Tiefer">‹</button><span class="akkord" id="e-akkord">C</span><button class="rund" id="e-hoch" aria-label="Höher">›</button>
       <button id="e-art">Moll</button>
       <button id="e-pause">Pause</button>
@@ -245,8 +279,38 @@ body.bild #app { display: none; }
         <button id="stil">Gerade</button>
         <button id="doppelt">Tempo ×2</button>
         <button id="halb">Tempo ÷2</button>
+        <button id="echt">Spielweise · ruhig</button>
+        <button id="klang">Instrumente</button>
+        <button id="text-knopf">Songtext</button>
+        <button id="orig">Original · aus</button>
       </div>
+      <div id="orig-zeile" hidden>
+        <input type="text" id="orig-link" inputmode="url" placeholder="YouTube-Link zum Song" autocomplete="off">
+        <button id="orig-ok">Übernehmen</button>
+        <button id="orig-frueher" aria-label="Original früher">Original ‹</button>
+        <button id="orig-spaeter" aria-label="Original später">Original ›</button>
+        <span id="orig-info" class="etikett"></span>
+        <div id="orig-spuren" hidden><button>Schlagzeug</button><button>Bass</button><button>Rest</button><button>Gesang</button></div>
+      </div>
+      <div id="orig-bild" hidden><div id="yt-band"></div></div>
     </div>
+  </section>
+
+  <!-- Band: Stil und Instrumente -->
+  <section id="s-klang" hidden>
+    <div class="kopf"><button class="rund" id="i-zurueck" aria-label="Zurück">‹</button><h2>Band</h2><button class="haupt" id="i-spielen">Spielen</button></div>
+    <div class="instr-liste" id="i-liste"></div>
+    <p class="leise">Ein Stil stellt passende Instrumente ein. Danach lässt sich jedes einzeln ändern.</p>
+  </section>
+
+  <!-- Songtext suchen oder einfügen -->
+  <section id="s-text" hidden>
+    <div class="kopf"><button class="rund" id="x-zurueck" aria-label="Zurück">‹</button><h2>Songtext</h2></div>
+    <form class="zeile fest" id="x-such"><input type="text" id="x-frage" placeholder="Interpret – Titel" autocomplete="off"><button type="submit">Suchen</button></form>
+    <div class="liste" id="x-treffer"></div>
+    <textarea id="x-feld" placeholder="Oder hier einfügen: am besten ein Akkordblatt (Akkorde über den Textzeilen) – dann liegt jede Zeile dort, wo ihre Akkorde klingen. Reiner Text und Zeiten wie [01:23.45] gehen auch."></textarea>
+    <div class="zeile"><button class="haupt" id="x-uebernehmen">Text übernehmen</button><button id="x-loeschen">Text löschen</button></div>
+    <p class="leise" id="x-info"></p>
   </section>
 
   <!-- Spielmenü: START, Esc oder ☰ -->
@@ -296,13 +360,18 @@ function akkordName(a, tonart, verschiebung = 0) { return a ? tonName(a.r + vers
 /* =====================================================================================
    Ton: ein gemeinsamer AudioContext, erst nach der ersten Eingabe
    ===================================================================================== */
-let ac = null, master = null;
+let ac = null, master = null, hall = null, ausgang = null;
 function audio() {
   if (!ac) {
     ac = new (window.AudioContext || window.webkitAudioContext)();
     const komp = ac.createDynamicsCompressor(); komp.threshold.value = -14; komp.ratio.value = 4;
     master = ac.createGain(); master.gain.value = STUMM ? 0 : 0.8;
-    master.connect(komp).connect(ac.destination);
+    master.connect(komp).connect(ac.destination); ausgang = komp;
+    // Raumklang: kurzer, selbst erzeugter Hall (abklingendes Rauschen), nur ein wenig dazugemischt
+    const n = Math.floor(ac.sampleRate * 1.4), puls = ac.createBuffer(2, n, ac.sampleRate);
+    for (let k = 0; k < 2; k++) { const x = puls.getChannelData(k); let a = 0; for (let i = 0; i < n; i++) { a = 0.6 * a + 0.4 * (Math.random() * 2 - 1); x[i] = a * Math.exp(-i / ac.sampleRate / 0.32); } }
+    const raum = ac.createConvolver(); raum.buffer = puls; hall = ac.createGain(); hall.gain.value = 0;
+    master.connect(raum).connect(hall).connect(komp);
   }
   if (ac.state === 'suspended') ac.resume().catch(() => {});
   return ac;
@@ -356,51 +425,62 @@ function spektrum(p, quelle, ende) {
    Am Mikrofon (nur ein Kanal) gibt es keine Seiten: dann zählt einfach alles.
    ===================================================================================== */
 const MEL_HZ = 110, MEL_FAECHER = 420;    // Tonhöhenraster: ab A2 (110 Hz), 10 Cent je Fach, 42 Halbtöne
+const TON_VON = 24, TON_ZAHL = 74, TON_FEIN = 5;   // Tonspektrum: MIDI 24 (C1) bis 97, fünf Fächer je Halbton
 const Ohr = {
-  einsaetze: [],   // {t, v}: Stärke neuer Töne (spektraler Fluss), alle 512 Samples
-  rahmen: [],      // {t, c[12], b[12], e}: Chroma, Bass-Chroma, Energie, alle 2048 Samples
+  einsaetze: [],   // {t, v, lo, mi, hi, si, tb}: Stärke neuer Töne (spektraler Fluss), gesamt, je Band (tief, Mitte, hoch) und in der Stereo-Seite; tiefes Spektrum; alle 512 Samples
+  rahmen: [],      // {t, c[12], e, P}: Chroma, Energie und Tonspektrum P (Spitzen, MIDI 24–97 in 20-Cent-Fächern), alle 1024 Samples
   melodie: [],     // {t, k[], s[], e}: Tonhöhen-Kandidaten (Fach) und ihre Stärke, alle 1024 Samples
   sr: 48000, anker: 0, gehoert: 0, tempo: 1, laeuft: false,
 
   vorbereiten(sr) {
-    this.sr = sr; this.einsaetze = []; this.rahmen = []; this.melodie = []; this.gehoert = 0; this.anker = 0;
+    this.sr = sr; this.einsaetze = []; this.rahmen = []; this.melodie = []; this.gehoert = 0; this.anker = 0; this.spuren = []; this.noten = null;
     this.verlauf = new Float32Array(8192 + 2048); this.links = new Float32Array(8192 + 2048); this.rechts = new Float32Array(8192 + 2048);   // ein Block mehr: jedes Fenster hat genug Vorlauf
-    this.klein = fftPlan(1024); this.planL = fftPlan(8192); this.planR = fftPlan(8192); this.vorher = new Float32Array(512);
+    this.klein = fftPlan(1024); this.kleinS = fftPlan(1024); this.planL = fftPlan(8192); this.planR = fftPlan(8192); this.vorher = new Float32Array(512); this.vorherS = new Float32Array(512);
+    this.seite = new Float32Array(8192 + 2048);
     this.mono = new Float32Array(4096); this.mitte = new Float32Array(4096); this.sal = new Float32Array(MEL_FAECHER);
-    // Für jede Frequenzzeile vorab: Tonklasse (Chroma 80–5000 Hz, Bass 35–300 Hz) und Gehör-Gewicht für die Melodie
-    const hz = sr / 8192, tk = new Int8Array(4096).fill(-1), bass = new Int8Array(4096).fill(-1), laut = new Float32Array(4096);
+    // Für jede Frequenzzeile vorab: Tonklasse (Chroma 80–5000 Hz) und Gehör-Gewicht für die Melodie
+    const hz = sr / 8192, tk = new Int8Array(4096).fill(-1), laut = new Float32Array(4096);
     for (let k = 1; k < 4096; k++) {
-      const f = k * hz, midi = 69 + 12 * Math.log2(f / 440), pc = mod12(Math.round(midi));
-      if (f >= 80 && f <= 5000) tk[k] = pc;
-      if (f >= 35 && f <= 300) bass[k] = pc;
+      const f = k * hz; if (f >= 80 && f <= 5000) tk[k] = mod12(Math.round(69 + 12 * Math.log2(f / 440)));
       laut[k] = 1 / (1 + (180 / f) ** 2) / (1 + (f / 3500) ** 2);   // Bass und Zischen leiser, Stimmbereich voll
     }
-    this.karten = { tk, bass, hz, laut, kVon: Math.ceil(70 / hz), kBis: Math.min(4094, Math.floor(5000 / hz)) };
+    const hzK = sr / 1024;   // Bänder der Einsätze: tief bis 200 Hz (Bass, Kick), Mitte bis 4 kHz (Gitarre, Klavier, Snare), hoch ab 6 kHz (Becken)
+    this.karten = { tk, hz, laut, kVon: Math.ceil(70 / hz), kBis: Math.min(4094, Math.floor(5000 / hz)), tVon: Math.max(2, Math.floor(26 / hz)), tBis: Math.min(4094, Math.floor(3000 / hz)),
+      loBis: Math.round(200 / hzK), miBis: Math.round(4000 / hzK), hiVon: Math.round(6000 / hzK) };
   },
   // Neuer Anker, z. B. wenn YouTube (wieder) losspielt oder die Geschwindigkeit wechselt
-  ankern(songzeit, tempo) { this.anker = songzeit; this.gehoert = 0; this.tempo = tempo; },
+  ankern(songzeit, tempo) { this.anker = songzeit; this.gehoert = 0; this.tempo = tempo; this.spuren.push(Aufnahme.neu(songzeit, tempo, this.sr)); },
   songzeit(extra = 0) { return this.anker + (this.gehoert + extra) / this.sr * this.tempo; },
 
   // Ein Block neuer Samples (Länge 2048), links und rechts. Ohne rechts: Mono
   fuettere(l, r = l) {
-    const n = l.length, v = this.verlauf, L = this.links, R = this.rechts;
-    for (const x of [v, L, R]) x.copyWithin(0, n);
-    for (let i = 0; i < n; i++) { const o = v.length - n + i; L[o] = l[i]; R[o] = r[i]; v[o] = (l[i] + r[i]) / 2; }
+    if (this.spuren.length) Aufnahme.dazu(this.spuren[this.spuren.length - 1], l, r);
+    const n = l.length, v = this.verlauf, L = this.links, R = this.rechts, S = this.seite;
+    for (const x of [v, L, R, S]) x.copyWithin(0, n);
+    for (let i = 0; i < n; i++) { const o = v.length - n + i; L[o] = l[i]; R[o] = r[i]; v[o] = (l[i] + r[i]) / 2; S[o] = (l[i] - r[i]) / 2; }
     // Einsätze: vier kleine Spektren je Block (Zeit = Fenstermitte)
     for (let h = 0; h < n / 512; h++) {
       const mag = spektrum(this.klein, v, v.length - n + 512 * (h + 1));
-      let fluss = 0;
-      for (let k = 2; k < 512; k++) { const lg = Math.log(1 + 1000 * mag[k]); fluss += Math.max(0, lg - this.vorher[k]); this.vorher[k] = lg; }
-      this.einsaetze.push({ t: this.songzeit(512 * h), v: fluss });
+      let fluss = 0, lo = 0, mi = 0, hi = 0;
+      for (let k = 1; k < 512; k++) {
+        const lg = Math.log(1 + 1000 * mag[k]), d = Math.max(0, lg - this.vorher[k]); this.vorher[k] = lg;
+        if (k >= 2) fluss += d;
+        if (k <= this.karten.loBis) lo += d; else if (k <= this.karten.miBis) mi += d; else if (k >= this.karten.hiVon) hi += d;
+      }
+      const tb = new Float32Array(12); for (let k = 0; k < 12; k++) tb[k] = mag[k + 1];   // die tiefsten Fächer (47–560 Hz) für Bass-Anschläge
+      // Einsätze in der Stereo-Seite (links minus rechts), Mitten: Gitarren und Klavier, kaum Schlagzeug und Gesang
+      const magS = spektrum(this.kleinS, S, v.length - n + 512 * (h + 1)); let si = 0;
+      for (let k = this.karten.loBis + 1; k <= this.karten.miBis; k++) { const lg = Math.log(1 + 1000 * magS[k]); si += Math.max(0, lg - this.vorherS[k]); this.vorherS[k] = lg; }
+      this.einsaetze.push({ t: this.songzeit(512 * h), v: fluss, lo, mi, hi, si, tb });
     }
     // Tonhöhen: ein großes Spektrum je 1024 Samples, beim letzten auch die Tonklassen
     const schritte = n / 1024;
-    for (let h = 0; h < schritte; h++) this.messe(v.length - n + 1024 * (h + 1), this.songzeit(1024 * (h + 1) - 4096), h === schritte - 1);
+    for (let h = 0; h < schritte; h++) this.messe(v.length - n + 1024 * (h + 1), this.songzeit(1024 * (h + 1) - 4096));
     this.gehoert += n;
   },
 
-  messe(ende, t, mitChroma) {
-    const N = 8192, { tk, bass, hz, laut, kVon, kBis } = this.karten;
+  messe(ende, t) {
+    const N = 8192, { tk, hz, laut, kVon, kBis, tVon, tBis } = this.karten;
     fft(this.planL, this.links, ende); fft(this.planR, this.rechts, ende);
     const lr = this.planL.re, li = this.planL.im, rr = this.planR.re, ri = this.planR.im, mono = this.mono, mitte = this.mitte;
     // Mitte (M) und Seite (S): Was links und rechts gleich ist, bleibt; je seitlicher, desto leiser
@@ -408,11 +488,21 @@ const Ohr = {
       const M = Math.hypot(lr[k] + rr[k], li[k] + ri[k]) / 2 / N, S = Math.hypot(lr[k] - rr[k], li[k] - ri[k]) / 2 / N;
       mono[k] = M; const c = (M - S) / (M + S + 1e-12); mitte[k] = c > 0 ? M * c * c * laut[k] : 0;
     }
-    if (mitChroma) {
-      const c = new Float32Array(12), b = new Float32Array(12); let e = 0;
-      for (let k = 1; k < 4096; k++) { const w = Math.sqrt(mono[k]); if (tk[k] >= 0) c[tk[k]] += w; if (bass[k] >= 0) b[bass[k]] += w; e += mono[k] * mono[k]; }
-      this.rahmen.push({ t, c: Array.from(c), b: Array.from(b), e });
+    // Chroma (für die Anzeige beim Zuhören) und das Tonspektrum: jede Spitze im Spektrum (Frequenz per Parabel
+    // verfeinert) landet als Stärke in ihrem 20-Cent-Fach. Daraus liest die Auswertung Bass, Akkorde und Stimmung.
+    const c = new Float32Array(12); let e = 0, maxM = 0;
+    for (let k = 1; k < 4096; k++) { if (tk[k] >= 0) c[tk[k]] += Math.sqrt(mono[k]); e += mono[k] * mono[k]; }
+    for (let k = tVon; k <= tBis; k++) if (mono[k] > maxM) maxM = mono[k];
+    const P = new Float32Array(TON_ZAHL * TON_FEIN);
+    if (maxM > 0) for (let k = tVon; k <= tBis; k++) {
+      const m = mono[k]; if (m <= maxM * 0.003 || m <= mono[k - 1] || m < mono[k + 1]) continue;
+      const a = Math.log(mono[k - 1] + 1e-15), b = Math.log(m), cc = Math.log(mono[k + 1] + 1e-15), z = a - 2 * b + cc;
+      const d = z < 0 ? Math.max(-0.5, Math.min(0.5, 0.5 * (a - cc) / z)) : 0, f = (k + d) * hz, amp = Math.exp(b - 0.25 * (a - cc) * d);
+      const pos = TON_FEIN * (69 + 12 * Math.log2(f / 440) - TON_VON), i = Math.floor(pos);
+      if (i < 0 || i + 1 >= P.length) continue;
+      P[i] += amp * (i + 1 - pos); P[i + 1] += amp * (pos - i);
     }
+    this.rahmen.push({ t, c: Array.from(c), e, P });
     // Spitzen im Spektrum der Mitte (höchstens 40 dB unter der lautesten), Frequenz per Parabel verfeinert
     let max = 0; for (let k = kVon; k <= kBis; k++) if (mitte[k] > max) max = mitte[k];
     const sal = this.sal; sal.fill(0); let energie = 0;
@@ -440,7 +530,7 @@ const Ohr = {
 
   // Was gerade klingt (für die Anzeige beim Zuhören): Akkord aus der letzten Sekunde
   jetzt() {
-    const r = this.rahmen.slice(-Math.max(3, Math.round(this.sr / 2048 / this.tempo)));
+    const r = this.rahmen.slice(-Math.max(3, Math.round(this.sr / 1024 / this.tempo)));
     if (!r.length) return null;
     const c = new Array(12).fill(0); for (const x of r) for (let i = 0; i < 12; i++) c[i] += x.c[i];
     return { akkord: besterAkkord(c), chroma: c, energie: r[r.length - 1].e };
@@ -448,8 +538,132 @@ const Ohr = {
 };
 
 /* =====================================================================================
-   Auswerten: aus den Merkmalen wird ein Song (Tempo, Takte, Akkorde, Bass, Melodie)
+   Auswerten: aus den Merkmalen wird ein Song (Tempo, Takte, Akkorde, Bass, Anschlag, Melodie)
+   Schläge und Tempo aus den Einsätzen, dann alles auf einem Sechzehntel-Raster:
+   – Bass: die tatsächlich gespielten Töne mit Rhythmus und Oktave (Obertöne + Viterbi, Anschläge aus der Hüllkurve)
+   – Akkorde: je Achtel, nach Abzug der Obertöne, mit Hilfe des Basstons; Wechsel auf jedem Schlag möglich
+   – Anschlag: das Rhythmusmuster von Gitarre und Klavier aus der Stereo-Seite
    ===================================================================================== */
+/* =====================================================================================
+   Notenohr: Basic Pitch (Spotify, Apache-2.0) hört alle gespielten Noten heraus, mehrstimmig.
+   Ein kleines neuronales Netz (TensorFlow.js, Datei tf.min.js, Modell in modell/) bekommt den Ton
+   als Mono mit 22 050 Hz in Fenstern von 2 Sekunden und gibt je 11,6 ms für 88 Tasten aus, wie
+   sicher dort ein Ton klingt (F) und wie sicher dort einer beginnt (O). notenAus() macht daraus
+   Noten – nachgebaut nach outputToNotesPoly aus @spotify/basic-pitch.
+   ===================================================================================== */
+const BP = { sr: 22050, hop: 256, n: 43844, rand: 3840, schritt: 36164, tasten: 88, fps: 172 };
+BP.versatz = (BP.hop / BP.sr) * (BP.fps - BP.n / BP.hop) + 0.0018;
+const bpZeit = (f) => (f * BP.hop) / BP.sr - BP.versatz * Math.floor(f / BP.fps);
+// Rahmen → Noten. F, O: Arrays von Float32Array(88)
+function notenAus(F, O, ein = 0.5, rahmen = 0.3, minLaenge = 5, toleranz = 11) {
+  const n = F.length, K = BP.tasten; if (n < 3) return [];
+  // Einsätze auch aus dem Anstieg der Rahmen ableiten (wie inferOnsets)
+  let oMax = 0, dMax = 0; const D = [];
+  for (let i = 0; i < n; i++) {
+    const d = new Float32Array(K);
+    if (i >= 2) for (let k = 0; k < K; k++) d[k] = Math.max(0, Math.min(F[i][k] - F[i - 1][k], F[i][k] - F[i - 2][k]));
+    D.push(d); for (let k = 0; k < K; k++) { if (d[k] > dMax) dMax = d[k]; if (O[i][k] > oMax) oMax = O[i][k]; }
+  }
+  const E = D.map((d, i) => { const e = new Float32Array(K); for (let k = 0; k < K; k++) e[k] = Math.max(O[i][k], dMax ? oMax * d[k] / dMax : 0); return e; });
+  const starts = [];
+  for (let k = 0; k < K; k++) for (let i = 0; i < n; i++) { const v = E[i][k]; if (v > ein && (i === 0 || v > E[i - 1][k]) && (i === n - 1 || v > E[i + 1][k])) starts.push([i, k]); }
+  starts.sort((a, b) => b[0] - a[0] || b[1] - a[1]);   // von hinten nach vorn, wie das Original
+  const rest = F.map((r) => r.slice()), noten = [];
+  const loesche = (j, k) => { rest[j][k] = 0; if (k < K - 1) rest[j][k + 1] = 0; if (k > 0) rest[j][k - 1] = 0; };
+  for (const [s, k] of starts) {
+    if (s >= n - 1) continue;
+    let i = s + 1, z = 0;
+    while (i < n - 1 && z < toleranz) { z = rest[i][k] < rahmen ? z + 1 : 0; i++; }
+    i -= z;
+    if (i - s <= minLaenge) continue;
+    let a = 0; for (let j = s; j < i; j++) { a += F[j][k]; loesche(j, k); }
+    noten.push({ s, e: i, k, a: a / (i - s) });
+  }
+  // Melodia-Trick: übrige starke Energie ohne erkannten Einsatz als Noten nehmen, stärkste zuerst
+  const kand = [];
+  for (let i = 0; i < n; i++) for (let k = 0; k < K; k++) if (rest[i][k] > rahmen) kand.push([rest[i][k], i, k]);
+  kand.sort((a, b) => b[0] - a[0]);
+  for (const [, m, k] of kand) {
+    if (rest[m][k] <= rahmen) continue;
+    rest[m][k] = 0;
+    let i = m + 1, z = 0;
+    while (i < n - 1 && z < toleranz) { z = rest[i][k] < rahmen ? z + 1 : 0; loesche(i, k); i++; }
+    const ende = i - 1 - z;
+    i = m - 1; z = 0;
+    while (i > 0 && z < toleranz) { z = rest[i][k] < rahmen ? z + 1 : 0; loesche(i, k); i--; }
+    const anfang = i + 1 + z;
+    if (ende - anfang <= minLaenge) continue;
+    let a = 0; for (let j = anfang; j < ende; j++) a += F[j][k];
+    noten.push({ s: anfang, e: ende, k, a: a / (ende - anfang) });
+  }
+  return noten.map((x) => ({ t: bpZeit(x.s), d: bpZeit(x.e) - bpZeit(x.s), m: x.k + 21, a: x.a })).sort((a, b) => a.t - b.t || a.m - b.m);
+}
+
+// Aufnahme fürs Notenohr: Mono mit 22 050 Hz, laufend heruntergerechnet (Tiefpass 10 kHz, 63 Stützstellen).
+// Jedes Stück Musik ohne Unterbrechung ist eine Spur mit ihrer Songzeit am Anfang und dem Abspieltempo.
+const zuInt16 = (x) => { const y = new Int16Array(x.length); for (let i = 0; i < x.length; i++) y[i] = Math.max(-32768, Math.min(32767, Math.round(x[i] * 32767))); return y; };
+const zuFloat = (x) => { const y = new Float32Array(x.length); for (let i = 0; i < x.length; i++) y[i] = x[i] / 32768; return y; };
+const ladeSkript = (src) => new Promise((ok, fehler) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = () => fehler(new Error(src + ' lädt nicht')); document.head.append(e); });
+const Aufnahme = {
+  neu(t0, tempo, sr) {
+    const fc = 10000 / sr, N = 63, h = new Float32Array(N); let summe = 0;
+    for (let i = 0; i < N; i++) { const k = i - 31; h[i] = (k === 0 ? 2 * fc : Math.sin(2 * Math.PI * fc * k) / (Math.PI * k)) * (0.54 - 0.46 * Math.cos(2 * Math.PI * i / (N - 1))); summe += h[i]; }
+    for (let i = 0; i < N; i++) h[i] /= summe;
+    return { t0, tempo, r: sr / BP.sr, h, ein: new Float32Array(0), basis: 0, j: 0, teile: [], laenge: 0, roh: [], rsr: sr };
+  },
+  dazu(a, l, r) {
+    a.roh.push([zuInt16(l), zuInt16(r)]);
+    const n = l.length, alt = a.ein.length, ein = new Float32Array(alt + n); ein.set(a.ein);
+    for (let i = 0; i < n; i++) ein[alt + i] = (l[i] + r[i]) / 2;
+    const aus = new Float32Array(Math.ceil(n / a.r) + 2), h = a.h; let k = 0, j = a.j;
+    for (; ; j++) {
+      const c = Math.round(j * a.r); if (c + 31 >= a.basis + ein.length) break;
+      let v = 0; for (let i = 0; i < 63; i++) { const q = c + i - 31 - a.basis; if (q >= 0) v += ein[q] * h[i]; }
+      aus[k++] = v;
+    }
+    a.j = j; a.teile.push(aus.subarray(0, k)); a.laenge += k;
+    const weg = Math.round(j * a.r) - 31 - a.basis;
+    if (weg > 0) { a.ein = ein.slice(weg); a.basis += weg; } else a.ein = ein;
+  },
+  ganz(a) { const x = new Float32Array(a.laenge); let o = 0; for (const t of a.teile) { x.set(t, o); o += t.length; } return x; },
+};
+// Das Netz: TensorFlow.js und das Modell werden erst geladen, wenn jemand zuhören will (2,6 MB, liegen der Karte bei)
+const Notenohr = {
+  bereit: null,
+  lade() {
+    if (!this.bereit) this.bereit = (async () => {
+      const skript = (src) => new Promise((ok, fehler) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = () => fehler(new Error(src + ' lädt nicht')); document.head.append(e); });
+      await skript('tf.min.js'); await skript('modell.js');
+      const M = window.NOTENOHR_MODELL, roh = atob(M.daten), bin = new Uint8Array(roh.length);
+      for (let i = 0; i < roh.length; i++) bin[i] = roh.charCodeAt(i);
+      await tf.ready();
+      return tf.loadGraphModel(tf.io.fromMemory({ modelTopology: M.topologie, weightSpecs: M.gewichte, weightData: bin.buffer }));
+    })().catch((e) => { this.bereit = null; throw e; });
+    return this.bereit;
+  },
+  // Alle Spuren durchs Netz schicken; liefert Noten {t, d, m, a} in Songzeit
+  async hoere(spuren, fortschritt) {
+    const modell = await this.lade(), noten = [], gesamt = spuren.reduce((x, a) => x + a.laenge, 0) || 1; let fertig = 0;
+    for (const a of spuren) {
+      if (a.laenge >= BP.sr) {
+        const x = Aufnahme.ganz(a), F = [], O = [], zahl = Math.floor(x.length * 86 / BP.sr);
+        for (let start = -BP.rand; F.length < zahl && start < x.length; start += BP.schritt) {
+          const fenster = new Float32Array(BP.n), von = Math.max(0, start), bis = Math.min(x.length, start + BP.n);
+          if (bis > von) fenster.set(x.subarray(von, bis), von - start);
+          const ein = tf.tensor(fenster, [1, BP.n, 1]), [f, o] = modell.execute(ein, ['Identity_1', 'Identity_2']);
+          const fd = await f.data(), od = await o.data(); tf.dispose([ein, f, o]);
+          for (let i = 15; i < fd.length / BP.tasten - 15 && F.length < zahl; i++) { F.push(fd.slice(i * BP.tasten, (i + 1) * BP.tasten)); O.push(od.slice(i * BP.tasten, (i + 1) * BP.tasten)); }
+          if (fortschritt) fortschritt((fertig + bis) / gesamt);
+          await new Promise((weiter) => setTimeout(weiter));   // der Bildschirm darf zwischendurch atmen
+        }
+        for (const n of notenAus(F, O)) noten.push({ t: a.t0 + n.t * a.tempo, d: n.d * a.tempo, m: n.m, a: n.a });
+      }
+      fertig += a.laenge;
+    }
+    return noten.sort((x, y) => x.t - y.t);
+  },
+};
+
 const VORLAGEN = [];  // 24 Akkorde: 12 Dur, 12 Moll
 for (let r = 0; r < 12; r++) for (const m of [0, 1]) {
   const v = new Array(12).fill(0); v[r] = 1; v[mod12(r + (m ? 3 : 4))] = 1; v[mod12(r + 7)] = 1;
@@ -479,6 +693,190 @@ function findeTonart(chroma) {
   return best;
 }
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 0; };
+const quantil = (a, q) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(q * s.length))] : 0; };
+
+// Stimmung: Viele Aufnahmen liegen etwas neben 440 Hz. Wo im 20-Cent-Raster sammeln sich die Spitzen? (in Fächern, −2,5 bis 2,5)
+function stimmungAus(R) {
+  let x = 0, y = 0;
+  for (const r of R) for (let i = 0; i < r.P.length; i++) { const v = r.P[i]; if (!v) continue; const w = Math.sqrt(v), a = 2 * Math.PI * (i % TON_FEIN) / TON_FEIN; x += w * Math.cos(a); y += w * Math.sin(a); }
+  return Math.atan2(y, x) / (2 * Math.PI) * TON_FEIN;
+}
+// Tonspektrum (20-Cent-Fächer) zu Halbtönen, um die Stimmung verschoben; addiert in H
+function halbtoene(P, stimmung, H) {
+  for (let j = 0; j < TON_ZAHL; j++) {
+    const mitte = j * TON_FEIN + stimmung; let s = 0;
+    for (let i = Math.max(0, Math.ceil(mitte - 2.5)); i <= Math.min(P.length - 1, Math.floor(mitte + 2.5)); i++) s += P[i] * Math.max(0, 1 - Math.abs(i - mitte) / 3);
+    H[j] += s;
+  }
+}
+
+/* Basslinie. Ein Basston hat Obertöne auf Oktave, Duodezime, Doppeloktave …; je Sechzehntel bekommt jeder
+   Kandidat (E1 bis D3) Punkte für seinen Grundton und seine Obertöne. Fehlt der Grundton ganz, ist es eher
+   der Oberton eines tieferen Tons. Dann verfolgt Viterbi die Linie über die Sechzehntel: bleiben ist billig,
+   springen kostet etwas, Pause auch. Ein kräftiger Einsatz im Tiefen schlägt denselben Ton neu an. */
+const BASS = { von: 28, bis: 52, ober: [0, 12, 19, 24, 28], gew: [1, 0.85, 0.6, 0.45, 0.35], pause: 0.3, wechsel: 1.2, sprung: 0.04, still: 1.6, neu: 0.85, tiefer: 0.012 };
+function basslinie(S16, raster, E, sr, ruhe, NB, NE) {
+  const K = S16.length, zahl = BASS.bis - BASS.von + 1, sal = [];
+  for (const s of S16) {
+    const w = new Float32Array(zahl), q = (m) => (m - TON_VON < TON_ZAHL ? Math.sqrt(s.H[m - TON_VON]) : 0);
+    if (s.e >= ruhe && s.n) for (let i = 0; i < zahl; i++) {
+      const m = BASS.von + i; let v = 0;
+      for (let h = 0; h < BASS.ober.length; h++) v += BASS.gew[h] * q(m + BASS.ober[h]);
+      const grund = q(m), okt = q(m + 12);
+      v *= 0.35 + 0.65 * Math.min(1, grund / (0.6 * okt + 1e-12));   // ohne eigenen Grundton: eher ein Oberton
+      w[i] = v * (1 - BASS.tiefer * i);
+    }
+    sal.push(w);
+  }
+  const bezug = quantil(sal.map((w) => Math.max(...w)), 0.8) || 1;
+  // Noten aus dem Notenohr: der tiefste klingende Ton zählt voll, andere tiefe Töne (Gitarre, Klavier) wenig
+  if (NB) for (let k = 0; k < K; k++) {
+    let tiefster = -1; for (let i = 0; i < zahl; i++) if (NB[k][BASS.von + i] > 0.15) { tiefster = i; break; }
+    for (let i = 0; i < zahl; i++) { const v = NB[k][BASS.von + i]; if (v > 0) sal[k][i] += NOTEN.bass * bezug * Math.min(1, v / 0.5) * (i === tiefster ? 1 : 0.3); }
+  }
+  // Viterbi: Zustand 0 = Pause, i + 1 = Ton BASS.von + i
+  let vor = new Float32Array(zahl + 1); const zurueck = [];
+  for (let k = 0; k < K; k++) {
+    const em = new Float32Array(zahl + 1); em[0] = Math.log(BASS.pause);
+    for (let i = 0; i < zahl; i++) em[i + 1] = Math.log(sal[k][i] / bezug + 0.02);
+    const neu = new Float32Array(zahl + 1), von = new Int16Array(zahl + 1);
+    for (let z = 0; z <= zahl; z++) {
+      let best = -Infinity, bz = 0;
+      for (let y = 0; y <= zahl; y++) {
+        const kosten = y === z ? 0 : y === 0 || z === 0 ? BASS.still : BASS.wechsel + BASS.sprung * Math.abs(y - z);
+        const w = vor[y] - kosten; if (w > best) { best = w; bz = y; }
+      }
+      neu[z] = best + em[z]; von[z] = bz;
+    }
+    zurueck.push(von); vor = neu;
+  }
+  let z = 0; for (let y = 1; y <= zahl; y++) if (vor[y] > vor[z]) z = y;
+  const slots = new Array(K);
+  for (let k = K - 1; k >= 0; k--) { slots[k] = z ? BASS.von + z - 1 : null; z = zurueck[k][z]; }
+  // Noten: gleiche Töne zusammen, außer der Ton wird neu angeschlagen. Das zeigt die Hüllkurve seiner Obertöne
+  // im kurzen Spektrum (21 ms): Sie springt zu Beginn des Sechzehntels deutlich nach oben.
+  const fachHz = sr / 1024, huelle = (m, i) => { const f = 440 * 2 ** ((m - 69) / 12); let s = 0; for (let h = 1; h <= 6; h++) { const k = Math.round(h * f / fachHz) - 1; if (k >= 1 && k < 12) s += E[i].tb[k]; } return Math.log(s + 1e-9); };
+  const anschlag = (m, k) => {
+    const t = raster[k]; let i = 0, lo = 0, hi = E.length - 1;
+    while (lo < hi) { const mi = (lo + hi) >> 1; if (E[mi].t < t - 0.07) lo = mi + 1; else hi = mi; } i = lo;
+    let vorher = Infinity, nachher = -Infinity;
+    for (; i < E.length && E[i].t < t + 0.06; i++) { const v = huelle(m, i); if (E[i].t < t - 0.005) vorher = Math.min(vorher, v); else nachher = Math.max(nachher, v); }
+    return nachher - vorher;
+  };
+  const noten = [];
+  for (let k = 0; k < K;) {
+    if (slots[k] === null) { k++; continue; }
+    let e = k + 1; while (e < K && slots[e] === slots[k] && anschlag(slots[k], e) < BASS.neu && !(NE && NE[e][slots[k]] > NOTEN.neu)) e++;
+    noten.push({ p: k, d: e - k, m: slots[k] }); k = e;
+  }
+  return { slots, noten };
+}
+
+// Obertöne abziehen: Jeder Ton klingt auch auf Oktave, Duodezime, Doppeloktave und großer Terz darüber (5. Oberton).
+// Von unten nach oben zieht jeder Ton seine erwarteten Obertöne von den höheren ab. Sonst klingt jedes Moll nach Dur.
+const OBERTON = [[12, 0.6], [19, 0.45], [24, 0.35], [28, 0.3], [31, 0.25], [34, 0.2], [36, 0.2]];
+function ohneObertoene(H) {
+  const a = new Float32Array(TON_ZAHL); for (let j = 0; j < TON_ZAHL; j++) a[j] = Math.sqrt(H[j]);
+  for (let j = 0; j < TON_ZAHL; j++) if (a[j] > 0) for (const [o, g] of OBERTON) if (j + o < TON_ZAHL) a[j + o] = Math.max(0, a[j + o] - g * AKK.ober * a[j]);
+  return a;
+}
+// Wiederholungen finden und abstimmen lassen
+const WDH = { block: 4, min: 3, weg: 0.34, dazu: 0.67, stark: 0.4, sicher: 0.6 };
+function wiederholungen(takte) {
+  const zeichen = (t) => t.c.map((c, i) => (c ? c.r + (c.m ? 'm' : '') : '-') + '@' + (t.p ? t.p[i] : i * 8)).join('/'), m = new Map();
+  for (let t = 0; t + WDH.block <= takte.length; t += WDH.block) { const sig = takte.slice(t, t + WDH.block).map(zeichen).join(' '); if (!m.has(sig)) m.set(sig, []); m.get(sig).push(t); }
+  return [...m.values()].filter((g) => g.length >= WDH.min);
+}
+function abstimmen(noten, gruppen, stark, einstimmig) {
+  const lang = WDH.block * 16; let aus = noten.slice();
+  for (const g of gruppen) {
+    const je = g.map((t) => aus.filter((n) => n.p >= t * 16 && n.p < t * 16 + lang)), zahl = new Map();
+    je.forEach((liste, i) => { for (const n of liste) { const rel = n.p - g[i] * 16, k = rel * 128 + n.m, z = zahl.get(k) || { n: 0, bsp: n, rel }; z.n++; if ((n.v || 0) > (z.bsp.v || 0)) z.bsp = n; zahl.set(k, z); } });
+    const weg = new Set(), dazu = [];
+    if (einstimmig) je.forEach((liste, i) => { for (const n of liste) if (zahl.get((n.p - g[i] * 16) * 128 + n.m).n / g.length < WDH.weg && !stark(n)) weg.add(n); });
+    for (const z of zahl.values()) if (z.n / g.length >= WDH.dazu) g.forEach((t, i) => {
+      const p = t * 16 + z.rel;
+      if (je[i].some((n) => n.p === p && n.m === z.bsp.m)) return;
+      if (einstimmig) { const quer = je[i].filter((n) => !weg.has(n) && n.p < p + z.bsp.d && n.p + n.d > p); if (quer.some(stark)) return; for (const n of quer) weg.add(n); }
+      dazu.push({ ...z.bsp, p });
+    });
+    aus = aus.filter((n) => !weg.has(n)).concat(dazu);
+  }
+  aus.sort((a, b) => a.p - b.p || a.m - b.m);
+  if (einstimmig) for (let i = 0; i + 1 < aus.length; i++) if (aus[i].p + aus[i].d > aus[i + 1].p) aus[i].d = Math.max(1, aus[i + 1].p - aus[i].p);
+  return aus;
+}
+// Schlagzeug aus den Einsätzen je Sechzehntel: Kick = Einsatz im Tiefen, Snare = Mitte und Höhen zugleich (Rauschen),
+// Hi-Hat = Höhen. Je Block von vier Takten bleibt, was in mindestens der Hälfte der Takte an dieser Stelle kommt:
+// So spielt die Band den Groove des Songs, einzelne Fehlgriffe fallen weg. Stille Takte bleiben still.
+const DRUM = { ohneKick: 0.8, q: 0.97, kick: 0.7, snare: 0.7, hat: 0.4, block: 4, leise: 0.25 };
+function schlagzeugAus(lo, mi, hi, versatz, zahl) {
+  const norm = (x) => { const q = quantil(Array.from(x).filter((v) => v > 0), DRUM.q) || 1; return (k) => Math.min(1.5, (x[k] || 0) / q); };
+  const L = norm(lo), M = norm(mi), H = norm(hi);
+  const spur = [(i) => L(i), (i) => Math.max(0, Math.min(M(i), 1.5 * H(i)) - DRUM.ohneKick * L(i)), (i) => H(i)], schwelle = [DRUM.kick, DRUM.snare, DRUM.hat];
+  const aus = [];
+  for (let b = 0; b < zahl; b += DRUM.block) {
+    const n = Math.min(DRUM.block, zahl - b), m = [0, 0, 0];
+    for (let x = 0; x < 3; x++) {
+      // Mittlere Stärke je Stelle im Takt über den Block: Was zum Groove gehört, kommt jedes Mal
+      const mittel = new Float32Array(16);
+      for (let t = 0; t < n; t++) for (let p = 0; p < 16; p++) mittel[p] += spur[x](versatz + (b + t) * 16 + p) / n;
+      const spitze = Math.max(...mittel);
+      if (spitze < DRUM.leise) continue;   // hier spielt das Instrument nicht
+      for (let p = 0; p < 16; p++) if (mittel[p] >= schwelle[x] * spitze) m[x] |= 1 << p;
+    }
+    const beide = m[0] & m[1]; if (beide) { const sn = spurStaerker(spur, versatz, b, n, beide); m[1] = (m[1] & ~beide) | sn; m[0] = (m[0] & ~beide) | (beide & ~sn); }   // Kick und Snare zugleich: die stärkere bleibt
+    for (let i = 0; i < n; i++) aus.push(m.slice());
+  }
+  return aus;
+}
+// Für Stellen, an denen Kick und Snare beide anschlagen: Bitmaske der Stellen, an denen die Snare stärker ist
+function spurStaerker(spur, versatz, b, n, maske) {
+  let r = 0;
+  for (let p = 0; p < 16; p++) if ((maske >> p) & 1) { let k = 0, s = 0; for (let t = 0; t < n; t++) { const i = versatz + (b + t) * 16 + p; k += spur[0](i); s += spur[1](i); } if (s > k) r |= 1 << p; }
+  return r;
+}
+// Anschlag-Muster eines Takts aus den Einsätzen der Stereo-Seite: [[Sechzehntel, Länge], …] oder null
+const ANS = { schwelle: 0.5, stereo: 0.15 };
+function anschlagAus(seite, mitte, versatz, zahl) {
+  const s = Array.from(seite.slice(versatz, versatz + zahl * 16)), m = Array.from(mitte.slice(versatz, versatz + zahl * 16));
+  if (zahl < 2 || median(s) < ANS.stereo * median(m)) return null;
+  const A = new Array(16).fill(0); s.forEach((x, i) => { A[i % 16] += x; });
+  const max = Math.max(...A), min = Math.min(...A), stellen = [];   // gemessen zwischen schwächster und stärkster Stelle
+  for (let p = 0; p < 16; p++) if (p === 0 || A[p] - min >= ANS.schwelle * (max - min)) stellen.push(p);
+  return anschlagAusStellen(stellen);
+}
+function anschlagAusStellen(stellen) { const s = [...new Set([0, ...stellen])].sort((a, b) => a - b); return s.map((p, i) => [p, (s[i + 1] ?? 16) - p]); }
+// Akkorde je Achtel: Passung zu 24 Dreiklängen plus Basston, dazu Pause; Wechsel kostet etwas, zwischen den Schlägen mehr (Viterbi)
+const NOTEN = { bass: 0.2, akk: 0.3, neu: 0.25, von: 48, bis: 88, leise: 0.3, sicher: 0.45, stimmen: 5 };   // Gewicht der Noten aus dem Notenohr
+const AKK = { leiter: 0.04, wechsel: 0.26, zwischen: 0.15, bass: 0.2, pause: 0.45, von: 36, bis: 84, tiefGew: 0.5, ober: 0.8 };
+// Akkorde der Tonart (Dur: I ii iii IV V vi, dazu ♭VII; Moll: i III iv v V VI VII)
+function eigeneAkkorde(tonart) {
+  const r = tonart.r, liste = tonart.moll ? [[0, 1], [3, 0], [5, 1], [7, 1], [7, 0], [8, 0], [10, 0]] : [[0, 0], [2, 1], [4, 1], [5, 0], [7, 0], [9, 1], [10, 0]];
+  return new Set(liste.map(([i, m]) => mod12(r + i) * 2 + m));
+}
+function akkordFolge(proAchtel, ruhe, tonart) {
+  const eigen = tonart ? eigeneAkkorde(tonart) : null;
+  const Z = VORLAGEN.length + 1;   // Zustand 24 = Pause (kein Akkord)
+  let vor = new Float32Array(Z); const pfad = [];
+  for (let j = 0; j < proAchtel.length; j++) {
+    const s = proAchtel[j], still = s.n === 0 || s.e < ruhe, c = normiere(s.c), bsum = s.b.reduce((x, y) => x + y, 0) || 1;
+    const emission = VORLAGEN.map((v) => 0.5 * (still ? 0 : passung(c, v.v) + (s.cn ? NOTEN.akk * passung(s.cn, v.v) : 0) + AKK.bass * (s.b[v.r] / bsum) + 0.1 * AKK.bass * (s.b[mod12(v.r + (v.m ? 3 : 4))] + s.b[mod12(v.r + 7)]) / bsum));
+    if (eigen) VORLAGEN.forEach((v, z) => { if (eigen.has(v.r * 2 + v.m)) emission[z] += AKK.leiter; });
+    emission.push(0.5 * (still ? 1 : AKK.pause));
+    const neu = new Float32Array(Z), von = new Int16Array(Z);
+    let bestVor = 0; for (let z = 1; z < Z; z++) if (vor[z] > vor[bestVor]) bestVor = z;
+    for (let z = 0; z < Z; z++) {
+      const bleiben = vor[z], wechseln = vor[bestVor] - AKK.wechsel - (j % 2 ? AKK.zwischen : 0);
+      if (j === 0 || bleiben >= wechseln) { neu[z] = bleiben + emission[z]; von[z] = z; } else { neu[z] = wechseln + emission[z]; von[z] = bestVor; }
+    }
+    pfad.push(von); vor = neu;
+  }
+  let z = 0; for (let k = 1; k < Z; k++) if (vor[k] > vor[z]) z = k;
+  const akkorde = new Array(proAchtel.length);
+  for (let j = proAchtel.length - 1; j >= 0; j--) { akkorde[j] = z === 24 ? null : { r: VORLAGEN[z].r, m: VORLAGEN[z].m }; z = pfad[j][z]; }
+  return akkorde;
+}
 
 function werteAus(titel) {
   const E = [...Ohr.einsaetze].sort((a, b) => a.t - b.t), R = [...Ohr.rahmen].sort((a, b) => a.t - b.t);
@@ -529,64 +927,151 @@ function werteAus(titel) {
   let zaehler = 0, nenner = 0; schlaege.forEach((t, i) => { zaehler += (i - mi) * (t - mt); nenner += (i - mi) ** 2; });
   const bpm = Math.round(600 / (zaehler / nenner || median(abstaende))) / 10;
 
-  // 4. Tonklassen je Schlag mitteln
-  const proSchlag = [];
-  for (let j = 0, i = 0; j < schlaege.length; j++) {
-    const a = schlaege[j], b = j + 1 < schlaege.length ? schlaege[j + 1] : a + 60 / bpm;
-    const c = new Array(12).fill(0), ba = new Array(12).fill(0); let e = 0, n = 0;
-    while (i < R.length && R[i].t < a) i++;
-    for (let k = i; k < R.length && R[k].t < b; k++) { for (let x = 0; x < 12; x++) { c[x] += R[k].c[x]; ba[x] += R[k].b[x]; } e += R[k].e; n++; }
-    proSchlag.push({ c, b: ba, e: n ? e / n : 0, n });
+  // 4. Stimmung der Aufnahme, dann je Sechzehntel (Raster aus den Schlägen) das gemittelte Tonspektrum in Halbtönen
+  const stimmung = stimmungAus(R);
+  const raster = [];   // Beginn jedes Sechzehntels
+  for (let j = 0; j + 1 < schlaege.length; j++) for (let q = 0; q < 4; q++) raster.push(schlaege[j] + q * (schlaege[j + 1] - schlaege[j]) / 4);
+  raster.push(schlaege[schlaege.length - 1]);
+  const S16 = [];      // je Sechzehntel: H (Halbtöne MIDI 24–97), e (Energie), n (Messungen)
+  for (let k = 0, i = 0; k + 1 < raster.length; k++) {
+    const H = new Float32Array(TON_ZAHL); let e = 0, n = 0;
+    while (i < R.length && R[i].t < raster[k]) i++;
+    for (let x = i; x < R.length && R[x].t < raster[k + 1]; x++) { halbtoene(R[x].P, stimmung, H); e += R[x].e; n++; }
+    if (n) for (let j = 0; j < TON_ZAHL; j++) H[j] /= n;
+    S16.push({ H, e: n ? e / n : 0, n });
   }
-  const ruhe = median(proSchlag.map((s) => s.e)) * 0.03;
+  // Einsätze je Sechzehntel (tief = Bass und Kick, Mitte = Anschläge), jeweils kurz um den Beginn herum
+  const einsatzBei = (feld) => { const o = new Float32Array(raster.length - 1); for (let k = 0, i = 0; k + 1 < raster.length; k++) { const a = raster[k] - 0.03, b = raster[k] + Math.min(0.04, (raster[k + 1] - raster[k]) / 2); while (i < E.length && E[i].t < a) i++; for (let x = i; x < E.length && E[x].t < b; x++) o[k] = Math.max(o[k], E[x][feld]); } return o; };
+  const tief = einsatzBei('lo');
+  const ruhe = median(S16.map((s) => s.e)) * 0.03;
+  // 4b. Noten des Notenohrs je Sechzehntel: NB = wie stark klingt jede Taste (MIDI), NE = wie stark setzt sie hier ein
+  const K16 = raster.length - 1, mitNoten = !!(Ohr.noten && Ohr.noten.length > 20);
+  const NB = mitNoten ? Array.from({ length: K16 }, () => new Float32Array(128)) : null, NE = mitNoten ? Array.from({ length: K16 }, () => new Float32Array(128)) : null;
+  if (mitNoten) for (const n of Ohr.noten) {
+    let lo = 0, hi = K16; while (lo < hi) { const mi = (lo + hi) >> 1; if (raster[mi + 1] <= n.t) lo = mi + 1; else hi = mi; }
+    for (let k = lo; k < K16 && raster[k] < n.t + n.d; k++) { const ueber = Math.min(raster[k + 1], n.t + n.d) - Math.max(raster[k], n.t); if (ueber > 0) NB[k][n.m] += n.a * ueber / (raster[k + 1] - raster[k]); }
+    if (lo < K16) { const lang = raster[lo + 1] - raster[lo], k = n.t - raster[lo] > lang / 2 ? lo + 1 : lo; if (k < K16 && Math.abs(n.t - raster[k]) < lang * 0.45) NE[k][n.m] = Math.max(NE[k][n.m], n.a); }
+  }
 
-  // 5. Akkorde je Schlag (Viterbi): gute Passung, aber nicht bei jedem Schlag wechseln
-  const Z = VORLAGEN.length + 1, WECHSEL = 0.22;   // Zustand 24 = Pause (kein Akkord)
-  let vor = new Float32Array(Z), pfad = [];
-  for (let j = 0; j < proSchlag.length; j++) {
-    const s = proSchlag[j], still = s.n === 0 || s.e < ruhe, c = normiere(s.c), bmax = Math.max(...s.b) || 1;
-    const emission = VORLAGEN.map((v) => still ? 0 : passung(c, v.v) + 0.25 * s.b[v.r] / bmax);   // der Bass sagt viel über den Grundton
-    emission.push(still ? 1 : 0.45);
-    const neu = new Float32Array(Z), von = new Int16Array(Z);
-    let bestVor = 0; for (let z = 1; z < Z; z++) if (vor[z] > vor[bestVor]) bestVor = z;
-    for (let z = 0; z < Z; z++) {
-      const bleiben = vor[z], wechseln = vor[bestVor] - WECHSEL;
-      if (j === 0 || bleiben >= wechseln) { neu[z] = bleiben + emission[z]; von[z] = z; } else { neu[z] = wechseln + emission[z]; von[z] = bestVor; }
+  // 5. Die Basslinie: echte Töne mit Rhythmus und Oktave
+  const bassRoh = basslinie(S16, raster, E, Ohr.sr, ruhe, NB, NE);
+
+  // 6. Akkorde je Achtel (Viterbi), der Basston hilft beim Grundton. Wechsel zwischen den Schlägen sind möglich
+  //    (z. B. eine Achtel vor der Eins vorgezogen), kosten aber mehr
+  const proAchtel = [];
+  for (let j = 0; 2 * j + 1 < S16.length; j++) {
+    const c = new Array(12).fill(0), bc = new Array(12).fill(0), cn = new Array(12).fill(0); let e = 0, n = 0;
+    for (let q = 0; q < 2; q++) {
+      const s = S16[j * 2 + q];
+      if (NB) for (let m = AKK.von; m <= AKK.bis; m++) cn[mod12(m)] += NB[j * 2 + q][m] * (m < 48 ? AKK.tiefGew : 1);
+      const a = ohneObertoene(s.H);
+      for (let m = AKK.von; m <= AKK.bis; m++) c[mod12(m)] += a[m - TON_VON] * (m < 48 ? AKK.tiefGew : 1);
+      const b = bassRoh.slots[j * 2 + q]; if (b !== null) bc[mod12(b)] += q === 0 ? 1.5 : 1;
+      e += s.e; n += s.n;
     }
-    pfad.push(von); vor = neu;
+    proAchtel.push({ c, b: bc, e: e / 2, n, cn: cn.some((x) => x > 0.05) ? normiere(cn) : null });
   }
-  let z = 0; for (let k = 1; k < Z; k++) if (vor[k] > vor[z]) z = k;
-  const akkorde = new Array(proSchlag.length);
-  for (let j = proSchlag.length - 1; j >= 0; j--) { akkorde[j] = z === 24 ? null : { r: VORLAGEN[z].r, m: VORLAGEN[z].m }; z = pfad[j][z]; }
+  // Tonart vorab aus allen Tönen: Akkorde der Tonart sind wahrscheinlicher (hilft, wo niemand die Terz spielt)
+  const gesamt = new Array(12).fill(0); for (const s of proAchtel) for (let i = 0; i < 12; i++) gesamt[i] += s.c[i] + (s.cn ? s.cn[i] : 0);
+  const tonart = findeTonart(gesamt);
+  const achtel = akkordFolge(proAchtel, ruhe, tonart);
   const gleich = (a, b) => (a === null && b === null) || (a && b && a.r === b.r && a.m === b.m);
+  const akkorde = [];   // je Schlag der Akkord auf dem Schlag (für Tonart und Eins)
+  for (let j = 0; 2 * j < achtel.length; j++) akkorde.push(achtel[2 * j]);
 
-  // 6. Wo ist die Eins? Dort, wo die Akkorde am häufigsten wechseln (4/4-Takt)
+  // 7. Wo ist die Eins? Wo die Akkorde wechseln und der Bass einsetzt (4/4-Takt). Ein vorgezogener Wechsel zählt zum nächsten Schlag
   const wechsel = [0, 0, 0, 0];
-  for (let j = 1; j < akkorde.length; j++) if (!gleich(akkorde[j], akkorde[j - 1])) wechsel[j % 4] += 1;
+  for (let e = 1; e < achtel.length; e++) if (!gleich(achtel[e], achtel[e - 1])) wechsel[Math.ceil(e / 2) % 4] += 1;
+  const tiefMittel = median(Array.from(tief).filter((x) => x > 0)) || 1;
+  for (let j = 0; j < akkorde.length; j++) wechsel[j % 4] += 0.15 * Math.min(3, tief[j * 4] / tiefMittel);
   let eins = 0; for (let p = 1; p < 4; p++) if (wechsel[p] > wechsel[eins]) eins = p;
 
-  // 7. Takte bauen: ein oder zwei Akkorde je Takt, dazu der gehörte Basston je Schlag
+  // 8. Takte bauen: Akkorde mit ihrer Position (Sechzehntel im Takt), höchstens einer je Achtel
   const takte = [];
-  for (let j = eins; j + 3 < akkorde.length; j += 4) {
-    const a = akkorde.slice(j, j + 4);
-    let c;
-    if (gleich(a[0], a[1]) && gleich(a[2], a[3]) && !gleich(a[0], a[2])) c = [a[0], a[2]];
-    else { const z = a.map((x) => a.filter((y) => gleich(x, y)).length); c = [a[z.indexOf(Math.max(...z))]]; }
-    const b = proSchlag.slice(j, j + 4).map((s) => { const m = Math.max(...s.b), sum = s.b.reduce((x, y) => x + y, 0); return m > 0 && m / sum > 0.22 ? s.b.indexOf(m) : null; });
-    takte.push({ c, b });
+  for (let j = eins; 2 * j + 7 < achtel.length; j += 4) {
+    const c = [], p = [];
+    for (let q = 0; q < 8; q++) if (!c.length || !gleich(achtel[2 * j + q], c[c.length - 1])) { c.push(achtel[2 * j + q]); p.push(q * 2); }
+    takte.push({ c, p });
   }
   let vorn = 0;   // stille Takte am Anfang und Ende weglassen
-  while (takte.length && !takte[0].c[0] && !takte[0].c[1]) { takte.shift(); vorn++; }
-  while (takte.length && !takte[takte.length - 1].c[0] && !takte[takte.length - 1].c[1]) takte.pop();
+  const leer = (t) => t.c.every((x) => !x);
+  while (takte.length && leer(takte[0])) { takte.shift(); vorn++; }
+  while (takte.length && leer(takte[takte.length - 1])) takte.pop();
   if (!takte.length) return null;
+  const erster = eins + 4 * vorn, versatz = erster * 4, zahl16 = takte.length * 16;
+  let bass = bassRoh.noten.filter((n) => n.p >= versatz && n.p < versatz + zahl16).map((n) => ({ p: n.p - versatz, d: Math.min(n.d, versatz + zahl16 - n.p), m: n.m }));
 
-  // 8. Tonart, dann die Melodie (eigene Funktion unten)
-  const gesamt = new Array(12).fill(0); for (const s of proSchlag) for (let i = 0; i < 12; i++) gesamt[i] += s.c[i];
-  const tonart = findeTonart(gesamt);
-  const noten = melodieAus(Ohr.melodie, schlaege, eins + 4 * vorn, takte, tonart);
+  // 8b. Begleitung: die gehörten Töne über dem Bass, aufs Sechzehntel gerückt. Es bleibt, was zum Akkord gehört,
+  //     dazu sichere Töne der Tonleiter (Gesang, Läufe); je Einsatz höchstens NOTEN.stimmen Töne.
+  let begleitung = null;
+  if (mitNoten) {
+    const leiter = leiterVon(tonart), beste = new Map();
+    for (const n of Ohr.noten) {
+      if (n.m < NOTEN.von || n.m > NOTEN.bis || n.a < NOTEN.leise) continue;
+      let lo = 0, hi = K16; while (lo < hi) { const mi = (lo + hi) >> 1; if (raster[mi + 1] <= n.t) lo = mi + 1; else hi = mi; }
+      if (lo >= K16) continue;
+      const k = n.t - raster[lo] > (raster[lo + 1] - raster[lo]) / 2 ? lo + 1 : lo, p = k - versatz;
+      if (p < 0 || p >= zahl16) continue;
+      let e = k + 1; while (e < K16 && raster[e] + (raster[e + 1] - raster[e]) / 2 < n.t + n.d) e++;
+      const a = achtel[k >> 1], pc = mod12(n.m), imAkkord = a && [0, a.m ? 3 : 4, 7].some((i) => mod12(a.r + i) === pc);
+      if (!imAkkord && !(leiter.has(pc) && n.a >= NOTEN.sicher)) continue;
+      const schluessel = p * 128 + n.m, vorher = beste.get(schluessel);
+      const lang = raster[k + 1] !== undefined ? raster[k + 1] - raster[k] : raster[k] - raster[k - 1];
+      if (!vorher || vorher.v < n.a) beste.set(schluessel, { p, d: Math.max(1, Math.min(e - k, 16, zahl16 - p)), m: n.m, v: Math.round(Math.min(1, n.a) * 10) / 10,
+        o: Math.round(Math.max(-0.5, Math.min(0.5, (n.t - raster[k]) / lang)) * 100) / 100, l: Math.round(Math.max(0.5, Math.min(16, n.d / lang)) * 10) / 10 });   // o: wie weit neben dem Raster, l: echte Länge (in Sechzehnteln)
+    }
+    const jeEinsatz = new Map(); for (const n of beste.values()) { if (!jeEinsatz.has(n.p)) jeEinsatz.set(n.p, []); jeEinsatz.get(n.p).push(n); }
+    begleitung = [...jeEinsatz.values()].flatMap((g) => g.sort((x, y) => y.v - x.v).slice(0, NOTEN.stimmen)).sort((x, y) => x.p - y.p || x.m - y.m);
+    if (begleitung.length < takte.length) begleitung = null;   // fast nichts erkannt: lieber Akkorde
+  }
+
+  // 8c. Wiederholungen: Abschnitte mit denselben Akkorden stimmen ab. Was nur einmal vorkommt und vom Notenohr nicht
+  //     gestützt ist, fällt weg; was fast immer kommt, wird ergänzt. Echte Abweichungen (gestützt) bleiben.
+  const gruppen = wiederholungen(takte);
+  bass = abstimmen(bass, gruppen, (n) => !!NB && NB[versatz + n.p][n.m] > WDH.stark, true);
+  if (begleitung) begleitung = abstimmen(begleitung, gruppen, (n) => n.v >= WDH.sicher, false);   // hier wird nur ergänzt, nichts gestrichen: Gesang ist in jeder Strophe anders
+  // 8d. Feines Timing für Bass und Melodie: der nächste gehörte Einsatz desselben Tons gibt Versatz und Lautstärke
+  const fein = (liste, tiefer) => {
+    if (!mitNoten) return;
+    for (const n of liste) {
+      const k = versatz + n.p, lang = raster[k + 1] - raster[k]; let best = null;
+      for (const g of Ohr.noten) { if (g.t > raster[k] + lang * 0.5) break; if (g.t < raster[k] - lang * 0.5 || mod12(g.m - n.m) !== 0 || Math.abs(g.m - n.m) > tiefer) continue; if (!best || Math.abs(g.t - raster[k]) < Math.abs(best.t - raster[k])) best = g; }
+      if (best) { n.o = Math.round((best.t - raster[k]) / lang * 100) / 100; n.v = Math.round(Math.min(1, best.a) * 10) / 10; }
+    }
+  };
+  fein(bass, 12);
+
+  // 9. Anschlag: Wo im Takt schlagen Gitarre und Klavier an? Nur Einsätze in der Stereo-Seite zählen, denn Schlagzeug,
+  //    Bass und Gesang liegen fast immer in der Mitte. Ohne Stereo (Mikrofon) bleibt das Muster des Stils.
+  const anschlag = anschlagAus(einsatzBei('si'), einsatzBei('mi'), versatz, takte.length);
+  // 9b. Schlagzeug: was wirklich gespielt wird, je Takt Kick, Snare und Hi-Hat als Bitmuster der 16 Sechzehntel
+  // Kick: Anstieg ganz unten (unter 100 Hz, die ersten zwei Zeilen des kurzen Spektrums); die Snare klingt erst darüber
+  const ganzTief = new Float32Array(raster.length - 1);
+  for (let k = 0, i = 0; k + 1 < raster.length; k++) {
+    const a = raster[k] - 0.02, b = raster[k] + Math.min(0.07, (raster[k + 1] - raster[k]) * 0.6);   // der Bauch der Kick kommt etwas nach dem Anschlag
+    while (i < E.length && E[i].t < a) i++;
+    for (let x = Math.max(4, i); x < E.length && E[x].t < b; x++) ganzTief[k] = Math.max(ganzTief[k], (E[x].tb[0] + E[x].tb[1]) - (E[x - 4].tb[0] + E[x - 4].tb[1]));
+  }
+  const drums = schlagzeugAus(ganzTief, einsatzBei('mi'), einsatzBei('hi'), versatz, takte.length);
+
+  // 10. Tonart, dann die Melodie (eigene Funktion unten)
+  // Mitte des Stereobilds je Sechzehntel (Tonhöhen-Kandidaten aus Ohr.melodie): sagt, welche der Noten gesungen wird
+  let CS = null;
+  if (mitNoten) {
+    CS = Array.from({ length: K16 }, () => new Float32Array(128));
+    const M = [...Ohr.melodie].sort((a, b) => a.t - b.t);
+    for (let k = 0, i = 0; k < K16; k++) {
+      while (i < M.length && M[i].t < raster[k]) i++;
+      for (let x = i; x < M.length && M[x].t < raster[k + 1]; x++) M[x].k.forEach((f, j) => { const m = Math.round(45 + f / 10); if (m < 128) CS[k][m] += M[x].s[j]; });
+    }
+  }
+  const alt = melodieAus(Ohr.melodie, schlaege, erster, takte, tonart);
+  const noten0 = mitNoten ? melodieMischen(alt, melodieAusNoten(NB, NE, versatz, takte.length * 16, CS), takte.length * 16) : alt;
+  const noten = noten0; fein(noten, 12);
   return {
-    titel: titel || 'Mein Song', bpm, tonart, takte, mel: noten,
-    stil: bpm < 80 ? 'ballade' : 'gerade', datum: new Date().toISOString().slice(0, 10),
+    titel: titel || 'Mein Song', bpm, tonart, takte, bass, anschlag, drums, noten: begleitung, mel: noten, format: 2,
+    zeiten: schlaege.slice(erster, erster + takte.length * 4 + 1).map((t) => Math.round(t * 1000) / 1000),   // Songzeit jedes Schlags ab Takt 1 (für den Songtext)
+    stil: 'original', datum: new Date().toISOString().slice(0, 10),
   };
 }
 
@@ -717,6 +1202,66 @@ function melodieAus(Mroh, schlaege, erster, takte, tonart) {
   return lageAnpassen(slotsZuNoten(slots));
 }
 
+// Melodie aus den Noten des Notenohrs: je Sechzehntel ein Ton (55–84) oder still, Viterbi bevorzugt
+// die oberste kräftige Stimme und ruhige Linien. Ein neuer Einsatz auf demselben Ton beginnt eine neue Note.
+const MELN = { nah: 2, fuellen: 0, mitte: 1, von: 55, bis: 84, still: 0.25, wechsel: 0.6, sprung: 0.08, hoch: 0.6, neu: 0.25 };
+function melodieAusNoten(NB, NE, start, zahl, CS) {
+  const Z = MELN.bis - MELN.von + 1, K = Math.min(zahl, NB.length - start);
+  if (K <= 0) return [];
+  const spitzen = []; for (let k = 0; k < K; k++) { let x = 0; for (let m = MELN.von; m <= MELN.bis; m++) x = Math.max(x, NB[start + k][m]); if (x > 0) spitzen.push(x); }
+  const bezug = quantil(spitzen, 0.7) || 1;
+  const cs = []; if (CS) for (let k = 0; k < K; k++) { let x = 0; for (let m = MELN.von; m <= MELN.bis; m++) x = Math.max(x, CS[start + k][m]); if (x > 0) cs.push(x); }
+  const bezugCS = quantil(cs, 0.7) || 1;
+  let vor = new Float32Array(Z + 1); const zurueck = [];
+  for (let k = 0; k < K; k++) {
+    const nb = NB[start + k], em = new Float32Array(Z + 1); em[0] = Math.log(MELN.still);
+    for (let i = 0; i < Z; i++) {
+      const m = MELN.von + i, mitte = CS ? Math.max(CS[start + k][m], 0.7 * Math.max(CS[start + k][m - 12] || 0, CS[start + k][m + 12] || 0)) : 0;
+      em[i + 1] = Math.log(Math.min(1.5, nb[m] / bezug) + 0.01) + MELN.hoch * i / Z + (CS ? MELN.mitte * Math.log(Math.min(1.5, mitte / bezugCS) + 0.05) : 0);
+    }
+    const neu = new Float32Array(Z + 1), von = new Int16Array(Z + 1);
+    for (let z = 0; z <= Z; z++) {
+      let best = -Infinity, bz = 0;
+      for (let y = 0; y <= Z; y++) { const w = vor[y] - (y === z ? 0 : y === 0 || z === 0 ? MELN.wechsel : MELN.wechsel * 0.5 + MELN.sprung * Math.abs(y - z)); if (w > best) { best = w; bz = y; } }
+      neu[z] = best + em[z]; von[z] = bz;
+    }
+    zurueck.push(von); vor = neu;
+  }
+  let z = 0; for (let y = 1; y <= Z; y++) if (vor[y] > vor[z]) z = y;
+  const slots = new Array(K); for (let k = K - 1; k >= 0; k--) { slots[k] = z ? MELN.von + z - 1 : null; z = zurueck[k][z]; }
+  const noten = [];
+  for (let k = 0; k < K;) {
+    if (slots[k] === null) { k++; continue; }
+    let e = k + 1; while (e < K && slots[e] === slots[k] && !(NE[start + e][slots[k]] > MELN.neu)) e++;
+    if (e - k > 1 || NE[start + k][slots[k]] > MELN.neu) noten.push({ p: k, d: e - k, m: slots[k] });
+    k = e;
+  }
+  return lageAnpassen(noten);
+}
+
+// Beide Melodien zusammen: die aus dem Stereobild gibt den Verlauf, die Noten den genauen Ton.
+// Liegt eine Note höchstens zwei Halbtöne (oder Oktaven) daneben, gilt ihr Ton. Lücken füllen die Noten (MELN.fuellen).
+function melodieMischen(alt, neu, zahl) {
+  const a = new Array(zahl).fill(null), b = new Array(zahl).fill(null), ein = new Set();
+  for (const n of alt) for (let k = n.p; k < Math.min(zahl, n.p + n.d); k++) a[k] = n.m;
+  for (const n of neu) { ein.add(n.p); for (let k = n.p; k < Math.min(zahl, n.p + n.d); k++) b[k] = n.m; }
+  const altEin = new Set(alt.map((n) => n.p)), slots = new Array(zahl).fill(null), anfang = new Set();
+  for (let k = 0; k < zahl; k++) {
+    if (a[k] !== null) {
+      let m = a[k];
+      if (b[k] !== null) { const d = ((b[k] - a[k]) % 12 + 18) % 12 - 6; if (Math.abs(d) <= MELN.nah) m = a[k] + d; }
+      slots[k] = m; if (altEin.has(k) || ein.has(k)) anfang.add(k);
+    } else if (MELN.fuellen && b[k] !== null) { slots[k] = b[k]; if (ein.has(k)) anfang.add(k); }
+  }
+  const noten = [];
+  for (let k = 0; k < zahl;) {
+    if (slots[k] === null) { k++; continue; }
+    let e = k + 1; while (e < zahl && slots[e] === slots[k] && !anfang.has(e)) e++;
+    noten.push({ p: k, d: e - k, m: slots[k] }); k = e;
+  }
+  return noten;
+}
+
 /* =====================================================================================
    Instrumente (alles synthetisch, im Code erzeugt)
    ===================================================================================== */
@@ -732,14 +1277,158 @@ function huelle(g, t, a, spitze, d, halt, ende) {
   g.gain.setValueAtTime(Math.max(0.0001, spitze * halt), Math.max(t + a + d, ende - 0.03));
   g.gain.exponentialRampToValueAtTime(0.0001, ende + 0.08);
 }
+/* =====================================================================================
+   Klänge: aufgenommene Einzeltöne (klang.js, aus dem Soundfont FluidR3_GM, siehe klang.LIZENZ.txt)
+   und gerechnete Instrumente. Je Spur gibt es zehn Instrumente. Eine Aufnahme wird erst entpackt,
+   wenn ihr Instrument gewählt ist; bis dahin (oder ohne klang.js) spielt ein gerechneter Ersatz.
+   Zwischen den aufgenommenen Tönen wird gezogen (schneller oder langsamer abgespielt).
+   ===================================================================================== */
+const HALTEN = new Set(['orgel', 'streicher', 'akkordeon', 'chor', 'floete', 'trompete', 'sax', 'geige', 'klarinette', 'mundharmonika', 'pfeifen']);   // Töne, die so lange klingen, wie man hält
+const Klang = {
+  puffer: {}, roh: null, laedt: null, bereitet: {},
+  lade() {
+    if (this.laedt) return this.laedt;
+    return (this.laedt = (async () => {
+      if (!window.PROBENRAUM_KLANG) await new Promise((ok, fehler) => { const s = document.createElement('script'); s.src = 'klang.js'; s.onload = ok; s.onerror = fehler; document.head.appendChild(s); });
+      this.roh = window.PROBENRAUM_KLANG; delete window.PROBENRAUM_KLANG;
+    })().catch(() => { this.laedt = null; }));
+  },
+  an(instr) { return !!this.puffer[instr]; },
+  bereite(instr) {
+    if (!instr || this.puffer[instr]) return Promise.resolve();
+    return this.bereitet[instr] || (this.bereitet[instr] = (async () => {
+      await this.lade(); const roh = this.roh?.[instr]; if (!roh) return;
+      const a = audio(), P = {};
+      await Promise.all(Object.keys(roh).map(async (m) => {
+        const bin = atob(roh[m]), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const buf = await a.decodeAudioData(bytes.buffer), x = buf.getChannelData(0), sr = buf.sampleRate;
+        let spitze = 0; for (let i = 0; i < x.length; i++) { const v = Math.abs(x[i]); if (v > spitze) spitze = v; }
+        // MP3 beginnt mit etwas Stille: den Anfang des Tons suchen, sonst käme jeder Schlag zu spät
+        let i0 = 0; while (i0 < x.length && Math.abs(x[i0]) < spitze * 0.02) i0++;
+        const p = { buf, ab: Math.max(0, i0 / sr - 0.002), spitze };
+        if (HALTEN.has(instr)) {   // Schleife im ruhigen Teil, an aufsteigenden Nulldurchgängen (sonst knackt es)
+          const null_ = (t) => { let i = Math.floor(t * sr); while (i < x.length - 1 && !(x[i] <= 0 && x[i + 1] > 0)) i++; return i / sr; };
+          const von = null_(0.8), bis = null_(Math.min(2.2, buf.duration - 0.3)); if (bis - von > 0.3) p.schleife = [von, bis];
+        }
+        P[m] = p;
+      }));
+      // Die Aufnahmen sind leise: auf gleiche Spitze bringen. Töne eines Instruments gemeinsam (das Verhältnis bleibt), Trommeln einzeln.
+      const alle = Object.keys(roh), hoechste = Math.max(...alle.map((m) => P[m].spitze));
+      for (const m of alle) P[m].g = 0.6 / Math.max(1e-4, instr === 'schlagzeug' ? P[m].spitze : hoechste);
+      P.tasten = alle.map(Number).sort((x, y) => x - y);
+      this.puffer[instr] = P;
+    })().catch(() => { delete this.bereitet[instr]; }));
+  },
+  // Ton spielen: nächstgelegene Aufnahme, auf die Tonhöhe gezogen. aus: Ausklingzeit, anschlag: Einschwingzeit
+  ton(instr, ziel, t, midi, dauer, laut = 1, aus = 0.12, anschlag = 0, filter = 0) {
+    const P = this.puffer[instr]; let k = P.tasten[0]; for (const m of P.tasten) if (Math.abs(m - midi) < Math.abs(k - midi)) k = m;
+    const q = ac.createBufferSource(), g = ac.createGain(), p = P[k];
+    q.buffer = p.buf; q.playbackRate.value = 2 ** ((midi - k) / 12);
+    laut *= p.g;
+    if (anschlag) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(laut, t + anschlag); } else g.gain.setValueAtTime(laut, t);
+    if (dauer !== null) {
+      g.gain.setValueAtTime(laut, Math.max(t + anschlag, t + dauer)); g.gain.setTargetAtTime(0.0001, t + dauer, aus / 3);
+      if (p.schleife && dauer * q.playbackRate.value > p.schleife[1] - p.ab - 0.1) { q.loop = true; q.loopStart = p.schleife[0]; q.loopEnd = p.schleife[1]; }
+    }
+    let kette = q;
+    if (filter) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = filter; kette = q.connect(f); }
+    kette.connect(g).connect(ziel); q.start(t, p.ab); if (dauer !== null) q.stop(t + dauer + aus * 2 + 0.05);
+  },
+};
+
+// Zehn Instrumente je Spur: [id, Name]. Aufgenommene stehen in klang.js unter ihrer id.
+const INSTRUMENTE = {
+  drums: [['akustik', 'Akustik'], ['rock', 'Rock'], ['jazz', 'Jazz-Becken'], ['808', '808'], ['909', '909'], ['boombap', 'Boom-Bap'], ['lofi', 'Lo-Fi'], ['elektro', 'Elektro'], ['perkussion', 'Perkussion'], ['synth', 'Synth']],
+  bass: [['bassfinger', 'E-Bass'], ['bassplek', 'Plektrum'], ['slap', 'Slap'], ['kontrabass', 'Kontrabass'], ['fretless', 'Fretless'], ['synthbass', 'Synth-Bass'], ['808', '808'], ['sub', 'Sub'], ['analog', 'Analog'], ['acid', 'Acid']],
+  tasten: [['klavier', 'Klavier'], ['epiano', 'E-Piano'], ['orgel', 'Orgel'], ['akustik', 'Akustikgitarre'], ['egitarre', 'E-Gitarre'], ['streicher', 'Streicher'], ['pad', 'Pad'], ['stab', 'Synth-Stab'], ['vibra', 'Vibraphon'], ['akkordeon', 'Akkordeon']],
+  melodie: [['floete', 'Flöte'], ['chor', 'Chor'], ['trompete', 'Trompete'], ['sax', 'Saxophon'], ['geige', 'Geige'], ['klarinette', 'Klarinette'], ['mundharmonika', 'Mundharmonika'], ['pfeifen', 'Pfeifen'], ['lead', 'Synth-Lead'], ['kalimba', 'Kalimba']],
+};
+// Lautstärke je Instrument, gemessen: gleiche mittlere Lautstärke wie das Standard-Instrument der Spur
+const LAUT = {
+  drums: { 808: 0.55, 909: 0.88, boombap: 0.81, elektro: 1.2, jazz: 1.6, lofi: 0.95, perkussion: 1.2, rock: 0.83, synth: 0.94 },
+  bass: { 808: 0.5, acid: 1.7, analog: 0.73, bassplek: 1.14, fretless: 0.96, kontrabass: 0.86, slap: 1.9, sub: 0.5, synthbass: 0.8 },
+  tasten: { akkordeon: 0.95, akustik: 0.96, egitarre: 1.7, epiano: 0.27, orgel: 0.6, streicher: 0.7, stab: 2.5, vibra: 0.85 },
+  melodie: { chor: 1.45, geige: 1.8, kalimba: 2.0, klarinette: 0.9, lead: 1.7, mundharmonika: 1.6, pfeifen: 1.05, sax: 1.25, trompete: 1.8 },
+};
+const lf = (spur) => LAUT[spur][instr(spur)] ?? 1;
+const GRUND_INSTR = { drums: 'akustik', bass: 'bassfinger', tasten: 'klavier', melodie: 'floete' };
+// Welches Instrument spielt die Spur? Eigene Wahl im Song, sonst die des Stils
+function instr(spur) { const s = Band.song; return s?.instr?.[spur] || STILE[s?.stil]?.instr?.[spur] || GRUND_INSTR[spur]; }
+// Welche Aufnahme braucht ein Instrument (für Klang.bereite)?
+function aufnahmeFuer(spur, id) { if (spur === 'drums') return KITS[id]?.probe || null; return Klang.roh ? (Klang.roh[id] ? id : null) : (['808', 'sub', 'analog', 'acid', 'pad', 'stab', 'lead'].includes(id) ? null : id); }
+function bereiteBand() { Klang.lade().then(() => { for (const sp of ['drums', 'bass', 'tasten', 'melodie']) Klang.bereite(aufnahmeFuer(sp, instr(sp))); }); }
+
+// Gerechnete Trommeln
+function boom(ziel, t, v, f0, f1, ab, d, klick = 0) {
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + ab);
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+  o.connect(g).connect(ziel); o.start(t); o.stop(t + d + 0.02);
+  if (klick) zisch(ziel, t, klick, 'highpass', 3000, 0.7, 0.012);
+}
+function zisch(ziel, t, v, typ, f, q, d) {
+  const r = ac.createBufferSource(), fi = ac.createBiquadFilter(), g = ac.createGain();
+  r.buffer = rauschPuffer(); fi.type = typ; fi.frequency.value = f; fi.Q.value = q;
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+  r.connect(fi).connect(g).connect(ziel); r.start(t, Math.random() * 0.5); r.stop(t + d + 0.02);
+}
+function klatsch(ziel, t, v, f = 1100) { for (const [o, l] of [[0, 0.012], [0.011, 0.012], [0.022, 0.16]]) zisch(ziel, t + o, v, 'bandpass', f, 0.9, l); }
+// Kits: probe = Aufnahme, dann je Teil [Ton, Lautstärke] (oder mehrere); sonst Funktionen
+const KITS = {
+  akustik: { probe: 'schlagzeug', kick: [36, 1.5], snare: [38, 1.25], hat: [42, 0.7], offen: [46, 0.5], becken: [49, 0.45] },
+  rock: { probe: 'schlagzeug', kick: [[35, 1.3], [36, 0.8]], snare: [40, 1.4], hat: [42, 0.8], offen: [46, 0.6], becken: [49, 0.6] },
+  jazz: { probe: 'schlagzeug', kick: [35, 0.7], snare: [38, 0.55], hat: [51, 0.55], offen: [44, 0.45], becken: [49, 0.3] },
+  boombap: { probe: 'schlagzeug', filter: 5000, kick: [[36, 1.6], [35, 0.6]], snare: [[40, 1.0], [39, 0.8]], hat: [42, 0.5], offen: [46, 0.35], becken: [49, 0.3] },
+  lofi: { probe: 'schlagzeug', filter: 1700, kick: [36, 1.7], snare: [38, 1.2], hat: [42, 0.55], offen: [46, 0.35], becken: [49, 0.25] },
+  perkussion: { probe: 'schlagzeug', kick: [64, 1.2], snare: [[60, 1.0], [37, 0.4]], hat: [70, 0.55], offen: [54, 0.45], becken: [56, 0.35] },
+  808: {
+    kick: (z, t, v) => boom(z, t, v * 1.2, 125, 46, 0.08, 0.9, 0.1),
+    snare: (z, t, v) => klatsch(z, t, v * 0.8),
+    hat: (z, t, v) => zisch(z, t, v * 0.32, 'highpass', 9000, 0.7, 0.035),
+    offen: (z, t, v) => zisch(z, t, v * 0.25, 'highpass', 8000, 0.7, 0.22),
+    becken: (z, t, v) => zisch(z, t, v * 0.25, 'highpass', 6000, 0.5, 1.0),
+  },
+  909: {
+    kick: (z, t, v) => boom(z, t, v * 1.1, 230, 52, 0.05, 0.34, 0.25),
+    snare: (z, t, v) => { zisch(z, t, v * 0.75, 'bandpass', 3000, 0.6, 0.2); boom(z, t, v * 0.4, 200, 170, 0.05, 0.08); klatsch(z, t, v * 0.35, 1400); },
+    hat: (z, t, v) => zisch(z, t, v * 0.3, 'highpass', 8500, 0.8, 0.05),
+    offen: (z, t, v) => zisch(z, t, v * 0.28, 'highpass', 7500, 0.8, 0.3),
+    becken: (z, t, v) => zisch(z, t, v * 0.25, 'highpass', 5500, 0.5, 1.2),
+  },
+  elektro: {
+    kick: (z, t, v) => boom(z, t, v, 400, 65, 0.03, 0.2, 0.15),
+    snare: (z, t, v) => zisch(z, t, v * 0.7, 'highpass', 2000, 0.7, 0.11),
+    hat: (z, t, v) => zisch(z, t, v * 0.3, 'highpass', 10000, 0.7, 0.025),
+    offen: (z, t, v) => zisch(z, t, v * 0.25, 'highpass', 9000, 0.7, 0.14),
+    becken: (z, t, v) => zisch(z, t, v * 0.22, 'highpass', 7000, 0.5, 0.7),
+  },
+  synth: null,   // die ursprünglichen gerechneten Trommeln
+};
+const verzerrung = (() => { let k = null; return () => { if (k) return k; k = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; k[i] = Math.tanh(2.2 * x); } return k; }; })();
+
 const INSTRUMENT = {
+  // Trommeln: Teil des gewählten Kits; ohne Aufnahme oder bei „Synth“ die gerechneten
+  trommel(teil, ziel, t, v) {
+    const k = KITS[instr('drums')]; v *= lf('drums');
+    if (k?.probe && Klang.an(k.probe)) {
+      const liste = Array.isArray(k[teil][0]) ? k[teil] : [k[teil]];
+      for (const [m, l] of liste) Klang.ton(k.probe, ziel, t, m, null, v * l, 0.12, 0, k.filter || 0);
+      return true;
+    }
+    if (k && !k.probe) { k[teil](ziel, t, v); return true; }
+    return false;
+  },
   kick(ziel, t, v) {
+    if (this.trommel('kick', ziel, t, v)) return;
+    v *= lf('drums');
     const o = ac.createOscillator(), g = ac.createGain();
     o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
     g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
     o.connect(g).connect(ziel); o.start(t); o.stop(t + 0.4);
   },
   snare(ziel, t, v) {
+    if (this.trommel('snare', ziel, t, v)) return;
+    v *= lf('drums');
     const r = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
     r.buffer = rauschPuffer(); f.type = 'bandpass'; f.frequency.value = 1800; f.Q.value = 0.7;
     g.gain.setValueAtTime(v * 0.9, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
@@ -749,24 +1438,80 @@ const INSTRUMENT = {
     o.connect(g2).connect(ziel); o.start(t); o.stop(t + 0.1);
   },
   hihat(ziel, t, v, offen) {
+    if (this.trommel(offen ? 'offen' : 'hat', ziel, t, v)) return;
+    v *= lf('drums');
     const r = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), d = offen ? 0.25 : 0.045;
     r.buffer = rauschPuffer(); f.type = 'highpass'; f.frequency.value = 7000;
     g.gain.setValueAtTime(v * 0.35, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
     r.connect(f).connect(g).connect(ziel); r.start(t, Math.random() * 0.5); r.stop(t + d + 0.02);
   },
-  bass(ziel, t, midi, dauer) {
+  becken(ziel, t, v) { if (!this.trommel('becken', ziel, t, v)) this.hihat(ziel, t, v * 1.4, true); },
+  bass(ziel, t, midi, dauer, laut = 1) {
+    const id = instr('bass'); laut *= lf('bass');
+    if (Klang.an(id)) return Klang.ton(id, ziel, t, midi, dauer, laut * (id === 'kontrabass' ? 1.3 : 1.1), 0.1);
+    if (id === '808') {   // Sinus mit kurzem Fall in den Ton, leicht angezerrt
+      const o = ac.createOscillator(), w = ac.createWaveShaper(), g = ac.createGain(), f = hz(midi);
+      o.frequency.setValueAtTime(f * 1.5, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.05);
+      w.curve = verzerrung(); huelle(g, t, 0.004, 0.55 * laut, 0.4, 0.75, t + dauer);
+      o.connect(w).connect(g).connect(ziel); o.start(t); o.stop(t + dauer + 0.12); return;
+    }
+    if (id === 'sub') {
+      const o = ac.createOscillator(), o2 = ac.createOscillator(), g2 = ac.createGain(), g = ac.createGain();
+      o.frequency.value = hz(midi); o2.type = 'triangle'; o2.frequency.value = hz(midi) * 2; g2.gain.value = 0.15;
+      huelle(g, t, 0.01, 0.6 * laut, 0.3, 0.85, t + dauer);
+      o.connect(g); o2.connect(g2).connect(g); g.connect(ziel); for (const x of [o, o2]) { x.start(t); x.stop(t + dauer + 0.12); } return;
+    }
+    if (id === 'acid') {   // Sägezahn durch ein stark resonantes Filter, das schnell zufällt
+      const o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain();
+      o.type = 'sawtooth'; o.frequency.value = hz(midi); f.type = 'lowpass'; f.Q.value = 14;
+      f.frequency.setValueAtTime(600 + 2600 * laut, t); f.frequency.exponentialRampToValueAtTime(260, t + 0.16);
+      huelle(g, t, 0.003, 0.32 * laut, 0.15, 0.5, t + Math.min(dauer, 0.35));
+      o.connect(f).connect(g).connect(ziel); o.start(t); o.stop(t + Math.min(dauer, 0.35) + 0.12); return;
+    }
+    // Analog: Sägezahn und Sinus, gezupft (auch Ersatz, solange eine Aufnahme lädt)
     const o = ac.createOscillator(), s = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain();
     o.type = 'sawtooth'; s.type = 'sine'; o.frequency.value = s.frequency.value = hz(midi);
-    f.type = 'lowpass'; f.Q.value = 2; f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(260, t + 0.25);
-    huelle(g, t, 0.008, 0.5, 0.2, 0.6, t + dauer);
+    f.type = 'lowpass'; f.Q.value = 1.2; f.frequency.setValueAtTime(500 + 1300 * laut, t); f.frequency.exponentialRampToValueAtTime(220, t + 0.18);
+    huelle(g, t, 0.004, 0.5 * laut, 0.5, 0.4, t + dauer);
     const sg = ac.createGain(); sg.gain.value = 0.8;
     o.connect(f); s.connect(sg).connect(f); f.connect(g).connect(ziel);
     o.start(t); s.start(t); o.stop(t + dauer + 0.12); s.stop(t + dauer + 0.12);
   },
-  tasten(ziel, t, toene, dauer, flaeche) {
-    const f = ac.createBiquadFilter(), g = ac.createGain();
-    f.type = 'lowpass'; f.frequency.value = flaeche ? 1600 : 2600;
-    if (flaeche) huelle(g, t, 0.18, 0.16, 0.3, 0.8, t + dauer); else huelle(g, t, 0.006, 0.2, 0.5, 0.35, t + dauer);
+  // E-Piano (FM): Ersatz, solange eine Aufnahme lädt
+  epiano(ziel, t, midi, dauer, laut = 1) {
+    const f = hz(midi), tr = ac.createOscillator(), mod = ac.createOscillator(), tiefe = ac.createGain(), g = ac.createGain();
+    const glocke = ac.createOscillator(), gg = ac.createGain();
+    tr.frequency.value = f; mod.frequency.value = f; glocke.frequency.value = f * 4;
+    const hell = Math.min(1, 1200 / f);
+    tiefe.gain.setValueAtTime(f * 1.6 * laut * hell, t); tiefe.gain.exponentialRampToValueAtTime(f * 0.25 * hell + 0.001, t + 0.35);
+    mod.connect(tiefe).connect(tr.frequency);
+    const spitze = 0.2 * laut, ende = t + dauer;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(spitze, t + 0.005);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, spitze * 0.12), t + Math.max(0.3, Math.min(dauer, 2.5)));
+    g.gain.cancelScheduledValues(Math.max(t + 0.02, ende)); g.gain.setTargetAtTime(0.0001, Math.max(t + 0.02, ende), 0.05);
+    gg.gain.setValueAtTime(0.035 * laut * hell, t); gg.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+    tr.connect(g).connect(ziel); glocke.connect(gg).connect(ziel);
+    for (const o of [tr, mod, glocke]) { o.start(t); o.stop(ende + 0.4); }
+  },
+  tasten(ziel, t, toene, dauer, flaeche, laut = 1) {
+    const id = instr('tasten'), viele = toene.length > 1; laut *= lf('tasten');
+    if (Klang.an(id)) {
+      const art = { akustik: [0.014, 0.25, 0, 1.1], egitarre: [0.01, 0.2, 0, 1.1], streicher: [0, 0.35, 0.12, 1.0], orgel: [0, 0.08, 0.01, 0.9], akkordeon: [0, 0.1, 0.03, 0.9], vibra: [0, 0.5, 0, 1.2] }[id] || [0, 0.3, 0, 1.2];
+      toene.forEach((m, i) => Klang.ton(id, ziel, t + i * art[0], m, dauer, laut * art[3] * (viele ? 1 : 1.35), art[1], art[2]));   // Gitarren: angeschlagen, Ton für Ton
+      return;
+    }
+    if (id === 'stab') {   // kurzer Synth-Akkord, wie im House und Techno
+      const f = ac.createBiquadFilter(), g = ac.createGain(), l = Math.min(dauer, 0.3);
+      f.type = 'lowpass'; f.Q.value = 3; f.frequency.setValueAtTime(3500, t); f.frequency.exponentialRampToValueAtTime(500, t + l);
+      huelle(g, t, 0.003, 0.14 * laut, 0.2, 0.3, t + l); f.connect(g).connect(ziel);
+      for (const m of toene) for (const verstimmt of [-8, 8]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz(m); o.detune.value = verstimmt; o.connect(f); o.start(t); o.stop(t + l + 0.15); }
+      return;
+    }
+    if (id !== 'pad' && !flaeche) { for (const m of toene) this.epiano(ziel, t, m, dauer, laut * (viele ? 0.75 : 1)); return; }
+    // Pad: weiche Fläche aus verstimmten Dreiecken
+    const f = ac.createBiquadFilter(), g = ac.createGain(), aus = ac.createGain(); aus.gain.value = laut; aus.connect(ziel); ziel = aus;
+    f.type = 'lowpass'; f.frequency.value = 1600;
+    huelle(g, t, 0.18, 0.16, 0.3, 0.8, t + dauer);
     f.connect(g).connect(ziel);
     for (const m of toene) for (const verstimmt of [-4, 4]) {
       const o = ac.createOscillator(); o.type = 'triangle'; o.frequency.value = hz(m); o.detune.value = verstimmt;
@@ -774,11 +1519,13 @@ const INSTRUMENT = {
     }
   },
   melodie(ziel, t, midi, dauer) {
+    const id = instr('melodie'), lm = lf('melodie');
+    if (Klang.an(id)) return Klang.ton(id, ziel, t, midi, dauer, 0.55 * lm, id === 'kalimba' ? 0.3 : 0.12, ['geige', 'chor'].includes(id) ? 0.04 : 0);
     const o = ac.createOscillator(), vib = ac.createOscillator(), vg = ac.createGain(), f = ac.createBiquadFilter(), g = ac.createGain();
     o.type = 'square'; o.frequency.value = hz(midi); vib.frequency.value = 5.5; vg.gain.value = 6;
     vib.connect(vg).connect(o.detune);
     f.type = 'lowpass'; f.frequency.value = 2200;
-    huelle(g, t, 0.02, 0.13, 0.15, 0.7, t + dauer);
+    huelle(g, t, 0.02, 0.13 * lm, 0.15, 0.7, t + dauer);
     o.connect(f).connect(g).connect(ziel); o.start(t); vib.start(t); o.stop(t + dauer + 0.12); vib.stop(t + dauer + 0.12);
   },
   klick(ziel, t, betont) {
@@ -791,22 +1538,104 @@ const INSTRUMENT = {
 /* =====================================================================================
    Stile: Muster für einen Takt in 16 Sechzehnteln
    k/s/h: Kick, Snare, Hi-Hat. bass: [Schritt, Länge, Ton] mit r = Grundton, q = Quinte, o = Oktave.
+   Bei „Original“ spielt der Bass die erkannten Töne und die Akkorde schlagen dort an, wo der Song anschlägt.
    tasten: [Schritt, Länge]. swing: Achtel auf der Zwei verschoben (0 = gerade, 1/3 = Shuffle)
    ===================================================================================== */
 const STILE = {
-  gerade: { name: 'Gerade', k: [0, 8, 10], s: [4, 12], h: [0, 2, 4, 6, 8, 10, 12, 14], bass: [[0, 3, 'r'], [4, 2, 'r'], [6, 2, 'r'], [8, 3, 'r'], [12, 2, 'q'], [14, 2, 'r']], tasten: [[0, 6], [6, 2], [8, 6], [14, 2]] },
-  treibend: { name: 'Treibend', k: [0, 6, 8, 11], s: [4, 12], h: [...Array(16).keys()], bass: [0, 2, 4, 6, 8, 10, 12, 14].map((s) => [s, 1.6, s === 12 ? 'o' : 'r']), tasten: [[2, 1.5], [6, 1.5], [10, 1.5], [14, 1.5]] },
-  ballade: { name: 'Ballade', k: [0, 10], s: [8], h: [0, 2, 4, 6, 8, 10, 12, 14], leise: true, bass: [[0, 7, 'r'], [8, 6, 'q'], [14, 2, 'r']], tasten: [[0, 16]], flaeche: true },
-  shuffle: { name: 'Shuffle', k: [0, 8], s: [4, 12], h: [0, 2, 4, 6, 8, 10, 12, 14], swing: 1 / 3, bass: [[0, 2, 'r'], [2, 2, 'r'], [4, 2, 'q'], [6, 2, 'q'], [8, 2, 'o'], [10, 2, 'o'], [12, 2, 'q'], [14, 2, 'q']], tasten: [[0, 2], [6, 2], [8, 2], [14, 2]] },
-  halbzeit: { name: 'Halbzeit', k: [0, 6], s: [8], h: [0, 2, 4, 6, 8, 10, 12, 14], bass: [[0, 6, 'r'], [6, 2, 'r'], [8, 8, 'q']], tasten: [[0, 8], [8, 8]], flaeche: true },
+  // Original: Bass und Anschläge so, wie sie im Song erkannt wurden; Schlagzeug wie „Gerade“
+  noten: { name: 'Noten', original: true, noten: true, k: [0, 8, 10], s: [4, 12], h: [0, 2, 4, 6, 8, 10, 12, 14], bass: [[0, 3, 'r'], [4, 2, 'r'], [6, 2, 'r'], [8, 3, 'r'], [12, 2, 'q'], [14, 2, 'r']], tasten: [[0, 6], [6, 2], [8, 6], [14, 2]], instr: { drums: 'akustik', bass: 'bassfinger', tasten: 'klavier', melodie: 'floete' } },
+  original: { name: 'Original', original: true, k: [0, 8, 10], s: [4, 12], h: [0, 2, 4, 6, 8, 10, 12, 14], bass: [[0, 3, 'r'], [4, 2, 'r'], [6, 2, 'r'], [8, 3, 'r'], [12, 2, 'q'], [14, 2, 'r']], tasten: [[0, 6], [6, 2], [8, 6], [14, 2]], instr: { drums: 'akustik', bass: 'bassfinger', tasten: 'klavier', melodie: 'floete' } },
+  gerade: { name: 'Gerade', k: [0, 8, 10], s: [4, 12], h: [0, 2, 4, 6, 8, 10, 12, 14], bass: [[0, 3, 'r'], [4, 2, 'r'], [6, 2, 'r'], [8, 3, 'r'], [12, 2, 'q'], [14, 2, 'r']], tasten: [[0, 6], [6, 2], [8, 6], [14, 2]], instr: { drums: 'akustik', bass: 'bassfinger', tasten: 'klavier', melodie: 'floete' } },
+  treibend: { name: 'Treibend', k: [0, 6, 8, 11], s: [4, 12], h: [...Array(16).keys()], bass: [0, 2, 4, 6, 8, 10, 12, 14].map((s) => [s, 1.6, s === 12 ? 'o' : 'r']), tasten: [[2, 1.5], [6, 1.5], [10, 1.5], [14, 1.5]], instr: { drums: 'rock', bass: 'bassplek', tasten: 'egitarre', melodie: 'geige' } },
+  ballade: { name: 'Ballade', k: [0, 10], s: [8], h: [0, 2, 4, 6, 8, 10, 12, 14], leise: true, bass: [[0, 7, 'r'], [8, 6, 'q'], [14, 2, 'r']], tasten: [[0, 16]], flaeche: true, instr: { drums: 'akustik', bass: 'fretless', tasten: 'streicher', melodie: 'floete' } },
+  shuffle: { name: 'Shuffle', k: [0, 8], s: [4, 12], h: [0, 2, 4, 6, 8, 10, 12, 14], swing: 1 / 3, bass: [[0, 2, 'r'], [2, 2, 'r'], [4, 2, 'q'], [6, 2, 'q'], [8, 2, 'o'], [10, 2, 'o'], [12, 2, 'q'], [14, 2, 'q']], tasten: [[0, 2], [6, 2], [8, 2], [14, 2]], instr: { drums: 'akustik', bass: 'bassfinger', tasten: 'orgel', melodie: 'mundharmonika' } },
+  halbzeit: { name: 'Halbzeit', k: [0, 6], s: [8], h: [0, 2, 4, 6, 8, 10, 12, 14], bass: [[0, 6, 'r'], [6, 2, 'r'], [8, 8, 'q']], tasten: [[0, 8], [8, 8]], flaeche: true, instr: { drums: 'akustik', bass: 'bassfinger', tasten: 'pad', melodie: 'chor' } },
+  // Genres: Muster und passende Instrumente. oh: offene Hi-Hat, roll: zusätzliche Zweiunddreißigstel (Trap)
+  hiphop: { name: 'Hip-Hop', k: [0, 7, 10], s: [4, 12], h: [0, 2, 4, 6, 8, 10, 12, 14], swing: 0.18, bass: [[0, 3, 'r'], [7, 2, 'r'], [10, 4, 'r']], tasten: [[0, 8], [8, 8]], instr: { drums: 'boombap', bass: 'bassfinger', tasten: 'epiano', melodie: 'sax' } },
+  trap: { name: 'Trap', k: [0, 7, 10], s: [8], h: [...Array(16).keys()], roll: [6, 7, 14, 15], bass: [[0, 6, 'r'], [7, 3, 'r'], [10, 6, 'r']], tasten: [[0, 16]], flaeche: true, instr: { drums: '808', bass: '808', tasten: 'pad', melodie: 'kalimba' } },
+  techno: { name: 'Techno', k: [0, 4, 8, 12], s: [4, 12], h: [1, 3, 5, 7, 9, 11, 13, 15], oh: [2, 6, 10, 14], bass: [[2, 1.5, 'r'], [6, 1.5, 'r'], [10, 1.5, 'r'], [14, 1.5, 'o']], tasten: [[0, 1], [6, 1], [12, 1]], instr: { drums: '909', bass: 'acid', tasten: 'stab', melodie: 'lead' } },
+  house: { name: 'House', k: [0, 4, 8, 12], s: [4, 12], h: [], oh: [2, 6, 10, 14], bass: [[2, 2, 'r'], [6, 2, 'r'], [10, 2, 'o'], [14, 2, 'r']], tasten: [[2, 2], [6, 2], [10, 2], [14, 2]], instr: { drums: '909', bass: 'synthbass', tasten: 'klavier', melodie: 'chor' } },
+  disco: { name: 'Disco', k: [0, 4, 8, 12], s: [4, 12], h: [0, 4, 8, 12], oh: [2, 6, 10, 14], bass: [0, 2, 4, 6, 8, 10, 12, 14].map((s) => [s, 1.8, s % 4 === 2 ? 'o' : 'r']), tasten: [[2, 2], [6, 2], [10, 2], [14, 2]], instr: { drums: 'akustik', bass: 'bassfinger', tasten: 'streicher', melodie: 'chor' } },
+  funk: { name: 'Funk', k: [0, 3, 10], s: [4, 12], h: [...Array(16).keys()], bass: [[0, 1, 'r'], [3, 1, 'o'], [6, 1, 'r'], [8, 1, 'r'], [10, 1, 'q'], [11, 1, 'o'], [14, 1, 'r']], tasten: [[2, 1], [6, 1], [10, 1], [14, 1]], instr: { drums: 'rock', bass: 'slap', tasten: 'egitarre', melodie: 'trompete' } },
+  rock: { name: 'Rock', k: [0, 6, 8], s: [4, 12], h: [0, 2, 4, 6, 8, 10, 12, 14], bass: [0, 2, 4, 6, 8, 10, 12, 14].map((s) => [s, 1.8, 'r']), tasten: [[0, 8], [8, 8]], instr: { drums: 'rock', bass: 'bassplek', tasten: 'egitarre', melodie: 'geige' } },
+  reggae: { name: 'Reggae', k: [8], s: [8], h: [0, 2, 4, 6, 8, 10, 12, 14], swing: 0.12, bass: [[0, 3, 'r'], [4, 2, 'q'], [8, 4, 'r'], [14, 2, 'o']], tasten: [[4, 1], [12, 1]], instr: { drums: 'akustik', bass: 'bassfinger', tasten: 'orgel', melodie: 'mundharmonika' } },
+  bossa: { name: 'Bossa Nova', k: [0, 6, 8, 14], s: [0, 6, 10], h: [0, 2, 4, 6, 8, 10, 12, 14], leise: true, bass: [[0, 6, 'r'], [6, 2, 'q'], [8, 6, 'q'], [14, 2, 'r']], tasten: [[0, 3], [3, 3], [6, 4], [10, 3], [13, 3]], instr: { drums: 'perkussion', bass: 'kontrabass', tasten: 'akustik', melodie: 'floete' } },
+  lofi: { name: 'Lo-Fi', k: [0, 7, 10], s: [4, 12], h: [0, 2, 4, 6, 8, 10, 12, 14], swing: 0.25, leise: true, bass: [[0, 6, 'r'], [10, 4, 'r']], tasten: [[0, 16]], instr: { drums: 'lofi', bass: 'fretless', tasten: 'epiano', melodie: 'kalimba' } },
+  jazz: { name: 'Jazz', k: [0], s: [], h: [0, 6, 8, 14], swing: 1 / 3, leise: true, bass: [[0, 4, 'r'], [4, 4, 'q'], [8, 4, 'o'], [12, 4, 'q']], tasten: [[2, 2], [10, 2]], instr: { drums: 'jazz', bass: 'kontrabass', tasten: 'klavier', melodie: 'sax' } },
 };
 const STIL_FOLGE = Object.keys(STILE);
+
+/* =====================================================================================
+   Spielweise „ruhig“: Die Band spielt das Gehörte aufgeräumt nach. Der Song selbst bleibt, wie er
+   gehört wurde; geglättet wird erst beim Spielen, „genau“ spielt wieder alles.
+   - Akkorde: Anschläge nur auf den Schlägen, jeder klingt bis zum nächsten.
+   - Bass: kurze Zwischentöne, die nicht zum Akkord gehören, fallen weg; die Töne klingen durch.
+   - Schlagzeug: ein Beat für den ganzen Song (was in den meisten Takten vorkommt), ohne Einzelschläge.
+   - Melodie: Ausreißer, tonartfremde und sehr kurze Töne fallen weg, gleiche Töne verschmelzen.
+   ===================================================================================== */
+const RUHIG = { beat: 0.4, hat: 0.5, sprung: 7, noten: 3, sicher: 0.5 };
+function geglaettet(song) {
+  const takte = song.takte, n16 = takte.length * 16;
+  const akkordBei = (p) => { const t = takte[Math.floor(p / 16)]; return t ? t.c[akkordIndex(t, p % 16)] : null; };
+  const imAkkord = (m, p) => { const c = akkordBei(p); return !c || [0, c.m ? 3 : 4, 7].includes(mod12(m - c.r)); };
+  const leiter = song.tonart ? (song.tonart.moll ? [0, 2, 3, 5, 7, 8, 10, 11] : [0, 2, 4, 5, 7, 9, 11]).map((i) => mod12(song.tonart.r + i)) : null;
+  const aus = {};
+  // Bass
+  if (song.bass) {
+    let b = song.bass.filter((n) => !leiter || leiter.includes(mod12(n.m)) || imAkkord(n.m, n.p) || n.d >= 4)   // tonartfremde kurze Töne sind fast immer Hörfehler
+      .filter((n) => n.p % 4 === 0 || (n.p % 2 === 0 && (n.d >= 2 || imAkkord(n.m, n.p))) || (n.d >= 3 && imAkkord(n.m, n.p)));
+    b = b.map((n, i) => { const naechster = b[i + 1] ? b[i + 1].p : n16, grenze = Math.floor(n.p / 16) * 16 + wechselNach(takte[Math.floor(n.p / 16)], n.p % 16); return { p: n.p, m: n.m, v: n.v, d: Math.max(1, Math.min(naechster - n.p, grenze - n.p, 8)) }; });
+    aus.bass = b;
+  }
+  // Schlagzeug: je Schritt zählen, in wie vielen Takten mit Schlagzeug er vorkommt
+  if (song.drums) {
+    const mit = song.drums.filter((t) => t && (t[0] | t[1]) !== 0), beat = [0, 0, 0];
+    for (let x = 0; x < 3; x++) for (let st = 0; st < 16; st++) {
+      const anteil = mit.length ? mit.filter((t) => (t[x] >> st) & 1).length / mit.length : 0;
+      if (anteil >= (x === 2 ? RUHIG.hat : RUHIG.beat) && (x === 2 || st % 2 === 0)) beat[x] |= 1 << st;
+    }
+    if (!beat[0]) beat[0] = 1 | (1 << 8); if (!beat[1]) beat[1] = (1 << 4) | (1 << 12);
+    let hats = 0; for (let st = 0; st < 16; st++) hats += (beat[2] >> st) & 1;
+    if (hats < 2) beat[2] = 0x1111;   // kaum Becken gehört: ruhige Viertel als Puls
+    aus.drums = song.drums.map((t) => (t && (t[0] | t[1] | t[2]) !== 0 ? beat : [0, 0, 0]));
+  }
+  // Anschläge der Akkorde: nur auf den Schlägen, mindestens die Eins
+  if (song.anschlag) {
+    const st = [...new Set([0, ...song.anschlag.map(([x]) => x).filter((x) => x % 4 === 0)])].sort((a, b) => a - b);
+    aus.anschlag = st.map((x, i) => [x, (st[i + 1] ?? 16) - x]);
+  }
+  // Gehörte Begleitnoten (Stil „Noten“): nur auf den Achteln, nur sichere, höchstens drei zugleich
+  if (song.noten) {
+    const je = new Map();
+    for (const n of song.noten) if (n.p % 2 === 0 && (n.v ?? 0.6) >= RUHIG.sicher && imAkkord(n.m, n.p)) { if (!je.has(n.p)) je.set(n.p, []); je.get(n.p).push(n); }
+    aus.noten = [...je.values()].flatMap((l) => l.sort((a, b) => (b.v ?? 0) - (a.v ?? 0)).slice(0, RUHIG.noten)).map((n) => ({ p: n.p, m: n.m, v: n.v, d: Math.max(2, n.d) }));
+  }
+  // Melodie
+  if (song.mel) {
+    let m = song.mel.map((n) => ({ p: n.p, d: n.d, m: n.m }));
+    // gleiche Töne direkt hintereinander verschmelzen
+    const verschmelze = (l) => { const r = []; for (const n of l) { const v = r[r.length - 1]; if (v && v.m === n.m && n.p - (v.p + v.d) <= 1) v.d = n.p + n.d - v.p; else r.push({ ...n }); } return r; };
+    m = verschmelze(m);
+    m = m.filter((n) => n.d >= 2 && (!leiter || leiter.includes(mod12(n.m)) || n.d >= 4));
+    for (let durchgang = 0; durchgang < 2; durchgang++) m = m.filter((n, i) => { const v = m[i - 1], w = m[i + 1]; const nah = (x) => x && Math.abs(x.p - n.p) <= 16; return !(nah(v) && nah(w) && Math.abs(n.m - v.m) > RUHIG.sprung && Math.abs(n.m - w.m) > RUHIG.sprung); });
+    m = verschmelze(m);
+    // auf Achtel legen und kleine Lücken schließen
+    m = m.map((n) => { const p = n.p - (n.p % 2); return { p, d: n.d + (n.p - p), m: n.m }; });
+    m.forEach((n, i) => { const w = m[i + 1]; if (w) { const luecke = w.p - (n.p + n.d); if (luecke < 0 || luecke <= 2) n.d = Math.max(1, w.p - n.p); } });
+    aus.mel = m.filter((n, i) => !m[i - 1] || m[i - 1].p !== n.p);
+  }
+  return aus;
+}
 
 /* =====================================================================================
    Die Band: plant die Töne vorausschauend auf der Uhr des AudioContext.
    Die Bildschleife (requestAnimationFrame) plant nach; in der Pause hält die CoMsole
    den AudioContext an, dann steht auch die Band.
    ===================================================================================== */
+// Ein Takt: c = Akkorde, p = wo sie beginnen (Sechzehntel 0–15). Alte Songs haben kein p: ein Akkord, oder zwei mit dem zweiten ab der Mitte
+const lagen = (t) => t.p || (t.c.length > 1 ? [0, 8] : [0]);
+function akkordIndex(t, s) { const p = lagen(t); let i = 0; while (i + 1 < p.length && p[i + 1] <= s) i++; return i; }
+function wechselNach(t, s) { for (const x of lagen(t)) if (x > s) return x; return 16; }
 const SPUREN = [
   { id: 'drums', name: 'Drums', farbe: 'var(--rot)' },
   { id: 'bass', name: 'Bass', farbe: 'var(--blau)' },
@@ -828,16 +1657,24 @@ const Band = {
   sechzehntel() { return 60 / (this.song.bpm * this.einst.tempo) / 4; },
   start(abTakt) {
     audio(); for (const s of SPUREN) this.busFuer(s.id);
+    hall.gain.value = 0.16;
     if (abTakt === undefined) abTakt = this.schleife ? this.schleife.von : 0;
     this.schritt = abTakt * 16; this.zeit = ac.currentTime + 0.08; this.laeuft = true;
     this.einzaehlen = this.einst.einzaehlen ? 4 : 0;
+    this.mitOriginal = !Vorsingen.aktiv && Original.geht();
+    if (this.mitOriginal) { this.einzaehlen = 0; Original.los(this.schritt, this.einst.einzaehlen); }
     // Melodie nach Startschritt sortiert nachschlagen
-    this.melodieIndex = new Map(); for (const n of this.song.mel || []) { if (!this.melodieIndex.has(n.p)) this.melodieIndex.set(n.p, []); this.melodieIndex.get(n.p).push(n); }
+    const index = (noten) => { const m = new Map(); for (const n of noten || []) { if (!m.has(n.p)) m.set(n.p, []); m.get(n.p).push(n); } return m; };
+    const ruhig = this.einst.weise !== 'genau', melRuhig = this.einst.melWeise !== 'original', g = ruhig || melRuhig ? geglaettet(this.song) : {}, r = ruhig ? g : {};
+    this.spiel = { drums: r.drums || this.song.drums, anschlag: r.anschlag || this.song.anschlag };
+    this.melodieIndex = index((melRuhig && g.mel) || this.song.mel); this.bassIndex = index(r.bass || this.song.bass); this.notenIndex = index(r.noten || this.song.noten);
+    bereiteBand();
   },
-  stopp() { this.laeuft = false; for (const id in this.busse) { const g = this.busse[id]; g.gain.cancelScheduledValues(ac.currentTime); g.gain.setValueAtTime(0, ac.currentTime); g.disconnect(); } this.busse = {}; },
+  stopp() { this.laeuft = false; Original.halt(); for (const id in this.busse) { const g = this.busse[id]; g.gain.cancelScheduledValues(ac.currentTime); g.gain.setValueAtTime(0, ac.currentTime); g.disconnect(); } this.busse = {}; },
   // Bildschleife ruft das auf: alles bis 0,25 s voraus planen
   plane() {
     if (!this.laeuft || !ac) return;
+    if (this.mitOriginal) return this.planeMitOriginal();
     if (this.zeit < ac.currentTime - 0.1) this.zeit = ac.currentTime + 0.05;   // nach einem Hänger: nicht nachholen
     const d = this.sechzehntel();
     while (this.zeit < ac.currentTime + 0.25) {
@@ -848,37 +1685,78 @@ const Band = {
       this.schritt++; this.zeit += d;
     }
   },
+  // Mit dem Original im Hintergrund gibt das Video den Takt vor: Jeder Schritt klingt dann, wenn das Video an seiner
+  // Stelle ist. So bleibt die Band auch bei einem Song ohne festes Tempo auf dem Original.
+  planeMitOriginal() {
+    const jetzt = Original.folge(); if (jetzt === null) return;   // Video lädt oder steht
+    const ende = this.schleife ? (this.schleife.bis + 1) * 16 : this.song.takte.length * 16, rate = Original.rate;
+    if (Original.neu) {   // frisch geankert (Start, Sprung im Video): beim nächsten Schritt einsteigen
+      Original.neu = false; let k = this.schleife ? this.schleife.von * 16 : 0;
+      while (k < ende && Original.zeitVon(k) < jetzt + 0.03) k++;
+      this.schritt = k;
+    }
+    while (true) {
+      if (this.schritt >= ende) {
+        if (!this.schleife) { if (jetzt > Original.zeitVon(ende) + 0.2) { Original.halt(); zeigeStopp(); } return; }
+        if (jetzt < Original.zeitVon(ende) - 0.02) return;   // die Schleife erst zu Ende klingen lassen
+        this.schritt = this.schleife.von * 16; Original.springe(this.schritt, 0.35); return;   // etwas Anlauf, damit die Eins nicht fehlt
+      }
+      const tv = Original.zeitVon(this.schritt), t = ac.currentTime + (tv - jetzt) / rate;
+      if (t > ac.currentTime + 0.25) return;
+      const d = (Original.zeitVon(this.schritt + 1) - tv) / rate;
+      if (t > ac.currentTime - 0.03) this.spieleSchritt(this.schritt, Math.max(t, ac.currentTime), d);
+      this.zeit = t + d; this.schritt++;
+    }
+  },
   spieleSchritt(schritt, t, d) {
     if (this.protokoll) this.protokoll.push([t, schritt, d]);   // fürs Vorsingen: wann klang welcher Schritt
     const takt = this.song.takte[Math.floor(schritt / 16)], s = schritt % 16, stil = STILE[this.song.stil] || STILE.gerade, tr = this.einst.transpo;
     if (!takt) return;
     if (stil.swing && s % 4 === 2) t += d * 2 * stil.swing * 0.5;   // Shuffle: zweite Achtel später
-    const akkord = takt.c[s >= 8 && takt.c[1] !== undefined ? 1 : 0];
-    const halbEnde = takt.c[1] !== undefined && s < 8 ? 8 : 16;          // Töne enden spätestens beim Akkordwechsel
-    const laenge = (n) => Math.max(1, Math.min(n, halbEnde - s)) * d - 0.02;
+    const akkord = takt.c[akkordIndex(takt, s)], grenze = wechselNach(takt, s);   // Töne enden spätestens beim Akkordwechsel
+    const laenge = (n) => Math.max(1, Math.min(n, grenze - s)) * d - 0.02;
+    const original = stil.original && this.song.bass;
     const v = stil.leise ? 0.55 : 0.85;
     // Schlagzeug
     const dr = this.busFuer('drums');
-    if (stil.k.includes(s)) INSTRUMENT.kick(dr, t, v);
-    if (stil.s.includes(s)) INSTRUMENT.snare(dr, t, v * (stil.leise ? 0.6 : 1));
-    if (stil.h.includes(s)) INSTRUMENT.hihat(dr, t, (s % 4 === 0 ? 1 : 0.6) * v, false);
-    if (s === 0 && schritt % (16 * 8) === 0) INSTRUMENT.hihat(dr, t, v * 1.4, true);   // alle acht Takte ein Becken
-    // Bass
-    if (akkord) for (const [st, l, ton] of stil.bass) if (st === s) {
+    const muster = original && this.spiel.drums ? this.spiel.drums[Math.floor(schritt / 16)] : null;   // das gehörte Schlagzeug, sonst das Muster des Stils
+    const schlaegt = (x, liste) => (muster ? (muster[x] >> s) & 1 : liste.includes(s));
+    if (schlaegt(0, stil.k)) INSTRUMENT.kick(dr, t, v);
+    if (schlaegt(1, stil.s)) INSTRUMENT.snare(dr, t, v * (stil.leise ? 0.6 : 1));
+    if (schlaegt(2, stil.h)) INSTRUMENT.hihat(dr, t, (s % 4 === 0 ? 1 : 0.6) * v, false);
+    if (!muster && stil.oh?.includes(s)) INSTRUMENT.hihat(dr, t, v * 0.8, true);
+    if (!muster && stil.roll?.includes(s)) INSTRUMENT.hihat(dr, t + d / 2, v * 0.45, false);   // Trap: Hi-Hat-Wirbel in Zweiunddreißigsteln
+    if (s === 0 && schritt % (16 * 8) === 0) INSTRUMENT.becken(dr, t, v);   // alle acht Takte ein Becken
+    // Bass: die erkannten Töne, sonst das Muster des Stils auf dem Grundton
+    const echt = this.einst.weise === 'genau', wann = (n) => (echt && n.o ? Math.max(ac.currentTime, t + n.o * d) : t);   // echtes Timing: neben dem Raster, wie gehört
+    if (original) for (const n of this.bassIndex.get(schritt) || []) INSTRUMENT.bass(this.busFuer('bass'), wann(n), n.m + tr, n.d * d - 0.02, 0.6 + 0.4 * (n.v ?? 1));
+    else if (akkord) for (const [st, l, ton] of stil.bass) if (st === s) {
       const gehoert = ton === 'r' ? takt.b?.[Math.floor(s / 4)] : null;
       let pc = ton === 'q' ? akkord.r + 7 : (gehoert ?? akkord.r);
       let midi = 33 + mod12(pc + tr - 9); if (ton === 'o') midi += 12;
       INSTRUMENT.bass(this.busFuer('bass'), t, midi, laenge(l));
     }
-    // Akkorde
-    if (akkord) for (const [st, l] of stil.tasten) if (st === s) {
+    // Akkorde: Anschläge des Songs (oder des Stils), dazu jeder Akkordwechsel
+    // Stil „Noten“: die gehörten Töne selbst, jeder mit seiner Länge
+    const gehoert = stil.noten && this.song.noten;
+    if (gehoert) for (const n of this.notenIndex.get(schritt) || []) INSTRUMENT.tasten(this.busFuer('tasten'), wann(n), [n.m + tr], (echt && n.l ? n.l : n.d) * d - 0.02, false, 0.5 + 0.5 * (n.v ?? 0.6));
+    let anschlag = gehoert ? null : ((original && this.spiel.anschlag) || stil.tasten).find(([st]) => st === s);
+    if (!gehoert && !anschlag && s > 0 && lagen(takt).includes(s)) anschlag = [s, grenze - s];
+    if (akkord && anschlag) {
+      const l = anschlag[1];
       const toene = [0, akkord.m ? 3 : 4, 7].map((i) => 55 + mod12(akkord.r + i + tr - 55 + 12 * 5));
       INSTRUMENT.tasten(this.busFuer('tasten'), t, toene.sort((a, b) => a - b), laenge(l), stil.flaeche);
     }
     // Melodie
-    for (const n of this.melodieIndex.get(schritt) || []) INSTRUMENT.melodie(this.busFuer('melodie'), t, n.m + tr, n.d * d - 0.02);
+    for (const n of this.melodieIndex.get(schritt) || []) INSTRUMENT.melodie(this.busFuer('melodie'), wann(n), n.m + tr, n.d * d - 0.02);
     // Klick
     if (s % 4 === 0) INSTRUMENT.klick(this.busFuer('klick'), t, s === 0);
+  },
+  // Welcher Sechzehntel klingt gerade (für den Songtext); vor dem Einzählen-Ende: der Startschritt
+  schrittJetzt() {
+    if (!this.laeuft) return -1;
+    if (this.einzaehlen > 0) return this.schritt - 0.5;
+    return Math.max(0, this.schritt - (this.zeit - ac.currentTime) / this.sechzehntel());
   },
   // Welcher Takt klingt gerade (für die Anzeige)
   taktJetzt() {
@@ -931,7 +1809,7 @@ function zeigeStart() {
     n.textContent = s.titel; w.textContent = `${Math.round(s.bpm)} BPM · ${s.takte.length} Takte`; a.append(n, w);
     a.onclick = () => oeffneBand(i);
     const l = document.createElement('button'); l.className = 'rund'; l.textContent = '×'; l.setAttribute('aria-label', 'Löschen');
-    l.onclick = () => { if (l.dataset.sicher) { songs.splice(i, 1); sichere('songs', songs); zeigeStart(); } else { l.dataset.sicher = 1; l.classList.remove('rund'); l.textContent = 'Löschen?'; } };
+    l.onclick = () => { if (l.dataset.sicher) { if (songs[i].id) Ablage.weg(songs[i].id); songs.splice(i, 1); sichere('songs', songs); zeigeStart(); } else { l.dataset.sicher = 1; l.classList.remove('rund'); l.textContent = 'Löschen?'; } };
     z.append(a, l); liste.append(z);
   });
   zeige('s-start');
@@ -941,7 +1819,322 @@ $('#demo').onclick = () => oeffneBand(-1);
 $('#namen').onclick = () => { international = !international; sichere('international', international); zeigeStart(); };
 
 // --- Band ---
-let gewaehlt = -1, haelfte = 0;
+let gewaehlt = -1, schlag = 0;   // gewählter Takt und Schlag darin (0–3) zum Bearbeiten
+/* =====================================================================================
+   Original dazu: Das YouTube-Video läuft leise im Hintergrund mit. Die Karte nimmt davon nichts auf.
+   Geht nur in Originaltonart und bei den Geschwindigkeiten, die YouTube kann.
+   ===================================================================================== */
+/* =====================================================================================
+   Studio: das Original, in Spuren zerlegt (Schlagzeug, Bass, Rest, Gesang).
+   Beim Zuhören schneidet die Karte den Ton mit (nur bei normalem Tempo) und legt ihn im Browser ab.
+   Ein neuronales Netz (Demucs, siehe trenner.LIZENZ.txt) zerlegt ihn; dehnen.js ändert Tempo und Tonhöhe.
+   ===================================================================================== */
+// Das Modell (90 MB) passt nicht in eine Karte (höchstens 30 MB). Es liegt auf der CoMsole-Seite, in drei Teilen,
+// wird beim ersten Trennen einmal geladen, an der Prüfsumme erkannt und im Browser behalten.
+const MODELL = {
+  name: 'htdemucs-1', teile: 3, groesse: 90561274, sha256: 'a2dca63f06fe4a9a5a9cc04116283b3fc78ac9effc7852fbfe76deaab1836cfb',
+  // In der CoMsole liegt die Karte unter …/spiel/<id>/, die Seite selbst eine Ebene über „spiel“; beim Entwickeln im Repo unter /docs/
+  basis() { const h = location.href; for (const k of ['/spiel/', '/presse-vorschau/']) if (h.includes(k)) return h.split(k)[0] + '/modelle/'; return new URL('/docs/modelle/', h).href; },
+  // Test: ?modell=<Adresse einer ganzen .onnx-Datei>
+  adressen() { const a = ADRESSE.get('modell'); return a ? [a] : Array.from({ length: this.teile }, (_, i) => this.basis() + `${this.name}.teil${i + 1}`); },
+};
+const neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const Ablage = {
+  db: null,
+  oeffne() { return this.db || (this.db = new Promise((ok, nein) => { const r = indexedDB.open('probenraum', 1); r.onupgradeneeded = () => r.result.createObjectStore('mix'); r.onsuccess = () => ok(r.result); r.onerror = () => nein(r.error); })); },
+  async tu(modus, f) { const db = await this.oeffne(); return new Promise((ok, nein) => { const tx = db.transaction('mix', modus), r = f(tx.objectStore('mix')); tx.oncomplete = () => ok(r.result); tx.onerror = () => nein(tx.error); }); },
+  lege(id, v) { return this.tu('readwrite', (s) => s.put(v, id)); },
+  hole(id) { return this.tu('readonly', (s) => s.get(id)); },
+  weg(id) { return this.tu('readwrite', (s) => s.delete(id)).catch(() => {}); },
+};
+const Trenner = (() => {
+  const SR = 44100, N = 4096, HOP = 1024, BINS = 2048, L = 343980, LE = Math.ceil(L / HOP);
+  const rev = new Uint32Array(N), cos = new Float64Array(N / 2), sin = new Float64Array(N / 2);
+  { const b = Math.log2(N); for (let i = 0; i < N; i++) { let r = 0; for (let k = 0; k < b; k++) r |= ((i >> k) & 1) << (b - 1 - k); rev[i] = r; }
+    for (let i = 0; i < N / 2; i++) { cos[i] = Math.cos(2 * Math.PI * i / N); sin[i] = Math.sin(2 * Math.PI * i / N); } }
+  function fft(re, im, invers) {
+    for (let i = 0; i < N; i++) { const j = rev[i]; if (j > i) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+    const vz = invers ? 1 : -1;
+    for (let len = 2; len <= N; len <<= 1) { const h = len >> 1, st = N / len;
+      for (let i = 0; i < N; i += len) for (let k = 0; k < h; k++) { const wr = cos[k * st], wi = vz * sin[k * st], a = i + k, b = a + h;
+        const xr = re[b] * wr - im[b] * wi, xi = re[b] * wi + im[b] * wr; re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi; } }
+  }
+  const FENSTER = Float64Array.from({ length: N }, (_, n) => 0.5 - 0.5 * Math.cos(2 * Math.PI * n / N));
+  const spiegeln = (x, links, rechts) => { const n = x.length, y = new Float32Array(n + links + rechts); for (let i = 0; i < y.length; i++) { let j = i - links; if (j < 0) j = -j; if (j >= n) j = 2 * (n - 1) - j; y[i] = x[j]; } return y; };
+  // Spektrum wie Demucs: [4][2048][336], Kanal 0 Re/Im, Kanal 1 Re/Im
+  function spek(kanaele) {
+    const aus = new Float32Array(4 * BINS * LE), re = new Float64Array(N), im = new Float64Array(N), norm = 1 / Math.sqrt(N);
+    kanaele.forEach((x, c) => {
+      const pad = HOP / 2 * 3, y = spiegeln(spiegeln(x, pad, pad + LE * HOP - x.length), N / 2, N / 2);
+      for (let t = 0; t < LE; t++) { const a = (t + 2) * HOP;
+        for (let n = 0; n < N; n++) { re[n] = y[a + n] * FENSTER[n]; im[n] = 0; }
+        fft(re, im, false);
+        for (let k = 0; k < BINS; k++) { aus[((c * 2) * BINS + k) * LE + t] = re[k] * norm; aus[((c * 2 + 1) * BINS + k) * LE + t] = im[k] * norm; } }
+    });
+    return aus;
+  }
+  // Spektrum einer Quelle und eines Kanals zurück in den Ton
+  function ispek(sp, s, c) {
+    const T = LE + 4, pad = HOP / 2 * 3, gesamt = (T - 1) * HOP + N, y = new Float64Array(gesamt), wsum = new Float64Array(gesamt);
+    const re = new Float64Array(N), im = new Float64Array(N), basis = s * 4 * BINS * LE, skal = Math.sqrt(N) / N;
+    for (let f = 0; f < T; f++) {
+      const t = f - 2;
+      if (t >= 0 && t < LE) {
+        re.fill(0); im.fill(0);
+        for (let k = 0; k < BINS; k++) { re[k] = sp[basis + ((c * 2) * BINS + k) * LE + t]; im[k] = sp[basis + ((c * 2 + 1) * BINS + k) * LE + t]; }
+        for (let k = 1; k < N / 2; k++) { re[N - k] = re[k]; im[N - k] = -im[k]; }
+        im[0] = 0; re[N / 2] = 0; im[N / 2] = 0;
+        fft(re, im, true);
+        for (let n = 0; n < N; n++) y[f * HOP + n] += re[n] * skal * FENSTER[n];
+      }
+      for (let n = 0; n < N; n++) wsum[f * HOP + n] += FENSTER[n] * FENSTER[n];
+    }
+    const aus = new Float32Array(L);
+    for (let i = 0; i < L; i++) { const j = N / 2 + pad + i, w = wsum[j]; aus[i] = w > 1e-11 ? y[j] / w : 0; }
+    return aus;
+  }
+  let sitzung = null;
+  return {
+    SR,
+    // Modell aus dem Browser-Speicher, sonst einmal laden (mit Internet) und ablegen
+    async modell(melde) {
+      const test = !!ADRESSE.get('modell'), schluessel = new URL(`probenraum-${MODELL.name}`, location.href).href;
+      let speicher = null; try { speicher = await caches.open('probenraum-modelle'); } catch { /* kein Cache erlaubt */ }
+      if (speicher && !test) { const da = await speicher.match(schluessel); if (da) return new Uint8Array(await da.arrayBuffer()); }
+      if (!navigator.onLine) throw new Error('offline');
+      melde('lädt Trenner 0 %');
+      const bytes = new Uint8Array(test ? 0 : MODELL.groesse), teile = []; let da = 0;
+      for (const adresse of MODELL.adressen()) {
+        const a = await fetch(adresse); if (!a.ok) throw new Error('kein Modell');
+        const leser = a.body.getReader();
+        for (;;) {
+          const { done, value } = await leser.read(); if (done) break;
+          if (test) teile.push(value); else { if (da + value.length > bytes.length) throw new Error('Modell kaputt'); bytes.set(value, da); }
+          da += value.length; if (!test) melde(`lädt Trenner ${Math.round(da / MODELL.groesse * 100)} %`);
+        }
+      }
+      if (test) { const b = new Uint8Array(da); let o = 0; for (const t of teile) { b.set(t, o); o += t.length; } return b; }
+      const summe = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (x) => x.toString(16).padStart(2, '0')).join('');
+      if (da !== MODELL.groesse || summe !== MODELL.sha256) throw new Error('Modell kaputt');
+      if (speicher) try { await speicher.put(schluessel, new Response(bytes)); } catch (e) { console.warn('Modell nicht abgelegt', e); }
+      return bytes;
+    },
+    sitzung(melde) {
+      return sitzung || (sitzung = (async () => {
+        if (!window.ort) await ladeSkript('ort.webgpu.min.js');
+        ort.env.wasm.wasmPaths = new URL('./', location.href).href;
+        // Die Laufzeit liegt gezippt bei (7 statt 29 MB) und wird hier entpackt
+        const w = await fetch('ort-wasm-simd-threaded.asyncify.wasm.gz'); if (!w.ok) throw new Error('keine Laufzeit');
+        ort.env.wasm.wasmBinary = await new Response(w.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+        ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1;
+        const bytes = await this.modell(melde);
+        for (const ep of ['gpu' in navigator ? 'webgpu' : null, 'wasm'].filter(Boolean)) {
+          try { return await ort.InferenceSession.create(bytes, { executionProviders: [ep], graphOptimizationLevel: 'all' }); } catch (e) { console.warn('Trenner', ep, e); }
+        }
+        throw new Error('keine Rechenart');
+      })().catch((e) => { sitzung = null; throw e; }));
+    },
+    // Stereo-Ton (44,1 kHz) in vier Spuren zerlegen: [[l, r] Schlagzeug, Bass, Rest, Gesang]
+    async trenne(kl, kr, melde) {
+      const s = await this.sitzung(melde), n = kl.length, kan = [kl, kr];
+      let summe = 0, quad = 0; for (let i = 0; i < n; i++) { const v = (kl[i] + kr[i]) / 2; summe += v; quad += v * v; }
+      const mittel = summe / n, std = Math.sqrt(quad / n - mittel * mittel) || 1;
+      const aus = [0, 1, 2, 3].map(() => [new Float32Array(n), new Float32Array(n)]), gew = new Float32Array(n);
+      const rampe = new Float32Array(L); for (let i = 0; i < L; i++) rampe[i] = i < L / 2 ? i + 1 : L - i; const rmax = L / 2; for (let i = 0; i < L; i++) rampe[i] /= rmax;
+      const schritt = Math.floor(L * 0.75), zahl = Math.max(1, Math.ceil(Math.max(0, n - L) / schritt) + 1);
+      for (let a = 0, nr = 0; ; a += schritt, nr++) {
+        melde(`zerlegt ${Math.round(nr / zahl * 100)} %`);
+        await new Promise((weiter) => setTimeout(weiter));
+        const l = Math.min(L, n - a), stueck = kan.map((x) => { const y = new Float32Array(L); for (let i = 0; i < l; i++) y[i] = (x[a + i] - mittel) / std; return y; });
+        const mag = spek(stueck), mix = new Float32Array(2 * L); mix.set(stueck[0]); mix.set(stueck[1], L);
+        const r = await s.run({ mix: new ort.Tensor('float32', mix, [1, 2, L]), mag: new ort.Tensor('float32', mag, [1, 4, BINS, LE]) });
+        const sp = await r.spek.getData(), zeit = await r.zeit.getData();
+        r.spek.dispose?.(); r.zeit.dispose?.();
+        for (let q = 0; q < 4; q++) for (let c = 0; c < 2; c++) {
+          const y = ispek(sp, q, c), zz = zeit.subarray((q * 2 + c) * L, (q * 2 + c + 1) * L), z = aus[q][c];
+          for (let i = 0; i < l; i++) z[a + i] += (y[i] + zz[i]) * rampe[i];
+        }
+        for (let i = 0; i < l; i++) gew[a + i] += rampe[i];
+        if (a + L >= n) break;
+      }
+      for (const q of aus) for (const z of q) for (let i = 0; i < n; i++) z[i] = z[i] / (gew[i] || 1) * std + mittel;
+      return aus;
+    },
+  };
+})();
+const Studio = {
+  id: null, roh: null, puffer: null, key: '', status: '', rechnet: null, dehnt: null, quellen: [], bus: null, startT: 0, startO: 0, tempo: 1, spielt: false, arbeiter: [],
+  hat(s) { return !!s?.mix && !!s.zeiten; },
+  bereit(s) { return !!this.roh && this.id === s.id; },
+  fertig(tempo, ht) { return !!this.puffer && this.key === tempo + '|' + ht; },
+  zeige(text) { this.status = text; if (ansicht === 's-band') Original.zeichne(); },
+  // Mitschnitt nach dem Zuhören: Stücke mit normalem Tempo an ihre Songzeit legen, auf 44,1 kHz bringen, ablegen, zerlegen
+  async ausAufnahme(song, aufnahmen) {
+    try {
+      const teile = aufnahmen.filter((a) => a.tempo === 1 && a.roh.length); if (!teile.length) return;
+      const sr = teile[0].rsr; let ende = 0;
+      for (const a of teile) ende = Math.max(ende, a.t0 + a.roh.reduce((x, b) => x + b[0].length, 0) / sr);
+      const n = Math.ceil(ende * sr); if (n < sr * 10) return;
+      const buf = new AudioBuffer({ numberOfChannels: 2, length: n, sampleRate: sr }), L = buf.getChannelData(0), R = buf.getChannelData(1);
+      for (const a of teile) { let o = Math.max(0, Math.round(a.t0 * sr)); for (const [l, r] of a.roh) { for (let i = 0; i < l.length && o + i < n; i++) { L[o + i] = l[i] / 32768; R[o + i] = r[i] / 32768; } o += l.length; } }
+      const off = new OfflineAudioContext(2, Math.ceil(n * Trenner.SR / sr), Trenner.SR), q = off.createBufferSource(); q.buffer = buf; q.connect(off.destination); q.start();
+      const x = await off.startRendering();
+      await Ablage.lege(song.id, { l: zuInt16(x.getChannelData(0)), r: zuInt16(x.getChannelData(1)) });
+      song.mix = true; sichere('songs', songs);
+      this.trenne(song);
+    } catch (e) { console.warn('Mitschnitt', e); }
+  },
+  trenne(song, nochmal) {
+    if (this.rechnet || (this.fehlgeschlagen === song.id && !nochmal)) return this.rechnet;
+    this.rechnet = true;   // vor dem ersten Neuzeichnen setzen: zeige() ruft sonst wieder trenne() auf
+    return (this.rechnet = (async () => {
+      try {
+        this.zeige('lädt Mitschnitt');
+        const mix = await Ablage.hole(song.id); if (!mix) throw new Error('kein Mitschnitt');
+        const stems = await Trenner.trenne(zuFloat(mix.l), zuFloat(mix.r), (t) => this.zeige(t));
+        this.halt(); this.id = song.id; this.roh = stems; this.puffer = null; this.key = ''; this.zeige('');
+        this.gesang(song, stems[3]);
+      } catch (e) {
+        console.warn('Trennen', e);
+        this.fehlgeschlagen = song.id;
+        this.zeige({ 'kein Modell': 'Trenner nicht erreichbar', offline: 'Trenner braucht einmal Internet', 'Modell kaputt': 'Trenner kam kaputt an', 'kein Mitschnitt': 'Mitschnitt fehlt' }[e.message] || 'Trennen ging nicht');
+      } finally { this.rechnet = null; if (ansicht === 's-band') zeichneBand(); }
+    })());
+  },
+  // Gesang je Sechzehntel (0–9) für den Songtext; liegt schon ein Text mit Zeiten vor, wird er daran neu angelegt
+  gesang(song, [l, r]) {
+    const z = song.zeiten, n16 = song.takte.length * 16, sr = Trenner.SR, werte = [];
+    const zeit = (p) => { const i = Math.floor(p / 4), n = z.length - 1; return i >= n ? z[n] + (p / 4 - n) * (z[n] - z[n - 1]) : z[i] + (p % 4) / 4 * (z[i + 1] - z[i]); };
+    for (let p = 0; p < n16; p++) {
+      const a = Math.max(0, Math.round(zeit(p) * sr)), b = Math.min(l.length, Math.round(zeit(p + 1) * sr)); let q = 0;
+      for (let i = a; i < b; i++) { const v = (l[i] + r[i]) / 2; q += v * v; }
+      werte.push(b > a ? Math.sqrt(q / (b - a)) : 0);
+    }
+    const sortiert = werte.filter((v) => v > 0).sort((x, y) => x - y), oben = sortiert[Math.floor(sortiert.length * 0.95)] || 1;
+    song.gesangSpur = werte.map((v) => Math.min(9, Math.round(9 * v / oben))).join('');
+    if (song.textRoh) Liedtext.setze(song, song.textRoh.roh, song.textRoh.quelle, song.textRoh.dauer, true);
+    sichere('songs', songs);
+  },
+  // Tempo und Tonhöhe: Schlagzeug nur gedehnt (WSOLA), die anderen Spuren gedehnt und umgestimmt (Phase-Vocoder)
+  vorbereiten(tempo, ht) {
+    const key = tempo + '|' + ht; if (!this.roh || this.key === key) return;
+    this.key = key; this.puffer = null;
+    const fertig = (aus) => { if (this.key !== key) return; this.puffer = aus.map(([l, r]) => { const b = audio().createBuffer(2, l.length, Trenner.SR); b.copyToChannel(l, 0); b.copyToChannel(r, 1); return b; }); this.zeige(''); if (Band.laeuft && !Band.mitOriginal) neuStarten(); };
+    if (tempo === 1 && ht === 0) return fertig(this.roh);
+    this.zeige('stimmt um');
+    Promise.all(this.roh.map(([l, r], q) => this.dehne(q, l, r, tempo, q === 0 ? 0 : ht, q === 0 ? 'wsola' : 'pv'))).then(fertig, (e) => { console.warn('Dehnen', e); if (this.key === key) this.zeige('Umstimmen ging nicht'); });
+  },
+  dehne(q, l, r, tempo, halbtoene, art) {
+    const w = this.arbeiter[q] || (this.arbeiter[q] = new Worker('dehnen.js')), id = Math.random();
+    return new Promise((ok, nein) => {
+      w.onmessage = (e) => { if (e.data.id === id) ok([e.data.l, e.data.r]); };
+      w.onerror = nein;
+      w.postMessage({ id, l: l.slice(), r: r.slice(), tempo, halbtoene, art });
+    });
+  },
+  stumm() { const aus = Band.einst.origAus || []; this.quellen.forEach((x, q) => { x.g.gain.value = aus[q] ? 0 : 1; }); },
+  // Ab Originalzeit o spielen (auch negativ: dann später einsetzen)
+  los(o) {
+    this.halt(); if (!this.puffer) return;
+    const t = ac.currentTime + 0.06, tempo = Band.einst.tempo, aus = Band.einst.origAus || [];
+    if (!this.bus) { this.bus = ac.createGain(); this.bus.connect(ausgang); }
+    this.bus.gain.value = STUMM ? 0 : Original.laut() / 75;
+    this.quellen = this.puffer.map((b, q) => {
+      const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = b; g.gain.value = aus[q] ? 0 : 1; src.connect(g).connect(this.bus);
+      if (o >= 0) src.start(t, o / tempo); else src.start(t - o / tempo);
+      return { src, g };
+    });
+    this.startT = t; this.startO = o; this.tempo = tempo; this.spielt = true;
+  },
+  jetzt() { return this.spielt ? this.startO + (ac.currentTime - this.startT) * this.tempo : null; },
+  halt() { for (const x of this.quellen) { try { x.src.stop(); } catch { /* schon aus */ } x.g.disconnect(); } this.quellen = []; this.spielt = false; },
+};
+const Original = {
+  spieler: null, bereit: false, video: null, raten: [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2], rate: 1,
+  ankerV: 0, ankerT: 0, letzte: -1, ziel: null, zielBis: 0, gilt: false, neu: false, laeuft: false,
+  laut() { return { leise: 30, laut: 75 }[Band.einst.original] || 0; },
+  // Warum es gerade nicht geht (oder null)
+  grund() {
+    const s = Band.song, e = Band.einst;
+    if (!e.original || e.original === 'aus') return 'aus';
+    if (Studio.hat(s)) return !Studio.bereit(s) || !Studio.fertig(e.tempo, e.transpo) ? Studio.status || 'zerlegt' : null;
+    if (!s.video || !s.zeiten) return 'Link fehlt';
+    if (location.protocol === 'file:') return 'nur in der CoMsole';
+    if (e.transpo !== 0) return 'nur in Originaltonart';
+    if (!this.raten.includes(e.tempo)) return 'nur bei ' + this.raten.filter((r) => r >= 0.4 && r <= 1.6).map((r) => Math.round(r * 100)).join(', ') + ' %';
+    if (!this.bereit || this.video !== s.video) return 'lädt';
+    return null;
+  },
+  geht() { return this.grund() === null; },
+  // Videozeit eines Schritts (Sechzehntel), aus den gehörten Schlagzeiten
+  zeitVon(schritt) {
+    const z = Band.song.zeiten, i = Math.floor(schritt / 4), n = z.length - 1, v = Studio.hat(Band.song) ? 0 : (Band.einst.origVersatz || 0) / 1000;
+    if (i >= n) return z[n] + (schritt / 4 - n) * (z[n] - z[n - 1]) + v;
+    return z[i] + (schritt % 4) / 4 * (z[i + 1] - z[i]) + v;
+  },
+  async lade() {
+    const s = Band.song; if (!s.video || location.protocol === 'file:') return;
+    $('#orig-bild').hidden = false;
+    try { await youtubeApi(); } catch { melde('YouTube ist gerade nicht erreichbar.'); return; }
+    if (this.spieler) { if (this.video !== s.video && this.bereit) { this.video = s.video; this.spieler.cueVideoById(s.video); } return; }
+    this.video = s.video;
+    this.spieler = new YT.Player('yt-band', {
+      videoId: s.video, playerVars: { playsinline: 1, rel: 0 },
+      events: {
+        onReady: () => { this.bereit = true; const r = this.spieler.getAvailablePlaybackRates?.(); if (r && r.length > 1) this.raten = r; zeichneBand(); },
+        onStateChange: (e) => { this.laeuft = e.data === 1; this.gilt = false; if (e.data === 0 && Band.laeuft && Band.mitOriginal) { Band.stopp(); zeigeStopp(); } },
+        onError: () => melde('Dieses Video lässt sich hier nicht abspielen.'),
+      },
+    });
+  },
+  los(schritt, vorlauf) {
+    if (Studio.hat(Band.song)) { this.rate = Band.einst.tempo; this.neu = true; return Studio.los(this.zeitVon(schritt) - (vorlauf ? 4 * (this.zeitVon(4) - this.zeitVon(0)) : 0)); }
+    this.rate = Band.einst.tempo; this.spieler.setPlaybackRate(this.rate); this.spieler.setVolume(this.laut()); this.spieler.unMute?.();
+    this.springe(schritt, vorlauf ? 4 * (this.zeitVon(4) - this.zeitVon(0)) : 0); this.spieler.playVideo();
+  },
+  // vorlauf: so viele Sekunden früher einsteigen (ein Takt Anlauf statt Einzählen)
+  springe(schritt, vorlauf = 0) { if (Studio.hat(Band.song)) { this.neu = true; return Studio.los(this.zeitVon(schritt)); } this.gilt = false; this.letzte = -1; this.ziel = Math.max(0, this.zeitVon(schritt) - vorlauf); this.zielBis = performance.now() + 4000; this.spieler.seekTo(this.ziel, true); },
+  halt() { Studio.halt(); if (this.spieler && this.bereit) this.spieler.pauseVideo(); this.gilt = false; },
+  // Wo ist das Video jetzt? YouTube meldet die Zeit nur ab und zu neu; dazwischen läuft die eigene Uhr weiter
+  // und wird sanft nachgeführt. null: Video spielt (noch) nicht.
+  folge() {
+    if (Studio.hat(Band.song)) return Studio.jetzt();
+    if (!this.laeuft) return null;
+    const v = this.spieler.getCurrentTime(), t = ac.currentTime;
+    if (!this.gilt) {
+      if (this.ziel !== null && performance.now() < this.zielBis && (v < this.ziel - 0.3 || v > this.ziel + 1.5)) return null;   // der Sprung ist noch nicht angekommen
+      this.ziel = null;
+      if (v === this.letzte) return null; this.letzte = v; this.ankerV = v; this.ankerT = t; this.gilt = true; this.neu = true; return v;
+    }
+    let jetzt = this.ankerV + (t - this.ankerT) * this.rate;
+    if (v !== this.letzte) {
+      this.letzte = v; const fehler = v - jetzt;
+      if (Math.abs(fehler) > 0.25) { this.neu = true; jetzt = v; } else jetzt += fehler * 0.08;
+      this.ankerV = jetzt; this.ankerT = t;
+    }
+    return jetzt;
+  },
+  zeichne() {
+    const e = Band.einst, s = Band.song, g = this.grund(), an = e.original && e.original !== 'aus';
+    $('#orig').textContent = 'Original · ' + (!an ? 'aus' : g && g !== 'lädt' ? g : e.original);
+    $('#orig').classList.toggle('an', !!an && !g);
+    const spuren = Studio.hat(s);
+    $('#orig-zeile').hidden = !an; $('#orig-bild').hidden = !an || spuren || !s.video || location.protocol === 'file:';
+    $('#orig-link').hidden = $('#orig-ok').hidden = spuren || !!s.video;
+    $('#orig-frueher').hidden = $('#orig-spaeter').hidden = spuren || !s.video;
+    $('#orig-spuren').hidden = !spuren;
+    if (spuren) {
+      $('#orig-spuren').querySelectorAll('button').forEach((b, q) => b.classList.toggle('an', !e.origAus?.[q]));
+      if (an) { if (!Studio.bereit(s)) Studio.trenne(s); else Studio.vorbereiten(e.tempo, e.transpo); }
+      if (Studio.bus) Studio.bus.gain.value = STUMM ? 0 : this.laut() / 75;
+      return;
+    }
+    $('#orig-info').textContent = !s.video ? '' : (e.origVersatz ? (e.origVersatz > 0 ? '+' : '−') + Math.abs(e.origVersatz) + ' ms' : '');
+    if (an && s.video) this.lade();
+    if (!an && this.laeuft) this.halt();
+    if (this.spieler && this.bereit) this.spieler.setVolume(this.laut());
+  },
+};
 function oeffneBand(i) {
   aktuell = i; Band.song = i < 0 ? demoSong() : songs[i]; Band.schleife = null; gewaehlt = -1;
   baueSpuren(); zeichneBand(); zeige('s-band');
@@ -956,6 +2149,9 @@ function zeichneBand() {
   $('#k-wert').textContent = (Band.einst.transpo > 0 ? '+' : Band.einst.transpo < 0 ? '−' : '±') + Math.abs(Band.einst.transpo);
   $('#stil').textContent = 'Stil · ' + (STILE[s.stil] || STILE.gerade).name;
   $('#einzaehlen').classList.toggle('an', Band.einst.einzaehlen);
+  Klang.lade();
+  Original.zeichne();
+  $('#echt').textContent = 'Spielweise · ' + (Band.einst.weise === 'genau' ? 'genau' : 'ruhig');
   $('#schleife').textContent = Band.schleife ? `Schleife ${Band.schleife.von + 1}–${Band.schleife.bis + 1}` : 'Schleife';
   $('#schleife').classList.toggle('an', !!Band.schleife);
   const takte = $('#takte'), fokus = document.activeElement?.dataset?.takt;
@@ -964,18 +2160,20 @@ function zeichneBand() {
   }
   s.takte.forEach((t, i) => {
     const b = takte.children[i];
-    b.innerHTML = `<small>${i + 1}</small>${akkordName(t.c[0], ta, Band.einst.transpo)}${t.c[1] !== undefined ? ` <span class="zwei">${akkordName(t.c[1], ta, Band.einst.transpo)}</span>` : ''}${melodieBild(i)}`;
+    const zeile = (s.text || []).find((z) => z.p >= i * 16 && z.p < i * 16 + 16);
+    b.innerHTML = `<small>${i + 1}</small>${zeile ? `<i>${zeile.x.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)}</i>` : ''}${t.c.map((c, k) => k ? ` <span class="zwei">${akkordName(c, ta, Band.einst.transpo)}</span>` : akkordName(c, ta, Band.einst.transpo)).join('')}${melodieBild(i)}`;
     b.classList.toggle('schleife', !!Band.schleife && i >= Band.schleife.von && i <= Band.schleife.bis);
     b.classList.toggle('gewaehlt', i === gewaehlt);
   });
   if (fokus !== undefined) takte.children[fokus]?.focus({ preventScroll: true });
+  $('#liedzeile').hidden = !s.text?.length; Liedtext.zeile = null; Liedtext.zeige();
   const e = $('#bearbeiten'); e.hidden = gewaehlt < 0;
   if (gewaehlt >= 0) {
-    const t = s.takte[gewaehlt]; if (haelfte === 1 && t.c[1] === undefined) haelfte = 0;
+    const t = s.takte[gewaehlt], a = t.c[akkordIndex(t, schlag * 4)];
     $('#e-takt').textContent = 'Takt ' + (gewaehlt + 1);
-    for (const b of $('#e-haelfte').children) b.classList.toggle('an', +b.dataset.h === haelfte);
-    $('#e-akkord').textContent = akkordName(t.c[haelfte], ta, Band.einst.transpo);
-    $('#e-art').classList.toggle('an', !!t.c[haelfte]?.m);
+    for (const b of $('#e-schlag').children) { b.classList.toggle('an', +b.dataset.s === schlag); b.classList.toggle('wechsel', lagen(t).includes(+b.dataset.s * 4)); }
+    $('#e-akkord').textContent = akkordName(a, ta, Band.einst.transpo);
+    $('#e-art').classList.toggle('an', !!a?.m);
   }
 }
 // Kleine Notenbalken der Melodie in einem Takt (wie eine Pianorolle)
@@ -988,7 +2186,7 @@ function melodieBild(takt) {
   }).join('');
   return r ? `<svg viewBox="0 0 16 11" preserveAspectRatio="none">${r}</svg>` : '';
 }
-function waehleTakt(i) { gewaehlt = gewaehlt === i ? -1 : i; haelfte = 0; zeichneBand(); }
+function waehleTakt(i) { gewaehlt = gewaehlt === i ? -1 : i; schlag = 0; zeichneBand(); }
 function baueSpuren() {
   const z = $('#spuren'); z.replaceChildren();
   for (const sp of SPUREN) {
@@ -998,7 +2196,7 @@ function baueSpuren() {
     neu(); z.append(b);
   }
 }
-function zeigeStopp() { if (Vorsingen.aktiv) return Vorsingen.fertig(); const b = $('#spielen'); b.innerHTML = SYMBOL.spielen; b.setAttribute('aria-label', 'Spielen'); $('#b-lampe').classList.remove('an'); Band.laeuft = false; }
+function zeigeStopp() { if (Vorsingen.aktiv) return Vorsingen.fertig(); Original.halt(); const b = $('#spielen'); b.innerHTML = SYMBOL.spielen; b.setAttribute('aria-label', 'Spielen'); $('#b-lampe').classList.remove('an'); Band.laeuft = false; }
 function spielenUmschalten(abTakt) {
   if (Vorsingen.aktiv && Band.laeuft) return Vorsingen.fertig();
   if (Band.laeuft && abTakt === undefined) { Band.stopp(); zeigeStopp(); return; }
@@ -1008,18 +2206,71 @@ function spielenUmschalten(abTakt) {
 $('#spielen').onclick = () => spielenUmschalten();
 $('#b-zurueck').onclick = () => zeigeStart();
 const einstellen = (f) => { f(); sichere('einst', Band.einst); zeichneBand(); };
-$('#t-runter').onclick = () => einstellen(() => { Band.einst.tempo = Math.max(0.4, Math.round((Band.einst.tempo - 0.05) * 100) / 100); });
-$('#t-hoch').onclick = () => einstellen(() => { Band.einst.tempo = Math.min(1.6, Math.round((Band.einst.tempo + 0.05) * 100) / 100); });
-$('#k-runter').onclick = () => einstellen(() => { Band.einst.transpo = Math.max(-7, Band.einst.transpo - 1); });
-$('#k-hoch').onclick = () => einstellen(() => { Band.einst.transpo = Math.min(7, Band.einst.transpo + 1); });
+$('#t-runter').onclick = () => { einstellen(() => { Band.einst.tempo = Math.max(0.4, Math.round((Band.einst.tempo - 0.05) * 100) / 100); }); if (Band.laeuft && (Band.mitOriginal || Original.geht())) neuStarten(); };
+$('#t-hoch').onclick = () => { einstellen(() => { Band.einst.tempo = Math.min(1.6, Math.round((Band.einst.tempo + 0.05) * 100) / 100); }); if (Band.laeuft && (Band.mitOriginal || Original.geht())) neuStarten(); };
+$('#k-runter').onclick = () => { einstellen(() => { Band.einst.transpo = Math.max(-7, Band.einst.transpo - 1); }); if (Band.laeuft && (Band.mitOriginal || Original.geht())) neuStarten(); };
+$('#k-hoch').onclick = () => { einstellen(() => { Band.einst.transpo = Math.min(7, Band.einst.transpo + 1); }); if (Band.laeuft && (Band.mitOriginal || Original.geht())) neuStarten(); };
 $('#einzaehlen').onclick = () => einstellen(() => { Band.einst.einzaehlen = !Band.einst.einzaehlen; });
+$('#klang').onclick = () => BandSeite.oeffne();
+/* Bildschirm „Band“: Stil, je Spur ein Instrument, Melodie ruhig oder original */
+const BandSeite = {
+  stile() { const s = Band.song; return STIL_FOLGE.filter((k) => !(k === 'noten' && !s.noten) && !(k === 'original' && !s.bass)); },
+  oeffne() {
+    const liste = $('#i-liste'); liste.replaceChildren();
+    const zeile = (name, wert, schritt) => {
+      const z = document.createElement('div'); z.className = 'instr-zeile';
+      const l = document.createElement('span'); l.className = 'etikett'; l.textContent = name;
+      const runter = document.createElement('button'); runter.className = 'rund'; runter.textContent = '‹'; runter.setAttribute('aria-label', name + ' zurück');
+      const w = document.createElement('span'); w.className = 'wert';
+      const hoch = document.createElement('button'); hoch.className = 'rund'; hoch.textContent = '›'; hoch.setAttribute('aria-label', name + ' weiter');
+      const neu = () => { w.textContent = wert(); };
+      runter.onclick = () => { schritt(-1); this.zeichne(); }; hoch.onclick = () => { schritt(1); this.zeichne(); };
+      z.append(l, runter, w, hoch); liste.append(z); this.anzeigen.push(neu);
+    };
+    this.anzeigen = [];
+    zeile('Stil', () => (STILE[Band.song.stil] || STILE.gerade).name, (d) => {
+      const s = Band.song, l = this.stile(); s.stil = l[(l.indexOf(s.stil) + d + l.length) % l.length]; delete s.instr; speichereSong(); bereiteBand(); zeichneBand();
+    });
+    for (const sp of ['drums', 'bass', 'tasten', 'melodie']) {
+      const name = SPUREN.find((x) => x.id === sp).name, l = INSTRUMENTE[sp];
+      zeile(name, () => l.find(([id]) => id === instr(sp))?.[1] || '–', (d) => {
+        const s = Band.song, i = l.findIndex(([id]) => id === instr(sp));
+        s.instr = { ...(s.instr || {}), [sp]: l[(i + d + l.length) % l.length][0] }; speichereSong(); Klang.bereite(aufnahmeFuer(sp, s.instr[sp]));
+      });
+    }
+    zeile('Melodie spielt', () => (Band.einst.melWeise === 'original' ? 'wie gehört' : 'ruhig'), () => {
+      Band.einst.melWeise = Band.einst.melWeise === 'original' ? 'ruhig' : 'original'; sichere('einst', Band.einst); neuStarten();
+    });
+    this.zeichne(); zeige('s-klang'); bereiteBand();
+  },
+  zeichne() { for (const f of this.anzeigen) f(); $('#i-spielen').textContent = Band.laeuft ? 'Stopp' : 'Spielen'; },
+};
+$('#i-zurueck').onclick = () => zeige('s-band');
+$('#i-spielen').onclick = () => { spielenUmschalten(); BandSeite.zeichne(); };
+const neuStarten = () => { if (Band.laeuft) { const t = Math.max(0, Band.taktJetzt()); Band.stopp(); Band.start(t); } };
+$('#orig-spuren').querySelectorAll('button').forEach((b, q) => { b.onclick = () => {
+  const aus = Band.einst.origAus = Band.einst.origAus || [false, false, false, false]; aus[q] = !aus[q]; sichere('einst', Band.einst); Studio.stumm(); Original.zeichne();
+}; });
+$('#orig').onclick = () => { Studio.fehlgeschlagen = null; einstellen(() => { Band.einst.original = { aus: 'leise', leise: 'laut', laut: 'aus' }[Band.einst.original || 'aus']; }); if (Band.laeuft && (Band.mitOriginal !== Original.geht())) neuStarten(); };
+$('#orig-ok').onclick = () => { const id = videoId($('#orig-link').value); if (!id) return melde('Das ist kein YouTube-Link.'); Band.song.video = id; speichereSong(); zeichneBand(); };
+$('#orig-frueher').onclick = () => einstellen(() => { Band.einst.origVersatz = Math.max(-400, (Band.einst.origVersatz || 0) + 20); });   // Band später = Original wirkt früher
+$('#orig-spaeter').onclick = () => einstellen(() => { Band.einst.origVersatz = Math.min(400, (Band.einst.origVersatz || 0) - 20); });
+$('#echt').onclick = () => { einstellen(() => { Band.einst.weise = Band.einst.weise === 'genau' ? 'ruhig' : 'genau'; }); neuStarten(); };
 // Halbes oder doppeltes Tempo erkannt? Takte, Akkorde, Bass und Melodie umrechnen
 $('#doppelt').onclick = () => {
   const s = Band.song; if (s.bpm * 2 > 260) return melde('Schneller geht nicht.');
   s.bpm *= 2;
-  s.takte = s.takte.flatMap((t) => { const b = t.b || [null, null, null, null], c2 = t.c[1] !== undefined ? t.c[1] : t.c[0];
-    return [{ c: [t.c[0]], b: [b[0], b[0], b[1], b[1]] }, { c: [c2], b: [b[2], b[2], b[3], b[3]] }]; });
-  s.mel = (s.mel || []).map((n) => ({ ...n, p: n.p * 2, d: n.d * 2 }));
+  s.takte = s.takte.flatMap((t) => {
+    const p = lagen(t), b = t.b || [null, null, null, null], A = { c: [], p: [], b: [b[0], b[0], b[1], b[1]] }, B = { c: [], p: [], b: [b[2], b[2], b[3], b[3]] };
+    t.c.forEach((c, i) => { const q = p[i] * 2; if (q < 16) { A.c.push(c); A.p.push(q); } else { B.c.push(c); B.p.push(q - 16); } });
+    if (B.p[0] !== 0) { B.c.unshift(A.c[A.c.length - 1]); B.p.unshift(0); }
+    return [A, B];
+  });
+  for (const k of ['mel', 'bass', 'noten']) if (s[k]) s[k] = s[k].map((n) => ({ ...n, p: n.p * 2, d: n.d * 2, ...(n.o ? { o: n.o * 2 } : {}), ...(n.l ? { l: n.l * 2 } : {}) }));
+  if (s.drums) s.drums = s.drums.flatMap((m) => [m.map((x) => { let y = 0; for (let p = 0; p < 8; p++) if ((x >> p) & 1) y |= 1 << (2 * p); return y; }), m.map((x) => { let y = 0; for (let p = 8; p < 16; p++) if ((x >> p) & 1) y |= 1 << (2 * (p - 8)); return y; })]);
+  if (s.anschlag) s.anschlag = anschlagAusStellen(s.anschlag.map(([p]) => (2 * p) % 16));
+  if (s.zeiten) s.zeiten = s.zeiten.flatMap((t, i) => i + 1 < s.zeiten.length ? [t, Math.round((t + s.zeiten[i + 1]) * 500) / 1000] : [t]);
+  if (s.text) s.text = s.text.map((z) => ({ ...z, p: z.p * 2 }));
   nachUmrechnen();
 };
 $('#halb').onclick = () => {
@@ -1027,32 +2278,295 @@ $('#halb').onclick = () => {
   s.bpm /= 2;
   const neu = [];
   for (let i = 0; i < s.takte.length; i += 2) {
-    const a = s.takte[i], b = s.takte[i + 1] || a, gleich = JSON.stringify(a.c[0]) === JSON.stringify(b.c[0]);
-    neu.push({ c: gleich ? [a.c[0]] : [a.c[0], b.c[0]], b: [a.b?.[0] ?? null, a.b?.[2] ?? null, b.b?.[0] ?? null, b.b?.[2] ?? null] });
+    const a = s.takte[i], b = s.takte[i + 1], t = { c: [], p: [], b: [a.b?.[0] ?? null, a.b?.[2] ?? null, b?.b?.[0] ?? null, b?.b?.[2] ?? null] };
+    const dazu = (c, q) => { if (t.p.length && t.p[t.p.length - 1] === q) t.c[t.c.length - 1] = c; else if (!t.c.length || JSON.stringify(t.c[t.c.length - 1]) !== JSON.stringify(c)) { t.c.push(c); t.p.push(q); } };
+    lagen(a).forEach((q, k) => dazu(a.c[k], Math.floor(q / 2)));
+    if (b) lagen(b).forEach((q, k) => dazu(b.c[k], 8 + Math.floor(q / 2)));
+    neu.push(t);
   }
   s.takte = neu;
-  s.mel = (s.mel || []).map((n) => ({ ...n, p: Math.floor(n.p / 2), d: Math.max(1, Math.round(n.d / 2)) }));
+  for (const k of ['mel', 'bass', 'noten']) if (s[k]) s[k] = s[k].map((n) => ({ ...n, p: Math.floor(n.p / 2), d: Math.max(1, Math.round(n.d / 2)), ...(n.o ? { o: n.o / 2 } : {}), ...(n.l ? { l: n.l / 2 } : {}) }));
+  if (s.drums) { const halb = (x, ab) => { let y = 0; for (let p = 0; p < 16; p += 2) if ((x >> p) & 1) y |= 1 << (ab + (p >> 1)); return y; }; const neuD = []; for (let i = 0; i < s.drums.length; i += 2) neuD.push([0, 1, 2].map((x) => halb(s.drums[i][x], 0) | (s.drums[i + 1] ? halb(s.drums[i + 1][x], 8) : 0))); s.drums = neuD; }
+  if (s.anschlag) s.anschlag = anschlagAusStellen(s.anschlag.flatMap(([p]) => [p >> 1, 8 + (p >> 1)]));
+  if (s.zeiten) s.zeiten = s.zeiten.filter((_, i) => i % 2 === 0);
+  if (s.text) s.text = s.text.map((z) => ({ ...z, p: Math.floor(z.p / 2) }));
   nachUmrechnen();
 };
 function nachUmrechnen() { if (Band.laeuft) { Band.stopp(); zeigeStopp(); } Band.schleife = null; gewaehlt = -1; speichereSong(); zeichneBand(); melde(`Jetzt ${Math.round(Band.song.bpm)} BPM, ${Band.song.takte.length} Takte.`); }
 
 $('#mehr-knopf').onclick = () => { const m = $('#mehr'); m.hidden = !m.hidden; $('#mehr-knopf').classList.toggle('an', !m.hidden); };
-$('#stil').onclick = () => { const s = Band.song; s.stil = STIL_FOLGE[(STIL_FOLGE.indexOf(s.stil) + 1) % STIL_FOLGE.length]; speichereSong(); zeichneBand(); };
+$('#stil').onclick = () => { const s = Band.song, l = BandSeite.stile(); s.stil = l[(l.indexOf(s.stil) + 1) % l.length]; delete s.instr; speichereSong(); bereiteBand(); zeichneBand(); };
 $('#schleife').onclick = () => {
   if (Band.schleife) Band.schleife = null;
   else { const t = Math.max(0, Band.taktJetzt() >= 0 ? Band.taktJetzt() : gewaehlt >= 0 ? gewaehlt : 0); Band.schleife = { von: t - (t % 4), bis: Math.min(Band.song.takte.length - 1, t - (t % 4) + 3) }; }
   zeichneBand();
 };
 // Akkord bearbeiten
-const bearbeite = (f) => { const t = Band.song.takte[gewaehlt]; f(t); speichereSong(); zeichneBand(); };
-for (const b of $('#e-haelfte').children) b.onclick = () => bearbeite((t) => { haelfte = +b.dataset.h; if (haelfte === 1 && t.c[1] === undefined) t.c[1] = t.c[0] ? { ...t.c[0] } : null; });
-$('#e-runter').onclick = () => bearbeite((t) => { const a = t.c[haelfte] || { r: 0, m: 0 }; t.c[haelfte] = { r: mod12(a.r - 1), m: a.m }; t.b = [null, null, null, null]; });
-$('#e-hoch').onclick = () => bearbeite((t) => { const a = t.c[haelfte] || { r: 11, m: 0 }; t.c[haelfte] = { r: mod12(a.r + 1), m: a.m }; t.b = [null, null, null, null]; });
-$('#e-art').onclick = () => bearbeite((t) => { const a = t.c[haelfte]; if (a) a.m = a.m ? 0 : 1; });
-$('#e-pause').onclick = () => bearbeite((t) => { t.c[haelfte] = null; });
+// Ändert den Akkord ab dem gewählten Schlag: Beginnt dort noch keiner, beginnt dort ein neuer (zunächst gleich dem bisherigen).
+// Danach fallen gleiche Akkorde hintereinander zusammen.
+const bearbeite = (f) => {
+  const t = Band.song.takte[gewaehlt], q = schlag * 4;
+  t.p = lagen(t).slice(); let i = t.p.indexOf(q);
+  if (i < 0) { i = akkordIndex(t, q) + 1; t.c.splice(i, 0, t.c[i - 1] ? { ...t.c[i - 1] } : null); t.p.splice(i, 0, q); }
+  t.c[i] = f(t.c[i]); t.b = [null, null, null, null];
+  for (let k = t.c.length - 1; k > 0; k--) if (JSON.stringify(t.c[k]) === JSON.stringify(t.c[k - 1])) { t.c.splice(k, 1); t.p.splice(k, 1); }
+  speichereSong(); zeichneBand();
+};
+for (const b of $('#e-schlag').children) b.onclick = () => { schlag = +b.dataset.s; zeichneBand(); };
+$('#e-runter').onclick = () => bearbeite((a) => ({ r: mod12((a ? a.r : 1) - 1), m: a ? a.m : 0 }));
+$('#e-hoch').onclick = () => bearbeite((a) => ({ r: mod12((a ? a.r : 11) + 1), m: a ? a.m : 0 }));
+$('#e-art').onclick = () => bearbeite((a) => (a ? { r: a.r, m: a.m ? 0 : 1 } : a));
+$('#e-pause').onclick = () => bearbeite(() => null);
 $('#e-von').onclick = () => { const bis = Band.schleife ? Math.max(gewaehlt, Band.schleife.bis) : Math.min(Band.song.takte.length - 1, gewaehlt + 3); Band.schleife = { von: gewaehlt, bis }; zeichneBand(); };
 $('#e-bis').onclick = () => { const von = Band.schleife ? Math.min(gewaehlt, Band.schleife.von) : Math.max(0, gewaehlt - 3); Band.schleife = { von, bis: gewaehlt }; zeichneBand(); };
 $('#e-hier').onclick = () => spielenUmschalten(gewaehlt);
+
+/* =====================================================================================
+   Songtext
+   Quellen: lrclib.net (freie Liedtext-Datenbank, oft mit Zeit je Zeile), eingefügter Text oder Antippen.
+   Gespeichert wird jede Zeile mit ihrem Sechzehntel im Song (song.text = [{p, x}]), so läuft der Text
+   auch bei anderem Tempo mit. Die Zeiten kommen aus song.zeiten (Songzeit jedes Schlags beim Zuhören).
+   Zeilen mit Zeit: Die Versatz-Suche schiebt den ganzen Text, bis die Zeilen am besten auf der
+     erkannten Gesangslinie (song.mel) liegen – Video und Liedtext-Fassung beginnen oft verschieden.
+   Zeilen ohne Zeit: Sie verteilen sich nach Länge auf die Stellen, an denen gesungen wird.
+   Antippen: Beim Spielen jedes Mal tippen, wenn eine Zeile beginnt; die folgenden rücken mit.
+   ===================================================================================== */
+const Liedtext = {
+  zeile: null, tippIndex: -1,
+  // Songzeit (s) → Sechzehntel im Song, über die gehörten Schlagzeiten; ohne sie gleichmäßig ab 0
+  pos(s, t) {
+    const z = s.zeiten;
+    if (!z || z.length < 2) return t * s.bpm / 15;
+    if (t <= z[0]) return (t - z[0]) / (z[1] - z[0]) * 4;
+    let a = 0, b = z.length - 1;
+    if (t >= z[b]) return (b + (t - z[b]) / (z[b] - z[b - 1])) * 4;
+    while (b - a > 1) { const m = (a + b) >> 1; if (z[m] <= t) a = m; else b = m; }
+    return (a + (t - z[a]) / (z[b] - z[a])) * 4;
+  },
+  lies(roh) {
+    const zeilen = [];
+    for (const l of roh.replace(/\r/g, '').split('\n')) {
+      const m = l.match(/^\s*\[(\d+):(\d+(?:[.:]\d+)?)\](.*)$/);
+      if (m) { const x = m[3].replace(/<\d+:\d+(?:\.\d+)?>/g, '').trim(); if (x) zeilen.push({ t: +m[1] * 60 + parseFloat(m[2].replace(':', '.')), x }); }
+      else if (!/^\s*\[[a-z]+:.*\]\s*$/i.test(l)) { const x = l.trim(); if (x) zeilen.push({ t: null, x }); }
+    }
+    return zeilen;
+  },
+  // Gesang je Sechzehntel aus der erkannten Melodie: klingt (1) und Toneinsatz (1)
+  gesang(s) {
+    const n = s.takte.length * 16, an = new Float32Array(n), ein = new Float32Array(n);
+    if (s.gesangSpur) {   // aus der abgetrennten Gesangsspur: Stärke 0–9 je Sechzehntel
+      const g = s.gesangSpur; for (let p = 0; p < n && p < g.length; p++) { const v = +g[p], vor = p ? +g[p - 1] : 0; an[p] = v >= 3 ? 1 : 0; ein[p] = v >= 3 && (vor < 2 || v - vor >= 4) ? 1 : 0; }
+      return { n, an, ein };
+    }
+    for (const t of s.mel || []) { if (t.p >= 0 && t.p < n) ein[t.p] = 1; for (let p = Math.max(0, t.p); p < Math.min(n, t.p + t.d); p++) an[p] = 1; }
+    return { n, an, ein };
+  },
+  // Zeilen mit Zeit: besten Versatz suchen (Korrelation Zeilenabdeckung ↔ Gesang, dazu Toneinsätze an Zeilenanfängen)
+  mitZeit(s, zeilen, textDauer) {
+    const { n, an, ein } = this.gesang(s), mittel = an.reduce((a, b) => a + b, 0) / (n || 1);
+    const dauer = zeilen.map((z, i) => Math.min(16, Math.max(1.5, (zeilen[i + 1]?.t ?? z.t + 4) - z.t)));
+    const wert = (o) => {
+      let w = 0;
+      zeilen.forEach((z, i) => {
+        const a = Math.round(this.pos(s, z.t - o)), e = Math.round(this.pos(s, z.t - o + dauer[i] * 0.85));
+        for (let p = a; p < e; p++) w += p >= 0 && p < n ? an[p] - mittel : -0.1;   // Text außerhalb des Songs kostet etwas
+        if (a >= 0 && a < n) w += 1.5 * Math.max(ein[a], 0.6 * (ein[a + 1] || 0), 0.6 * (ein[a - 1] || 0));
+      });
+      return w;
+    };
+    // Gleich langer Liedtext und Video: Die Zeiten stimmen schon fast, nur noch fein nachrücken
+    const eng = s.quelle === 'video' && textDauer && s.dauer && Math.abs(textDauer - s.dauer) <= 3, weit = eng ? 1.5 : 60;
+    let best = 0, bestW = -Infinity;
+    if (mittel > 0.05) for (let o = -weit; o <= weit; o += 0.1) { const w = wert(o) - Math.abs(o) * (s.quelle === 'video' ? 0.3 : 0.02); if (w > bestW) { bestW = w; best = o; } }
+    // Zeilen vor dem Anfang oder nach dem Ende des Gehörten fallen weg
+    const n16 = s.takte.length * 16, text = zeilen.map((z) => ({ p: Math.round(this.pos(s, z.t - best)), x: z.x })).filter((z) => z.p >= 0 && z.p < n16);
+    return { text, versatz: best };
+  },
+  // Zeilen ohne Zeit: nach Länge auf die gesungenen Sechzehntel verteilen, Anfang auf den nächsten Toneinsatz
+  ohneZeit(s, zeilen) {
+    const { n, an, ein } = this.gesang(s);
+    let stellen = []; for (let p = 0; p < n; p++) if (an[p]) stellen.push(p);
+    if (stellen.length < zeilen.length * 4) stellen = Array.from({ length: n }, (_, p) => p);   // kaum Gesang erkannt: über den ganzen Song
+    const laenge = zeilen.map((z) => z.x.length + 8), summe = laenge.reduce((a, b) => a + b, 0);
+    let bisher = 0, letzte = -1;
+    return zeilen.map((z, i) => {
+      let p = stellen[Math.min(stellen.length - 1, Math.floor(stellen.length * bisher / summe))];
+      bisher += laenge[i];
+      for (let q = p; q >= Math.max(letzte + 1, p - 6); q--) if (ein[q]) { p = q; break; }
+      p = Math.max(p, letzte + 1); letzte = p;
+      return { p, x: z.x };
+    });
+  },
+  // Akkordblatt lesen („Akkorde über der Textzeile“): [{x: Text oder null, start: Spalte des Textanfangs, akk: [{r, m, col}]}]
+  blatt(roh) {
+    const AKK = /^([A-H])(#|b|♯|♭)?(m(?!aj)|min)?(maj|M|dim|aug|sus|add)?\d*(sus\d*|add\d*|[#b+-]\d+)*(\/[A-H](#|b|♯|♭)?)?$/, FUELL = /^(\||\/|-|x\d+|\(?x\d+\)?|N\.?C\.?|\*+)$/i;
+    const reihen = roh.replace(/\r/g, '').replace(/\t/g, '    ').split('\n'), lese = [];
+    for (const l of reihen) {
+      const teile = [...l.matchAll(/\S+/g)].filter((m) => !FUELL.test(m[0]));
+      const akk = teile.length && teile.every((m) => AKK.test(m[0])) ? teile.map((m) => { const a = m[0].match(AKK); return { n: a[1], v: a[2], m: a[3] ? 1 : 0, col: m.index }; }) : null;
+      lese.push({ l, akk, leer: !l.trim() || /^\s*\[.*\]\s*$/.test(l) });
+    }
+    if (lese.filter((z) => z.akk).length < 3) return null;
+    const deutsch = lese.some((z) => z.akk && z.akk.some((a) => a.n === 'H'));   // steht irgendwo ein H, ist B das deutsche B
+    const ton = (a) => mod12({ C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, H: 11, B: deutsch ? 10 : 11 }[a.n] + (a.v === '#' || a.v === '♯' ? 1 : a.v ? -1 : 0) + (a.n === 'B' && deutsch && a.v ? 1 : 0));
+    const zeilen = [];
+    for (let i = 0; i < lese.length; i++) {
+      const z = lese[i]; if (z.leer) continue;
+      if (z.akk) {
+        const akk = z.akk.map((a) => ({ r: ton(a), m: a.m, col: a.col })), n = lese[i + 1];
+        if (n && !n.akk && !n.leer) { zeilen.push({ x: n.l.trim(), start: n.l.search(/\S/), akk }); i++; } else zeilen.push({ x: null, start: 0, akk });
+      } else zeilen.push({ x: z.l.trim(), start: z.l.search(/\S/), akk: [] });
+    }
+    return zeilen.some((z) => z.x) ? zeilen : null;
+  },
+  // Akkordblatt an die erkannten Akkorde legen (Needleman-Wunsch über die Akkordfolgen, alle zwölf Transpositionen
+  // wegen Kapodaster). Jede Textzeile beginnt dort, wo ihr erster wiedergefundener Akkord klingt, zurückgerechnet
+  // über die Spalte: Wie viele Sechzehntel ein Zeichen dauert, ergibt sich aus Akkordpaaren innerhalb einer Zeile.
+  mitBlatt(s, zeilen) {
+    const D = []; s.takte.forEach((t, i) => lagen(t).forEach((q, k) => { const c = t.c[k]; if (c && !(D.length && D[D.length - 1].r === c.r && D[D.length - 1].m === c.m)) D.push({ r: c.r, m: c.m, p: i * 16 + q }); }));
+    const S = []; zeilen.forEach((z, zi) => z.akk.forEach((a) => { if (!(S.length && S[S.length - 1].r === a.r && S[S.length - 1].m === a.m)) S.push({ ...a, z: zi }); }));
+    if (D.length < 3 || S.length < 3) return null;
+    const lege = (tr) => {
+      const n = S.length, m = D.length, W = Array.from({ length: n + 1 }, () => new Float32Array(m + 1)), V = Array.from({ length: n + 1 }, () => new Uint8Array(m + 1));
+      for (let i = 1; i <= n; i++) { W[i][0] = -0.5 * i; V[i][0] = 1; } for (let j = 1; j <= m; j++) { W[0][j] = -0.5 * j; V[0][j] = 2; }
+      for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) {
+        const a = S[i - 1], b = D[j - 1], passt = mod12(a.r + tr) === b.r ? (a.m === b.m ? 2 : 1) : -0.6;   // ein falsch erkannter Akkord ist wahrscheinlicher als ein ausgelassener
+        const d = W[i - 1][j - 1] + passt, o = W[i - 1][j] - 0.5, l = W[i][j - 1] - 0.5;
+        if (d >= o && d >= l) { W[i][j] = d; V[i][j] = 0; } else if (o >= l) { W[i][j] = o; V[i][j] = 1; } else { W[i][j] = l; V[i][j] = 2; }
+      }
+      // Das Blatt darf früher enden als der Song (Wiederholungen stehen oft nur einmal da): bestes Ende suchen, frühes bevorzugt
+      let ende = m; for (let k = m - 1; k >= 1; k--) if (W[n][k] >= W[n][ende]) ende = k;
+      const paare = []; let i = n, j = ende;
+      while (i > 0 || j > 0) { const v = V[i][j]; if (v === 0) { if (mod12(S[i - 1].r + tr) === D[j - 1].r) paare.push([i - 1, j - 1]); i--; j--; } else if (v === 1) i--; else j--; }
+      return { wert: W[n][ende], paare };
+    };
+    let best = null, tr0 = 0; for (let tr = 0; tr < 12; tr++) { const r = lege(tr); if (!best || r.wert > best.wert + (tr ? 0.5 : 0)) { best = r; tr0 = tr; } }
+    const ort = new Map(best.paare.map(([i, j]) => [i, D[j].p]));
+    // Sechzehntel je Zeichen
+    const raten = []; for (let i = 0; i + 1 < S.length; i++) if (S[i].z === S[i + 1].z && zeilen[S[i].z].x && ort.has(i) && ort.has(i + 1) && S[i + 1].col > S[i].col && ort.get(i + 1) > ort.get(i)) raten.push((ort.get(i + 1) - ort.get(i)) / (S[i + 1].col - S[i].col));
+    raten.sort((a, b) => a - b); const rate = raten.length ? raten[raten.length >> 1] : 1.2;
+    const anfang = zeilen.map((z, zi) => { const i = S.findIndex((a, k) => a.z === zi && ort.has(k)); return i < 0 ? null : Math.round(ort.get(i) - Math.max(0, S[i].col - z.start) * rate); });
+    const mitText = zeilen.map((z, zi) => ({ x: z.x, p: anfang[zi] })).filter((z) => z.x);
+    if (mitText.filter((z) => z.p !== null).length < Math.max(2, mitText.length * 0.4)) return null;
+    // Zeilen ohne eigenen Anker: gleichmäßig zwischen die Nachbarn
+    for (let a = 0; a < mitText.length; a++) if (mitText[a].p === null) {
+      let b = a; while (b < mitText.length && mitText[b].p === null) b++;
+      const von = a ? mitText[a - 1].p : (b < mitText.length ? mitText[b].p - 16 * (b - a + 1) : 0), bis = b < mitText.length ? mitText[b].p : von + 16 * (b - a + 1);
+      for (let k = a; k < b; k++) mitText[k].p = Math.round(von + (bis - von) * (k - a + 1) / (b - a + 1));
+      a = b;
+    }
+    const n16 = s.takte.length * 16; let letzte = -1;
+    const text = mitText.map((z) => { const p = Math.max(letzte + 1, Math.max(0, z.p)); letzte = p; return { p, x: z.x }; }).filter((z) => z.p < n16);
+    return { text, transponiert: tr0, anker: best.paare.length, von: S.length };
+  },
+  setze(s, roh, quelle, dauer, still) {
+    if (roh.length < 20000) s.textRoh = { roh, quelle: quelle || null, dauer: dauer || null };
+    const akkordblatt = this.blatt(roh), ausBlatt = akkordblatt && this.mitBlatt(s, akkordblatt);
+    if (ausBlatt && ausBlatt.text.length) {
+      s.text = ausBlatt.text; s.textQuelle = quelle || null; this.tippIndex = -1;
+      if (still) return sichere('songs', songs);
+      speichereSong(); zeige('s-band'); zeichneBand();
+      return melde(`${ausBlatt.text.length} Zeilen über die Akkorde angelegt (${ausBlatt.anker} von ${ausBlatt.von} Akkorden wiedergefunden${ausBlatt.transponiert ? ', Blatt steht in einer anderen Tonart' : ''}).`);
+    }
+    const zeilen = akkordblatt ? akkordblatt.filter((z) => z.x).map((z) => ({ t: null, x: z.x })) : this.lies(roh);
+    if (!zeilen.length) return melde('Da steht kein Text.');
+    const mit = zeilen.filter((z) => z.t !== null);
+    let info;
+    if (mit.length >= zeilen.length * 0.6) {
+      const r = this.mitZeit(s, mit, dauer);
+      if (!r.text.length) return melde('Der Text passt zeitlich nicht zu diesem Song.');
+      s.text = r.text;
+      info = `${r.text.length} Zeilen mit Zeiten` + (Math.abs(r.versatz) >= 0.5 ? `, um ${r.versatz.toFixed(1).replace('.', ',')} s an den Gesang angepasst` : '');
+    } else { s.text = this.ohneZeit(s, zeilen); info = `${zeilen.length} Zeilen auf den Gesang verteilt – beim Spielen „Antippen“, wenn es nicht passt`; }
+    s.text.sort((a, b) => a.p - b.p); s.textQuelle = quelle || null; this.tippIndex = -1;
+    if (still) return sichere('songs', songs);
+    speichereSong(); zeige('s-band'); zeichneBand(); melde(info + '.');
+  },
+  // Beim Spielen: aktuelle und nächste Zeile zeigen (nur bei Änderung neu schreiben)
+  zeige() {
+    const s = Band.song, text = s?.text; if (!text?.length) return;
+    const jetzt = Band.laeuft ? Band.schrittJetzt() : (gewaehlt >= 0 ? gewaehlt * 16 : (Band.schleife ? Band.schleife.von * 16 : 0));
+    let i = -1; while (i + 1 < text.length && text[i + 1].p <= jetzt + 0.01) i++;
+    const pause = i >= 0 && i + 1 < text.length ? false : i >= 0 && jetzt - text[i].p > 32;
+    const k = `${i}|${pause}|${Band.laeuft}|${this.tippIndex}`;
+    if (k === this.zeile) return; this.zeile = k;
+    const a = $('#lz-jetzt'), b = $('#lz-naechste');
+    a.textContent = i >= 0 && !pause ? text[i].x : (Band.laeuft ? '…' : text[0].x);
+    a.classList.toggle('still', !Band.laeuft || i < 0 || pause);
+    b.textContent = i >= 0 && !pause ? (text[i + 1]?.x || '') : (Band.laeuft ? text[i + 1]?.x || '' : text[1]?.x || '');
+    const t = $('#lz-tippen'); t.classList.toggle('an', this.tippIndex >= 0);
+    t.textContent = this.tippIndex >= 0 ? (this.tippIndex < text.length ? `Tippen: Zeile ${this.tippIndex + 1}` : 'Fertig') : 'Antippen';
+  },
+  // Antippen: Erst einschalten, dann bei jedem Zeilenanfang tippen; alle folgenden Zeilen rücken um dieselbe Strecke mit
+  tippe() {
+    const s = Band.song, text = s.text; if (!text?.length) return;
+    if (this.tippIndex < 0 || this.tippIndex >= text.length) {
+      if (this.tippIndex >= text.length) { this.tippIndex = -1; speichereSong(); zeichneBand(); return; }
+      const jetzt = Band.laeuft ? Band.schrittJetzt() : (gewaehlt >= 0 ? gewaehlt * 16 : 0);
+      this.tippIndex = Math.max(0, text.findIndex((z) => z.p >= jetzt - 2)); if (this.tippIndex < 0) this.tippIndex = 0;
+      if (!Band.laeuft) spielenUmschalten(Math.max(0, Math.floor(text[this.tippIndex].p / 16) - 1));
+      melde('Tipp, sobald die angezeigte Zeile beginnt. Taste T geht auch.'); this.zeile = null; return;
+    }
+    if (!Band.laeuft) return;
+    const reaktion = 0.12 / Band.sechzehntel();
+    const p = Math.max(0, Math.round(Band.schrittJetzt() - reaktion)), d = p - text[this.tippIndex].p;
+    for (let j = this.tippIndex; j < text.length; j++) text[j].p += d;
+    for (let j = this.tippIndex - 1; j >= 0 && text[j].p >= text[j + 1].p; j--) text[j].p = Math.max(0, text[j + 1].p - 1);   // Reihenfolge bleibt
+    this.tippIndex++; this.zeile = null;
+    speichereSong(); zeichneBand();
+  },
+  schiebe(d) { const s = Band.song; if (!s.text) return; for (const z of s.text) z.p = Math.max(0, z.p + d); speichereSong(); zeichneBand(); },
+  async suche() {
+    const frage = $('#x-frage').value.trim(), liste = $('#x-treffer');
+    if (!frage) return;
+    liste.replaceChildren(); $('#x-info').textContent = 'Suche …';
+    let treffer;
+    try {
+      const r = await fetch('https://lrclib.net/api/search?q=' + encodeURIComponent(frage)); if (!r.ok) throw 0;
+      treffer = (await r.json()).filter((x) => x.syncedLyrics || x.plainLyrics);
+    } catch { $('#x-info').textContent = 'Die Liedtext-Suche ist gerade nicht erreichbar (kein Internet?). Text einfügen geht trotzdem.'; return; }
+    const d = Band.song.dauer;
+    // Mehrere Fassungen desselben Texts: Die meisten sind sich einig, wann die erste Zeile kommt. Ausreißer (falsche Zeiten) nach hinten.
+    const erste = (x) => { const m = (x.syncedLyrics || '').match(/\[(\d+):(\d+(?:\.\d+)?)\]\s*\S/); return m ? +m[1] * 60 + +m[2] : null; };
+    const nah = treffer.filter((x) => x.syncedLyrics && (!d || Math.abs(x.duration - d) <= 6)).map(erste).filter((x) => x !== null).sort((a, b) => a - b), mitte = nah.length ? nah[nah.length >> 1] : null;
+    const schief = (x) => (mitte !== null && erste(x) !== null && Math.abs(erste(x) - mitte) > 3 ? 1 : 0);
+    treffer.sort((a, b) => (!!b.syncedLyrics - !!a.syncedLyrics) || (schief(a) - schief(b)) || (d ? Math.abs(a.duration - d) - Math.abs(b.duration - d) : 0));
+    treffer = treffer.slice(0, 6);
+    $('#x-info').textContent = treffer.length ? 'Liedtexte von lrclib.net – den passenden antippen.' : 'Nichts gefunden. Anders schreiben oder Text einfügen.';
+    for (const t of treffer) {
+      const z = document.createElement('div'); z.className = 'song';
+      const a = document.createElement('button'), n = document.createElement('span'), w = document.createElement('span');
+      n.textContent = `${t.artistName} – ${t.trackName}`;
+      w.textContent = `${Math.floor(t.duration / 60)}:${String(Math.round(t.duration % 60)).padStart(2, '0')} · ${t.syncedLyrics ? 'mit Zeiten' : 'nur Text'}`;
+      a.append(n, w); a.onclick = () => this.setze(Band.song, t.syncedLyrics || t.plainLyrics, `lrclib: ${t.artistName} – ${t.trackName}`, t.duration);
+      z.append(a); liste.append(z);
+    }
+  },
+  oeffne() {
+    const s = Band.song;
+    if (Band.laeuft) { Band.stopp(); zeigeStopp(); }
+    $('#x-frage').value = (s.textQuelle?.startsWith('lrclib: ') ? s.textQuelle.slice(8) : s.titel || '')
+      .replace(/[\(\[][^\)\]]*[\)\]]/g, ' ').replace(/\b(official|video|music|lyrics?|audio|hd|4k|remaster(ed)?|mv|clip|visualizer|offizielles|musikvideo)\b/gi, ' ').replace(/[|｜].*$/, '').replace(/\s+/g, ' ').trim();
+    $('#x-feld').value = s.text ? s.text.map((z) => z.x).join('\n') : '';
+    $('#x-treffer').replaceChildren(); $('#x-info').textContent = s.textQuelle ? 'Jetzt: ' + s.textQuelle.replace(/^lrclib: /, '') : '';
+    $('#x-loeschen').hidden = !s.text;
+    zeige('s-text');
+  },
+};
+$('#text-knopf').onclick = () => Liedtext.oeffne();
+$('#x-zurueck').onclick = () => zeige('s-band');
+$('#x-such').onsubmit = (e) => { e.preventDefault(); Liedtext.suche(); };
+$('#x-uebernehmen').onclick = () => {
+  const roh = $('#x-feld').value, s = Band.song;
+  // Unveränderter eigener Text: nichts neu verteilen
+  if (s.text && roh.trim() === s.text.map((z) => z.x).join('\n').trim()) return zeige('s-band');
+  Liedtext.setze(s, roh, 'eingefügt');
+};
+$('#x-loeschen').onclick = () => { const s = Band.song; delete s.text; delete s.textQuelle; Liedtext.tippIndex = -1; speichereSong(); zeige('s-band'); zeichneBand(); };
+$('#lz-frueher').onclick = () => Liedtext.schiebe(-2);
+$('#lz-spaeter').onclick = () => Liedtext.schiebe(2);
+$('#lz-tippen').onclick = () => Liedtext.tippe();
 
 /* =====================================================================================
    Vorsingen: Die Band spielt, man singt, summt oder spielt die Melodie auf dem Instrument mit.
@@ -1155,12 +2669,13 @@ $('#vorsingen').innerHTML = `${SYMBOL.mikro} Vorsingen`;
 $('#vorsingen').onclick = () => (Vorsingen.aktiv ? Vorsingen.fertig() : Vorsingen.start());
 
 // --- Zuhören ---
-let quelle = 'tab', quellTempo = 2, strom = null, knoten = null, yt = null, ytBereit = false, ytApi = null, hoertZu = false, ytTitel = '';
+let quelle = 'tab', quellTempo = 1, strom = null, knoten = null, yt = null, ytBereit = false, ytApi = null, hoertZu = false, ytTitel = '';
 const kannTab = !!navigator.mediaDevices?.getDisplayMedia && !matchMedia('(pointer: coarse)').matches;
 function zeigeHoeren() {
   if (!kannTab) quelle = 'mik';
   $('#quelle [data-q=tab]').hidden = !kannTab;
   waehleQuelle(quelle); waehleTempo(quellTempo);
+  Notenohr.lade().catch(() => {});   // schon mal laden, damit es beim Auswerten bereitsteht
   $('#l-akkord').textContent = ''; $('#l-werte').textContent = 'Bereit';
   zeige('s-hoeren');
 }
@@ -1219,7 +2734,7 @@ async function ladeVideo() {
 }
 
 $('#los').onclick = async () => {
-  if (hoertZu) return;
+  if (hoertZu || wertetAus) return;
   const a = audio();
   try {
     if (quelle === 'tab') {
@@ -1255,19 +2770,29 @@ function hoerAuf() {
   if (yt && ytBereit) yt.pauseVideo();
   $('#los').disabled = false; $('#fertig').disabled = true;
 }
-function fertig() {
-  if (!hoertZu) return;
+let wertetAus = false;
+async function fertig() {
+  if (!hoertZu || wertetAus) return;
   hoerAuf();
+  // Das Notenohr hört die Aufnahme jetzt durch (ein paar Sekunden); klappt das nicht, bleibt die einfache Erkennung
+  wertetAus = true; $('#los').disabled = true; Ohr.noten = null;
+  try { $('#l-akkord').textContent = ''; $('#l-werte').textContent = 'Noten heraushören …'; Ohr.noten = await Notenohr.hoere(Ohr.spuren, (f) => { $('#l-werte').textContent = `Noten heraushören … ${Math.round(f * 100)} %`; }); }
+  catch (e) { console.warn('Notenohr:', e); melde('Das Notenohr lädt nicht – ich nehme die einfache Erkennung.'); }
+  wertetAus = false; $('#los').disabled = false; const aufnahmen = Ohr.spuren; Ohr.spuren = [];
+  if (ansicht !== 's-hoeren') return;   // inzwischen weggegangen
   const song = werteAus(ytTitel);
   if (!song) { melde('Das war zu kurz oder zu leise. Lass den Song länger laufen.'); return; }
-  songs.push(song); sichere('songs', songs);
+  if (yt && ytBereit) { song.quelle = 'video'; song.dauer = Math.round(yt.getDuration?.() || 0) || undefined; song.video = yt.getVideoData?.().video_id || videoId($('#link').value) || undefined; } else song.quelle = 'mikro';
+  song.id = neueId(); songs.push(song); sichere('songs', songs);
   oeffneBand(songs.length - 1);
+  Studio.ausAufnahme(song, aufnahmen);
   melde(`${song.takte.length} Takte erkannt. Falsche Akkorde: Takt antippen und korrigieren.`);
 }
 // Anzeige beim Zuhören: Tonklassen als Balken, dazu Akkord und vorläufiges Tempo
 function zeichneOhr() {
   const c = $('#ohr'), g = c.getContext('2d'), w = c.width = c.clientWidth * devicePixelRatio, h = c.height = c.clientHeight * devicePixelRatio;
   g.clearRect(0, 0, w, h);
+  if (wertetAus) return;
   const j = hoertZu && Ohr.jetzt();
   const namen = KREUZ[international ? 'en' : 'de'];
   for (let i = 0; i < 12; i++) {
@@ -1293,7 +2818,7 @@ function zeichneOhr() {
    ===================================================================================== */
 function fokussierbar() {
   const s = document.getElementById(ansicht);
-  return [...s.querySelectorAll('button, input')].filter((e) => !e.disabled && e.offsetParent !== null && !e.closest('[hidden]'));
+  return [...s.querySelectorAll('button, input, textarea')].filter((e) => !e.disabled && e.offsetParent !== null && !e.closest('[hidden]'));
 }
 function springe(dx, dy) {
   const alle = fokussierbar(), jetzt = document.activeElement;
@@ -1349,6 +2874,7 @@ $('#m-start').onclick = (e) => { if (!sicher(e.currentTarget)) return; if (vorMe
 
 function zurueck() {
   if (ansicht === 's-menue') menueZu();
+  else if (ansicht === 's-text' || ansicht === 's-klang') zeige('s-band');
   else if (ansicht === 's-band' && gewaehlt >= 0) { gewaehlt = -1; zeichneBand(); }
   else menueAuf();   // nichts abzubrechen: B öffnet das Menü
 }
@@ -1365,6 +2891,7 @@ function taste(name) {
   if (name === 'RT') $('#k-hoch').click();
 }
 addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'TEXTAREA') { if (e.key === 'Escape') zurueck(); return; }
   const tippt = e.target.tagName === 'INPUT';
   const richtung = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
   if (richtung && !(tippt && richtung[0])) { e.preventDefault(); springe(...richtung); return; }
@@ -1372,6 +2899,7 @@ addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !e.shiftKey) taste('START');
   if (e.key === 'Backspace') zurueck();
   if (e.key === 'p') taste('X');
+  if (e.key === 't' && ansicht === 's-band' && Band.song.text?.length) Liedtext.tippe();
 });
 // Gamepad: abfragen in der Bildschleife, jede Taste nur beim Drücken auslösen, Richtungen mit Wiederholung
 const vorher = {}; let wiederholung = 0;
@@ -1407,7 +2935,9 @@ function schleife(jetzt) {
       if (takte[t]) { takte[t].classList.add('jetzt'); if (Band.laeuft) takte[t].scrollIntoView({ block: 'nearest' }); }
       letzterTakt = t;
     }
+    Liedtext.zeige();
   }
+  if (ansicht === 's-klang') Band.plane();
   if (ansicht === 's-hoeren') zeichneOhr();
   requestAnimationFrame(schleife);
 }
