@@ -1826,7 +1826,7 @@ let gewaehlt = -1, schlag = 0;   // gewählter Takt und Schlag darin (0–3) zum
    ===================================================================================== */
 /* =====================================================================================
    Studio: das Original, in Spuren zerlegt (Schlagzeug, Bass, Rest, Gesang).
-   Beim Zuhören schneidet die Karte den Ton mit (nur bei normalem Tempo) und legt ihn im Browser ab.
+   Beim Zuhören schneidet die Karte den Ton mit (anderes Tempo wird zurückgedehnt) und legt ihn im Browser ab.
    Ein neuronales Netz (Demucs, siehe trenner.LIZENZ.txt) zerlegt ihn; dehnen.js ändert Tempo und Tonhöhe.
    ===================================================================================== */
 // Das Modell (90 MB) passt nicht in eine Karte (höchstens 30 MB). Es liegt auf der CoMsole-Seite, in drei Teilen,
@@ -1971,12 +1971,18 @@ const Studio = {
   // Mitschnitt nach dem Zuhören: Stücke mit normalem Tempo an ihre Songzeit legen, auf 44,1 kHz bringen, ablegen, zerlegen
   async ausAufnahme(song, aufnahmen) {
     try {
-      const teile = aufnahmen.filter((a) => a.tempo === 1 && a.roh.length); if (!teile.length) return;
-      const sr = teile[0].rsr; let ende = 0;
-      for (const a of teile) ende = Math.max(ende, a.t0 + a.roh.reduce((x, b) => x + b[0].length, 0) / sr);
+      const teile = aufnahmen.filter((a) => a.roh.length); if (!teile.length) return;
+      // Jedes Stück zusammensetzen; schneller oder langsamer Gehörtes zurück aufs Originaltempo dehnen (Tonhöhe bleibt)
+      const sr = teile[0].rsr, stuecke = []; let ende = 0;
+      for (const a of teile) {
+        const m = a.roh.reduce((x, b) => x + b[0].length, 0); let l = new Float32Array(m), r = new Float32Array(m), o = 0;
+        for (const [bl, br] of a.roh) { for (let i = 0; i < bl.length; i++) { l[o + i] = bl[i] / 32768; r[o + i] = br[i] / 32768; } o += bl.length; }
+        if (a.tempo !== 1) { this.zeige('bereitet Mitschnitt auf'); [l, r] = await this.dehne(0, l, r, 1 / a.tempo, 0, 'pv'); }
+        stuecke.push({ t0: a.t0, l, r }); ende = Math.max(ende, a.t0 + l.length / sr);
+      }
       const n = Math.ceil(ende * sr); if (n < sr * 10) return;
       const buf = new AudioBuffer({ numberOfChannels: 2, length: n, sampleRate: sr }), L = buf.getChannelData(0), R = buf.getChannelData(1);
-      for (const a of teile) { let o = Math.max(0, Math.round(a.t0 * sr)); for (const [l, r] of a.roh) { for (let i = 0; i < l.length && o + i < n; i++) { L[o + i] = l[i] / 32768; R[o + i] = r[i] / 32768; } o += l.length; } }
+      for (const { t0, l, r } of stuecke) { const o = Math.max(0, Math.round(t0 * sr)); for (let i = 0; i < l.length && o + i < n; i++) { L[o + i] = l[i]; R[o + i] = r[i]; } }
       const off = new OfflineAudioContext(2, Math.ceil(n * Trenner.SR / sr), Trenner.SR), q = off.createBufferSource(); q.buffer = buf; q.connect(off.destination); q.start();
       const x = await off.startRendering();
       await Ablage.lege(song.id, { l: zuInt16(x.getChannelData(0)), r: zuInt16(x.getChannelData(1)) });
