@@ -55,6 +55,12 @@
    "datum": "2026-12-14",
    "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/kraxelschlange.spiel.png"
   },
+  "loopwerk": {
+   "titel": "Loopwerk",
+   "version": "0.5",
+   "datum": "2026-12-19",
+   "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/loopwerk.spiel.png"
+  },
   "luftkissen": {
    "titel": "Luftkissen",
    "version": "1.2",
