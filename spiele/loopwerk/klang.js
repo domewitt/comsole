@@ -223,5 +223,58 @@ const KLANG = (() => {
     return buf.getChannelData(0).slice();
   }
 
-  return { PADS, spiele, STILE, beatSchritt, klick, STARTER, starter };
+  // ---------- Instrumente für Noten-Spuren und Tasten ----------
+  const TOENE = [
+    { id: 'piano', name: 'Piano' },
+    { id: 'synth', name: 'Synth' },
+    { id: 'bass', name: 'Bass' },
+    { id: 'glocke', name: 'Glocke' },
+    { id: 'flaeche', name: 'Fläche' },
+    { id: 'orgel', name: 'Orgel' },
+  ];
+
+  // Spielt eine Note. dauer = null: klingt, bis stop(t) kommt (gehaltene Taste).
+  // Zwei Hüllen: „form“ ist der Klang (Anschlag, Abklingen), „frei“ das Loslassen.
+  function note(ctx, ziel, klang, midi, t, dauer, v = 0.8) {
+    const f = midiHz(midi), form = ctx.createGain(), frei = ctx.createGain(), quellen = [];
+    form.connect(frei).connect(ziel);
+    const o = (typ, fr, g, nach = form) => {
+      const x = ctx.createOscillator(); x.type = typ; x.frequency.value = fr;
+      const gg = ctx.createGain(); gg.gain.value = g; x.connect(gg).connect(nach); x.start(t); quellen.push(x); return x;
+    };
+    const tief = (cut, q = 0.7) => { const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = cut; lp.Q.value = q; lp.connect(form); return lp; };
+    const g = form.gain; g.setValueAtTime(0.0001, t);
+    let los = 0.12;
+    if (klang === 'synth') {
+      const lp = tief(2400, 2); lp.frequency.setValueAtTime(5200, t); lp.frequency.exponentialRampToValueAtTime(1400, t + 0.4);
+      o('sawtooth', f * 0.997, 0.5, lp); o('sawtooth', f * 1.003, 0.5, lp);
+      g.linearRampToValueAtTime(v * 0.42, t + 0.01); g.setTargetAtTime(v * 0.3, t + 0.05, 0.2);
+    } else if (klang === 'bass') {
+      const lp = tief(600, 1.2); o('sawtooth', f, 0.55, lp); o('sine', f / 2, 0.7);
+      g.linearRampToValueAtTime(v * 0.75, t + 0.006); g.setTargetAtTime(v * 0.45, t + 0.03, 0.3); los = 0.08;
+    } else if (klang === 'glocke') {
+      o('sine', f, 0.6); o('sine', f * 2.76, 0.22); o('sine', f * 5.4, 0.08);
+      g.linearRampToValueAtTime(v * 0.55, t + 0.003); g.exponentialRampToValueAtTime(v * 0.02, t + 2.2); los = 0.4;
+    } else if (klang === 'flaeche') {
+      const lp = tief(1300); for (const d of [-0.12, 0, 0.12]) o('sawtooth', f * Math.pow(2, d / 12), 0.33, lp);
+      g.linearRampToValueAtTime(v * 0.28, t + 0.35); los = 0.6;
+    } else if (klang === 'orgel') {
+      o('sine', f, 0.5); o('sine', f * 2, 0.3); o('sine', f * 3, 0.15); o('sine', f * 4, 0.08);
+      g.linearRampToValueAtTime(v * 0.42, t + 0.01); los = 0.06;
+    } else { // Piano
+      o('triangle', f, 0.55); o('sine', f * 2, 0.2); o('sine', f * 3.01, 0.05);
+      g.linearRampToValueAtTime(v * 0.6, t + 0.004); g.exponentialRampToValueAtTime(v * 0.18, t + 0.5); g.exponentialRampToValueAtTime(v * 0.04, t + 3);
+    }
+    let aus = false;
+    const stop = (te) => {
+      if (aus) return; aus = true;
+      te = Math.max(te, t + 0.02);
+      frei.gain.setValueAtTime(1, te); frei.gain.setTargetAtTime(0, te, los / 3);
+      for (const x of quellen) x.stop(te + los + 0.1);
+    };
+    if (dauer != null) stop(t + dauer);
+    return { stop };
+  }
+
+  return { PADS, spiele, STILE, beatSchritt, klick, STARTER, starter, TOENE, note, midiHz };
 })();

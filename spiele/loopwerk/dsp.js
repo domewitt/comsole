@@ -365,5 +365,52 @@ const DSP = (() => {
     return new Blob([ab], { type: 'audio/wav' });
   }
 
-  return { SR, resample, vonBuffer, normalisiere, spitze, strecke, wandle, einsaetze, tempo, schlagPhase, naechsterEinsatz, taktePassend, tonart, abstand, LEITER, tonhoehe, autotune, zuText, vonText, wav };
+  // ---------- Summen → Noten ----------
+  // Tonhöhe Rahmen für Rahmen, dann zu Noten zusammenfassen: ein neuer Ton beginnt bei einem
+  // Sprung von mehr als ¾ Halbton (zwei Rahmen lang, damit Vibrato nicht zerhackt) oder nach einer Pause.
+  // Ergebnis in Sechzehnteln: [[start, länge, midi, stärke]], auf die Tonleiter gezogen.
+  const median = (a) => { const s = a.slice().sort((p, q) => p - q); return s[s.length >> 1]; };
+  function toene(x) {
+    const { f0, hopSek } = tonhoehe(x), roh = [];
+    let lauf = null, weg = 0;
+    const ende = (k) => { if (lauf && (k - lauf.k0) * hopSek >= 0.07) roh.push({ t0: lauf.k0 * hopSek, t1: k * hopSek, m: median(lauf.m) }); lauf = null; };
+    for (let k = 0; k < f0.length; k++) {
+      if (!f0[k]) { if (lauf && ++weg > 4) ende(k - weg + 1); continue; }
+      weg = 0;
+      const m = 69 + 12 * Math.log2(f0[k] / 440), ref = lauf ? median(lauf.m.slice(-6)) : m;
+      const nf = k + 1 < f0.length && f0[k + 1] ? 69 + 12 * Math.log2(f0[k + 1] / 440) : m;
+      if (lauf && Math.abs(m - ref) > 0.75 && Math.abs(nf - ref) > 0.75) ende(k);
+      if (!lauf) lauf = { k0: k, m: [] };
+      lauf.m.push(m);
+    }
+    ende(f0.length);
+    return roh;
+  }
+  function aufLeiter(m, tonartZiel) {
+    if (!tonartZiel) return Math.round(m);
+    const leiter = LEITER[tonartZiel.modus].map((s) => (s + tonartZiel.grund) % 12);
+    let best = Math.round(m), bd = 99;
+    for (let z = Math.floor(m) - 2; z <= Math.ceil(m) + 2; z++) if (leiter.includes(((z % 12) + 12) % 12) && Math.abs(z - m) < bd) { bd = Math.abs(z - m); best = z; }
+    return best;
+  }
+  function melodie(x, bpm, tonartZiel, schritte) {
+    const sech = 15 / bpm, noten = [];
+    for (const n of toene(x)) {
+      const s = Math.round(n.t0 / sech); if (s >= schritte) continue;
+      const len = Math.max(1, Math.min(schritte - s, Math.round((n.t1 - n.t0) / sech)));
+      const midi = aufLeiter(n.m, tonartZiel), vor = noten[noten.length - 1];
+      if (vor && vor[0] === s) { if (len > vor[1]) noten[noten.length - 1] = [s, len, midi, 0.85]; continue; }
+      if (vor && vor[0] + vor[1] > s) vor[1] = s - vor[0];
+      noten.push([s, len, midi, 0.85]);
+    }
+    return noten;
+  }
+  // Grundton eines kurzen Klangs (für das eigene Instrument), null bei Geräusch
+  function grundton(x) {
+    const { f0 } = tonhoehe(x), da = [...f0].filter(Boolean);
+    if (da.length < 6) return null;
+    return Math.round(69 + 12 * Math.log2(median(da) / 440));
+  }
+
+  return { SR, melodie, grundton, aufLeiter, resample, vonBuffer, normalisiere, spitze, strecke, wandle, einsaetze, tempo, schlagPhase, naechsterEinsatz, taktePassend, tonart, abstand, LEITER, tonhoehe, autotune, zuText, vonText, wav };
 })();

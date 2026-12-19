@@ -7,11 +7,12 @@
 <title>Loopwerk</title>
 <style>
 /*
-IDEE: Ein Loop-Studio für alle. Kacheln statt Mischpult: jede Spur ist eine leuchtende Kachel,
-die man antippt (an/aus im gerade gewählten Teil). Daneben Pads zum Reintrommeln.
-Die Teile (Intro, Strophe, Refrain …) liegen als Kette oben und ergeben den Song.
-LAYOUT (Handy zuerst): oben eine ruhige Zeile (Tempo, Tonart, Menü), darunter die Teile-Kette,
-in der Mitte Spuren oder Pads, ganz unten im Daumenbereich Play und Aufnahme.
+IDEE: Eine Loop-Station für alle. Man fängt mit einem Loop an (tippen, singen, tippen) und legt
+Spur um Spur obendrauf. Die Zeitleiste zeigt jede Spur als Zeile, jedes Feld ist eine Wiederholung:
+antippen schaltet sie an oder aus (immer, abwechselnd, jede 4., einmal). Oben liegen die Abschnitte
+(Strophe, Refrain …) als farbige Bänder. Daneben Beat und Pads zum Reintrommeln.
+LAYOUT (Handy zuerst): oben eine ruhige Zeile (Tempo, Tonart, Menü), in der Mitte Zeitleiste
+oder Pads, ganz unten im Daumenbereich Play und Aufnahme.
 Alles Seltene (Teil ändern/löschen, Tempo fein, Aufnahme-Länge) steckt in Blättern, die von unten kommen.
 Breit: Spuren und Pads nebeneinander. Die Seite scrollt nie, höchstens eine Liste in sich.
 FARBE: dunkles Studio, jede Spur hat ihre Neonfarbe, Teile haben feste Farben.
@@ -30,7 +31,7 @@ input[type=text],input[type=search]{font:inherit;color:var(--txt);background:#0b
 input[type=range]{width:100%;height:36px;accent-color:var(--akz)}
 small,.leise{color:var(--leise)}
 
-#app{height:100dvh;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;gap:10px;
+#app{height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;gap:10px;
  padding:calc(8px + env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
 
 /* Kopf: nur Name, Tempo, Tonart, Menü */
@@ -44,40 +45,49 @@ small,.leise{color:var(--leise)}
 #spieler{display:flex;gap:4px}
 #spieler span{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:800;color:#111}
 
-/* Teile-Kette */
-#teile{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:3px;margin:-3px}
-#teile::-webkit-scrollbar{display:none}
-.teil{position:relative;flex:0 0 auto;min-width:96px;min-height:58px;text-align:left;padding:6px 12px 6px 16px;border-radius:14px;background:var(--p1);border:2px solid var(--p1);overflow:hidden;line-height:1.15}
-.teil b{display:block;font-size:16px}.teil small{font-size:13px;font-weight:600}
-.teil::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--c)}
-.teil.wahl{border-color:var(--c);background:var(--p2)}
-.teil.wahl small::after{content:"  ✎ ändern";color:var(--c)}
-.teil .lauf{position:absolute;left:0;bottom:0;height:4px;background:var(--c);width:0}
-.teil.neu{border:2px dashed var(--rand);background:transparent;color:var(--leise);min-width:88px;text-align:center;padding:6px 12px}
-.teil.neu::before{display:none}
-
 /* Mitte */
-.haupt{display:grid;grid-template-columns:1.2fr 1fr;gap:10px;min-height:0}
+.haupt{display:grid;grid-template-columns:1.5fr 1fr;gap:10px;min-height:0}
 .flaeche{background:var(--p1);border:1px solid var(--rand);border-radius:18px;padding:10px;min-height:0;display:flex;flex-direction:column;gap:10px}
 .flaeche h2{margin:0;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--leise);display:flex;align-items:center;gap:8px;white-space:nowrap}
 .flaeche h2 span{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:600;overflow:hidden;text-overflow:ellipsis}
 
-#spuren{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-rows:minmax(96px,auto);gap:10px;overflow-y:auto;align-content:start;flex:1;padding:3px;margin:-3px}
-.spur{position:relative;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;text-align:left;padding:10px 12px;border-radius:16px;white-space:normal;
- background:linear-gradient(160deg,color-mix(in srgb,var(--c) 22%,#16161c),#16161c);border:2px solid color-mix(in srgb,var(--c) 40%,transparent);overflow:hidden}
-.spur.an{background:var(--c);color:#111;border-color:var(--c);box-shadow:0 0 20px color-mix(in srgb,var(--c) 50%,transparent)}
-.spur b{font-size:16px;line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:34px}
-.spur small{font-size:13px;font-weight:600;color:inherit;opacity:.85;position:relative}
-.spur canvas{position:absolute;left:0;right:0;bottom:0;width:100%;height:45%;opacity:.4;pointer-events:none}
-.spur .ring{position:absolute;left:0;bottom:0;height:5px;background:currentColor;opacity:.85;width:0}
-.spur .wer{position:absolute;right:12px;bottom:12px;width:10px;height:10px;border-radius:50%}
-.spur.rechnet small::after{content:" · rechnet …"}
-.zahn{position:absolute;right:2px;top:2px;width:44px;height:44px;display:grid;place-items:center;border-radius:12px;font-size:20px;color:inherit;opacity:.8}
-.zahn:focus-visible{background:rgba(0,0,0,.25);opacity:1}
-.spur.neu{background:transparent;border:2px dashed var(--rand);align-items:center;justify-content:center;color:var(--leise);gap:2px}
-.spur.neu b{font-size:30px;padding:0;line-height:1}
-.leer{grid-column:1/-1;color:var(--leise);font-size:15px;padding:4px}
-.leer ol{margin:6px 0 0;padding-left:22px}.leer li{margin:4px 0}
+/* Zeitleiste: links die Namen (bleiben stehen), oben die Abschnitte (bleiben stehen) */
+#zeit{flex:1;min-height:0;overflow:auto;position:relative;margin:-4px;padding:4px;scrollbar-width:thin;overscroll-behavior:contain}
+.zinnen{position:relative;min-height:100%}
+.zband{position:sticky;top:0;z-index:4;height:56px;background:var(--p1)}
+.zecke{position:sticky;left:0;z-index:5;width:var(--nw);height:56px;display:flex;align-items:center;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--leise);background:var(--p1);padding-left:4px}
+.zab{position:absolute;top:4px;height:48px;min-height:0;padding:2px 8px 2px 12px;border-radius:12px;text-align:left;background:var(--p2);border:2px solid var(--p2);overflow:hidden;line-height:1.1;display:flex;flex-direction:column;justify-content:center}
+.zab::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--c)}
+.zab b{font-size:15px;overflow:hidden;text-overflow:ellipsis}.zab small{font-size:12px;font-weight:600}
+.zab.wahl{border-color:var(--c);background:color-mix(in srgb,var(--c) 18%,var(--p2))}
+.zab.wahl small::after{content:" · ✎";color:var(--c)}
+.zab .lauf{position:absolute;left:0;bottom:0;height:4px;background:var(--c);width:0}
+.zab.neu{width:48px;padding:0;text-align:center;border:2px dashed var(--rand);background:transparent;font-size:22px;color:var(--leise);display:grid;place-items:center}
+.zab.neu::before{display:none}
+.zwahl{position:absolute;top:56px;bottom:0;background:rgba(255,255,255,.045);border-left:1px solid rgba(255,255,255,.15);border-right:1px solid rgba(255,255,255,.15);pointer-events:none}
+.zz{position:relative;display:flex;height:58px;margin-top:6px}
+.zn{position:sticky;left:0;z-index:3;flex:0 0 var(--nw);width:var(--nw);height:58px;min-height:0;padding:4px 30px 4px 10px;border-radius:12px;text-align:left;display:flex;flex-direction:column;justify-content:center;line-height:1.15;
+ background:color-mix(in srgb,var(--c) 20%,#1c1c23);border:2px solid color-mix(in srgb,var(--c) 55%,transparent);overflow:hidden}
+.zn b{font-size:14px;overflow:hidden;text-overflow:ellipsis}.zn small{font-size:12px;font-weight:600;color:var(--leise)}
+.zn .wer{position:absolute;right:8px;bottom:8px;width:9px;height:9px;border-radius:50%}
+.zz .zahn{position:sticky;z-index:4;left:calc(var(--nw) - 32px);margin-left:-32px;align-self:flex-start;flex:0 0 32px;width:32px;height:34px;min-height:0;padding:0;border:0;background:transparent;font-size:17px;opacity:.85}
+.zb{position:relative;flex:0 0 auto;width:calc(100% - var(--nw));height:58px}
+.zf{position:absolute;top:0;height:58px;min-height:0;padding:0;border-radius:10px;border:2px solid color-mix(in srgb,var(--c) 45%,transparent);background-color:transparent;background-repeat:no-repeat;background-position:2px center;opacity:.55}
+.zf.an{background-color:var(--c);border-color:var(--c);opacity:1;box-shadow:0 0 14px color-mix(in srgb,var(--c) 40%,transparent)}
+.zz.stumm .zf.an{background-color:color-mix(in srgb,var(--c) 30%,#222);box-shadow:none}
+.zz.stumm .zn{opacity:.6}
+.zneu .zn{border:2px dashed var(--rand);background:transparent;color:var(--leise)}
+#kopfLinie{position:absolute;top:56px;bottom:0;left:0;width:2px;background:#fff;box-shadow:0 0 8px #fff;z-index:2;pointer-events:none;display:none}
+.zleer{display:flex;flex-direction:column;gap:14px;align-items:stretch;justify-content:center;min-height:100%;padding:8px;text-align:center}
+.zleer p{margin:0;color:var(--leise);font-size:15px}
+.riesig{min-height:96px;font-size:22px;border-radius:22px;box-shadow:0 0 30px rgba(255,59,59,.35)}
+.quellen.klein{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+.quellen.klein button{min-height:70px}
+.tasten{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.tasten button{min-height:84px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:20px;touch-action:none}
+.tasten button small{font-size:11px;opacity:.5}
+.tasten button.hau{background:var(--akz);border-color:var(--akz);color:#fff}
+.rolle{width:100%;height:110px;background:#0b0b0f;border-radius:12px;display:block}
 
 .stile{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:3px;margin:-3px}
 .stile::-webkit-scrollbar{display:none}
@@ -150,13 +160,6 @@ small,.leise{color:var(--leise)}
 .zahl small{display:block;font-size:14px;font-weight:700;letter-spacing:.1em}
 .credits{font-size:15px;line-height:1.5;white-space:normal}.credits a{color:var(--intro)}
 
-/* Willkommen */
-#start{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:radial-gradient(800px 500px at 50% 20%,#2a1830,#101014);padding:20px}
-#start>div{max-width:520px;width:100%;display:flex;flex-direction:column;gap:14px;text-align:center}
-#start h1{margin:0;font-size:clamp(36px,11vw,60px);letter-spacing:.1em;font-weight:900}
-#start p{margin:0;color:var(--leise)}
-#start ol{text-align:left;margin:0 auto;line-height:1.6;padding-left:22px}
-
 /* Handy hoch: Reiter statt nebeneinander */
 @media (max-aspect-ratio:1/1){
  .haupt{grid-template-columns:1fr}
@@ -165,7 +168,6 @@ small,.leise{color:var(--leise)}
 }
 /* Schmal: Spuren in zwei Spalten, Kopf ohne Schriftzug */
 @media (max-width:440px){
- #spuren{grid-template-columns:1fr 1fr;grid-auto-rows:minmax(92px,auto)}
  .logo span{display:none}
  .modus button{padding:0 10px}
  #rec span{display:none} #rec{padding:0 18px}
@@ -174,12 +176,14 @@ small,.leise{color:var(--leise)}
 @media (max-height:520px){
  :root{--knopf:42px}
  #app{gap:6px}
- .teil{min-height:48px;padding-top:3px;padding-bottom:3px}
  #play{width:56px;height:56px;font-size:22px}
  #rec{height:50px}
- #spuren{grid-auto-rows:minmax(72px,auto)}
+ .zz,.zn,.zb,.zf{height:48px}.zz{margin-top:4px}
+ .zband,.zecke{height:48px}.zab{height:40px}.zwahl,#kopfLinie{top:48px}
+ .riesig{min-height:64px;font-size:19px}
+ .tasten button{min-height:56px}
  #pads{grid-template-columns:repeat(8,1fr);grid-auto-rows:minmax(44px,1fr);gap:6px}
- .haupt{grid-template-columns:1fr 1.3fr}
+ .haupt{grid-template-columns:1.2fr 1fr}
  .pad{font-size:12px;line-height:1.1;padding:0 2px;overflow:hidden}.pad small{display:none}
  .stufe span{display:none}
  .stile button,.stufe button,.padwerk button{min-height:38px}
@@ -200,12 +204,9 @@ small,.leise{color:var(--leise)}
   <button id="menue" aria-label="Menü" style="width:var(--knopf);padding:0">☰</button>
  </header>
 
- <nav id="teile" aria-label="Teile des Songs"></nav>
-
  <main class="haupt">
   <section class="flaeche sicht" id="fSpuren">
-   <h2>Spuren <span id="spurInfo"></span></h2>
-   <div id="spuren"></div>
+   <div id="zeit" aria-label="Zeitleiste: Abschnitte und Spuren"></div>
   </section>
   <section class="flaeche" id="fPads">
    <div class="stile" id="stile"></div>
@@ -220,7 +221,7 @@ small,.leise{color:var(--leise)}
   </section>
  </main>
 
- <nav class="reiter"><button id="rSpuren" class="an">Spuren</button><button id="rPads">Beat &amp; Pads</button></nav>
+ <nav class="reiter"><button id="rSpuren" class="an">Loops</button><button id="rPads">Beat &amp; Pads</button></nav>
 
  <footer class="transport">
   <div class="modus"><button id="modusTeil" class="an">Teil</button><button id="modusSong">Song</button></div>
@@ -232,20 +233,6 @@ small,.leise{color:var(--leise)}
 <div id="aufnahmeBand" hidden></div>
 <div id="hinweis" role="status"></div>
 <div id="blaetter"></div>
-
-<div id="start" hidden>
- <div>
-  <h1>LOOPWERK</h1>
-  <p>Bau einen Song aus Loops – allein oder mit bis zu vier Leuten.</p>
-  <ol>
-   <li>Beat-Stil wählen</li>
-   <li>Spuren holen: einsingen, aus YouTube, SoundCloud oder freier Musik ausschneiden</li>
-   <li>Teile aneinanderreihen: Intro, Strophe, Refrain … und ▶ Song</li>
-  </ol>
-  <button id="startStarter" class="gross akz">Mit Starter-Klängen loslegen</button>
-  <button id="startLeer" class="gross">Leer anfangen</button>
- </div>
-</div>
 
 <script src="dsp.js"></script>
 <script src="klang.js"></script>
