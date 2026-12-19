@@ -100,7 +100,7 @@ export function rundeMixin({ ARENEN }) {
     // Nachrichten der Gäste
     rundeNachricht(d, von) {
       if (!d) return;
-      if (d.t === 'hallo') return this.rundeSenden();
+      if (d.t === 'hallo') { this.rundeSenden(); this.mitKampfSenden(von); return; } // läuft schon ein Kampf, bekommt der Gast ihn nachgereicht
       if (d.t === 'bot') {
         if (d.weg || !d.konfig || typeof d.konfig !== 'object') this.rundeBotListe().delete(von);
         else {
@@ -139,6 +139,7 @@ export function rundeMixin({ ARENEN }) {
     // Aufstellung für start(): Menschen in der Reihenfolge der Plätze, dazu Computer-Bots bei „Alle gegen Computer“.
     // Jeder Gast fährt mit seinem eigenen Controller aus runde.js, der Gastgeber mit Tastatur, Touch oder Controller.
     rundeAufstellung() {
+      if (this.puppe) return this.puppe.auf; // Gast: die Aufstellung des Gastgebers (src/mitsehen.js)
       const w = this.rundeWahl(), { aktiv } = this.rundePlaetze(), n = aktiv.length, T = this.rundeTeams(n, w);
       const namen = new Map();
       const menschen = aktiv.map((p, i) => {
@@ -223,7 +224,7 @@ export function rundeMixin({ ARENEN }) {
       box.append(el('div', { class: 'setup mehr runde' },
         el('div', { class: 'setup-kopf' },
           el('h2', {}, icon('controller', 22), 'Runden-Arena', info(['Jeder baut seinen Bot auf seinem eigenen Gerät und tippt dort auf „Fertig“. Du legst Energie, Arena und Spielart fest und startest, sobald alle bereit sind.',
-            'Gekämpft wird hier bei dir. Die anderen Geräte werden im Kampf zum Controller. Die Bots der anderen siehst du erst beim Einzug in die Arena.', `Bis zu ${RUNDE_MAX} Menschen fahren mit, wer darüber hinaus in der Runde ist, schaut zu. Es gibt keine Forschungspunkte.`], { titel: 'Runden-Arena' })),
+            'Gerechnet wird der Kampf hier bei dir. Die anderen sehen ihn auf ihrem Gerät mit, jeder aus der Sicht seines Bots, und steuern dort. Die Bots der anderen siehst du erst beim Einzug in die Arena.', `Bis zu ${RUNDE_MAX} Menschen fahren mit, wer darüber hinaus in der Runde ist, schaut zu. Es gibt keine Forschungspunkte.`], { titel: 'Runden-Arena' })),
           el('span', { class: 'chip-info', title: 'Je zwei Bots mehr wird die Arena um 25 % größer' }, icon('arena', 14), mehrFlaeche ? `Arena +${mehrFlaeche} %` : 'Arena normal'),
           arenen),
         arten, ki, energie,
@@ -284,13 +285,13 @@ export function rundeMixin({ ARENEN }) {
       box.append(el('div', { class: 'setup mehr runde' },
         el('div', { class: 'setup-kopf' },
           el('h2', {}, icon('controller', 22), 'Runden-Arena', info(['Bau deinen Bot in der Garage und tippe auf „Fertig“. Die Energiegrenze, die Arena und die Spielart legt der Gastgeber fest.',
-            'Sobald alle bereit sind, startet der Gastgeber den Kampf. Gekämpft wird auf seinem Bildschirm, dein Gerät wird dann zum Controller.'], { titel: 'Runden-Arena' })),
+            'Sobald alle bereit sind, startet der Gastgeber den Kampf. Du siehst ihn auf deinem Gerät aus der Sicht deines Bots und steuerst direkt dort.'], { titel: 'Runden-Arena' })),
           vorgaben),
         !d ? el('p', { class: 'hinweis' }, 'Warte auf den Gastgeber …') : null,
         mein,
         ueber ? el('p', { class: 'fehler' }, `Dein Bot braucht ${kosten} Energie, erlaubt sind ${grenze}. Zurück in die Garage und abspecken.`) : null,
-        zuschauer ? el('p', { class: 'hinweis' }, `Die Runde ist voll – höchstens ${RUNDE_MAX} fahren mit. Du schaust zu; im Kampf zeigt dein Gerät die Karte der Arena.`)
-          : bereit ? el('p', { class: 'hinweis' }, 'Dein Bot ist abgeschickt. Gleich startet der Gastgeber – schau dann auf seinen Bildschirm.') : null,
+        zuschauer ? el('p', { class: 'hinweis' }, `Die Runde ist voll – höchstens ${RUNDE_MAX} fahren mit. Du schaust zu; im Kampf zeigt dein Gerät die Arena.`)
+          : bereit ? el('p', { class: 'hinweis' }, 'Dein Bot ist abgeschickt. Gleich startet der Gastgeber – der Kampf erscheint dann hier.') : null,
         el('div', { class: 'knopfreihe' }, ...knoepfe),
         d ? this.rundeListe(d, { ich }) : null,
         this.rundeLetztes ? el('p', { class: 'hinweis' }, icon('pokal', 14), ` Letzter Kampf: ${this.rundeLetztes}`) : null));
@@ -318,8 +319,9 @@ export function rundeMixin({ ARENEN }) {
     // Gast: Nachrichten vom Gastgeber
     rundeGastNachricht(d) {
       if (!d) return;
+      if (this.mitNachricht(d)) return; // der Kampf zum Mitsehen (src/mitsehen.js)
       const sp = this.app.spiel;
-      if (d.t === 'ergebnis') { this.rundeLetztes = String(d.titel || ''); this.rundeNeuZeichnen(); return; }
+      if (d.t === 'ergebnis') { this.rundeLetztes = String(d.titel || ''); this.rundeLetztesNeu = !!this.puppe; this.rundeNeuZeichnen(); return; }
       if (d.t !== 'arena') return;
       const vorher = this.rundeLobby;
       this.rundeLobby = d;
@@ -375,6 +377,10 @@ export function rundeStart(app) {
   } else {
     b.abholen((d) => arena.rundeGastNachricht(d));
     b.beiFern = (an) => arena.rundeFern(an);
+    // Mitsehen (src/mitsehen.js): Zeigt dieses Gerät den Kampf selbst, bleibt die einfache Fernsteuerung weg –
+    // runde.js schickt dann, was auf der Touch-Steuerung der Arena gedrückt wird
+    b.sicht = () => !!arena.puppe;
+    b.eingabe = () => arena.mitEingabe();
     b.beiSpielern = () => arena.rundeNeuZeichnen();
   }
   if (!b.an()) return false;

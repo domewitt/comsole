@@ -4,7 +4,7 @@ Jedes Spiel, das als CoMsole-Karte gepresst wurde, mit dem neuesten Stand. Wer e
 
 | Spiel | id | Version | Von | Serie | Spieler | Art | Größe | Touch | Wo liegt die Karte |
 |---|---|---|---|---|---|---|---|---|---|
-| Roboter Kampf Arena | `roboter-kampf-arena` | 1.9 | Dominik | Werkstatt 1 | 1–6 (Runde: Fernsteuerung) | Kampf | 14,5 MB (Light) | eigene | [spiele/karten/roboter-kampf-arena.spiel.png](spiele/karten/roboter-kampf-arena.spiel.png) (Quelltext: [spiele/roboter-kampf-arena](spiele/roboter-kampf-arena)) |
+| Roboter Kampf Arena | `roboter-kampf-arena` | 1.9 | Dominik | Werkstatt 1 | 1–6 (Runde: jeder sieht den Kampf auf seinem Gerät) | Kampf | 14,5 MB (Light) | eigene | [spiele/karten/roboter-kampf-arena.spiel.png](spiele/karten/roboter-kampf-arena.spiel.png) (Quelltext: [spiele/roboter-kampf-arena](spiele/roboter-kampf-arena)) |
 | Schlange | `schlange` | 1.0 | CoMsole | Minispiele 1 | 1 | Geschick | 0,5 MB (Light) | Steuerkreuz | [spiele/karten/schlange.spiel.png](spiele/karten/schlange.spiel.png) |
 | Blockfall | `blockfall` | 1.0 | CoMsole | Minispiele 2 | 1 | Puzzle | 0,5 MB (Light) | Steuerkreuz | [spiele/karten/blockfall.spiel.png](spiele/karten/blockfall.spiel.png) |
 | Summflug | `summflug` | 1.0 | CoMsole | Minispiele 3 | 1 | Geschick | 0,5 MB (Light) | eigene | [spiele/karten/summflug.spiel.png](spiele/karten/summflug.spiel.png) |

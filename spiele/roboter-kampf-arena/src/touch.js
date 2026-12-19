@@ -176,12 +176,14 @@ export class TouchSteuerung {
     this.vorher = this.jetzt;
     this.jetzt = new Set(this.gehalten);
     // Zu zweit an einem Gerät gibt es keine Touch-Steuerung – dafür braucht es Tastatur oder Controller
-    const zeigen = this.gesehen && A.aktiv && A.laeuft && !A.pause && !A.mensch2 && A.eingabe !== 'pad';
+    // … und wer in einer CoMsole-Runde nur zuschaut, hat nichts zu steuern
+    const zeigen = this.gesehen && A.aktiv && A.laeuft && !A.pause && !A.mensch2 && A.eingabe !== 'pad' && !A.mitZuschauer;
     this.box.classList.toggle('versteckt', !zeigen);
     if (!zeigen) { if (this.gehalten.size || this.stickId !== null) this.allesLos(); return; }
     if (this.stickId === null) this.ruheOrt();
     const modus = this.modi[A.modus] || A.modus;
     if (this.modusText.textContent !== modus) this.modusText.textContent = modus;
+    this.modus.classList.toggle('versteckt', !!A.puppe); // Gast einer CoMsole-Runde: fährt immer mit Auto-Attack
     this.auf.classList.toggle('versteckt', !A.spieler?.aufrichter?.stufe);
     this.boost.classList.toggle('versteckt', !A.spieler?.wk?.sprint); // ohne Boost-Ausbau gibt es nichts zu zünden
     const lauf = !!A.finisher?.laeuft;
