@@ -104,6 +104,17 @@
   #siegKarte p { margin: 0 0 14px; font: 700 14px/1.4 var(--schrift); }
   #siegKarte .reihe .taste { font-size: 14px; }
   @keyframes hoch { from { transform: translateY(60px); opacity: 0; } }
+  /* Spielmenü: dieselbe Karte wie beim Fertig-Bild, mitten auf dem abgedunkelten Tisch */
+  #spielMenue { background: rgba(6, 22, 19, .55); padding: calc(var(--so) + 16px) calc(var(--sr) + 16px) calc(var(--su) + 16px) calc(var(--sl) + 16px); box-sizing: border-box; }
+  #spielMenueKarte { background: #fbf4e4; color: var(--tinte); border-radius: 16px; padding: 18px 20px 12px; width: min(320px, 86vw); max-height: 100%; overflow-y: auto; box-sizing: border-box;
+    display: flex; flex-direction: column; gap: 6px; box-shadow: 0 5px 0 #c4b287, 0 24px 40px rgba(0, 0, 0, .55); animation: hoch .3s cubic-bezier(.2, 1.3, .4, 1); }
+  #spielMenueKarte h2 { margin: 0; font: 800 24px/1 var(--schrift); color: var(--glut); letter-spacing: .04em; }
+  #spielMenueKarte p { margin: 0 0 6px; font: 700 13px/1.4 var(--schrift); opacity: .75; }
+  #spielMenueKarte .taste { width: 100%; font-size: 15px; }
+  #spielMenueKarte .taste.haupt { font-size: 16px; padding: 14px 18px; }
+  #spielMenueKarte .taste.frage { background: linear-gradient(#ffdd95, #ffb840); }
+  #spielMenueKarte .taste.fokus { outline-color: var(--glut); }
+  @media (max-height: 420px) { #spielMenueKarte { padding: 12px 16px 6px; gap: 2px; } #spielMenueKarte .taste { padding: 10px 14px; } #spielMenueKarte .taste.haupt { padding: 11px 18px; } }
   #hinweis { position: fixed; left: 50%; top: calc(var(--so) + 70px); transform: translateX(-50%); background: rgba(6, 22, 19, .88); padding: 10px 15px; border-radius: 11px;
     font: 700 13px/1.35 var(--schrift); max-width: 80vw; text-align: center; pointer-events: none; opacity: 0; transition: opacity .25s; }
   #hinweis.da { opacity: 1; }
@@ -137,7 +148,7 @@
 </div>
 
 <div id="hud" hidden>
-  <button class="taste" id="zurueck" aria-label="Zur Schachtel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5l-7 7 7 7"/></svg></button>
+  <button class="taste" id="menueKnopf" aria-label="Menü" title="Menü"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
   <div id="stand"><div id="standZeile"><span id="standText">0 / 0</span><span id="uhr">0:00</span></div><div id="balken"><i></i></div></div>
   <button class="taste" id="passen" aria-label="Ganzes Puzzle zeigen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
   <button class="taste" id="auge" aria-label="Vorlage: tippen blendet sie blass ein, halten zeigt das ganze Bild"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg></button>
@@ -151,6 +162,13 @@
 <div id="sieg" class="schleier" hidden>
   <div id="siegKarte"><h2>Fertig!</h2><p id="siegText"></p>
     <div class="reihe"><button class="taste" id="nochmal">Nochmal mischen</button><button class="taste haupt" id="neues" style="font-size:14px;padding:13px 8px">NEUES PUZZLE</button></div>
+  </div>
+</div>
+<div id="spielMenue" class="schleier" hidden>
+  <div id="spielMenueKarte"><h2>Pause</h2><p id="spielMenueText"></p>
+    <button class="taste haupt" id="menueWeiter">WEITERPUZZELN</button>
+    <button class="taste" id="menueNeu">Neu mischen</button>
+    <button class="taste" id="menueSchachtel">Zur Schachtel</button>
   </div>
 </div>
 <div id="hinweis"></div>
@@ -827,7 +845,7 @@ cv.addEventListener('contextmenu', (e) => e.preventDefault());
 const zeiger = { x: 0, y: 0, an: false, a: false };
 const vorher = [];
 let fokus = -1;
-function sichtbareTasten() { return [...document.querySelectorAll('.taste')].filter((t) => t.offsetParent !== null); }
+function sichtbareTasten() { return [...document.querySelectorAll(spielMenueOffen() ? '#spielMenue .taste' : !$('#sieg').hidden ? '#sieg .taste' : '.taste')].filter((t) => t.offsetParent !== null); }
 function setzeFokus(i) {
   const l = sichtbareTasten();
   document.querySelectorAll('.taste.fokus').forEach((t) => t.classList.remove('fokus'));
@@ -843,8 +861,10 @@ function controller(dt) {
   const neuGedrueckt = (i) => t(i) && !vorher[i];
   const tot = (v) => (Math.abs(v) < 0.22 ? 0 : v);
   const dx = tot(p.axes[0] || 0) + (t(15) ? 1 : 0) - (t(14) ? 1 : 0), dy = tot(p.axes[1] || 0) + (t(13) ? 1 : 0) - (t(12) ? 1 : 0);
-  const imSpiel = schirm === 'spiel' && S && !S.sieg && $('#stanze').hidden;
-  if (imSpiel) {
+  const imSpiel = schirm === 'spiel' && S && !S.sieg && $('#stanze').hidden && !spielMenueOffen();
+  if (spielMenueOffen() && (neuGedrueckt(1) || neuGedrueckt(9))) spielMenueSchliessen();   // B oder START: weiter
+  else if (imSpiel && neuGedrueckt(9)) { spielMenueZeigen(); setzeFokus(0); }
+  else if (imSpiel) {
     if (dx || dy || t(0)) { if (!zeiger.an) { zeiger.an = true; zeiger.x = W / 2; zeiger.y = hudH + (H - schH - hudH) / 2; } neu = true; }
     if (zeiger.an) {
       const tempo = (t(0) ? 300 : 520) * dt;
@@ -874,6 +894,31 @@ function controller(dt) {
     if (neuGedrueckt(0)) { tonAn(); const l = sichtbareTasten(); if (fokus < 0) setzeFokus(0); else if (l[fokus]) l[fokus].click(); }
   }
   for (let i = 0; i < 16; i++) vorher[i] = t(i);
+}
+
+// ---------- Spielmenü: aus jedem Puzzle zurück ----------
+// ☰, START oder Esc öffnen es. Solange es offen ist, steht das Puzzle still (auch die Uhr).
+let menueFrage = false;   // true, wenn „Neu mischen“ auf die Bestätigung wartet
+function spielMenueOffen() { return !$('#spielMenue').hidden; }
+function spielMenueZeigen() {
+  if (schirm !== 'spiel' || !S || S.sieg || !$('#stanze').hidden || spielMenueOffen()) return;
+  // Was gerade gezogen wird, wird losgelassen, damit nichts in der Luft hängt
+  if (zug) { const f = finger.get(zug.pid); if (f) oben(zug.pid, f.x, f.y); }
+  finger.clear(); zug = null; modus = null; griff = null; schwung = 0; zeiger.a = false; vollbild = false;
+  menueFrage = false; spielMenueBauen();
+  $('#spielMenue').hidden = false; fokusWeg(); neu = true;
+  sichere();
+}
+function spielMenueBauen() {
+  let verbunden = S.festZahl;
+  for (const g of S.gruppen) if (g.teile.length > 1) verbunden += g.teile.length;
+  $('#spielMenueText').textContent = verbunden + ' von ' + S.n + ' Teilen liegen · ' + uhrText(S.zeit);
+  $('#menueNeu').textContent = menueFrage ? 'Wirklich? Noch mal drücken' : 'Neu mischen';
+  $('#menueNeu').classList.toggle('frage', menueFrage);
+}
+function spielMenueSchliessen() {
+  menueFrage = false;
+  $('#spielMenue').hidden = true; fokusWeg(); neu = true;
 }
 
 // ---------- Zeichnen ----------
@@ -976,7 +1021,7 @@ function schleife(t) {
   const roh = (t - zuletzt) / 1000; zuletzt = t;
   const dt = Math.min(0.1, roh);
   controller(dt);
-  if (!S || schirm !== 'spiel') return;
+  if (!S || schirm !== 'spiel' || spielMenueOffen()) return;   // Spielmenü offen: alles steht, auch die Uhr
   if (!S.sieg && !document.hidden) { S.zeit += Math.min(1, roh); zeigeUhr(); }
   if (sicherZeit > 0 && (sicherZeit -= dt) <= 0) sichere();
   if (schwung) { SX += schwung * dt; schwung *= Math.exp(-dt * 4); if (SX <= 0 || SX >= schaleMax() || Math.abs(schwung) < 12) schwung = 0; SX = klemme(SX, 0, schaleMax()); neu = true; }
@@ -1084,7 +1129,32 @@ function baueMenue() {
     if (!quelle(st.bild)) { hinweis('Das Foto zu diesem Puzzle ist nicht mehr im Gerät. Bitte ein neues Puzzle anfangen.'); return; }
     starte(st, st);
   });
-  klick($('#zurueck'), zumMenue);
+  klick($('#menueKnopf'), spielMenueZeigen);
+  klick($('#menueWeiter'), spielMenueSchliessen);
+  klick($('#menueNeu'), () => {
+    // Neu mischen kostet den Fortschritt: einmal nachfragen
+    if (!menueFrage) { menueFrage = true; spielMenueBauen(); return; }
+    const a = S; spielMenueSchliessen();
+    starte({ n: a.wahl, typ: a.typ, saat: (Math.random() * 2 ** 31) | 0, bild: a.bild, cols: a.cols, rows: a.rows });
+  });
+  klick($('#menueSchachtel'), () => { spielMenueSchliessen(); zumMenue(); });   // der Stand bleibt, „Weiterpuzzeln“ holt ihn zurück
+  // Tastatur: Esc öffnet und schließt das Spielmenü (Umschalt+Esc gehört der CoMsole), Pfeile und Enter bedienen Menüs
+  addEventListener('keydown', (e) => {
+    if (e.target && e.target.tagName === 'INPUT') return;
+    const imSpiel = schirm === 'spiel' && S && !S.sieg && $('#stanze').hidden;
+    if (e.code === 'Escape' && !e.shiftKey) {
+      e.preventDefault();
+      if (spielMenueOffen()) spielMenueSchliessen(); else if (imSpiel) { spielMenueZeigen(); setzeFokus(0); }
+      return;
+    }
+    if (imSpiel && !spielMenueOffen()) return;   // auf dem Tisch hat die Tastatur sonst keine Aufgabe
+    const schritt = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.code];
+    if (schritt) { e.preventDefault(); setzeFokus(fokus < 0 ? 0 : fokus + schritt); }
+    else if ((e.code === 'Enter' || e.code === 'Space') && fokus >= 0) {
+      e.preventDefault(); if (e.repeat) return;
+      tonAn(); const l = sichtbareTasten(); if (l[fokus]) l[fokus].click();
+    }
+  });
   klick($('#passen'), () => passe(false));
   klick($('#randTaste'), () => { nurRand = !nurRand; $('#randTaste').classList.toggle('an', nurRand); SX = 0; neueListe(); sichereBald(); });
   klick($('#farbTaste'), () => { nachFarbe = !nachFarbe; $('#farbTaste').classList.toggle('an', nachFarbe); SX = 0; neueListe(); sichereBald(); });

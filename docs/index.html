@@ -146,6 +146,12 @@ button, label { font: inherit; }
 
 /* Im Spiel */
 #spiel { position: fixed; inset: 0; background: #000; display: flex; flex-direction: column; }
+/* Drehsperre: Das Handy hat das Bild gedreht, die Spielansicht dreht sich dagegen (Größe und Winkel setzt richteSpiel).
+   Was fest im Fenster sitzt (Stick, Knöpfe, Pause), hängt dann an der Spielansicht. Die Ränder für Kerbe und Balken wandern mit. */
+#spiel.dreh { inset: auto; left: 50%; top: 50%; }
+#spiel.dreh90 { --sicher-o: env(safe-area-inset-right, 0px); --sicher-r: env(safe-area-inset-bottom, 0px); --sicher-u: env(safe-area-inset-left, 0px); --sicher-l: env(safe-area-inset-top, 0px); }
+#spiel.dreh180 { --sicher-o: env(safe-area-inset-bottom, 0px); --sicher-r: env(safe-area-inset-left, 0px); --sicher-u: env(safe-area-inset-top, 0px); --sicher-l: env(safe-area-inset-right, 0px); }
+#spiel.dreh270 { --sicher-o: env(safe-area-inset-left, 0px); --sicher-r: env(safe-area-inset-top, 0px); --sicher-u: env(safe-area-inset-right, 0px); --sicher-l: env(safe-area-inset-bottom, 0px); }
 .leiste { flex: none; display: flex; align-items: center; gap: 10px; padding: calc(var(--sicher-o) + 6px) calc(var(--sicher-r) + 10px) 8px calc(var(--sicher-l) + 10px);
   background: linear-gradient(var(--plastik), var(--plastik2)); box-shadow: 0 2px 6px #0008; z-index: 2; }
 .leiste .lcd-rahmen { flex: 1; height: 40px; padding: 4px; border-radius: 8px; }
@@ -156,6 +162,7 @@ button, label { font: inherit; }
 #schwebe:hover, #schwebe:focus-visible { opacity: 1; }
 @media (hover: hover) and (pointer: fine) { .leiste { display: none; } }
 @media not ((hover: hover) and (pointer: fine)) { #schwebe { display: none; } }
+#tonKnopf { position: fixed; z-index: 4; left: 50%; bottom: calc(var(--sicher-u) + 18px); transform: translateX(-50%); white-space: nowrap; }
 #hinweis { position: fixed; z-index: 4; left: 50%; top: calc(var(--sicher-o) + 14px); transform: translateX(-50%); width: min(440px, 86vw); height: 44px; opacity: 0; transition: opacity .6s; pointer-events: none; }
 
 #pause, #treff, #menue { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; padding: calc(var(--sicher-o) + 12px) 12px calc(var(--sicher-u) + 12px); background: #000000a6; }
@@ -254,6 +261,7 @@ body.zieht #schacht { box-shadow: inset 0 0 0 4px var(--akzent), inset 0 4px 14p
   <div class="fuss"></div>
   <button class="taste klein dunkel" id="schwebe" aria-label="Pause">❚❚</button>
   <span class="lcd-rahmen" id="hinweis"><canvas></canvas></span>
+  <button class="taste klein" id="tonKnopf" hidden>🔈 Ton an: hier tippen</button>
   <div id="kreuz" hidden>
     <div class="feld" id="stick"><span class="knauf"></span></div>
     <div class="feld" id="startknopf"><button class="taste klein" data-k="9" tabindex="-1">START</button></div>
@@ -267,6 +275,7 @@ body.zieht #schacht { box-shadow: inset 0 0 0 4px var(--akzent), inset 0 4px 14p
       <span class="lcd-rahmen"><canvas id="pause-lcd"></canvas></span>
       <div class="liste" id="pauseListe">
         <button class="taste dunkel" data-tun="weiter"><span>Weiterspielen</span><span class="wert" data-a></span></button>
+        <button class="taste" data-tun="neu"><span>Spiel neu starten</span><span class="wert">Spielstand bleibt</span></button>
         <button class="taste" data-tun="sichern"><span>Spielstand sichern</span><span class="wert">als Datei</span></button>
         <button class="taste" data-tun="laden"><span>Spielstand laden</span><span class="wert">aus Datei</span></button>
         <button class="taste" data-tun="loeschen"><span>Spielstand löschen</span><span class="wert"></span></button>
@@ -555,16 +564,18 @@ function zeigeAnzeige() {
     if (!karten.length) return ['KEINE KARTE IM REGAL', 'KARTE VOM GERÄT HOLEN', zeile('ODER HERZIEHEN', `${a} EINSTECKEN`, n)];
     if (!liste.length) return ['KEINE KARTE PASST', 'ZUM FILTER: ' + WEISEN[weise()][0] + (einst.light ? ' + LIGHT' : ''), zeile('', `${a} EINSTECKEN`, n)];
     if (!liste[sel]) return ['FREIER STECKPLATZ', 'ZUGESCHICKTE KARTE', zeile(`${liste.length} KARTEN`, `${a} EINSTECKEN`, n)];
-    const k = liste[sel], r = Runde.stand(), info = infoSeiten(k, n);
+    const k = liste[sel], r = Runde.stand(), info = infoSeiten(k, n), teilen = `${tasteName('x')} TEILEN`;
     const zweite = info[((seite % info.length) + info.length) % info.length];
     if (!r) {
-      const links = teilTipp === k.id ? `${tasteName('x')} TEILEN` : k.info.runde ? (n >= 24 + tasteName('a').length ? `${tasteName('y')} MULTIPLAYER` : `${tasteName('y')} MULTI`) : `${tasteName('x')} KARTE`;
+      // Vernetzte Karten: abwechselnd Multiplayer und Teilen, damit der Teilen-Knopf nicht verschwindet
+      const links = teilTipp === k.id || (k.info.runde && seite % 2) ? teilen
+        : k.info.runde ? (n >= 24 + tasteName('a').length ? `${tasteName('y')} MULTIPLAYER` : `${tasteName('y')} MULTI`) : `${tasteName('x')} KARTE`;
       return [titel(k), zweite, zeile(links, `${a} SPIELEN`, n)];
     }
     // In einer Runde: Karten für Runden startet der Gastgeber für alle
     const tun = !k.info.runde ? `${a} SPIELEN` : Runde.rolle() === 'gastgeber' ? (r.plaetze.length > 1 ? `${a} FÜR ALLE` : `${a} SPIELEN`)
       : r.laeuft === k.id ? `${a} EINSTEIGEN` : Runde.name(Runde.ich()).toUpperCase();
-    return [titel(k), zweite, zeile(`${r.plaetze.length} SPIELER`, tun, n)];
+    return [titel(k), zweite, zeile(seite % 2 ? teilen : `${r.plaetze.length} SPIELER`, tun, n)];
   }, { mindest: 22 });
 }
 
@@ -993,7 +1004,9 @@ function beende() {
     localStorage.setItem('comsole:teiltipp:' + spielId, '1'); teilTipp = spielId;
     setTimeout(() => melde(`Gefallen? Mit ${tasteName('x')} die Karte an Freunde schicken`), 500);
   }
-  $('#buehne').replaceChildren(); spielId = null; pausiert = false;
+  try { spielFenster()?.CoMsoleSpiel?.schliessen?.(); } catch { /* egal */ }
+  drehsperre(null);
+  $('#buehne').replaceChildren(); spielId = null; pausiert = false; mikroAn = false; $('#tonKnopf').hidden = true; tonSitzung();
   rundenSpielId = null; Runde.da(null); // als Gastgeber endet damit das Spiel für alle
   $('#spiel').hidden = true; $('#geraet').hidden = false; $('#hinweis').style.opacity = 0;
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -1025,6 +1038,8 @@ function zeigePause() {
   w('ton').textContent = einst.ton && !STUMM ? 'AN' : 'AUS';
   w('kreuz').textContent = $('#kreuz').hidden ? 'AUS' : 'AN';
   w('loeschen').textContent = loeschFrage ? 'Nochmal drücken = weg' : '';
+  // Neu starten lädt das Spiel nur auf diesem Gerät neu: im Spiel der Runde liefe es den anderen davon
+  $('#pauseListe [data-tun="neu"]').hidden = imRundenspiel();
   w('ende').textContent = imRundenspiel() && Runde.rolle() === 'gastgeber' ? 'für alle' : '';
 }
 // Pause. Im Spiel der Runde gilt sie für alle: Wer anhält oder weiterspielt, tut das für alle (siehe Runde.pausiere).
@@ -1038,15 +1053,17 @@ function haltAn(an) {
   spielFenster()?.CoMsoleSpiel?.anhalten(pausiert);
   $('#pause').hidden = !pausiert;
   if (pausiert) { zeigePause(); $('#pauseListe .taste').focus(); } else rahmen()?.focus();
+  tonSitzung();
 }
-function neuStarten() { const f = rahmen(); if (f) { f.src = f.src; f.addEventListener('load', () => f.focus(), { once: true }); } pause(false); }
+function neuStarten() { const f = rahmen(); try { spielFenster()?.CoMsoleSpiel?.schliessen?.(); } catch { /* egal */ } if (f) { f.src = f.src; f.addEventListener('load', () => f.focus(), { once: true }); } pause(false); }
 $('#pauseListe').addEventListener('click', (e) => {
   const t = e.target.closest('[data-tun]'); if (!t) return;
   const tun = t.dataset.tun;
   if (tun !== 'loeschen') loeschFrage = false;
   if (tun === 'weiter') pause(false);
+  if (tun === 'neu') { ton('tipp'); neuStarten(); }
   if (tun === 'ende') beende();
-  if (tun === 'ton') { einst.ton = !einst.ton; merke(); spielFenster()?.CoMsoleSpiel?.stumm(STUMM || !einst.ton); zeigePause(); }
+  if (tun === 'ton') { einst.ton = !einst.ton; merke(); tonSitzung(); spielFenster()?.CoMsoleSpiel?.stumm(STUMM || !einst.ton); zeigePause(); }
   if (tun === 'kreuz') { zeigeKreuz($('#kreuz').hidden); einst.kreuz[spielId] = !$('#kreuz').hidden; merke(); zeigePause(); }
   if (tun === 'sichern') {
     const s = stand(spielId), k = karten.find((x) => x.id === spielId);
@@ -1399,6 +1416,43 @@ $('#treffListe').addEventListener('click', async (e) => {
   if (tun === 'verlassen') { const gast = Runde.rolle() === 'gast'; Runde.verlasse(); schliesseTreff(); melde(gast ? 'Multiplayer verlassen' : 'Multiplayer beendet'); }
 });
 
+// ---------- Drehsperre: Ein Spiel hält das Bild fest (das Handy wird geneigt, z. B. als Lenkrad) ----------
+// winkel: wie das Bild stehen soll (0, 90, 180, 270, so wie screen.orientation.angle zählt), null gibt die Drehung frei.
+// Wo es geht (Android im Vollbild, installierte App), sperrt das Handy selbst. Das iPhone lässt das keiner Webseite zu:
+// Dort dreht sich das Bild weiter, und die Spielansicht dreht sich dagegen, sodass sie zum Handy gleich stehen bleibt.
+let sperrWinkel = null, spielDreh = 0;
+const aufViertel = (w) => (((Math.round((+w || 0) / 90) % 4) + 4) % 4) * 90;
+function bildWinkel() {
+  try { return aufViertel(typeof screen.orientation?.angle === 'number' ? screen.orientation.angle : window.orientation); } catch { return 0; }
+}
+function drehsperre(winkel) {
+  const neu = winkel === null || winkel === undefined ? null : aufViertel(winkel);
+  if (neu === sperrWinkel) return;
+  sperrWinkel = neu;
+  try {
+    const o = screen.orientation;
+    if (neu === null) o?.unlock?.();
+    else o?.lock?.(o.type)?.catch(() => {}); // hält das Bild, wie es gerade steht. Den Rest dreht richteSpiel
+  } catch { /* geht hier nicht */ }
+  richteSpiel();
+}
+function richteSpiel() {
+  const s = $('#spiel');
+  const d = sperrWinkel === null || s.hidden ? 0 : (sperrWinkel - bildWinkel() + 360) % 360;
+  if (d === spielDreh && !d) return;
+  spielDreh = d;
+  s.classList.remove('dreh', 'dreh90', 'dreh180', 'dreh270');
+  if (!d) { s.style.width = s.style.height = s.style.transform = ''; return; }
+  const quer = d !== 180;
+  s.classList.add('dreh', 'dreh' + d);
+  s.style.width = (quer ? innerHeight : innerWidth) + 'px'; s.style.height = (quer ? innerWidth : innerHeight) + 'px';
+  s.style.transform = `translate(-50%, -50%) rotate(${d}deg)`;
+  stickLos();
+}
+addEventListener('resize', richteSpiel);
+addEventListener('orientationchange', () => { richteSpiel(); setTimeout(richteSpiel, 300); });
+if (screen.orientation) screen.orientation.addEventListener('change', () => { richteSpiel(); setTimeout(richteSpiel, 300); });
+
 // ---------- Touch-Steuerung als virtueller Controller: Stick links, Knöpfe rechts ----------
 const knopf = new Array(17).fill(false); let achse = [0, 0];
 const stick = $('#stick'), knauf = stick.firstElementChild;
@@ -1411,6 +1465,7 @@ function stickLos() {
 function stickSetze(e) {
   const r = stick.getBoundingClientRect(), weg = r.width * 43 / 150;
   let x = (e.clientX - r.left - r.width / 2) / weg, y = (e.clientY - r.top - r.height / 2) / weg;
+  for (let k = spielDreh / 90; k > 0; k--) [x, y] = [y, -x]; // Spielansicht gedreht (Drehsperre): der Finger zählt in ihrer Richtung
   const l = Math.hypot(x, y);
   if (l > 1) { x /= l; y /= l; }
   knauf.style.transform = `translate(${x * weg}px, ${y * weg}px)`;
@@ -1464,7 +1519,42 @@ const virtuellesPad = () => $('#kreuz').hidden ? null : {
   id: 'CoMsole Touch-Steuerung (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: performance.now(),
   axes: [achse[0], achse[1], 0, 0], buttons: knopf.map((p) => ({ pressed: p, touched: p, value: p ? 1 : 0 })),
 };
-window.CoMsole = { pause: () => pause(), virtuellesPad, rundeStand: () => rundenStand(), rundeSende: (text, an, schnell) => { if (imRundenspiel()) Runde.sende(String(text), an, schnell); } };
+// Ton: Browser spielen Ton erst nach einem Tipp, und nach dem Zurückkehren aus dem Hintergrund bleibt er oft aus.
+// Jede Berührung oder Taste in der CoMsole weckt den Ton des Spiels mit (gleicher Ursprung: der Tipp gilt auch im Spiel).
+// Bleibt der Ton trotzdem blockiert (z. B. nur Controller, der zählt für den Browser nicht), bittet die CoMsole um einen Tipp.
+// iOS: Web Audio folgt sonst dem Stummschalter am Handy (lautlos = kein Ton im Spiel). Die Seite meldet sich als Wiedergabe
+// (navigator.audioSession, ab iOS 17). Das allein hält nicht: Nach dem Hintergrund oder beim nächsten Spiel greift der
+// Stummschalter wieder. Darum läuft zusätzlich ein stummes <audio> in Schleife, solange ein Spiel mit Ton läuft.
+// Es braucht einen Tipp zum Starten: jeder Tipp in der CoMsole und im Spiel (über CoMsole.tonSitzung) stößt es neu an.
+// Achtung: Mit „Wiedergabe“ und dem stummen <audio> verweigert iOS das Mikrofon (InvalidStateError), und nach einer Aufnahme
+// bliebe der Ton in der Hörmuschel. Will ein Spiel das Mikrofon, meldet es das (CoMsole.mikrofon). Bis zum Spielende steht die
+// Seite dann auf „auto“ wie vor den Ton-Tricks, das stumme <audio> ruht. In solchen Spielen gilt wieder der Stummschalter.
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let mikroAn = false;
+function tonArt() { try { if (navigator.audioSession) navigator.audioSession.type = mikroAn ? 'auto' : 'playback'; } catch { /* ältere Browser */ } }
+tonArt();
+let stilleSchleife = null;
+function tonSitzung() {
+  if (!IOS) return;
+  tonArt();
+  if (!stilleSchleife) {
+    const n = 4000, b = new Uint8Array(44 + n), v = new DataView(b.buffer), txt = (o, t) => [...t].forEach((c, i) => (b[o + i] = c.charCodeAt(0)));
+    txt(0, 'RIFF'); v.setUint32(4, 36 + n, true); txt(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); txt(36, 'data'); v.setUint32(40, n, true);
+    b.fill(128, 44);
+    stilleSchleife = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' })));
+    stilleSchleife.loop = true; stilleSchleife.setAttribute('playsinline', '');
+  }
+  if (spielId && !pausiert && einst.ton && !STUMM && !mikroAn) { if (stilleSchleife.paused) stilleSchleife.play().catch(() => {}); } else stilleSchleife.pause();
+}
+const tonWecken = () => {
+  tonSitzung();
+  if (tonwerk && tonwerk.state !== 'running') tonwerk.resume().catch(() => {});
+  try { spielFenster()?.CoMsoleSpiel?.tonWecken?.(); } catch { /* Spiel lädt noch */ }
+};
+for (const art of ['pointerdown', 'touchend', 'keydown', 'click']) addEventListener(art, tonWecken, true);
+$('#tonKnopf').onclick = () => { tonWecken(); $('#tonKnopf').hidden = true; rahmen()?.focus(); };
+window.CoMsole = { pause: () => pause(), virtuellesPad, drehsperre, mikrofon: (an) => { mikroAn = !!an; tonArt(); tonSitzung(); }, tonSitzung: () => { tonSitzung(); if (tonwerk && tonwerk.state !== 'running') tonwerk.resume().catch(() => {}); }, tonAus: () => STUMM || !einst.ton, tonBlockiert: (an) => { $('#tonKnopf').hidden = !an || !spielId || pausiert; }, rundeStand: () => rundenStand(), rundeSende: (text, an, schnell) => { if (imRundenspiel()) Runde.sende(String(text), an, schnell); } };
 
 // ---------- Controller und Tastatur ----------
 const echtePads = () => { try { return [...(navigator.getGamepads?.() || [])].filter(Boolean); } catch { return []; } };
@@ -1515,7 +1605,7 @@ function schleife() {
   requestAnimationFrame(schleife);
 }
 function fokusLauf(wo, schritt) {
-  const l = [...document.querySelectorAll(wo + ' .taste')];
+  const l = [...document.querySelectorAll(wo + ' .taste')].filter((b) => !b.hidden);
   const i = l.indexOf(document.activeElement);
   l[(i + schritt + l.length) % l.length]?.focus(); ton('tipp');
 }

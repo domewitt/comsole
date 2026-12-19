@@ -967,7 +967,7 @@ button.primaer:hover:not(:disabled) { border-color: var(--akzent-hell); backgrou
 /* Pausenmenü als dunkle Blaupausen-Tafel wie die übrigen Kampfanzeigen – vorher weißer Titel auf Papier */
 .pause-menue { background: #071a2ef5; color: #eef5fc; border: 1px solid #5f89b3; border-top: 3px solid #ffc857; box-shadow: 0 14px 40px #000a; }
 .pause-menue h2 { color: #fff; }
-.pause-menue .knopfreihe { display: flex; gap: 12px; }
+.pause-menue .knopfreihe { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
 .pause-menue button { display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; font-weight: 700; font-size: 14px; border-radius: 3px; }
 .pause-menue button.primaer { background: #ffc857; color: #1b1300; border: 1px solid #ffc857; }
 .pause-menue button.ghost { background: transparent; color: #eef5fc; border: 1px solid #8fb0cf; }

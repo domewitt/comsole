@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Wortschwall</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; overflow: hidden; height: 100%; background: #24160e;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+    -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none;
+  }
+  canvas { position: fixed; left: 0; top: 0; display: block; touch-action: none; }
+  /* Nur zum Auslesen der sicheren Ränder (Notch, Home-Leiste) */
+  #sicher { position: fixed; left: 0; top: 0; width: 0; height: 0; visibility: hidden; pointer-events: none;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  /* Spielmenü: ☰ oben rechts, eine Tafel aus Papier */
+  #menueKnopf { position: fixed; z-index: 2; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 10px;
+    top: calc(env(safe-area-inset-top) + 10px); right: calc(env(safe-area-inset-right) + 10px);
+    background: #f1e4c4; color: #3a2416; font: 800 22px Georgia, "Times New Roman", serif;
+    box-shadow: 0 3px 0 #b59c6d, 0 6px 12px rgba(0,0,0,.35); cursor: pointer; touch-action: manipulation; }
+  #spielMenue { position: fixed; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; box-sizing: border-box;
+    background: rgba(20,10,5,.55); padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  #spielMenue[hidden], #menueKnopf[hidden] { display: none; }
+  #spielMenue .tafel { display: flex; flex-direction: column; gap: 10px; width: min(300px, 84vw); max-height: 100%; box-sizing: border-box;
+    padding: 18px 20px 20px; border-radius: 14px; background: #f1e4c4; color: #3a2416; text-align: center;
+    box-shadow: 0 6px 0 #b59c6d, 0 16px 40px rgba(0,0,0,.5); font-family: Georgia, "Times New Roman", serif; }
+  #spielMenue h2 { margin: 0; font-size: 28px; font-weight: 900; letter-spacing: .06em; }
+  #spielMenue p { margin: 0 0 4px; font-size: 15px; font-weight: 700; opacity: .7; }
+  #spielMenue button { border: 2px solid #3a2416; border-radius: 10px; padding: 11px 10px; font: 800 18px Georgia, "Times New Roman", serif;
+    background: transparent; color: #3a2416; cursor: pointer; touch-action: manipulation; outline: 3px solid transparent; outline-offset: 3px; }
+  #spielMenue button.erst { background: #3a2416; color: #f1e4c4; }
+  #spielMenue button.frage { background: #d8452f; border-color: #d8452f; color: #fff; }
+  #spielMenue button.fokus { outline-color: #d8452f; }
+  #spielMenue .hinweis { margin: 2px 0 0; font-size: 12px; opacity: .55; }
+  @media (max-height: 380px) {
+    #spielMenue .tafel { gap: 6px; padding: 10px 16px 12px; }
+    #spielMenue h2 { font-size: 22px; }
+    #spielMenue button { padding: 7px 10px; font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="leinwand"></canvas>
+<div id="sicher"></div>
+<button id="menueKnopf" type="button" tabindex="-1" title="Menü" aria-label="Menü" hidden>☰</button>
+<div id="spielMenue" hidden>
+  <div class="tafel">
+    <h2>Pause</h2>
+    <p id="spielMenueUnter"></p>
+    <button type="button" tabindex="-1" class="erst">Weiterspielen</button>
+    <button type="button" tabindex="-1">Neu beginnen</button>
+    <button type="button" tabindex="-1">Zum Titel</button>
+    <p class="hinweis">▲▼ wählen · A ok · B zurück</p>
+  </div>
+</div>
+<script src="woerter.js"></script>
+<script>
+'use strict';
+// Wortschwall: Buchstaben fallen paarweise in einen Setzkasten. Wer sie so legt, dass ein echtes Wort entsteht,
+// räumt es ab. Gelesen wird von links nach rechts (→), von oben nach unten (↓) und schräg (↘ und ↗).
+// Wörter ab drei Buchstaben zählen. Rutschen danach neue Wörter zusammen, gibt es eine Kette mit mehr Punkten.
+//
+// Steuerung:  links/rechts schieben · runter schneller · hoch (oder Y) ganz runter · A dreht rechts, B links · X legt das Paar zur Seite
+// Handy:      ziehen schiebt, nach unten ziehen lässt es schneller fallen, nach oben wischen ganz runter, tippen dreht,
+//             Tipp auf „Ablage“ legt zur Seite.  START, Esc oder ☰ öffnen das Spielmenü.
+
+const suche = new URLSearchParams(location.search);
+const BILD = suche.has('bild');    // Standbild für die Karte
+const TEST = suche.has('test');    // gleich ins Spiel
+const STUMM = suche.has('stumm');
+
+const leinwand = document.getElementById('leinwand');
+const g = leinwand.getContext('2d');
+const SCHRIFT = 'Georgia, "Times New Roman", serif';
+
+// ---------- Das Wörterbuch ----------
+const WOERTER = baueWoerter();
+function liste(text) { return (text || '').split(/\s+/).filter(Boolean).map((w) => w.toUpperCase().replace(/ß/g, 'SS')); }
+function baueWoerter() {
+  const menge = new Set();
+  const dazu = (w) => { if (w.length >= 3 && /^[A-ZÄÖÜ]+$/.test(w)) menge.add(w); };
+  // Fehlt eine Liste (alte woerter.js), bleibt sie einfach leer
+  const gruppe = (name) => liste(typeof window[name] === 'string' ? window[name] : (typeof globalThis[name] === 'string' ? globalThis[name] : ''));
+  gruppe('WOERTER_FEST').forEach(dazu);
+  gruppe('WOERTER_KURZ').forEach(dazu);
+  // Adjektive: Grundform und die Endungen
+  [...gruppe('WOERTER_ADJEKTIVE'), ...gruppe('WOERTER_ADJEKTIVE_MEHR')].forEach((a) => {
+    dazu(a);
+    const endungen = a.endsWith('E') ? ['N', 'R', 'S', 'M'] : ['E', 'EN', 'ER', 'ES', 'EM'];
+    endungen.forEach((e) => dazu(a + e));
+  });
+  // Nomen mit ihrer Mehrzahl
+  gruppe('WOERTER_NOMEN_N').forEach((n) => { dazu(n); dazu(n + 'N'); });
+  gruppe('WOERTER_NOMEN_EN').forEach((n) => { dazu(n); dazu(n + 'EN'); });
+  gruppe('WOERTER_NOMEN_E').forEach((n) => { dazu(n); dazu(n + 'E'); dazu(n + 'EN'); dazu(n + 'ES'); });
+  gruppe('WOERTER_NOMEN_S').forEach((n) => { dazu(n); dazu(n + 'S'); });
+  // Regelmäßige Verben aus dem Stamm
+  [...gruppe('WOERTER_VERBEN'), ...gruppe('WOERTER_VERBEN_MEHR')].forEach((st) => verbFormen(st).forEach(dazu));
+  gruppe('WOERTER_NIE').forEach((w) => menge.delete(w));
+  return menge;
+}
+function verbFormen(st) {
+  // -EL/-ER-Verben: WANDERN, ich WANDERE; ANGELN, ich ANGLE. Auch nach AU, EI, EU (MAUERN, FEIERN, STEUERN).
+  // SPIEL und LEER sind ganz normale Verben.
+  if (/([^AEIOUÄÖÜ]|AU|EI|EU)(EL|ER)$/.test(st)) {
+    const ich = st.endsWith('EL') ? st.slice(0, -2) + 'LE' : st + 'E';
+    return [st + 'N', ich, st + 'ST', st + 'T', st + 'TE', st + 'TEN', st + 'TEST', st + 'TET', 'GE' + st + 'T'];
+  }
+  // Auf T/D oder auf M/N nach einem Mitlaut (außer L, R, H): ein E dazwischen
+  const e = (/[TD]$/.test(st) || /[^AEIOUÄÖÜLRH][MN]$/.test(st)) ? 'E' : '';
+  const du = /(S|Z)$/.test(st) ? st + e + 'T' : st + e + 'ST';
+  const formen = [st + 'EN', st + 'E', du, st + e + 'T', st + e + 'TE', st + e + 'TEN', st + e + 'TEST', st + e + 'TET', 'GE' + st + e + 'T'];
+  if (!e) formen.push(st);   // Befehlsform: MACH! SAG! HOL!
+  return formen;
+}
+const ABC = 'ABCDEFGHIJKLMNOPRSTUVWZÄÖÜ'.split('');   // alles, wofür ein Joker stehen kann
+
+// ---------- Buchstaben ----------
+// Häufigkeit im Beutel (ungefähr wie im Deutschen, C seltener, weil es fast nur als CH/CK vorkommt)
+const BEUTEL = { E: 16, N: 9, I: 7, S: 7, R: 7, A: 7, T: 6, D: 5, H: 5, U: 5, L: 4, C: 3, G: 3, M: 3, O: 3, B: 2, W: 2, F: 2, K: 2, Z: 1, P: 1, V: 1, Ü: 1, Ä: 1, Ö: 1, J: 1 };
+// Punkte je Buchstabe: häufige 1, seltene mehr. Joker 0.
+const WERT = {};
+'ENISRATDHUL'.split('').forEach((b) => WERT[b] = 1);
+'GOMBW'.split('').forEach((b) => WERT[b] = 2);
+'CFKZP'.split('').forEach((b) => WERT[b] = 3);
+'VÜÄÖJ'.split('').forEach((b) => WERT[b] = 4);
+const JOKER_ALLE = 26;   // jeder so-und-so-vielte Buchstabe ist ein Joker
+
+// ---------- Feld ----------
+const SP = 7, ZE = 12;            // Spalten, Zeilen
+const RICHTUNGEN = [[1, 0, '→'], [0, 1, '↓'], [1, 1, '↘'], [1, -1, '↗']];
+// Wo der zweite Buchstabe des Paars liegt, je nach Drehung: oben, rechts, unten, links
+const LAGE = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+
+let W = 0, H = 0, dpr = 1;
+const sicher = { o: 0, u: 0, l: 0, r: 0 };
+let L = null;   // Aufteilung des Bildschirms, siehe aufteilen()
+
+let zustand = 'titel';   // 'titel' | 'spiel' | 'ende'
+let phase = 'fallen';    // im Spiel: 'fallen' | 'sacken' | 'zeigen'
+let feld = [];           // feld[y][x] = { b: 'A', joker: false, wert, dy: 0 (Versatz in Zeilen fürs Fallen), rot: 0 } oder null
+let paar = null;         // { x, y, r, a: stein, b: stein }
+let folge = [];          // die nächsten Paare
+let ablage = null, abgelegt = false;
+let beutel = [], gezogen = 0;
+let punkte = 0, woerter = 0, stufe = 1, kette = 0;
+let fallZeit = 0, liegtZeit = 0, schuebe = 0, zeigZeit = 0;
+let gefunden = [];       // Wörter, die gerade leuchten
+let verlauf = [];        // die letzten Wörter: { wort, punkte, alter }
+let effekte = [];        // fliegende Schriftzüge und Lettern
+let rekord = lade('rekord', 0), bestesWort = lade('bestesWort', ''), neuerRekord = false, laengstes = '';
+let zeit = 0, endeZeit = 0, endeWahl = 0;
+let regen = [];          // Lettern, die auf dem Titelbild fallen
+
+function lade(k, vorgabe) { try { const v = localStorage.getItem(k); return v === null ? vorgabe : (typeof vorgabe === 'number' ? (parseInt(v, 10) || 0) : v); } catch (e) { return vorgabe; } }
+function speichere(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) { /* voll oder gesperrt: egal */ } }
+
+// ---------- Größe und Aufteilung ----------
+function groesse() {
+  W = window.innerWidth || 788; H = window.innerHeight || 860;
+  dpr = Math.min(window.devicePixelRatio || 1, 3);
+  leinwand.width = Math.round(W * dpr); leinwand.height = Math.round(H * dpr);
+  leinwand.style.width = W + 'px'; leinwand.style.height = H + 'px';
+  try {
+    const st = getComputedStyle(document.getElementById('sicher'));
+    sicher.o = parseFloat(st.paddingTop) || 0; sicher.u = parseFloat(st.paddingBottom) || 0;
+    sicher.l = parseFloat(st.paddingLeft) || 0; sicher.r = parseFloat(st.paddingRight) || 0;
+  } catch (e) { /* egal */ }
+  aufteilen();
+}
+// Hochkant: Anzeigen oben, Kasten in der Mitte, letzte Wörter unten.
+// Quer: Kasten in der Mitte, links Punkte und Wörter, rechts die nächsten Paare und die Ablage.
+function aufteilen() {
+  const bw = W - sicher.l - sicher.r - 16, bh = H - sicher.o - sicher.u - 16;
+  const zHoch = Math.min(bw / (SP + 0.8), bh / (ZE + 5.4));
+  const zQuer = Math.min(bw / (SP + 10.6), bh / (ZE + 0.9));
+  const quer = zQuer > zHoch;
+  const z = Math.floor(Math.max(8, quer ? zQuer : zHoch));
+  const kb = SP * z, kh = ZE * z;
+  if (quer) {
+    const x0 = sicher.l + 8 + (bw - (kb + 10.6 * z)) / 2 + 5.3 * z;
+    const y0 = sicher.o + 8 + (bh - kh) / 2;
+    L = { quer, z, x: Math.round(x0), y: Math.round(y0),
+      links: { x: x0 - 5.1 * z, y: y0, b: 4.6 * z, h: kh },
+      rechts: { x: x0 + kb + 0.5 * z, y: y0, b: 4.6 * z, h: kh } };
+  } else {
+    const x0 = sicher.l + 8 + (bw - kb) / 2;
+    const y0 = sicher.o + 8 + (bh - (kh + 5.4 * z)) / 2 + 3.1 * z;
+    L = { quer, z, x: Math.round(x0), y: Math.round(y0),
+      oben: { x: x0 - 0.4 * z, y: y0 - 3.0 * z, b: kb + 0.8 * z, h: 2.6 * z },
+      unten: { x: x0 - 0.4 * z, y: y0 + kh + 0.5 * z, b: kb + 0.8 * z, h: 1.7 * z } };
+  }
+}
+
+// ---------- Ton ----------
+let ac = null, laut = null;
+function tonStarten() {
+  if (STUMM) return;
+  if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+  try { ac = new (window.AudioContext || window.webkitAudioContext)(); laut = ac.createGain(); laut.gain.value = 0.5; laut.connect(ac.destination); } catch (e) { ac = null; }
+}
+function ton(f, dauer, { art = 'sine', staerke = 0.08, bis = null, nach = 0 } = {}) {
+  if (!ac) return;
+  const t0 = ac.currentTime + nach, o = ac.createOscillator(), v = ac.createGain();
+  o.type = art; o.frequency.setValueAtTime(f, t0);
+  if (bis) o.frequency.exponentialRampToValueAtTime(bis, t0 + dauer);
+  v.gain.setValueAtTime(0.0001, t0); v.gain.exponentialRampToValueAtTime(staerke, t0 + 0.008); v.gain.exponentialRampToValueAtTime(0.0001, t0 + dauer);
+  o.connect(v); v.connect(laut); o.start(t0); o.stop(t0 + dauer + 0.05);
+}
+// Holzklötzchen: kurzer, gedämpfter Klack
+function klack(f = 900, staerke = 0.05) { ton(f, 0.05, { art: 'triangle', staerke, bis: f * 0.6 }); }
+function klangSetzen() { ton(140, 0.12, { staerke: 0.14, bis: 70 }); klack(620, 0.04); }
+function klangWort(laenge, k) {
+  const grund = 392 * Math.pow(2, Math.min(k - 1, 4) * 2 / 12);
+  const stufen = [0, 4, 7, 12, 16, 19, 24, 28];
+  for (let i = 0; i < Math.min(laenge, 8); i++) ton(grund * Math.pow(2, stufen[i] / 12), 0.22, { art: 'triangle', staerke: 0.06, nach: i * 0.055 });
+}
+function klangEnde() { [392, 330, 262, 196].forEach((f, i) => ton(f, 0.4, { art: 'triangle', staerke: 0.07, nach: i * 0.16 })); }
+function klangStart() { klack(700); klack(1050, 0.04); ton(523, 0.2, { art: 'triangle', staerke: 0.05, nach: 0.08 }); }
+function summen(ms) { try { if (!TEST && !BILD && navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* egal */ } }
+
+// ---------- Beutel und Paare ----------
+function mischen(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function neuerStein() {
+  gezogen++;
+  if (gezogen % JOKER_ALLE === 0) return { b: '★', joker: true, wert: 0, dy: 0, rot: 0 };
+  if (!beutel.length) { for (const b in BEUTEL) for (let i = 0; i < BEUTEL[b]; i++) beutel.push(b); mischen(beutel); }
+  const b = beutel.pop();
+  return { b, joker: false, wert: WERT[b] || 1, dy: 0, rot: 0 };
+}
+function neuesPaar() {
+  let a = neuerStein(), b = neuerStein();
+  // Zwei Mitlaute hintereinander sind schwer zu verbauen: dann einen Selbstlaut aus dem Beutel vorziehen
+  const selbst = (s) => s.joker || 'AEIOUÄÖÜ'.includes(s.b);
+  if (!selbst(a) && !selbst(b)) {
+    const i = beutel.findIndex((x) => 'AEIOU'.includes(x));
+    if (i >= 0) { const v = beutel.splice(i, 1)[0]; beutel.unshift(b.b); b = { b: v, joker: false, wert: WERT[v], dy: 0, rot: 0 }; }
+  }
+  return { a, b };
+}
+function setzePaar(p) {
+  paar = { x: 3, y: 1, r: 0, a: p.a, b: p.b };
+  fallZeit = 0; liegtZeit = 0; schuebe = 0;
+  if (stoesst(paar.x, paar.y, paar.r)) { spielEnde(); return false; }
+  return true;
+}
+function zweiter(x, y, r) { return [x + LAGE[r][0], y + LAGE[r][1]]; }
+function frei(x, y) { return x >= 0 && x < SP && y >= 0 && y < ZE && !feld[y][x]; }
+function stoesst(x, y, r) { const [x2, y2] = zweiter(x, y, r); return !frei(x, y) || !frei(x2, y2); }
+
+// ---------- Spielablauf ----------
+function leeresFeld() { return Array.from({ length: ZE }, () => Array(SP).fill(null)); }
+function neuesSpiel() {
+  feld = leeresFeld(); beutel = []; gezogen = 0;
+  folge = [neuesPaar(), neuesPaar()]; ablage = null; abgelegt = false;
+  punkte = 0; woerter = 0; stufe = 1; kette = 0; laengstes = ''; neuerRekord = false;
+  verlauf = []; effekte = []; gefunden = []; endeWahl = 0;
+  zustand = 'spiel'; phase = 'fallen';
+  menueKnopfEl.hidden = false;
+  naechstesPaar();
+}
+function naechstesPaar() {
+  const p = folge.shift(); folge.push(neuesPaar());
+  abgelegt = false;
+  setzePaar(p);
+}
+function fallTakt() { return Math.max(0.1, 0.85 * Math.pow(0.88, stufe - 1)); }   // Sekunden je Zeile
+
+function bewege(dx, dy) {
+  if (!paar || phase !== 'fallen') return false;
+  if (stoesst(paar.x + dx, paar.y + dy, paar.r)) return false;
+  paar.x += dx; paar.y += dy;
+  if (dx && liegtZeit > 0 && schuebe < 12) { liegtZeit = 0; schuebe++; }
+  if (dx) klack(1100, 0.025);
+  return true;
+}
+function drehe(richtung) {
+  if (!paar || phase !== 'fallen') return;
+  const r = (paar.r + richtung + 4) % 4;
+  // Stößt es an, ein Stück zur Seite oder nach oben ausweichen
+  for (const [dx, dy] of [[0, 0], [-1, 0], [1, 0], [0, -1]]) {
+    if (!stoesst(paar.x + dx, paar.y + dy, r)) {
+      paar.x += dx; paar.y += dy; paar.r = r;
+      if (liegtZeit > 0 && schuebe < 12) { liegtZeit = 0; schuebe++; }
+      klack(1400, 0.03);
+      return;
+    }
+  }
+}
+function ganzRunter() {
+  if (!paar || phase !== 'fallen') return;
+  while (bewege(0, 1)) { /* weiter */ }
+  setzen();
+}
+function zurSeite() {
+  if (!paar || phase !== 'fallen' || abgelegt) return;
+  const jetzt = { a: paar.a, b: paar.b };
+  if (ablage) { const p = ablage; ablage = jetzt; setzePaar(p); }
+  else { ablage = jetzt; const p = folge.shift(); folge.push(neuesPaar()); setzePaar(p); }
+  abgelegt = true;
+  klack(500, 0.05); klack(750, 0.04);
+}
+function setzen() {
+  const [x2, y2] = zweiter(paar.x, paar.y, paar.r);
+  feld[paar.y][paar.x] = paar.a; feld[y2][x2] = paar.b;
+  paar = null; kette = 0;
+  klangSetzen(); summen(8);
+  sacken();
+}
+// Alles, was in der Luft hängt, rutscht nach unten. dy merkt sich, wie weit, damit es sichtbar fällt.
+function sacken() {
+  for (let x = 0; x < SP; x++) {
+    let ziel = ZE - 1;
+    for (let y = ZE - 1; y >= 0; y--) {
+      const s = feld[y][x]; if (!s) continue;
+      if (y !== ziel) { feld[ziel][x] = s; feld[y][x] = null; s.dy += ziel - y; }
+      ziel--;
+    }
+  }
+  phase = 'sacken';
+}
+function allesLiegt() { for (const zeile of feld) for (const s of zeile) if (s && s.dy > 0.001) return false; return true; }
+
+// ---------- Wörter suchen ----------
+// Prüft eine Folge von Steinen. Gibt das Wort zurück (Joker eingesetzt) oder null.
+function istWort(steine) {
+  const joker = [];
+  let text = '';
+  steine.forEach((s, i) => { if (s.joker) { joker.push(i); text += '?'; } else text += s.b; });
+  if (!joker.length) return WOERTER.has(text) ? text : null;
+  if (joker.length === steine.length) return null;   // nur Joker gilt nicht
+  const zeichen = text.split('');
+  const probiere = (k) => {
+    if (k === joker.length) { const w = zeichen.join(''); return WOERTER.has(w) ? w : null; }
+    for (const b of ABC) { zeichen[joker[k]] = b; const w = probiere(k + 1); if (w) return w; }
+    return null;
+  };
+  return probiere(0);
+}
+function sucheWoerter() {
+  const treffer = [];
+  for (const [dx, dy, zeichen] of RICHTUNGEN) {
+    // Jede Linie beginnt dort, wo der Schritt zurück aus dem Feld führt
+    for (let y0 = 0; y0 < ZE; y0++) for (let x0 = 0; x0 < SP; x0++) {
+      const vx = x0 - dx, vy = y0 - dy;
+      if (vx >= 0 && vx < SP && vy >= 0 && vy < ZE) continue;
+      const linie = [];
+      for (let x = x0, y = y0; x >= 0 && x < SP && y >= 0 && y < ZE; x += dx, y += dy) linie.push([x, y]);
+      // In Stücke ohne Lücke teilen
+      let lauf = [];
+      const pruefe = () => {
+        for (let i = 0; i < lauf.length; i++) for (let j = lauf.length; j - i >= 3; j--) {
+          const zellen = lauf.slice(i, j);
+          const w = istWort(zellen.map(([x, y]) => feld[y][x]));
+          if (w) treffer.push({ wort: w, zellen, richtung: zeichen, linie: x0 + ',' + y0 + zeichen, von: i, bis: j });
+        }
+        lauf = [];
+      };
+      for (const [x, y] of linie) { if (feld[y][x]) lauf.push([x, y]); else pruefe(); }
+      pruefe();
+    }
+  }
+  // Steckt ein Wort ganz in einem längeren auf derselben Linie (AUS in HAUS), zählt nur das längere
+  return treffer.filter((t) => !treffer.some((u) => u !== t && u.linie === t.linie && u.von <= t.von && u.bis >= t.bis && (u.bis - u.von) > (t.bis - t.von)));
+}
+function wortPunkte(t) {
+  let summe = 0;
+  for (const [x, y] of t.zellen) summe += feld[y][x].wert;
+  return summe * (t.zellen.length - 2) * 10 * Math.max(1, kette);
+}
+function pruefeFeld() {
+  const treffer = sucheWoerter();
+  if (!treffer.length) {
+    if (zustand === 'spiel') naechstesPaar();
+    if (zustand === 'spiel') phase = 'fallen';
+    return;
+  }
+  kette++;
+  gefunden = treffer;
+  let summe = 0;
+  for (const t of treffer) {
+    const p = wortPunkte(t);
+    summe += p; woerter++;
+    t.punkte = p;
+    if (t.wort.length > laengstes.length) laengstes = t.wort;
+    verlauf.unshift({ wort: t.wort, punkte: p, richtung: t.richtung, alter: 0 });
+    // Schriftzug über der Mitte des Wortes
+    const m = t.zellen[Math.floor(t.zellen.length / 2)];
+    effekte.push({ art: 'wort', text: t.wort, unter: '+' + p, x: m[0] + 0.5, y: m[1] + 0.5, t: 0, dauer: 1.5 });
+    for (const [x, y] of t.zellen) feld[y][x].rot = 1;
+  }
+  verlauf = verlauf.slice(0, 8);
+  if (kette > 1) effekte.push({ art: 'kette', text: 'Kette ×' + kette, x: SP / 2, y: ZE / 2, t: 0, dauer: 1.2 });
+  punkte += summe;
+  const alteStufe = stufe;
+  stufe = 1 + Math.floor(woerter / 8);
+  if (stufe > alteStufe) effekte.push({ art: 'kette', text: 'Stufe ' + stufe, x: SP / 2, y: ZE / 2 + 1.4, t: 0, dauer: 1.4 });
+  const laengste = Math.max(...treffer.map((t) => t.wort.length));
+  klangWort(laengste, kette); summen(20 + 10 * kette);
+  phase = 'zeigen'; zeigZeit = 0;
+}
+function abraeumen() {
+  for (const t of gefunden) for (const [x, y] of t.zellen) {
+    const s = feld[y][x]; if (!s) continue;
+    effekte.push({ art: 'letter', b: s.joker ? '★' : s.b, x: x + 0.5, y: y + 0.5, vx: (Math.random() - 0.5) * 6, vy: -4 - Math.random() * 4, dreh: (Math.random() - 0.5) * 8, t: 0, dauer: 0.9 });
+    feld[y][x] = null;
+  }
+  gefunden = [];
+  if (feld.every((z) => z.every((s) => !s))) {
+    punkte += 500;
+    effekte.push({ art: 'kette', text: 'Leer gefegt! +500', x: SP / 2, y: ZE / 2 - 1.4, t: 0, dauer: 1.6 });
+  }
+  sacken();
+}
+function spielEnde() {
+  zustand = 'ende'; endeZeit = 0; endeWahl = 0; paar = null;
+  menueKnopfEl.hidden = true;
+  neuerRekord = punkte > rekord;
+  if (neuerRekord) { rekord = punkte; speichere('rekord', rekord); }
+  if (laengstes.length > bestesWort.length) { bestesWort = laengstes; speichere('bestesWort', bestesWort); }
+  klangEnde(); summen(120);
+}
+function zumTitel() { zustand = 'titel'; paar = null; menueKnopfEl.hidden = true; titelFeld(); }
+
+// ---------- Schritt ----------
+function schritt(dt) {
+  zeit += dt;
+  for (const e of effekte) e.t += dt;
+  effekte = effekte.filter((e) => e.t < e.dauer);
+  for (const v of verlauf) v.alter += dt;
+  // Steine fallen sichtbar nach
+  for (const zeile of feld) for (const s of zeile) if (s && s.dy > 0) s.dy = Math.max(0, s.dy - dt * 16);
+  if (zustand === 'titel') { regenSchritt(dt); return; }
+  if (zustand === 'ende') { endeZeit += dt; return; }
+  if (spielMenueOffen()) return;
+  eingabeHalten(dt);
+  if (phase === 'sacken') { if (allesLiegt()) pruefeFeld(); return; }
+  if (phase === 'zeigen') { zeigZeit += dt; if (zeigZeit > 0.55) abraeumen(); return; }
+  if (!paar) return;
+  // Fallen: runter hält das Tempo hoch
+  const takt = halte.runter ? Math.min(0.045, fallTakt()) : fallTakt();
+  if (stoesst(paar.x, paar.y + 1, paar.r)) {
+    liegtZeit += dt;
+    if (liegtZeit > 0.45 || (halte.runter && liegtZeit > 0.12)) setzen();
+  } else {
+    liegtZeit = 0;
+    fallZeit += dt;
+    while (fallZeit >= takt && paar) { fallZeit -= takt; if (!bewege(0, 1)) break; }
+  }
+}
+
+// ---------- Eingabe ----------
+// halte: was gerade gedrückt gehalten wird (Tastatur und Controller), mit Wiederholung beim Halten
+const halte = { links: false, rechts: false, runter: false };
+const wiederholung = { links: 0, rechts: 0 };
+function eingabeHalten(dt) {
+  if (phase !== 'fallen' || !paar) return;
+  for (const k of ['links', 'rechts']) {
+    if (!halte[k]) { wiederholung[k] = 0; continue; }
+    const vor = wiederholung[k];
+    wiederholung[k] += dt;
+    if (vor === 0) continue;   // der erste Schritt kam schon beim Drücken
+    if (wiederholung[k] > 0.17) { bewege(k === 'links' ? -1 : 1, 0); wiederholung[k] = 0.17 - 0.055; }
+  }
+}
+function drueckeRichtung(k) { if (zustand === 'spiel' && phase === 'fallen') { bewege(k === 'links' ? -1 : 1, 0); wiederholung[k] = 1e-6; } }
+
+function bestaetigen() {
+  tonStarten();
+  if (zustand === 'titel') { neuesSpiel(); klangStart(); }
+  else if (zustand === 'spiel') drehe(1);
+  else if (zustand === 'ende' && endeZeit > 0.8) { if (endeWahl === 1) zumTitel(); else { neuesSpiel(); klangStart(); } }
+}
+function zurueck() {
+  tonStarten();
+  if (zustand === 'spiel') drehe(-1);   // B dreht, darum öffnet B hier nicht das Menü
+  else if (zustand === 'ende' && endeZeit > 0.8) zumTitel();
+}
+
+// ---------- Spielmenü ----------
+const menueEl = document.getElementById('spielMenue');
+const menueKnopfEl = document.getElementById('menueKnopf');
+const menueKnoepfe = [...menueEl.querySelectorAll('button')];
+let menueFrage = null, menueFokus = 0;
+function spielMenueOffen() { return !menueEl.hidden; }
+function spielMenueZeigen() {
+  if (zustand !== 'spiel' || spielMenueOffen()) return;
+  menueFrage = null; menueFokus = 0;
+  halte.links = halte.rechts = halte.runter = false;
+  menueEl.hidden = false; menueKnopfEl.hidden = true;
+  spielMenueBauen(); klack(600, 0.04);
+}
+function spielMenueBauen() {
+  document.getElementById('spielMenueUnter').textContent = punkte + ' Punkte · ' + woerter + (woerter === 1 ? ' Wort' : ' Wörter');
+  menueKnoepfe[1].textContent = menueFrage === 'neu' ? 'Wirklich? Noch mal drücken' : 'Neu beginnen';
+  menueKnoepfe[2].textContent = menueFrage === 'titel' ? 'Wirklich? Noch mal drücken' : 'Zum Titel';
+  menueKnoepfe[1].classList.toggle('frage', menueFrage === 'neu');
+  menueKnoepfe[2].classList.toggle('frage', menueFrage === 'titel');
+  menueKnoepfe.forEach((b, i) => b.classList.toggle('fokus', i === menueFokus));
+}
+function spielMenueSchliessen() { menueFrage = null; menueEl.hidden = true; menueKnopfEl.hidden = zustand !== 'spiel'; }
+function menueWaehlen(i) {
+  menueFokus = i;
+  if (i === 0) { spielMenueSchliessen(); return; }
+  const was = i === 1 ? 'neu' : 'titel';
+  if (punkte > 0 && menueFrage !== was) { menueFrage = was; spielMenueBauen(); return; }   // einmal nachfragen
+  spielMenueSchliessen();
+  if (was === 'neu') { neuesSpiel(); klangStart(); } else zumTitel();
+}
+function menueBewegen(d) { menueFokus = (menueFokus + d + 3) % 3; menueFrage = null; spielMenueBauen(); }
+menueKnopfEl.addEventListener('click', () => { tonStarten(); spielMenueZeigen(); });
+menueKnoepfe.forEach((b, i) => b.addEventListener('click', () => { tonStarten(); menueWaehlen(i); }));
+
+// Tastatur
+window.addEventListener('keydown', (e) => {
+  const c = e.code;
+  if (spielMenueOffen()) {
+    if (c === 'ArrowDown' || c === 'KeyS') { e.preventDefault(); menueBewegen(1); }
+    else if (c === 'ArrowUp' || c === 'KeyW') { e.preventDefault(); menueBewegen(-1); }
+    else if (c === 'Space' || c === 'Enter' || c === 'NumpadEnter') { e.preventDefault(); if (!e.repeat) menueWaehlen(menueFokus); }
+    else if ((c === 'Escape' && !e.shiftKey) || c === 'KeyX' || c === 'Backspace') { e.preventDefault(); spielMenueSchliessen(); }
+    return;
+  }
+  if (c === 'Escape' && !e.shiftKey) { if (zustand === 'spiel') { e.preventDefault(); spielMenueZeigen(); } return; }
+  if (c === 'Home') return;   // gehört der CoMsole
+  if (e.repeat && ['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'].includes(c)) { e.preventDefault(); return; }
+  if (c === 'ArrowLeft' || c === 'KeyA') { e.preventDefault(); halte.links = true; if (zustand === 'ende') endeWahl = 0; else drueckeRichtung('links'); }
+  else if (c === 'ArrowRight' || c === 'KeyD') { e.preventDefault(); halte.rechts = true; if (zustand === 'ende') endeWahl = 1; else drueckeRichtung('rechts'); }
+  else if (c === 'ArrowDown' || c === 'KeyS') { e.preventDefault(); halte.runter = true; }
+  else if (c === 'ArrowUp' || c === 'KeyW') { e.preventDefault(); if (!e.repeat) { if (zustand === 'spiel') ganzRunter(); else bestaetigen(); } }
+  else if (c === 'Space' || c === 'Enter' || c === 'NumpadEnter') { e.preventDefault(); if (!e.repeat) bestaetigen(); }
+  else if (c === 'KeyX' || c === 'Backspace') { e.preventDefault(); if (!e.repeat) zurueck(); }
+  else if (c === 'KeyC' || c === 'ShiftLeft' || c === 'ShiftRight') { if (!e.repeat) { tonStarten(); zurSeite(); } }
+});
+window.addEventListener('keyup', (e) => {
+  const c = e.code;
+  if (c === 'ArrowLeft' || c === 'KeyA') halte.links = false;
+  else if (c === 'ArrowRight' || c === 'KeyD') halte.rechts = false;
+  else if (c === 'ArrowDown' || c === 'KeyS') halte.runter = false;
+});
+window.addEventListener('blur', () => { halte.links = halte.rechts = halte.runter = false; });
+
+// Controller (Standard-Belegung)
+const padVorher = [];
+function padsAbfragen() {
+  let pads = [];
+  try { pads = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { return; }
+  const zusammen = { links: false, rechts: false, runter: false };
+  let irgendeiner = false;
+  for (let i = 0; i < pads.length; i++) {
+    const p = pads[i]; if (!p) continue;
+    irgendeiner = true;
+    const k = (n) => !!(p.buttons[n] && p.buttons[n].pressed);
+    const ax = p.axes[0] || 0, ay = p.axes[1] || 0;
+    const jetzt = { a: k(0), b: k(1), x: k(2), y: k(3), start: k(9),
+      hoch: k(12) || ay < -0.6, runter: k(13) || ay > 0.6, links: k(14) || ax < -0.6, rechts: k(15) || ax > 0.6 };
+    const vor = padVorher[i] || {};
+    const neu = (n) => jetzt[n] && !vor[n];
+    padVorher[i] = jetzt;
+    if (spielMenueOffen()) {
+      if (neu('hoch')) menueBewegen(-1);
+      if (neu('runter')) menueBewegen(1);
+      if (neu('a')) menueWaehlen(menueFokus);
+      else if (neu('b') || neu('start')) spielMenueSchliessen();
+      continue;
+    }
+    if (neu('start')) { tonStarten(); if (zustand === 'spiel') spielMenueZeigen(); else bestaetigen(); continue; }
+    if (zustand === 'ende') { if (neu('links')) endeWahl = 0; if (neu('rechts')) endeWahl = 1; }
+    else if (zustand === 'spiel') {
+      if (neu('links')) drueckeRichtung('links');
+      if (neu('rechts')) drueckeRichtung('rechts');
+      if (neu('hoch') || neu('y')) { tonStarten(); ganzRunter(); }
+      if (neu('x')) { tonStarten(); zurSeite(); }
+    }
+    if (neu('a')) bestaetigen();
+    if (neu('b')) zurueck();
+    zusammen.links ||= jetzt.links; zusammen.rechts ||= jetzt.rechts; zusammen.runter ||= jetzt.runter;
+  }
+  // Der Controller hält nur, solange er drückt; die Tastatur verwaltet ihren eigenen Stand
+  if (irgendeiner) { padHalte = zusammen; }
+}
+let padHalte = { links: false, rechts: false, runter: false };
+
+// Touch und Maus: ziehen schiebt, nach unten ziehen beschleunigt, nach oben wischen lässt fallen, tippen dreht
+let finger = null;
+leinwand.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  tonStarten();
+  try { leinwand.setPointerCapture(e.pointerId); } catch (err) { /* egal */ }
+  if (zustand === 'titel') { bestaetigen(); return; }
+  if (zustand === 'ende') {
+    if (endeZeit <= 0.8) return;
+    for (const [i, f] of endeKnoepfe.entries()) if (drin(e, f)) { endeWahl = i; bestaetigen(); return; }
+    return;
+  }
+  if (spielMenueOffen()) return;
+  if (ablageFeld && drin(e, ablageFeld)) { zurSeite(); return; }
+  finger = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now(), spalte: 0, zeile: 0, weit: false };
+});
+leinwand.addEventListener('pointermove', (e) => {
+  if (!finger || e.pointerId !== finger.id || zustand !== 'spiel') return;
+  const z = L.z * 0.9;
+  const dx = e.clientX - finger.x0, dy = e.clientY - finger.y0;
+  if (Math.abs(dx) > 10 || Math.abs(dy) > 10) finger.weit = true;
+  // Für jede Kästchenbreite, die der Finger zieht, ein Feld zur Seite
+  const sp = Math.round(dx / z);
+  while (finger.spalte < sp) { if (!bewege(1, 0)) { finger.spalte = sp; break; } finger.spalte++; }
+  while (finger.spalte > sp) { if (!bewege(-1, 0)) { finger.spalte = sp; break; } finger.spalte--; }
+  // Nach unten ziehen: je Kästchenhöhe eine Zeile tiefer
+  const ze = Math.floor(Math.max(0, dy) / z);
+  while (finger.zeile < ze) { finger.zeile++; if (!bewege(0, 1)) break; fallZeit = 0; }
+});
+function fingerLos(e) {
+  if (!finger || e.pointerId !== finger.id) return;
+  const f = finger; finger = null;
+  if (zustand !== 'spiel') return;
+  const dt = performance.now() - f.t0, dx = e.clientX - f.x0, dy = e.clientY - f.y0;
+  if (dy < -L.z * 1.2 && Math.abs(dy) > Math.abs(dx) && dt < 450) { ganzRunter(); return; }
+  if (!f.weit && dt < 350) drehe(e.clientX < W / 2 && !L.quer ? -1 : 1);
+}
+leinwand.addEventListener('pointerup', fingerLos);
+leinwand.addEventListener('pointercancel', (e) => { if (finger && e.pointerId === finger.id) finger = null; });
+leinwand.addEventListener('contextmenu', (e) => e.preventDefault());
+document.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+function drin(e, f) { return e.clientX >= f.x && e.clientX <= f.x + f.b && e.clientY >= f.y && e.clientY <= f.y + f.h; }
+
+// ---------- Zeichnen ----------
+const FARBE = {
+  grund1: '#3b2618', grund2: '#1c110a', kasten: '#120b07', rahmen: '#6b4429', rahmenHell: '#8c5d39',
+  papier: '#f1e4c4', papierDunkel: '#d6c296', tinte: '#2d1c12', rot: '#d8452f', gold: '#e7b54a', blass: 'rgba(241,228,196,0.55)',
+};
+function rundRechteck(x, y, b, h, r) {
+  g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + b, y, x + b, y + h, r); g.arcTo(x + b, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + b, y, r); g.closePath();
+}
+function hintergrund() {
+  const v = g.createLinearGradient(0, 0, 0, H);
+  v.addColorStop(0, FARBE.grund1); v.addColorStop(1, FARBE.grund2);
+  g.fillStyle = v; g.fillRect(0, 0, W, H);
+  // Holzmaserung: feine, leicht gewellte Linien
+  g.strokeStyle = 'rgba(255,220,170,0.035)'; g.lineWidth = 1;
+  for (let i = 0; i < 46; i++) {
+    const y = (i + 0.5) * H / 46;
+    g.beginPath(); g.moveTo(0, y);
+    for (let x = 0; x <= W; x += 40) g.lineTo(x, y + Math.sin(x * 0.011 + i * 1.7) * 3 + Math.sin(x * 0.003 + i) * 5);
+    g.stroke();
+  }
+}
+// Eine Letter: Holzklotz mit Papierfläche. art: 'normal' | 'rot' | 'geist' | 'joker'
+function letter(x, y, s, b, wert, art = 'normal', alpha = 1) {
+  if (alpha <= 0) return;
+  g.save(); g.globalAlpha = alpha;
+  const r = s * 0.14, rand = Math.max(1, s * 0.06);
+  if (art === 'geist') {
+    g.strokeStyle = 'rgba(241,228,196,0.45)'; g.lineWidth = Math.max(1, s * 0.05); g.setLineDash([s * 0.12, s * 0.1]);
+    rundRechteck(x + rand, y + rand, s - 2 * rand, s - 2 * rand, r); g.stroke(); g.setLineDash([]);
+    g.fillStyle = 'rgba(241,228,196,0.4)'; g.font = '700 ' + Math.round(s * 0.5) + 'px ' + SCHRIFT; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(b, x + s / 2, y + s * 0.53);
+    g.restore(); return;
+  }
+  const oben = art === 'rot' ? '#ef6a50' : art === 'joker' ? '#f6d27a' : '#f8eed6';
+  const unten = art === 'rot' ? FARBE.rot : art === 'joker' ? '#d49a2e' : '#e0cda3';
+  const kante = art === 'rot' ? '#8e2616' : art === 'joker' ? '#8f6216' : '#a88c5c';
+  // Kante unten (Klotzhöhe)
+  g.fillStyle = kante; rundRechteck(x + rand, y + rand + s * 0.06, s - 2 * rand, s - 2 * rand, r); g.fill();
+  const v = g.createLinearGradient(0, y, 0, y + s);
+  v.addColorStop(0, oben); v.addColorStop(1, unten);
+  g.fillStyle = v; rundRechteck(x + rand, y + rand, s - 2 * rand, s - 2 * rand - s * 0.04, r); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = Math.max(1, s * 0.03);
+  g.beginPath(); g.moveTo(x + rand + r, y + rand + g.lineWidth); g.lineTo(x + s - rand - r, y + rand + g.lineWidth); g.stroke();
+  g.fillStyle = art === 'rot' ? '#fff8ec' : FARBE.tinte;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '700 ' + Math.round(s * (b === '★' ? 0.55 : 0.58)) + 'px ' + SCHRIFT;
+  g.fillText(b, x + s * (wert ? 0.47 : 0.5), y + s * 0.5);
+  if (wert) {
+    g.font = '700 ' + Math.round(s * 0.2) + 'px ' + SCHRIFT;
+    g.fillText(String(wert), x + s * 0.8, y + s * 0.77);
+  }
+  g.restore();
+}
+function kasten() {
+  const { x, y, z } = L, b = SP * z, h = ZE * z, rr = z * 0.35;
+  // Holzrahmen
+  g.fillStyle = FARBE.rahmen; rundRechteck(x - z * 0.3, y - z * 0.3, b + z * 0.6, h + z * 0.6, rr); g.fill();
+  g.strokeStyle = FARBE.rahmenHell; g.lineWidth = Math.max(1, z * 0.06); g.stroke();
+  g.fillStyle = FARBE.kasten; g.fillRect(x, y, b, h);
+  // Fächer des Setzkastens
+  for (let j = 0; j < ZE; j++) for (let i = 0; i < SP; i++) {
+    const v = g.createLinearGradient(0, y + j * z, 0, y + (j + 1) * z);
+    v.addColorStop(0, '#0d0805'); v.addColorStop(1, '#22150d');
+    g.fillStyle = v; g.fillRect(x + i * z + 1, y + j * z + 1, z - 2, z - 2);
+  }
+  g.strokeStyle = 'rgba(140,93,57,0.55)'; g.lineWidth = Math.max(1, z * 0.04);
+  for (let i = 1; i < SP; i++) { g.beginPath(); g.moveTo(x + i * z, y); g.lineTo(x + i * z, y + h); g.stroke(); }
+  for (let j = 1; j < ZE; j++) { g.beginPath(); g.moveTo(x, y + j * z); g.lineTo(x + b, y + j * z); g.stroke(); }
+}
+function steineZeichnen() {
+  const { x, y, z } = L;
+  const puls = phase === 'zeigen' ? 1 + Math.sin(zeigZeit * 22) * 0.05 : 1;
+  for (let j = 0; j < ZE; j++) for (let i = 0; i < SP; i++) {
+    const s = feld[j][i]; if (!s) continue;
+    const yy = y + (j - s.dy) * z;
+    if (s.rot) {
+      const zz = z * puls, d = (zz - z) / 2;
+      letter(x + i * z - d, yy - d, zz, s.joker ? '★' : s.b, s.wert, 'rot');
+    } else letter(x + i * z, yy, z, s.b, s.wert, s.joker ? 'joker' : 'normal');
+  }
+  // Linien durch die gefundenen Wörter
+  if (phase === 'zeigen') {
+    g.save(); g.strokeStyle = 'rgba(255,248,236,0.85)'; g.lineCap = 'round'; g.lineWidth = Math.max(2, z * 0.08);
+    for (const t of gefunden) {
+      const a = t.zellen[0], e = t.zellen[t.zellen.length - 1];
+      g.beginPath(); g.moveTo(x + (a[0] + 0.5) * z, y + (a[1] + 0.5) * z); g.lineTo(x + (e[0] + 0.5) * z, y + (e[1] + 0.5) * z); g.stroke();
+    }
+    g.restore();
+  }
+}
+function paarZeichnen() {
+  if (!paar) return;
+  const { x, y, z } = L;
+  // Geist: wo das Paar landet
+  let gy = paar.y; while (!stoesst(paar.x, gy + 1, paar.r)) gy++;
+  const [gx2, gy2] = zweiter(paar.x, gy, paar.r);
+  if (gy !== paar.y && !paar.ohneGeist) {
+    letter(x + paar.x * z, y + gy * z, z, paar.a.b, 0, 'geist');
+    letter(x + gx2 * z, y + gy2 * z, z, paar.b.b, 0, 'geist');
+  }
+  // Sanft zwischen den Zeilen gleiten
+  const glatt = stoesst(paar.x, paar.y + 1, paar.r) ? 0 : Math.min(1, fallZeit / fallTakt()) * 0.35;
+  const [x2, y2] = zweiter(paar.x, paar.y, paar.r);
+  g.save(); g.shadowColor = 'rgba(0,0,0,0.5)'; g.shadowBlur = z * 0.3; g.shadowOffsetY = z * 0.12;
+  letter(x + paar.x * z, y + (paar.y + glatt) * z, z, paar.a.b, paar.a.wert, paar.a.joker ? 'joker' : 'normal');
+  letter(x + x2 * z, y + (y2 + glatt) * z, z, paar.b.b, paar.b.wert, paar.b.joker ? 'joker' : 'normal');
+  g.restore();
+}
+// Ein kleines Paar in einer Anzeige (nächstes, Ablage)
+function kleinesPaar(p, cx, cy, s, alpha = 1) {
+  if (!p) return;
+  letter(cx - s, cy - s / 2, s, p.b.b, p.b.wert, p.b.joker ? 'joker' : 'normal', alpha);
+  letter(cx, cy - s / 2, s, p.a.b, p.a.wert, p.a.joker ? 'joker' : 'normal', alpha);
+}
+function text(t, x, y, groesse, farbe = FARBE.papier, ausrichtung = 'left', gewicht = 700) {
+  g.font = gewicht + ' ' + Math.round(groesse) + 'px ' + SCHRIFT; g.fillStyle = farbe; g.textAlign = ausrichtung; g.textBaseline = 'alphabetic';
+  g.fillText(t, x, y);
+}
+function passendGross(t, maxBreite, groesse, gewicht = 700) {
+  g.font = gewicht + ' ' + Math.round(groesse) + 'px ' + SCHRIFT;
+  const b = g.measureText(t).width;
+  return b > maxBreite ? groesse * maxBreite / b : groesse;
+}
+let ablageFeld = null;
+function anzeigen() {
+  const z = L.z;
+  ablageFeld = null;
+  if (L.quer) {
+    const l = L.links, r = L.rechts;
+    text('PUNKTE', l.x, l.y + z * 0.45, z * 0.38, FARBE.blass);
+    text(String(punkte), l.x, l.y + z * 1.35, passendGross(String(punkte), l.b, z * 0.95));
+    text('STUFE ' + stufe + '  ·  ' + woerter + (woerter === 1 ? ' WORT' : ' WÖRTER'), l.x, l.y + z * 2.05, z * 0.34, FARBE.blass);
+    text('ZULETZT', l.x, l.y + z * 3.1, z * 0.38, FARBE.blass);
+    verlauf.slice(0, 7).forEach((v, i) => {
+      const yy = l.y + z * (3.9 + i * 0.95);
+      const a = Math.max(0.35, 1 - i * 0.11);
+      g.globalAlpha = a;
+      text(v.wort, l.x, yy, passendGross(v.wort, l.b - z * 1.4, z * 0.62), i === 0 && v.alter < 1.2 ? FARBE.gold : FARBE.papier);
+      text('+' + v.punkte, l.x + l.b, yy, z * 0.38, FARBE.blass, 'right');
+      g.globalAlpha = 1;
+    });
+    if (rekord > 0) text('REKORD ' + Math.max(rekord, punkte), l.x, l.y + l.h - z * 0.1, z * 0.34, FARBE.blass);
+    text('ALS NÄCHSTES', r.x, r.y + z * 0.45, z * 0.34, FARBE.blass);
+    folge.forEach((p, i) => kleinesPaar(p, r.x + z * 1.4, r.y + z * (1.45 + i * 1.4), z * (i ? 0.8 : 1), i ? 0.65 : 1));
+    text('ABLAGE', r.x, r.y + z * 4.6, z * 0.34, FARBE.blass);
+    ablageFeld = { x: r.x - z * 0.2, y: r.y + z * 4.8, b: z * 3.2, h: z * 1.5 };
+    ablageKasten(ablageFeld, z);
+    text('LESEN: → ↓ ↘ ↗', r.x, r.y + z * 7.2, z * 0.34, FARBE.blass);
+    text('ab 3 Buchstaben', r.x, r.y + z * 7.7, z * 0.3, FARBE.blass, 'left', 400);
+    if (bestesWort) { text('LÄNGSTES', r.x, r.y + r.h - z * 0.75, z * 0.34, FARBE.blass); text(bestesWort, r.x, r.y + r.h - z * 0.1, passendGross(bestesWort, r.b, z * 0.5), FARBE.gold); }
+  } else {
+    const o = L.oben, u = L.unten;
+    text('PUNKTE', o.x, o.y + z * 0.4, z * 0.32, FARBE.blass);
+    text(String(punkte), o.x, o.y + z * 1.3, passendGross(String(punkte), o.b * 0.38, z * 0.9));
+    text('STUFE ' + stufe, o.x, o.y + z * 1.85, z * 0.3, FARBE.blass);
+    // Nächstes Paar und Ablage rechts oben (links vom ☰)
+    // rechts bleibt Platz für den ☰-Knopf
+    const nx = Math.min(o.x + o.b * 0.52, W - sicher.r - 62 - z * 3.75);
+    text('NÄCHSTES', nx, o.y + z * 0.4, z * 0.3, FARBE.blass);
+    kleinesPaar(folge[0], nx + z * 0.85, o.y + z * 1.25, z * 0.78);
+    text('ABLAGE', nx + z * 2.0, o.y + z * 0.4, z * 0.3, FARBE.blass);
+    ablageFeld = { x: nx + z * 1.85, y: o.y + z * 0.55, b: z * 1.85, h: z * 1.4 };
+    ablageKasten(ablageFeld, z * 0.78);
+    // Letzte Wörter als Leiste unten
+    let xx = u.x;
+    verlauf.slice(0, 6).forEach((v, i) => {
+      const gr = i === 0 ? z * 0.6 : z * 0.42;
+      g.font = '700 ' + Math.round(gr) + 'px ' + SCHRIFT;
+      const b = g.measureText(v.wort).width;
+      if (xx + b > u.x + u.b) return;
+      g.globalAlpha = i === 0 ? 1 : Math.max(0.35, 0.8 - i * 0.1);
+      text(v.wort, xx, u.y + z * 0.75, gr, i === 0 && v.alter < 1.2 ? FARBE.gold : FARBE.papier);
+      if (i === 0) text('+' + v.punkte, xx, u.y + z * 1.3, z * 0.34, FARBE.blass);
+      g.globalAlpha = 1;
+      xx += b + z * 0.5;
+    });
+    if (!verlauf.length) text('Lege Wörter: → ↓ ↘ ↗, ab 3 Buchstaben', u.x + u.b / 2, u.y + z * 0.8, passendGross('Lege Wörter: → ↓ ↘ ↗, ab 3 Buchstaben', u.b, z * 0.4, 400), FARBE.blass, 'center', 400);
+  }
+}
+function ablageKasten(f, s) {
+  g.strokeStyle = abgelegt ? 'rgba(241,228,196,0.2)' : 'rgba(241,228,196,0.45)'; g.lineWidth = 1.5; g.setLineDash([5, 4]);
+  rundRechteck(f.x, f.y, f.b, f.h, 8); g.stroke(); g.setLineDash([]);
+  if (ablage) kleinesPaar(ablage, f.x + f.b / 2, f.y + f.h / 2, s, abgelegt ? 0.5 : 1);
+  else text('X', f.x + f.b / 2, f.y + f.h / 2 + s * 0.15, s * 0.45, 'rgba(241,228,196,0.35)', 'center');
+}
+function effekteZeichnen() {
+  const { x, y, z } = L;
+  for (const e of effekte) {
+    const k = e.t / e.dauer;
+    if (e.art === 'letter') {
+      const px = x + (e.x + e.vx * e.t) * z, py = y + (e.y + e.vy * e.t + 9 * e.t * e.t) * z;
+      g.save(); g.translate(px, py); g.rotate(e.dreh * e.t); letter(-z / 2, -z / 2, z, e.b, 0, 'rot', 1 - k); g.restore();
+    } else if (e.art === 'wort') {
+      const steig = Math.min(1, e.t * 3);
+      const px = x + e.x * z, py = y + (e.y - 0.6 - e.t * 1.2) * z;
+      const gr = passendGross(e.text, SP * z * 0.95, z * (0.9 + 0.25 * (1 - steig)), 900);
+      g.save(); g.globalAlpha = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
+      g.lineJoin = 'round'; g.font = '900 ' + Math.round(gr) + 'px ' + SCHRIFT; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const mx = Math.min(Math.max(px, L.x + g.measureText(e.text).width / 2), L.x + SP * z - g.measureText(e.text).width / 2);
+      g.strokeStyle = FARBE.tinte; g.lineWidth = gr * 0.18; g.strokeText(e.text, mx, py);
+      g.fillStyle = FARBE.papier; g.fillText(e.text, mx, py);
+      g.font = '700 ' + Math.round(z * 0.45) + 'px ' + SCHRIFT; g.lineWidth = z * 0.09;
+      g.strokeText(e.unter, mx, py + gr * 0.75); g.fillStyle = FARBE.gold; g.fillText(e.unter, mx, py + gr * 0.75);
+      g.restore();
+    } else if (e.art === 'kette') {
+      const px = x + e.x * z, py = y + e.y * z;
+      const sk = 0.7 + Math.min(1, e.t * 5) * 0.3;
+      g.save(); g.globalAlpha = k < 0.75 ? 1 : 1 - (k - 0.75) / 0.25;
+      g.translate(px, py); g.scale(sk, sk); g.rotate(-0.06);
+      const gr = passendGross(e.text, SP * z * 0.9, z * 0.85, 900);
+      g.font = '900 ' + Math.round(gr) + 'px ' + SCHRIFT; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const b = g.measureText(e.text).width;
+      g.fillStyle = FARBE.rot; rundRechteck(-b / 2 - z * 0.3, -gr * 0.65, b + z * 0.6, gr * 1.3, z * 0.2); g.fill();
+      g.fillStyle = '#fff8ec'; g.fillText(e.text, 0, gr * 0.04);
+      g.restore();
+    }
+  }
+}
+
+// ---------- Titel ----------
+const TITEL = 'WORTSCHWALL';
+function titelFeld() {
+  // Ein paar Lettern liegen unten im Kasten, als würde schon gespielt
+  feld = leeresFeld();
+  const unten = ['', '', '', '', '', '', '', '', '', 'H  E  T', 'BAUMRIN', 'SEEHUND'];
+  unten.forEach((z, y) => z.split('').forEach((b, x) => { if (b !== ' ' && x < SP) feld[y][x] = { b, joker: false, wert: WERT[b] || 1, dy: 0, rot: 0 }; }));
+  regen = [];
+}
+function regenSchritt(dt) {
+  if (regen.length < 18 && Math.random() < dt * 5) {
+    const abc = 'AEINRSTUDHLGMOBWKZ';
+    regen.push({ x: Math.random(), y: -0.1, v: 0.08 + Math.random() * 0.12, b: abc[Math.floor(Math.random() * abc.length)], d: (Math.random() - 0.5) * 1.5, s: 0.6 + Math.random() * 0.6 });
+  }
+  for (const r of regen) r.y += r.v * dt;
+  regen = regen.filter((r) => r.y < 1.15);
+}
+function titelZeichnen() {
+  hintergrund();
+  const s = Math.min(W, H);
+  for (const r of regen) {
+    const gr = s * 0.07 * r.s;
+    g.save(); g.translate(r.x * W, r.y * H); g.rotate(r.d * r.y); letter(-gr / 2, -gr / 2, gr, r.b, 0, 'normal', 0.35); g.restore();
+  }
+  // Titel aus Lettern, zweizeilig: WORT / SCHWALL
+  const zeilen = ['WORT', 'SCHWALL'];
+  const gr = Math.min(W * 0.84 / 7, H * 0.13);
+  const tg = passendGross('Leg echte Wörter, dann räumen sie ab:', W * 0.88, Math.min(W, H) * 0.042, 400);
+  // Alles zusammen senkrecht mittig, etwas über der Mitte
+  const titelOben = Math.max(sicher.o + 16, (H - (gr * 2.4 + tg * 8.6)) * 0.42);
+  zeilen.forEach((z, j) => {
+    const breite = z.length * gr;
+    z.split('').forEach((b, i) => {
+      const wackel = Math.sin(zeit * 2.2 + i * 0.7 + j * 2) * gr * 0.05;
+      const xx = (W - breite) / 2 + i * gr, yy = titelOben + j * gr * 1.05 + wackel;
+      letter(xx, yy, gr, b, WERT[b], j === 0 ? 'rot' : 'normal');
+    });
+  });
+  const y0 = titelOben + gr * 2.4;
+  const zeilenText = [
+    'Buchstaben fallen in den Setzkasten.',
+    'Leg echte Wörter, dann räumen sie ab:',
+    'waagrecht →, senkrecht ↓, schräg ↘ ↗.',
+  ];
+  zeilenText.forEach((t, i) => text(t, W / 2, y0 + tg * (1.2 + i * 1.35), tg, FARBE.papier, 'center', 400));
+  const blink = 0.55 + 0.45 * Math.sin(zeit * 4);
+  g.globalAlpha = blink;
+  text('A drücken oder tippen', W / 2, y0 + tg * 6.4, tg * 1.25, FARBE.gold, 'center', 700);
+  g.globalAlpha = 1;
+  const hilfe = L.quer || W > 700
+    ? '◀ ▶ schieben · ▼ schneller · ▲ ganz runter · A/B drehen · X Ablage'
+    : 'ziehen schiebt · tippen dreht · hoch wischen: ganz runter';
+  text(hilfe, W / 2, y0 + tg * 8.2, passendGross(hilfe, W * 0.92, tg * 0.8, 400), FARBE.blass, 'center', 400);
+  if (rekord > 0 || bestesWort) {
+    const r = (rekord > 0 ? 'Rekord ' + rekord : '') + (rekord > 0 && bestesWort ? ' · ' : '') + (bestesWort ? 'längstes Wort ' + bestesWort : '');
+    text(r, W / 2, H - sicher.u - Math.max(18, tg * 1.2), passendGross(r, W * 0.9, tg * 0.85), FARBE.gold, 'center');
+  }
+}
+
+// ---------- Ende ----------
+let endeKnoepfe = [];
+function endeZeichnen() {
+  const z = L.z;
+  g.fillStyle = 'rgba(15,8,4,' + Math.min(0.72, endeZeit * 1.5) + ')'; g.fillRect(0, 0, W, H);
+  const b = Math.min(W * 0.86, z * 11), h = Math.min(H * 0.8, z * 9.5);
+  const x = (W - b) / 2, y = (H - h) / 2 + (1 - Math.min(1, endeZeit * 3)) * 30;
+  g.fillStyle = '#b59c6d'; rundRechteck(x, y + 6, b, h, 14); g.fill();
+  g.fillStyle = FARBE.papier; rundRechteck(x, y, b, h, 14); g.fill();
+  text('Schluss!', W / 2, y + h * 0.15, Math.min(h * 0.12, b * 0.13), FARBE.tinte, 'center', 900);
+  text(String(punkte), W / 2, y + h * 0.36, passendGross(String(punkte), b * 0.8, h * 0.17, 900), FARBE.rot, 'center', 900);
+  text(neuerRekord ? 'Neuer Rekord!' : 'Rekord ' + rekord, W / 2, y + h * 0.45, h * 0.055, FARBE.tinte, 'center', 700);
+  const zeile2 = woerter + (woerter === 1 ? ' Wort' : ' Wörter') + (laengstes ? ' · längstes: ' + laengstes : '');
+  text(zeile2, W / 2, y + h * 0.56, passendGross(zeile2, b * 0.9, h * 0.055, 400), FARBE.tinte, 'center', 400);
+  const kb = b * 0.4, kh = h * 0.14, ky = y + h * 0.7;
+  endeKnoepfe = [{ x: W / 2 - kb - b * 0.03, y: ky, b: kb, h: kh, t: 'Nochmal' }, { x: W / 2 + b * 0.03, y: ky, b: kb, h: kh, t: 'Zum Titel' }];
+  endeKnoepfe.forEach((k, i) => {
+    const an = endeWahl === i;
+    g.fillStyle = an ? FARBE.tinte : 'transparent'; g.strokeStyle = FARBE.tinte; g.lineWidth = 2;
+    rundRechteck(k.x, k.y, k.b, k.h, 10); g.fill(); g.stroke();
+    text(k.t, k.x + k.b / 2, k.y + k.h * 0.64, passendGross(k.t, k.b * 0.85, k.h * 0.42), an ? FARBE.papier : FARBE.tinte, 'center');
+  });
+  text('◀ ▶ wählen · A ok', W / 2, y + h * 0.94, h * 0.045, 'rgba(45,28,18,0.5)', 'center', 400);
+}
+
+// ---------- Bild für die Karte ----------
+function bildAufbauen() {
+  // Ein Spiel mittendrin: SCHWALL liegt gerade waagrecht, darüber leuchtet schräg ein Wort
+  feld = leeresFeld();
+  const plan = [
+    '       ', '       ', '       ', '       ', '       ', '   W   ',
+    '    O  ', '  E ER ', ' H NETZ', 'BAUMRIN', 'SEEHUND', 'SCHWALL',
+  ];
+  plan.forEach((z, y) => z.split('').forEach((b, x) => { if (b !== ' ') feld[y][x] = { b, joker: false, wert: WERT[b] || 1, dy: 0, rot: 0 }; }));
+  // Senkrecht W O R T? Wir zeigen schräg ↘: W(3,5) O(4,6) R(5,7) T(6,8)
+  feld[7][5] = { b: 'R', joker: false, wert: 1, dy: 0, rot: 0 };
+  feld[8][6] = { b: 'T', joker: false, wert: 1, dy: 0, rot: 0 };
+  gefunden = [{ zellen: [[3, 5], [4, 6], [5, 7], [6, 8]], wort: 'WORT' }];
+  for (const [x, y] of gefunden[0].zellen) feld[y][x].rot = 1;
+  for (const [x, y] of [[0, 11], [1, 11], [2, 11], [3, 11], [4, 11], [5, 11], [6, 11]]) feld[y][x].rot = 1;
+  gefunden.push({ zellen: [[0, 11], [6, 11]], wort: 'SCHWALL' });
+  phase = 'zeigen'; zeigZeit = 0.07;
+  paar = { x: 1, y: 2, r: 1, a: { b: 'J', joker: false, wert: 4 }, b: { b: 'A', joker: false, wert: 1 }, ohneGeist: true };
+  zustand = 'spiel';
+}
+function bildZeichnen() {
+  hintergrund();
+  // Großer Kasten ohne Anzeigen, damit das Bild die Karte füllt. Unten bleibt ein Streifen frei:
+  // Dort legt die Presse den Spieltitel darüber, und SCHWALL soll lesbar bleiben.
+  const unten = H * 0.17;
+  const z = Math.floor(Math.min(W / (SP + 0.8), (H - unten) / (ZE + 0.6)));
+  L = { quer: false, z, x: Math.round((W - SP * z) / 2), y: Math.round((H - unten - ZE * z) / 2) };
+  kasten(); steineZeichnen(); paarZeichnen();
+}
+
+// ---------- Schleife ----------
+let letzte = 0;
+function bildschleife(t) {
+  const dt = letzte ? Math.min(0.05, (t - letzte) / 1000) : 0;
+  letzte = t;
+  padsAbfragen();
+  // Tastatur und Controller zusammen halten
+  const tasten = { ...halte };
+  halte.links = tasten.links || padHalte.links; halte.rechts = tasten.rechts || padHalte.rechts; halte.runter = tasten.runter || padHalte.runter;
+  schritt(dt);
+  halte.links = tasten.links; halte.rechts = tasten.rechts; halte.runter = tasten.runter;
+  zeichnen();
+  requestAnimationFrame(bildschleife);
+}
+function zeichnen() {
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (BILD) { bildZeichnen(); return; }
+  if (zustand === 'titel') { titelZeichnen(); return; }
+  hintergrund();
+  kasten(); steineZeichnen(); paarZeichnen(); anzeigen(); effekteZeichnen();
+  if (zustand === 'ende') endeZeichnen();
+}
+
+// Eine neue Größe leert die Leinwand. Im Spiel zeichnet die Schleife gleich neu, das Standbild hat keine Schleife:
+// Es zeichnet nach jeder Größenänderung und beim Laden selbst neu (Chrome ohne Fenster ändert die Größe nach dem Start noch einmal).
+window.addEventListener('resize', () => { groesse(); if (BILD) zeichnen(); });
+groesse();
+if (BILD) { bildAufbauen(); zeichnen(); window.addEventListener('load', () => { groesse(); zeichnen(); }); }
+else {
+  titelFeld();
+  if (TEST) neuesSpiel();
+  requestAnimationFrame(bildschleife);
+}
+</script>
+</body>
+</html>

@@ -216,6 +216,7 @@ function layout() {
   L.knoepfe = [
     { art: 'rueck', x: W / 2 - 52, y: ky, r: 28 },
     { art: 'neu', x: W / 2 + 52, y: ky, r: 28 },
+    { art: 'menue', x: rand.l + 34, y: rand.t + 30, r: 21 },   // ☰ Spielmenü
   ];
 }
 
@@ -315,21 +316,89 @@ function streueKonfetti() {
 function weiter() {
   tonStart();
   if (zustand === 'titel') { zustand = 'spiel'; ladeLevel(speicher.level); ton(523, 0.12, { typ: 'triangle', laut: 0.1 }); ton(784, 0.18, { typ: 'triangle', laut: 0.1, nach: 0.08 }); return true; }
-  if (zustand === 'geschafft') { if (geschafftZeit > 0.7) { zustand = 'spiel'; ladeLevel(level + 1); } return true; }
+  if (zustand === 'geschafft') return true;   // die Tafel mit Weiter / Nochmal / Zum Titel kommt gleich
   return false;
 }
 
 function knopf(art) {
   if (art === 'rueck') rueckgaengig();
   else if (art === 'neu' && zustand === 'spiel') neustart(false);
+  else if (art === 'menue') menueOeffnen();
+}
+
+// ---------- Spielmenü und Ende-Tafel ----------
+// ☰, START, Esc oder B (wenn kein Becher gehoben ist) öffnen das Menü. Solange es offen ist, steht das Spiel still.
+// Nach einem gelösten Level zeigt dieselbe Tafel Weiter, Nochmal und Zum Titel.
+let menue = null;   // { art: 'pause' | 'ende', fokus, frage }
+function menueOeffnen() {
+  if (zustand !== 'spiel' || menue) return;
+  menue = { art: 'pause', fokus: 0, frage: null };
+  ton(700, 0.06, { typ: 'triangle', laut: 0.08 });
+}
+function menueSchliessen() {
+  if (!menue || menue.art !== 'pause') return;
+  menue = null;
+  tonAb();
+}
+function menueEintraege() {
+  if (!menue) return [];
+  if (menue.art === 'ende') return [
+    { was: 'weiter', text: 'Weiter mit Level ' + (level + 1) },
+    { was: 'nochmal', text: 'Level ' + level + ' nochmal' },
+    { was: 'titel', text: 'Zum Titel' },
+  ];
+  const frag = (was, s) => menue.frage === was ? 'Wirklich? Noch mal drücken' : s;
+  return [
+    { was: 'weiter', text: 'Weiterspielen' },
+    { was: 'neu', text: frag('neu', 'Level ' + level + ' neu beginnen') },
+    { was: 'titel', text: frag('titel', 'Zum Titel') },
+  ];
+}
+function menueWaehle(i) {
+  const e = menueEintraege()[i];
+  if (!e) return;
+  menue.fokus = i;
+  // Wer schon umgegossen hat, verliert die Züge: einmal nachfragen
+  if ((e.was === 'neu' || e.was === 'titel') && menue.art === 'pause' && verlauf.length && menue.frage !== e.was) {
+    menue.frage = e.was; tonNein(); return;
+  }
+  const art = menue.art;
+  menue = null;
+  tonStart();
+  if (e.was === 'weiter' && art === 'pause') { tonAb(); return; }
+  if (e.was === 'weiter') { zustand = 'spiel'; ladeLevel(level + 1); }
+  else if (e.was === 'nochmal') { zustand = 'spiel'; ladeLevel(level); }
+  else if (e.was === 'neu') neustart(false);
+  else if (e.was === 'titel') { zustand = 'titel'; auswahl = -1; anim = null; tropfen = []; }
+  ton(523, 0.1, { typ: 'triangle', laut: 0.1 });
+}
+function menueFokus(d) {
+  const n = menueEintraege().length;
+  zeigeRahmen = true;
+  menue.fokus = (menue.fokus + d + n) % n;
+  ton(900, 0.03, { typ: 'sine', laut: 0.05 });
+}
+// Lage der Tafel und ihrer Knöpfe (für Zeichnen und Antippen)
+function tafelLage() {
+  const n = menueEintraege().length, kh = 46, abst = 10;
+  const kopf = menue && menue.art === 'ende' ? 128 : 74;
+  const b = Math.min(W - 40, 340), h = kopf + n * (kh + abst) + 14;
+  const x = W / 2 - b / 2, y = Math.max(rand.t + 10, H / 2 - h / 2);
+  const knoepfe = [];
+  for (let i = 0; i < n; i++) knoepfe.push({ x: x + 22, y: y + kopf + i * (kh + abst), b: b - 44, h: kh });
+  return { x, y, b, h, kopf, knoepfe };
 }
 
 cv.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   tonStart();
   zeigeRahmen = false;
-  if (weiter()) return;
   const x = e.clientX, y = e.clientY;
+  if (menue) {
+    tafelLage().knoepfe.forEach((k, i) => { if (x >= k.x && x <= k.x + k.b && y >= k.y && y <= k.y + k.h) menueWaehle(i); });
+    return;
+  }
+  if (weiter()) return;
   for (const k of L.knoepfe) if (Math.hypot(x - k.x, y - k.y) < k.r + 10) { knopf(k.art); return; }
   let best = -1, bestD = Infinity;
   L.plaetze.forEach((p, i) => {
@@ -359,13 +428,30 @@ function bewege(richtung) {
   }
   ton(900, 0.03, { typ: 'sine', laut: 0.05 });
 }
-function tasteA() { if (weiter()) return; zeigeRahmen = true; if (rahmen < 0) rahmen = 0; waehle(rahmen); }
-function tasteB() { if (zustand === 'spiel' && auswahl >= 0) { auswahl = -1; tonAb(); } }
+function tasteA() {
+  if (menue) { zeigeRahmen = true; menueWaehle(menue.fokus); return; }
+  if (weiter()) return;
+  zeigeRahmen = true; if (rahmen < 0) rahmen = 0; waehle(rahmen);
+}
+function tasteB() {
+  if (menue) menueSchliessen();
+  else if (zustand === 'spiel' && auswahl >= 0) { auswahl = -1; tonAb(); }
+  else { zeigeRahmen = true; menueOeffnen(); }   // nichts abzubrechen: B öffnet das Menü
+}
 
 window.addEventListener('keydown', (e) => {
   const c = e.code;
-  if (c === 'Escape' || c === 'Home') return;   // gehört der CoMsole
+  if (c === 'Home' || (c === 'Escape' && e.shiftKey)) return;   // gehört der CoMsole
   tonStart();
+  if (c === 'Escape') { e.preventDefault(); if (menue) menueSchliessen(); else { zeigeRahmen = true; menueOeffnen(); } return; }
+  if (menue) {
+    const rauf = c === 'ArrowUp' || c === 'KeyW' || c === 'ArrowLeft' || c === 'KeyA';
+    const runter = c === 'ArrowDown' || c === 'KeyS' || c === 'ArrowRight' || c === 'KeyD';
+    if (rauf || runter) { e.preventDefault(); menueFokus(rauf ? -1 : 1); }
+    else if ((c === 'Space' || c === 'Enter' || c === 'NumpadEnter') && !e.repeat) { e.preventDefault(); tasteA(); }
+    else if (c === 'KeyX' || c === 'Backspace') { e.preventDefault(); menueSchliessen(); }
+    return;
+  }
   const tasten = {
     ArrowLeft: () => bewege('links'), KeyA: () => bewege('links'),
     ArrowRight: () => bewege('rechts'), KeyD: () => bewege('rechts'),
@@ -383,7 +469,7 @@ window.addEventListener('keydown', (e) => {
   f();
 });
 
-// Gamepad: 0 = A, 1 = B, 2 = X (rückgängig), 3 = Y (Neustart), 9 = Start, 12–15 Steuerkreuz, linker Stick
+// Gamepad: 0 = A, 1 = B, 2 = X (rückgängig), 3 = Y (Neustart), 9 = START (Spielmenü), 12–15 Steuerkreuz, linker Stick
 let padAlt = {}, padWdh = {};
 function gamepads(dt) {
   let pads = [];
@@ -398,7 +484,19 @@ function gamepads(dt) {
     jetzt.links = jetzt.links || b(14) || ax < -0.55; jetzt.rechts = jetzt.rechts || b(15) || ax > 0.55;
   }
   const neu = (k) => jetzt[k] && !padAlt[k];
-  if (neu('a') || neu('start')) { zeigeRahmen = true; tasteA(); }
+  if (menue) {
+    if (neu('a')) tasteA();
+    if (neu('b') || neu('start')) menueSchliessen();
+    for (const r of ['links', 'rechts', 'hoch', 'runter']) {
+      const d = r === 'hoch' || r === 'links' ? -1 : 1;
+      if (neu(r)) { menueFokus(d); padWdh[r] = 0.38; }
+      else if (jetzt[r]) { padWdh[r] -= dt; if (padWdh[r] <= 0) { menueFokus(d); padWdh[r] = 0.14; } }
+    }
+    padAlt = jetzt;
+    return;
+  }
+  if (neu('start')) { zeigeRahmen = true; if (zustand === 'spiel') menueOeffnen(); else tasteA(); }
+  if (neu('a')) { zeigeRahmen = true; tasteA(); }
   if (neu('b')) tasteB();
   if (neu('x')) rueckgaengig();
   if (neu('y')) knopf('neu');
@@ -413,8 +511,10 @@ function gamepads(dt) {
 const glatt = (t) => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
 
 function schritt(dt) {
-  zeit += dt;
   gamepads(dt);
+  if (menue && menue.art === 'pause') return;   // Spielmenü offen: alles steht
+  zeit += dt;
+  if (zustand === 'geschafft' && geschafftZeit > 0.7 && !menue) menue = { art: 'ende', fokus: 0, frage: null };
   for (let i = 0; i < becher.length; i++) {
     const ziel = (i === auswahl) ? 1 : 0;
     hub[i] += (ziel - hub[i]) * Math.min(1, dt * 16);
@@ -690,7 +790,10 @@ function zeichneKnoepfe() {
     g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.lineWidth = 3.2; g.lineCap = 'round'; g.lineJoin = 'round';
     const s = k.r * 0.45;
     g.beginPath();
-    if (k.art === 'rueck') {
+    if (k.art === 'menue') {
+      for (const d of [-0.55, 0, 0.55]) { g.moveTo(k.x - s * 0.9, k.y + d * s); g.lineTo(k.x + s * 0.9, k.y + d * s); }
+      g.stroke();
+    } else if (k.art === 'rueck') {
       g.moveTo(k.x + s * 0.9, k.y + s * 0.7);
       g.quadraticCurveTo(k.x + s * 0.9, k.y - s * 0.35, k.x - s * 0.2, k.y - s * 0.35);
       g.lineTo(k.x - s * 0.8, k.y - s * 0.35); g.stroke();
@@ -734,19 +837,40 @@ function zeichneSpiel() {
 function zeichneGeschafft() {
   const t = Math.min(1, geschafftZeit / 0.5);
   g.fillStyle = `rgba(15,8,40,${0.55 * t})`; g.fillRect(0, 0, W, H);
-  const k = Math.min(W - 40, 360), hh = 220, x = W / 2, y = H / 2;
-  g.save();
-  g.globalAlpha = t;
-  g.translate(x, y); g.scale(0.85 + 0.15 * glatt(t), 0.85 + 0.15 * glatt(t)); g.translate(-x, -y);
-  const v = g.createLinearGradient(0, y - hh / 2, 0, y + hh / 2);
+  if (!menue) {
+    // Erst nur die Überschrift, nach 0,7 s kommt die Tafel mit den Knöpfen
+    g.save();
+    g.globalAlpha = t;
+    text('Geschafft!', W / 2, H / 2, 38, '#fff', 'center', 900);
+    g.restore();
+  }
+}
+
+// Tafel für Spielmenü und Levelende: lila Karte mit runden Knöpfen
+function zeichneTafel() {
+  if (!menue) return;
+  if (menue.art === 'pause') { g.fillStyle = 'rgba(15,8,40,0.6)'; g.fillRect(0, 0, W, H); }
+  const T = tafelLage(), x = W / 2;
+  const v = g.createLinearGradient(0, T.y, 0, T.y + T.h);
   v.addColorStop(0, '#7b3fe4'); v.addColorStop(1, '#4b23a8');
-  g.fillStyle = v; rundRechteck(x - k / 2, y - hh / 2, k, hh, 26); g.fill();
+  g.fillStyle = v; rundRechteck(T.x, T.y, T.b, T.h, 26); g.fill();
   g.strokeStyle = 'rgba(255,255,255,0.3)'; g.lineWidth = 2; g.stroke();
-  text('Geschafft!', x, y - 62, 38, '#fff', 'center', 900);
-  text('Level ' + level + ' gelöst', x, y - 18, 18, 'rgba(255,255,255,0.85)', 'center', 600);
-  text(neuerRekord ? 'Neuer Rekord!' : 'Rekord: Level ' + speicher.rekord, x, y + 16, 18, neuerRekord ? '#ffe27a' : 'rgba(255,255,255,0.75)', 'center', 700);
-  if (geschafftZeit > 0.7) text('Tippen für Level ' + (level + 1), x, y + 66, 17, `rgba(255,255,255,${0.6 + 0.4 * Math.sin(zeit * 4)})`, 'center', 700);
-  g.restore();
+  if (menue.art === 'ende') {
+    text('Geschafft!', x, T.y + 36, 36, '#fff', 'center', 900);
+    text('Level ' + level + ' gelöst', x, T.y + 74, 17, 'rgba(255,255,255,0.85)', 'center', 600);
+    text(neuerRekord ? 'Neuer Rekord!' : 'Rekord: Level ' + speicher.rekord, x, T.y + 100, 16, neuerRekord ? '#ffe27a' : 'rgba(255,255,255,0.75)', 'center', 700);
+  } else {
+    text('Menü', x, T.y + 30, 26, '#fff', 'center', 900);
+    text('Level ' + level + ' · ' + (verlauf.length === 1 ? '1 Zug' : verlauf.length + ' Züge'), x, T.y + 56, 14, 'rgba(255,255,255,0.7)', 'center', 600);
+  }
+  menueEintraege().forEach((e, i) => {
+    const k = T.knoepfe[i], an = i === menue.fokus && zeigeRahmen, frage = menue.frage === e.was;
+    g.fillStyle = i === 0 ? '#ffffff' : 'rgba(255,255,255,0.14)';
+    if (frage) g.fillStyle = '#ffe27a';
+    rundRechteck(k.x, k.y, k.b, k.h, k.h / 2); g.fill();
+    if (an) { g.strokeStyle = '#ffe27a'; g.lineWidth = 3; g.stroke(); }
+    text(e.text, x, k.y + k.h / 2 + 1, 17, i === 0 || frage ? '#3a1a8c' : '#ffffff', 'center', 800);
+  });
 }
 
 function zeichneKonfetti() {
@@ -800,6 +924,7 @@ function zeichne() {
     if (zustand === 'geschafft') zeichneGeschafft();
   }
   zeichneKonfetti();
+  zeichneTafel();
 }
 
 // ---------- Standbild für die Karte (?bild): sofort und ohne Schrift ----------

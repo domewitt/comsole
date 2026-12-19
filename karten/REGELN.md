@@ -18,6 +18,14 @@ Jede Karte trägt ein Siegel (`siegel.json`) ihrer Presse. Pressen können nur o
   dann bleibt die Touch-Steuerung aus (im Pause-Menü lässt sie sich trotzdem einschalten).
 - Pause gehört der CoMsole, nicht dem Spiel: Home-Taste, Select+Start, Pos1 oder Umschalt+Esc.
   Während der Pause hält die CoMsole das Spiel an (Bildschleife über requestAnimationFrame, Töne, Eingaben).
+  Im Pause-Menü kann man das Spiel neu starten (Spielstand bleibt) oder beenden und ins Regal zurück.
+
+## Pflicht: Aus jeder Lage zurück
+Niemand darf in einem Level, Loch oder einer Runde festsitzen. Jedes Spiel mit mehr als einem Bildschirm hat ein eigenes Spielmenü:
+- Öffnen mit Taste 9 (START), einem sichtbaren ☰-Knopf für Touch und Esc. B öffnet es, wenn es nichts anderes abzubrechen gibt.
+- Darin mindestens: Weiterspielen, Neu beginnen (Level/Loch/Runde), Zum Hauptmenü bzw. Titel.
+- Solange es offen ist, steht das Spiel still. Was Fortschritt kostet, fragt einmal nach.
+- Am Ende einer Runde gibt es immer „Nochmal“ und „Zum Hauptmenü“.
 - Speicherstand: `localStorage` ist pro Karten-id getrennt, das macht die CoMsole selbst.
   Spieler können den Stand im Pause-Menü als Datei sichern, laden und löschen.
   IndexedDB und Cookies werden noch nicht getrennt, darum bitte `localStorage` benutzen.
@@ -50,6 +58,20 @@ runde.beiSpielern = (spieler) => { };   // jemand ist dazugekommen oder gegangen
 - Wer später einsteigt, hat nichts von vorher mitbekommen: bei `beiSpielern` den Stand noch einmal schicken, wenn er ihn braucht.
 - Die Pause hält nur das eigene Gerät an, die anderen spielen weiter.
 - Ein Beispiel ist die Karte „Flitzer“ (`spiele/flitzer`).
+
+## Drehsperre: das Handy wird geneigt
+
+Wird das Handy im Spiel geneigt (Lenkrad, Kugel-Labyrinth), darf sich das Bild nicht mitdrehen. Das Spiel sagt der CoMsole, wie das Bild stehen soll:
+
+```js
+window.CoMsoleGeraet?.drehsperre(90);   // 0, 90, 180 oder 270, gezählt wie screen.orientation.angle
+window.CoMsoleGeraet?.drehsperre(null); // Drehung wieder frei
+```
+
+- Die CoMsole hält dann das ganze Spielbild samt Touch-Steuerung so fest. Wo das Handy selbst sperren kann (Android im Vollbild), tut es das. Auf dem iPhone dreht die CoMsole ihr Bild gegen die Drehung zurück.
+- Der Winkel darf ein anderer sein als der, in dem das Bild gerade steht (z. B. quer halten, obwohl das Handy im Hochformat gesperrt ist).
+- Das Spiel sieht davon nur ein Fenster in der gewünschten Lage. Beim Beenden gibt die CoMsole die Drehung von selbst frei.
+- `drehsperre` antwortet `false`, wenn die CoMsole das nicht kann (ältere CoMsole). Ein Beispiel ist das Lenkrad im „Fernlenker“ (`spiele/fernlenker`).
 
 ## Internet
 Ein Spiel darf das Internet benutzen, z. B. für Videos, Musik, Songtexte oder Bestenlisten.

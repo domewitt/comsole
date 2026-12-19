@@ -27,6 +27,9 @@
 //   Gastgeber → alle   funke { t: 's', … }             Stand: Phase, Disziplin samt Zustand, Medaillen, 25-mal pro Sekunde
 //                      funke { t: 'ton', n, a }        ein Ton, damit der Gast dasselbe hört
 //                      sende { t: 'titel' }            zurück zum Titel
+// Spielmenü (☰ auf dem Trennstreifen, START, Esc): Allein und beim Gastgeber steht dann alles still. Weil der Gastgeber
+// für beide rechnet, steht es auch beim Gast (der sieht „Pause“, Funkspruch-Feld pa). Beim Gast ist das Menü nur ein
+// Fenster mit Weiterspielen: Neu beginnen und Titel entscheidet der Gastgeber für alle.
 
 // ===================== Grundlagen =====================
 const PARAM = new URLSearchParams(location.search);
@@ -474,6 +477,9 @@ let bereit = [false, false];
 let knoepfe = [], fokus = 0, tastaturNav = false;
 let konfetti = [];
 let frameEcht = 0;
+let spielMenue = false, menueFrage = null;   // Spielmenü offen? Welche Rückfrage läuft gerade?
+let medaillenStart = [0, 0];                  // Medaillen vor der laufenden Disziplin (für „neu beginnen“)
+let gastPause = false;                        // Gast: Der Gastgeber hat sein Spielmenü offen
 
 const kiS = (werte) => werte[einstellungen.stufe] ?? werte[1];
 function kiReaktion() { const st = einstellungen.stufe; return STUFEN[st].reakt + (Math.random() - 0.35) * [0.14, 0.08, 0.04][st]; }
@@ -1277,7 +1283,7 @@ function speer(x, y, a, l) {
 
 // ===================== Ablauf =====================
 function startDisziplin(nr) {
-  S = DISZ[nr].neu(); S.nr = nr;
+  S = DISZ[nr].neu(); S.nr = nr; medaillenStart = [...medaillen];
   phase = 'erklaerung'; phasenZeit = 0; bereit = [kiSpieler[0], kiSpieler[1]];
 }
 function neuesTurnier(liste) {
@@ -1310,11 +1316,42 @@ function rekordMerken(i) {
 function weiter() {
   planPos++;
   if (planPos < plan.length) startDisziplin(plan[planPos]);
-  else { phase = 'ehrung'; phasenZeit = 0; konfetti = []; ton.hymne(); }
+  else { phase = 'ehrung'; phasenZeit = 0; konfetti = []; knoepfe = []; fokus = 0; ton.hymne(); }
 }
 function zumTitel() {
   if (modus.netz && runde.ich === 0) runde.sende({ t: 'titel' });
   phase = 'titel'; phasenZeit = 0; fokus = 0; S = null; kiSpieler = [false, false]; modus.netz = false;
+  spielMenue = false; gastPause = false;
+}
+
+// ===================== Spielmenü: aus jeder Disziplin zurück =====================
+// ☰, START oder Esc öffnen es. B tippt im Spiel schon (rechte Seite), darum öffnet B es hier nicht.
+function spielMenueZeigen(perTaste) {
+  if (MENUE() || !S) return;
+  spielMenue = true; menueFrage = null; fokus = 0; knoepfe = []; tastaturNav = !!perTaste;
+  ton.klick.echt();
+}
+function spielMenueSchliessen() { spielMenue = false; menueFrage = null; knoepfe = []; }
+// Was Fortschritt kostet, fragt einmal nach
+function menueFragen(was, aktion) {
+  if (menueFrage !== was) { menueFrage = was; return; }
+  spielMenueSchliessen(); aktion();
+}
+function disziplinNeu() { medaillen = [...medaillenStart]; startDisziplin(plan[planPos]); }
+function zurWahl() {
+  // Der Gast geht derweil auf den Titel und wartet dort wie sonst auch auf die Wahl des Gastgebers
+  if (modus.netz && runde.ich === 0) runde.sende({ t: 'titel' });
+  phase = 'wahl'; phasenZeit = 0; fokus = 0; S = null; spielMenue = false;
+}
+function spielMenuePunkte() {
+  const p = [{ id: 'weiter', text: 'Weiterspielen', farbe: '#7cc05a', aktion: spielMenueSchliessen }];
+  if (istGast()) return p;
+  const turnier = plan.length > 1;
+  p.push({ id: 'neu', text: turnier ? 'Disziplin neu beginnen' : 'Neu beginnen', aktion: () => menueFragen('neu', disziplinNeu) });
+  if (turnier) p.push({ id: 'turnier', text: 'Alle 10 neu beginnen', aktion: () => menueFragen('turnier', () => neuesTurnier(plan)) });
+  p.push({ id: 'wahl', text: 'Disziplin wählen', aktion: () => menueFragen('wahl', zurWahl) });
+  p.push({ id: 'titel', text: 'Zum Titel', aktion: () => menueFragen('titel', zumTitel) });
+  return p;
 }
 
 // Tippen eines Spielers in seiner Hälfte (seite 'l' | 'r' | null)
@@ -1331,11 +1368,11 @@ function tippen(i, seite, zeit = null) {
 }
 function jetztSpielzeit() { return S.t + kl(performance.now() / 1000 - frameEcht, 0, 1 / 30); }
 
-const MENUE = () => phase === 'titel' || phase === 'wahl' || phase === 'ehrung';
+const MENUE = () => phase === 'titel' || phase === 'wahl' || phase === 'ehrung' || spielMenue;
 
 function menueEingabe(taste) {
   tastaturNav = true;
-  if (phase === 'ehrung') { if ((taste === 'a' || taste === 'start') && phasenZeit > 1.5 && !istGast()) { ton.klick(); zumTitel(); } return; }
+  if (spielMenue && (taste === 'b' || taste === 'start')) { ton.klick.echt(); spielMenueSchliessen(); return; }
   if (taste === 'a' || taste === 'start') { const k = knoepfe[fokus]; if (k) { ton.klick(); k.aktion(); } return; }
   if (taste === 'b') { if (phase === 'wahl') { ton.klick(); zumTitel(); } return; }
   const r = { hoch: [0, -1], runter: [0, 1], l: [-1, 0], r: [1, 0] }[taste]; if (!r || !knoepfe.length) return;
@@ -1348,7 +1385,7 @@ function menueEingabe(taste) {
     const quer = Math.abs(dx * r[1]) + Math.abs(dy * r[0]), wert = vor + quer * 2.5;
     if (wert < bw) { bw = wert; best = n; }
   });
-  if (best >= 0) { fokus = best; ton.tipp(); }
+  if (best >= 0) { fokus = best; menueFrage = null; ton.tipp(); }
 }
 
 // ===================== Eingabe =====================
@@ -1378,10 +1415,11 @@ leinwand.addEventListener('pointerdown', (e) => {
   const x = e.clientX, y = e.clientY;
   if (MENUE()) {
     tastaturNav = false;
-    if (phase === 'ehrung') { if (phasenZeit > 1.5 && !istGast()) { ton.klick(); zumTitel(); } return; }
     for (let n = knoepfe.length - 1; n >= 0; n--) { const k = knoepfe[n]; if (x >= k.x && x <= k.x + k.w && y >= k.y && y <= k.y + k.h) { fokus = n; ton.klick(); k.aktion(); return; } }
     return;
   }
+  const mk = menueKnopfPlatz();
+  if (Math.hypot(x - mk.x, y - mk.y) <= mk.r * 1.25) { spielMenueZeigen(false); return; }
   const hf = haelften();
   for (let i = 0; i < 2; i++) {
     const f = hf[i];
@@ -1394,16 +1432,17 @@ leinwand.addEventListener('pointerdown', (e) => {
 }, { passive: false });
 for (const art of ['touchstart', 'touchmove', 'touchend', 'gesturestart', 'dblclick', 'contextmenu']) leinwand.addEventListener(art, (e) => e.preventDefault(), { passive: false });
 
-const TASTE_MENUE = { ArrowUp: 'hoch', w: 'hoch', W: 'hoch', ArrowDown: 'runter', s: 'runter', S: 'runter', ArrowLeft: 'l', a: 'l', A: 'l', ArrowRight: 'r', d: 'r', D: 'r', ' ': 'a', Enter: 'a', x: 'b', X: 'b', Backspace: 'b' };
+const TASTE_MENUE = { Escape: 'b', ArrowUp: 'hoch', w: 'hoch', W: 'hoch', ArrowDown: 'runter', s: 'runter', S: 'runter', ArrowLeft: 'l', a: 'l', A: 'l', ArrowRight: 'r', d: 'r', D: 'r', ' ': 'a', Enter: 'a', x: 'b', X: 'b', Backspace: 'b' };
 const TASTE_SPIEL = {
   ' ': [0, null], w: [0, null], W: [0, null], s: [0, null], S: [0, null], a: [0, 'l'], A: [0, 'l'], d: [0, 'r'], D: [0, 'r'], x: [0, 'r'], X: [0, 'r'],
   Enter: [1, null], ArrowUp: [1, null], ArrowDown: [1, null], ArrowLeft: [1, 'l'], ArrowRight: [1, 'r'],
 };
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' || e.key === 'Home') return;   // gehört der CoMsole
+  if ((e.key === 'Escape' && e.shiftKey) || e.key === 'Home') return;   // gehört der CoMsole
   ton.start();
   if (e.repeat) { if (TASTE_MENUE[e.key] || TASTE_SPIEL[e.key]) e.preventDefault(); return; }
   if (MENUE()) { const t = TASTE_MENUE[e.key]; if (t) { e.preventDefault(); menueEingabe(t); } return; }
+  if (e.key === 'Escape') { e.preventDefault(); spielMenueZeigen(true); return; }
   const t = TASTE_SPIEL[e.key]; if (!t) return;
   e.preventDefault();
   tippen(modus.ki ? 0 : modus.netz ? netzRolle() : t[0], t[1]);
@@ -1419,6 +1458,7 @@ function controller() {
     if (!p) continue;
     const spieler = nr++; if (spieler > 1) break;
     const alt = padAlt[p.index] || (padAlt[p.index] = {});
+    const select = !!p.buttons[8]?.pressed;   // Select + START gehört der CoMsole
     const ax = p.axes[0] || 0, ay = p.axes[1] || 0;
     const zustand = {
       0: p.buttons[0]?.pressed, 1: p.buttons[1]?.pressed, 2: p.buttons[2]?.pressed, 3: p.buttons[3]?.pressed,
@@ -1427,9 +1467,10 @@ function controller() {
     };
     for (const k in zustand) {
       const jetzt = !!zustand[k], neu = jetzt && !alt[k]; alt[k] = jetzt;
-      if (!neu) continue;
+      if (!neu || (k === '9' && select)) continue;
       ton.start();
-      if (MENUE()) menueEingabe({ 0: 'a', 3: 'a', 9: 'start', 1: 'b', 2: 'b', 12: 'hoch', 13: 'runter', 14: 'l', 15: 'r', 4: 'l', 5: 'r' }[k]);
+      if (k === '9' && !MENUE()) spielMenueZeigen(true);
+      else if (MENUE()) menueEingabe({ 0: 'a', 3: 'a', 9: 'start', 1: 'b', 2: 'b', 12: 'hoch', 13: 'runter', 14: 'l', 15: 'r', 4: 'l', 5: 'r' }[k]);
       else tippen(modus.ki ? 0 : modus.netz ? netzRolle() : spieler, { 2: 'l', 4: 'l', 14: 'l', 1: 'r', 5: 'r', 15: 'r' }[k] || null);
     }
   }
@@ -1437,7 +1478,10 @@ function controller() {
 
 // ===================== Spielschleife =====================
 function schritt(dt) {
-  uhr += dt; phasenZeit += dt; jubel = Math.max(0, jubel - dt * 0.5);
+  uhr += dt;
+  // Spielmenü offen (oder beim Gast: der Gastgeber hat es offen): Die Spielzeit steht. Der Gastgeber funkt den Stand weiter.
+  if (istGast() ? gastPause : spielMenue) { if (modus.netz) netzFunken(dt); return; }
+  phasenZeit += dt; jubel = Math.max(0, jubel - dt * 0.5);
   if (modus.netz) netzFunken(dt);
   if (istGast()) {
     // Der Gast rechnet nicht selbst: Er lässt nur die Zeit bis zum nächsten Stand weiterlaufen
@@ -1488,7 +1532,50 @@ function zeichne() {
     if (modus.netz && netzRolle() >= 0) { /* nur eine Hälfte, kein Trennstreifen */ }
     else if (hoch) { g.save(); g.translate(B / 2, H / 2); trennband(B + 20, 2.6 * u); g.restore(); }
     else { g.save(); g.translate(B / 2, H / 2); g.rotate(Math.PI / 2); trennband(H + 20, 2.6 * u); g.restore(); }
+    if (spielMenue) zeichneSpielMenue();
+    else {
+      zeichneMenueKnopf();
+      if (istGast() && gastPause) etikett(`Pause – ${rundenName(0)} ist im Menü`, B / 2, H / 2, 4 * u, FARBE.gold, FARBE.tinte, -0.03, 860);
+    }
   }
+}
+// ☰ liegt auf dem Trennstreifen: hochkant in der Mitte, quer (und im Netzspiel) unten in der Mitte
+function menueKnopfPlatz() {
+  const u = Math.min(B, H) / 100, r = Math.max(18, 4.2 * u);
+  const eins = modus.netz && netzRolle() >= 0;
+  if (H > B * 1.05 && !eins) return { x: B / 2, y: H / 2, r };
+  return { x: B / 2, y: H - RAND.u - r - 2 * u, r };
+}
+function zeichneMenueKnopf() {
+  const k = menueKnopfPlatz();
+  g.setTransform(DPR, 0, 0, DPR, 0, 0); SR = 1; E = k.r / 12;
+  papier(zackKreis(k.x, k.y, k.r, 850), FARBE.weiss, { hoehe: 1.2 });
+  g.fillStyle = FARBE.tinte;
+  for (const d of [-1, 0, 1]) g.fillRect(k.x - k.r * 0.45, k.y + d * k.r * 0.3 - k.r * 0.07, k.r * 0.9, k.r * 0.14);
+}
+function zeichneSpielMenue() {
+  knoepfe = [];
+  g.setTransform(DPR, 0, 0, DPR, 0, 0); SR = 1;
+  const u = Math.min(B, H) / 100; E = u / 4;
+  g.fillStyle = 'rgba(45,42,50,0.45)'; g.fillRect(0, 0, B, H);
+  const punkte = spielMenuePunkte(), gast = istGast();
+  const zeilen = punkte.length * 1.22 + 2.3 + (gast ? 0.8 : 0);
+  const kh = Math.min(Math.max(10 * u, 40), (H - RAND.o - RAND.u - 6 * u) / zeilen);
+  const kw = Math.min(B - RAND.l - RAND.r - 8 * u, Math.max(76 * u, 280)), ch = kh * zeilen;
+  const cx = (B + RAND.l - RAND.r) / 2, cy = (H + RAND.o - RAND.u) / 2 - ch / 2;
+  karte(cx - kw / 2, cy, kw, ch, 870, FARBE.weiss, u);
+  etikett(gast ? 'Menü' : 'Pause', cx, cy + kh * 0.75, kh * 0.42, FARBE.gold, FARBE.tinte, -0.03, 871);
+  const D = DISZ[S.nr];
+  schrift(D.name + (plan.length > 1 ? ` · Disziplin ${planPos + 1} von ${plan.length}` : ''), cx, cy + kh * 1.55, Math.min(kh * 0.26, kw / 20), '#8a7a66', 'center', 700);
+  const bw = kw - 10 * u;
+  let y = cy + kh * 2.05;
+  for (const pkt of punkte) {
+    const frage = menueFrage === pkt.id;
+    knopf(frage ? 'Wirklich? Noch mal drücken' : pkt.text, cx - bw / 2, y, bw, kh, frage ? FARBE.gold : pkt.farbe || FARBE.weiss, pkt.aktion,
+      { tf: pkt.farbe ? '#fff' : FARBE.tinte, gr: Math.min(kh * 0.36, bw / 14) });
+    y += kh * 1.22;
+  }
+  if (gast) schrift(`Neu beginnen und Titel: ${rundenName(0)} entscheidet`, cx, y + kh * 0.2, Math.min(kh * 0.24, kw / 22), '#8a7a66', 'center', 700);
 }
 function trennband(l, b) {
   const p = zacken([[-l / 2, -b / 2], [l / 2, -b / 2], [l / 2, b / 2], [-l / 2, b / 2]], b * 0.15, b * 0.4, 99);
@@ -1714,7 +1801,8 @@ function zeichneEhrung() {
   const titel = gl ? 'Unentschieden!' : NAMEN()[erster] === 'Du' ? 'Du gewinnst!' : NAMEN()[erster] + ' gewinnt!';
   etikett(titel, B / 2, wy + 24 * u, 5 * u, gl ? FARBE.gold : SPF[erster], gl ? FARBE.tinte : '#fff', 0.03, 601);
   // Podest
-  const boden = H - RAND.u - 15 * u, pb = Math.min(40 * u, B * 0.36), s = Math.min(60 * u, (boden - wy - 30 * u) * 0.5);
+  const kh = Math.max(9 * u, 38);   // Knöpfe unten
+  const boden = H - RAND.u - kh - 13 * u, pb = Math.min(40 * u, B * 0.36), s = Math.min(60 * u, (boden - wy - 30 * u) * 0.5);
   const bloecke = gl ? [{ x: B / 2 - pb * 0.55, h: s * 0.7, j: 0, platz: 1 }, { x: B / 2 + pb * 0.55, h: s * 0.7, j: 1, platz: 1 }]
     : [{ x: B / 2 + pb * 0.55, h: s * 0.42, j: 1 - erster, platz: 2 }, { x: B / 2 - pb * 0.55, h: s * 0.7, j: erster, platz: 1 }];
   for (const bl of bloecke) {
@@ -1730,7 +1818,13 @@ function zeichneEhrung() {
     g.save(); g.translate(k.x, k.y); g.rotate(k.rot); g.scale(1, Math.cos(k.kipp));
     g.fillStyle = k.farbe; g.fillRect(-k.w / 2, -k.h / 2, k.w, k.h); g.restore();
   }
-  if (phasenZeit > 1.5) schrift(istGast() ? `${rundenName(0)} startet ein neues Spiel` : 'Tippen für ein neues Spiel', B / 2, H - RAND.u - 4 * u, 3 * u, 'rgba(107,90,70,' + (0.6 + 0.4 * Math.sin(uhr * 4)) + ')', 'center', 700);
+  // Am Ende immer: Nochmal (dieselben Disziplinen) oder Zum Titel. Im Netzspiel entscheidet der Gastgeber.
+  if (phasenZeit > 1.5 && istGast()) schrift(`${rundenName(0)} startet ein neues Spiel`, B / 2, H - RAND.u - 4 * u, 3 * u, 'rgba(107,90,70,' + (0.6 + 0.4 * Math.sin(uhr * 4)) + ')', 'center', 700);
+  else if (phasenZeit > 1.5) {
+    const bw = Math.min((B - RAND.l - RAND.r - 12 * u) / 2, 52 * u), ky = H - RAND.u - kh - 2 * u;
+    knopf('Nochmal', B / 2 - bw - 2 * u, ky, bw, kh, SPF[0], () => neuesTurnier(plan), { gr: Math.min(kh * 0.4, bw / 7) });
+    knopf('Zum Titel', B / 2 + 2 * u, ky, bw, kh, FARBE.weiss, () => zumTitel(), { tf: FARBE.tinte, gr: Math.min(kh * 0.4, bw / 7) });
+  }
 }
 
 // ---------- Netzspiel ----------
@@ -1741,12 +1835,13 @@ function netzFunken(dt) {
   funkZeit += dt;
   if (funkZeit < 1 / 25) return;
   funkZeit = 0;
-  runde.funke(JSON.parse(JSON.stringify({ t: 's', ph: phase, pz: phasenZeit, S, plan, pp: planPos, m: medaillen, b: bereit, j: jubel }, knapp)));
+  runde.funke(JSON.parse(JSON.stringify({ t: 's', ph: phase, pz: phasenZeit, S, plan, pp: planPos, m: medaillen, b: bereit, j: jubel, pa: spielMenue ? 1 : 0 }, knapp)));
 }
 runde.beiDaten = (d, von) => {
   if (!d || typeof d !== 'object') return;
   if (runde.ich === 0) {
-    if (d.t === 'tipp' && modus.netz && von === gastPlatz()) tippen(1, d.seite === 'l' || d.seite === 'r' ? d.seite : null, +d.z || 0);
+    // Solange der Gastgeber im Spielmenü ist, steht das Spiel: Tipps des Gasts zählen dann nicht
+    if (d.t === 'tipp' && modus.netz && von === gastPlatz() && !spielMenue) tippen(1, d.seite === 'l' || d.seite === 'r' ? d.seite : null, +d.z || 0);
     return;
   }
   if (von !== 0) return;
@@ -1757,13 +1852,13 @@ runde.beiDaten = (d, von) => {
   const neu = !modus.netz, warPhase = phase, warNr = S ? S.nr : -1;
   modus.netz = true; modus.ki = false; kiSpieler = [false, false];
   if (neu) fokus = 0;
-  S = d.S; plan = d.plan; planPos = d.pp; medaillen = d.m; bereit = d.b; jubel = d.j;
+  S = d.S; plan = d.plan; planPos = d.pp; medaillen = d.m; bereit = d.b; jubel = d.j; gastPause = !!d.pa;
   if (d.ph !== warPhase || S.nr !== warNr) phasenZeit = d.pz; else if (Math.abs(phasenZeit - d.pz) > 0.15) phasenZeit = d.pz;
   phase = d.ph;
   if (phase === 'erklaerung') meinRekord = false;
   if (phase === 'ergebnis' && warPhase !== 'ergebnis' && netzRolle() === 1) { meinRekord = rekordMerken(1); speichern(); }
   if (phase === 'ergebnis' && meinRekord) S.sp[1].neuRekord = true;
-  if (phase === 'ehrung' && warPhase !== 'ehrung') konfetti = [];
+  if (phase === 'ehrung' && warPhase !== 'ehrung') { konfetti = []; spielMenue = false; }
 };
 runde.beiSpielern = () => {
   if (!modus.netz) return;

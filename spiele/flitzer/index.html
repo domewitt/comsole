@@ -11,6 +11,7 @@
 // Flitzer: ein Rennen für eine Runde. Jeder fährt auf seinem eigenen Gerät und sieht nur sein Stück Straße,
 // aber alle sind auf derselben Strecke: Wer in der Nähe ist, taucht als Auto vor oder hinter einem auf.
 // Das Auto gibt selbst Gas. Lenken mit links/rechts, bremsen mit runter oder B. Neben der Straße wird man langsam.
+// START, Esc oder ☰ öffnen das Spielmenü: Weiter, Neu starten (allein oder Gastgeber), Zum Titel.
 //
 // So redet das Spiel mit den anderen (das Netz macht die CoMsole, siehe REGELN.md, „Runde“):
 //   runde.funke({ t: 'p', s, x, v })   20-mal pro Sekunde: wo ich bin. Darf verloren gehen, kommt gleich neu.
@@ -49,8 +50,91 @@ function aufstellen() {
   umgefahren = new Set(); ergebnis.clear();
   for (const a of andere.values()) { a.s = 0; a.v = 0; }
 }
-function starteRennen() { aufstellen(); zustand = 'zaehlt'; zaehler = 180; }
+function starteRennen() { menueSchliessen(); aufstellen(); zustand = 'zaehlt'; zaehler = 180; }
+// Der Gastgeber startet für alle, allein startet man für sich
+function neuesRennen() { if (!chef()) return; runde.sende({ t: 'start' }); starteRennen(); }
+function zumTitel() { zustand = 'titel'; aufstellen(); }
 aufstellen();
+
+// ---------- Spielmenü: aus jedem Rennen zurück ----------
+// START, Esc oder der Knopf ☰ oben rechts öffnen es (B bremst, das bleibt so). Solange es offen ist, rechnet schritt() auf
+// diesem Gerät nichts weiter: Das eigene Auto steht, die anderen fahren auf ihren Geräten weiter.
+// Die Tafel liegt über dem LCD und geht mit Steuerkreuz, Pfeilen, A/Enter und Tippen.
+// In der Runde gilt: Neu starten darf nur der Gastgeber, und dann für alle (wie „A: NOCHMAL“). Zum Titel geht jeder für sich:
+// Wer dort ist, fährt nicht mehr mit, bis der Gastgeber das nächste Rennen startet.
+const menue = { offen: false, wahl: 0, frage: null, punkte: [] };
+const menueEl = document.createElement('div'), menueKnopf = document.createElement('button');
+menueEl.id = 'spielMenue'; menueEl.hidden = true;
+menueKnopf.id = 'menueKnopf'; menueKnopf.type = 'button'; menueKnopf.textContent = '☰'; menueKnopf.title = 'Menü'; menueKnopf.hidden = true;
+menueKnopf.setAttribute('aria-label', 'Menü');
+const menueStil = document.createElement('style');
+menueStil.textContent = `
+  #menueKnopf { position: fixed; z-index: 2; top: calc(env(safe-area-inset-top, 0px) + 10px); right: calc(env(safe-area-inset-right, 0px) + 10px);
+    width: 44px; height: 44px; padding: 0; border: 0; border-radius: 10px; background: #1e1f22; color: #c3d1a5; font: 700 24px/44px system-ui, sans-serif;
+    box-shadow: inset 0 0 0 2px #45464c; opacity: .8; cursor: pointer; touch-action: manipulation; }
+  #spielMenue { position: fixed; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; background: #2b2c30b0; touch-action: manipulation; }
+  #spielMenue .tafel { width: min(280px, calc(100vw - 40px)); padding: 14px; display: flex; flex-direction: column; gap: 4px; border-radius: 6px;
+    background: #c3d1a5; color: #1b2416; box-shadow: inset 0 0 0 4px #1b2416, 0 0 0 8px #1e1f22;
+    font: 700 18px/1.2 ui-monospace, Menlo, Consolas, monospace; text-transform: uppercase; letter-spacing: .06em; }
+  #spielMenue b { text-align: center; padding: 4px 0 8px; font-size: 20px; }
+  #spielMenue button { position: relative; padding: 9px 10px 9px 28px; border: 0; border-radius: 3px; background: none; color: inherit; text-align: left;
+    font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+  #spielMenue button.wahl { background: #1b2416; color: #c3d1a5; }
+  #spielMenue button.wahl::before { content: '▶'; position: absolute; left: 9px; top: 50%; transform: translateY(-50%); font-size: 12px; }
+  #spielMenue[hidden], #menueKnopf[hidden] { display: none; }`;
+if (!new URLSearchParams(location.search).has('bild')) document.body.append(menueStil, menueKnopf, menueEl);   // ?bild: das Standbild bleibt ohne Knopf
+menueKnopf.addEventListener('click', () => menueZeigen());
+menueEl.addEventListener('click', (e) => { if (e.target === menueEl) menueSchliessen(); });   // daneben tippen: weiter
+
+const menueMoeglich = () => zustand !== 'titel';
+function menuePunkte() {
+  const vorbei = zustand === 'ziel';
+  const p = [{ id: 'weiter', text: 'Weiter', tun: () => {} }];
+  // Allein kostet „Nochmal“ im Ziel nichts. In der Runde fahren die anderen vielleicht noch: dann einmal nachfragen.
+  if (chef()) p.push({ id: 'neu', text: vorbei ? 'Nochmal' : 'Neu starten', frage: !vorbei || !allein(), tun: () => neuesRennen() });
+  p.push({ id: 'titel', text: 'Zum Titel', frage: !vorbei, tun: () => zumTitel() });
+  return p;
+}
+function menueZeigen() {
+  if (!menueMoeglich() || menue.offen) return;
+  Object.assign(menue, { offen: true, wahl: 0, frage: null });
+  menueBauen(); LCD.ton(660, 0.05, { laut: 0.04 });
+}
+function menueSchliessen() { menue.offen = false; menue.frage = null; menueEl.hidden = true; }
+function menueBauen() {
+  menue.punkte = menuePunkte();
+  const tafel = document.createElement('div'), kopf = document.createElement('b');
+  tafel.className = 'tafel'; kopf.textContent = 'Menü'; tafel.append(kopf);
+  menue.punkte.forEach((p, i) => {
+    const k = document.createElement('button');
+    k.type = 'button'; k.tabIndex = -1; k.className = i === menue.wahl ? 'wahl' : '';
+    k.textContent = menue.frage === p.id ? 'Wirklich? Noch mal' : p.text;
+    k.addEventListener('click', () => { menue.wahl = i; menueWaehlen(i); });
+    tafel.append(k);
+  });
+  menueEl.replaceChildren(tafel); menueEl.hidden = false;
+}
+function menueWaehlen(i) {
+  const p = menue.punkte[i]; if (!p) return;
+  if (p.frage && menue.frage !== p.id) { menue.frage = p.id; menueBauen(); LCD.ton(330, 0.08, { laut: 0.04 }); return; }   // Was Fortschritt kostet: einmal nachfragen
+  menueSchliessen(); p.tun();
+}
+function menueSteuern(ein) {
+  const r = (ein.gedrueckt('runter') ? 1 : 0) - (ein.gedrueckt('hoch') ? 1 : 0), n = menue.punkte.length;
+  if (r) { menue.wahl = (menue.wahl + r + n) % n; menue.frage = null; menueBauen(); LCD.ton(520, 0.03, { laut: 0.03 }); }
+  if (ein.gedrueckt('a')) menueWaehlen(menue.wahl);
+  else if (ein.gedrueckt('b') || ein.gedrueckt('start')) menueSchliessen();
+}
+// Esc allein öffnet und schließt. Umschalt+Esc und Pos1 gehören der CoMsole: Umschalt zählt bei lcd.js als B,
+// darum zählt B im Ziel („B: TITEL“) nur, wenn Umschalt weder gehalten noch seit dem letzten Schritt gedrückt wurde.
+let umschalt = false, umschaltNeu = false;
+function echtesB(ein) { const b = ein.gedrueckt('b') && !umschalt && !umschaltNeu; umschaltNeu = false; return b; }
+addEventListener('keydown', (e) => {
+  umschalt = e.shiftKey; if (e.key === 'Shift') umschaltNeu = true;
+  if (e.key !== 'Escape' || e.shiftKey) return;
+  e.preventDefault(); menue.offen ? menueSchliessen() : menueZeigen();
+});
+addEventListener('keyup', (e) => { umschalt = e.shiftKey; });
 
 runde.beiDaten = (d, von) => {
   if (!d) return;
@@ -61,13 +145,18 @@ runde.beiDaten = (d, von) => {
 runde.beiSpielern = (spieler) => { for (const p of andere.keys()) if (!spieler.includes(p)) andere.delete(p); };
 
 function schritt(ein) {
+  const b = echtesB(ein);
+  menueKnopf.hidden = menue.offen || !menueMoeglich();
+  if (menue.offen) { menueSteuern(ein); return; }   // Menü offen: dieses Gerät steht
+  if (ein.gedrueckt('start') && menueMoeglich()) { menueZeigen(); return; }
   t++;
   // Die anderen fahren zwischen zwei Funksprüchen geradeaus weiter. Wer länger nichts funkt (Pause), bleibt stehen.
   for (const a of andere.values()) { if (++a.still > 60) a.v = 0; a.s += a.v; }
 
-  const los = ein.gedrueckt('a') || ein.gedrueckt('start');
+  const los = ein.gedrueckt('a') || (zustand === 'titel' && ein.gedrueckt('start'));
   if (zustand === 'titel' || zustand === 'ziel') {
-    if (los && chef() && (zustand === 'titel' || zeit > 0)) { runde.sende({ t: 'start' }); starteRennen(); }
+    if (los && chef() && (zustand === 'titel' || zeit > 0)) neuesRennen();
+    else if (zustand === 'ziel' && b) { zumTitel(); return; }
     if (zustand === 'ziel') v = Math.max(0, v - 0.03), s += v;
   } else if (zustand === 'zaehlt') {
     if (zaehler % 60 === 0) LCD.ton(440, 0.12, { laut: 0.05 });
@@ -149,7 +238,7 @@ function zeichne(g) {
     g.kasten(22, 30, 20, 20); g.textMitte(Math.ceil(zaehler / 60), 35, 2, 2);
   } else if (zustand === 'ziel') {
     const liste = runde.spieler.map((p) => [p, ergebnis.get(p) || 0]).sort((a, b) => (a[1] || 1e9) - (b[1] || 1e9));
-    const hoch = 24 + liste.length * 6 + (allein() ? 6 : 0);
+    const hoch = 30 + liste.length * 6 + (allein() ? 6 : 0);
     g.kasten(6, 12, 52, hoch);
     g.textMitte('ZIEL!', 15);
     liste.forEach(([p, z2], i) => {
@@ -161,6 +250,7 @@ function zeichne(g) {
     let y = 24 + liste.length * 6;
     if (allein()) { g.textMitte('BEST ' + sek(bestzeit), y, 1); y += 6; }
     if (chef()) { if (t % 60 < 40) g.textMitte('A: NOCHMAL', y); } else g.textMitte(name(0, 4) + ' STARTET', y);
+    g.textMitte('B: TITEL', y + 6, 1);
   }
 }
 

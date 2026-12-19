@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "id": "zookeeper",
+  "titel": "Zookeeper",
+  "version": "0.1",
+  "von": "CoMsole",
+  "spieler": [3, 8],
+  "art": "Party",
+  "runde": true,
+  "controller": true,
+  "touch": true,
+  "farbe": "#2f6b46",
+  "abgeleitet_von": null,
+  "datum": "2026-12-19"
+}

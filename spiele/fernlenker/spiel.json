@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "id": "fernlenker",
+  "titel": "Fernlenker",
+  "version": "1.11",
+  "von": "Dominik",
+  "serie": "Werkstatt",
+  "nummer": 3,
+  "spieler": [1, 8],
+  "art": "Rennen",
+  "runde": true,
+  "controller": true,
+  "farbe": "#ff8a1a",
+  "abgeleitet_von": null,
+  "datum": "2026-12-18"
+}

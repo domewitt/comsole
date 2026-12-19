@@ -92,7 +92,7 @@ Dann http://localhost:8173 öffnen. Three.js und Rapier kommen per CDN, eine Int
 | R | Aufrichten (mit Aufrichter; außer im Modus Manuell auch automatisch) |
 | Q | Waffenmodus: Manuell, Auto-Attack, Dauerlauf |
 | T | Telemetrie |
-| P / Esc | Pause / aufgeben |
+| P / Esc / ☰ (Controller: Options/START) | Pause mit Spielmenü: Weiter, Replay, Aufgeben, Neu beginnen (derselbe Kampf ohne Wertung), Hauptmenü (in der CoMsole-Runde: Zur Lobby, nur beim Gastgeber). Was den Kampf kostet, fragt einmal nach. |
 
 ## Aufbau
 

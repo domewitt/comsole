@@ -42,7 +42,7 @@ const PAD_EXTRA = { sprint: K.l3, replay: K.touchpad };
 // Knöpfe, die man belegen darf: Steuerkreuz und Trigger fahren, die bleiben fest
 export const PAD_KNOEPFE = [K.kreuz, K.kreis, K.quadrat, K.dreieck, K.l1, K.r1, K.l3, K.r3, K.create, K.options, K.touchpad];
 const PAD_NAMEN = { [K.kreuz]: '✕', [K.kreis]: '○', [K.quadrat]: '□', [K.dreieck]: '△', [K.l1]: 'L1', [K.r1]: 'R1', [K.l3]: 'L3', [K.r3]: 'R3', [K.create]: 'Create', [K.options]: 'Options', [K.touchpad]: 'Touchpad' };
-// Diese Tasten bleiben fest: Esc gibt auf bzw. bricht ab, Enter und Rücktaste beantworten den Finisher, F-Tasten gehören dem Browser
+// Diese Tasten bleiben fest: Esc öffnet das Spielmenü bzw. bricht ab, Enter und Rücktaste beantworten den Finisher, F-Tasten gehören dem Browser
 export const TASTEN_FEST = ['escape', 'enter', 'backspace', 'tab', 'meta', 'contextmenu'];
 
 let stand = null;
