@@ -273,7 +273,7 @@ body.bild #app { display: none; }
         <button id="stil">Gerade</button>
         <button id="doppelt">Tempo ×2</button>
         <button id="halb">Tempo ÷2</button>
-        <button id="echt">Timing · echt</button>
+        <button id="echt">Spielweise · ruhig</button>
         <button id="klang">Klang · echt</button>
         <button id="text-knopf">Songtext</button>
         <button id="orig">Original · aus</button>
@@ -1053,7 +1053,7 @@ function werteAus(titel) {
   return {
     titel: titel || 'Mein Song', bpm, tonart, takte, bass, anschlag, drums, noten: begleitung, mel: noten, format: 2,
     zeiten: schlaege.slice(erster, erster + takte.length * 4 + 1).map((t) => Math.round(t * 1000) / 1000),   // Songzeit jedes Schlags ab Takt 1 (für den Songtext)
-    stil: begleitung ? 'noten' : 'original', datum: new Date().toISOString().slice(0, 10),
+    stil: 'original', datum: new Date().toISOString().slice(0, 10),
   };
 }
 
@@ -1400,6 +1400,68 @@ const STILE = {
 const STIL_FOLGE = Object.keys(STILE);
 
 /* =====================================================================================
+   Spielweise „ruhig“: Die Band spielt das Gehörte aufgeräumt nach. Der Song selbst bleibt, wie er
+   gehört wurde; geglättet wird erst beim Spielen, „genau“ spielt wieder alles.
+   - Akkorde: Anschläge nur auf den Schlägen, jeder klingt bis zum nächsten.
+   - Bass: kurze Zwischentöne, die nicht zum Akkord gehören, fallen weg; die Töne klingen durch.
+   - Schlagzeug: ein Beat für den ganzen Song (was in den meisten Takten vorkommt), ohne Einzelschläge.
+   - Melodie: Ausreißer, tonartfremde und sehr kurze Töne fallen weg, gleiche Töne verschmelzen.
+   ===================================================================================== */
+const RUHIG = { beat: 0.4, hat: 0.5, sprung: 7, noten: 3, sicher: 0.5 };
+function geglaettet(song) {
+  const takte = song.takte, n16 = takte.length * 16;
+  const akkordBei = (p) => { const t = takte[Math.floor(p / 16)]; return t ? t.c[akkordIndex(t, p % 16)] : null; };
+  const imAkkord = (m, p) => { const c = akkordBei(p); return !c || [0, c.m ? 3 : 4, 7].includes(mod12(m - c.r)); };
+  const leiter = song.tonart ? (song.tonart.moll ? [0, 2, 3, 5, 7, 8, 10, 11] : [0, 2, 4, 5, 7, 9, 11]).map((i) => mod12(song.tonart.r + i)) : null;
+  const aus = {};
+  // Bass
+  if (song.bass) {
+    let b = song.bass.filter((n) => !leiter || leiter.includes(mod12(n.m)) || imAkkord(n.m, n.p) || n.d >= 4)   // tonartfremde kurze Töne sind fast immer Hörfehler
+      .filter((n) => n.p % 4 === 0 || (n.p % 2 === 0 && (n.d >= 2 || imAkkord(n.m, n.p))) || (n.d >= 3 && imAkkord(n.m, n.p)));
+    b = b.map((n, i) => { const naechster = b[i + 1] ? b[i + 1].p : n16, grenze = Math.floor(n.p / 16) * 16 + wechselNach(takte[Math.floor(n.p / 16)], n.p % 16); return { p: n.p, m: n.m, v: n.v, d: Math.max(1, Math.min(naechster - n.p, grenze - n.p, 8)) }; });
+    aus.bass = b;
+  }
+  // Schlagzeug: je Schritt zählen, in wie vielen Takten mit Schlagzeug er vorkommt
+  if (song.drums) {
+    const mit = song.drums.filter((t) => t && (t[0] | t[1]) !== 0), beat = [0, 0, 0];
+    for (let x = 0; x < 3; x++) for (let st = 0; st < 16; st++) {
+      const anteil = mit.length ? mit.filter((t) => (t[x] >> st) & 1).length / mit.length : 0;
+      if (anteil >= (x === 2 ? RUHIG.hat : RUHIG.beat) && (x === 2 || st % 2 === 0)) beat[x] |= 1 << st;
+    }
+    if (!beat[0]) beat[0] = 1 | (1 << 8); if (!beat[1]) beat[1] = (1 << 4) | (1 << 12);
+    let hats = 0; for (let st = 0; st < 16; st++) hats += (beat[2] >> st) & 1;
+    if (hats < 2) beat[2] = 0x1111;   // kaum Becken gehört: ruhige Viertel als Puls
+    aus.drums = song.drums.map((t) => (t && (t[0] | t[1] | t[2]) !== 0 ? beat : [0, 0, 0]));
+  }
+  // Anschläge der Akkorde: nur auf den Schlägen, mindestens die Eins
+  if (song.anschlag) {
+    const st = [...new Set([0, ...song.anschlag.map(([x]) => x).filter((x) => x % 4 === 0)])].sort((a, b) => a - b);
+    aus.anschlag = st.map((x, i) => [x, (st[i + 1] ?? 16) - x]);
+  }
+  // Gehörte Begleitnoten (Stil „Noten“): nur auf den Achteln, nur sichere, höchstens drei zugleich
+  if (song.noten) {
+    const je = new Map();
+    for (const n of song.noten) if (n.p % 2 === 0 && (n.v ?? 0.6) >= RUHIG.sicher && imAkkord(n.m, n.p)) { if (!je.has(n.p)) je.set(n.p, []); je.get(n.p).push(n); }
+    aus.noten = [...je.values()].flatMap((l) => l.sort((a, b) => (b.v ?? 0) - (a.v ?? 0)).slice(0, RUHIG.noten)).map((n) => ({ p: n.p, m: n.m, v: n.v, d: Math.max(2, n.d) }));
+  }
+  // Melodie
+  if (song.mel) {
+    let m = song.mel.map((n) => ({ p: n.p, d: n.d, m: n.m }));
+    // gleiche Töne direkt hintereinander verschmelzen
+    const verschmelze = (l) => { const r = []; for (const n of l) { const v = r[r.length - 1]; if (v && v.m === n.m && n.p - (v.p + v.d) <= 1) v.d = n.p + n.d - v.p; else r.push({ ...n }); } return r; };
+    m = verschmelze(m);
+    m = m.filter((n) => n.d >= 2 && (!leiter || leiter.includes(mod12(n.m)) || n.d >= 4));
+    for (let durchgang = 0; durchgang < 2; durchgang++) m = m.filter((n, i) => { const v = m[i - 1], w = m[i + 1]; const nah = (x) => x && Math.abs(x.p - n.p) <= 16; return !(nah(v) && nah(w) && Math.abs(n.m - v.m) > RUHIG.sprung && Math.abs(n.m - w.m) > RUHIG.sprung); });
+    m = verschmelze(m);
+    // auf Achtel legen und kleine Lücken schließen
+    m = m.map((n) => { const p = n.p - (n.p % 2); return { p, d: n.d + (n.p - p), m: n.m }; });
+    m.forEach((n, i) => { const w = m[i + 1]; if (w) { const luecke = w.p - (n.p + n.d); if (luecke < 0 || luecke <= 2) n.d = Math.max(1, w.p - n.p); } });
+    aus.mel = m.filter((n, i) => !m[i - 1] || m[i - 1].p !== n.p);
+  }
+  return aus;
+}
+
+/* =====================================================================================
    Die Band: plant die Töne vorausschauend auf der Uhr des AudioContext.
    Die Bildschleife (requestAnimationFrame) plant nach; in der Pause hält die CoMsole
    den AudioContext an, dann steht auch die Band.
@@ -1437,7 +1499,9 @@ const Band = {
     if (this.mitOriginal) { this.einzaehlen = 0; Original.los(this.schritt, this.einst.einzaehlen); }
     // Melodie nach Startschritt sortiert nachschlagen
     const index = (noten) => { const m = new Map(); for (const n of noten || []) { if (!m.has(n.p)) m.set(n.p, []); m.get(n.p).push(n); } return m; };
-    this.melodieIndex = index(this.song.mel); this.bassIndex = index(this.song.bass); this.notenIndex = index(this.song.noten);
+    const ruhig = this.einst.weise !== 'genau', g = ruhig ? geglaettet(this.song) : {};
+    this.spiel = { drums: g.drums || this.song.drums, anschlag: g.anschlag || this.song.anschlag };
+    this.melodieIndex = index(g.mel || this.song.mel); this.bassIndex = index(g.bass || this.song.bass); this.notenIndex = index(g.noten || this.song.noten);
   },
   stopp() { this.laeuft = false; Original.halt(); for (const id in this.busse) { const g = this.busse[id]; g.gain.cancelScheduledValues(ac.currentTime); g.gain.setValueAtTime(0, ac.currentTime); g.disconnect(); } this.busse = {}; },
   // Bildschleife ruft das auf: alles bis 0,25 s voraus planen
@@ -1488,14 +1552,14 @@ const Band = {
     const v = stil.leise ? 0.55 : 0.85;
     // Schlagzeug
     const dr = this.busFuer('drums');
-    const muster = original && this.song.drums ? this.song.drums[Math.floor(schritt / 16)] : null;   // das gehörte Schlagzeug, sonst das Muster des Stils
+    const muster = original && this.spiel.drums ? this.spiel.drums[Math.floor(schritt / 16)] : null;   // das gehörte Schlagzeug, sonst das Muster des Stils
     const schlaegt = (x, liste) => (muster ? (muster[x] >> s) & 1 : liste.includes(s));
     if (schlaegt(0, stil.k)) INSTRUMENT.kick(dr, t, v);
     if (schlaegt(1, stil.s)) INSTRUMENT.snare(dr, t, v * (stil.leise ? 0.6 : 1));
     if (schlaegt(2, stil.h)) INSTRUMENT.hihat(dr, t, (s % 4 === 0 ? 1 : 0.6) * v, false);
     if (s === 0 && schritt % (16 * 8) === 0) INSTRUMENT.hihat(dr, t, v * 1.4, true);   // alle acht Takte ein Becken
     // Bass: die erkannten Töne, sonst das Muster des Stils auf dem Grundton
-    const echt = this.einst.echt !== false, wann = (n) => (echt && n.o ? Math.max(ac.currentTime, t + n.o * d) : t);   // echtes Timing: neben dem Raster, wie gehört
+    const echt = this.einst.weise === 'genau', wann = (n) => (echt && n.o ? Math.max(ac.currentTime, t + n.o * d) : t);   // echtes Timing: neben dem Raster, wie gehört
     if (original) for (const n of this.bassIndex.get(schritt) || []) INSTRUMENT.bass(this.busFuer('bass'), wann(n), n.m + tr, n.d * d - 0.02, 0.6 + 0.4 * (n.v ?? 1));
     else if (akkord) for (const [st, l, ton] of stil.bass) if (st === s) {
       const gehoert = ton === 'r' ? takt.b?.[Math.floor(s / 4)] : null;
@@ -1507,7 +1571,7 @@ const Band = {
     // Stil „Noten“: die gehörten Töne selbst, jeder mit seiner Länge
     const gehoert = stil.noten && this.song.noten;
     if (gehoert) for (const n of this.notenIndex.get(schritt) || []) INSTRUMENT.tasten(this.busFuer('tasten'), wann(n), [n.m + tr], (echt && n.l ? n.l : n.d) * d - 0.02, false, 0.5 + 0.5 * (n.v ?? 0.6));
-    let anschlag = gehoert ? null : ((original && this.song.anschlag) || stil.tasten).find(([st]) => st === s);
+    let anschlag = gehoert ? null : ((original && this.spiel.anschlag) || stil.tasten).find(([st]) => st === s);
     if (!gehoert && !anschlag && s > 0 && lagen(takt).includes(s)) anschlag = [s, grenze - s];
     if (akkord && anschlag) {
       const l = anschlag[1];
@@ -1682,7 +1746,7 @@ function zeichneBand() {
   $('#einzaehlen').classList.toggle('an', Band.einst.einzaehlen);
   $('#klang').textContent = 'Klang · ' + (Band.einst.klang || 'echt'); if (Klang.will()) Klang.lade(); if (hall) hall.gain.value = Band.einst.klang === 'schlicht' ? 0 : 0.16;
   Original.zeichne();
-  $('#echt').textContent = 'Timing · ' + (Band.einst.echt !== false ? 'echt' : 'gerade');
+  $('#echt').textContent = 'Spielweise · ' + (Band.einst.weise === 'genau' ? 'genau' : 'ruhig');
   $('#schleife').textContent = Band.schleife ? `Schleife ${Band.schleife.von + 1}–${Band.schleife.bis + 1}` : 'Schleife';
   $('#schleife').classList.toggle('an', !!Band.schleife);
   const takte = $('#takte'), fokus = document.activeElement?.dataset?.takt;
@@ -1748,7 +1812,7 @@ $('#orig').onclick = () => { einstellen(() => { Band.einst.original = { aus: 'le
 $('#orig-ok').onclick = () => { const id = videoId($('#orig-link').value); if (!id) return melde('Das ist kein YouTube-Link.'); Band.song.video = id; speichereSong(); zeichneBand(); };
 $('#orig-frueher').onclick = () => einstellen(() => { Band.einst.origVersatz = Math.max(-400, (Band.einst.origVersatz || 0) + 20); });   // Band später = Original wirkt früher
 $('#orig-spaeter').onclick = () => einstellen(() => { Band.einst.origVersatz = Math.min(400, (Band.einst.origVersatz || 0) - 20); });
-$('#echt').onclick = () => einstellen(() => { Band.einst.echt = Band.einst.echt === false; });
+$('#echt').onclick = () => { einstellen(() => { Band.einst.weise = Band.einst.weise === 'genau' ? 'ruhig' : 'genau'; }); neuStarten(); };
 // Halbes oder doppeltes Tempo erkannt? Takte, Akkorde, Bass und Melodie umrechnen
 $('#doppelt').onclick = () => {
   const s = Band.song; if (s.bpm * 2 > 260) return melde('Schneller geht nicht.');
