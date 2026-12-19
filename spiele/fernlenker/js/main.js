@@ -220,12 +220,13 @@ function sichtenAnordnen() {
       const ecken = ['lo', 'ro', 'lu', 'ru'];
       meine.forEach((a, k) => {
         const el = document.createElement('div'); el.className = `tafelchen ${ecken[k]}`; el.style.setProperty('--f', a.farbe);
-        el.innerHTML = `<div class="kopf"><b>${esc(a.name)}</b><span class="platz"></span></div><div class="zeile2"><span class="runde"></span><span class="zeit"></span></div><div class="item leer"></div><div class="meldung"></div>`;
+        el.innerHTML = `<div class="kopf"><b>${esc(a.name)}</b><span class="platz"></span></div><div class="zeile2"><span class="runde"></span><span class="zeit"></span></div><div class="item leer"></div><button class="weg" hidden aria-label="Gegenstand wegwerfen">✕</button><div class="meldung"></div>`;
         hud.appendChild(el);
         const marke = document.createElement('div'); marke.className = 'marke'; marke.style.setProperty('--f', a.farbe);
         marke.textContent = meine.length > 1 ? `P${k + 1}` : '▼';
         hud.appendChild(marke);
-        s.felder.push({ auto: a, el, marke, platz: el.querySelector('.platz'), runde: el.querySelector('.runde'), zeit: el.querySelector('.zeit'), item: el.querySelector('.item'), meldung: el.querySelector('.meldung') });
+        s.felder.push({ auto: a, el, marke, platz: el.querySelector('.platz'), runde: el.querySelector('.runde'), zeit: el.querySelector('.zeit'), item: el.querySelector('.item'), weg: el.querySelector('.weg'), meldung: el.querySelector('.meldung') });
+        el.querySelector('.weg')._auto = a;
       });
       const gross = document.createElement('div'); gross.className = 'gross-meldung'; hud.appendChild(gross);
       const stand = document.createElement('div'); stand.className = 'stand'; hud.appendChild(stand);
@@ -256,9 +257,10 @@ function sichtenAnordnen() {
       const el = document.createElement('div'); el.className = 'sicht';
       Object.assign(el.style, { left: x + 'px', top: y + 'px', width: b + 'px', height: h + 'px' });
       if (s.auto) {
-        el.innerHTML = `<div class="platz"></div><div class="runde"></div><div class="item leer"></div><div class="zeit"></div><div class="tempo"></div><div class="meldung"></div>` +
+        el.innerHTML = `<div class="platz"></div><div class="runde"></div><div class="item leer"></div><button class="weg" hidden aria-label="Gegenstand wegwerfen">✕</button><div class="zeit"></div><div class="tempo"></div><div class="meldung"></div>` +
           (n > 1 ? `<div class="name" style="background:${s.auto.farbe}">${esc(s.auto.name)}</div>` : '');
-        s.teile = { platz: el.querySelector('.platz'), runde: el.querySelector('.runde'), item: el.querySelector('.item'), zeit: el.querySelector('.zeit'), tempo: el.querySelector('.tempo'), meldung: el.querySelector('.meldung') };
+        el.querySelector('.weg')._auto = s.auto;
+        s.teile = { platz: el.querySelector('.platz'), runde: el.querySelector('.runde'), item: el.querySelector('.item'), weg: el.querySelector('.weg'), zeit: el.querySelector('.zeit'), tempo: el.querySelector('.tempo'), meldung: el.querySelector('.meldung') };
       }
       hud.appendChild(el); s.el = el;
     }
@@ -396,6 +398,7 @@ function rennSchritt(dt) {
       befehle.set(a, laeuft ? e : { lenk: 0, gas: 0, bremse: 0 });
       if (!laeuft || pause) continue;
       if (e.feuer && kannFeuern(a)) spiel.waffen.benutze(a, e.rueck);
+      else if (e.weg) wegwerfen(a);
       if (e.zurueck && a.dreh <= 0) { a.zuruecksetzen(st); ton.zurueck(); }
     } else if ((a.ki && chef()) || (a.mein && (a.fertig || autopilot)) || (vorschau && a.ki)) {
       const e = laeuft ? kiSteuer(a, st, spiel, dt) : { lenk: 0, gas: 0, bremse: 0 };
@@ -474,8 +477,8 @@ function rennSchritt(dt) {
         const anteil = platz * (1 + (a.ki ? stufe(einst.stufe).itemBonus : 0));
         const art = zieheItem(anteil);
         a.items.push({ art, munition: ITEMS[art].munition }); a.itemRoll = a.ki ? 0.5 : 0.9;
+        if (a.mein) ton.kiste(a);
       }
-      if (a.mein) ton.kiste(a);
       break;
     }
   }
@@ -696,27 +699,35 @@ function kameraFuehren(s, dt, t = performance.now() / 1000) {
 }
 
 // ---------- HUD ----------
-// Gegenstand-Feld: vorne der Gegenstand, der als Nächstes kommt, darunter klein der Vorrat.
-// Der zuletzt gezogene rollt kurz durch, bis er feststeht (liegt nichts davor, rollt das große Feld).
-function kannFeuern(a) { return a.items.length > 0 && !(a.itemRoll > 0 && a.items.length === 1); }
-function itemZeigen(el, a) {
-  const ks = Object.keys(ITEMS), rollt = a.itemRoll > 0;
-  const zufall = ks[Math.floor(rennen.zeit * 14) % ks.length];
-  const arten = a.items.map((it, k) => (rollt && k === a.items.length - 1 ? zufall : it.art));
+// Gegenstand-Feld: Jedes Auto trägt höchstens einen Gegenstand. Frisch gezogen rollt er kurz durch, bis er feststeht.
+// knopf: das ✕ daneben zum Wegwerfen (auf dem Handy der einzige Weg, sonst auch LB oder Q).
+function kannFeuern(a) { return a.items.length > 0 && !(a.itemRoll > 0); }
+function wegwerfen(a) {
+  if (!a.items.length || a.fertig) return;
+  a.items.length = 0; a.itemRoll = 0;
+  effekte.funken(a.x, a.y + 1, a.z, 8, '#ffffff');
+  ton.weg(a);
+}
+// Das ✕ neben dem Gegenstandsfeld (Touch und Maus)
+addEventListener('pointerdown', (e) => {
+  const b = e.target.closest && e.target.closest('#hud .weg');
+  if (!b || !rennen || vorschau || pause || rennen.phase !== 'laeuft') return;
+  if (b._auto && b._auto.mein) { e.preventDefault(); wegwerfen(b._auto); }
+});
+function itemZeigen(el, a, knopf = false) {
+  const it = a.items[0], rollt = a.itemRoll > 0;
   let klasse = 'item', html = '', rand = '';
-  if (!arten.length) klasse += ' leer';
+  if (!it) klasse += ' leer';
   else {
-    if (rollt && a.items.length === 1) klasse += ' rollt';
-    rand = ITEMS[arten[0]].farbe;
-    html = symbol(arten[0]) + (a.items[0].munition > 1 && !(rollt && a.items.length === 1) ? `<b>×${a.items[0].munition}</b>` : '');
+    const ks = Object.keys(ITEMS), art = rollt ? ks[Math.floor(rennen.zeit * 14) % ks.length] : it.art;
+    if (rollt) klasse += ' rollt';
+    rand = ITEMS[art].farbe;
+    html = symbol(art) + (it.munition > 1 && !rollt ? `<b>×${it.munition}</b>` : '');
   }
-  html += `<div class="vorrat">${Array.from({ length: MAX_ITEMS - 1 }, (_, k) => {
-    const art = arten[k + 1];
-    return `<i class="${art ? '' : 'frei'}${rollt && k + 1 === a.items.length - 1 ? ' rollt' : ''}"${art ? ` style="border-color:${ITEMS[art].farbe}"` : ''}>${art ? symbol(art) : ''}</i>`;
-  }).join('')}</div>`;
   if (el._html !== html) { el.innerHTML = html; el._html = html; }
   if (el.className !== klasse) el.className = klasse;
   el.style.borderColor = rand;
+  if (knopf && knopf.hidden !== (!it || a.fertig)) knopf.hidden = !it || a.fertig;
 }
 function meldungVon(a) {
   const m = rennen.meldungen.get(a.id);
@@ -741,7 +752,7 @@ function hudZeichnen() {
         f.platz.innerHTML = `${a.rang}<small>/${n}</small>`;
         f.runde.textContent = a.fertig ? 'IM ZIEL' : `Runde ${Math.max(1, Math.min(rennen.runden, a.runde))}/${rennen.runden}`;
         f.zeit.textContent = zeitText(a.fertig ? a.zielZeit : rennen.zeit);
-        itemZeigen(f.item, a);
+        itemZeigen(f.item, a, f.weg);
         const [text, klein] = meldungVon(a);
         if (f.meldung.textContent !== text) f.meldung.textContent = text;
         f.meldung.className = 'meldung' + (klein ? ' klein' : '');
@@ -761,7 +772,7 @@ function hudZeichnen() {
     const rz = a.fertig ? a.zielZeit : rennen.zeit;
     t.zeit.innerHTML = `${zeitText(rz)}${a.besteRunde ? `<br><small>Beste ${zeitText(a.besteRunde)}</small>` : ''}`;
     t.tempo.innerHTML = `${Math.round(a.tempo * 1.6)}<small> km/h</small>`;
-    itemZeigen(t.item, a);
+    itemZeigen(t.item, a, t.weg);
     let [text, klein] = meldungVon(a);
     if (start) { text = start; klein = false; }
     if (t.meldung.textContent !== text) t.meldung.textContent = text;
@@ -808,8 +819,8 @@ function zeigeMenue() {
     punkt('Musik', einst.musik ? 'An' : 'Aus', () => { einst.musik = !einst.musik; ton.starten(); ton.musik(einst.musik); }, { werte: true });
     punkt('Fertig', null, () => { sichern('einst', einst); modus = 'titel'; wahl = 2; zeigeMenue(); }, { gross: true });
     html += kompass()
-      ? `<div class="info">Himmelsrichtung: Stick oder Steuerkreuz zeigt, wohin im Bild das Auto fahren soll, und gibt Gas · A/RT: Gas · B/LT: Bremse<br>Gegenstand: X, LB oder RB (Stick nach hinten: nach hinten) · Y: zurück auf die Strecke · START: Pause<br>Tastatur: Pfeile oder WASD = Richtung, X = Bremse, Leertaste = Gegenstand, R = zurück</div>`
-      : `<div class="info">Lenken: Stick oder Steuerkreuz · Gas: A, Stick hoch oder rechter Trigger · Bremse/Rückwärts: B oder Stick runter<br>Gegenstand: X, LB oder RB (mit runter nach hinten) · Y: zurück auf die Strecke · START: Pause<br>Tastatur: Pfeile oder WASD, Leertaste = Gegenstand, R = zurück auf die Strecke</div>`;
+      ? `<div class="info">Himmelsrichtung: Stick oder Steuerkreuz zeigt, wohin im Bild das Auto fahren soll, und gibt Gas · A/RT: Gas · B/LT: Bremse<br>Gegenstand: X oder RB (Stick nach hinten: nach hinten) · wegwerfen: LB oder ✕ am Feld · Y: zurück auf die Strecke · START: Pause<br>Tastatur: Pfeile oder WASD = Richtung, X = Bremse, Leertaste = Gegenstand, Q = wegwerfen, R = zurück</div>`
+      : `<div class="info">Lenken: Stick oder Steuerkreuz · Gas: A, Stick hoch oder rechter Trigger · Bremse/Rückwärts: B oder Stick runter<br>Gegenstand: X oder RB (mit runter nach hinten) · wegwerfen: LB oder ✕ am Feld · Y: zurück auf die Strecke · START: Pause<br>Tastatur: Pfeile oder WASD, Leertaste = Gegenstand, Q = wegwerfen, R = zurück auf die Strecke</div>`;
     html += '<div class="info">Motorgeräusch: Akkuschrauber-Aufnahme „Drill 1“ von dklon (opengameart.org, CC-BY 3.0)</div>';
   } else if (modus === 'auswahl') {
     const gast = inRunde() && !chef();
@@ -1186,8 +1197,8 @@ function fernZeichnen() {
     const it = Array.isArray(s.it) ? s.it.filter((x) => ITEMS[x]) : [];
     const text = s.pause ? 'Pause' : s.st || s.me || (s.m !== 'rennen' ? 'Rennen vorbei' : '');
     mitte = `<div class="fzeile"><div class="fplatz" style="color:${esc(s.f || '#fff')}">${s.r | 0}<small>/${s.n | 0}</small></div>` +
-      `<div class="fitem${it.length ? '' : ' leer'}${s.roll && it.length === 1 ? ' rollt' : ''}"${it.length ? ` style="border-color:${ITEMS[it[0]].farbe}"` : ''}>${it.length ? symbol(it[0]) + (s.mu > 1 ? `<b>×${s.mu | 0}</b>` : '') : ''}</div></div>` +
-      `<div class="frunde">${s.fe ? 'IM ZIEL' : `Runde ${s.ru | 0}/${s.rn | 0}`}${it.length > 1 ? ` · noch ${it.length - 1} im Vorrat` : ''}</div><div class="fmeld">${esc(text)}</div>`;
+      `<div class="fitem${it.length ? '' : ' leer'}${s.roll ? ' rollt' : ''}"${it.length ? ` style="border-color:${ITEMS[it[0]].farbe}"` : ''}>${it.length ? symbol(it[0]) + (s.mu > 1 ? `<b>×${s.mu | 0}</b>` : '') : ''}</div></div>` +
+      `<div class="frunde">${s.fe ? 'IM ZIEL' : `Runde ${s.ru | 0}/${s.rn | 0}`}</div><div class="fmeld">${esc(text)}</div>`;
     if (s.me !== fernMeld) { fernMeld = s.me; if (FERN_RUETTELN.includes(s.me)) try { navigator.vibrate?.(140); } catch { /* kein Rütteln */ } }
   } else if (s.m === 'rennen') mitte = '<p>Das Rennen läuft schon. Beim nächsten bist du dabei.</p>';
   else if (s.m === 'auswahl') {
@@ -1202,6 +1213,7 @@ function fernZeichnen() {
   const hilfe = (an ? 'Handy quer halten und wie ein Lenkrad drehen' + (dreh.fehlt ? ' · Drehsperre am Handy einschalten, sonst dreht sich das Bild mit' : '') : rad.fehlt ? 'Kein Bewegungssensor: Der Stick lenkt' : s && s.ko ? 'Stick: dahin, wohin das Auto im Bild fahren soll' : 'Stick lenkt') +
     ' · A Gas · B Bremse · X Gegenstand · Y zurück auf die Strecke';
   const k = fernTeil.knopf;
+  k.weg.classList.toggle('aus', !(s && s.m === 'rennen' && s.n && !s.fe && Array.isArray(s.it) && s.it.length));
   setze(fernTeil.hilfe, hilfe);
   setze(k.rad, an ? 'Lenkrad aus' : 'Lenkrad einschalten');
   k.rad.classList.toggle('gross', !an && einst.rad !== false && !rad.fehlt);
@@ -1218,7 +1230,8 @@ fernEl.addEventListener('click', (e) => {
   if (!b) return;
   ton.starten(); ton.ok(); wachBleiben();
   const tun = b.dataset.tun;
-  if (tun === 'selbst') fernSetzen(null);
+  if (tun === 'weg') ein.tippen('weg'); // geht als Knopf „weg“ mit den anderen Eingaben zum Bildschirm
+  else if (tun === 'selbst') fernSetzen(null);
   else if (tun === 'anderes') { const z = fernZiele(); fernSetzen(z[(z.indexOf(fernZiel) + 1) % z.length]); }
   else if (tun === 'um') { einst.radUm = !einst.radUm; sichern('einst', einst); }
   else if (radAn()) { einst.rad = false; sichern('einst', einst); }

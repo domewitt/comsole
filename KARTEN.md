@@ -26,7 +26,7 @@ Jedes Spiel, das als CoMsole-Karte gepresst wurde, mit dem neuesten Stand. Wer e
 | Wortschwall | `wortschwall` | 0.2 | CoMsole | Minispiele 19 | 1 | Wortspiel | 0,8 MB (Light) | eigene | [spiele/karten/wortschwall.spiel.png](spiele/karten/wortschwall.spiel.png) (Entwurf) |
 | Teekesselchen | `teekesselchen` | 0.1 | CoMsole | Minispiele 20 | 3–8 (Runde) | Party | 0,6 MB (Light) | eigene | [spiele/karten/teekesselchen.spiel.png](spiele/karten/teekesselchen.spiel.png) (Entwurf) |
 | Handshake | `handshake` | 1.0 | Dominik | Werkstatt 2 | 1 | Musik (braucht Internet) | 0,9 MB (Light) | eigene | [spiele/karten/handshake.spiel.png](spiele/karten/handshake.spiel.png) |
-| Fernlenker | `fernlenker` | 1.11 | Dominik | Werkstatt 3 | 1–8 (Runde) | Rennen | 2,9 MB (Light) | Steuerkreuz | [spiele/karten/fernlenker.spiel.png](spiele/karten/fernlenker.spiel.png) (Quelltext: [spiele/fernlenker](spiele/fernlenker)) |
+| Fernlenker | `fernlenker` | 1.12 | Dominik | Werkstatt 3 | 1–8 (Runde) | Rennen | 2,9 MB (Light) | Steuerkreuz | [spiele/karten/fernlenker.spiel.png](spiele/karten/fernlenker.spiel.png) (Quelltext: [spiele/fernlenker](spiele/fernlenker)) |
 
 Die Nummern der Minispiele folgen der Reihenfolge, in der die Spiele entstanden sind. Jede Nummer gibt es nur einmal.
 
