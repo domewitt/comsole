@@ -1829,7 +1829,15 @@ let gewaehlt = -1, schlag = 0;   // gewählter Takt und Schlag darin (0–3) zum
    Beim Zuhören schneidet die Karte den Ton mit (nur bei normalem Tempo) und legt ihn im Browser ab.
    Ein neuronales Netz (Demucs, siehe trenner.LIZENZ.txt) zerlegt ihn; dehnen.js ändert Tempo und Tonhöhe.
    ===================================================================================== */
-const MODELL_ADRESSE = ADRESSE.get('modell') || 'trenner.onnx';
+// Das Modell (90 MB) passt nicht in eine Karte (höchstens 30 MB). Es liegt auf der CoMsole-Seite, in drei Teilen,
+// wird beim ersten Trennen einmal geladen, an der Prüfsumme erkannt und im Browser behalten.
+const MODELL = {
+  name: 'htdemucs-1', teile: 3, groesse: 90561274, sha256: 'a2dca63f06fe4a9a5a9cc04116283b3fc78ac9effc7852fbfe76deaab1836cfb',
+  // In der CoMsole liegt die Karte unter …/spiel/<id>/, die Seite selbst eine Ebene über „spiel“; beim Entwickeln im Repo unter /docs/
+  basis() { const h = location.href; for (const k of ['/spiel/', '/presse-vorschau/']) if (h.includes(k)) return h.split(k)[0] + '/modelle/'; return new URL('/docs/modelle/', h).href; },
+  // Test: ?modell=<Adresse einer ganzen .onnx-Datei>
+  adressen() { const a = ADRESSE.get('modell'); return a ? [a] : Array.from({ length: this.teile }, (_, i) => this.basis() + `${this.name}.teil${i + 1}`); },
+};
 const neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const Ablage = {
   db: null,
@@ -1888,6 +1896,29 @@ const Trenner = (() => {
   let sitzung = null;
   return {
     SR,
+    // Modell aus dem Browser-Speicher, sonst einmal laden (mit Internet) und ablegen
+    async modell(melde) {
+      const test = !!ADRESSE.get('modell'), schluessel = new URL(`probenraum-${MODELL.name}`, location.href).href;
+      let speicher = null; try { speicher = await caches.open('probenraum-modelle'); } catch { /* kein Cache erlaubt */ }
+      if (speicher && !test) { const da = await speicher.match(schluessel); if (da) return new Uint8Array(await da.arrayBuffer()); }
+      if (!navigator.onLine) throw new Error('offline');
+      melde('lädt Trenner 0 %');
+      const bytes = new Uint8Array(test ? 0 : MODELL.groesse), teile = []; let da = 0;
+      for (const adresse of MODELL.adressen()) {
+        const a = await fetch(adresse); if (!a.ok) throw new Error('kein Modell');
+        const leser = a.body.getReader();
+        for (;;) {
+          const { done, value } = await leser.read(); if (done) break;
+          if (test) teile.push(value); else { if (da + value.length > bytes.length) throw new Error('Modell kaputt'); bytes.set(value, da); }
+          da += value.length; if (!test) melde(`lädt Trenner ${Math.round(da / MODELL.groesse * 100)} %`);
+        }
+      }
+      if (test) { const b = new Uint8Array(da); let o = 0; for (const t of teile) { b.set(t, o); o += t.length; } return b; }
+      const summe = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (x) => x.toString(16).padStart(2, '0')).join('');
+      if (da !== MODELL.groesse || summe !== MODELL.sha256) throw new Error('Modell kaputt');
+      if (speicher) try { await speicher.put(schluessel, new Response(bytes)); } catch (e) { console.warn('Modell nicht abgelegt', e); }
+      return bytes;
+    },
     sitzung(melde) {
       return sitzung || (sitzung = (async () => {
         if (!window.ort) await ladeSkript('ort.webgpu.min.js');
@@ -1896,10 +1927,7 @@ const Trenner = (() => {
         const w = await fetch('ort-wasm-simd-threaded.asyncify.wasm.gz'); if (!w.ok) throw new Error('keine Laufzeit');
         ort.env.wasm.wasmBinary = await new Response(w.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
         ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1;
-        const a = await fetch(MODELL_ADRESSE); if (!a.ok) throw new Error('kein Modell');
-        const groesse = +a.headers.get('content-length') || 0, leser = a.body.getReader(), teile = []; let da = 0;
-        for (;;) { const { done, value } = await leser.read(); if (done) break; teile.push(value); da += value.length; if (groesse) melde(`lädt ${Math.round(da / groesse * 100)} %`); }
-        const bytes = new Uint8Array(da); let o = 0; for (const t of teile) { bytes.set(t, o); o += t.length; }
+        const bytes = await this.modell(melde);
         for (const ep of ['gpu' in navigator ? 'webgpu' : null, 'wasm'].filter(Boolean)) {
           try { return await ort.InferenceSession.create(bytes, { executionProviders: [ep], graphOptimizationLevel: 'all' }); } catch (e) { console.warn('Trenner', ep, e); }
         }
@@ -1969,7 +1997,7 @@ const Studio = {
       } catch (e) {
         console.warn('Trennen', e);
         this.fehlgeschlagen = song.id;
-        this.zeige(e.message === 'kein Modell' ? 'Trenner fehlt in der Karte' : e.message === 'kein Mitschnitt' ? 'Mitschnitt fehlt' : 'Trennen ging nicht');
+        this.zeige({ 'kein Modell': 'Trenner nicht erreichbar', offline: 'Trenner braucht einmal Internet', 'Modell kaputt': 'Trenner kam kaputt an', 'kein Mitschnitt': 'Mitschnitt fehlt' }[e.message] || 'Trennen ging nicht');
       } finally { this.rechnet = null; if (ansicht === 's-band') zeichneBand(); }
     })());
   },
