@@ -1,0 +1,110 @@
+// Läuft als Worker: Tempo und Tonhöhe einer Spur (Stereo, 44,1 kHz) ändern, ohne das andere mitzuziehen.
+// Nachricht: { l, r, tempo, halbtoene, art: 'pv' | 'wsola' } → Antwort { l, r }
+// pv: Phase-Vocoder mit Phasenkopplung an den Spitzen (für Töne), danach auf die Tonhöhe umgetastet.
+// wsola: Stücke im Original suchen, die nahtlos passen (für Schlagzeug: Anschläge bleiben scharf, Tonhöhe bleibt).
+'use strict';
+const N = 2048, HS = 512;
+const FENSTER = new Float64Array(N); for (let n = 0; n < N; n++) FENSTER[n] = 0.5 - 0.5 * Math.cos(2 * Math.PI * n / N);
+const REV = new Uint32Array(N), COS = new Float64Array(N / 2), SIN = new Float64Array(N / 2);
+{ const b = Math.log2(N); for (let i = 0; i < N; i++) { let r = 0; for (let k = 0; k < b; k++) r |= ((i >> k) & 1) << (b - 1 - k); REV[i] = r; }
+  for (let i = 0; i < N / 2; i++) { COS[i] = Math.cos(2 * Math.PI * i / N); SIN[i] = Math.sin(2 * Math.PI * i / N); } }
+function fft(re, im, invers) {
+  for (let i = 0; i < N; i++) { const j = REV[i]; if (j > i) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+  const vz = invers ? 1 : -1;
+  for (let len = 2; len <= N; len <<= 1) { const h = len >> 1, st = N / len;
+    for (let i = 0; i < N; i += len) for (let k = 0; k < h; k++) { const wr = COS[k * st], wi = vz * SIN[k * st], a = i + k, b = a + h;
+      const xr = re[b] * wr - im[b] * wi, xi = re[b] * wi + im[b] * wr; re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi; } }
+}
+const ZWEIPI = 2 * Math.PI, INV = 1 / ZWEIPI;
+
+// Phase-Vocoder: beide Kanäle in einer komplexen FFT (links real, rechts imaginär). faktor = Ausgabelänge / Eingabelänge
+function vocoder(l, r, faktor) {
+  const n = l.length, ha = HS / faktor, frames = Math.ceil(n / ha) + 1, laenge = frames * HS + N;
+  const ol = new Float64Array(laenge), or = new Float64Array(laenge), wsum = new Float64Array(laenge);
+  const re = new Float64Array(N), im = new Float64Array(N), B = N / 2 + 1;
+  const mag = [new Float64Array(B), new Float64Array(B)], ph = [new Float64Array(B), new Float64Array(B)];
+  const alt = [new Float64Array(B), new Float64Array(B)], syn = [new Float64Array(B), new Float64Array(B)], aus = [new Float64Array(B), new Float64Array(B)];
+  const spitze = new Int32Array(B), sp = new Int32Array(B); let erster = true;
+  for (let m = 0; m < frames; m++) {
+    const pos = Math.round(m * ha) - N / 2;
+    for (let i = 0; i < N; i++) { const j = pos + i, w = FENSTER[i]; re[i] = j >= 0 && j < n ? l[j] * w : 0; im[i] = j >= 0 && j < n ? r[j] * w : 0; }
+    fft(re, im, false);
+    for (let k = 0; k < B; k++) {   // die beiden Kanäle auseinandernehmen
+      const k2 = (N - k) % N, xr = re[k], xi = im[k], yr = re[k2], yi = -im[k2];
+      const lr = (xr + yr) / 2, li = (xi + yi) / 2, rr = (xi - yi) / 2, ri = -(xr - yr) / 2;
+      mag[0][k] = Math.sqrt(lr * lr + li * li); ph[0][k] = Math.atan2(li, lr); mag[1][k] = Math.sqrt(rr * rr + ri * ri); ph[1][k] = Math.atan2(ri, rr);
+    }
+    const haEcht = m === 0 ? ha : Math.round(m * ha) - Math.round((m - 1) * ha);
+    for (let c = 0; c < 2; c++) {
+      const M = mag[c], P = ph[c], A = alt[c], S = syn[c], O = aus[c];
+      if (erster) { for (let k = 0; k < B; k++) S[k] = P[k]; }
+      else for (let k = 0; k < B; k++) { const w = ZWEIPI * k / N; let d = P[k] - A[k] - w * haEcht; d -= ZWEIPI * Math.round(d * INV); let x = S[k] + (w + d / haEcht) * HS; S[k] = x - ZWEIPI * Math.round(x * INV); }
+      // Phasenkopplung: jedes Fach folgt der Spitze, zu der es gehört (klingt weniger hallig)
+      let zahl = 0; for (let k = 1; k < B - 1; k++) if (M[k] > M[k - 1] && M[k] >= M[k + 1]) sp[zahl++] = k;
+      if (!zahl) spitze.fill(-1);
+      else for (let j = 0, von = 0; j < zahl; j++) { const bis = j + 1 < zahl ? (sp[j] + sp[j + 1] + 1) >> 1 : B; for (let k = von; k < bis; k++) spitze[k] = sp[j]; von = bis; }   // Einflussbereich: bis zur Mitte zwischen zwei Spitzen
+      for (let k = 0; k < B; k++) { const q = spitze[k]; O[k] = q < 0 || q === k ? S[k] : S[q] + (P[k] - P[q]); }
+      for (let k = 0; k < B; k++) A[k] = P[k];
+    }
+    erster = false;
+    // wieder zusammensetzen: Y = L + i·R
+    for (let k = 0; k < B; k++) {
+      const lr = mag[0][k] * Math.cos(aus[0][k]), li = mag[0][k] * Math.sin(aus[0][k]), rr = mag[1][k] * Math.cos(aus[1][k]), ri = mag[1][k] * Math.sin(aus[1][k]);
+      re[k] = lr - ri; im[k] = li + rr;
+      if (k > 0 && k < N / 2) { re[N - k] = lr + ri; im[N - k] = -li + rr; }
+    }
+    fft(re, im, true);
+    const o = m * HS;
+    for (let i = 0; i < N; i++) { const w = FENSTER[i]; ol[o + i] += re[i] / N * w; or[o + i] += im[i] / N * w; wsum[o + i] += w * w; }
+  }
+  const soll = Math.round(n * faktor), L = new Float32Array(soll), R = new Float32Array(soll);
+  for (let i = 0; i < soll; i++) { const j = i + N / 2, w = wsum[j] > 1e-6 ? wsum[j] : 1; L[i] = ol[j] / w; R[i] = or[j] / w; }
+  return [L, R];
+}
+
+// WSOLA: Ausgabe in Stücken von 1024, jedes Stück dort im Original genommen, wo es am besten an das vorige anschließt
+function wsola(l, r, faktor) {
+  const n = l.length, F = 1024, H = F / 2, TOL = 256, soll = Math.round(n * faktor), frames = Math.ceil(soll / H) + 2;
+  const ol = new Float64Array(frames * H + F), or = new Float64Array(frames * H + F), wsum = new Float64Array(frames * H + F);
+  const w = new Float64Array(F); for (let i = 0; i < F; i++) w[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / F);
+  const mono = new Float32Array(n); for (let i = 0; i < n; i++) mono[i] = l[i] + r[i];
+  let vorher = 0;
+  for (let m = 0; m < frames; m++) {
+    const nominal = Math.round(m * H / faktor); let best = nominal;
+    if (m > 0) {   // das natürliche Weiterlaufen des vorigen Stücks soll zum neuen Stück passen
+      const ziel = vorher + H; let bestWert = -Infinity;
+      for (let d = -TOL; d <= TOL; d += 2) {
+        const p = nominal + d; if (p < 0 || p + F > n) continue;
+        let s = 0; for (let i = 0; i < H; i += 2) s += mono[p + i] * (ziel + i < n ? mono[ziel + i] : 0);
+        if (s > bestWert) { bestWert = s; best = p; }
+      }
+    }
+    const o = m * H;
+    for (let i = 0; i < F; i++) { const j = best + i; if (j < 0 || j >= n) continue; ol[o + i] += l[j] * w[i]; or[o + i] += r[j] * w[i]; wsum[o + i] += w[i]; }
+    vorher = best;
+  }
+  const L = new Float32Array(soll), R = new Float32Array(soll);
+  for (let i = 0; i < soll; i++) { const s = wsum[i] > 1e-6 ? wsum[i] : 1; L[i] = ol[i] / s; R[i] = or[i] / s; }
+  return [L, R];
+}
+
+// Umtasten (kubisch): Länge geteilt durch v, Tonhöhe mal v
+function umtasten(x, v) {
+  const n = Math.floor(x.length / v), y = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const t = i * v, j = Math.floor(t), f = t - j, a = x[j - 1] ?? x[j], b = x[j], c = x[j + 1] ?? b, d = x[j + 2] ?? c;
+    y[i] = b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a)));
+  }
+  return y;
+}
+
+self.onmessage = (e) => {
+  const { l, r, tempo, halbtoene, art, id } = e.data, v = 2 ** (halbtoene / 12);
+  let L, R;
+  if (art === 'wsola' || halbtoene === 0) {
+    [L, R] = tempo === 1 ? [l, r] : art === 'wsola' ? wsola(l, r, 1 / tempo) : vocoder(l, r, 1 / tempo);
+  } else {
+    [L, R] = vocoder(l, r, v / tempo); L = umtasten(L, v); R = umtasten(R, v);
+  }
+  self.postMessage({ id, l: L, r: R }, [L.buffer, R.buffer]);
+};
