@@ -39,6 +39,18 @@ Gäste spielen über den Gastgeber: Tasten, Schläge und Teller-Bewegungen gehen
 
 **Speichern:** ☰ → Song als MP3 (160 kbit/s, mit lamejs, LGPL, liegt als `lame.min.js` bei und wird erst beim Speichern geladen) oder als WAV.
 
+## Raster, Noten bearbeiten, sauberes Mikrofon (0.5)
+
+**Raster (Quantisieren):** Jede Spur hat unter ⚙ „Im Takt einrasten“: Aus, ¼, ⅛, 1⁄16, Triolen, dazu „Nur halb“ (zieht nur den halben Weg, klingt lockerer). Noten werden so gespeichert, wie sie gespielt wurden; das Raster wirkt erst beim Abspielen und Zeichnen. Man kann es also jederzeit umstellen oder ausschalten, ohne etwas zu verlieren. „Im Takt“ bei den Pads legt nur fest, womit eine neue Spur anfängt. Ton-Spuren (Beatbox, Klopfen) rasten auch ein: Loopwerk sucht die Einsätze, schiebt jeden auf die nächste Rasterlinie und streckt die Stücke dazwischen passend (Tonhöhe bleibt).
+
+**Klavierrolle:** ⚙ einer Noten- oder Schlagzeug-Spur zeigt die Rolle, jetzt zum Anfassen. Leere Stelle tippen setzt eine Note, Note ziehen verschiebt sie in Zeit und Tonhöhe, am rechten Ende ziehen ändert die Länge, leere Stelle ziehen blättert. Unter der Rolle dieselben Schritte als Knöpfe (‹ › wählt die Note, ◀ ▶ ▼ ▲, kürzer/länger, 🗑), damit es auch mit Controller und Tastatur geht. Töne der Song-Tonart sind hell, die anderen dunkel. Beim Abspielen läuft ein Strich mit.
+
+**Mikrofon hört die eigenen Spuren nicht mehr:** Wer über Lautsprecher aufnimmt, hat sonst die laufenden Loops in jeder neuen Spur, und es wird Schicht für Schicht matschiger. Auf den Echo-Filter des Browsers ist kein Verlass. Loopwerk schreibt deshalb beim Aufnehmen mit, was aus dem Lautsprecher kommt (gleiche Uhr wie das Mikrofon), und rechnet es danach heraus (`DSP.echoWeg`): Verzug und Raumklang als bestes Filter schätzen (Wiener-Lösung per Levinson, zweiter Durchgang gewichtet auf Stellen ohne Stimme, z. B. das Einzählen), abziehen, den Rest je Frequenz herunterregeln. Das läuft in einem Worker (`dsp.js` lädt sich dort selbst), damit der Takt nicht stolpert. Schalter unter ☰ → Mikrofon; dort steht auch, was die letzte Aufnahme ergab.
+
+**Verzug gemessen statt geschätzt:** Aus demselben Echo ergibt sich, wie lange der Ton vom Lautsprecher bis in die Aufnahme braucht. Diesen Wert nimmt Loopwerk ab dann zum Ausrichten neuer Aufnahmen (☰ zeigt „Gerät gemessen: … ms“). „Aufnahme-Versatz“ bleibt als Feinregler obendrauf.
+
+Gemessen mit Testsignalen: Verzug auf unter 0,1 ms genau, Echo ohne Stimme 20–55 dB leiser, mit lauter Stimme darüber rund 10 dB. Mit echtem Handy-Lautsprecher und Mikrofon noch nicht ausprobiert.
+
 ## Was automatisch passiert
 
 - **Tempo:** Die erste Spur gibt das Tempo vor (erkannt per Einsatz-Hüllkurve und Autokorrelation). Jede weitere Spur wird ohne Tonhöhenänderung darauf gestreckt (WSOLA). BPM jederzeit änderbar, alle Spuren ziehen mit.
@@ -52,7 +64,7 @@ Gäste spielen über den Gastgeber: Tasten, Schläge und Teller-Bewegungen gehen
 
 | Quelle | Weg |
 |---|---|
-| Eigene Aufnahme | Mikrofon im Takt, mit Echo-Unterdrückung (der Beat bleibt draußen) |
+| Eigene Aufnahme | Mikrofon im Takt; die laufenden Spuren werden nach der Aufnahme herausgerechnet |
 | YouTube, SoundCloud | Link einfügen, eingebetteter Spieler, **Mitschneiden**: am Computer genau über den Tab-Ton (`getDisplayMedia`), am Handy übers Mikrofon. Danach Zuschnitt |
 | Freie Musik | Openverse (Jamendo, Freesound, ccMixter, Wikimedia …) und Internet Archive, ohne Schlüssel. Direkt geladen, wenn der Server es erlaubt, sonst beim Abspielen mitgeschnitten. Urheber und Lizenz stehen unter ☰ → Quellen |
 | Datei | jede Ton- oder Videodatei |
@@ -71,7 +83,9 @@ Hochformat: Teile-Kette, darunter umschaltbar „Spuren“ oder „Beat & Pads�
 ## Grenzen dieses Entwurfs
 
 - Ausprobiert mit erzeugten Testsignalen, Fake-Mikrofon und dem Runde-Prüfstand. Mit echten YouTube- und SoundCloud-Links und echter Musik noch nicht.
-- Die Verzögerung von Mikrofon und Lautsprecher ist geschätzt. Passt eine Aufnahme nicht genau, hilft „Versatz“ in der Spur oder „Aufnahme-Versatz“ im Menü.
+- Die Verzögerung von Mikrofon und Lautsprecher wird gemessen, sobald einmal über Lautsprecher aufgenommen wurde; vorher (und mit Kopfhörern) ist sie geschätzt. Passt eine Aufnahme nicht genau, hilft „Versatz“ in der Spur oder „Aufnahme-Versatz“ im Menü.
+- Gäste einer Runde nehmen weiter ohne Herausrechnen auf: der Ton kommt vom Gerät des Gastgebers, ihr Gerät weiß nicht, was gerade lief.
+- Verzerrt der Lautsprecher stark (kleines Handy, sehr laut), bleibt ein Rest der laufenden Spuren hörbar.
 - Der Tab-Mitschnitt braucht in der CoMsole `display-capture` im Spielrahmen (ist eingetragen) und Chrome oder Edge am Computer. Safari und Handys nehmen das Mikrofon.
 - Schütteln braucht einen Bewegungssensor (Handy). Am iPhone fragt der Browser einmal um Erlaubnis.
 - Tonart-Erkennung verwechselt manchmal Dur und die parallele Moll-Tonart. Für das Angleichen ist das egal (gleiche Töne), nur der Name stimmt dann nicht.
@@ -79,7 +93,8 @@ Hochformat: Teile-Kette, darunter umschaltbar „Spuren“ oder „Beat & Pads�
 
 ## Nächste Schritte
 
-- Echte Links und Musik durchtesten, Latenz je Gerät einmessen (Klick abspielen und mit dem Mikro zurückhören).
+- Echte Links und Musik durchtesten. Herausrechnen und gemessenen Verzug auf echten Handys prüfen (iPhone, Android, Bluetooth-Box).
+- Rolle: mehrere Noten auf einmal wählen, Anschlagstärke ändern, Rückgängig.
 - Gesang vom Beat trennen (Stimme/Instrument), Handshake hat dafür schon Ideen.
 - Mehr Pads-Sätze (808, Vocal-Chops) und Fills am Teilende.
 - Scratch eines Gastes auch auf seinem eigenen Gerät aufnehmen; Laufzeit zum Gastgeber ausmessen.
