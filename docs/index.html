@@ -985,7 +985,7 @@ async function spiele(id) {
   Runde.da(rundenSpielId);
   const k = karten.find((x) => x.id === id);
   const f = document.createElement('iframe');
-  f.allow = 'gamepad; fullscreen; autoplay; microphone; display-capture';
+  f.allow = 'gamepad; fullscreen; autoplay; microphone; display-capture; midi'; // display-capture: Loopwerk schneidet Tab-Ton mit, midi: Keyboard für Loopwerk
   f.src = `spiel/${encodeURIComponent(id)}/index.html${zusatz}`;
   $('#buehne').replaceChildren(f);
   $('#geraet').hidden = true; $('#spiel').hidden = false; $('#pause').hidden = true;
