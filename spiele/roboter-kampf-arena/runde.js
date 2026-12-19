@@ -2,10 +2,13 @@
 //
 // In einer Runde (mehrere CoMsolen, siehe REGELN.md) gibt es nur die Arena, und zwar als Mehrspieler-Arena für bis zu
 // sechs Menschen. Der Gastgeber (Platz 0) legt Energiegrenze, Arena und Spielart fest. Jeder baut seinen Bot in der
-// Garage auf seinem eigenen Gerät und schickt ihn ab. Gekämpft wird beim Gastgeber, denn die 3D-Physik rechnet nur ein
-// Gerät: Während des Kampfs wird jedes Gast-Gerät zum Controller (Stick, Waffe, Aufrichten, Sprint, Schleichen, Modus,
-// Menü) mit einer kleinen Karte der Arena. Die Arena selbst (Lobby, Aufstellung) steht in src/rundeView.js.
-// Beim Gastgeber taucht jeder Gast als weiterer Controller auf (navigator.getGamepads), mit Standard-Belegung.
+// Garage auf seinem eigenen Gerät und schickt ihn ab. Gerechnet wird der Kampf beim Gastgeber, denn die 3D-Physik rechnet
+// nur ein Gerät. Jedes Gast-Gerät zeigt ihn in der echten 3D-Arena mit, aus der Sicht seines Bots, mit der Touch-Steuerung
+// der Arena darüber (src/mitsehen.js). Was der Gast drückt, geht von hier als Controller an den Gastgeber: Dort taucht
+// jeder Gast als weiterer Controller auf (navigator.getGamepads), mit Standard-Belegung.
+// Kann ein Gast-Gerät die Arena nicht aufbauen, bekommt es stattdessen die einfache Fernsteuerung aus dieser Datei (Stick,
+// Waffe, Aufrichten, Boost, Langsam, Zurück, Menü) mit einer kleinen Karte der Arena.
+// Die Arena selbst (Lobby, Aufstellung) steht in src/rundeView.js.
 //
 //   Gast → Gastgeber   sende { t: 'hallo' }                       Gast ist da und will den Stand der Lobby
 //                      sende { t: 'bot', konfig, aussehen, tuning } Bot ist fertig (oder { t: 'bot', weg: true }: baut wieder)
@@ -14,7 +17,8 @@
 //   Gastgeber → Gast   sende { t: 'arena', … }                     Stand der Lobby: Energie, Arena, Spielart, wer bereit ist
 //                      sende { t: 'ergebnis', titel }              wer den letzten Kampf gewonnen hat
 //                      funke { t: 's', … }                         was gerade läuft, welchen Bot der Gast fährt, wo alle Bots
-//                                                                   stehen (5-mal pro Sekunde)
+//                                                                   stehen (5-mal pro Sekunde, für die Karte)
+//                      kampf, kbot, z, fx, kende                   der Kampf zum Mitsehen (src/mitsehen.js)
 //                      sende { t: 'rumble', d, s }                 Rütteln wie beim echten Controller
 //
 // Die Spielseite (src/rundeView.js) redet über window.RKA_RUNDE mit dieser Datei. Ohne Runde (oder allein in der Runde)
@@ -37,9 +41,12 @@
     // Runden-Arena an? Beim Gastgeber, sobald jemand mitspielt; ein Gast ist immer in der Runde
     an: () => runde.ich !== 0 || (runde.spieler || []).length > 1,
     sende: (d, an) => runde.sende(d, an),
+    funke: (d, an) => runde.funke(d, an), // schnell, darf verloren gehen
     beiNachricht: null, // (daten, von) => …   setzt src/rundeView.js
     beiSpielern: null,  // (spieler) => …
     beiFern: null,      // Gast: (an) => …     die Fernsteuerung liegt über dem Spiel (an) oder ist wieder weg
+    sicht: null,        // Gast: () => true, solange das Spiel den Kampf selbst zeigt (src/mitsehen.js)
+    eingabe: null,      // Gast: () => { k, x, y }  was auf der Touch-Steuerung der Arena gedrückt wird
     abholen(f) { this.beiNachricht = f; for (const [d, von] of schlange.splice(0)) f(d, von); },
   };
   const weiter = (d, von) => { if (bruecke.beiNachricht) bruecke.beiNachricht(d, von); else schlange.push([d, von]); };
@@ -110,9 +117,13 @@
   // Außerhalb des Kampfs läuft auf dem Gast-Gerät das Spiel selbst (Lobby und Garage, src/rundeView.js). Sobald der
   // Gastgeber einen Kampf startet, legt sich die Fernsteuerung darüber; nach dem Kampf geht sie wieder weg.
   function fernsteuerung() {
-    const K = { waffe: 0, auf: 1, modus: 3, schleich: 4, sprint: 5, start: 9, hoch: 12, runter: 13, links: 14, rechts: 15 };
+    // zurueck ist der linke Trigger: beim Gastgeber volle Fahrt rückwärts, der Stick lenkt
+    const K = { waffe: 0, auf: 1, modus: 3, schleich: 4, sprint: 5, zurueck: 6, start: 9, hoch: 12, runter: 13, links: 14, rechts: 15 };
     const FARBEN = ['#3a86ff', '#ff3b4a', '#2ec27e', '#f6c343', '#a35cff', '#ff8a1f']; // Teamfarben wie in src/mehrspieler.js
-    let knoepfe = 0, lx = 0, ly = 0, stand = null, sichtbar = false;
+    let knoepfe = 0, lx = 0, ly = 0, stand = null, sichtbar = false, kampfSeit = 0;
+    // Zeigt das Spiel den Kampf selbst (3D-Arena mit Touch-Steuerung)? Dann bleibt diese Fernsteuerung weg.
+    const sicht = () => { try { return !!(bruecke.sicht && bruecke.sicht()); } catch { return false; } };
+    const dran = () => sichtbar || sicht(); // dieses Gerät steuert gerade einen Bot beim Gastgeber
     const tasten = new Set();
     const css = `
       html.rka-fern, html.rka-fern body { margin: 0; height: 100%; background: #14110e; color: #f2ece2; font: 600 15px/1.3 system-ui, -apple-system, sans-serif;
@@ -144,8 +155,8 @@
           <div class="stick"><i></i><small>Fahren</small></div>
           <div class="knoepfe">
             <button class="gross" data-k="waffe">Waffe</button>
-            <button data-k="sprint">Sprint</button><button data-k="schleich">Schleichen</button>
-            <button data-k="auf">Aufrichten</button><button data-k="modus">Modus</button>
+            <button data-k="sprint">Boost</button><button data-k="schleich">Langsam</button>
+            <button data-k="auf">Aufrichten</button><button data-k="zurueck">Zurück</button>
             <div class="kreuz"><button data-k="links">◀</button><button data-k="hoch">▲</button><button data-k="runter">▼</button><button data-k="rechts">▶</button><button data-k="start">☰</button></div>
           </div>
         </div>`;
@@ -174,29 +185,34 @@
       stick.addEventListener('pointermove', (e) => { if (e.pointerId === finger) zieh(e); });
       const los = (e) => { if (e.pointerId !== finger) return; finger = null; lx = ly = 0; knauf.style.transform = ''; };
       stick.addEventListener('pointerup', los); stick.addEventListener('pointercancel', los);
-      document.addEventListener('contextmenu', (e) => { if (sichtbar) e.preventDefault(); });
+      document.addEventListener('contextmenu', (e) => { if (dran()) e.preventDefault(); });
       // Tastatur am Gast-Gerät: WASD/Pfeile, Leertaste Waffe, R Aufrichten, Umschalt Sprint, C Schleichen, Q Modus, Enter Menü
       const TASTE = { ' ': 'waffe', r: 'auf', shift: 'sprint', c: 'schleich', q: 'modus', enter: 'start' };
       // Nur solange die Fernsteuerung zu sehen ist – sonst gehören die Tasten dem Spiel (Garage, Namensfeld)
       addEventListener('keydown', (e) => {
-        if (!sichtbar) return;
+        if (!dran()) return;
         tasten.add(e.key.toLowerCase());
         if (TASTE[e.key.toLowerCase()] || e.key.startsWith('Arrow')) e.preventDefault();
         e.stopImmediatePropagation();
       }, true);
-      addEventListener('keyup', (e) => { tasten.delete(e.key.toLowerCase()); if (sichtbar) e.stopImmediatePropagation(); }, true);
+      addEventListener('keyup', (e) => { tasten.delete(e.key.toLowerCase()); if (dran()) e.stopImmediatePropagation(); }, true);
       addEventListener('blur', () => tasten.clear());
 
       // 30-mal pro Sekunde während des Kampfs: Stand an den Gastgeber (Touch, Tastatur und ein echter Controller am
       // Gast-Gerät zusammen). Nach dem Kampf geht noch einmal „nichts gedrückt“ raus.
       let zuletzt = false;
       setInterval(() => {
-        if (!sichtbar) {
+        if (!dran()) {
           if (zuletzt) { zuletzt = false; knoepfe = 0; lx = ly = 0; tasten.clear(); runde.funke({ t: 'pad', k: 0, a: [0, 0] }, 0); }
           return;
         }
         zuletzt = true;
         let k = knoepfe, x = lx, y = ly;
+        // Touch-Steuerung der Arena (Mitsehen): Stick nach Himmelsrichtung, Waffe, Aufrichten, Boost, Langsam, Zurück
+        let e = null;
+        try { e = !sichtbar && bruecke.eingabe ? bruecke.eingabe() : null; } catch { /* Spiel noch nicht so weit */ }
+        if (e) { k |= e.k | 0; x = +e.x || 0; y = +e.y || 0; }
+        const seite = e && e.seite < 0 ? -1 : 1; // −1: Dieses Gerät schaut von hinten in die Arena, der Stick zeigt für den Gastgeber andersherum
         for (const [t, n] of Object.entries(TASTE)) if (tasten.has(t)) k |= 1 << K[n];
         const h = (a, b) => (tasten.has(a) || tasten.has(b) ? 1 : 0);
         const tx = h('d', 'arrowright') - h('a', 'arrowleft'), ty = h('s', 'arrowdown') - h('w', 'arrowup');
@@ -206,7 +222,7 @@
           for (const p of navigator.getGamepads ? navigator.getGamepads() : []) {
             if (!p || !p.connected) continue;
             p.buttons.forEach((b, i) => { if (i < 18 && (b.pressed || b.value > 0.5)) k |= 1 << i; });
-            if (Math.hypot(p.axes[0] || 0, p.axes[1] || 0) > 0.14) { x = p.axes[0]; y = p.axes[1]; }
+            if (Math.hypot(p.axes[0] || 0, p.axes[1] || 0) > 0.14) { x = p.axes[0] * seite; y = p.axes[1] * seite; }
           }
         } catch { /* kein Controller */ }
         runde.funke({ t: 'pad', k, a: [r2(x), r2(y)] }, 0);
@@ -242,7 +258,10 @@
         if (karte.width !== Math.round(w * dpr) || karte.height !== Math.round(h * dpr)) { karte.width = Math.round(w * dpr); karte.height = Math.round(h * dpr); }
         g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
         const alt = !stand || performance.now() - stand.zeit > 2500;
-        zeige(!alt && !!stand.kampf);
+        // Erst einen Moment warten: Meist baut das Spiel gleich die 3D-Arena auf und zeigt den Kampf selbst
+        const kampf = !alt && !!stand.kampf;
+        if (!kampf) kampfSeit = 0; else if (!kampfSeit) kampfSeit = performance.now();
+        zeige(kampf && !sicht() && performance.now() - kampfSeit > 2500);
         if (!sichtbar) return;
         lage.textContent = stand.mensch < 0 ? 'Kampf läuft – du schaust diesmal zu'
           : stand.pause ? 'Pause' : `Du fährst Spieler ${stand.mensch + 1}`;

@@ -3608,3 +3608,8 @@ body[data-runde] #menue-knopf, body[data-runde] #fp-anzeige { display: none; }
 .runde-mein img { width: 120px; height: 80px; }
 .runde-mein small { display: flex; }
 .runde-mein.zu-viel { border-color: var(--rot); }
+
+/* Mitsehen in der CoMsole-Runde (src/mitsehen.js): Gast-Geräte zeigen den Kampf des Gastgebers.
+   Die Pause gehört dem Gastgeber – beim Gast bleibt vom Pausenmenü nur „Weiter“. */
+.pause-menue.gast .pause-haupt > :not(:first-child), .pause-menue.gast .pause-haupt > :first-child > :not(.primaer) { display: none; }
+.mit-warten { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%); z-index: 6; padding: 8px 16px; border-radius: 3px; background: #071a2ef0; border: 1px solid #5f89b3; color: #eef5fc; font-weight: 600; letter-spacing: 0.04em; white-space: nowrap; }

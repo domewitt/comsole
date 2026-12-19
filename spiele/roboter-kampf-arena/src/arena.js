@@ -31,6 +31,7 @@ import { turnierMixin, GRADE } from './turnier.js';
 import { gesprochenerName } from './namenWalze.js';
 import { mehrMixin } from './mehrView.js';
 import { rundeMixin } from './rundeView.js';
+import { mitsehenMixin } from './mitsehen.js';
 import { storyMixin } from './storyView.js';
 import { replayMixin } from './replay.js';
 import { Sichtschutz } from './sicht.js';
@@ -561,7 +562,7 @@ export class Arena {
   }
 
   introKamera() {
-    const blick = new V(this.kameraZiel.x, 0, this.kameraZiel.z - this.zoom * 0.12);
+    const blick = new V(this.kameraZiel.x, 0, this.kameraZiel.z - (this.kameraSeite || 1) * this.zoom * 0.12);
     const { pos, ziel } = introPose(this.ligaStil(), this.intro.t / this.intro.dauer, this.kamera.position.clone(), blick);
     this.kamera.position.copy(pos);
     this.kamera.lookAt(ziel);
@@ -831,6 +832,8 @@ export class Arena {
   // Aktionen im Kampf – Tastatur und Controller lösen dieselben aus
   aktion(name) {
     if (!this.laeuft) return;
+    // Gast einer CoMsole-Runde: Der Kampf läuft beim Gastgeber – nur die Pause geht (als Start-Knopf) zu ihm
+    if (this.puppe) { if (name === 'pause') this.mitStartKnopf(); return; }
     if (name === 'rotor' && this.modus === 'manuell') this.waffeAn = !this.waffeAn;
     if (name === 'modus') {
       const liste = Object.keys(MODI);
@@ -1100,6 +1103,9 @@ export class Arena {
     if (!erster && p?.benutzt) m.eingabe = 'pad';
     if (!erster && ['vor', 'zurueck', 'links', 'rechts', 'waffe'].some((x) => halt(belegung[x]))) m.eingabe = 'tasten';
     const padAktiv = !!touch || (!!p?.verbunden && (erster ? this.eingabe === 'pad' : m.eingabe === 'pad'));
+    // Fernsteuerung eines Gasts in der CoMsole-Runde (runde.js): immer Richtungssteuerung und Standard-Knöpfe – die
+    // Einstellungen des Gastgebers für seinen eigenen Controller gelten für sie nicht
+    const fern = !touch && /\(CoMsole Platz \d+\)$/.test(String(p?.roh?.id || ''));
     const modus = erster ? this.modus : 'auto';
     let gas, lenk;
     if (padAktiv) {
@@ -1118,7 +1124,7 @@ export class Arena {
         const x = clamp(p.lx + kreuzLenk, -1, 1);
         lenk = Math.sign(x) * Math.abs(x) ** 1.5 * (0.8 + 0.2 * Math.abs(gas));
         if (gas < -0.15) lenk = -lenk; // rückwärts wie beim Auto: Stick nach rechts zieht das Heck nach rechts
-      } else if (mag > 0 && this.app.spiel.stick === 'rc') {
+      } else if (mag > 0 && this.app.spiel.stick === 'rc' && !fern) {
         // Fernsteuerung (wählbar): Stick nach vorn = Gas, zurück = rückwärts, links/rechts = lenken – aus Sicht des Bots
         gas = -p.ly;
         const rueck = gas < -0.15 ? -1 : 1; // rückwärts wie beim Auto lenken
@@ -1163,7 +1169,7 @@ export class Arena {
     // Gelenkwaffe: Leertaste / ✕ gedrückt halten; bei Auto-Attack zusätzlich automatisch, sobald der Gegner im Wirkbereich ist
     // Die Kanone schießt einmal je Tastendruck – gedrückt halten ist kein Dauerfeuer
     // Touch-Knöpfe hängen an den Standardknöpfen, ein echter Controller folgt der Belegung
-    const knopf = (id, standard) => (touch ? !!p?.an(standard) : padAn(p, id));
+    const knopf = (id, standard) => (touch || fern ? !!p?.an(standard) : padAn(p, id));
     const taste = halt(belegung.waffe) || knopf('waffe', KNOPF.kreuz);
     let arm = taste;
     if (sp.sonder?.typ === 'kanone') { const neu = arm && !m.schussVorher; m.schussVorher = arm; arm = neu; }
@@ -1424,10 +1430,10 @@ export class Arena {
     const auf = this.aufstellung();
     this.kampf = { art: this.kampfArt, ...auf };
     const n = auf.liste.length;
-    this.liga = ligaFuer(this.kampfArt, this.app.spiel, auf.stufe);
+    this.liga = auf.liga || ligaFuer(this.kampfArt, this.app.spiel, auf.stufe); // auf.liga: Gast einer CoMsole-Runde, die Halle des Gastgebers
     this.arenaFuer(n);
     if (this.optikKey !== this.optikSchluessel()) this.baueArenaOptik();
-    this.plaetze = startPlaetze(auf.teams, A, this.gefahrenOrte());
+    this.plaetze = auf.plaetze || startPlaetze(auf.teams, A, this.gefahrenOrte());
     this.neueWelt(n);
     this.baueStartfelder();
     const zweiMenschen = auf.liste.some((t) => t.mensch > 0);
@@ -1437,10 +1443,11 @@ export class Arena {
       b.mensch = t.mensch ?? null;
       b.raus = null;
       b.daten = t.daten || null;
-      if (b.mensch === null) b.pilot = new Pilot(t.pilot, b, null, this, t.seed);
+      if (b.mensch === null && !this.puppe) b.pilot = new Pilot(t.pilot, b, null, this, t.seed); // Puppen (src/mitsehen.js) fährt der Gastgeber
       return b;
     });
-    this.spieler = this.bots.find((b) => b.mensch === 0);
+    // auf.ich: Als Gast einer CoMsole-Runde ist der eigene Bot nicht der von Spieler 1 (src/mitsehen.js)
+    this.spieler = this.bots.find((b) => b.mensch === (auf.ich ?? 0)) || this.bots[0];
     this.gegner = this.naechsterFeind(this.spieler) || this.bots[1];
     this.fansEinkleiden();
     this.pilot = this.gegner.pilot;
@@ -1519,10 +1526,11 @@ export class Arena {
     const tu = this.kampfArt === 'turnier' ? this.app.spiel.turnier : null, kl = tu && GRADE[tu.grad];
     const turnier = tu ? { format: tu.format, klasse: kl && (kl.energie === Infinity ? 'offen' : String(kl.energie)), preis: kl?.preis,
       spieltag: tu.spieltag, tage: tu.plan?.length, menschen: zweiMenschen, forschung: tu.bau === 'forschung', zweier: !!tu.zweier } : null;
-    kommentar.start(this, { art: this.kampfArt, stufe: auf.stufe ?? this.stufe, boss: !!gd?.boss, legende: !!gd?.legende, anzahl: n, aufbau, modus, runde, turnier, story: this.kampf?.story, halle: this.arenaId,
+    if (!this.puppe) kommentar.start(this, { art: this.kampfArt, stufe: auf.stufe ?? this.stufe, boss: !!gd?.boss, legende: !!gd?.legende, anzahl: n, aufbau, modus, runde, turnier, story: this.kampf?.story, halle: this.arenaId,
       kampfname: this.kampfArt === 'leiter' ? gesprochenerName(this.app.spiel?.aussehen) : null });
     this.tutHalt = false;
     this.app.tutorial?.kampfStart(this);
+    this.mitKampfSenden(); // CoMsole-Runde: Die Gäste sehen den Kampf auf ihrem Gerät mit (src/mitsehen.js)
   }
 
   // ---------- Spielschleife ----------
@@ -1531,6 +1539,7 @@ export class Arena {
     // Controller auch außerhalb der Arena erkennen – sonst passiert in Garage und Forschung beim Tastendruck nichts
     this.padUpdate();
     this.touch.update();
+    this.mitTakt(); // CoMsole-Runde: Lage der Bots an die Gäste
     if (!this.aktiv) return;
     // Zeitlupe nach kritischen Treffern: kurz fast stehen, dann langsam, dann wieder normal
     let faktor = 1;
@@ -1546,12 +1555,14 @@ export class Arena {
     const dt = echt * faktor;
     // tutHalt: das Tutorial erklärt gerade etwas – die Welt steht still, und der Kommentar wartet mit
     if (this.intro && (this.intro.t += echt) >= this.intro.dauer) this.introEnde();
-    if (this.laeuft && !this.pause && !this.tutHalt && !this.intro) this.simuliere(dt);
+    // Gast einer CoMsole-Runde: Der Gastgeber rechnet, hier folgen die Bots nur seinen Lagebildern (src/mitsehen.js)
+    if (this.puppe) this.mitSchritt(echt);
+    else if (this.laeuft && !this.pause && !this.tutHalt && !this.intro) this.simuliere(dt);
     // Halle: Publikum wippt (beim Jubel stärker), Lichtkegel schwenken, Flammen flackern, im Stadion Feuerwerk
     this.jubel = Math.max(this.laeuft ? 0.12 : 0, this.jubel - echt * 0.45 * Math.max(0.3, this.jubel));
     const choreo = !!this.intro || !!(this.siegerShow && [...this.siegerShow.sieger].some((b) => b.teamNr === this.spieler?.teamNr));
     this.umgebung?.update(echt, (this.umgebungZeit += echt), { jubel: this.jubel, feuerwerk: !!this.intro || !!this.siegerShow, choreo, kamera: this.kamera });
-    if (this.laeuft && !this.tutHalt) kommentar.takt(this);
+    if (this.laeuft && !this.tutHalt && !this.puppe) kommentar.takt(this);
     if (this.kampf?.art === 'tutorial') this.app.tutorial?.arenaTick(this);
     this.tonUpdate();
     for (const b of [...(this.bots || []), ...(this.hausbots || [])]) b.sync(dt);
@@ -3256,12 +3267,14 @@ export class Arena {
     this.zoom = this.zoom === undefined ? zoomZiel : this.zoom + (zoomZiel - this.zoom) * Math.min(1, dt * tempo);
     this.kameraZiel.lerp(mitte.setY(0), Math.min(1, dt * (this.zeitlupe > 0 ? 5 : 8)));
     const zf = this.zoom * (this.formMal || 1);
-    this.kamera.position.set(this.kameraZiel.x * 0.7, zf * (this.kippH || 0.95), this.kameraZiel.z + zf * (this.kippZ || 1.05));
+    // kameraSeite −1: Gast einer CoMsole-Runde, dessen Bot auf der hinteren Seite startet – er schaut von dort (src/mitsehen.js)
+    const seite = this.kameraSeite || 1;
+    this.kamera.position.set(this.kameraZiel.x * 0.7, zf * (this.kippH || 0.95), this.kameraZiel.z + seite * zf * (this.kippZ || 1.05));
     if (this.wackeln > 0) {
       this.kamera.position.add(new V((Math.random() - 0.5), (Math.random() - 0.5), (Math.random() - 0.5)).multiplyScalar(this.wackeln));
       this.wackeln = Math.max(0, this.wackeln - dt * 0.15);
     }
-    this.kamera.lookAt(this.kameraZiel.x, 0, this.kameraZiel.z - zf * 0.12);
+    this.kamera.lookAt(this.kameraZiel.x, 0, this.kameraZiel.z - seite * zf * 0.12);
     if (this.intro && this.bots) this.introKamera();
   }
 
@@ -3288,8 +3301,9 @@ export class Arena {
   // Kameraposition für Bildmitte und Zoom (wie in kameraUpdate)
   kameraSetzen(kam, mitte, zoom) {
     zoom *= this.formMal || 1;
-    kam.position.set(mitte.x * 0.7, zoom * (this.kippH || 0.95), mitte.z + zoom * (this.kippZ || 1.05));
-    kam.lookAt(mitte.x, 0, mitte.z - zoom * 0.12);
+    const seite = this.kameraSeite || 1;
+    kam.position.set(mitte.x * 0.7, zoom * (this.kippH || 0.95), mitte.z + seite * zoom * (this.kippZ || 1.05));
+    kam.lookAt(mitte.x, 0, mitte.z - seite * zoom * 0.12);
     kam.updateMatrixWorld();
   }
 
@@ -3389,7 +3403,7 @@ export class Arena {
 
   hudNamen() {
     const zwei = this.menschen?.length > 1;
-    const wer = (b) => (b.mensch === 0 ? (zwei ? ' (Spieler 1)' : ' (du)') : b.mensch > 0 ? ` (Spieler ${b.mensch + 1})` : '');
+    const wer = (b) => (b === this.spieler && b.mensch != null && !zwei && !this.mitZuschauer ? ' (du)' : b.mensch != null ? ` (Spieler ${b.mensch + 1})` : '');
     this.hudSeiten[0].name.textContent = `${this.spieler.name}${wer(this.spieler)}`;
     this.hudSeiten[1].name.textContent = `${this.gegner.name}${wer(this.gegner)}`;
     // Im Mehrspieler trägt das Feld die Teamfarbe des Gegners, den man gerade im Blick hat
@@ -3406,7 +3420,7 @@ export class Arena {
       const z = { bot: b, balken: el('i'), name: el('span', {}, b.name), status: el('small') };
       z.box = el('div', { class: `tn ${b === this.spieler ? 'ich' : ''}`, style: `--team:${TEAM_FARBEN[b.teamNr]}` },
         el('b', { class: 'tn-punkt' }), z.name, el('span', { class: 'tn-balken' }, z.balken), z.status);
-      if (b.mensch !== null) z.name.textContent = `${b.name} · ${b.mensch === 0 && this.menschen.length < 2 ? 'du' : `S${b.mensch + 1}`}`;
+      if (b.mensch !== null) z.name.textContent = `${b.name} · ${b === this.spieler && this.menschen.length < 2 && !this.mitZuschauer ? 'du' : `S${b.mensch + 1}`}`;
       box.append(z.box);
       return z;
     });
@@ -3529,7 +3543,9 @@ export class Arena {
     }
     const pad = this.eingabe === 'pad';
     const auf = this.spieler.aufrichter.stufe ? ` · ${pad ? '○' : 'R'} aufrichten` : '';
-    const hilfe = this.eingabe === 'touch' ? ''
+    const hilfe = this.eingabe === 'touch' || this.mitZuschauer ? ''
+      // Gast einer CoMsole-Runde: Seine Tasten gehen über runde.js als Controller an den Gastgeber
+      : this.puppe ? 'WASD fahren · Leertaste Waffe · R aufrichten · Umschalt Boost · C langsam · Enter Pause'
       : pad
       ? `△ Modus · ${this.spieler.arm ? '✕ Gelenkwaffe · □ Rotor' : '✕ Rotor an/aus'}${auf} · Options Pause`
       : `Q Modus · ${this.spieler.arm ? 'Leertaste Gelenkwaffe · E Rotor' : 'Leertaste Rotor an/aus'}${auf} · T Telemetrie`;
@@ -3819,4 +3835,4 @@ export class Arena {
   }
 }
 
-Object.assign(Arena.prototype, finisherMixin({ get A() { return A; } }), leichtFinisherMixin({ get A() { return A; } }), mehrMixin({ ARENEN }), rundeMixin({ ARENEN }), turnierMixin({ ARENEN }), storyMixin({ ARENEN }), replayMixin());
+Object.assign(Arena.prototype, finisherMixin({ get A() { return A; } }), leichtFinisherMixin({ get A() { return A; } }), mehrMixin({ ARENEN }), rundeMixin({ ARENEN }), mitsehenMixin(), turnierMixin({ ARENEN }), storyMixin({ ARENEN }), replayMixin());

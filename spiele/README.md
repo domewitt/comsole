@@ -49,7 +49,7 @@ Zum Ausprobieren ohne CoMsole einfach die `index.html` öffnen. Viele haben Test
 sh spiele/roboter-kampf-arena/presse.sh
 ```
 
-In einer Runde rechnet die Arena nur beim Gastgeber. Jedes andere Gerät wird zur Fernsteuerung (`roboter-kampf-arena/runde.js`): Stick, Waffe und die übrigen Knöpfe, dazu eine Karte der Arena. Beim Gastgeber erscheint jeder Gast als weiterer Controller, im Mehrspieler-Menü schaltet man ihn wie einen Controller dazu.
+In einer Runde rechnet die Arena nur beim Gastgeber. Jedes andere Gerät zeigt den Kampf in der 3D-Arena mit, aus der Sicht seines Bots (`roboter-kampf-arena/src/mitsehen.js`), und steuert dort mit Stick, Waffe und den übrigen Knöpfen (`roboter-kampf-arena/runde.js`). Beim Gastgeber erscheint jeder Gast als weiterer Controller, im Mehrspieler-Menü schaltet man ihn wie einen Controller dazu.
 
 ## Fernlenker
 
@@ -74,7 +74,7 @@ In einer Runde rechnet die Arena nur beim Gastgeber. Jedes andere Gerät wird zu
 
 ## Runde: Spiele auf mehreren Geräten
 
-Für Runden gebaut (`"runde": true`): Flitzer, Fernlenker, Luftkissen, Tipp-Duell, Wortbrücke, Wort-Trow, Loopwerk und die Roboter Kampf Arena (als Fernsteuerung). Bei Luftkissen, Tipp-Duell, Wortbrücke und Wort-Trow rechnet der Gastgeber (Platz 0), die anderen Geräte schicken ihm ihre Eingaben und zeigen seinen Stand. Allein oder ohne CoMsole laufen alle wie bisher.
+Für Runden gebaut (`"runde": true`): Flitzer, Fernlenker, Luftkissen, Tipp-Duell, Wortbrücke, Wort-Trow, Loopwerk und die Roboter Kampf Arena (der Gastgeber rechnet, die anderen sehen mit und steuern). Bei Luftkissen, Tipp-Duell, Wortbrücke und Wort-Trow rechnet der Gastgeber (Platz 0), die anderen Geräte schicken ihm ihre Eingaben und zeigen seinen Stand. Allein oder ohne CoMsole laufen alle wie bisher.
 
 Ausprobieren ohne zweites Gerät: `runde-pruefstand.html?spiel=luftkissen` über einen Webserver im Repo-Ordner öffnen (z. B. `python3 -m http.server`). Der Prüfstand lädt das Spiel zweimal (`&n=3` dreimal) und verbindet die Instanzen über eine nachgebaute `CoMsoleRunde`. `&namen=Anna,Ben` gibt den Plätzen Namen, `&ms=0` liefert sofort, `lauf(sekunden)` in der Konsole rechnet alle Instanzen im Gleichschritt, wenn das Fenster nicht sichtbar ist.
 
