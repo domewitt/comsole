@@ -60,6 +60,8 @@
 // Wortschwall: Buchstaben fallen paarweise in einen Setzkasten. Wer sie so legt, dass ein echtes Wort entsteht,
 // räumt es ab. Gelesen wird von links nach rechts (→), von oben nach unten (↓) und schräg (↘ und ↗).
 // Wörter ab drei Buchstaben zählen. Rutschen danach neue Wörter zusammen, gibt es eine Kette mit mehr Punkten.
+// Hilfen (seit 0.3): Ergäbe das fallende Paar an seiner Stelle ein Wort, leuchten die Fächer golden und das Wort steht
+// über dem Kasten. Jedes zweite Paar passt zu dem, was schon liegt. Der Anfang ist ruhiger, eine Stufe dauert 10 Wörter.
 //
 // Steuerung:  links/rechts schieben · runter schneller · hoch (oder Y) ganz runter · A dreht rechts, B links · X legt das Paar zur Seite
 // Handy:      ziehen schiebt, nach unten ziehen lässt es schneller fallen, nach oben wischen ganz runter, tippen dreht,
@@ -125,7 +127,8 @@ const WERT = {};
 'GOMBW'.split('').forEach((b) => WERT[b] = 2);
 'CFKZP'.split('').forEach((b) => WERT[b] = 3);
 'VÜÄÖJ'.split('').forEach((b) => WERT[b] = 4);
-const JOKER_ALLE = 26;   // jeder so-und-so-vielte Buchstabe ist ein Joker
+const JOKER_ALLE = 20;   // jeder so-und-so-vielte Buchstabe ist ein Joker
+const HILFE = 0.5;       // so oft passt ein neues Paar zu dem, was schon im Kasten liegt (ergibt irgendwo ein Wort)
 
 // ---------- Feld ----------
 const SP = 7, ZE = 12;            // Spalten, Zeilen
@@ -229,7 +232,64 @@ function neuerStein() {
   const b = beutel.pop();
   return { b, joker: false, wert: WERT[b] || 1, dy: 0, rot: 0 };
 }
+// Ein Paar, das irgendwo im Kasten ein Wort ergibt. Probiert Buchstaben nach ihrer Häufigkeit, bis eins passt.
+function hilfsPaar() {
+  if (!feld.length || feld.every((z) => z.every((s) => !s))) return null;
+  const alle = [];
+  for (const b in BEUTEL) for (let i = 0; i < BEUTEL[b]; i++) alle.push(b);
+  const stein = (b) => ({ b, joker: false, wert: WERT[b] || 1, dy: 0, rot: 0 });
+  for (let versuch = 0; versuch < 50; versuch++) {
+    const p = { a: stein(alle[Math.floor(Math.random() * alle.length)]), b: stein(alle[Math.floor(Math.random() * alle.length)]) };
+    if (landeWoerter(p, 0).length) return p;
+  }
+  return null;
+}
+// Alle Stellen, an denen das Paar (a, b) ein Wort ergäbe: [{ x, r, woerter }]
+function landeWoerter(p, y0) {
+  const stellen = [];
+  for (let r = 0; r < 4; r++) for (let x = 0; x < SP; x++) {
+    const w = vorschau(x, y0 + (LAGE[r][1] < 0 ? 1 : 0), r, p.a, p.b);
+    if (w && w.length) stellen.push({ x, r, woerter: w });
+  }
+  return stellen;
+}
+// Was entstünde, wenn das Paar an (x, y, r) jetzt fallen gelassen wird: die Wörter, die dann leuchten (ohne Ketten).
+// null, wenn das Paar dort gar nicht hinpasst.
+function vorschau(x, y, r, a, b) {
+  if (stoesst(x, y, r)) return null;
+  let gy = y; while (!stoesst(x, gy + 1, r)) gy++;
+  const [x2, y2] = zweiter(x, gy, r);
+  const neu = [[x, gy, a], [x2, y2, b]];
+  // Im Kasten liegt alles schon unten, nur die zwei neuen Steine rutschen noch nach (der untere zuerst)
+  neu.sort((u, v) => v[1] - u[1]);
+  const gesetzt = [];
+  for (const n of neu) {
+    let ny = n[1]; while (ny + 1 < ZE && !feld[ny + 1][n[0]]) ny++;
+    feld[ny][n[0]] = n[2]; gesetzt.push([n[0], ny]);
+  }
+  const woerter = woerterDurch(gesetzt);
+  for (const [gx, gy2] of gesetzt) feld[gy2][gx] = null;
+  return woerter;
+}
+// Wörter, die durch eine der Zellen gehen (schneller als das ganze Feld zu durchsuchen)
+function woerterDurch(zellen) {
+  const treffer = [];
+  for (const [dx, dy, zeichen] of RICHTUNGEN) for (const [cx, cy] of zellen) {
+    let x0 = cx, y0 = cy;
+    while (x0 - dx >= 0 && x0 - dx < SP && y0 - dy >= 0 && y0 - dy < ZE && feld[y0 - dy][x0 - dx]) { x0 -= dx; y0 -= dy; }
+    const lauf = [];
+    for (let x = x0, y = y0; x >= 0 && x < SP && y >= 0 && y < ZE && feld[y][x]; x += dx, y += dy) lauf.push([x, y]);
+    const k = lauf.findIndex(([x, y]) => x === cx && y === cy);
+    for (let i = 0; i <= k; i++) for (let j = lauf.length; j > k && j - i >= 3; j--) {
+      const zs = lauf.slice(i, j), w = istWort(zs.map(([x, y]) => feld[y][x]));
+      if (w && !treffer.some((t) => t.wort === w && t.zellen[0][0] === zs[0][0] && t.zellen[0][1] === zs[0][1])) treffer.push({ wort: w, zellen: zs, richtung: zeichen });
+    }
+  }
+  // Nur die längsten: ein Wort, das ganz in einem anderen steckt, fällt weg
+  return treffer.filter((t) => !treffer.some((u) => u !== t && u.zellen.length > t.zellen.length && t.zellen.every(([x, y]) => u.zellen.some(([a, b]) => a === x && b === y))));
+}
 function neuesPaar() {
+  if (Math.random() < HILFE) { const h = hilfsPaar(); if (h) return h; }
   let a = neuerStein(), b = neuerStein();
   // Zwei Mitlaute hintereinander sind schwer zu verbauen: dann einen Selbstlaut aus dem Beutel vorziehen
   const selbst = (s) => s.joker || 'AEIOUÄÖÜ'.includes(s.b);
@@ -241,6 +301,7 @@ function neuesPaar() {
 }
 function setzePaar(p) {
   paar = { x: 3, y: 1, r: 0, a: p.a, b: p.b };
+  vorschauMerk.schluessel = '';   // der Kasten hat sich geändert
   fallZeit = 0; liegtZeit = 0; schuebe = 0;
   if (stoesst(paar.x, paar.y, paar.r)) { spielEnde(); return false; }
   return true;
@@ -265,7 +326,7 @@ function naechstesPaar() {
   abgelegt = false;
   setzePaar(p);
 }
-function fallTakt() { return Math.max(0.1, 0.85 * Math.pow(0.88, stufe - 1)); }   // Sekunden je Zeile
+function fallTakt() { return Math.max(0.12, 1.1 * Math.pow(0.9, stufe - 1)); }   // Sekunden je Zeile
 
 function bewege(dx, dy) {
   if (!paar || phase !== 'fallen') return false;
@@ -394,7 +455,7 @@ function pruefeFeld() {
   if (kette > 1) effekte.push({ art: 'kette', text: 'Kette ×' + kette, x: SP / 2, y: ZE / 2, t: 0, dauer: 1.2 });
   punkte += summe;
   const alteStufe = stufe;
-  stufe = 1 + Math.floor(woerter / 8);
+  stufe = 1 + Math.floor(woerter / 10);
   if (stufe > alteStufe) effekte.push({ art: 'kette', text: 'Stufe ' + stufe, x: SP / 2, y: ZE / 2 + 1.4, t: 0, dauer: 1.4 });
   const laengste = Math.max(...treffer.map((t) => t.wort.length));
   klangWort(laengste, kette); summen(20 + 10 * kette);
@@ -716,6 +777,14 @@ function steineZeichnen() {
     g.restore();
   }
 }
+// Die Vorschau wird nur neu gerechnet, wenn sich das Paar bewegt oder dreht
+let vorschauMerk = { schluessel: '', woerter: null };
+function aktuelleVorschau() {
+  if (!paar || phase !== 'fallen') return null;
+  const schluessel = paar.x + ',' + paar.y + ',' + paar.r;
+  if (vorschauMerk.schluessel !== schluessel) vorschauMerk = { schluessel, woerter: vorschau(paar.x, paar.y, paar.r, paar.a, paar.b) };
+  return vorschauMerk.woerter;
+}
 function paarZeichnen() {
   if (!paar) return;
   const { x, y, z } = L;
@@ -725,6 +794,22 @@ function paarZeichnen() {
   if (gy !== paar.y && !paar.ohneGeist) {
     letter(x + paar.x * z, y + gy * z, z, paar.a.b, 0, 'geist');
     letter(x + gx2 * z, y + gy2 * z, z, paar.b.b, 0, 'geist');
+  }
+  // Vorschau: Ergäbe das Paar hier ein Wort, leuchten dessen Fächer golden und das Wort steht auf dem Rahmen über dem Kasten
+  const v = paar.ohneGeist ? null : aktuelleVorschau();
+  if (v && v.length) {
+    const puls = 0.55 + 0.25 * Math.sin(zeit * 6);
+    g.save(); g.strokeStyle = FARBE.gold; g.lineWidth = Math.max(2, z * 0.09); g.globalAlpha = puls;
+    g.shadowColor = FARBE.gold; g.shadowBlur = z * 0.4;
+    for (const t of v) for (const [cx, cy] of t.zellen) { rundRechteck(x + cx * z + z * 0.06, y + cy * z + z * 0.06, z * 0.88, z * 0.88, z * 0.14); g.stroke(); }
+    g.restore();
+    const zeile = v.map((t) => t.richtung + ' ' + t.wort).join('   ');
+    // Auf dem oberen Holzrahmen, damit es das fallende Paar nicht verdeckt
+    const gr = passendGross(zeile, SP * z * 0.96, z * 0.48, 900);
+    g.save(); g.font = '900 ' + Math.round(gr) + 'px ' + SCHRIFT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    g.strokeStyle = FARBE.tinte; g.lineWidth = gr * 0.25; g.strokeText(zeile, x + SP * z / 2, y - z * 0.12);
+    g.fillStyle = FARBE.gold; g.fillText(zeile, x + SP * z / 2, y - z * 0.12);
+    g.restore();
   }
   // Sanft zwischen den Zeilen gleiten
   const glatt = stoesst(paar.x, paar.y + 1, paar.r) ? 0 : Math.min(1, fallZeit / fallTakt()) * 0.35;

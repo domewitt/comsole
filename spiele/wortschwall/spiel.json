@@ -2,13 +2,15 @@
   "format": 1,
   "id": "wortschwall",
   "titel": "Wortschwall",
-  "version": "0.2",
+  "version": "0.4",
   "von": "CoMsole",
+  "serie": "Minispiele",
+  "nummer": 11,
   "spieler": [1, 1],
   "art": "Wortspiel",
   "controller": true,
   "touch": true,
   "farbe": "#d8452f",
   "abgeleitet_von": null,
-  "datum": "2026-12-17"
+  "datum": "2026-12-20"
 }

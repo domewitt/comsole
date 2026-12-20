@@ -5,7 +5,7 @@
   "version": "1.6",
   "von": "CoMsole",
   "serie": "Minispiele",
-  "nummer": 4,
+  "nummer": 1,
   "spieler": [
     2,
     8
@@ -16,5 +16,5 @@
   "touch": true,
   "farbe": "#f3ecdc",
   "abgeleitet_von": null,
-  "datum": "2026-12-17"
+  "datum": "2026-12-20"
 }

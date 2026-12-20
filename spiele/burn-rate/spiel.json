@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "id": "burn-rate",
+  "titel": "Burn Rate",
+  "version": "0.3",
+  "von": "CoMsole",
+  "serie": "Minispiele",
+  "nummer": 13,
+  "spieler": [
+    1,
+    5
+  ],
+  "art": "Teamspiel",
+  "runde": true,
+  "controller": true,
+  "touch": true,
+  "farbe": "#ee7a22",
+  "abgeleitet_von": null,
+  "datum": "2026-12-16"
+}

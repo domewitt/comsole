@@ -2,15 +2,15 @@
   "format": 1,
   "id": "stapelturm",
   "titel": "Stapelturm",
-  "version": "1.1",
+  "version": "1.3",
   "von": "CoMsole",
   "serie": "Minispiele",
-  "nummer": 7,
+  "nummer": 3,
   "spieler": [1, 1],
   "art": "Geschick",
   "controller": true,
   "touch": true,
   "farbe": "#e89ac4",
   "abgeleitet_von": null,
-  "datum": "2026-12-12"
+  "datum": "2026-12-20"
 }
