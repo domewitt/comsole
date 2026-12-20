@@ -140,8 +140,8 @@ function streckeLaden(nr) {
   // Kisten
   for (const k of spiel.kisten) szene.remove(k.mesh);
   const kGeo = new THREE.BoxGeometry(1.8, 1.8, 1.8);
-  const kTex = T.kistenSeite();
-  const kMat = new THREE.MeshStandardMaterial({ map: kTex, emissiveMap: kTex, emissive: '#ffffff', emissiveIntensity: 0.3, roughness: 0.35 });
+  const kTex = T.kartonKiste();
+  const kMat = new THREE.MeshStandardMaterial({ map: kTex, roughness: 0.85 });
   spiel.kisten = st.kisten.map((k, n) => {
     const mesh = new THREE.Mesh(kGeo, kMat); mesh.position.set(k.x, k.y, k.z); mesh.castShadow = einst.grafik > 0;
     szene.add(mesh);
@@ -1405,4 +1405,4 @@ start();
 // Für den Runde-Prüfstand (spiele/runde-pruefstand.html): lauf(sekunden) rechnet alle Instanzen im Gleichschritt
 window.schritt = (dt) => { ein.aktualisieren(); if (fernAn()) { fernSteuern(dt); fernZeichnen(); return; } menueEingabe(dt); fernFunken(dt); if (rennen && !steht()) rennSchritt(dt); };
 // Für Prüfungen von außen (Konsole, Playwright)
-window.fernlenker = { spiel, einst, kamera: () => sichten[0] && sichten[0].kamera, kameraSchritt: (dt) => sichten[0] && sichten[0].festAn && festeKamera(sichten[0], 0, dt), get rennen() { return rennen; }, get modus() { return modus; }, rennSchritt, lokale: () => lokale, losFahren, zurAuswahl, mitmachen, ein, fernSetzen, fernZiel: () => fernZiel, rad, dreh, set autopilot(v) { autopilot = v; } };
+window.fernlenker = { spiel, einst, kamera: () => sichten[0] && sichten[0].kamera, kameraSchritt: (dt) => sichten[0] && sichten[0].festAn && festeKamera(sichten[0], 0, dt), get rennen() { return rennen; }, get modus() { return modus; }, rennSchritt, rennenStarten, aufstellung, lokale: () => lokale, losFahren, zurAuswahl, mitmachen, ein, fernSetzen, fernZiel: () => fernZiel, rad, dreh, set autopilot(v) { autopilot = v; } };
