@@ -5,6 +5,7 @@
 // Brücken, Kisten, Turbo-Felder, Tribüne mit Publikum und die Landschaft drumherum.
 import * as THREE from 'three';
 import * as T from './textur.js';
+import { baueUnterbau } from './unterbau.js';
 import { baueBande, baueTunnel, baueZimmer, rollendeBaelle, DINGE, STREU } from './bastel.js';
 
 // ---------- Themen: die fünf Zimmer ----------
@@ -12,31 +13,31 @@ import { baueBande, baueTunnel, baueZimmer, rollendeBaelle, DINGE, STREU } from 
 // tunnel: woraus die Tunnelbögen sind, deko: Riesen-Gegenstände drumherum (bastel.js), innen: Zimmer mit Wänden.
 const THEMEN = {
   garten: {
-    fahrbahn: 'bretter', boden: 'gras', kerbe: ['#e8453c', '#f5f5f0'], wand: 'topf', sockel: 'holz', tunnel: 'tonrohr', maehen: true, glanz: 0.75,
+    fahrbahn: 'bretter', boden: 'gras', kerbe: ['#e8453c', '#f5f5f0'], wand: 'topf', sockel: 'holz', tunnel: 'tonrohr', randstein: 'ziegel', rampe: 'brett', maehen: true, glanz: 0.75,
     himmel: ['#5b9be0', '#d7ebff'], nebel: '#cfe4f7',
     sonne: { farbe: '#fff1d6', staerke: 3.2, richtung: [-0.55, 1, 0.45] }, umgebung: ['#cfe6ff', '#3f6b2a', 0.9],
     deko: [['grashalm', 900], ['gaensebluemchen', 50], ['kiesel', 40], ['blumentopf', 10], ['giesskanne', 2], ['gartenzwerg', 6], ['schlauch', 2], ['kohl', 12], ['teich', 1], ['zaun', 1]], grip: 0.98, bloom: 0.25,
   },
   wohnzimmer: {
-    fahrbahn: 'krepp', boden: 'teppich', kerbe: ['#f1e2b4', '#d8c48e'], wand: 'buecher', sockel: 'buecher', tunnel: 'buch', innen: ['#e9dcc0', '#dccaa4'], glanz: 0.9,
+    fahrbahn: 'krepp', boden: 'teppich', kerbe: ['#f1e2b4', '#d8c48e'], wand: 'buecher', sockel: 'buecher', tunnel: 'buch', randstein: 'lineal', rampe: 'buchdeckel', innen: ['#e9dcc0', '#dccaa4'], glanz: 0.9,
     himmel: ['#f3e6cc', '#d9c4a0'], nebel: '#e4d3b2',
     sonne: { farbe: '#ffe2b0', staerke: 2.8, richtung: [0.6, 1, 0.3] }, umgebung: ['#fff0d6', '#7a3a2a', 1.0],
     deko: [['sofa', 1], ['pflanze', 3], ['zeitschrift', 8], ['buchstapel', 6], ['tasse', 3], ['kissen', 4], ['fernbedienung', 2], ['wollknaeuel', 3]], grip: 1.02, bloom: 0.2,
   },
   kueche: {
-    fahrbahn: 'backpapier', boden: 'fliesen', kachel: 30, kerbe: ['#e8453c', '#ffffff'], wand: 'dosen', sockel: 'holz', tunnel: 'rolle', innen: ['#f3efe2', '#e2dac2'], glanz: 0.85,
+    fahrbahn: 'backpapier', boden: 'fliesen', kachel: 30, kerbe: ['#e8453c', '#ffffff'], wand: 'dosen', sockel: 'holz', tunnel: 'rolle', randstein: 'karo', rampe: 'schneidebrett', innen: ['#f3efe2', '#e2dac2'], glanz: 0.85,
     himmel: ['#fbf6ea', '#e6dcc4'], nebel: '#efe6d2',
     sonne: { farbe: '#fff4e0', staerke: 3.0, richtung: [-0.4, 1, 0.55] }, umgebung: ['#ffffff', '#8a5a3a', 1.0],
     deko: [['apfel', 10], ['zucker', 16], ['tasse', 4], ['topf', 2], ['kochloeffel', 3], ['kruemel', 60], ['kuehlschrank', 1], ['erbse', 30]], grip: 0.93, bloom: 0.2,
   },
   spielzimmer: {
-    fahrbahn: 'spielstrasse', boden: 'puzzle', kachel: 44, kerbe: ['#ffd23f', '#3a8ce0'], wand: 'bausteine', sockel: 'bauklotz', tunnel: 'bogen', innen: ['#d8ecf7', '#c3dff0'], glanz: 0.95,
+    fahrbahn: 'spielstrasse', boden: 'puzzle', kachel: 44, kerbe: ['#ffd23f', '#3a8ce0'], wand: 'bausteine', sockel: 'bauklotz', tunnel: 'bogen', randstein: 'noppen', rampe: 'grundplatte', innen: ['#d8ecf7', '#c3dff0'], glanz: 0.95,
     himmel: ['#e6f4fb', '#c6e0ef'], nebel: '#d6eaf5',
     sonne: { farbe: '#ffffff', staerke: 3.0, richtung: [0.45, 1, 0.5] }, umgebung: ['#ffffff', '#5a6a9a', 1.0],
     deko: [['bauklotz', 34], ['wuerfel', 6], ['teddy', 2], ['buntstift', 12], ['murmel', 24], ['ball', 3], ['kreisel', 3]], grip: 1, bloom: 0.25,
   },
   bad: {
-    fahrbahn: 'mosaik', boden: 'badfliesen', kachel: 26, kerbe: ['#ffffff', '#2d7fd0'], wand: 'handtuch', sockel: 'fliese', tunnel: 'klorolle', innen: ['#cfe5e8', '#b7d6db'], glanz: 0.38,
+    fahrbahn: 'mosaik', boden: 'badfliesen', kachel: 26, kerbe: ['#ffffff', '#2d7fd0'], wand: 'handtuch', sockel: 'fliese', tunnel: 'klorolle', randstein: 'zahnpasta', rampe: 'seife', innen: ['#cfe5e8', '#b7d6db'], glanz: 0.38,
     himmel: ['#f1fafb', '#d2e8ea'], nebel: '#e2f1f3',
     sonne: { farbe: '#f4fbff', staerke: 2.2, richtung: [0.3, 1, 0.6] }, umgebung: ['#ffffff', '#5a8a9a', 0.75],
     deko: [['klopapier', 6], ['ente', 6], ['seife', 6], ['shampoo', 7], ['zahnbecher', 2], ['badematte', 1], ['pfuetze', 8], ['wanne', 1]], grip: 0.8, bloom: 0.12,
@@ -153,8 +154,17 @@ export function baueStrecke(def, qualitaet = 1) {
   fahrbahn.receiveShadow = true;
   gruppe.add(fahrbahn);
 
+  // Rampen und Brücken: eigenes Brett obendrauf (Buchdeckel, Schneidebrett, Bausteinplatte ...), mit sichtbarer Kante
+  if (thema.rampe) {
+    const hochR = (k) => P[k].y > 0.35 && P[(k + 1) % N].y > 0.35;
+    const rampeMat = new THREE.MeshStandardMaterial({ map: T.rampe(thema.rampe), roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const r = new THREE.Mesh(band(-halb - 0.35, halb + 0.35, 0.03, 4, 1, hochR), rampeMat);
+    r.receiveShadow = true; gruppe.add(r);
+    for (const sg of [-1, 1]) { const k = new THREE.Mesh(wand(sg * (halb + 0.35), (y) => y - 0.25, (y) => y + 0.03, 4, hochR), rampeMat); k.castShadow = schatten; gruppe.add(k); }
+  }
+
   // Randsteine nur in den Kurven, wie an echten Strecken
-  const kerbeMat = new THREE.MeshStandardMaterial({ map: T.kerbe(...thema.kerbe), roughness: 0.6 });
+  const kerbeMat = new THREE.MeshStandardMaterial({ map: thema.randstein ? T.kerbeArt(thema.randstein) : T.kerbe(...thema.kerbe), roughness: 0.6 });
   // Randstein dort, wo die Krümmung in der Nähe groß genug ist (mit etwas Vorlauf vor und nach der Kurve)
   const kurvig = new Uint8Array(N);
   for (let i = 0; i < N; i++) if (Math.abs(kruemmung[i]) > 0.28) for (let k = -3; k <= 14; k++) kurvig[(i + k + N) % N] = 1;
@@ -205,17 +215,19 @@ export function baueStrecke(def, qualitaet = 1) {
   const rand0 = halb + BANDE_ABSTAND + 1;
   strecke.grenzen = { minX: minX - rand0, maxX: maxX + rand0, minZ: minZ - rand0, maxZ: maxZ + rand0, mitteX: (minX + maxX) / 2, mitteZ: (minZ + maxZ) / 2 };
   const gz = strecke.grenzen;
+  baueUnterbau(strecke, qualitaet);
+  const unten = strecke.unten;
   const groesse = Math.max(gz.maxX - gz.minX, gz.maxZ - gz.minZ) + 260;
   const bodenTex = bs.map.clone(); bodenTex.needsUpdate = true; bodenTex.repeat.set(groesse / (thema.kachel || 16), groesse / (thema.kachel || 16));
   const bodenRel = bs.normalMap.clone(); bodenRel.needsUpdate = true; bodenRel.repeat.set(groesse / (thema.kachel || 16), groesse / (thema.kachel || 16));
   const bodenMesh = new THREE.Mesh(new THREE.PlaneGeometry(groesse, groesse), new THREE.MeshStandardMaterial({ map: bodenTex, normalMap: bodenRel, roughness: 1, color: '#ffffff' }));
   bodenMesh.rotation.x = -Math.PI / 2;
-  bodenMesh.position.set(gz.mitteX, -0.03, gz.mitteZ);
+  bodenMesh.position.set(gz.mitteX, unten - 0.03, gz.mitteZ);
   bodenMesh.receiveShadow = true;
   gruppe.add(bodenMesh);
   if (thema.maehen) { // gemähte Streifen im Rasen
     const m = new THREE.Mesh(new THREE.PlaneGeometry(gz.maxX - gz.minX + 120, gz.maxZ - gz.minZ + 80), new THREE.MeshStandardMaterial({ map: T.maehStreifen(18), transparent: true, depthWrite: false, roughness: 1 }));
-    m.rotation.x = -Math.PI / 2; m.position.set(gz.mitteX, -0.025, gz.mitteZ); m.receiveShadow = true; m.renderOrder = -1;
+    m.rotation.x = -Math.PI / 2; m.position.set(gz.mitteX, unten - 0.025, gz.mitteZ); m.receiveShadow = true; m.renderOrder = -1;
     gruppe.add(m);
   }
 
@@ -332,12 +344,20 @@ function baueStart(st, qualitaet) {
   g.add(sg);
 
   // Tribüne aus Pappkartons, darauf Spielfiguren als Publikum
-  const frei = (q) => { const x = P[0].x + R[0].x * q, z = P[0].z + R[0].z * q; for (let j = 0; j < st.N; j += 2) if ((P[j].x - x) ** 2 + (P[j].z - z) ** 2 < (halb + 10) ** 2 && Math.abs(j - 0) > 30 && Math.abs(j - st.N) > 30) return false; return true; };
+  // Die ganze Grundfläche der Tribüne (26 lang, 7 tief) muss neben der Fahrbahn liegen, auch neben anderen Streckenteilen
+  const frei = (sg, ab) => {
+    for (let a = -13; a <= 13; a += 1.5) for (let t = 0; t <= 7; t += 1.75) {
+      const q = sg * (ab + t), x = P[0].x + R[0].x * q + F[0].x * a, z = P[0].z + R[0].z * q + F[0].z * a;
+      for (let j = 0; j < st.N; j += 2) if ((P[j].x - x) ** 2 + (P[j].z - z) ** 2 < (halb + BANDE_ABSTAND + 0.6) ** 2) return false;
+    }
+    return true;
+  };
   const hinten = R[0].z >= 0 ? 1 : -1;
-  const seite = frei(hinten * (halb + 10)) ? hinten : frei(-hinten * (halb + 10)) ? -hinten : 0;
+  let seite = 0, ab = halb + BANDE_ABSTAND + 3.2;
+  for (const versuch of [[hinten, ab], [-hinten, ab], [hinten, ab + 5], [-hinten, ab + 5]]) if (frei(versuch[0], versuch[1] - 0.6)) { [seite, ab] = versuch; break; }
   if (!seite) return;
   const tr = new THREE.Group();
-  tr.position.set(P[0].x + R[0].x * seite * (halb + BANDE_ABSTAND + 3.2), P[0].y, P[0].z + R[0].z * seite * (halb + BANDE_ABSTAND + 3.2));
+  tr.position.set(P[0].x + R[0].x * seite * ab, P[0].y, P[0].z + R[0].z * seite * ab);
   tr.rotation.y = Math.atan2(F[0].x, F[0].z) + (seite > 0 ? -Math.PI / 2 : Math.PI / 2);
   const laenge = 26, stufen = 4;
   const pappe = new THREE.MeshStandardMaterial({ map: T.fahrbahnSatz('krepp').map, color: '#e8d0a8', roughness: 0.95 });
@@ -425,7 +445,10 @@ function baueDeko(st, qualitaet) {
     }
     return best;
   };
-  const ding = (art, x, z, w, skala = 1, y = 0) => {
+  // Auf der Platte stehen Dinge oben, daneben unten auf dem Zimmerboden. Im Loch (Wasser, Schaum, Bälle) nichts.
+  const hoehe = (x, z) => (st.aufPlatte(x, z) ? 0 : st.unten);
+  const ding = (art, x, z, w, skala = 1, y = null) => {
+    if (y === null) { if (st.imLoch(x, z) && st.def.unterbau.loch !== 'glas') return new THREE.Group(); y = st.imLoch(x, z) ? st.unten : hoehe(x, z); }
     const [grp, r] = DINGE[art](zz);
     grp.position.set(x, y, z); grp.rotation.y += w; grp.scale.multiplyScalar(skala);
     if (!schatten) grp.traverse((o) => { o.castShadow = false; });
@@ -442,7 +465,8 @@ function baueDeko(st, qualitaet) {
         const z2 = T.zufallsquelle(k * 31 + 7);
         e.set(sp.kippen ? (z2() - 0.5) * sp.kippen : 0, o.w, sp.kippen ? (z2() - 0.5) * sp.kippen : 0); q.setFromEuler(e);
         const s = o.s; sk.set(s * (sp.formen ? 0.6 + z2() * 1.2 : 1), s * (sp.flach ?? 1) * (sp.formen ? 0.5 + z2() : 1), s * (sp.formen ? 0.6 + z2() * 1.4 : 1));
-        v.set(o.x, 0, o.z); m4.compose(v, q, sk); im.setMatrixAt(k, m4);
+        if (st.imLoch(o.x, o.z)) sk.setScalar(0);
+        v.set(o.x, hoehe(o.x, o.z), o.z); m4.compose(v, q, sk); im.setMatrixAt(k, m4);
         if (teil.farbig && sp.farbe) im.setColorAt(k, sp.farbe(zz));
       });
       im.castShadow = schatten && teil.schatten !== false; im.receiveShadow = true; g.add(im);
@@ -510,7 +534,7 @@ function baueDeko(st, qualitaet) {
   // Schaumbad: Schaumflocken auf den Hügeln und am Rand
   if (def.schaum) {
     const geo = new THREE.IcosahedronGeometry(1, 2), orte = [];
-    for (let i = 0; i < st.N; i += 2) for (const s of [-1, 1]) { const q = s * (st.breite / 2 + 0.8 + zz() * 3); orte.push([st.P[i].x + st.R[i].x * q, st.P[i].y + 0.2, st.P[i].z + st.R[i].z * q, 0.6 + zz() * 1.2]); }
+    for (let i = 0; i < st.N; i += 2) for (const s of [-1, 1]) { const gr = 0.6 + zz() * 1.2, q = s * (st.breite / 2 + 0.8 + gr + zz() * 3), x = st.P[i].x + st.R[i].x * q, z = st.P[i].z + st.R[i].z * q; if (abstandZurStrecke(st, x, z) < st.breite / 2 + 0.6 + gr) continue; orte.push([x, st.P[i].y + 0.2, z, gr]); }
     const im = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, transparent: true, opacity: 0.92 }), orte.length), m4 = new THREE.Matrix4();
     orte.forEach(([x, y, z, s], k) => { m4.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(s, s * 0.6, s)); im.setMatrixAt(k, m4); }); im.receiveShadow = true; g.add(im);
   }
@@ -521,7 +545,8 @@ function baueDeko(st, qualitaet) {
   for (const [art, anzahl] of liste) {
     if (STREU[art]) { streuen(art, anzahl); continue; }
     if (!DINGE[art] || art === def.mitte) continue;
-    if (art === 'zaun') { const [grp] = DINGE.zaun(); grp.position.set(minX - 20, 0, maxZ + 30); g.add(grp); continue; }
+    if (art === 'zaun') { const [grp] = DINGE.zaun(); grp.position.set(minX - 20, st.unten, maxZ + 30); g.add(grp); continue; }
+    if (art === 'wanne' && (def.id === 'schaumbad' || def.id === 'seifenrutsche')) continue;
     if (art === 'sofa' || art === 'kuehlschrank' || art === 'wanne' || art === 'badematte' || art === 'teich') {
       // groß: draußen am Rand hinten
       const f = plaetze(1, rand + 14, 50, 40, 12)[0]; if (f) ding(art, f.x, f.z, Math.atan2(f.x - (minX + maxX) / 2, f.z - (minZ + maxZ) / 2) + Math.PI, 1);

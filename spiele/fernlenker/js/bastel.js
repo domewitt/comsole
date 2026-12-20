@@ -134,6 +134,8 @@ export function baueTunnel(st, qualitaet) {
     teile.push({ geo: saeule(-1), mat: M('#e8453c', { roughness: 0.4 }) }, { geo: saeule(1), mat: M('#3a8ce0', { roughness: 0.4 }) }, { geo: oben, mat: M('#ffd23f', { roughness: 0.4 }) });
   }
   if (!teile.length) return;
+  // Buch und Bogen sind quer (x) gebaut, die Rippen stehen aber mit z quer zur Fahrbahn
+  if (art === 'buch' || art === 'bogen') for (const t of teile) t.geo.rotateY(Math.PI / 2);
   const orte = [];
   for (const [a, b] of bereiche) {
     const ia = Math.round(a * N), ib = Math.round(b * N) + (b < a ? N : 0);
@@ -476,12 +478,12 @@ export function baueZimmer(st, ctx) {
   const th = st.thema;
   if (!th.innen) return;
   const { minX, maxX, minZ, maxZ } = st.grenzen, g = st.gruppe;
-  const abstand = 46, hoehe = 34;
+  const abstand = 46, hoehe = 34 + Math.max(0, -(st.unten || 0));
   const tex = T.tapete(th.innen[0], th.innen[1]);
   const wand = (laenge, x, z, ry) => {
     const t = tex.clone(); t.needsUpdate = true; t.wrapS = THREE.RepeatWrapping; t.repeat.set(laenge / 16, 1);
     const m = new THREE.Mesh(new THREE.PlaneGeometry(laenge, hoehe), new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 }));
-    m.position.set(x, hoehe / 2 - 0.05, z); m.rotation.y = ry; m.receiveShadow = true; g.add(m);
+    m.position.set(x, hoehe / 2 - 0.05 + (st.unten || 0), z); m.rotation.y = ry; m.receiveShadow = true; g.add(m);
   };
   const b = maxX - minX + 2 * abstand, t = maxZ - minZ + 2 * abstand, mx = (minX + maxX) / 2, mz = (minZ + maxZ) / 2;
   wand(b, mx, maxZ + abstand, Math.PI);

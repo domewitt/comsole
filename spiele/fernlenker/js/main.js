@@ -484,6 +484,15 @@ function rennSchritt(dt) {
     }
   }
   for (const a of spiel.autos) if (a.itemRoll > 0) a.itemRoll -= dt;
+  // Rollende Bälle (Bällebad): wegschubsen und abprallen, jedes Gerät für seine eigenen Autos
+  for (const h of spiel.strecke.hindernisse || []) for (const a of spiel.autos) {
+    if (!spiel.gehoertMir(a) || a.fertig) continue;
+    const dx = a.x - h.x, dz = a.z - h.z, d = Math.hypot(dx, dz), r = h.r + 1.1;
+    if (d >= r || d < 1e-4 || Math.abs(a.y - h.y) > h.r + 1.5) continue;
+    const nx = dx / d, nz = dz / d, vn = a.vx * nx + a.vz * nz;
+    a.x += nx * (r - d); a.z += nz * (r - d);
+    if (vn < 0) { a.vx -= 1.6 * vn * nx; a.vz -= 1.6 * vn * nz; a.vx *= 0.8; a.vz *= 0.8; if (a.mein && vn < -6) ton.bande(-vn * 2, a); }
+  }
 
   spiel.waffen.schritt(dt, zeit);
 

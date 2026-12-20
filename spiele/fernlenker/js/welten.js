@@ -174,6 +174,36 @@ function bruecke(r) {
   }
 }
 
+// Worauf die Strecke liegt: echte Gegenstände statt Deko in der Mitte. tiefe = wie weit der Zimmerboden darunter liegt
+const UNTERBAU = {
+  teichoval: { art: 'mauer', top: 'steinplatten', tiefe: 3, loch: 'wasser' },
+  maulwurf: { art: 'beet', top: 'erde', tiefe: 4 },
+  kraeuterspirale: { art: 'mauer', top: 'erde', tiefe: 3 },
+  schlauchacht: { art: 'tisch', top: 'latten', tiefe: 14 },
+  couchtischoval: { art: 'tisch', top: 'holz', tiefe: 12, loch: 'glas' },
+  zeitschriften: { art: 'polster', top: 'sofastoff', tiefe: 9 },
+  kabelsalat: { art: 'schrank', top: 'holzdunkel', tiefe: 14 },
+  sesselacht: { art: 'polster', top: 'sesselstoff', tiefe: 10 },
+  fernsehabend: { art: 'schrank', top: 'holzdunkel', tiefe: 10 },
+  inseloval: { art: 'schrank', top: 'arbeitsplatte', tiefe: 16 },
+  spuelbecken: { art: 'schrank', top: 'arbeitsplatte', tiefe: 16 },
+  gewuerzregal: { art: 'schrank', top: 'arbeitsplatte', tiefe: 16 },
+  toasteracht: { art: 'schrank', top: 'arbeitsplatte', tiefe: 16 },
+  kuehlschrank: { art: 'regal', top: 'glas', tiefe: 12 },
+  stadion: { art: 'tisch', top: 'spieltisch', tiefe: 9 },
+  trampolin: { art: 'trampolin', top: 'trampolin', tiefe: 7 },
+  murmelbahn: { art: 'tisch', top: 'sperrholz', tiefe: 8 },
+  murmelacht: { art: 'tisch', top: 'sperrholz', tiefe: 8 },
+  baellebad: { art: 'wanne', top: 'polsterrand', tiefe: 6, loch: 'baelle' },
+  waschbeckenoval: { art: 'schrank', top: 'marmor', tiefe: 14, loch: 'becken' },
+  seifenrutsche: { art: 'wanne', top: 'keramik', tiefe: 10, loch: 'wasser' },
+  rundumsklo: { art: 'matte', top: 'flausch', tiefe: 0.8 },
+  shampooacht: { art: 'regal', top: 'glas', tiefe: 14 },
+  schaumbad: { art: 'wanne', top: 'keramik', tiefe: 10, loch: 'schaum' },
+};
+// Diese Mittelstücke ersetzt jetzt der Unterbau (man fährt auf ihnen)
+const STATT_MITTE = ['teichoval', 'couchtischoval', 'inseloval', 'baellebad', 'waschbeckenoval', 'schaumbad'];
+
 export const STRECKEN = [];
 for (const [wn, welt] of WELTEN.entries()) {
   for (const [k, r] of ROH[welt.id].entries()) {
@@ -181,6 +211,8 @@ for (const [wn, welt] of WELTEN.entries()) {
     if (r.befehle) Object.assign(def, zeichne(r.befehle));
     if (def.art === 'acht') bruecke(def);
     delete def.befehle;
+    if (UNTERBAU[def.id]) def.unterbau = UNTERBAU[def.id];
+    if (STATT_MITTE.includes(def.id)) delete def.mitte;
     STRECKEN.push(def);
   }
 }

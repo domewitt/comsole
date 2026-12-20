@@ -611,3 +611,77 @@ export function pappSchild(text) {
   g.fillStyle = '#1a1a2a'; g.fillText(text, 256, 35);
   return alsTextur(c, false);
 }
+
+// Randsteine aus Gegenständen. u quer (Breite des Randsteins), v längs (eine Kachel = 3 Einheiten)
+export function kerbeArt(art) {
+  const [c, g] = leinwand(128, 128), zz = zufallsquelle(art.length * 17);
+  if (art === 'ziegel') { // Ziegelsteine mit Fugen
+    g.fillStyle = '#d8d0c0'; g.fillRect(0, 0, 128, 128);
+    for (let y = 0; y < 128; y += 32) for (let x = (y / 32) % 2 ? -32 : 0; x < 128; x += 64) { g.fillStyle = `hsl(10,${45 + zz() * 15}%,${36 + zz() * 10}%)`; g.fillRect(x + 3, y + 3, 58, 26); }
+  } else if (art === 'lineal') { // gelbes Holzlineal mit Zentimeter-Strichen
+    g.fillStyle = '#f2c94a'; g.fillRect(0, 0, 128, 128);
+    g.fillStyle = '#1a1a1a'; for (let y = 0; y < 128; y += 4.27) { const lang = Math.round(y / 4.27) % 10 === 0 ? 70 : Math.round(y / 4.27) % 5 === 0 ? 50 : 30; g.fillRect(128 - lang, y, lang, 1.6); }
+    g.font = 'bold 18px sans-serif'; g.save(); g.translate(30, 0); g.rotate(Math.PI / 2); for (let k = 0; k < 3; k++) g.fillText(String(k + 1), k * 42.7 + 4, 0); g.restore();
+    g.fillStyle = 'rgba(120,80,20,0.25)'; g.fillRect(0, 0, 6, 128);
+  } else if (art === 'karo') { // rot-weiß kariertes Geschirrtuch
+    for (let y = 0; y < 128; y += 16) for (let x = 0; x < 128; x += 16) { g.fillStyle = ((x + y) / 16) % 2 ? '#ffffff' : '#d8382c'; g.fillRect(x, y, 16, 16); }
+    g.fillStyle = 'rgba(255,255,255,0.35)'; for (let y = 0; y < 128; y += 16) g.fillRect(0, y + 6, 128, 4);
+  } else if (art === 'noppen') { // Bausteinplatte: Noppen in wechselnden Farben
+    const f = ['#e8453c', '#ffd23f', '#3a8ce0', '#3aaa4a'];
+    for (let y = 0; y < 4; y++) { g.fillStyle = f[y % 4]; g.fillRect(0, y * 32, 128, 32); for (let x = 0; x < 4; x++) { g.fillStyle = 'rgba(0,0,0,0.25)'; g.beginPath(); g.arc(x * 32 + 17, y * 32 + 18, 10, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.arc(x * 32 + 15, y * 32 + 15, 9, 0, 7); g.fill(); g.fillStyle = f[y % 4]; g.beginPath(); g.arc(x * 32 + 16, y * 32 + 16, 8, 0, 7); g.fill(); } }
+  } else { // Zahnpasta: weiß mit roten und blauen Streifen
+    g.fillStyle = '#f8fbfc'; g.fillRect(0, 0, 128, 128);
+    for (let y = 0; y < 128; y += 64) { g.fillStyle = '#e8453c'; g.fillRect(0, y + 8, 128, 14); g.fillStyle = '#2d7fd0'; g.fillRect(0, y + 36, 128, 14); }
+  }
+  return alsTextur(c);
+}
+// Oberfläche von Rampen und Brücken: Brett, Buchdeckel, Schneidebrett, Bausteinplatte, Seife. u quer, v längs (4 Einheiten)
+export function rampe(art) {
+  const [c, g] = leinwand(256, 256), zz = zufallsquelle(art.length * 29);
+  if (art === 'brett') {
+    rauschen(g, 256, 256, '#c8935a', 0.12, zz, 9000, 2);
+    for (let k = 0; k < 26; k++) { g.strokeStyle = 'rgba(90,50,20,0.25)'; g.lineWidth = 1 + zz() * 2; g.beginPath(); const x = zz() * 256; g.moveTo(x, 0); g.bezierCurveTo(x + 8, 90, x - 8, 170, x, 256); g.stroke(); }
+    g.fillStyle = 'rgba(40,20,5,0.55)'; g.fillRect(0, 0, 4, 256); g.fillRect(252, 0, 4, 256);
+    for (const x of [16, 240]) for (const y of [30, 226]) { g.fillStyle = '#55585e'; g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); }
+  } else if (art === 'buchdeckel') {
+    g.fillStyle = '#7a1f22'; g.fillRect(0, 0, 256, 256); rauschen(g, 256, 256, 'rgba(0,0,0,0)', 0.12, zz, 8000, 1.5);
+    g.strokeStyle = '#e0b24a'; g.lineWidth = 5; g.strokeRect(18, 18, 220, 220); g.lineWidth = 2; g.strokeRect(30, 30, 196, 196);
+    g.fillStyle = '#e0b24a'; g.font = 'bold 30px Georgia, serif'; g.textAlign = 'center'; g.fillText('ROMAN', 128, 138);
+  } else if (art === 'schneidebrett') {
+    rauschen(g, 256, 256, '#e2c08a', 0.08, zz, 8000, 2);
+    for (let k = 0; k < 18; k++) { g.strokeStyle = 'rgba(120,80,40,0.18)'; g.lineWidth = 1.5; g.beginPath(); const x = zz() * 256; g.moveTo(x, 0); g.lineTo(x + (zz() - 0.5) * 10, 256); g.stroke(); }
+    for (let k = 0; k < 30; k++) { g.strokeStyle = 'rgba(90,60,30,0.3)'; g.lineWidth = 1; g.beginPath(); const x = zz() * 256, y = zz() * 256, w = zz() * 3; g.moveTo(x, y); g.lineTo(x + Math.cos(w) * 30, y + Math.sin(w) * 30); g.stroke(); }
+    g.fillStyle = 'rgba(80,50,20,0.5)'; g.fillRect(0, 0, 5, 256); g.fillRect(251, 0, 5, 256);
+  } else if (art === 'grundplatte') {
+    g.fillStyle = '#3aaa4a'; g.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const cx = x * 32 + 16, cy = y * 32 + 16; g.fillStyle = 'rgba(0,0,0,0.25)'; g.beginPath(); g.arc(cx + 1.5, cy + 2, 9, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,0.3)'; g.beginPath(); g.arc(cx - 1, cy - 1, 8.5, 0, 7); g.fill(); g.fillStyle = '#3aaa4a'; g.beginPath(); g.arc(cx, cy, 7.5, 0, 7); g.fill(); }
+  } else {
+    const gr = g.createLinearGradient(0, 0, 256, 0); gr.addColorStop(0, '#e88aa8'); gr.addColorStop(0.5, '#f8c8d6'); gr.addColorStop(1, '#e88aa8'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+    for (let k = 0; k < 30; k++) { g.fillStyle = `rgba(255,255,255,${0.25 + zz() * 0.4})`; g.beginPath(); g.arc(zz() * 256, zz() * 256, 3 + zz() * 10, 0, 7); g.fill(); }
+    g.fillStyle = 'rgba(160,60,90,0.4)'; g.font = 'bold 34px sans-serif'; g.textAlign = 'center'; g.fillText('SEIFE', 128, 140);
+  }
+  return alsTextur(c);
+}
+
+// Oberflächen der Möbel und Gegenstände, auf denen die Strecke liegt (eine Kachel = 24 Einheiten)
+export function platte(art) {
+  const [c, g] = leinwand(256, 256), zz = zufallsquelle(art.length * 41 + 3);
+  const maserung = (grund, linie, n = 34) => { rauschen(g, 256, 256, grund, 0.1, zz, 9000, 2); for (let k = 0; k < n; k++) { g.strokeStyle = linie; g.lineWidth = 1 + zz() * 2.5; g.beginPath(); const y = zz() * 256; g.moveTo(0, y); g.bezierCurveTo(80, y + (zz() - 0.5) * 20, 170, y + (zz() - 0.5) * 20, 256, y); g.stroke(); } };
+  if (art === 'holz') maserung('#b07a46', 'rgba(90,50,20,0.22)');
+  else if (art === 'holzdunkel') maserung('#5a3a22', 'rgba(20,10,0,0.3)');
+  else if (art === 'sperrholz') { maserung('#e0c08a', 'rgba(150,100,50,0.18)', 20); g.fillStyle = 'rgba(120,80,40,0.25)'; g.fillRect(0, 126, 256, 3); }
+  else if (art === 'latten') { maserung('#9a6a3a', 'rgba(60,30,10,0.25)'); for (let y = 0; y < 256; y += 32) { g.fillStyle = 'rgba(20,10,0,0.75)'; g.fillRect(0, y, 256, 4); } }
+  else if (art === 'arbeitsplatte') { rauschen(g, 256, 256, '#3a3c40', 0.35, zz, 26000, 2.2); for (let k = 0; k < 400; k++) { g.fillStyle = `rgba(230,220,200,${zz() * 0.5})`; g.fillRect(zz() * 256, zz() * 256, 2, 2); } }
+  else if (art === 'marmor') { g.fillStyle = '#f1efea'; g.fillRect(0, 0, 256, 256); for (let k = 0; k < 14; k++) { g.strokeStyle = `rgba(120,120,130,${0.1 + zz() * 0.2})`; g.lineWidth = 1 + zz() * 2; g.beginPath(); let x = zz() * 256, y = 0; g.moveTo(x, y); while (y < 256) { x += (zz() - 0.5) * 30; y += 10 + zz() * 20; g.lineTo(x, y); } g.stroke(); } }
+  else if (art === 'keramik') { const gr = g.createLinearGradient(0, 0, 256, 256); gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#e6eef2'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); }
+  else if (art === 'sofastoff') { rauschen(g, 256, 256, '#3f6f8f', 0.14, zz, 24000, 1.5); g.strokeStyle = 'rgba(20,40,60,0.55)'; g.setLineDash([6, 5]); g.lineWidth = 3; g.strokeRect(6, 6, 244, 244); g.fillStyle = 'rgba(20,40,60,0.6)'; g.beginPath(); g.arc(128, 128, 6, 0, 7); g.fill(); }
+  else if (art === 'sesselstoff') { rauschen(g, 256, 256, '#a8484a', 0.14, zz, 24000, 1.5); g.fillStyle = 'rgba(60,10,10,0.5)'; for (const [x, y] of [[64, 64], [192, 64], [64, 192], [192, 192]]) { g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); } g.strokeStyle = 'rgba(60,10,10,0.25)'; g.lineWidth = 2; g.beginPath(); g.moveTo(64, 64); g.lineTo(192, 192); g.moveTo(192, 64); g.lineTo(64, 192); g.stroke(); }
+  else if (art === 'polsterrand') { for (let x = 0; x < 256; x += 64) { g.fillStyle = ['#e8453c', '#ffd23f', '#3a8ce0', '#3aaa4a'][x / 64]; g.fillRect(x, 0, 64, 256); } rauschen(g, 256, 256, 'rgba(0,0,0,0)', 0.08, zz, 6000, 1.5); }
+  else if (art === 'spieltisch') { g.fillStyle = '#f4f1e8'; g.fillRect(0, 0, 256, 256); for (let k = 0; k < 18; k++) { g.strokeStyle = ['#e8453c', '#3a8ce0', '#3aaa4a', '#ffb020'][k % 4]; g.globalAlpha = 0.35; g.lineWidth = 2 + zz() * 3; g.beginPath(); const x = zz() * 256, y = zz() * 256; g.moveTo(x, y); g.bezierCurveTo(x + 30, y - 20, x + 40, y + 30, x + 70 * (zz() - 0.3), y + 50 * (zz() - 0.3)); g.stroke(); } g.globalAlpha = 1; }
+  else if (art === 'trampolin') { g.fillStyle = '#1c1e22'; g.fillRect(0, 0, 256, 256); g.strokeStyle = 'rgba(255,255,255,0.07)'; g.lineWidth = 1; for (let k = 0; k < 256; k += 4) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k, 256); g.moveTo(0, k); g.lineTo(256, k); g.stroke(); } }
+  else if (art === 'flausch') { rauschen(g, 256, 256, '#8fc8d8', 0.25, zz, 30000, 3); }
+  else if (art === 'erde') { rauschen(g, 256, 256, '#5a3e26', 0.3, zz, 20000, 3); for (let k = 0; k < 60; k++) { g.fillStyle = `hsl(100,${40 + zz() * 20}%,${25 + zz() * 15}%)`; g.beginPath(); g.ellipse(zz() * 256, zz() * 256, 3 + zz() * 5, 1.5, zz() * 3, 0, 7); g.fill(); } }
+  else if (art === 'steinplatten') { g.fillStyle = '#7a756c'; g.fillRect(0, 0, 256, 256); for (let y = 0; y < 256; y += 64) for (let x = 0; x < 256; x += 64) { g.fillStyle = `hsl(35,${6 + zz() * 8}%,${58 + zz() * 12}%)`; g.fillRect(x + 3, y + 3, 58, 58); } }
+  else { g.fillStyle = '#cfe8f0'; g.fillRect(0, 0, 256, 256); }
+  return alsTextur(c);
+}
