@@ -177,6 +177,15 @@ export class Ton {
   zaehlen(letzter) { this.ton(letzter ? 1046 : 523, letzter ? 0.6 : 0.25, { typ: 'square', laut: 0.12 }); }
   runde() { [784, 988].forEach((f, i) => this.ton(f, 0.15, { typ: 'triangle', laut: 0.12, nach: i * 0.1 })); }
   ziel() { [523, 659, 784, 1046, 784, 1046].forEach((f, i) => this.ton(f, 0.22, { typ: 'square', laut: 0.08, nach: i * 0.11 })); }
+  // Siegerfanfare am Ende der Meisterschaft: Trompetenmelodie über Akkorden, Pauke, dann Applaus
+  sieg() {
+    const mel = [[523, 0, 0.16], [523, 0.18, 0.16], [523, 0.36, 0.16], [698, 0.54, 0.5], [880, 1.1, 0.2], [784, 1.32, 0.2], [880, 1.54, 0.2], [1046, 1.76, 1.2]];
+    for (const [f, t, d] of mel) { this.ton(f, d + 0.1, { typ: 'sawtooth', laut: 0.07, nach: t }); this.ton(f * 2, d, { typ: 'square', laut: 0.025, nach: t }); }
+    for (const [akk, t, d] of [[[349, 440, 523], 0.54, 0.55], [[392, 494, 587], 1.1, 0.65], [[523, 659, 784], 1.76, 1.4]]) for (const f of akk) this.ton(f / 2, d, { typ: 'triangle', laut: 0.08, nach: t });
+    for (const t of [0, 0.18, 0.36, 0.54, 1.1, 1.76]) this.ton(110, 0.35, { typ: 'sine', bis: 45, laut: 0.35, nach: t });
+    this.geraeusch(0.6, { laut: 0.25, von: 8000, bis: 3000, typ: 'highpass', nach: 1.76 });
+    for (let i = 0; i < 40; i++) this.geraeusch(0.05, { laut: 0.08 + Math.random() * 0.06, von: 2500 + Math.random() * 2000, bis: 1500, typ: 'bandpass', q: 1.5, nach: 2.2 + Math.random() * 2.4 });
+  }
   klick() { this.ton(660, 0.05, { typ: 'square', laut: 0.06 }); }
   ok() { this.ton(880, 0.08, { typ: 'square', laut: 0.07 }); this.ton(1320, 0.12, { typ: 'square', laut: 0.06, nach: 0.06 }); }
   weg(a) { this.ton(520, 0.16, { typ: 'triangle', bis: 180, laut: 0.1, ort: a }); }

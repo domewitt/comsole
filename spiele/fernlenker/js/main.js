@@ -185,7 +185,7 @@ function aufstellung() {
 }
 
 function rennenStarten(cfg) {
-  pause = false;
+  pause = false; feierBis = 0; // eine laufende Siegerfeier endet, sobald das nächste Rennen beginnt
   vorschau = !!cfg.vorschau;
   for (const a of spiel.autos) { szene.remove(a.modell.wurzel, a.modell.fleck); aufraeumen(a.modell.wurzel); }
   spiel.waffen.leeren(); effekte.leeren(); spuren.leeren(); ton.motorenAus();
@@ -616,9 +616,11 @@ function fremdNachfuehren(a, dt) {
 function rekordMerken(a) {
   const id = STRECKEN[rennen.strecke].id + '@' + rennen.stufe; // Rekorde je Schwierigkeit: die Klassen sind verschieden schnell
   const r = rekorde[id] || {};
-  if (a.besteRunde && (!r.runde || a.besteRunde < r.runde)) r.runde = a.besteRunde;
+  // Wer und mit welchem Auto (für die Bestenliste)
+  const wer = { name: a.name, auto: a.typ ? a.typ.name : '' };
+  if (a.besteRunde && (!r.runde || a.besteRunde < r.runde)) { r.runde = a.besteRunde; r.rundeWer = wer; }
   const k = 'rennen' + rennen.runden;
-  if (!r[k] || a.zielZeit < r[k]) r[k] = a.zielZeit;
+  if (!r[k] || a.zielZeit < r[k]) { r[k] = a.zielZeit; r[k + 'Wer'] = wer; }
   rekorde[id] = r; sichern('rekorde', rekorde);
 }
 
@@ -839,6 +841,31 @@ function fahrerListe() {
   return l;
 }
 
+// Siegerfeier am Ende der Meisterschaft: Pokal fliegt rein, Konfetti aus Papierschnipseln, Fanfare
+let feierBis = 0;
+function feiern(name, farbe, ich) {
+  const el = document.getElementById('feier'), cv = el.querySelector('canvas'), g = cv.getContext('2d');
+  el.querySelector('.f-titel').textContent = ich ? 'Du bist Meister!' : 'Meister!';
+  const nameEl = el.querySelector('.f-name'); nameEl.textContent = name; nameEl.style.background = farbe;
+  const pokal = el.querySelector('.pokal'); pokal.style.animation = 'none'; void pokal.offsetWidth; pokal.style.animation = '';
+  el.hidden = false; ton.sieg();
+  const B = cv.width = innerWidth, H = cv.height = innerHeight, farben = ['#e8453c', '#3a8ce0', '#ffd23f', '#3aaa4a', '#ff8a2a', '#a05ad8', '#ffffff', farbe];
+  const stuecke = [];
+  const schuss = (x, richtung) => { for (let k = 0; k < 90; k++) stuecke.push({ x, y: H + 10, vx: richtung * (120 + Math.random() * 420), vy: -(H * 0.9 + Math.random() * H * 0.7), w: 6 + Math.random() * 8, h: 4 + Math.random() * 5, dreh: Math.random() * 6, dv: (Math.random() - 0.5) * 14, f: farben[Math.floor(Math.random() * farben.length)] }); };
+  schuss(0, 1); schuss(B, -1); setTimeout(() => { schuss(0, 1); schuss(B, -1); }, 900);
+  const start = performance.now(); feierBis = start + 7000; let alt = start;
+  const bild = (jetzt) => {
+    const dt = Math.min(0.05, (jetzt - alt) / 1000); alt = jetzt;
+    g.clearRect(0, 0, B, H);
+    for (const s of stuecke) {
+      s.vy += H * 0.9 * dt; s.vx *= 1 - 1.2 * dt; s.vy = Math.min(s.vy, 160 + s.w * 6); s.x += s.vx * dt + Math.sin(jetzt / 300 + s.dreh) * 30 * dt; s.y += s.vy * dt; s.dreh += s.dv * dt;
+      g.save(); g.translate(s.x, s.y); g.rotate(s.dreh); g.scale(1, Math.cos(s.dreh * 1.7)); g.fillStyle = s.f; g.fillRect(-s.w / 2, -s.h / 2, s.w, s.h); g.restore();
+    }
+    if (jetzt < feierBis) requestAnimationFrame(bild); else { el.hidden = true; g.clearRect(0, 0, B, H); }
+  };
+  requestAnimationFrame(bild);
+}
+
 function zeigeMenue() {
   // Im Rennen gibt es kein Menü (nur das Pausenmenü). Ein Tipp auf „LOS!“ ruft danach noch zeigeMenue() auf:
   // das hätte eine leere Tafel als Balken mitten ins Bild gelegt.
@@ -853,8 +880,28 @@ function zeigeMenue() {
     html += `<div class="logo">FERNLENKER</div><div class="unterzeile">5 Zimmer · 25 Strecken · 25 Gegenstände · 5 Schwierigkeiten · bis 8 Fahrer</div>`;
     punkt('Einzelrennen', null, () => zurAuswahl(false), { gross: true });
     punkt('Meisterschaft', '11 Wertungen', () => zurAuswahl(true));
+    punkt('Bestenliste', null, () => { modus = 'bestenliste'; wahl = 0; zeigeMenue(); });
     punkt('Optionen', null, () => { modus = 'optionen'; wahl = 0; zeigeMenue(); });
-    html += `<div class="hinweis">Steuerkreuz/Stick: Zeile · A: auswählen und umstellen · ${inRunde() ? `Runde mit ${runde.spieler.length} Geräten` : 'Mehr Controller anstecken: alle fahren auf einem Bild'}</div>`;
+    html += `<div class="hinweis">Steuerkreuz/Stick: Zeile · A: auswählen und weiterstellen · X: zurückstellen · ${inRunde() ? `Runde mit ${runde.spieler.length} Geräten` : 'Mehr Controller anstecken: alle fahren auf einem Bild'}</div>`;
+  } else if (modus === 'bestenliste') {
+    // Rekorde aller Strecken eines Zimmers für eine Schwierigkeit: beste Runde und bestes Rennen mit der eingestellten Rundenzahl
+    const bl = einst.bl || (einst.bl = { welt: Math.floor(einst.strecke / 5), stufe: einst.stufe });
+    const zahl = Object.keys(rekorde).filter((k) => k.endsWith('@' + bl.stufe) && rekorde[k].runde).length;
+    html += `<h2>Bestenliste</h2>`;
+    punkt('Zimmer', `<span class="welt" style="--f:${WELTEN[bl.welt].farbe}">${WELTEN[bl.welt].name}</span>`, (r) => { bl.welt = (bl.welt + (r || 1) + WELTEN.length) % WELTEN.length; }, { werte: true });
+    punkt('Schwierigkeit', `<span class="stufe s${bl.stufe}">${STUFEN[bl.stufe].name} ${'●'.repeat(bl.stufe + 1)}${'○'.repeat(STUFEN.length - 1 - bl.stufe)}</span>`, (r) => { bl.stufe = (bl.stufe + (r || 1) + STUFEN.length) % STUFEN.length; }, { werte: true });
+    punkt('Rennen über', `${einst.runden} Runde${einst.runden === 1 ? '' : 'n'}`, (r) => { einst.runden = ((einst.runden - 1 + (r || 1) + 20) % 20) + 1; }, { werte: true });
+    const wer = (w) => (w ? `<small class="wer">${esc(w.name)}${w.auto ? ' · ' + esc(w.auto) : ''}</small>` : '');
+    html += `<table class="besten"><tr><th>Strecke</th><th class="r">Beste Runde</th><th class="r">Bestes Rennen</th></tr>`;
+    for (let k = 0; k < 5; k++) {
+      const nr = bl.welt * 5 + k, st = STRECKEN[nr], rek = rekorde[st.id + '@' + bl.stufe] || {};
+      const rr = rundenFuer(nr, einst.runden), rk = 'rennen' + einst.runden, rkCup = 'rennen' + rr;
+      // Im Einzelrennen zählt die eingestellte Rundenzahl; sonst das Meisterschaftsrennen (Ovale ×2, Achten ×1,5)
+      const rennenText = rek[rk] ? `${zeitText(rek[rk])}${wer(rek[rk + 'Wer'])}` : rr !== einst.runden && rek[rkCup] ? `${zeitText(rek[rkCup])}<small class="wer">${rr} Runden${rek[rkCup + 'Wer'] ? ' · ' + esc(rek[rkCup + 'Wer'].name) : ''}</small>` : '–';
+      html += `<tr><td>${st.name}<small class="wer">${ARTNAMEN[st.art]}</small></td><td class="r">${rek.runde ? zeitText(rek.runde) + wer(rek.rundeWer) : '–'}</td><td class="r">${rennenText}</td></tr>`;
+    }
+    html += `</table><div class="info">${zahl} von 25 Strecken mit Rekord auf „${STUFEN[bl.stufe].name}“ · Rekorde gelten je Schwierigkeit und bleiben auf diesem Gerät</div>`;
+    punkt('Zurück', null, () => { sichern('einst', einst); modus = 'titel'; wahl = 2; zeigeMenue(); }, { gross: true });
   } else if (modus === 'optionen') {
     html += '<h2>Optionen</h2>';
     punkt('Grafik', ['Schnell', 'Schön', 'Ultra'][einst.grafik], (r) => { einst.grafik = (einst.grafik + (r || 1) + 3) % 3; groesse(); }, { werte: true });
@@ -862,7 +909,7 @@ function zeigeMenue() {
     punkt('Lenkung', einst.ansicht <= 1 ? LENKUNGEN[einst.lenkung] : 'Wie im Auto', () => { einst.lenkung = 1 - einst.lenkung; }, { werte: true, aus: einst.ansicht > 1 });
     punkt('Gas', einst.autoGas ? 'Automatisch' : kompass() ? 'Stick / Knopf A' : 'Knopf A / Stick hoch', () => { einst.autoGas = !einst.autoGas; }, { werte: true });
     punkt('Musik', einst.musik ? 'An' : 'Aus', () => { einst.musik = !einst.musik; ton.starten(); ton.musik(einst.musik); }, { werte: true });
-    punkt('Fertig', null, () => { sichern('einst', einst); modus = 'titel'; wahl = 2; zeigeMenue(); }, { gross: true });
+    punkt('Fertig', null, () => { sichern('einst', einst); modus = 'titel'; wahl = 3; zeigeMenue(); }, { gross: true });
     html += kompass()
       ? `<div class="info">Himmelsrichtung: Stick oder Steuerkreuz zeigt, wohin im Bild das Auto fahren soll, und gibt Gas · A/RT: Gas · B/LT: Bremse<br>Gegenstand: X oder RB (Stick nach hinten: nach hinten) · wegwerfen: LB oder ✕ am Feld · Y: zurück auf die Strecke · START: Pause<br>Tastatur: Pfeile oder WASD = Richtung, X = Bremse, Leertaste = Gegenstand, Q = wegwerfen, R = zurück</div>`
       : `<div class="info">Lenken: Stick oder Steuerkreuz · Gas: A, Stick hoch oder rechter Trigger · Bremse/Rückwärts: B oder Stick runter<br>Gegenstand: X oder RB (mit runter nach hinten) · wegwerfen: LB oder ✕ am Feld · Y: zurück auf die Strecke · START: Pause<br>Tastatur: Pfeile oder WASD, Leertaste = Gegenstand, Q = wegwerfen, R = zurück auf die Strecke</div>`;
@@ -875,20 +922,20 @@ function zeigeMenue() {
     html += `<h2>${cupAn ? 'Meisterschaft' : 'Einzelrennen'}</h2>`;
     if (!cupAn) {
       const rek = rekorde[st.id + '@' + einst.stufe], welt = Math.floor(nrJetzt / 5), w = weltVon(nrJetzt);
-      punkt('Zimmer', `<span class="welt" style="--f:${w.farbe}">${w.name}</span>`, () => { einst.strecke = ((welt + 1) % WELTEN.length) * 5 + (einst.strecke % 5); vorschauStarten(einst.strecke); lobbySenden(); }, { werte: true, aus: gast });
-      punkt('Strecke', `${st.name} <small>${ARTNAMEN[st.art]}</small>`, () => { einst.strecke = welt * 5 + ((einst.strecke % 5) + 1) % 5; vorschauStarten(einst.strecke); lobbySenden(); }, { werte: true, aus: gast });
+      punkt('Zimmer', `<span class="welt" style="--f:${w.farbe}">${w.name}</span>`, (r) => { einst.strecke = ((welt + (r || 1) + WELTEN.length) % WELTEN.length) * 5 + (einst.strecke % 5); vorschauStarten(einst.strecke); lobbySenden(); }, { werte: true, aus: gast });
+      punkt('Strecke', `${st.name} <small>${ARTNAMEN[st.art]}</small>`, (r) => { einst.strecke = welt * 5 + ((einst.strecke % 5) + (r || 1) + 5) % 5; vorschauStarten(einst.strecke); lobbySenden(); }, { werte: true, aus: gast });
       html += `<div class="info">${st.text}${rek ? ` · Rekord: Runde ${zeitText(rek.runde)}${rek['rennen' + einst.runden] ? `, ${einst.runden} Runden ${zeitText(rek['rennen' + einst.runden])}` : ''}` : ''}</div>`;
     } else {
       const m = gast && lobby ? (lobby.cupM ?? 0) : cup.m;
-      punkt('Wertung', MEISTERSCHAFTEN[m].name, () => { cup = neuerCup((cup.m + 1) % MEISTERSCHAFTEN.length); vorschauStarten(cupStrecke()); lobbySenden(); }, { werte: true, aus: gast });
+      punkt('Wertung', MEISTERSCHAFTEN[m].name, (r) => { cup = neuerCup((cup.m + (r || 1) + MEISTERSCHAFTEN.length) % MEISTERSCHAFTEN.length); vorschauStarten(cupStrecke()); lobbySenden(); }, { werte: true, aus: gast });
       html += `<div class="info">${MEISTERSCHAFTEN[m].text}: ${MEISTERSCHAFTEN[m].liste.map((k) => STRECKEN[k].name).join(' · ')}<br>Punkte: ${PUNKTE.join(' · ')} · Ovale fahren doppelt so viele Runden, Achten anderthalbmal so viele</div>`;
     }
-    punkt('Runden', gast && lobby ? lobby.runden : einst.runden, (r) => { const alt = einst.runden; einst.runden = Math.max(1, Math.min(20, einst.runden + (r || 1))); if (alt === 20 && !r) einst.runden = 1; lobbySenden(); }, { werte: true, aus: gast });
-    punkt('Computer-Fahrer', gast && lobby ? lobby.ki : einst.ki, (r) => { einst.ki = Math.max(0, Math.min(7, einst.ki + (r || 1))); if (einst.ki === 7 && !r) einst.ki = 0; lobbySenden(); }, { werte: true, aus: gast });
+    punkt('Runden', gast && lobby ? lobby.runden : einst.runden, (r) => { einst.runden = ((einst.runden - 1 + (r || 1) + 20) % 20) + 1; lobbySenden(); }, { werte: true, aus: gast });
+    punkt('Computer-Fahrer', gast && lobby ? lobby.ki : einst.ki, (r) => { einst.ki = (einst.ki + (r || 1) + 8) % 8; lobbySenden(); }, { werte: true, aus: gast });
     const stNr = gast && lobby ? (lobby.stufe ?? 1) : einst.stufe;
     punkt('Schwierigkeit', `<span class="stufe s${stNr}">${STUFEN[stNr].name} ${'●'.repeat(stNr + 1)}${'○'.repeat(STUFEN.length - 1 - stNr)}</span>`, (r) => { einst.stufe = (einst.stufe + (r || 1) + STUFEN.length) % STUFEN.length; lobbySenden(); }, { werte: true, aus: gast });
     html += `<div class="info">Klasse: alle fahren ${Math.round(STUFEN[stNr].tempo * 100)} % Tempo${stNr >= 3 ? ' · die KI fährt die Ideallinie und hält nie an' : ''}</div>`;
-    // Autowahl: je Fahrer an diesem Gerät eine Zeile. Jeder Controller kann sein Auto auch mit X wechseln.
+    // Autowahl: je Fahrer an diesem Gerät eine Zeile (A weiter, X zurück wie bei allen Werten)
     let garage = null;
     lokale.forEach((l, k) => {
       const ty = autoTyp(l.auto);
@@ -906,7 +953,7 @@ function zeigeMenue() {
       (lokale.length < MAX_LOKAL ? '<span class="frei">+ A drücken zum Mitfahren</span>' : '') + '</div>';
     if (gast) punkt(lobby ? 'Warte auf den Gastgeber …' : 'Verbinde …', null, () => {}, { gross: true, aus: true });
     else punkt('<b>LOS!</b><small>A · START</small>', null, () => losFahren(), { gross: true, los: true, aus: lokale.length === 0 });
-    html += `<div class="hinweis">Weitere Controller: A drücken zum Mitmachen, B zum Aussteigen, X wechselt das eigene Auto${inRunde() ? ` · ${runde.spieler.length} Geräte in der Runde · Handy als Controller für dieses Bild: dort „Dieses Gerät“ umstellen` : ''}</div>`;
+    html += `<div class="hinweis">A stellt weiter, X stellt zurück · Weitere Controller: A drücken zum Mitmachen, B zum Aussteigen${inRunde() ? ` · ${runde.spieler.length} Geräte in der Runde · Handy als Controller für dieses Bild: dort „Dieses Gerät“ umstellen` : ''}</div>`;
   } else if (modus === 'ergebnis' || modus === 'cup') {
     const l = rennen.ergebnis || [];
     const imCup = !!cup;
@@ -919,7 +966,13 @@ function zeigeMenue() {
     } else {
       const stand = Object.entries(cup.punkte).sort((a, b) => b[1] - a[1]);
       const fertig = cup.nr >= cup.liste.length - 1;
-      html += `<h2>${fertig ? `Endstand ${cup.name}` : `${cup.name} nach Rennen ${cup.nr + 1}/${cup.liste.length}`}</h2><table>`;
+      html += `<h2>${fertig ? `Endstand ${cup.name}` : `${cup.name} nach Rennen ${cup.nr + 1}/${cup.liste.length}`}</h2>`;
+      if (fertig && stand.length) {
+        const [nm, f] = cup.namen[stand[0][0]] || [stand[0][0], '#888'];
+        html += `<div class="info">🏆 Meister: <b style="color:${f}">${esc(nm)}</b></div>`;
+        if (!cup.gefeiert) { cup.gefeiert = true; feiern(nm, f, stand[0][0].startsWith(`m${runde.ich}_`)); }
+      }
+      html += '<table>';
       stand.forEach(([id, p], k) => { const [nm, f] = cup.namen[id] || [id, '#888']; html += `<tr><td>${fertig && k < 3 ? ['🥇', '🥈', '🥉'][k] : k + 1 + '.'}</td><td><span class="punkt" style="background:${f}"></span>${esc(nm)}</td><td class="r">${p}</td></tr>`; });
       html += '</table>';
     }
@@ -1061,7 +1114,6 @@ function menueEingabe(dt) {
       lokale = lokale.filter((l) => l.quelle !== q); namenNeu();
       ton.zurueck(); meldSenden(); lobbySenden(); zeigeMenue(); continue;
     }
-    if (modus === 'auswahl' && dabei && q !== 'tastatur' && ein.gedrueckt(q, 'x')) { autoWechseln(lokale.findIndex((l) => l.quelle === q), 1); ton.klick(); zeigeMenue(); continue; }
     let neu = false;
     if (ein.menue(q, 'runter', dt)) { wahl = naechsteWahl(1); neu = true; ton.klick(); }
     if (ein.menue(q, 'hoch', dt)) { wahl = naechsteWahl(-1); neu = true; ton.klick(); }
@@ -1071,9 +1123,12 @@ function menueEingabe(dt) {
       if (modus === 'titel' && lokale.length === 0) lokale.push(neuerFahrer(q));
       if (p && !p.aus) { ton.ok(); p.aktion(0); neu = true; }
     }
+    // X stellt einen Wert in die andere Richtung (Tastatur: Shift, die Leertaste ist dort schon A)
+    else if (ein.gedrueckt(q, 'x') && p && p.werte && !p.aus) { ton.klick(); p.aktion(-1); neu = true; }
     if (q !== 'tastatur' && ein.gedrueckt(q, 'start') && modus === 'auswahl' && (!inRunde() || chef()) && lokale.length) { ton.ok(); losFahren(); return; }
     if (ein.gedrueckt(q, 'b')) {
-      if (modus === 'optionen') { sichern('einst', einst); modus = 'titel'; wahl = 2; neu = true; ton.zurueck(); }
+      if (modus === 'optionen') { sichern('einst', einst); modus = 'titel'; wahl = 3; neu = true; ton.zurueck(); }
+      else if (modus === 'bestenliste') { sichern('einst', einst); modus = 'titel'; wahl = 2; neu = true; ton.zurueck(); }
       else if (modus === 'auswahl' && !(inRunde() && !chef())) { modus = 'titel'; lokale = []; cup = null; wahl = 0; neu = true; ton.zurueck(); lobbySenden(); }
     }
     if (neu) { zeigeMenue(); return; }
@@ -1250,7 +1305,7 @@ function fernZeichnen() {
     if (s.me !== fernMeld) { fernMeld = s.me; if (FERN_RUETTELN.includes(s.me)) try { navigator.vibrate?.(140); } catch { /* kein Rütteln */ } }
   } else if (s.m === 'rennen') mitte = '<p>Das Rennen läuft schon. Beim nächsten bist du dabei.</p>';
   else if (s.m === 'auswahl') {
-    mitte = s.dabei ? `<p>Du bist dabei mit <b>${esc(autoTyp(s.auto).name)}</b>.<br>X wechselt dein Auto${s.chef ? ', START fährt los' : ''}.</p>`
+    mitte = s.dabei ? `<p>Du bist dabei mit <b>${esc(autoTyp(s.auto).name)}</b>.<br>Auto umstellen: in der Auto-Zeile A (weiter) oder X (zurück)${s.chef ? ', START fährt los' : ''}.</p>`
       : s.voll ? '<p>Auf diesem Bild fahren schon vier mit.</p>' : '<p><b>A drücken</b> zum Mitfahren.</p>';
   } else mitte = '<p>Im Menü: Steuerkreuz und A wählen auf dem großen Bild aus.</p>';
   if (s && s.dabei && s.auto && s.auto !== einst.autos[0]) { einst.autos[0] = autoTyp(s.auto).id; sichern('einst', einst); }
@@ -1453,4 +1508,4 @@ start();
 // Für den Runde-Prüfstand (spiele/runde-pruefstand.html): lauf(sekunden) rechnet alle Instanzen im Gleichschritt
 window.schritt = (dt) => { ein.aktualisieren(); if (fernAn()) { fernSteuern(dt); fernZeichnen(); return; } menueEingabe(dt); fernFunken(dt); if (rennen && !steht()) rennSchritt(dt); };
 // Für Prüfungen von außen (Konsole, Playwright)
-window.fernlenker = { spiel, einst, kamera: () => sichten[0] && sichten[0].kamera, kameraSchritt: (dt) => sichten[0] && sichten[0].festAn && festeKamera(sichten[0], 0, dt), get rennen() { return rennen; }, get modus() { return modus; }, rennSchritt, rennenStarten, aufstellung, lokale: () => lokale, losFahren, zurAuswahl, mitmachen, ein, fernSetzen, fernZiel: () => fernZiel, rad, dreh, set autopilot(v) { autopilot = v; } };
+window.fernlenker = { spiel, einst, kamera: () => sichten[0] && sichten[0].kamera, kameraSchritt: (dt) => sichten[0] && sichten[0].festAn && festeKamera(sichten[0], 0, dt), get rennen() { return rennen; }, get modus() { return modus; }, rennSchritt, rennenStarten, aufstellung, feiern, lokale: () => lokale, losFahren, zurAuswahl, mitmachen, ein, fernSetzen, fernZiel: () => fernZiel, rad, dreh, set autopilot(v) { autopilot = v; } };
