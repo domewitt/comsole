@@ -2,8 +2,10 @@
   "format": 1,
   "id": "teekesselchen",
   "titel": "Teekesselchen",
-  "version": "0.1",
+  "version": "0.2",
   "von": "CoMsole",
+  "serie": "Minispiele",
+  "nummer": 12,
   "spieler": [3, 8],
   "art": "Party",
   "runde": true,
@@ -11,5 +13,5 @@
   "touch": true,
   "farbe": "#2f7d6d",
   "abgeleitet_von": null,
-  "datum": "2026-12-17"
+  "datum": "2026-12-20"
 }
