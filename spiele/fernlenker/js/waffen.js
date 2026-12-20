@@ -4,47 +4,68 @@
 import * as THREE from 'three';
 import { finde, punktBei, BANDE_ABSTAND } from './strecken.js';
 
+// Die Symbole zeichnet js/symbole.js (eigene Zeichnungen statt Emojis).
+// Jedes Zimmer hat fünf eigene Gegenstände: zwei zum Angreifen, zwei zum Abwehren, eine Beschleunigung.
+// mech sagt, wie der Gegenstand wirkt (dieselben Regeln wie bisher), art im Inventar ist der Gegenstand selbst.
+export const ITEMS = {
+  // Garten
+  zapfen: { name: 'Tannenzapfen', farbe: '#a0682a', munition: 3, mech: 'kugel', rolle: 'angriff' },
+  hummel: { name: 'Hummel', farbe: '#ffc21a', munition: 1, mech: 'rakete', rolle: 'angriff' },
+  zwerg: { name: 'Gartenzwerg', farbe: '#d8282a', munition: 2, mech: 'mine', rolle: 'abwehr' },
+  matsch: { name: 'Matsch', farbe: '#7a5432', munition: 1, mech: 'schleim', rolle: 'abwehr' },
+  schlauch: { name: 'Wasserschlauch', farbe: '#2fa84a', munition: 3, mech: 'turbo', rolle: 'tempo' },
+  // Wohnzimmer
+  dartpfeil: { name: 'Dartpfeil', farbe: '#e8453c', munition: 1, mech: 'rakete', rolle: 'angriff' },
+  fernbedienung: { name: 'Fernbedienung', farbe: '#8a8d96', munition: 1, mech: 'stoer', rolle: 'angriff' },
+  murmeln: { name: 'Murmeln', farbe: '#4ab0ff', munition: 1, mech: 'oel', rolle: 'abwehr' },
+  kissen: { name: 'Sofakissen', farbe: '#e8b84a', munition: 1, mech: 'schild', rolle: 'abwehr' },
+  batterie: { name: 'Batterie', farbe: '#ffd23f', munition: 1, mech: 'nitro', rolle: 'tempo' },
+  // Küche
+  erbsen: { name: 'Erbsen', farbe: '#6abf3a', munition: 3, mech: 'kugel', rolle: 'angriff' },
+  korken: { name: 'Sektkorken', farbe: '#c89a5a', munition: 1, mech: 'dreirakete', rolle: 'angriff' },
+  banane: { name: 'Bananenschale', farbe: '#ffd84a', munition: 1, mech: 'oel', rolle: 'abwehr' },
+  honig: { name: 'Honig', farbe: '#f0a020', munition: 1, mech: 'schleim', rolle: 'abwehr' },
+  espresso: { name: 'Espresso', farbe: '#6a3a1a', munition: 1, mech: 'nitro', rolle: 'tempo' },
+  // Spielzimmer
+  flummi: { name: 'Flummis', farbe: '#ff4a9a', munition: 3, mech: 'kugel', rolle: 'angriff' },
+  spielrakete: { name: 'Spielzeugrakete', farbe: '#ff5a3a', munition: 1, mech: 'rakete', rolle: 'angriff' },
+  baustein: { name: 'Baustein', farbe: '#3a8ce0', munition: 2, mech: 'mine', rolle: 'abwehr' },
+  feder: { name: 'Sprungfeder', farbe: '#c8ccd2', munition: 2, mech: 'huepfer', rolle: 'abwehr' },
+  aufzieher: { name: 'Aufziehschlüssel', farbe: '#e0b24a', munition: 3, mech: 'turbo', rolle: 'tempo' },
+  // Bad
+  ente: { name: 'Quietscheente', farbe: '#ffd21a', munition: 1, mech: 'rakete', rolle: 'angriff' },
+  foehn: { name: 'Föhn', farbe: '#e85a8a', munition: 1, mech: 'blitz', rolle: 'angriff' },
+  seife: { name: 'Seife', farbe: '#f6c7d4', munition: 1, mech: 'oel', rolle: 'abwehr' },
+  schaum: { name: 'Schaumkrone', farbe: '#cfe8f8', munition: 1, mech: 'schild', rolle: 'abwehr' },
+  brause: { name: 'Brausetablette', farbe: '#7fd2ff', munition: 1, mech: 'nitro', rolle: 'tempo' },
+};
+export const mechVon = (art) => (ITEMS[art] ? ITEMS[art].mech : art);
+
 // Wie viele Gegenstände ein Auto gleichzeitig dabeihaben kann
 export const MAX_ITEMS = 1; // immer nur ein Gegenstand: Wer einen hat, bekommt aus der nächsten Kiste nichts (wegwerfen geht)
 
-// Die Symbole zeichnet js/symbole.js (eigene Zeichnungen statt Emojis)
-export const ITEMS = {
-  turbo: { name: 'Turbo', farbe: '#ffb020', munition: 3 },
-  rakete: { name: 'Rakete', farbe: '#ff5a3a', munition: 1 },
-  kugel: { name: 'Funkenkugeln', farbe: '#5fd7ff', munition: 3 },
-  oel: { name: 'Ölfleck', farbe: '#7a6a5a', munition: 1 },
-  mine: { name: 'Mine', farbe: '#e03a3a', munition: 2 },
-  schild: { name: 'Schild', farbe: '#7fe3ff', munition: 1 },
-  stoer: { name: 'Störsender', farbe: '#c77dff', munition: 1 },
-  nitro: { name: 'Nitro', farbe: '#ff3a1a', munition: 1 },           // langer Turbo
-  dreirakete: { name: 'Dreifachrakete', farbe: '#ff2a6a', munition: 1 }, // drei Raketen auf die drei vor einem
-  schleim: { name: 'Schleim', farbe: '#6bdc3a', munition: 1 },       // klebt, bremst, dreht aber nicht
-  huepfer: { name: 'Hüpfer', farbe: '#ffd23f', munition: 2 },        // Sprung über Öl, Minen und Geschosse
-  blitz: { name: 'Blitz', farbe: '#fff35a', munition: 1 },           // alle anderen schrumpfen kurz
-};
-
 // Je weiter vorne, desto schlechter der Gegenstand. anteil: 0 = Erster, 1 = Letzter.
-// Drei Töpfe, dazwischen wird gemischt: Der Erste bekommt nur Abwehr und Kleinkram (kein Turbo, keine Rakete),
+// Drei Töpfe nach Wirkung, dazwischen wird gemischt: Der Erste bekommt nur Abwehr und Kleinkram,
 // das Mittelfeld die normalen Sachen, die Letzten fast nur die dicken Dinger.
-// Die Kurve ist nach vorne gedrückt (hoch 1,5): Schon der Zweite von acht ist noch nah am Topf des Ersten.
 const TOPF = {
   vorne: { oel: 26, mine: 22, schleim: 20, huepfer: 16, schild: 10, kugel: 6 },
-  mitte: { kugel: 22, turbo: 20, rakete: 14, schild: 12, oel: 7, mine: 7, schleim: 7, huepfer: 7, stoer: 6, nitro: 4 },
+  mitte: { kugel: 22, turbo: 20, rakete: 14, schild: 12, oel: 7, mine: 7, schleim: 7, huepfer: 7, stoer: 6, nitro: 4, dreirakete: 3, blitz: 3 },
   hinten: { nitro: 24, dreirakete: 20, rakete: 18, blitz: 14, stoer: 14, turbo: 10 },
 };
-export function itemGewichte(anteil) {
+export function itemGewichte(anteil, auswahl = Object.keys(ITEMS)) {
   const t = Math.max(0, Math.min(1, anteil)) ** 1.5 * 2; // 0 = vorne, 1 = Mitte, 2 = hinten
   const [von, nach, m] = t < 1 ? [TOPF.vorne, TOPF.mitte, t] : [TOPF.mitte, TOPF.hinten, t - 1];
   const gewicht = {};
-  for (const k of Object.keys(ITEMS)) gewicht[k] = (von[k] || 0) * (1 - m) + (nach[k] || 0) * m;
+  for (const k of auswahl) { const me = mechVon(k); gewicht[k] = (von[me] || 0) * (1 - m) + (nach[me] || 0) * m + 0.5; }
   return gewicht;
 }
-export function zieheItem(anteil, zufall = Math.random) {
-  const gewicht = itemGewichte(anteil);
+// auswahl: die fünf Gegenstände des Zimmers
+export function zieheItem(anteil, auswahl, zufall = Math.random) {
+  const gewicht = itemGewichte(anteil, auswahl);
   let summe = 0; for (const k in gewicht) summe += gewicht[k];
   let r = zufall() * summe;
   for (const k in gewicht) { r -= gewicht[k]; if (r < 0) return k; }
-  return 'kugel';
+  return auswahl[0];
 }
 
 // ---------- Modelle ----------
@@ -89,6 +110,80 @@ function baue(art) {
   return g;
 }
 
+// Modelle der Zimmer-Gegenstände (fliegend oder liegend). Ohne eigenes Modell: das der Wirkung.
+const MS = (farbe, o = {}) => new THREE.MeshStandardMaterial({ color: farbe, roughness: 0.5, ...o });
+const teil = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m; };
+const MODELL = {
+  zapfen() { const g = new THREE.Group(), m = MS('#8a5428', { roughness: 0.8, flatShading: true }); const k = teil(new THREE.ConeGeometry(0.42, 1.0, 8, 3), m); k.rotation.x = Math.PI / 2; g.add(k); for (let i = 0; i < 4; i++) { const r = teil(new THREE.TorusGeometry(0.34 - i * 0.07, 0.07, 4, 10), m, 0, 0, -0.3 + i * 0.2); g.add(r); } return g; },
+  erbsen() { const g = new THREE.Group(); g.add(teil(new THREE.SphereGeometry(0.42, 14, 10), MS('#6abf3a', { roughness: 0.4 }))); return g; },
+  flummi() { const g = new THREE.Group(); g.add(teil(new THREE.SphereGeometry(0.45, 16, 12), MS('#ff4a9a', { roughness: 0.15, emissive: '#601030' }))); g.add(teil(new THREE.TorusGeometry(0.46, 0.06, 6, 20), MS('#ffe04a'))); return g; },
+  hummel() {
+    const g = new THREE.Group(), gelb = MS('#ffc21a', { roughness: 0.8 }), schwarz = MS('#1a1a1a', { roughness: 0.8 });
+    const k = teil(new THREE.SphereGeometry(0.45, 14, 10), gelb); k.scale.set(1, 1, 1.5); g.add(k);
+    for (const z of [-0.2, 0.25]) { const r = teil(new THREE.TorusGeometry(0.43, 0.09, 6, 16), schwarz, 0, 0, z); g.add(r); }
+    g.add(teil(new THREE.SphereGeometry(0.3, 10, 8), schwarz, 0, 0.05, 0.7));
+    for (const s of [-1, 1]) { const f = teil(new THREE.CircleGeometry(0.45, 12), new THREE.MeshStandardMaterial({ color: '#e8f4ff', transparent: true, opacity: 0.6, side: THREE.DoubleSide }), s * 0.4, 0.45, 0); f.rotation.x = -Math.PI / 2; f.rotation.z = s * 0.4; f.name = 'fluegel'; g.add(f); }
+    return g;
+  },
+  dartpfeil() {
+    const g = new THREE.Group(); const sch = teil(new THREE.CylinderGeometry(0.06, 0.06, 1.4, 6), MS('#d0d4da', { metalness: 0.8, roughness: 0.2 })); sch.rotation.x = Math.PI / 2; g.add(sch);
+    const sp = teil(new THREE.ConeGeometry(0.06, 0.35, 6), MS('#888', { metalness: 0.9 }), 0, 0, 0.85); sp.rotation.x = Math.PI / 2; g.add(sp);
+    const k = teil(new THREE.CylinderGeometry(0.13, 0.1, 0.5, 8), MS('#e8453c'), 0, 0, 0.2); k.rotation.x = Math.PI / 2; g.add(k);
+    for (const r of [0, Math.PI / 2]) { const f = teil(new THREE.BoxGeometry(0.55, 0.02, 0.4), MS('#3a8ce0'), 0, 0, -0.6); f.rotation.z = r; g.add(f); }
+    return g;
+  },
+  spielrakete() {
+    const g = new THREE.Group(); const k = teil(new THREE.CapsuleGeometry(0.3, 0.8, 6, 12), MS('#ffffff', { roughness: 0.3 })); k.rotation.x = Math.PI / 2; g.add(k);
+    const sp = teil(new THREE.ConeGeometry(0.3, 0.45, 12), MS('#ff5a3a'), 0, 0, 0.75); sp.rotation.x = Math.PI / 2; g.add(sp);
+    for (let i = 0; i < 3; i++) { const f = teil(new THREE.BoxGeometry(0.04, 0.4, 0.35), MS('#3a8ce0'), 0, 0, -0.45); f.rotation.z = (i / 3) * Math.PI * 2; f.translateY(0.3); g.add(f); }
+    g.add(teil(new THREE.CircleGeometry(0.12, 10), MS('#6cc8ff'), 0, 0.29, 0.15));
+    return g;
+  },
+  ente() {
+    const g = new THREE.Group(), gelb = MS('#ffd21a', { roughness: 0.3 });
+    const k = teil(new THREE.SphereGeometry(0.45, 14, 10), gelb); k.scale.set(0.9, 0.75, 1.2); g.add(k);
+    g.add(teil(new THREE.SphereGeometry(0.28, 12, 8), gelb, 0, 0.4, 0.3));
+    const s = teil(new THREE.SphereGeometry(0.14, 8, 6), MS('#ff7a1a'), 0, 0.37, 0.58); s.scale.set(1, 0.5, 1.3); g.add(s);
+    return g;
+  },
+  korken() { const g = new THREE.Group(); const k = teil(new THREE.CylinderGeometry(0.3, 0.26, 0.7, 12), MS('#c89a5a', { roughness: 0.9 })); k.rotation.x = Math.PI / 2; g.add(k); const h = teil(new THREE.SphereGeometry(0.34, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), MS('#c89a5a', { roughness: 0.9 }), 0, 0, 0.35); h.rotation.x = Math.PI / 2; g.add(h); return g; },
+  zwerg() {
+    const g = new THREE.Group(); g.add(teil(new THREE.CylinderGeometry(0.32, 0.38, 0.6, 12), MS('#3a5fb0'), 0, 0.3, 0)); g.add(teil(new THREE.SphereGeometry(0.26, 12, 8), MS('#f2c9a0'), 0, 0.75, 0));
+    g.add(teil(new THREE.SphereGeometry(0.22, 10, 8), MS('#f4f4f4'), 0, 0.6, 0.12)); g.add(teil(new THREE.ConeGeometry(0.27, 0.7, 12), MS('#d8282a'), 0, 1.2, 0));
+    const l = teil(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial({ color: '#ff2a2a' }), 0, 1.56, 0); l.name = 'licht'; g.add(l);
+    return g;
+  },
+  baustein() {
+    const g = new THREE.Group(), m = MS('#3a8ce0', { roughness: 0.3 }); g.add(teil(new THREE.BoxGeometry(1.0, 0.45, 0.5), m, 0, 0.22, 0));
+    for (const x of [-0.375, -0.125, 0.125, 0.375]) for (const z of [-0.12, 0.12]) g.add(teil(new THREE.CylinderGeometry(0.09, 0.09, 0.1, 10), m, x, 0.5, z));
+    const l = teil(new THREE.SphereGeometry(0.06, 6, 4), new THREE.MeshBasicMaterial({ color: '#ff2a2a' }), 0, 0.6, 0); l.name = 'licht'; g.add(l);
+    return g;
+  },
+  murmeln() {
+    const g = new THREE.Group(), farben = ['#4ab0ff', '#ff5a8a', '#5adf8a', '#ffc24a', '#a05ad8'];
+    for (let i = 0; i < 9; i++) { const w = i * 2.4, r = 0.3 + (i % 3) * 0.35; const m = teil(new THREE.SphereGeometry(0.22, 10, 8), new THREE.MeshStandardMaterial({ color: farben[i % 5], roughness: 0.05, transparent: true, opacity: 0.85 }), Math.cos(w) * r, 0.22, Math.sin(w) * r); g.add(m); }
+    g.children.forEach((c) => { c.material.userData.ohneBlende = true; }); return g;
+  },
+  banane() {
+    const g = new THREE.Group(), m = MS('#ffd84a', { roughness: 0.6, side: THREE.DoubleSide });
+    for (let i = 0; i < 4; i++) { const w = i * Math.PI / 2 + 0.3; const s = teil(new THREE.SphereGeometry(0.5, 10, 6, 0, 0.9, 0, Math.PI / 2), m, 0, 0, 0); s.rotation.y = w; s.scale.set(1, 0.3, 1.6); g.add(s); }
+    g.add(teil(new THREE.CylinderGeometry(0.08, 0.1, 0.25, 6), MS('#5a4a20'), 0, 0.15, 0)); return g;
+  },
+  seife() {
+    const g = new THREE.Group(); const k = teil(new THREE.BoxGeometry(0.9, 0.35, 0.6), MS('#f6c7d4', { roughness: 0.2 }), 0, 0.18, 0); g.add(k);
+    for (let i = 0; i < 6; i++) { const w = i * 1.1; g.add(teil(new THREE.SphereGeometry(0.15 + (i % 3) * 0.08, 10, 8), new THREE.MeshStandardMaterial({ color: '#e8f8ff', transparent: true, opacity: 0.5, roughness: 0.05 }), Math.cos(w) * 0.9, 0.2, Math.sin(w) * 0.7)); }
+    return g;
+  },
+};
+// Farben der Pfützen je Gegenstand (Schleim-Wirkung: Matsch, Honig)
+const PFUETZE = { matsch: ['#6a4a2a', '#3a2614'], honig: ['#f0a020', '#a06010'] };
+function baueGegenstand(aus, art) {
+  if (aus && MODELL[aus]) return MODELL[aus]();
+  const g = baue(art);
+  if (aus && PFUETZE[aus] && art === 'schleim') g.traverse((o) => { if (o.material) { o.material = o.material.clone(); o.material.color.set(PFUETZE[aus][0]); o.material.emissive.set(PFUETZE[aus][1]); o.material.emissiveIntensity = 0.2; } });
+  return g;
+}
+
 // ---------- Geschosse ----------
 export class Waffen {
   constructor(spiel) {
@@ -102,7 +197,7 @@ export class Waffen {
   benutze(auto, rueck = false) {
     const it = auto.items[0];
     if (!it) return;
-    const art = it.art;
+    const aus = it.art, art = mechVon(aus);
     if (--it.munition <= 0) auto.items.shift();
     const sp = this.spiel;
     if (art === 'turbo') { auto.turbo = 1.25; sp.ton.turbo(auto); return; }
@@ -115,27 +210,27 @@ export class Waffen {
       // Drei Raketen, leicht gefächert, auf die drei Autos vor einem (sonst auf das nächste)
       const ziele = this.zieleVor(auto, 3);
       [-0.22, 0, 0.22].forEach((dw, k) => {
-        const w = auto.winkel + dw, d = { id: sp.netz.ich + '-' + (++this.zaehler), art: 'rakete', von: auto.id, x: auto.x + Math.sin(w) * 2, z: auto.z + Math.cos(w) * 2, w, v: Math.max(56, auto.vorwaerts + 20), ziel: ziele[k] ?? ziele[0] ?? null };
+        const w = auto.winkel + dw, d = { id: sp.netz.ich + '-' + (++this.zaehler), art: 'rakete', aus, von: auto.id, x: auto.x + Math.sin(w) * 2, z: auto.z + Math.cos(w) * 2, w, v: Math.max(56, auto.vorwaerts + 20), ziel: ziele[k] ?? ziele[0] ?? null };
         this.neu(d); sp.netz.sende({ t: 'w', d });
       });
-      sp.ton.schuss('rakete', auto);
+      sp.ton.schuss('rakete', auto, aus);
       return;
     }
     const fx = Math.sin(auto.winkel), fz = Math.cos(auto.winkel);
     const id = sp.netz.ich + '-' + (++this.zaehler);
     let d;
     if (art === 'oel' || art === 'mine' || art === 'schleim') {
-      d = { id, art, von: auto.id, x: auto.x - fx * 2.6, z: auto.z - fz * 2.6, w: auto.winkel, v: 0 };
+      d = { id, art, aus, von: auto.id, x: auto.x - fx * 2.6, z: auto.z - fz * 2.6, w: auto.winkel, v: 0 };
       if (rueck === 'vorne') { d.x = auto.x + fx * 6; d.z = auto.z + fz * 6; }
     } else {
       const r = rueck ? -1 : 1;
       const tempo = art === 'rakete' ? 56 : 46;
-      d = { id, art, von: auto.id, x: auto.x + fx * 2 * r, z: auto.z + fz * 2 * r, w: auto.winkel + (rueck ? Math.PI : 0), v: Math.max(tempo, auto.vorwaerts * r + 20) };
+      d = { id, art, aus, von: auto.id, x: auto.x + fx * 2 * r, z: auto.z + fz * 2 * r, w: auto.winkel + (rueck ? Math.PI : 0), v: Math.max(tempo, auto.vorwaerts * r + 20) };
       if (art === 'rakete' && !rueck) d.ziel = this.zielVor(auto);
     }
     this.neu(d);
     sp.netz.sende({ t: 'w', d });
-    sp.ton.schuss(art, auto);
+    sp.ton.schuss(art, auto, aus);
   }
 
   // Die n nächsten Autos vor einem
@@ -157,7 +252,7 @@ export class Waffen {
   neu(d) {
     const st = this.spiel.strecke;
     const info = finde(st, d.x, 0, d.z, -1);
-    const g = { ...d, i: info.i, y: info.hoehe, t: 0, mesh: baue(d.art), sp: info.s };
+    const g = { ...d, i: info.i, y: info.hoehe, t: 0, mesh: baueGegenstand(d.aus, d.art), sp: info.s };
     // Höhe einmal genauer an der richtigen Fahrbahn (Brücke): Höhe des Autos nehmen
     const besitzer = this.spiel.autos.find((a) => a.id === d.von);
     if (besitzer) { const i2 = finde(st, d.x, besitzer.y, d.z, besitzer.i); g.i = i2.i; g.y = i2.hoehe; }
@@ -239,8 +334,9 @@ export class Waffen {
           g.x -= r.x * s * (Math.abs(info2.quer) - grenze); g.z -= r.z * s * (Math.abs(info2.quer) - grenze);
           sp.effekte.funken(g.x, g.y, g.z, 6, '#9fe8ff');
         }
-        if (g.art === 'rakete') { sp.effekte.qualm(g.x - Math.sin(g.w) * 0.8, g.y, g.z - Math.cos(g.w) * 0.8, '#cfcfcf', 0.5); sp.effekte.flamme(g.x - Math.sin(g.w) * 0.7, g.y, g.z - Math.cos(g.w) * 0.7, 0, 0); }
-        else if (Math.random() < 0.6) sp.effekte.blitze(g.x, g.y - 1, g.z);
+        if (g.mesh.children) for (const c of g.mesh.children) if (c.name === 'fluegel') c.rotation.z = Math.sin(zeit * 60) * 0.6 * Math.sign(c.position.x);
+        if (g.art === 'rakete' && (!g.aus || g.aus === 'spielrakete' || g.aus === 'korken')) { sp.effekte.qualm(g.x - Math.sin(g.w) * 0.8, g.y, g.z - Math.cos(g.w) * 0.8, '#cfcfcf', 0.5); sp.effekte.flamme(g.x - Math.sin(g.w) * 0.7, g.y, g.z - Math.cos(g.w) * 0.7, 0, 0); }
+        else if (g.art === 'kugel' && !g.aus && Math.random() < 0.6) sp.effekte.blitze(g.x, g.y - 1, g.z);
         if (g.t > (g.art === 'rakete' ? 6 : 4.5)) { this.weg(g.id); continue; }
       } else if (g.art === 'mine') {
         const l = g.mesh.getObjectByName('licht');

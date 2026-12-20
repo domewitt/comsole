@@ -20,6 +20,7 @@ import { STRECKEN, baueStrecke, finde, punktBei } from './strecken.js';
 import { Auto, PHYSIK, AUTOTYPEN, autoTyp } from './auto.js';
 import { Effekte } from './effekte.js';
 import { Waffen, ITEMS, MAX_ITEMS, zieheItem } from './waffen.js';
+import { weltVon } from './welten.js';
 import { kiSteuer, STUFEN, stufe } from './ki.js';
 import { symbol } from './symbole.js';
 import { Eingabe } from './eingabe.js';
@@ -475,7 +476,7 @@ function rennSchritt(dt) {
         const n = spiel.autos.length;
         const platz = n > 1 ? ((a.rang || 1) - 1) / (n - 1) : 0.5;
         const anteil = platz * (1 + (a.ki ? stufe(einst.stufe).itemBonus : 0));
-        const art = zieheItem(anteil);
+        const art = zieheItem(anteil, weltVon(rennen.strecke).items);
         a.items.push({ art, munition: ITEMS[art].munition }); a.itemRoll = a.ki ? 0.5 : 0.9;
         if (a.mein) ton.kiste(a);
       }
@@ -719,7 +720,7 @@ function itemZeigen(el, a, knopf = false) {
   let klasse = 'item', html = '', rand = '';
   if (!it) klasse += ' leer';
   else {
-    const ks = Object.keys(ITEMS), art = rollt ? ks[Math.floor(rennen.zeit * 14) % ks.length] : it.art;
+    const ks = weltVon(rennen.strecke).items, art = rollt ? ks[Math.floor(rennen.zeit * 14) % ks.length] : it.art;
     if (rollt) klasse += ' rollt';
     rand = ITEMS[art].farbe;
     html = symbol(art) + (it.munition > 1 && !rollt ? `<b>×${it.munition}</b>` : '');
@@ -1056,7 +1057,7 @@ runde.beiDaten = (d, von) => {
       if (!a || spiel.gehoertMir(a)) continue;
       a.netz = { x: z[1], y: z[2], z: z[3], w: z[4], vx: z[5], vz: z[6], vy: z[7], s: z[8], zustand: z[9], boden: !!(z[9] & 16), alter: 0 };
     } break;
-    case 'w': if (rennen && !vorschau && d.d) { spiel.waffen.neu(d.d); const a = spiel.autos.find((x) => x.id === d.d.von); ton.schuss(d.d.art, a); } break;
+    case 'w': if (rennen && !vorschau && d.d) { spiel.waffen.neu(d.d); const a = spiel.autos.find((x) => x.id === d.d.von); ton.schuss(d.d.art, a, d.d.aus); } break;
     case 'h': if (rennen && !vorschau) {
       spiel.waffen.weg(d.g);
       const a = spiel.autos.find((x) => x.id === d.a);

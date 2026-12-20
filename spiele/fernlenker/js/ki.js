@@ -2,7 +2,7 @@
 // weichen Ölflecken und Minen aus, holen sich Kisten und setzen ihre Gegenstände halbwegs schlau ein.
 import { punktBei } from './strecken.js';
 import { PHYSIK } from './auto.js';
-import { MAX_ITEMS } from './waffen.js';
+import { MAX_ITEMS, mechVon } from './waffen.js';
 
 // Fünf Schwierigkeitsstufen. koennen: Grundtempo der KI (1 = so schnell wie ein Mensch mit gleichem Auto),
 // kurve: wie mutig sie in Kurven bleibt, vorne/hinten: Tempo, wenn sie weit vor oder hinter den Menschen liegt
@@ -94,7 +94,7 @@ export function kiSteuer(auto, st, spiel, dt) {
     k.halten += dt;
     const vorne = naechster(auto, spiel.autos, 1), hinten = naechster(auto, spiel.autos, -1);
     const gerade = kurve < 0.35;
-    switch (auto.item) {
+    switch (mechVon(auto.item)) {
       case 'turbo': case 'nitro': ein.feuer = gerade && auto.boden && k.halten > 0.5 * r; break;
       case 'rakete': case 'dreirakete': ein.feuer = (vorne && vorne.d < 90) || k.halten > 9 * r; break;
       case 'blitz': ein.feuer = k.halten > 1.2 * r; break;
