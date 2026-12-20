@@ -26,7 +26,7 @@ export class Spuren {
   }
 
   thema(th) {
-    const f = { eis: ['#e8f4ff', 0.55], sand: ['#6a4a26', 0.45], erde: ['#3a2a1a', 0.5], nacht: ['#050506', 0.6], asphalt: ['#101010', 0.5] }[th.fahrbahn] || ['#111', 0.5];
+    const f = { eis: ['#e8f4ff', 0.55], sand: ['#6a4a26', 0.45], erde: ['#3a2a1a', 0.5], nacht: ['#050506', 0.6], asphalt: ['#101010', 0.5], bretter: ['#3a2410', 0.4], krepp: ['#4a3a20', 0.35], backpapier: ['#5a4a30', 0.35], spielstrasse: ['#111', 0.5], mosaik: ['#3a5a66', 0.3] }[th.fahrbahn] || ['#111', 0.5];
     this.mat.uniforms.farbe.value.set(f[0]); this.mat.uniforms.deckung.value = f[1];
     this.leeren();
   }

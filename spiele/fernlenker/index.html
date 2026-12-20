@@ -65,6 +65,30 @@
 
   #menue { display: grid; place-items: center; background: radial-gradient(ellipse at center, #0000 30%, #000a 100%); }
   #menue.aus { display: none; }
+  /* Bastel-Look: Tafeln aus dunkler Pappe mit Wellpappen-Kante, oben zwei Streifen Kreppband */
+  .tafel { position: relative; overflow: auto; background:
+      repeating-linear-gradient(90deg, #ffffff05 0 3px, #0000 3px 9px),
+      linear-gradient(170deg, #2a2620f4, #17140ff4) !important;
+    border: 3px solid #8a6a40 !important; outline: 2px dashed #c9965a55; outline-offset: -9px; }
+  .tafel::before, .tafel::after { content: ''; position: absolute; top: 4px; left: -16px; width: 92px; height: 24px;
+    background: repeating-linear-gradient(90deg, #f1e3b8 0 6px, #e8d6a2 6px 8px); opacity: .9; transform: rotate(-8deg); box-shadow: 0 2px 4px #0006; z-index: 3; pointer-events: none; }
+  .tafel::after { left: auto; right: -16px; transform: rotate(9deg); }
+  .tafelchen { border-style: solid; border-width: 3px; border-radius: 12px 16px 11px 15px !important; background: repeating-linear-gradient(90deg, #ffffff05 0 3px, #0000 3px 9px), linear-gradient(160deg, #2a2620f2, #15120ddd) !important; }
+  /* Touch-Steuerung der CoMsole eingeblendet: hochkant liegt sie quer unten, quer nur in den Ecken links und rechts */
+  body.kreuz #menue { padding-bottom: 200px; }
+  body.kreuz .tafel { max-height: calc(100vh - 220px); }
+  @media (min-aspect-ratio: 6/5) {
+    body.kreuz #menue { padding: 0 200px 70px; }
+    body.kreuz .tafel { min-width: 0; max-width: calc(100vw - 400px); max-height: calc(100vh - 80px); }
+  }
+  /* Hochkant (Handy): In der Auswahl liegt die Tafel unten, oben bleibt die Strecke zu sehen */
+  @media (max-aspect-ratio: 9/10) {
+    #menue.auswahl { place-items: end center; background: linear-gradient(180deg, #0000 0%, #0000 34%, #0008 100%); }
+    #menue.auswahl .tafel { max-height: 60vh; border-radius: 22px 22px 0 0; margin-bottom: 0; }
+    body.kreuz #menue.auswahl .tafel { max-height: calc(66vh - 200px); border-radius: 22px; }
+    #menue.auswahl .info { font-size: 12px; }
+    #menue.auswahl .gwert { display: none; }
+  }
   .tafel { pointer-events: auto; min-width: min(560px, 92vw); max-width: 94vw; max-height: 92vh; overflow: auto; background: linear-gradient(170deg, #1d2333f2, #0f121cf2); border: 2px solid #ffffff22; border-radius: 22px; padding: clamp(14px, 3vmin, 28px); box-shadow: 0 20px 60px #000c; }
   .logo { font-weight: 900; font-style: italic; font-size: clamp(40px, 11vmin, 104px); line-height: 0.9; letter-spacing: -0.02em; text-align: center; background: linear-gradient(180deg, #fff6b0, #ffb020 45%, #ff5a1a); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 5px 0 #000) drop-shadow(0 0 20px #ff6a0055); }
   .unterzeile { text-align: center; font-weight: 700; opacity: 0.8; margin: 0.4em 0 1.1em; font-size: clamp(13px, 2.6vmin, 20px); }

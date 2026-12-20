@@ -20,7 +20,7 @@ import { STRECKEN, baueStrecke, finde, punktBei } from './strecken.js';
 import { Auto, PHYSIK, AUTOTYPEN, autoTyp } from './auto.js';
 import { Effekte } from './effekte.js';
 import { Waffen, ITEMS, MAX_ITEMS, zieheItem } from './waffen.js';
-import { weltVon } from './welten.js';
+import { weltVon, WELTEN } from './welten.js';
 import { kiSteuer, STUFEN, stufe } from './ki.js';
 import { symbol } from './symbole.js';
 import { Eingabe } from './eingabe.js';
@@ -34,6 +34,17 @@ const PARAM = new URLSearchParams(location.search);
 const FARBEN = ['#e63946', '#2a8cf4', '#2ecc71', '#ffbe0b', '#9b5de5', '#ff7b00', '#00c2b8', '#f15bb5', '#e8e8e8', '#8d6e63', '#3d5afe', '#c0ca33'];
 const KI_NAMEN = ['Brummer', 'Zündi', 'Kabel-Kalle', 'Rennsemmel', 'Frequenz', 'Wackel', 'Akku-Anni', 'Servo', 'Turbolotte', 'Antenne'];
 const PUNKTE = [10, 8, 6, 5, 4, 3, 2, 1];
+// Meisterschaften: je Zimmer, das ganze Haus, und Turniere nach Streckenart
+const ARTNAMEN = { oval: 'Oval', sprung: 'Sprung', rennen: 'Rennstrecken', acht: 'Achter', sonder: 'Sonder' };
+const MEISTERSCHAFTEN = [
+  ...WELTEN.map((w, wn) => ({ name: w.name + '-Meisterschaft', text: `Die fünf ${w.name}-Strecken`, liste: [0, 1, 2, 3, 4].map((k) => wn * 5 + k) })),
+  { name: 'Hausmeisterschaft', text: 'Alle 25 Strecken, durchs ganze Haus', liste: STRECKEN.map((_, k) => k) },
+  ...Object.entries(ARTNAMEN).map(([art, n]) => ({ name: n + '-Turnier', text: `Alle fünf ${n === 'Achter' ? 'Achten' : n === 'Oval' ? 'Ovale' : n + '-Strecken'}, eine je Zimmer`, liste: STRECKEN.map((st, k) => (st.art === art ? k : -1)).filter((k) => k >= 0) })),
+];
+// In der Meisterschaft: Ovale doppelt, Achten anderthalbmal so viele Runden (sie sind kürzer)
+const rundenFuer = (nr, runden) => Math.max(1, Math.round(runden * ({ oval: 2, acht: 1.5 }[STRECKEN[nr].art] || 1)));
+const cupStrecke = () => cup.liste[cup.nr];
+const neuerCup = (m) => ({ m, liste: MEISTERSCHAFTEN[m].liste, name: MEISTERSCHAFTEN[m].name, nr: 0, punkte: {}, namen: {} });
 const MAX_LOKAL = 4;
 
 // ---------- Speicher ----------
@@ -550,7 +561,7 @@ function rennSchritt(dt) {
   }
 }
 const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100;
-function staubFarbe() { const f = spiel.strecke.thema.fahrbahn; return { sand: '#d9b77e', erde: '#9a7a55', eis: '#ffffff', asphalt: '#7a8a5a', nacht: '#555a66' }[f] || '#999'; }
+function staubFarbe() { const f = spiel.strecke.thema.fahrbahn; return { sand: '#d9b77e', erde: '#9a7a55', eis: '#ffffff', asphalt: '#7a8a5a', nacht: '#555a66', bretter: '#c8a070', krepp: '#e8dcb8', backpapier: '#f2e8d4', spielstrasse: '#9a9aa4', mosaik: '#e8f6fa' }[f] || '#999'; }
 
 function kisteWeg(k) { if (!k.da) return; k.da = false; k.zurueck = 3.5; effekte.funken(k.x, k.y, k.z, 14, '#ffd36a'); }
 
@@ -646,12 +657,30 @@ function kompassFahren(a) {
 
 // ---------- Kamera ----------
 // Feste Kamera schräg von oben über der ganzen Strecke. Sie atmet ein wenig und lehnt sich leicht zu den eigenen Autos.
+// Ist die Touch-Steuerung der CoMsole eingeblendet? Dann hält das Spiel unten Platz frei (Klasse „kreuz“ am body)
+const KREUZ_HOEHE = 200;
+setInterval(() => {
+  let an = false;
+  try { an = window.parent !== window && !!(window.parent.CoMsole && window.parent.CoMsole.virtuellesPad && window.parent.CoMsole.virtuellesPad()); } catch { /* fremder Ursprung */ }
+  if (document.body.classList.contains('kreuz') !== an) { document.body.classList.toggle('kreuz', an); if (modus !== 'rennen') zeigeMenue(); }
+}, 400);
 function festeKamera(s, t, dt) {
   const cam = s.kamera, st = spiel.strecke;
-  const aspect = s.b / Math.max(1, s.h);
+  // Hochkant in der Auswahl liegt die Tafel unten: Die Strecke kommt dann ganz in den freien Teil darüber
+  let frei = 1;
+  if (vorschau && modus === 'auswahl' && s.b < s.h * 0.9 && sichten.length === 1) {
+    const tafel = menueEl.querySelector('.tafel');
+    if (tafel) frei = Math.max(0.3, Math.min(1, (tafel.getBoundingClientRect().top - 8) / Math.max(1, innerHeight)));
+  }
+  // Die Touch-Steuerung der CoMsole liegt unten über dem Bild: hochkant bleibt die Strecke darüber
+  if (document.body.classList.contains('kreuz') && s.b < s.h * 1.2 && sichten.length === 1) frei = Math.min(frei, Math.max(0.3, (innerHeight - KREUZ_HOEHE) / innerHeight));
+  frei = Math.round(frei * 50) / 50;
+  const aspect = s.b / Math.max(1, s.h * frei);
   if (!s.fest || s.fest.aspect !== aspect || s.fest.st !== st) {
     s.fest = { ...uebersichtBerechnen(st, aspect), aspect, st, mitte: null, zoom: 1 };
-    cam.fov = s.fest.fov; cam.aspect = aspect; cam.near = 2; cam.far = s.fest.abstand * 3 + 400; cam.updateProjectionMatrix();
+    cam.fov = s.fest.fov; cam.aspect = aspect; cam.near = 2; cam.far = s.fest.abstand * 3 + 400;
+    if (frei < 1) cam.setViewOffset(s.b, s.h * frei, 0, 0, s.b, s.h); else cam.clearViewOffset();
+    cam.updateProjectionMatrix();
   }
   const f = s.fest;
   // Bodenachsen des Bildes: oben (weg von der Kamera) und rechts
@@ -688,6 +717,7 @@ function festeKamera(s, t, dt) {
 function kameraFuehren(s, dt, t = performance.now() / 1000) {
   if (s.festAn) { festeKamera(s, t, dt); return; }
   const cam = s.kamera, a = s.auto;
+  if (cam.view && cam.view.enabled) { cam.clearViewOffset(); if (s.fest) s.fest = null; }
   cam.aspect = s.b / Math.max(1, s.h);
   cam.fov = cam.aspect < 0.8 ? 70 : 55;
   cam.near = 0.5; cam.far = 900;
@@ -809,17 +839,17 @@ function zeigeMenue() {
   // das hätte eine leere Tafel als Balken mitten ins Bild gelegt.
   if (modus === 'rennen') { if (!pause) menueAus(); return; }
   if (fernAn()) { menueAus(); return; } // dieses Gerät ist Controller: Das Menü steht auf dem Bildschirm
-  menueEl.className = '';
+  menueEl.className = modus === 'auswahl' ? 'auswahl' : '';
   let html = '<div class="tafel">';
   menuePunkte = [];
   const punkt = (label, wert, aktion, extra = {}) => { menuePunkte.push({ aktion, ...extra }); const k = menuePunkte.length - 1; html += `<div class="zeile${k === wahl ? ' an' : ''}${extra.gross ? ' gross' : ''}${extra.los ? ' los' : ''}${extra.aus ? ' aus' : ''}" data-k="${k}"><span>${label}</span>${wert !== null && wert !== undefined ? `<span class="wert">${wert}</span>` : ''}</div>`; };
 
   if (modus === 'titel') {
-    html += `<div class="logo">FERNLENKER</div><div class="unterzeile">5 Autos · 5 Schwierigkeiten · Driften · Raketen · bis 8 Fahrer</div>`;
+    html += `<div class="logo">FERNLENKER</div><div class="unterzeile">5 Zimmer · 25 Strecken · 25 Gegenstände · 5 Schwierigkeiten · bis 8 Fahrer</div>`;
     punkt('Einzelrennen', null, () => zurAuswahl(false), { gross: true });
-    punkt('Meisterschaft', '5 Strecken', () => zurAuswahl(true));
+    punkt('Meisterschaft', '11 Wertungen', () => zurAuswahl(true));
     punkt('Optionen', null, () => { modus = 'optionen'; wahl = 0; zeigeMenue(); });
-    html += `<div class="hinweis">Steuerkreuz/Stick + A · ${inRunde() ? `Runde mit ${runde.spieler.length} Geräten` : 'Mehr Controller anstecken: alle fahren auf einem Bild'}</div>`;
+    html += `<div class="hinweis">Steuerkreuz/Stick: Zeile · A: auswählen und umstellen · ${inRunde() ? `Runde mit ${runde.spieler.length} Geräten` : 'Mehr Controller anstecken: alle fahren auf einem Bild'}</div>`;
   } else if (modus === 'optionen') {
     html += '<h2>Optionen</h2>';
     punkt('Grafik', ['Schnell', 'Schön', 'Ultra'][einst.grafik], (r) => { einst.grafik = (einst.grafik + (r || 1) + 3) % 3; groesse(); }, { werte: true });
@@ -834,30 +864,36 @@ function zeigeMenue() {
     html += '<div class="info">Motorgeräusch: Akkuschrauber-Aufnahme „Drill 1“ von dklon (opengameart.org, CC-BY 3.0)</div>';
   } else if (modus === 'auswahl') {
     const gast = inRunde() && !chef();
-    const st = STRECKEN[gast && lobby ? lobby.strecke : einst.strecke];
+    const nrJetzt = gast && lobby ? lobby.strecke : cup ? cupStrecke() : einst.strecke;
+    const st = STRECKEN[nrJetzt];
     const cupAn = gast && lobby ? lobby.cup : !!cup;
     html += `<h2>${cupAn ? 'Meisterschaft' : 'Einzelrennen'}</h2>`;
     if (!cupAn) {
-      const rek = rekorde[st.id + '@' + einst.stufe];
-      punkt('Strecke', `◀ ${st.name} ▶`, (r) => { einst.strecke = (einst.strecke + (r || 1) + STRECKEN.length) % STRECKEN.length; vorschauStarten(einst.strecke); lobbySenden(); }, { werte: true, aus: gast });
+      const rek = rekorde[st.id + '@' + einst.stufe], welt = Math.floor(nrJetzt / 5), w = weltVon(nrJetzt);
+      punkt('Zimmer', `<span class="welt" style="--f:${w.farbe}">${w.name}</span>`, () => { einst.strecke = ((welt + 1) % WELTEN.length) * 5 + (einst.strecke % 5); vorschauStarten(einst.strecke); lobbySenden(); }, { werte: true, aus: gast });
+      punkt('Strecke', `${st.name} <small>${ARTNAMEN[st.art]}</small>`, () => { einst.strecke = welt * 5 + ((einst.strecke % 5) + 1) % 5; vorschauStarten(einst.strecke); lobbySenden(); }, { werte: true, aus: gast });
       html += `<div class="info">${st.text}${rek ? ` · Rekord: Runde ${zeitText(rek.runde)}${rek['rennen' + einst.runden] ? `, ${einst.runden} Runden ${zeitText(rek['rennen' + einst.runden])}` : ''}` : ''}</div>`;
-    } else html += `<div class="info">Alle 5 Strecken nacheinander. Punkte: ${PUNKTE.join(' · ')}</div>`;
+    } else {
+      const m = gast && lobby ? (lobby.cupM ?? 0) : cup.m;
+      punkt('Wertung', MEISTERSCHAFTEN[m].name, () => { cup = neuerCup((cup.m + 1) % MEISTERSCHAFTEN.length); vorschauStarten(cupStrecke()); lobbySenden(); }, { werte: true, aus: gast });
+      html += `<div class="info">${MEISTERSCHAFTEN[m].text}: ${MEISTERSCHAFTEN[m].liste.map((k) => STRECKEN[k].name).join(' · ')}<br>Punkte: ${PUNKTE.join(' · ')} · Ovale fahren doppelt so viele Runden, Achten anderthalbmal so viele</div>`;
+    }
     punkt('Runden', gast && lobby ? lobby.runden : einst.runden, (r) => { const alt = einst.runden; einst.runden = Math.max(1, Math.min(20, einst.runden + (r || 1))); if (alt === 20 && !r) einst.runden = 1; lobbySenden(); }, { werte: true, aus: gast });
     punkt('Computer-Fahrer', gast && lobby ? lobby.ki : einst.ki, (r) => { einst.ki = Math.max(0, Math.min(7, einst.ki + (r || 1))); if (einst.ki === 7 && !r) einst.ki = 0; lobbySenden(); }, { werte: true, aus: gast });
     const stNr = gast && lobby ? (lobby.stufe ?? 1) : einst.stufe;
-    punkt('Schwierigkeit', `<span class="stufe s${stNr}">◀ ${STUFEN[stNr].name} ${'●'.repeat(stNr + 1)}${'○'.repeat(STUFEN.length - 1 - stNr)} ▶</span>`, (r) => { einst.stufe = (einst.stufe + (r || 1) + STUFEN.length) % STUFEN.length; lobbySenden(); }, { werte: true, aus: gast });
+    punkt('Schwierigkeit', `<span class="stufe s${stNr}">${STUFEN[stNr].name} ${'●'.repeat(stNr + 1)}${'○'.repeat(STUFEN.length - 1 - stNr)}</span>`, (r) => { einst.stufe = (einst.stufe + (r || 1) + STUFEN.length) % STUFEN.length; lobbySenden(); }, { werte: true, aus: gast });
     html += `<div class="info">Klasse: alle fahren ${Math.round(STUFEN[stNr].tempo * 100)} % Tempo${stNr >= 3 ? ' · die KI fährt die Ideallinie und hält nie an' : ''}</div>`;
     // Autowahl: je Fahrer an diesem Gerät eine Zeile. Jeder Controller kann sein Auto auch mit X wechseln.
     let garage = null;
     lokale.forEach((l, k) => {
       const ty = autoTyp(l.auto);
-      punkt(lokale.length > 1 ? `Auto · ${esc(l.name)}` : 'Auto', `◀ ${ty.name} ▶`, (r) => { autoWechseln(k, r || 1); }, { werte: true, auto: k });
+      punkt(lokale.length > 1 ? `Auto · ${esc(l.name)}` : 'Auto', ty.name, (r) => { autoWechseln(k, r || 1); }, { werte: true, auto: k });
       if (wahl === menuePunkte.length - 1 || (garage === null && k === lokale.length - 1)) garage = ty;
     });
     if (garage) html += autoKarte(garage);
     if (gast) { // Handy als Controller: Das Auto fährt dann auf dem Bild eines anderen Geräts
       const z = fernZiele();
-      punkt('Dieses Gerät', z.length ? '◀ Fährt selbst ▶' : 'Fährt selbst', (r) => fernWaehlen(r || 1), { werte: true, aus: !z.length });
+      punkt('Dieses Gerät', z.length ? 'Fährt selbst ⟳' : 'Fährt selbst', (r) => fernWaehlen(r || 1), { werte: true, aus: !z.length });
       html += '<div class="info">Oder als Controller: Dein Auto fährt dann auf dem Bild eines anderen Geräts (Fernseher, Tablet, Laptop), dieses hier steuert nur, auf Wunsch als Lenkrad zum Neigen.</div>';
     }
     const liste = fahrerListe();
@@ -877,16 +913,16 @@ function zeigeMenue() {
       html += '</table>';
     } else {
       const stand = Object.entries(cup.punkte).sort((a, b) => b[1] - a[1]);
-      const fertig = cup.nr >= STRECKEN.length - 1;
-      html += `<h2>${fertig ? 'Endstand Meisterschaft' : `Meisterschaft nach Rennen ${cup.nr + 1}/${STRECKEN.length}`}</h2><table>`;
+      const fertig = cup.nr >= cup.liste.length - 1;
+      html += `<h2>${fertig ? `Endstand ${cup.name}` : `${cup.name} nach Rennen ${cup.nr + 1}/${cup.liste.length}`}</h2><table>`;
       stand.forEach(([id, p], k) => { const [nm, f] = cup.namen[id] || [id, '#888']; html += `<tr><td>${fertig && k < 3 ? ['🥇', '🥈', '🥉'][k] : k + 1 + '.'}</td><td><span class="punkt" style="background:${f}"></span>${esc(nm)}</td><td class="r">${p}</td></tr>`; });
       html += '</table>';
     }
     if (chef() || !inRunde()) {
       if (modus === 'ergebnis' && imCup) punkt('Weiter', null, () => { modus = 'cup'; wahl = 0; zeigeMenue(); runde.sende({ t: 'cupstand' }); }, { gross: true });
-      else if (imCup && cup.nr < STRECKEN.length - 1) punkt('<b>Nächste Strecke</b>', null, () => { cup.nr++; losFahren(); }, { gross: true, los: true });
+      else if (imCup && cup.nr < cup.liste.length - 1) punkt(`<b>Nächste Strecke</b><small>${STRECKEN[cup.liste[cup.nr + 1]].name}</small>`, null, () => { cup.nr++; losFahren(); }, { gross: true, los: true });
       else {
-        punkt('<b>Nochmal</b>', null, () => { if (cup) cup = { nr: 0, punkte: {}, namen: {} }; losFahren(); }, { gross: true, los: true });
+        punkt('<b>Nochmal</b>', null, () => { if (cup) cup = neuerCup(cup.m); losFahren(); }, { gross: true, los: true });
         punkt('Zur Auswahl', null, () => { cup = null; zurAuswahl(false); runde.sende({ t: 'abbruch' }); });
       }
     } else html += '<div class="hinweis">Der Gastgeber geht weiter.</div>';
@@ -932,11 +968,11 @@ function pauseMenue() {
 }
 
 function zurAuswahl(alsCup) {
-  cup = alsCup ? { nr: 0, punkte: {}, namen: {} } : null;
+  cup = alsCup ? neuerCup(Math.min(MEISTERSCHAFTEN.length - 1, einst.cupM || 0)) : null;
   if (!lokale.length) lokale.push(standardFahrer()); // per Touch/Maus gewählt
   fernEinsteigen();
   modus = 'auswahl'; wahl = 0; pause = false;
-  vorschauStarten(cup ? 0 : einst.strecke);
+  vorschauStarten(cup ? cupStrecke() : einst.strecke);
   zeigeMenue();
   // Der Startknopf ist gleich gewählt: einmal A und es geht los
   const los = menuePunkte.findIndex((p) => p.los && !p.aus);
@@ -952,17 +988,17 @@ function vorschauStarten(nr) {
 
 function losFahren(neu = false) {
   if (inRunde() && !chef()) return;
-  const nr = cup ? cup.nr : einst.strecke;
-  if (neu && cup) { /* Neustart in der Meisterschaft: gleiche Strecke */ }
+  const nr = cup ? cupStrecke() : einst.strecke;
+  if (cup) einst.cupM = cup.m;
   sichern('einst', einst);
-  const cfg = { strecke: nr, runden: einst.runden, stufe: einst.stufe, grid: aufstellung() };
-  if (inRunde()) runde.sende({ t: 'start', ...cfg, cup: !!cup });
+  const cfg = { strecke: nr, runden: cup ? rundenFuer(nr, einst.runden) : einst.runden, stufe: einst.stufe, grid: aufstellung() };
+  if (inRunde()) runde.sende({ t: 'start', ...cfg, cup: cup ? { m: cup.m, nr: cup.nr } : null });
   rennenStarten(cfg);
 }
 
 function lobbySenden() {
   if (!inRunde() || !chef()) return;
-  runde.sende({ t: 'lobby', strecke: cup ? cup.nr : einst.strecke, runden: einst.runden, ki: einst.ki, stufe: einst.stufe, cup: !!cup, fahrer: fahrerListe().map((f) => ({ name: f.name, auto: f.auto })), plaetze: [...fremde.keys()], laeuft: modus === 'rennen' });
+  runde.sende({ t: 'lobby', cupM: cup ? cup.m : 0, strecke: cup ? cupStrecke() : einst.strecke, runden: einst.runden, ki: einst.ki, stufe: einst.stufe, cup: !!cup, fahrer: fahrerListe().map((f) => ({ name: f.name, auto: f.auto })), plaetze: [...fremde.keys()], laeuft: modus === 'rennen' });
 }
 function meldSenden() { if (inRunde() && !chef()) runde.sende({ t: 'meld', fahrer: lokale.map((l) => ({ name: l.name, auto: l.auto })) }); }
 
@@ -1025,10 +1061,7 @@ function menueEingabe(dt) {
     if (ein.menue(q, 'runter', dt)) { wahl = naechsteWahl(1); neu = true; ton.klick(); }
     if (ein.menue(q, 'hoch', dt)) { wahl = naechsteWahl(-1); neu = true; ton.klick(); }
     const p = menuePunkte[wahl];
-    if (p && p.werte && !p.aus) {
-      if (ein.menue(q, 'rechts', dt)) { p.aktion(1); neu = true; ton.klick(); }
-      if (ein.menue(q, 'links', dt)) { p.aktion(-1); neu = true; ton.klick(); }
-    }
+    // Umgestellt wird nur mit A: Steuerkreuz und Stick wählen die Zeile
     if (ein.gedrueckt(q, 'a') || (q !== 'tastatur' && ein.gedrueckt(q, 'start') && modus !== 'auswahl')) {
       if (modus === 'titel' && lokale.length === 0) lokale.push(neuerFahrer(q));
       if (p && !p.aus) { ton.ok(); p.aktion(0); neu = true; }
@@ -1060,7 +1093,7 @@ runde.beiDaten = (d, von) => {
       lobby = d;
       // Der Gastgeber kennt mich noch nicht (meine Anmeldung kam zu früh): noch einmal melden
       if (lokale.length && !(d.plaetze || []).includes(runde.ich)) meldSenden(); if (!chef() && modus !== 'rennen' && modus !== 'ergebnis' && modus !== 'cup') { if (modus !== 'auswahl') { modus = 'auswahl'; wahl = 0; } if (!lokale.length) mitmachenAutomatisch(); fernEinsteigen(); if (!vorschau || rennen?.strecke !== d.strecke) vorschauStarten(d.strecke); zeigeMenue(); } } break;
-    case 'start': if (von === 0) { cup = d.cup ? (cup || { nr: 0, punkte: {}, namen: {} }) : null; rennenStarten({ strecke: d.strecke, runden: d.runden, stufe: d.stufe, grid: d.grid }); } break;
+    case 'start': if (von === 0) { cup = d.cup ? (cup && cup.m === d.cup.m ? cup : neuerCup(d.cup.m)) : null; if (cup) cup.nr = d.cup.nr; rennenStarten({ strecke: d.strecke, runden: d.runden, stufe: d.stufe, grid: d.grid }); } break;
     case 'p': if (rennen && !vorschau) for (const z of d.a || []) {
       const a = spiel.autos.find((x) => x.id === z[0]);
       if (!a || spiel.gehoertMir(a)) continue;
