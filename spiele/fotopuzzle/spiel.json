@@ -5,12 +5,12 @@
   "version": "1.1",
   "von": "CoMsole",
   "serie": "Minispiele",
-  "nummer": 13,
+  "nummer": 6,
   "spieler": [1, 1],
   "art": "Puzzle",
   "controller": true,
   "touch": true,
   "farbe": "#1d4b40",
   "abgeleitet_von": null,
-  "datum": "2026-12-12"
+  "datum": "2026-12-20"
 }
