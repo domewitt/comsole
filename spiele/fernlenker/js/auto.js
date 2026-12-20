@@ -280,7 +280,7 @@ export class Auto {
     let vmax = this.turbo > 0 ? P.turboMax * kl * (0.5 + ty.vmax * 0.5) * Math.max(1, tf) : vBasis * ty.vmax * tf;
     if (neben && this.turbo <= 0) vmax *= ty.gelaende;
     if (this.stoer > 0) vmax *= 0.7;
-    if (this.klebe > 0 && this.turbo <= 0) vmax *= 0.45;
+    if (this.klebe > 0 && this.turbo <= 0) vmax *= 0.62;
     if (this.klein > 0) vmax *= 0.62;
 
     if (this.boden) {

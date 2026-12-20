@@ -364,9 +364,10 @@ function treffer(a, art, gid, von) {
   else {
     // Getroffen: eine schnelle Drehung um sich selbst, danach zeigt das Auto wieder in die alte Richtung
     const drehen = (dauer, bremsen) => { a.drehen(dauer, Math.random() < 0.5 ? -1 : 1); a.vx *= bremsen; a.vz *= bremsen; };
-    if (art === 'oel') { drehen(0.55, 0.75); a.oelSperre = rennen.zeit + 2; ton.dreher(a); }
-    else if (art === 'schleim') { a.klebe = 1.6; ton.platsch(a); }
-    else if (art === 'mine') { drehen(0.8, 0.45); a.vy = 13; a.boden = false; a.y += 0.1; }
+    // Fallen (Öl, Schleim, Mine) sind milder als Treffer von hinten: Sonst zieht der Führende einfach davon
+    if (art === 'oel') { drehen(0.4, 0.85); a.oelSperre = rennen.zeit + 2; ton.dreher(a); }
+    else if (art === 'schleim') { a.klebe = 0.9; ton.platsch(a); }
+    else if (art === 'mine') { drehen(0.5, 0.7); a.vy = 8; a.boden = false; a.y += 0.1; }
     else if (art === 'rakete') { drehen(0.8, 0.35); a.vy = 9; a.boden = false; a.y += 0.1; }
     else if (art === 'kugel') { drehen(0.5, 0.55); ton.dreher(a); }
     if (a.mein) meldung(a, art === 'oel' ? 'Ausgerutscht!' : art === 'schleim' ? 'Klebt!' : 'Getroffen!', 1, true);
@@ -428,6 +429,10 @@ function rennSchritt(dt) {
       a.tempoFaktor = basis * (a.s > bester + 60 ? S.vorne : a.s < schlechtester - 50 ? S.hinten : a.s < schlechtester - 20 ? (1 + S.hinten) / 2 : 1);
     }
   }
+
+  // Menschen hinten holen ein wenig auf: bis zu 6 % mehr Tempo, je weiter der Erste weg ist
+  const vorn = Math.max(...spiel.autos.map((a) => a.s));
+  for (const a of spiel.autos) if (!a.ki && spiel.gehoertMir(a)) a.tempoFaktor = 1 + 0.06 * Math.min(1, Math.max(0, vorn - a.s - 15) / 120);
 
   // Physik in kleinen Schritten
   const n = Math.ceil(dt / (1 / 90)), h = dt / n;

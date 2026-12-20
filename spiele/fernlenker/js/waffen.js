@@ -45,18 +45,19 @@ export const mechVon = (art) => (ITEMS[art] ? ITEMS[art].mech : art);
 export const MAX_ITEMS = 1; // immer nur ein Gegenstand: Wer einen hat, bekommt aus der nächsten Kiste nichts (wegwerfen geht)
 
 // Je weiter vorne, desto schlechter der Gegenstand. anteil: 0 = Erster, 1 = Letzter.
-// Drei Töpfe nach Wirkung, dazwischen wird gemischt: Der Erste bekommt nur Abwehr und Kleinkram,
-// das Mittelfeld die normalen Sachen, die Letzten fast nur die dicken Dinger.
+// Drei Töpfe nach Wirkung, dazwischen wird gemischt. Fallen (Öl, Mine, Schleim) treffen immer die Verfolger,
+// deshalb bekommt der Erste sie nur selten: vorne vor allem Schutz und Kleinkram,
+// das Mittelfeld die normalen Sachen, die Letzten Tempo und das, was nach vorne fliegt.
 const TOPF = {
-  vorne: { oel: 26, mine: 22, schleim: 20, huepfer: 16, schild: 10, kugel: 6 },
-  mitte: { kugel: 22, turbo: 20, rakete: 14, schild: 12, oel: 7, mine: 7, schleim: 7, huepfer: 7, stoer: 6, nitro: 4, dreirakete: 3, blitz: 3 },
-  hinten: { nitro: 24, dreirakete: 20, rakete: 18, blitz: 14, stoer: 14, turbo: 10 },
+  vorne: { schild: 28, huepfer: 22, kugel: 20, oel: 4, mine: 3, schleim: 3, turbo: 4 },
+  mitte: { kugel: 22, turbo: 22, rakete: 14, schild: 14, huepfer: 8, oel: 5, mine: 5, schleim: 5, stoer: 6, nitro: 6, dreirakete: 3, blitz: 3 },
+  hinten: { nitro: 26, turbo: 20, dreirakete: 18, rakete: 18, blitz: 12, stoer: 12, schild: 6 },
 };
 export function itemGewichte(anteil, auswahl = Object.keys(ITEMS)) {
   const t = Math.max(0, Math.min(1, anteil)) ** 1.5 * 2; // 0 = vorne, 1 = Mitte, 2 = hinten
   const [von, nach, m] = t < 1 ? [TOPF.vorne, TOPF.mitte, t] : [TOPF.mitte, TOPF.hinten, t - 1];
   const gewicht = {};
-  for (const k of auswahl) { const me = mechVon(k); gewicht[k] = (von[me] || 0) * (1 - m) + (nach[me] || 0) * m + 0.5; }
+  for (const k of auswahl) { const me = mechVon(k); gewicht[k] = (von[me] || 0) * (1 - m) + (nach[me] || 0) * m + 0.3; }
   return gewicht;
 }
 // auswahl: die fünf Gegenstände des Zimmers

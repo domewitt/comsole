@@ -348,13 +348,13 @@ function baueStart(st, qualitaet) {
   const frei = (sg, ab) => {
     for (let a = -13; a <= 13; a += 1.5) for (let t = 0; t <= 7; t += 1.75) {
       const q = sg * (ab + t), x = P[0].x + R[0].x * q + F[0].x * a, z = P[0].z + R[0].z * q + F[0].z * a;
-      for (let j = 0; j < st.N; j += 2) if ((P[j].x - x) ** 2 + (P[j].z - z) ** 2 < (halb + BANDE_ABSTAND + 0.6) ** 2) return false;
+      for (let j = 0; j < st.N; j++) if ((P[j].x - x) ** 2 + (P[j].z - z) ** 2 < (halb + BANDE_ABSTAND + 1.5) ** 2) return false;
     }
     return true;
   };
   const hinten = R[0].z >= 0 ? 1 : -1;
   let seite = 0, ab = halb + BANDE_ABSTAND + 3.2;
-  for (const versuch of [[hinten, ab], [-hinten, ab], [hinten, ab + 5], [-hinten, ab + 5]]) if (frei(versuch[0], versuch[1] - 0.6)) { [seite, ab] = versuch; break; }
+  for (const versuch of [[hinten, ab], [-hinten, ab], [hinten, ab + 5], [-hinten, ab + 5], [hinten, ab + 10], [-hinten, ab + 10]]) if (frei(versuch[0], versuch[1] - 0.6)) { [seite, ab] = versuch; break; }
   if (!seite) return;
   const tr = new THREE.Group();
   tr.position.set(P[0].x + R[0].x * seite * ab, P[0].y, P[0].z + R[0].z * seite * ab);
