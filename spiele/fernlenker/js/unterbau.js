@@ -18,7 +18,8 @@ function platte(aussen, loch, dick, oben, bevel = 0) {
   const s = rundRechteck(new THREE.Shape(), ...aussen);
   if (loch) s.holes.push(rundRechteck(new THREE.Path(), ...loch));
   const geo = new THREE.ExtrudeGeometry(s, { depth: dick, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 14 });
-  geo.rotateX(-Math.PI / 2); geo.translate(0, oben - dick, 0);
+  // Die Rundung (bevel) wächst über beide Flächen hinaus: so weit tiefer setzen, dass die Oberseite genau bei oben liegt
+  geo.rotateX(-Math.PI / 2); geo.translate(0, oben - dick - bevel, 0);
   // UV oben: Weltkoordinaten / 24, damit die Maserung nicht verzerrt
   const pos = geo.attributes.position, uv = geo.attributes.uv, n = geo.attributes.normal;
   for (let i = 0; i < pos.count; i++) {
