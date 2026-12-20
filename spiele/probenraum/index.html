@@ -855,13 +855,13 @@ function eigeneAkkorde(tonart) {
   const r = tonart.r, liste = tonart.moll ? [[0, 1], [3, 0], [5, 1], [7, 1], [7, 0], [8, 0], [10, 0]] : [[0, 0], [2, 1], [4, 1], [5, 0], [7, 0], [9, 1], [10, 0]];
   return new Set(liste.map(([i, m]) => mod12(r + i) * 2 + m));
 }
-function akkordFolge(proAchtel, ruhe, tonart) {
+function akkordFolge(proAchtel, ruhe, tonart, bassGew = AKK.bass) {
   const eigen = tonart ? eigeneAkkorde(tonart) : null;
   const Z = VORLAGEN.length + 1;   // Zustand 24 = Pause (kein Akkord)
   let vor = new Float32Array(Z); const pfad = [];
   for (let j = 0; j < proAchtel.length; j++) {
     const s = proAchtel[j], still = s.n === 0 || s.e < ruhe, c = normiere(s.c), bsum = s.b.reduce((x, y) => x + y, 0) || 1;
-    const emission = VORLAGEN.map((v) => 0.5 * (still ? 0 : passung(c, v.v) + (s.cn ? NOTEN.akk * passung(s.cn, v.v) : 0) + AKK.bass * (s.b[v.r] / bsum) + 0.1 * AKK.bass * (s.b[mod12(v.r + (v.m ? 3 : 4))] + s.b[mod12(v.r + 7)]) / bsum));
+    const emission = VORLAGEN.map((v) => 0.5 * (still ? 0 : passung(c, v.v) + (s.cn ? NOTEN.akk * passung(s.cn, v.v) : 0) + bassGew * (s.b[v.r] / bsum) + 0.1 * bassGew * (s.b[mod12(v.r + (v.m ? 3 : 4))] + s.b[mod12(v.r + 7)]) / bsum));
     if (eigen) VORLAGEN.forEach((v, z) => { if (eigen.has(v.r * 2 + v.m)) emission[z] += AKK.leiter; });
     emission.push(0.5 * (still ? 1 : AKK.pause));
     const neu = new Float32Array(Z), von = new Int16Array(Z);
@@ -876,6 +876,67 @@ function akkordFolge(proAchtel, ruhe, tonart) {
   const akkorde = new Array(proAchtel.length);
   for (let j = proAchtel.length - 1; j >= 0; j--) { akkorde[j] = z === 24 ? null : { r: VORLAGEN[z].r, m: VORLAGEN[z].m }; z = pfad[j][z]; }
   return akkorde;
+}
+
+// Akkorde aus den getrennten Spuren auf dem Raster des Songs (song.zeiten: Schläge ab Takt 1)
+const SPUR_AKK = { bass: 0.45, bassImTon: 0, wechsel: 0.5 };   // an „Stand By Me“ abgestimmt: Bass zählt mehr, Wechsel kosten mehr (sauberer Ton, weniger Zappeln)
+async function akkordeAusSpuren(song, [bl, br], [rl, rr]) {
+  const z = song.zeiten, n8 = song.takte.length * 8, sr = Trenner.SR, N = 8192, HOP = 2048;
+  if (!z || z.length < 5) return null;
+  const zeit8 = (j) => { const i = Math.floor(j / 2), n = z.length - 1; return i >= n ? z[n] + (j / 2 - n) * (z[n] - z[n - 1]) : z[i] + (j % 2) / 2 * (z[i + 1] - z[i]); };
+  const plan = fftPlan(N), hz = sr / N, mono = new Float32Array(N / 2), puffer = new Float32Array(N);
+  // Ein Rahmen: Spitzen im Spektrum, Frequenz per Parabel, in 20-Cent-Fächern (wie beim Zuhören)
+  const rahmen = (l, r, mitte, bis) => {
+    const a = mitte - N / 2; for (let i = 0; i < N; i++) { const k = a + i; puffer[i] = k >= 0 && k < l.length ? (l[k] + r[k]) / 2 : 0; }
+    fft(plan, puffer, N); let e = 0, maxM = 0;
+    const tVon = Math.max(2, Math.floor(26 / hz)), tBis = Math.min(N / 2 - 2, Math.floor(bis / hz));
+    for (let k = 1; k < N / 2; k++) { mono[k] = Math.hypot(plan.re[k], plan.im[k]) / N; e += mono[k] * mono[k]; }
+    for (let k = tVon; k <= tBis; k++) if (mono[k] > maxM) maxM = mono[k];
+    const P = new Float32Array(TON_ZAHL * TON_FEIN);
+    if (maxM > 0) for (let k = tVon; k <= tBis; k++) {
+      const m = mono[k]; if (m <= maxM * 0.003 || m <= mono[k - 1] || m < mono[k + 1]) continue;
+      const A = Math.log(mono[k - 1] + 1e-15), B = Math.log(m), C = Math.log(mono[k + 1] + 1e-15), zz = A - 2 * B + C;
+      const d = zz < 0 ? Math.max(-0.5, Math.min(0.5, 0.5 * (A - C) / zz)) : 0, f = (k + d) * hz, amp = Math.exp(B - 0.25 * (A - C) * d);
+      const pos = TON_FEIN * (69 + 12 * Math.log2(f / 440) - TON_VON), i = Math.floor(pos);
+      if (i < 0 || i + 1 >= P.length) continue;
+      P[i] += amp * (i + 1 - pos); P[i + 1] += amp * (pos - i);
+    }
+    return { P, e };
+  };
+  const ende = zeit8(n8), R = [], B = [];
+  for (let t = Math.max(0, z[0] - 0.1), x = 0; t < ende; t += HOP / sr, x++) {
+    const m = Math.round(t * sr); R.push({ t, ...rahmen(rl, rr, m, 3000) }); B.push({ t, ...rahmen(bl, br, m, 400) });
+    if (x % 150 === 149) await new Promise((ok) => setTimeout(ok));
+  }
+  const stimmung = stimmungAus(R);
+  const proAchtel = [];
+  for (let j = 0, i = 0; j < n8; j++) {
+    const a = zeit8(j), b = zeit8(j + 1), H = new Float32Array(TON_ZAHL), HB = new Float32Array(TON_ZAHL); let e = 0, n = 0;
+    while (i < R.length && R[i].t < a) i++;
+    for (let x = i; x < R.length && R[x].t < b; x++) { halbtoene(R[x].P, stimmung, H); halbtoene(B[x].P, stimmung, HB); e += R[x].e + B[x].e; n++; }
+    const c = new Array(12).fill(0), bc = new Array(12).fill(0);
+    if (n) {
+      const ra = ohneObertoene(H), ba = ohneObertoene(HB);
+      for (let m = AKK.von; m <= AKK.bis; m++) c[mod12(m)] += ra[m - TON_VON] * (m < 48 ? AKK.tiefGew : 1);
+      for (let m = 28; m <= 60; m++) bc[mod12(m)] += ba[m - TON_VON];
+      const bmax = Math.max(...bc) || 1; for (let k = 0; k < 12; k++) { bc[k] = (bc[k] / bmax) ** 3; c[k] += SPUR_AKK.bassImTon * bc[k] * (Math.max(...c) || 0); }
+    }
+    proAchtel.push({ c, b: bc, e: n ? e / n : 0, n, cn: null });
+  }
+  const ruhe = median(proAchtel.map((s) => s.e)) * 0.03;
+  const gesamt = new Array(12).fill(0); for (const s of proAchtel) { const c = normiere(s.c); for (let k = 0; k < 12; k++) gesamt[k] += c[k]; }
+  const tonart = findeTonart(gesamt);
+  const w = AKK.wechsel; AKK.wechsel = SPUR_AKK.wechsel;
+  const achtel = akkordFolge(proAchtel, ruhe, tonart, SPUR_AKK.bass); AKK.wechsel = w;
+  const gleich = (a, b) => (a === null && b === null) || (a && b && a.r === b.r && a.m === b.m);
+  const takte = [];
+  for (let t = 0; t < song.takte.length; t++) {
+    const c = [], p = [];
+    for (let q = 0; q < 8; q++) if (!c.length || !gleich(achtel[8 * t + q], c[c.length - 1])) { c.push(achtel[8 * t + q]); p.push(q * 2); }
+    takte.push({ c, p });
+  }
+  takte.tonart = tonart;
+  return takte;
 }
 
 function werteAus(titel) {
@@ -1826,7 +1887,7 @@ let gewaehlt = -1, schlag = 0;   // gewählter Takt und Schlag darin (0–3) zum
    ===================================================================================== */
 /* =====================================================================================
    Studio: das Original, in Spuren zerlegt (Schlagzeug, Bass, Rest, Gesang).
-   Beim Zuhören schneidet die Karte den Ton mit (nur bei normalem Tempo) und legt ihn im Browser ab.
+   Beim Zuhören schneidet die Karte den Ton mit (anderes Tempo wird zurückgedehnt) und legt ihn im Browser ab.
    Ein neuronales Netz (Demucs, siehe trenner.LIZENZ.txt) zerlegt ihn; dehnen.js ändert Tempo und Tonhöhe.
    ===================================================================================== */
 // Das Modell (90 MB) passt nicht in eine Karte (höchstens 30 MB). Es liegt auf der CoMsole-Seite, in drei Teilen,
@@ -1971,12 +2032,18 @@ const Studio = {
   // Mitschnitt nach dem Zuhören: Stücke mit normalem Tempo an ihre Songzeit legen, auf 44,1 kHz bringen, ablegen, zerlegen
   async ausAufnahme(song, aufnahmen) {
     try {
-      const teile = aufnahmen.filter((a) => a.tempo === 1 && a.roh.length); if (!teile.length) return;
-      const sr = teile[0].rsr; let ende = 0;
-      for (const a of teile) ende = Math.max(ende, a.t0 + a.roh.reduce((x, b) => x + b[0].length, 0) / sr);
+      const teile = aufnahmen.filter((a) => a.roh.length); if (!teile.length) return;
+      // Jedes Stück zusammensetzen; schneller oder langsamer Gehörtes zurück aufs Originaltempo dehnen (Tonhöhe bleibt)
+      const sr = teile[0].rsr, stuecke = []; let ende = 0;
+      for (const a of teile) {
+        const m = a.roh.reduce((x, b) => x + b[0].length, 0); let l = new Float32Array(m), r = new Float32Array(m), o = 0;
+        for (const [bl, br] of a.roh) { for (let i = 0; i < bl.length; i++) { l[o + i] = bl[i] / 32768; r[o + i] = br[i] / 32768; } o += bl.length; }
+        if (a.tempo !== 1) { this.zeige('bereitet Mitschnitt auf'); [l, r] = await this.dehne(0, l, r, 1 / a.tempo, 0, 'pv'); }
+        stuecke.push({ t0: a.t0, l, r }); ende = Math.max(ende, a.t0 + l.length / sr);
+      }
       const n = Math.ceil(ende * sr); if (n < sr * 10) return;
       const buf = new AudioBuffer({ numberOfChannels: 2, length: n, sampleRate: sr }), L = buf.getChannelData(0), R = buf.getChannelData(1);
-      for (const a of teile) { let o = Math.max(0, Math.round(a.t0 * sr)); for (const [l, r] of a.roh) { for (let i = 0; i < l.length && o + i < n; i++) { L[o + i] = l[i] / 32768; R[o + i] = r[i] / 32768; } o += l.length; } }
+      for (const { t0, l, r } of stuecke) { const o = Math.max(0, Math.round(t0 * sr)); for (let i = 0; i < l.length && o + i < n; i++) { L[o + i] = l[i]; R[o + i] = r[i]; } }
       const off = new OfflineAudioContext(2, Math.ceil(n * Trenner.SR / sr), Trenner.SR), q = off.createBufferSource(); q.buffer = buf; q.connect(off.destination); q.start();
       const x = await off.startRendering();
       await Ablage.lege(song.id, { l: zuInt16(x.getChannelData(0)), r: zuInt16(x.getChannelData(1)) });
@@ -1994,12 +2061,26 @@ const Studio = {
         const stems = await Trenner.trenne(zuFloat(mix.l), zuFloat(mix.r), (t) => this.zeige(t));
         this.halt(); this.id = song.id; this.roh = stems; this.puffer = null; this.key = ''; this.zeige('');
         this.gesang(song, stems[3]);
+        await this.akkorde(song, stems);
       } catch (e) {
         console.warn('Trennen', e);
         this.fehlgeschlagen = song.id;
         this.zeige({ 'kein Modell': 'Trenner nicht erreichbar', offline: 'Trenner braucht einmal Internet', 'Modell kaputt': 'Trenner kam kaputt an', 'kein Mitschnitt': 'Mitschnitt fehlt' }[e.message] || 'Trennen ging nicht');
       } finally { this.rechnet = null; if (ansicht === 's-band') zeichneBand(); }
     })());
+  },
+  // Akkorde neu hören, jetzt aus den getrennten Spuren: Rest (Gitarren, Tasten) für die Töne, Bass für den Grundton.
+  // Schlagzeug und Gesang stören nicht mehr. Raster und Takte bleiben, nur die Akkorde werden ersetzt.
+  async akkorde(song, stems) {
+    try {
+      this.zeige('hört Akkorde');
+      const neu = await akkordeAusSpuren(song, stems[1], stems[2]);
+      if (!neu) return;
+      if (!song.takteMix) song.takteMix = song.takte.map((t) => ({ c: t.c, p: t.p }));
+      neu.forEach((t, i) => { song.takte[i].c = t.c; song.takte[i].p = t.p; });
+      song.akkordeAus = 'spuren'; song.tonart = neu.tonart || song.tonart;
+      sichere('songs', songs);
+    } catch (e) { console.warn('Akkorde aus Spuren', e); } finally { this.zeige(''); }
   },
   // Gesang je Sechzehntel (0–9) für den Songtext; liegt schon ein Text mit Zeiten vor, wird er daran neu angelegt
   gesang(song, [l, r]) {
