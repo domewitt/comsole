@@ -9,8 +9,8 @@
   },
   "fotopuzzle": {
    "titel": "Fotopuzzle",
-   "version": "1.0",
-   "datum": "2026-12-12",
+   "version": "1.1",
+   "datum": "2026-12-20",
    "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/fotopuzzle.spiel.png"
   },
   "handshake": {
@@ -21,8 +21,8 @@
   },
   "kraxelschlange": {
    "titel": "Kraxelschlange",
-   "version": "0.1",
-   "datum": "2026-12-14",
+   "version": "0.2",
+   "datum": "2026-12-20",
    "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/kraxelschlange.spiel.png"
   },
   "loopwerk": {
@@ -33,14 +33,14 @@
   },
   "luftkissen": {
    "titel": "Luftkissen",
-   "version": "1.4",
+   "version": "1.5",
    "datum": "2026-12-20",
    "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/luftkissen.spiel.png"
   },
   "malzeit": {
    "titel": "Malzeit",
-   "version": "0.1",
-   "datum": "2026-12-14",
+   "version": "0.2",
+   "datum": "2026-12-20",
    "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/malzeit.spiel.png"
   },
   "roboter-kampf-arena": {
@@ -51,49 +51,49 @@
   },
   "ruinenlauf": {
    "titel": "Ruinenlauf",
-   "version": "1.0",
-   "datum": "2026-12-12",
+   "version": "1.1",
+   "datum": "2026-12-20",
    "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/ruinenlauf.spiel.png"
   },
   "sortierbecher": {
    "titel": "Sortierbecher",
-   "version": "1.0",
-   "datum": "2026-12-12",
+   "version": "1.1",
+   "datum": "2026-12-20",
    "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/sortierbecher.spiel.png"
   },
   "stapelturm": {
    "titel": "Stapelturm",
-   "version": "1.2",
+   "version": "1.3",
    "datum": "2026-12-20",
    "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/stapelturm.spiel.png"
   },
   "teekesselchen": {
    "titel": "Teekesselchen",
-   "version": "0.1",
-   "datum": "2026-12-17",
+   "version": "0.2",
+   "datum": "2026-12-20",
    "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/teekesselchen.spiel.png"
   },
   "tiefenangel": {
    "titel": "Tiefenangel",
-   "version": "1.0",
-   "datum": "2026-12-13",
+   "version": "1.1",
+   "datum": "2026-12-20",
    "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/tiefenangel.spiel.png"
   },
   "wort-trow": {
    "titel": "Wort-Trow",
-   "version": "1.4",
-   "datum": "2026-12-12",
+   "version": "1.6",
+   "datum": "2026-12-20",
    "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/wort-trow.spiel.png"
   },
   "wortbruecke": {
    "titel": "Wortbrücke",
-   "version": "1.2",
-   "datum": "2026-12-14",
+   "version": "1.3",
+   "datum": "2026-12-20",
    "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/wortbruecke.spiel.png"
   },
   "wortschwall": {
    "titel": "Wortschwall",
-   "version": "0.3",
+   "version": "0.4",
    "datum": "2026-12-20",
    "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/wortschwall.spiel.png"
   }
