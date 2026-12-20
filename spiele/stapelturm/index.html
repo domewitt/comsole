@@ -70,7 +70,7 @@
 'use strict';
 // Stapelturm: Ein Block schwingt abwechselnd von links und rechts über den Turm.
 // Tippen (oder A/Leertaste) lässt ihn fallen. Was übersteht, wird abgeschnitten und trudelt herunter.
-// Genau getroffen gibt es einen Ton aus der Tonleiter, nach mehreren Treffern in Folge wächst der Block wieder.
+// Genau getroffen gibt es einen Ton aus der Tonleiter, und die Fläche wächst wieder, in Serie immer mehr, bis zur Originalbreite.
 
 const suche = new URLSearchParams(location.search);
 const BILD = suche.has('bild');   // Standbild für die Karte
@@ -237,14 +237,13 @@ function fallenLassen() {
     lage.x = o.x; lage.z = o.z;
     serie++;
     klangPerfekt(serie - 1); summen(15);
-    if (serie >= 3) {
-      // nach mehreren Treffern in Folge wächst der Block wieder ein Stück
-      const vorher = x ? lage.bx : lage.bz;
-      const neu = Math.min(GROESSE, vorher + 0.8);
-      if (neu > vorher) {
-        if (x) lage.bx = neu; else lage.bz = neu;
-        klangWachsen();
-      }
+    // Jeder perfekte Treffer macht die Fläche wieder breiter, in Serie immer mehr (1, 1,5, 2 … bis 3 je Seite),
+    // bis zur Originalbreite des Sockels. So kann man sich nach Fehlern wieder hocharbeiten.
+    const plus = Math.min(3, 1 + (serie - 1) * 0.5);
+    const bxNeu = Math.min(GROESSE, lage.bx + plus), bzNeu = Math.min(GROESSE, lage.bz + plus);
+    if (bxNeu > lage.bx || bzNeu > lage.bz) {
+      lage.bx = bxNeu; lage.bz = bzNeu;
+      klangWachsen();
     }
     effekte.push({ art: 'ring', lage, t: 0, dauer: 0.7 });
     effekte.push({ art: 'text', text: serie > 1 ? 'Perfekt ×' + serie : 'Perfekt!', x: lage.x, y: lage.y + LH, z: lage.z, t: 0, dauer: 1.0 });

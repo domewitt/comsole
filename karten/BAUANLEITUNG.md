@@ -134,7 +134,7 @@ runde.beiSpielern = (spieler) => { };   // jemand ist gekommen oder gegangen
 | `runde` | `true` nur bei Spielen für Runden |
 | `internet` | `true` nur, wenn das Spiel ohne Netz nicht spielbar ist |
 | `farbe` | Hauptfarbe des Spiels |
-| `abgeleitet_von` | bei Remixen die Vorlage, z. B. `"schlange@1.0"`, sonst `null` |
+| `abgeleitet_von` | bei Remixen die Vorlage, z. B. `"stapelturm@1.1"`, sonst `null` |
 | `serie`, `nummer` | vergibt die Presse. Weglassen |
 
 ## Zwei Adressen, die jedes Spiel braucht
@@ -186,6 +186,6 @@ Alle Spiele liegen offen im Repo unter `spiele/`:
 
 - `spiele/stapelturm`: kleines Spiel mit eigener Touch-Steuerung, `?bild` und `?test`
 - `spiele/wortbruecke`: Spiel aus Knöpfen und Text, mit Steuerkreuz bedienbar
-- `spiele/flitzer`: Spiel für Runden
+- `spiele/luftkissen`: Spiel für Runden (der Gastgeber rechnet)
 
 Lizenz: PolyForm Noncommercial 1.0.0. Nutzen, Verändern und Weitergeben ist frei, aber nur nicht-kommerziell.

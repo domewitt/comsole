@@ -40,18 +40,19 @@
 'use strict';
 
 // ---------- Maße und Physik ----------
-const BREITE = 100, LAENGE = 170, MITTE = LAENGE / 2;
+// Verhältnis wie bei einem echten Turniertisch (Spielfläche etwa 99″ × 51″, gut 1 : 1,95)
+const BREITE = 100, LAENGE = 196, MITTE = LAENGE / 2;
 const RAHMEN = 7;            // Bande um den Tisch (nur Optik)
-const SR = 8.5;              // Schläger-Radius
-const PR = 5.2;              // Puck-Radius
-const TOR = 17;              // halbe Torbreite
+const SR = 7.6;              // Schläger-Radius
+const PR = 4.6;              // Puck-Radius
+const TOR = 15.5;            // halbe Torbreite
 const ECKE = 12;             // Rundung der Tischecken (auch für die Physik)
-const PUCK_MAX = 340;        // Höchsttempo des Pucks (Einheiten pro Sekunde)
+const PUCK_MAX = 380;        // Höchsttempo des Pucks (Einheiten pro Sekunde)
 const REIBUNG = 0.3;         // leichte Luftkissen-Reibung pro Sekunde
 const BANDE = 0.9;           // Rückprall an der Bande
 const STOSS = 0.92;          // Rückprall am Schläger
 const FINGER_V = 950;        // so schnell folgt der Schläger dem Finger
-const TASTEN_V = 175;        // Schläger-Tempo mit Tasten/Stick
+const TASTEN_V = 195;        // Schläger-Tempo mit Tasten/Stick
 const SIEG = 7;
 const FARBEN = ['#29e7ff', '#ff3d9a'];  // Spieler 1 Türkis, Spieler 2 Pink
 const PUCKFARBE = '#fff07a';
@@ -59,9 +60,9 @@ const SCHRIFT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
 // Computer-Stufen: Tempo, Nachdenkzeit, Zielfehler
 const KI_STUFEN = [
-  { name: 'Leicht', v: 100, reaktion: 0.45, fehler: 20, schuss: 12 },
-  { name: 'Mittel', v: 160, reaktion: 0.26, fehler: 12, schuss: 16 },
-  { name: 'Schwer', v: 240, reaktion: 0.12, fehler: 6, schuss: 22 },
+  { name: 'Leicht', v: 110, reaktion: 0.45, fehler: 20, schuss: 12 },
+  { name: 'Mittel', v: 178, reaktion: 0.26, fehler: 12, schuss: 16 },
+  { name: 'Schwer', v: 268, reaktion: 0.12, fehler: 6, schuss: 22 },
 ];
 
 const adresse = new URLSearchParams(location.search);
@@ -114,7 +115,7 @@ function aufteilen() {
   if (BILD) {
     // Standbild für die Karte: nah heran, Hochformat, Puck und Schläger groß im Bild
     quer = false; s = Math.max(W / (BREITE * 0.8), H / (LAENGE * 0.62));
-    ox = W / 2 - 50 * s; oy = H / 2 - 112 * s;
+    ox = W / 2 - 50 * s; oy = H / 2 - LAENGE * 0.66 * s;
   } else if (quer) { ox = cx - MITTE * s; oy = cy - (BREITE / 2) * s; }
   else { ox = cx - (BREITE / 2) * s; oy = cy - MITTE * s; }
   tischZeichnen();
@@ -896,6 +897,8 @@ function torText() {
   } else {
     if (modus === 'netz' && ich === 1) { textBeiTisch(sch === 1 ? 'TOR!' : 'Gegentor', 50, MITTE - 12, gross * (sch === 1 ? 1 : 0.7), FARBEN[sch], 1, { leucht: true }); return; }
     if (modus === 'netz' && ich === 0) { textBeiTisch(sch === 0 ? 'TOR!' : 'Gegentor', 50, MITTE + 12, gross * (sch === 0 ? 1 : 0.7), FARBEN[sch], 0, { leucht: true }); return; }
+    // Quer stehen beide Schriften nebeneinander und würden sich überdecken: dann nur einmal „TOR!“ in der Farbe des Schützen
+    if (quer) { textBeiTisch('TOR!', 50, MITTE, gross, FARBEN[sch], 0, { leucht: true }); return; }
     textBeiTisch(sch === 0 ? 'TOR!' : 'Gegentor', 50, MITTE + 12, gross * (sch === 0 ? 1 : 0.7), FARBEN[sch], 0, { leucht: true });
     textBeiTisch(sch === 1 ? 'TOR!' : 'Gegentor', 50, MITTE - 12, gross * (sch === 1 ? 1 : 0.7), FARBEN[sch], 1, { leucht: true });
   }
@@ -904,6 +907,7 @@ function torText() {
 function losText() {
   const a = 1 - zustandsZeit / 0.9, gr = Math.round(20 * s);
   if (modus === 'netz' && ich >= 0) { textBeiTisch('Los!', 50, ich === 0 ? MITTE + 16 : MITTE - 16, gr, '#ffffff', ich, { alpha: a, leucht: true }); return; }
+  if (quer) { textBeiTisch('Los!', 50, MITTE, gr, '#ffffff', 0, { alpha: a, leucht: true }); return; }   // quer nur einmal
   textBeiTisch('Los!', 50, MITTE + 16, gr, '#ffffff', 0, { alpha: a, leucht: true });
   if (modus === 'zwei' || modus === 'netz') textBeiTisch('Los!', 50, MITTE - 16, gr, '#ffffff', 1, { alpha: a, leucht: true });
 }
