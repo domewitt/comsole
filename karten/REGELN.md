@@ -57,7 +57,7 @@ runde.beiSpielern = (spieler) => { };   // jemand ist dazugekommen oder gegangen
 - Bis zu 8 Spieler. Jedes Gerät rechnet sein eigenes Bild. Wer was entscheidet (z. B. den Start), legt das Spiel fest, am einfachsten Platz 0.
 - Wer später einsteigt, hat nichts von vorher mitbekommen: bei `beiSpielern` den Stand noch einmal schicken, wenn er ihn braucht.
 - Die Pause hält nur das eigene Gerät an, die anderen spielen weiter.
-- Ein Beispiel ist die Karte „Flitzer“ (`spiele/flitzer`).
+- Ein Beispiel ist die Karte „Luftkissen“ (`spiele/luftkissen`).
 
 ## Drehsperre: das Handy wird geneigt
 
