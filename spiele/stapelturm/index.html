@@ -18,11 +18,54 @@
     position: fixed; left: 0; top: 0; width: 0; height: 0; visibility: hidden; pointer-events: none;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   }
+  /* Spielmenü: ☰-Knopf oben rechts und eine helle Tafel mitten im Himmel */
+  #menueKnopf {
+    position: fixed; z-index: 2; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 22px;
+    top: calc(env(safe-area-inset-top) + 14px); right: calc(env(safe-area-inset-right) + 14px);
+    background: rgba(255,255,255,0.72); color: #5b3f73; font: 800 22px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    box-shadow: 0 3px 10px rgba(80,40,100,0.18); cursor: pointer; touch-action: manipulation;
+  }
+  #spielMenue {
+    position: fixed; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; box-sizing: border-box;
+    background: rgba(90,50,110,0.28); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  #spielMenue[hidden], #menueKnopf[hidden] { display: none; }
+  #spielMenue .tafel {
+    display: flex; flex-direction: column; gap: 10px; width: min(300px, 84vw); max-height: 100%; box-sizing: border-box;
+    padding: 18px 20px 20px; border-radius: 26px; background: rgba(255,255,255,0.88); color: #5b3f73; text-align: center;
+    box-shadow: 0 12px 34px rgba(80,40,100,0.25);
+  }
+  #spielMenue h2 { margin: 0; font-size: 28px; font-weight: 900; }
+  #spielMenue p { margin: 0 0 4px; font-size: 15px; font-weight: 700; opacity: .75; }
+  #spielMenue button {
+    border: 0; border-radius: 999px; padding: 12px 10px; font: 800 18px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: rgba(91,63,115,0.1); color: #5b3f73; cursor: pointer; touch-action: manipulation;
+    outline: 3px solid transparent; outline-offset: 2px;
+  }
+  #spielMenue button.erst { background: #5b3f73; color: #fff; }
+  #spielMenue button.frage { background: #e0567e; color: #fff; }
+  #spielMenue button.fokus { outline-color: #e0567e; }
+  @media (max-height: 380px) {
+    #spielMenue .tafel { gap: 6px; padding: 10px 16px 12px; }
+    #spielMenue h2 { font-size: 22px; }
+    #spielMenue button { padding: 8px 10px; font-size: 16px; }
+  }
 </style>
 </head>
 <body>
 <canvas id="leinwand"></canvas>
 <div id="sicher"></div>
+<button id="menueKnopf" type="button" title="Menü" aria-label="Menü" hidden>☰</button>
+<div id="spielMenue" hidden>
+  <div class="tafel">
+    <h2>Pause</h2>
+    <p id="spielMenueUnter"></p>
+    <button type="button" class="erst" id="menueWeiter">Weiterspielen</button>
+    <button type="button" id="menueNeu">Neu starten</button>
+    <button type="button" id="menueTitel">Zum Titel</button>
+  </div>
+</div>
 <script>
 'use strict';
 // Stapelturm: Ein Block schwingt abwechselnd von links und rechts über den Turm.
@@ -165,6 +208,7 @@ function demoAufbauen() {
 }
 
 function neuesSpiel() {
+  endeWahl = 0;
   grundFarbe = Math.random() * 360;
   turm = []; truemmer = []; effekte = []; punkte = 0; serie = 0; neuerRekord = false;
   neuerBlock();
@@ -225,7 +269,7 @@ function fallenLassen() {
 }
 
 function spielEnde() {
-  zustand = 'ende'; endeZeit = 0;
+  zustand = 'ende'; endeZeit = 0; endeWahl = 0;
   neuerRekord = punkte > rekord;
   if (neuerRekord) { rekord = punkte; speichereRekord(rekord); }
 }
@@ -237,21 +281,91 @@ function druecken() {
   tonStarten();
   if (zustand === 'titel') { neuesSpiel(); klangStart(); }
   else if (zustand === 'spiel') { if (block) fallenLassen(); }
-  else if (zustand === 'ende' && endeZeit > 0.9) { neuesSpiel(); klangStart(); }
+  else if (zustand === 'ende' && endeZeit > 0.9) {
+    if (endeWahl === 1) demoAufbauen();   // „Zum Titel“ ist gewählt
+    else { neuesSpiel(); klangStart(); }
+  }
 }
 function zurueck() {
   tonStarten();
   if (zustand === 'ende' && endeZeit > 0.9) demoAufbauen();
+  else if (zustand === 'spiel') spielMenueZeigen(true);   // im Spiel gibt es nichts abzubrechen: B öffnet das Menü
 }
+// Am Ende: links/rechts wählt zwischen „Nochmal“ und „Zum Titel“
+function endeWaehlen(richtung) {
+  if (zustand !== 'ende') return;
+  endeWahl = richtung > 0 ? 1 : 0;
+}
+let endeWahl = 0, endeTitelFeld = null;
 
-leinwand.addEventListener('pointerdown', (e) => { e.preventDefault(); druecken(); });
+// ---------- Spielmenü: aus jedem Turm zurück ----------
+// ☰, START, Esc oder B öffnen es. Solange es offen ist, steht alles still.
+const menueEl = document.getElementById('spielMenue');
+const menueKnopfEl = document.getElementById('menueKnopf');
+let menueFrage = null;   // 'neu' oder 'titel', wenn eine Rückfrage läuft
+let menueFokus = 0, menueFokusZeigen = false;
+function spielMenueOffen() { return !menueEl.hidden; }
+function spielMenueZeigen(mitFokus) {
+  if (zustand !== 'spiel' || spielMenueOffen()) return;
+  menueFrage = null; menueFokus = 0; menueFokusZeigen = !!mitFokus;
+  menueEl.hidden = false; menueKnopfEl.hidden = true;
+  spielMenueBauen();
+  ton(520, 0.06, { art: 'triangle', laut: 0.04 });
+}
+function spielMenueBauen() {
+  document.getElementById('spielMenueUnter').textContent = 'Höhe ' + punkte + (rekord > 0 ? ' · Rekord ' + Math.max(rekord, punkte) : '');
+  const neu = document.getElementById('menueNeu'), titel = document.getElementById('menueTitel');
+  neu.textContent = menueFrage === 'neu' ? 'Wirklich? Noch mal drücken' : 'Neu starten';
+  titel.textContent = menueFrage === 'titel' ? 'Wirklich? Noch mal drücken' : 'Zum Titel';
+  neu.classList.toggle('frage', menueFrage === 'neu');
+  titel.classList.toggle('frage', menueFrage === 'titel');
+  menueEl.querySelectorAll('button').forEach((b, i) => b.classList.toggle('fokus', menueFokusZeigen && i === menueFokus));
+}
+function spielMenueSchliessen() {
+  menueFrage = null;
+  menueEl.hidden = true; menueKnopfEl.hidden = zustand !== 'spiel';
+}
+function menueWaehlen(i) {
+  if (i === 0) { spielMenueSchliessen(); return; }
+  const was = i === 1 ? 'neu' : 'titel';
+  // Beides wirft den Turm weg: einmal nachfragen (bei einem leeren Turm nicht nötig)
+  if (punkte > 0 && menueFrage !== was) { menueFrage = was; spielMenueBauen(); return; }
+  spielMenueSchliessen();
+  if (was === 'neu') { neuesSpiel(); klangStart(); } else demoAufbauen();
+  menueKnopfEl.hidden = zustand !== 'spiel';
+}
+function menueBewegen(d) {
+  if (menueFokusZeigen) menueFokus = (menueFokus + d + 3) % 3;
+  menueFokusZeigen = true; spielMenueBauen();
+}
+menueKnopfEl.addEventListener('click', () => { tonStarten(); spielMenueZeigen(false); });
+menueEl.querySelectorAll('button').forEach((b, i) => b.addEventListener('click', () => { tonStarten(); menueFokus = i; menueWaehlen(i); }));
+
+leinwand.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  // Am Ende: Tipp auf „Zum Titel“, sonst überall „Nochmal“
+  const f = endeTitelFeld;
+  if (zustand === 'ende' && endeZeit > 0.9 && f && e.clientX >= f.x && e.clientX <= f.x + f.b && e.clientY >= f.y && e.clientY <= f.y + f.h) { tonStarten(); demoAufbauen(); return; }
+  if (zustand === 'ende') endeWahl = 0;
+  druecken();
+});
 leinwand.addEventListener('contextmenu', (e) => e.preventDefault());
 document.addEventListener('dblclick', (e) => e.preventDefault());
 document.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
 const DRUECK_TASTEN = ['Space', 'Enter', 'NumpadEnter', 'ArrowDown', 'ArrowUp', 'KeyS', 'KeyW'];
 window.addEventListener('keydown', (e) => {
-  // Escape und Pos1 gehören der CoMsole
-  if (DRUECK_TASTEN.includes(e.code)) { e.preventDefault(); if (!e.repeat) druecken(); }
+  // Esc allein öffnet das Spielmenü; Umschalt+Esc und Pos1 gehören der CoMsole
+  if (spielMenueOffen()) {
+    if (e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); menueBewegen(1); }
+    else if (e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); menueBewegen(-1); }
+    else if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); if (!e.repeat) { menueFokusZeigen = true; menueWaehlen(menueFokus); } }
+    else if ((e.code === 'Escape' && !e.shiftKey) || e.code === 'KeyX' || e.code === 'Backspace') { e.preventDefault(); spielMenueSchliessen(); }
+    return;
+  }
+  if (e.code === 'Escape' && !e.shiftKey) { if (zustand === 'spiel') { e.preventDefault(); spielMenueZeigen(true); } }
+  else if (e.code === 'ArrowLeft' || e.code === 'KeyA') endeWaehlen(-1);
+  else if (e.code === 'ArrowRight' || e.code === 'KeyD') endeWaehlen(1);
+  else if (DRUECK_TASTEN.includes(e.code)) { e.preventDefault(); if (!e.repeat) druecken(); }
   else if (e.code === 'KeyX' || e.code === 'Backspace') { e.preventDefault(); if (!e.repeat) zurueck(); }
 });
 
@@ -262,14 +376,30 @@ function padsAbfragen() {
   for (let i = 0; i < pads.length; i++) {
     const p = pads[i]; if (!p) continue;
     const gedrueckt = (k) => !!(p.buttons[k] && p.buttons[k].pressed);
+    const ay = p.axes[1] || 0, ax = p.axes[0] || 0;
     const jetzt = {
-      a: gedrueckt(0) || gedrueckt(9) || gedrueckt(12) || gedrueckt(13) || (p.axes[1] || 0) > 0.6,
-      b: gedrueckt(1),
+      a: gedrueckt(0), start: gedrueckt(9), b: gedrueckt(1),
+      hoch: gedrueckt(12) || ay < -0.6, runter: gedrueckt(13) || ay > 0.6,
+      links: gedrueckt(14) || ax < -0.6, rechts: gedrueckt(15) || ax > 0.6,
+      fallen: gedrueckt(12) || gedrueckt(13) || ay > 0.6,   // wie bisher: Steuerkreuz hoch/runter oder Stick nach unten
     };
     const vor = padVorher[i] || {};
-    if (jetzt.a && !vor.a) druecken();
-    if (jetzt.b && !vor.b) zurueck();
+    const neu = (k) => jetzt[k] && !vor[k];
     padVorher[i] = jetzt;
+    if (spielMenueOffen()) {
+      // Menü: hoch/runter wählt, A drückt, B oder START schließt
+      if (neu('hoch')) menueBewegen(-1);
+      if (neu('runter')) menueBewegen(1);
+      if (neu('a')) { menueFokusZeigen = true; menueWaehlen(menueFokus); }
+      else if (neu('b') || neu('start')) spielMenueSchliessen();
+      continue;
+    }
+    if (neu('start') && zustand === 'spiel') { spielMenueZeigen(true); continue; }
+    if (neu('links')) endeWaehlen(-1);
+    if (neu('rechts')) endeWaehlen(1);
+    // A, START (außerhalb des Spiels), Steuerkreuz hoch/runter oder Stick nach unten: fallen lassen bzw. weiter
+    if (neu('a') || neu('start') || neu('fallen')) druecken();
+    if (neu('b')) zurueck();
   }
 }
 
@@ -438,14 +568,14 @@ function schrift(text, x, y, groesse, gewicht = 700, farbe = '#ffffff', schatten
   g.shadowColor = 'transparent'; g.shadowBlur = 0; g.shadowOffsetY = 0;
 }
 
-function pille(text, x, y, groesse, farbe = '#5b3f73') {
+function pille(text, x, y, groesse, farbe = '#5b3f73', voll = false) {
   g.font = '700 ' + Math.round(groesse) + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
   const b = g.measureText(text).width + groesse * 1.6, h = groesse * 2;
-  g.fillStyle = 'rgba(255,255,255,0.72)';
+  g.fillStyle = voll ? farbe : 'rgba(255,255,255,0.72)';   // voll: gewählte Pille, dunkel mit heller Schrift
   g.beginPath();
   if (g.roundRect) g.roundRect(x - b / 2, y - h / 2, b, h, h / 2); else g.rect(x - b / 2, y - h / 2, b, h);
   g.fill();
-  schrift(text, x, y + groesse * 0.04, groesse, 700, farbe, null);
+  schrift(text, x, y + groesse * 0.04, groesse, 700, voll ? '#ffffff' : farbe, null);
 }
 
 function zeichneSzene() {
@@ -503,10 +633,17 @@ function zeichne() {
       neuerRekord ? '#fff7b0' : '#ffffff');
     g.globalAlpha = 1;
     if (endeZeit > 0.9) {
-      const kl = Math.max(14, m * 0.038);
-      g.globalAlpha = blink;
-      pille('Tippen für nochmal', W / 2, unten - kl * 0.9, kl);
+      // Zwei Pillen: „Nochmal“ (auch: irgendwo tippen) und „Zum Titel“; die gewählte ist kräftig
+      const kl = Math.max(14, m * 0.038), y = unten - kl * 0.9, abstand = kl * 0.7;
+      g.font = '700 ' + Math.round(kl) + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+      const b1 = g.measureText('Nochmal').width + kl * 1.6, b2 = g.measureText('Zum Titel').width + kl * 1.6;
+      const x1 = W / 2 - (b1 + b2 + abstand) / 2 + b1 / 2, x2 = x1 + b1 / 2 + abstand + b2 / 2;
+      g.globalAlpha = endeWahl === 0 ? 0.75 + 0.25 * blink : 0.8;
+      pille('Nochmal', x1, y, kl, '#5b3f73', endeWahl === 0);
+      g.globalAlpha = endeWahl === 1 ? 0.75 + 0.25 * blink : 0.8;
+      pille('Zum Titel', x2, y, kl, '#5b3f73', endeWahl === 1);
       g.globalAlpha = 1;
+      endeTitelFeld = { x: x2 - b2 / 2, y: y - kl, b: b2, h: kl * 2 };
     }
   }
 }
@@ -540,7 +677,7 @@ if (BILD) {
   // Größenänderung leert die Leinwand: Standbild dann neu zeichnen
   window.addEventListener('resize', () => { groesse(); kam.anker = H * 0.5; zeichne(); });
 } else {
-  window.addEventListener('resize', groesse);
+  window.addEventListener('resize', () => { groesse(); if (spielMenueOffen()) zeichne(); });
   if (TEST) neuesSpiel(); else demoAufbauen();
   himmelFarbe = grundFarbe;
   kam.y = turm.length * LH; kam.anker = H * (W > H ? 0.64 : 0.56);
@@ -553,9 +690,12 @@ if (BILD) {
     const dt = letzte ? Math.min((t - letzte) / 1000, 1 / 30) : 0;
     letzte = t;
     padsAbfragen();
+    requestAnimationFrame(bildschleife);
+    const knopfZeigen = zustand === 'spiel' && !spielMenueOffen();
+    if (menueKnopfEl.hidden === knopfZeigen) menueKnopfEl.hidden = !knopfZeigen;
+    if (spielMenueOffen()) return;   // Spielmenü offen: alles steht
     weiter(dt);
     zeichne();
-    requestAnimationFrame(bildschleife);
   };
   requestAnimationFrame(bildschleife);
 }

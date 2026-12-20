@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "id": "probenraum",
+  "titel": "Probenraum",
+  "version": "0.14",
+  "von": "Dominik",
+  "spieler": [1, 1],
+  "art": "Musik",
+  "controller": true,
+  "touch": true,
+  "farbe": "#e8a33d",
+  "abgeleitet_von": null,
+  "datum": "2026-12-19"
+}

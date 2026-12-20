@@ -6,6 +6,7 @@
 //   4. die Pause-Taste (Home, Pos1 oder Umschalt+Esc) immer der CoMsole gehört.
 // Das Spiel merkt davon nichts und braucht dafür keinen eigenen Code.
 //   5. Spiele für Runden (mehrere CoMsolen, jede auf ihrem Gerät) bekommen window.CoMsoleRunde.
+//   6. Spiele, bei denen das Handy geneigt wird, halten mit window.CoMsoleGeraet.drehsperre(winkel) das Bild fest.
 (() => {
   const teile = location.pathname.split('/spiel/');
   const id = decodeURIComponent((teile[1] || '').split('/')[0] || 'unbekannt');
@@ -40,7 +41,9 @@
   }
 
   // 2. Anhalten: Bildschleife festhalten, Töne aus
+  // Ton aus gilt von Anfang an, auch nach „Neu starten“ (die CoMsole sagt es, bevor das Spiel den ersten Ton macht)
   let angehalten = false, stumm = new URLSearchParams(location.search).has('stumm');
+  try { if (konsole && konsole.tonAus && konsole.tonAus()) stumm = true; } catch { /* ältere CoMsole */ }
   const wartend = [];
   const echtesRaf = window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame = (f) => (angehalten ? (wartend.push(f), -wartend.length) : echtesRaf(f));
@@ -48,8 +51,76 @@
   for (const name of ['AudioContext', 'webkitAudioContext']) {
     const Alt = window[name];
     if (!Alt) continue;
-    window[name] = class extends Alt { constructor(...a) { super(...a); kontexte.add(this); if (angehalten || stumm) this.suspend().catch(() => {}); } };
+    // Viele Spiele rufen bei jeder Eingabe resume() auf. Das darf Ton aus und Pause nicht wieder aufheben:
+    // resume() merkt sich nur, dass das Spiel Ton will, und die CoMsole schaltet ihn frei, wenn er darf.
+    window[name] = class extends Alt {
+      constructor(...a) { super(...a); this.comsoleWill = true; kontexte.add(this); if (angehalten || stumm) super.suspend().catch(() => {}); }
+      resume() { this.comsoleWill = true; return angehalten || stumm ? Promise.resolve() : super.resume(); }
+      suspend() { this.comsoleWill = false; return super.suspend(); }
+      comsoleRuhe() { return super.suspend(); }
+      comsoleWeck() { return super.resume(); }
+    };
   }
+  // iOS spielt Web Audio sonst nur, wenn der Stummschalter am Handy auf „laut“ steht. Als Wiedergabe gilt er nicht.
+  // Aber: Solange die Seite auf „Wiedergabe“ steht und die CoMsole ihr stummes <audio> spielt, verweigert iOS das Mikrofon
+  // (InvalidStateError), und nach einer Aufnahme bleibt der Ton in der Hörmuschel. Will ein Spiel das Mikrofon, lässt die
+  // CoMsole darum beides bis zum Spielende weg: Die Seite steht auf „auto“ wie vor den Ton-Tricks, das stumme <audio> ruht.
+  // Dafür gilt in solchen Spielen wieder der Stummschalter.
+  let mikroGenutzt = false;
+  const tonArt = () => {
+    try { if (navigator.audioSession) navigator.audioSession.type = mikroGenutzt ? 'auto' : 'playback'; } catch { /* ältere Browser */ }
+    try { konsole && konsole.mikrofon && konsole.mikrofon(mikroGenutzt); } catch { /* ältere CoMsole */ }
+  };
+  tonArt();
+  const md = navigator.mediaDevices;
+  if (md && md.getUserMedia) {
+    const echtesGum = md.getUserMedia.bind(md);
+    md.getUserMedia = async (wunsch) => {
+      if (!wunsch || !wunsch.audio) return echtesGum(wunsch);
+      mikroGenutzt = true;
+      tonArt();
+      for (let versuch = 0, gewartet = 0; ; versuch++) {
+        try { return await echtesGum(wunsch); } catch (e) {
+          // iOS übernimmt den Wechsel verzögert: bis zu drei Sekunden lang nachfragen
+          if (!e || e.name !== 'InvalidStateError' || gewartet >= 3000) throw e;
+          tonArt();
+          const pause = Math.min(500, 150 + versuch * 100);
+          await new Promise((r) => setTimeout(r, pause)); gewartet += pause;
+        }
+      }
+    };
+  }
+  // Ton blockiert? Der Browser lässt Ton erst nach einem Tipp zu, und nach dem Zurückkehren aus dem Hintergrund
+  // (iOS: „interrupted“) bleibt er oft aus. Dann weckt ihn die nächste Berührung oder Taste wieder.
+  const schlaeft = (k) => k.comsoleWill && k.state !== 'running' && k.state !== 'closed';
+  const wecke = () => {
+    if (angehalten || stumm) return;
+    // Auch die CoMsole muss den Tipp sehen: Auf iOS hält sie den Ton auf „Wiedergabe“ (sonst gilt der Stummschalter),
+    // und das geht nur aus einem Tipp heraus. Tipps im Spiel erreichen sie sonst nicht.
+    try { konsole && konsole.tonSitzung && konsole.tonSitzung(); } catch { /* ältere CoMsole */ }
+    tonArt();
+    for (const k of kontexte) if (schlaeft(k)) k.comsoleWeck().catch(() => {});
+  };
+  // Geht das Spiel (Beenden, Neu starten), gibt es seinen Ton sofort frei. iOS hat nur wenige Ton-Kanäle,
+  // und ein liegen gebliebener AudioContext kann das nächste Spiel stumm machen.
+  const schliesse = () => {
+    for (const k of kontexte) if (k.state !== 'closed') k.close().catch(() => {});
+    for (const m of document.querySelectorAll('audio,video')) { try { m.pause(); } catch { /* egal */ } }
+  };
+  for (const art of ['pointerdown', 'touchend', 'keydown', 'click']) addEventListener(art, wecke, true);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) wecke(); });
+  addEventListener('pageshow', wecke);
+  // Schläft der Ton, obwohl er laufen soll, weckt die CoMsole ihn erst selbst: Nach einer kurzen Unterbrechung
+  // (auf iOS etwa durch die Sprachausgabe eines Spiels) geht das ohne Tipp. Erst wenn er drei Sekunden lang
+  // nicht aufwacht, bittet sie den Spieler um einen Tipp.
+  let gemeldet = false, schlafZeit = 0;
+  setInterval(() => {
+    const schlaf = !angehalten && !stumm && !document.hidden && [...kontexte].some(schlaeft);
+    schlafZeit = schlaf ? schlafZeit + 1 : 0;
+    if (schlaf) for (const k of kontexte) if (schlaeft(k)) k.comsoleWeck().catch(() => {});
+    const blockiert = schlafZeit >= 3;
+    if (blockiert !== gemeldet) { gemeldet = blockiert; try { konsole && konsole.tonBlockiert && konsole.tonBlockiert(blockiert); } catch { /* egal */ } }
+  }, 1000);
   const medien = new Set();
   const echtesPlay = HTMLMediaElement.prototype.play;
   HTMLMediaElement.prototype.play = function (...a) {
@@ -59,7 +130,7 @@
   };
   const toene = () => {
     const leise = angehalten || stumm;
-    for (const k of kontexte) (leise ? k.suspend() : k.resume()).catch?.(() => {});
+    for (const k of kontexte) { if (leise) k.comsoleRuhe().catch(() => {}); else if (k.comsoleWill) k.comsoleWeck().catch(() => {}); }
     for (const m of medien) { if (stumm) { m.muted = true; m.dataset.comsoleStumm = ''; } else if (m.dataset.comsoleStumm !== undefined) { m.muted = false; delete m.dataset.comsoleStumm; } }
     for (const m of document.querySelectorAll('audio,video')) { if (angehalten && !m.paused) { m.dataset.comsoleWeiter = ''; m.pause(); } else if (!angehalten && m.dataset.comsoleWeiter !== undefined) { delete m.dataset.comsoleWeiter; echtesPlay.call(m).catch(() => {}); } }
   };
@@ -105,6 +176,12 @@
   try { if (konsole && konsole.rundeStand) setzeRunde(konsole.rundeStand()); } catch { /* ältere CoMsole */ }
   window.CoMsoleRunde = runde;
 
+  // 6. Drehsperre: winkel 0/90/180/270 (wie screen.orientation.angle) hält das Bild so fest, null gibt es wieder frei.
+  // Antwortet false, wenn die CoMsole das nicht kann (ältere CoMsole, Spiel ohne CoMsole geöffnet).
+  window.CoMsoleGeraet = {
+    drehsperre(winkel) { if (!konsole || !konsole.drehsperre) return false; konsole.drehsperre(winkel === null || winkel === undefined ? null : +winkel || 0); return true; },
+  };
+
   window.CoMsoleSpiel = {
     id,
     rundeStand(text) { setzeRunde(text); if (typeof runde.beiSpielern === 'function') runde.beiSpielern(runde.spieler); },
@@ -115,5 +192,8 @@
       if (!angehalten) { const l = wartend.splice(0); for (const f of l) echtesRaf(f); }
     },
     stumm(an) { stumm = !!an; toene(); },
+    // Die CoMsole ruft das aus einem Tipp heraus auf (gleicher Ursprung: der Tipp zählt auch hier)
+    tonWecken() { wecke(); },
+    schliessen() { schliesse(); try { konsole && konsole.drehsperre && konsole.drehsperre(null); } catch { /* egal */ } },
   };
 })();

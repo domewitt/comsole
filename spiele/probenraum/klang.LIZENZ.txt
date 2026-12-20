@@ -1,0 +1,23 @@
+klang.js – aufgenommene Einzeltöne
+
+Die Töne stammen aus dem Soundfont „Fluid (R3) General MIDI SoundFont“ (FluidR3_GM) von Frank Wen.
+Als MP3-Einzeltöne vorgerendert wurden sie im Projekt „MIDI.js Soundfonts“ von Benjamin Gleitzman
+(https://github.com/gleitz/midi-js-soundfonts); das Schlagzeug kommt aus der Abspaltung von Paul Rosen
+(https://github.com/paulrosen/midi-js-soundfonts). Entnommen wurden je Instrument nur ein Teil der Töne,
+gekürzt auf 1,6 bis 2,6 Sekunden und als Mono-MP3 neu kodiert: acoustic_grand_piano, electric_piano_1,
+rock_organ, acoustic_guitar_steel, electric_guitar_clean, string_ensemble_1, vibraphone, accordion,
+electric_bass_finger, electric_bass_pick, slap_bass_1, acoustic_bass, fretless_bass, synth_bass_1,
+flute, voice_oohs, trumpet, alto_sax, violin, clarinet, harmonica, whistle, kalimba und Schlagzeugklänge
+(percussion).
+
+Die README des Projekts gibt die Fluid-Klänge unter Creative Commons Attribution 3.0 frei
+(https://creativecommons.org/licenses/by/3.0/us/). Das Soundfont selbst hat Frank Wen unter der
+MIT-Lizenz veröffentlicht. Das Projekt „MIDI.js Soundfonts“ steht unter dieser MIT-Lizenz:
+
+Copyright (C) 2012 Benjamin Gleitzman (gleitz@mit.edu)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

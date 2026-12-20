@@ -86,17 +86,32 @@ button, label { font: inherit; }
 .schalter button:focus-visible { outline: 2px solid var(--akzent); outline-offset: 1px; }
 .schalter button:active { transform: translateY(1px); }
 #sortKnopf small { font-size: 13px; color: var(--akzent); }
+#suchKnopf svg { width: 14px; height: 14px; color: var(--akzent); flex: none; }
 /* Handy hochkant: alles in einer Zeile, die Sortierung nur als Zeichen (welche gilt, sagt ihr Menü) */
 @media (max-width: 420px) { .regalleiste { gap: 6px; flex-wrap: nowrap; } .schalter button { padding: 0 6px; font-size: 11px; letter-spacing: .02em; }
-  #sortName { display: none; } .regalleiste .gruppe > small .lang { display: none; } }
+  #sortName, #suchName { display: none; } .regalleiste .gruppe > small .lang { display: none; } }
 .mit-schrift { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .mit-schrift small { font-size: 11px; font-weight: 800; letter-spacing: .14em; color: var(--druck); text-shadow: 0 0 3px #f2f6f8, 0 0 6px #f2f6f8; }
 
 /* Steckplätze */
-#schacht { position: relative; touch-action: pan-y; flex: 1; min-height: 170px; overflow: hidden; border-radius: 14px;
+#schacht { position: relative; touch-action: none; flex: 1; min-height: 170px; overflow: hidden; border-radius: 14px;
   background: radial-gradient(ellipse at 50% 70%, #2a2c2e, #121314 75%); box-shadow: inset 0 4px 14px #000a, 0 2px 0 #ffffff80; }
-#szene, #schiene, .platz, .k3d { position: absolute; transform-style: preserve-3d; }
-#schiene { inset: 0; transition: transform .4s ease; }
+#szene, #schiene, .tray, .lauf, .platz, .k3d { position: absolute; transform-style: preserve-3d; }
+#schiene { inset: 0; }
+/* Je Thema ein eigener Streifen (Tray). Der gewählte steht vorn, die anderen parallel dahinter. */
+.tray { inset: 0; transition: transform .45s ease; }
+.lauf { inset: 0; transition: transform .4s ease; }
+.tray:not(.vorn) .leer { display: none; }
+/* Themenleiste oben im Schacht: Reiter wie an einem Karteikasten, einer je Streifen */
+#themen { position: absolute; z-index: 2; left: 0; right: 0; top: 0; display: flex; gap: 4px; padding: 6px 8px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x;
+  background: linear-gradient(#0b0c0dd9, #0b0c0d00); }
+#themen::-webkit-scrollbar { display: none; }
+#themen button { flex: none; border: 0; cursor: pointer; font: inherit; font-size: 11px; font-weight: 800; letter-spacing: .08em; white-space: nowrap; color: #b9b6ae;
+  background: #1d1e21; min-height: 26px; padding: 0 9px; border-radius: 6px; box-shadow: inset 0 1px 0 #ffffff1f, 0 1px 2px #000a; display: inline-flex; align-items: center; gap: 6px; }
+#themen button small { font-size: 10px; color: #7d7a73; }
+#themen button[aria-checked=true] { color: var(--akzent); background: linear-gradient(#4a4950, #2c2b30); text-shadow: 0 0 8px #ff6a1a88; }
+#themen button[aria-checked=true] small { color: var(--akzent-hell); }
+#themen button:focus-visible { outline: 2px solid var(--akzent); outline-offset: 1px; }
 .platz { left: 0; top: 0; }
 .flaeche { position: absolute; backface-visibility: visible; }
 .k3d { left: 0; top: 0; transition: transform .45s ease; cursor: pointer; }
@@ -146,6 +161,12 @@ button, label { font: inherit; }
 
 /* Im Spiel */
 #spiel { position: fixed; inset: 0; background: #000; display: flex; flex-direction: column; }
+/* Drehsperre: Das Handy hat das Bild gedreht, die Spielansicht dreht sich dagegen (Größe und Winkel setzt richteSpiel).
+   Was fest im Fenster sitzt (Stick, Knöpfe, Pause), hängt dann an der Spielansicht. Die Ränder für Kerbe und Balken wandern mit. */
+#spiel.dreh { inset: auto; left: 50%; top: 50%; }
+#spiel.dreh90 { --sicher-o: env(safe-area-inset-right, 0px); --sicher-r: env(safe-area-inset-bottom, 0px); --sicher-u: env(safe-area-inset-left, 0px); --sicher-l: env(safe-area-inset-top, 0px); }
+#spiel.dreh180 { --sicher-o: env(safe-area-inset-bottom, 0px); --sicher-r: env(safe-area-inset-left, 0px); --sicher-u: env(safe-area-inset-top, 0px); --sicher-l: env(safe-area-inset-right, 0px); }
+#spiel.dreh270 { --sicher-o: env(safe-area-inset-left, 0px); --sicher-r: env(safe-area-inset-top, 0px); --sicher-u: env(safe-area-inset-right, 0px); --sicher-l: env(safe-area-inset-bottom, 0px); }
 .leiste { flex: none; display: flex; align-items: center; gap: 10px; padding: calc(var(--sicher-o) + 6px) calc(var(--sicher-r) + 10px) 8px calc(var(--sicher-l) + 10px);
   background: linear-gradient(var(--plastik), var(--plastik2)); box-shadow: 0 2px 6px #0008; z-index: 2; }
 .leiste .lcd-rahmen { flex: 1; height: 40px; padding: 4px; border-radius: 8px; }
@@ -156,6 +177,7 @@ button, label { font: inherit; }
 #schwebe:hover, #schwebe:focus-visible { opacity: 1; }
 @media (hover: hover) and (pointer: fine) { .leiste { display: none; } }
 @media not ((hover: hover) and (pointer: fine)) { #schwebe { display: none; } }
+#tonKnopf { position: fixed; z-index: 4; left: 50%; bottom: calc(var(--sicher-u) + 18px); transform: translateX(-50%); white-space: nowrap; }
 #hinweis { position: fixed; z-index: 4; left: 50%; top: calc(var(--sicher-o) + 14px); transform: translateX(-50%); width: min(440px, 86vw); height: 44px; opacity: 0; transition: opacity .6s; pointer-events: none; }
 
 #pause, #treff, #menue { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; padding: calc(var(--sicher-o) + 12px) 12px calc(var(--sicher-u) + 12px); background: #000000a6; }
@@ -179,7 +201,10 @@ button, label { font: inherit; }
 #ziffern { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 8px; }
 #ziffern:empty { display: none; }
 .pult #ziffern .taste { justify-content: center; font-size: 22px; }
-#nameFeld { font: inherit; font-size: 22px; font-weight: 700; padding: 12px 14px; border-radius: 12px; border: 3px solid #2a2a2f; background: #fffdf6; color: #10140c; width: 100%; box-sizing: border-box; }
+#nameFeld, #suchFeld { font: inherit; font-size: 22px; font-weight: 700; padding: 12px 14px; border-radius: 12px; border: 3px solid #2a2a2f; background: #fffdf6; color: #10140c; width: 100%; box-sizing: border-box; }
+#menue .pult > .lcd-rahmen, #suchFeld { flex: none; }
+/* Suche: Feld und Display bleiben stehen, nur die Treffer rollen */
+#menueListe[data-art=suche] { overflow: auto; min-height: 60px; padding: 3px 4px 8px; margin: 0 -4px; }
 #treffNamen { font-size: 15px; font-weight: 700; color: #3c3a35; text-align: center; line-height: 1.5; }
 
 /* Touch-Steuerung: Stick links, Knöpfe rechts – kommt im Spiel als ganz normaler Controller an */
@@ -227,12 +252,16 @@ body.zieht #schacht { box-shadow: inset 0 0 0 4px var(--akzent), inset 0 4px 14p
     <div class="gruppe"><small aria-hidden="true">SORT<span class="lang">IERT</span></small>
       <div class="schalter"><button id="sortKnopf" aria-haspopup="dialog" aria-label="Sortieren"><small>⇅</small><span id="sortName">NEUESTE</span></button></div>
     </div>
+    <div class="gruppe"><small aria-hidden="true">SUCHE</small>
+      <div class="schalter"><button id="suchKnopf" aria-haspopup="dialog" aria-label="Karte suchen"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.5"/><path d="M10.2 10.2 14.5 14.5"/></svg><span id="suchName">FINDEN</span></button></div>
+    </div>
   </div>
   <div id="schacht">
+    <div id="themen" role="radiogroup" aria-label="Thema" hidden></div>
     <div id="szene"><div id="schiene"></div></div>
   </div>
   <div class="bedienung">
-    <div class="joystick" id="regalStick" role="group" aria-label="Joystick: links und rechts blättern, hoch und runter Info"><span class="knauf"></span></div>
+    <div class="joystick" id="regalStick" role="group" aria-label="Joystick: links und rechts blättern, hoch und runter Thema wechseln"><span class="knauf"></span></div>
     <div class="rauten">
       <button class="taste rund grau" data-t="y" id="tasteY" aria-label="Multiplayer: jeder am eigenen Gerät">Y</button><small data-t="y">MULTIPLAYER</small>
       <button class="taste rund grau" data-t="x" id="tasteX" aria-label="Karte: teilen, sichern, auswerfen">X</button><small data-t="x">KARTE</small>
@@ -254,6 +283,7 @@ body.zieht #schacht { box-shadow: inset 0 0 0 4px var(--akzent), inset 0 4px 14p
   <div class="fuss"></div>
   <button class="taste klein dunkel" id="schwebe" aria-label="Pause">❚❚</button>
   <span class="lcd-rahmen" id="hinweis"><canvas></canvas></span>
+  <button class="taste klein" id="tonKnopf" hidden>🔈 Ton an: hier tippen</button>
   <div id="kreuz" hidden>
     <div class="feld" id="stick"><span class="knauf"></span></div>
     <div class="feld" id="startknopf"><button class="taste klein" data-k="9" tabindex="-1">START</button></div>
@@ -267,6 +297,7 @@ body.zieht #schacht { box-shadow: inset 0 0 0 4px var(--akzent), inset 0 4px 14p
       <span class="lcd-rahmen"><canvas id="pause-lcd"></canvas></span>
       <div class="liste" id="pauseListe">
         <button class="taste dunkel" data-tun="weiter"><span>Weiterspielen</span><span class="wert" data-a></span></button>
+        <button class="taste" data-tun="neu"><span>Spiel neu starten</span><span class="wert">Spielstand bleibt</span></button>
         <button class="taste" data-tun="sichern"><span>Spielstand sichern</span><span class="wert">als Datei</span></button>
         <button class="taste" data-tun="laden"><span>Spielstand laden</span><span class="wert">aus Datei</span></button>
         <button class="taste" data-tun="loeschen"><span>Spielstand löschen</span><span class="wert"></span></button>
@@ -293,6 +324,7 @@ body.zieht #schacht { box-shadow: inset 0 0 0 4px var(--akzent), inset 0 4px 14p
 <div id="menue" hidden>
   <div class="pult" role="dialog" aria-label="Menü">
     <span class="lcd-rahmen"><canvas id="menue-lcd"></canvas></span>
+    <input id="suchFeld" type="search" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Name, Thema, Serie …" aria-label="Karte suchen" hidden>
     <div class="liste" id="menueListe"></div>
   </div>
 </div>
@@ -438,6 +470,11 @@ addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') setzeSch
 
 // ---------- Regal ----------
 let karten = [], liste = [], sel = 0, frage = null, menue = null;
+// Je Thema ein Streifen (Tray). liste und sel meinen immer den gewählten Streifen; die anderen merken sich ihren Platz.
+let trays = [{ name: '', karten: [], sel: 0 }], tray = 0, passende = 0, trayZeit = 0;
+const esc = (t) => String(t).replace(/[&<>"]/g, (z) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[z]));
+// Das Thema einer Karte ist ihre Art (Puzzle, Rennen, Musik …); eine Karte kann mit "thema" ein anderes nennen
+const thema = (k) => String(k.info.thema || k.info.art || '').trim().toUpperCase() || 'SONSTIGE';
 const titel = (k) => k.info.titel || k.id;
 const spieler = (k) => { const s = k.info.spieler; return Array.isArray(s) ? s : [s || 1, s || 1]; };
 const maxSp = (k) => spieler(k).at(-1);
@@ -538,11 +575,26 @@ async function ladeRegal(waehleId) {
 // eigene Einstellung zu überschreiben. Wer selbst einen Filter wählt, hebt das auf; nach dem Multiplayer gilt wieder die eigene.
 let rundenSicht = false;
 const weise = () => (rundenSicht && Runde.drin() ? 'runde' : einst.weise);
+const passt = (k) => WEISEN[weise()][1](k) && (!einst.light || k.datei.size <= LIGHT);
 function ordne(waehleId) {
-  const vorher = waehleId || liste[sel]?.id;
-  liste = karten.filter((k) => WEISEN[weise()][1](k) && (!einst.light || k.datei.size <= LIGHT)).sort(SORT[einst.sort][2]);
+  const vorher = waehleId || liste[sel]?.id, altesThema = trays[tray].name;
+  trays[tray].sel = sel;
+  const gemerkt = Object.fromEntries(trays.map((t) => [t.name, t.karten[t.sel]?.id]));
+  const alle = karten.filter(passt).sort(SORT[einst.sort][2]), gruppen = new Map();
+  passende = alle.length;
+  for (const k of alle) { const n = thema(k); if (!gruppen.has(n)) gruppen.set(n, []); gruppen.get(n).push(k); }
+  trays = [...gruppen].sort(([a], [b]) => (a === 'SONSTIGE') - (b === 'SONSTIGE') || vergleich(a, b))
+    .map(([name, karten]) => ({ name, karten, sel: Math.max(0, karten.findIndex((k) => k.id === gemerkt[name])) }));
+  if (!trays.length) trays = [{ name: '', karten: [], sel: 0 }];
+  // Vorn bleibt der Streifen mit der gewählten Karte, sonst das Thema von eben, sonst der mit der ersten Karte der Sortierung
+  const mit = (id) => trays.findIndex((t) => t.karten.some((k) => k.id === id));
+  tray = vorher ? mit(vorher) : -1;
+  if (tray < 0) tray = trays.findIndex((t) => t.name === altesThema);
+  if (tray < 0) tray = Math.max(0, mit(alle[0]?.id));
+  liste = trays[tray].karten;
   sel = vorher ? Math.max(0, liste.findIndex((k) => k.id === vorher)) : 0;
-  baueRegal(); zeigeAnzeige(); zeigeFilter();
+  trays[tray].sel = sel;
+  baueRegal(); zeigeThemen(true); zeigeAnzeige(); zeigeFilter();
 }
 // Die Tasten für Karte und Runde heißen an der Tastatur K und R
 const tasteName = (t) => schema === 'tastatur' ? { a: 'ENTER', b: 'ESC', x: 'K', y: 'R' }[t] : SCHEMA[schema][t];
@@ -555,16 +607,20 @@ function zeigeAnzeige() {
     if (!karten.length) return ['KEINE KARTE IM REGAL', 'KARTE VOM GERÄT HOLEN', zeile('ODER HERZIEHEN', `${a} EINSTECKEN`, n)];
     if (!liste.length) return ['KEINE KARTE PASST', 'ZUM FILTER: ' + WEISEN[weise()][0] + (einst.light ? ' + LIGHT' : ''), zeile('', `${a} EINSTECKEN`, n)];
     if (!liste[sel]) return ['FREIER STECKPLATZ', 'ZUGESCHICKTE KARTE', zeile(`${liste.length} KARTEN`, `${a} EINSTECKEN`, n)];
-    const k = liste[sel], r = Runde.stand(), info = infoSeiten(k, n);
-    const zweite = info[((seite % info.length) + info.length) % info.length];
+    const k = liste[sel], r = Runde.stand(), info = infoSeiten(k, n), teilen = `${tasteName('x')} TEILEN`;
+    // Gleich nach dem Wechsel des Streifens steht kurz das Thema da
+    const zweite = trays.length > 1 && Date.now() - trayZeit < 2500 ? passend([[`THEMA ${tray + 1}/${trays.length}: ${trays[tray].name}`], [`${tray + 1}/${trays.length}: ${trays[tray].name}`], [trays[tray].name]], n)
+      : info[((seite % info.length) + info.length) % info.length];
     if (!r) {
-      const links = teilTipp === k.id ? `${tasteName('x')} TEILEN` : k.info.runde ? (n >= 24 + tasteName('a').length ? `${tasteName('y')} MULTIPLAYER` : `${tasteName('y')} MULTI`) : `${tasteName('x')} KARTE`;
+      // Vernetzte Karten: abwechselnd Multiplayer und Teilen, damit der Teilen-Knopf nicht verschwindet
+      const links = teilTipp === k.id || (k.info.runde && seite % 2) ? teilen
+        : k.info.runde ? (n >= 24 + tasteName('a').length ? `${tasteName('y')} MULTIPLAYER` : `${tasteName('y')} MULTI`) : `${tasteName('x')} KARTE`;
       return [titel(k), zweite, zeile(links, `${a} SPIELEN`, n)];
     }
     // In einer Runde: Karten für Runden startet der Gastgeber für alle
     const tun = !k.info.runde ? `${a} SPIELEN` : Runde.rolle() === 'gastgeber' ? (r.plaetze.length > 1 ? `${a} FÜR ALLE` : `${a} SPIELEN`)
       : r.laeuft === k.id ? `${a} EINSTEIGEN` : Runde.name(Runde.ich()).toUpperCase();
-    return [titel(k), zweite, zeile(`${r.plaetze.length} SPIELER`, tun, n)];
+    return [titel(k), zweite, zeile(seite % 2 ? teilen : `${r.plaetze.length} SPIELER`, tun, n)];
   }, { mindest: 22 });
 }
 
@@ -584,76 +640,115 @@ function baueRegal() {
   if (!sh) return;
   const H = Math.round(Math.min(sh * .5, sw * .34 * 1.4)), W = Math.round(H / 1.4);
   const d = Math.round(W * .55), T = Math.max(6, Math.round(W * .09)), e = Math.round(W * .08), sH = Math.round(H * .13), sd = T + Math.round(W * .08), pad = Math.round(W * .15);
-  mass = { W, H, d };
   schacht.style.perspective = Math.round(W * 7.8) + 'px';
   schacht.style.perspectiveOrigin = '50% 35%';
   const szene = $('#szene');
-  Object.assign(szene.style, { left: `calc(50% - ${W / 2}px)`, top: Math.round(sh * .6 - H / 2) + 'px', width: W + 'px', height: H + 'px', transform: `rotateX(${DREH_X}deg) rotateY(${DREH_Y}deg)` });
-  const plaetze = Math.max(liste.length + 1, 3); // hinter der letzten Karte ein freier Steckplatz zum Einstecken
-  const tiefe = (plaetze - 1) * d + 2 * pad, mz = -(plaetze - 1) * d / 2, pb = W + 2 * e + 2 * pad / 2;
+  Object.assign(szene.style, { left: `calc(50% - ${W / 2}px)`, top: Math.round(sh * .6 - H / 2 + (trays.length > 1 ? 14 : 0)) + 'px', width: W + 'px', height: H + 'px', transform: `rotateX(${DREH_X}deg) rotateY(${DREH_Y}deg)` });
+  const tx = W + 2 * e + pad + Math.round(W * .3); // Abstand von Streifen zu Streifen
+  mass = { W, H, d, tx };
   const platine = 'radial-gradient(circle,#1a1a1a 0 3px,#c9a24a 3px 5px,transparent 5.5px) 6px 6px/calc(100% - 12px) calc(100% - 12px) no-repeat,repeating-linear-gradient(90deg,transparent 0 16px,#c9a24a66 16px 18px,transparent 18px 40px),linear-gradient(#2a6a44,#1f5535)';
-  let html = flaeche(`left:${-e - pad / 2}px;top:${H - tiefe / 2}px;width:${pb}px;height:${tiefe}px;transform:translateZ(${mz}px) rotateX(90deg);box-shadow:inset 0 0 0 3px #c9a24a99;border-radius:4px`, platine)
-    + flaeche(`left:${-e - pad / 2}px;top:${H}px;width:${pb}px;height:7px;transform:translateZ(${pad}px)`, 'linear-gradient(#1c4a2e,#12321f)')
-    + flaeche(`left:${W + e + pad / 2 - tiefe / 2}px;top:${H}px;width:${tiefe}px;height:7px;transform:translateZ(${mz}px) rotateY(90deg)`, 'linear-gradient(#1c4a2e,#12321f)');
   const schlitz = `linear-gradient(transparent ${sd / 2 - T / 2 - 1.5}px,#050505 ${sd / 2 - T / 2 - 1.5}px ${sd / 2 + T / 2 + 1.5}px,transparent ${sd / 2 + T / 2 + 1.5}px),linear-gradient(90deg,#f2eee4 0 ${e}px,#26292a ${e}px calc(100% - ${e}px),#f2eee4 calc(100% - ${e}px))`;
   const plastik = 'linear-gradient(#ffffff14,#00000026),#aaa69c';
-  for (let k = 0; k < plaetze; k++) {
-    const karte = liste[k];
-    const weit = Math.abs(k - sel) > 9;
-    html += `<div class="platz" data-k="${k}" style="width:${W}px;height:${H}px;transform:translateZ(${-k * d}px)${weit ? ';display:none' : ''}">`
-      + flaeche(`left:${-e}px;top:${H - sH - sd / 2}px;width:${W + 2 * e}px;height:${sd}px;transform:rotateX(90deg)`, schlitz)
-      + flaeche(`left:${-e}px;top:${H - sH}px;width:${W + 2 * e}px;height:${sH}px;transform:translateZ(${sd / 2}px)`, `linear-gradient(90deg,#d9d4c8 0 ${e}px,transparent ${e}px calc(100% - ${e}px),#d9d4c8 calc(100% - ${e}px)),repeating-linear-gradient(90deg,transparent 0 5px,#c9a24a55 5px 6px),linear-gradient(#2c302e,#141615)`)
-      + flaeche(`left:${W + e - sd / 2}px;top:${H - sH}px;width:${sd}px;height:${sH}px;transform:rotateY(90deg)`, 'linear-gradient(90deg,#c9c4b8,#f2eee4)');
-    if (karte) {
-      html += `<div class="k3d" role="button" tabindex="-1" aria-label="${titel(karte).replace(/"/g, '&quot;')}" data-k="${k}" style="width:${W}px;height:${H}px;--slot:${sH}px">`
-        + `<div class="flaeche" style="left:0;top:0;width:${W}px;height:${H}px;transform:translateZ(${T / 2}px)">${karte.url ? `<img src="${karte.url}" alt="">` : flaeche('inset:0', plastik)}${update(karte) ? '<span class="neu">UPDATE</span>' : ''}</div>`
-        + flaeche(`left:0;top:0;width:${W}px;height:${H}px;transform:translateZ(${-T / 2}px) rotateY(180deg)`, plastik)
-        + flaeche(`left:${W - T / 2}px;top:0;width:${T}px;height:${H}px;transform:rotateY(90deg)`, 'repeating-linear-gradient(#00000026 0 2px,transparent 2px 6px),linear-gradient(90deg,#8d897f,#7c786f)')
-        + flaeche(`left:${-T / 2}px;top:0;width:${T}px;height:${H}px;transform:rotateY(-90deg)`, 'linear-gradient(90deg,#8a867c,#9b978d)')
-        + flaeche(`left:0;top:${-T / 2}px;width:${W}px;height:${T}px;transform:rotateX(90deg)`, 'linear-gradient(#c4c0b5,#b3afa5)').replace('class="flaeche"', 'class="flaeche deckel"')
-        + '</div>';
-    } else if (k === liste.length) { // freier Steckplatz: eine gestrichelte Geisterkarte zeigt, wo die nächste hinkommt
-      html += `<div class="k3d leer" role="button" tabindex="-1" aria-label="Karte einstecken" data-k="${k}" style="width:${W}px;height:${H}px;--slot:${sH}px">`
-        + flaeche(`inset:0;border:${Math.max(2, Math.round(W * .025))}px dashed #ffffff55;border-radius:${Math.round(W * .05)}px;display:grid;place-items:center;color:#ffffff88;font:800 ${Math.round(W * .32)}px/1 system-ui,sans-serif`, '#ffffff0d', '+')
-        + '</div>';
+  let html = '';
+  trays.forEach((tr, t) => {
+    const plaetze = Math.max(tr.karten.length + 1, 3); // hinter der letzten Karte ein freier Steckplatz zum Einstecken
+    const tiefe = (plaetze - 1) * d + 2 * pad, mz = -(plaetze - 1) * d / 2, pb = W + 2 * e + 2 * pad / 2;
+    html += `<div class="tray" data-t="${t}"><div class="lauf">`
+      + flaeche(`left:${-e - pad / 2}px;top:${H - tiefe / 2}px;width:${pb}px;height:${tiefe}px;transform:translateZ(${mz}px) rotateX(90deg);box-shadow:inset 0 0 0 3px #c9a24a99;border-radius:4px`, platine)
+      + flaeche(`left:${-e - pad / 2}px;top:${H}px;width:${pb}px;height:7px;transform:translateZ(${pad}px)`, 'linear-gradient(#1c4a2e,#12321f)')
+      + flaeche(`left:${W + e + pad / 2 - tiefe / 2}px;top:${H}px;width:${tiefe}px;height:7px;transform:translateZ(${mz}px) rotateY(90deg)`, 'linear-gradient(#1c4a2e,#12321f)');
+    for (let k = 0; k < plaetze; k++) {
+      const karte = tr.karten[k];
+      html += `<div class="platz" data-k="${k}" style="width:${W}px;height:${H}px;transform:translateZ(${-k * d}px)">`
+        + flaeche(`left:${-e}px;top:${H - sH - sd / 2}px;width:${W + 2 * e}px;height:${sd}px;transform:rotateX(90deg)`, schlitz)
+        + flaeche(`left:${-e}px;top:${H - sH}px;width:${W + 2 * e}px;height:${sH}px;transform:translateZ(${sd / 2}px)`, `linear-gradient(90deg,#d9d4c8 0 ${e}px,transparent ${e}px calc(100% - ${e}px),#d9d4c8 calc(100% - ${e}px)),repeating-linear-gradient(90deg,transparent 0 5px,#c9a24a55 5px 6px),linear-gradient(#2c302e,#141615)`)
+        + flaeche(`left:${W + e - sd / 2}px;top:${H - sH}px;width:${sd}px;height:${sH}px;transform:rotateY(90deg)`, 'linear-gradient(90deg,#c9c4b8,#f2eee4)');
+      if (karte) {
+        html += `<div class="k3d" role="button" tabindex="-1" aria-label="${esc(titel(karte))}" data-k="${k}" style="width:${W}px;height:${H}px;--slot:${sH}px">`
+          + `<div class="flaeche" style="left:0;top:0;width:${W}px;height:${H}px;transform:translateZ(${T / 2}px)">${karte.url ? `<img src="${karte.url}" alt="">` : flaeche('inset:0', plastik)}${update(karte) ? '<span class="neu">UPDATE</span>' : ''}</div>`
+          + flaeche(`left:0;top:0;width:${W}px;height:${H}px;transform:translateZ(${-T / 2}px) rotateY(180deg)`, plastik)
+          + flaeche(`left:${W - T / 2}px;top:0;width:${T}px;height:${H}px;transform:rotateY(90deg)`, 'repeating-linear-gradient(#00000026 0 2px,transparent 2px 6px),linear-gradient(90deg,#8d897f,#7c786f)')
+          + flaeche(`left:${-T / 2}px;top:0;width:${T}px;height:${H}px;transform:rotateY(-90deg)`, 'linear-gradient(90deg,#8a867c,#9b978d)')
+          + flaeche(`left:0;top:${-T / 2}px;width:${W}px;height:${T}px;transform:rotateX(90deg)`, 'linear-gradient(#c4c0b5,#b3afa5)').replace('class="flaeche"', 'class="flaeche deckel"')
+          + '</div>';
+      } else if (k === tr.karten.length) { // freier Steckplatz: eine gestrichelte Geisterkarte zeigt, wo die nächste hinkommt
+        html += `<div class="k3d leer" role="button" tabindex="-1" aria-label="Karte einstecken" data-k="${k}" style="width:${W}px;height:${H}px;--slot:${sH}px">`
+          + flaeche(`inset:0;border:${Math.max(2, Math.round(W * .025))}px dashed #ffffff55;border-radius:${Math.round(W * .05)}px;display:grid;place-items:center;color:#ffffff88;font:800 ${Math.round(W * .32)}px/1 system-ui,sans-serif`, '#ffffff0d', '+')
+          + '</div>';
+      }
+      html += '</div>';
     }
-    html += '</div>';
-  }
+    html += '</div></div>';
+  });
   $('#schiene').innerHTML = html;
   stelleAuswahl();
 }
+// Der gewählte Streifen steht vorn, die anderen der Reihe nach parallel dahinter (höchstens drei sichtbar).
 function stelleAuswahl() {
   if (!mass) return;
-  const { W, d } = mass;
-  $('#schiene').style.transform = `translateZ(${sel * d}px)`;
+  const { W, d, tx } = mass, n = trays.length;
   // Die gezogene Karte kommt so weit nach vorn, dass sie ganz vor der Karte im Slot davor steht – sonst sticht deren Ecke durch.
   // Das Verkleinern gleicht aus, dass sie durch die Nähe größer wirken würde.
   const [x, y, z] = inSzene(W * 1.05, W * .83);
-  for (const el of document.querySelectorAll('.k3d')) {
-    const k = +el.dataset.k;
-    el.style.transform = k === sel ? `translate3d(${x},${y},${z}) rotateY(${-DREH_Y}deg) rotateX(${-DREH_X}deg) scale3d(.92,.92,.92)` : 'none';
-    el.style.setProperty('--steckt', k === sel ? '0px' : 'var(--slot)');
+  for (const el of document.querySelectorAll('.tray')) {
+    const t = +el.dataset.t, pos = (t - tray + n) % n, vorn = !pos, tSel = vorn ? sel : trays[t].sel;
+    el.style.transform = `translateX(${-pos * tx}px)`;
+    el.style.visibility = pos > 3 ? 'hidden' : '';
+    el.classList.toggle('vorn', vorn);
+    el.firstElementChild.style.transform = `translateZ(${tSel * d}px)`;
+    for (const k3 of el.querySelectorAll('.k3d')) {
+      const gezogen = vorn && +k3.dataset.k === sel;
+      k3.style.transform = gezogen ? `translate3d(${x},${y},${z}) rotateY(${-DREH_Y}deg) rotateX(${-DREH_X}deg) scale3d(.92,.92,.92)` : 'none';
+      k3.style.setProperty('--steckt', gezogen ? '0px' : 'var(--slot)');
+    }
+    for (const p of el.querySelectorAll('.platz')) p.style.display = Math.abs(+p.dataset.k - tSel) > 9 ? 'none' : '';
   }
-  for (const p of document.querySelectorAll('.platz')) p.style.display = Math.abs(+p.dataset.k - sel) > 9 ? 'none' : '';
 }
+// Themenleiste: ein Reiter je Streifen. neu = Reiter neu schreiben (die Streifen haben sich geändert).
+function zeigeThemen(neu) {
+  const l = $('#themen');
+  l.hidden = trays.length < 2;
+  if (neu) l.innerHTML = trays.map((t, i) => `<button role="radio" data-t="${i}" tabindex="-1">${esc(t.name)}<small>${t.karten.length}</small></button>`).join('');
+  for (const b of l.children) b.setAttribute('aria-checked', +b.dataset.t === tray);
+  const b = l.children[tray];
+  if (b && !l.hidden) l.scrollTo({ left: b.offsetLeft - (l.clientWidth - b.offsetWidth) / 2, behavior: neu ? 'auto' : 'smooth' });
+}
+function wechsleTray(t, platz) {
+  const n = trays.length;
+  trays[tray].sel = sel;
+  tray = ((t % n) + n) % n; liste = trays[tray].karten;
+  sel = trays[tray].sel = Math.min(platz ?? trays[tray].sel, liste.length);
+  ton('wahl', tray); seite = 0; ruhe = trayZeit = Date.now();
+  clearTimeout(wechsleTray.t); wechsleTray.t = setTimeout(zeigeAnzeige, 2600);
+  stelleAuswahl(); zeigeThemen(); zeigeAnzeige();
+}
+// Hoch und runter: bei mehreren Streifen zum nächsten Thema, sonst blättert es wie bisher die Infozeile
+const hochRunter = (r) => (trays.length > 1 ? wechsleTray(tray + r) : blaettereInfo(-r));
+$('#themen').addEventListener('pointerdown', (e) => e.stopPropagation());
+$('#themen').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && +b.dataset.t !== tray) wechsleTray(+b.dataset.t); });
 function waehle(i) {
   const vor = sel, n = liste.length + 1; // mit dem freien Steckplatz
   sel = ((i % n) + n) % n;
   if (sel !== vor) { ton('wahl', sel); seite = 0; ruhe = Date.now(); }
+  trays[tray].sel = sel;
   stelleAuswahl(); zeigeAnzeige();
 }
 $('#schiene').addEventListener('click', (e) => {
   const k = e.target.closest('.k3d'); if (!k || gewischt) return;
+  const t = +k.closest('.tray').dataset.t;
+  if (t !== tray) return wechsleTray(t, +k.dataset.k); // Karte in einem Streifen dahinter: der kommt nach vorn
   +k.dataset.k !== sel ? waehle(+k.dataset.k) : liste[sel] ? starte(liste[sel]) : $('#datei').click();
 });
-// Wischen über den Schacht blättert durchs Regal: nach links zur nächsten Karte, je Karte ein Ton
+// Wischen über den Schacht blättert durchs Regal: nach links zur nächsten Karte, je Karte ein Ton.
+// Hoch oder runter wischen holt den nächsten Streifen nach vorn.
 let wisch = null, gewischt = false;
-$('#schacht').addEventListener('pointerdown', (e) => { gewischt = false; if (e.isPrimary) wisch = { id: e.pointerId, x: e.clientX, sel }; });
+$('#schacht').addEventListener('pointerdown', (e) => { gewischt = false; if (e.isPrimary) wisch = { id: e.pointerId, x: e.clientX, y: e.clientY, sel, tray, achse: null }; });
 addEventListener('pointermove', (e) => {
   if (!wisch || e.pointerId !== wisch.id) return;
-  const dx = e.clientX - wisch.x;
-  if (Math.abs(dx) > 12) gewischt = true;
-  if (gewischt) waehle(wisch.sel - Math.round(dx / 56));
+  const dx = e.clientX - wisch.x, dy = e.clientY - wisch.y;
+  if (!wisch.achse && Math.max(Math.abs(dx), Math.abs(dy)) > 12) { gewischt = true; wisch.achse = Math.abs(dx) >= Math.abs(dy) || trays.length < 2 ? 'x' : 'y'; }
+  if (wisch.achse === 'x') waehle(wisch.sel - Math.round(dx / 56));
+  if (wisch.achse === 'y') { const n = trays.length, ziel = (((wisch.tray + Math.round(dy / 64)) % n) + n) % n; if (ziel !== tray) wechsleTray(ziel); }
 });
 for (const ende of ['pointerup', 'pointercancel']) addEventListener(ende, (e) => { if (wisch && e.pointerId === wisch.id) wisch = null; });
 
@@ -666,11 +761,11 @@ function zeigeFilter() {
   $('.regalleiste [data-filter=light]').setAttribute('aria-pressed', !!einst.light);
 }
 $('.regalleiste').addEventListener('click', (e) => {
-  const t = e.target.closest('button'); if (!t || t.id === 'sortKnopf') return;
+  const t = e.target.closest('button'); if (!t || t.id === 'sortKnopf' || t.id === 'suchKnopf') return;
   if (t.dataset.weise) { einst.weise = t.dataset.weise; rundenSicht = false; }
   if (t.dataset.filter) einst[t.dataset.filter] = !einst[t.dataset.filter];
   klack(); merke(); ordne();
-  melde(liste.length === karten.length ? 'Alle Karten' : `${liste.length} von ${karten.length} Karten`);
+  melde(passende === karten.length ? 'Alle Karten' : `${passende} von ${karten.length} Karten`);
 });
 // „Alle updaten“ steht im START-Menü, nur wenn mindestens eine Karte im Regal ein Update hat
 function zeigeAlleUpdaten() { if (menue === 'start') zeigeMenue(); }
@@ -684,12 +779,50 @@ let rausFrage = false;
 function oeffneMenue(art) {
   if (spielId || treff) return;
   if (art === 'karte' && !liste[sel]) return melde('Erst eine Karte wählen');
-  frage = null; menue = art; rausFrage = false; $('#menue').hidden = false; $('#menueListe').dataset.art = ''; zeigeMenue();
+  if (art === 'suche' && !karten.length) return melde('Noch keine Karte im Regal');
+  frage = null; menue = art; rausFrage = false; $('#menue').hidden = false; $('#menueListe').dataset.art = art;
+  $('#suchFeld').hidden = art !== 'suche'; $('#suchFeld').value = '';
+  zeigeMenue();
+  if (art === 'suche') { $('#suchFeld').focus({ preventScroll: true }); passeSuche(); }
 }
 function schliesseMenue() {
   if (!menue) return;
-  menue = null; $('#menue').hidden = true; zeigeAnzeige(); $('#tasteA').focus({ preventScroll: true });
+  menue = null; $('#menue').hidden = true; $('#suchFeld').blur(); passeSuche(); zeigeAnzeige(); $('#tasteA').focus({ preventScroll: true });
 }
+// ---------- Suche: findet eine Karte im ganzen Regal, egal was gerade gefiltert ist, und geht zu ihr hin ----------
+const glatt = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss');
+function suche(text) {
+  const worte = glatt(text).split(/\s+/).filter(Boolean);
+  return karten.map((k) => {
+    // Gesucht wird im Namen, im Thema, in Serie und Presse – und in dem, was auch die Filter kennen
+    const felder = [titel(k), k.id, thema(k), k.info.art, k.info.serie, k.info.von, maxSp(k) > 1 ? 'mehrspieler zusammen' : 'allein',
+      k.info.runde && 'vernetzt multiplayer', k.datei.size <= LIGHT && 'light', k.info.touch && 'touch', k.info.controller && 'controller'].filter(Boolean).map(glatt);
+    if (!worte.every((w) => felder.some((f) => f.includes(w)))) return null;
+    const name = felder[0], rang = !worte.length ? 0 : name.startsWith(worte[0]) ? 0 : worte.every((w) => name.includes(w)) ? 1 : 2;
+    return [rang, k];
+  }).filter(Boolean).sort((a, b) => a[0] - b[0] || vergleich(titel(a[1]), titel(b[1]))).map((x) => x[1]);
+}
+function zeigeKarte(id) {
+  const k = karten.find((x) => x.id === id); if (!k) return;
+  const versteckt = !passt(k); // der Filter blendet sie gerade aus: dann zeigt das Regal wieder alle
+  if (versteckt) { einst.weise = 'alle'; einst.light = false; rundenSicht = false; merke(); }
+  ordne(id); seite = 0; ruhe = trayZeit = Date.now(); ton('wahl', sel);
+  clearTimeout(wechsleTray.t); wechsleTray.t = setTimeout(zeigeAnzeige, 2600);
+  if (versteckt) melde('Filter aus: ' + titel(k));
+}
+// Handy: Die Bildschirmtastatur verdeckt die untere Hälfte. Das Suchfenster endet dann über ihr.
+function passeSuche() {
+  const v = window.visualViewport, an = menue === 'suche' && v;
+  $('#menue').style.bottom = an ? Math.max(0, innerHeight - v.height - v.offsetTop) + 'px' : '';
+}
+window.visualViewport?.addEventListener('resize', passeSuche);
+$('#suchFeld').addEventListener('input', () => { zeigeMenue(); $('#menueListe').scrollTop = 0; });
+$('#suchFeld').addEventListener('keydown', (e) => {
+  const erster = $('#menueListe [data-tun^="zeig:"]');
+  if (e.key === 'Escape') { e.preventDefault(); schliesseMenue(); }
+  if (e.key === 'Enter') { e.preventDefault(); erster?.click(); }
+  if (e.key === 'ArrowDown') { e.preventDefault(); ($('#menueListe .taste'))?.focus(); }
+});
 function zeigeMenue() {
   const k = liste[sel], u = update(k), r = Runde.stand();
   let text, tasten;
@@ -705,14 +838,19 @@ function zeigeMenue() {
     tasten = [['spielen', 'Spielen', tasteName('a'), 'dunkel'], ['teilen', 'An Freunde schicken', 'teilen'],
       ['foto', 'Aufs Gerät sichern', apfel ? 'Fotos' : 'Downloads'], u && u.url && ['update', 'Update laden', 'Version ' + u.version],
       ['raus', 'Auswerfen', rausFrage ? 'Nochmal drücken = raus' : 'Spielstand bleibt', 'warn'], ['zu', 'Zurück']];
+  } else if (menue === 'suche') {
+    const wort = $('#suchFeld').value.trim(), treffer = suche(wort);
+    text = ['KARTE SUCHEN', !wort ? `${karten.length} ${karten.length === 1 ? 'KARTE' : 'KARTEN'} IM REGAL` : treffer.length ? `${treffer.length} TREFFER` : 'NICHTS GEFUNDEN',
+      treffer.length ? (schema === 'tastatur' && wort ? 'ENTER = ZUR ERSTEN' : 'ANTIPPEN = HINGEHEN') : 'ANDERES WORT?'];
+    tasten = [...treffer.map((k) => { const [a, b] = spieler(k); return ['zeig:' + k.id, esc(titel(k)), esc(thema(k)) + (b > 1 ? ` · ${a === b ? a : a + '–' + b} SP.` : '')]; }), ['zu', 'Zurück']];
   } else {
-    text = ['SORTIEREN', SORT[einst.sort][1].toUpperCase(), `${liste.length} ${liste.length === 1 ? 'KARTE' : 'KARTEN'}`];
+    text = ['SORTIEREN', SORT[einst.sort][1].toUpperCase(), `${passende} ${passende === 1 ? 'KARTE' : 'KARTEN'}`];
     tasten = [...Object.entries(SORT).map(([s, [, name]]) => ['sort:' + s, name, einst.sort === s ? '●' : '', einst.sort === s ? 'dunkel' : '']), ['zu', 'Zurück']];
   }
   lcd($('#menue-lcd'), 3, (n) => (typeof text === 'function' ? text(n) : text).map((t) => mitte(t, n)), { mindest: 24 });
   const l = $('#menueListe'), wahl = document.activeElement?.closest('#menueListe') && document.activeElement.dataset.tun;
   l.innerHTML = tasten.filter(Boolean).map(([tun, name, wert = '', klasse = '']) => `<button class="taste ${klasse}" data-tun="${tun}"><span>${name}</span><span class="wert">${wert}</span></button>`).join('');
-  (l.querySelector(`[data-tun="${wahl}"]`) || l.querySelector('.taste')).focus({ preventScroll: true });
+  if (menue !== 'suche' || wahl) (l.querySelector(`[data-tun="${wahl}"]`) || l.querySelector('.taste')).focus({ preventScroll: true }); // beim Suchen bleibt der Zeiger im Feld
 }
 $('#menueListe').addEventListener('click', (e) => {
   const tun = e.target.closest('[data-tun]')?.dataset.tun; if (!tun) return;
@@ -730,15 +868,17 @@ $('#menueListe').addEventListener('click', (e) => {
   if (tun === 'update') { const u = update(k); schliesseMenue(); if (u) ladeUpdate(k, u); }
   if (tun === 'raus') { if (!rausFrage) { rausFrage = true; zeigeMenue(); } else { schliesseMenue(); werfeAus(); } }
   if (tun.startsWith('sort:')) { einst.sort = tun.slice(5); merke(); ordne(); schliesseMenue(); }
+  if (tun.startsWith('zeig:')) { schliesseMenue(); zeigeKarte(tun.slice(5)); }
 });
 $('#menue').addEventListener('click', (e) => { if (e.target.id === 'menue') schliesseMenue(); }); // daneben tippen schließt
 
 $('#geraet').addEventListener('pointerdown', () => { if (meldung) { meldung = null; clearTimeout(melde.t); zeigeAnzeige(); } }, true);
 $('#sortKnopf').onclick = () => oeffneMenue('sort');
+$('#suchKnopf').onclick = () => oeffneMenue('suche');
 // Joystick im Regal: zur Seite drücken blättert (gehalten immer weiter), hoch/runter blättert die Infozeile
 const rStick = $('#regalStick'), rKnauf = rStick.firstElementChild;
 let rRichtung = null, rTakt = 0;
-function rTu(r) { if (r === 'l') waehle(sel - 1); if (r === 'r') waehle(sel + 1); if (r === 'o') blaettereInfo(-1); if (r === 'u') blaettereInfo(1); }
+function rTu(r) { if (r === 'l') waehle(sel - 1); if (r === 'r') waehle(sel + 1); if (r === 'o') hochRunter(1); if (r === 'u') hochRunter(-1); }
 function rHalte(r) {
   if (r === rRichtung) return;
   clearTimeout(rTakt); rRichtung = r; if (!r) return;
@@ -974,7 +1114,7 @@ async function spiele(id) {
   Runde.da(rundenSpielId);
   const k = karten.find((x) => x.id === id);
   const f = document.createElement('iframe');
-  f.allow = 'gamepad; fullscreen; autoplay; microphone';
+  f.allow = 'gamepad; fullscreen; autoplay; microphone; display-capture; midi'; // display-capture: Loopwerk schneidet Tab-Ton mit, midi: Keyboard für Loopwerk
   f.src = `spiel/${encodeURIComponent(id)}/index.html${zusatz}`;
   $('#buehne').replaceChildren(f);
   $('#geraet').hidden = true; $('#spiel').hidden = false; $('#pause').hidden = true;
@@ -993,7 +1133,9 @@ function beende() {
     localStorage.setItem('comsole:teiltipp:' + spielId, '1'); teilTipp = spielId;
     setTimeout(() => melde(`Gefallen? Mit ${tasteName('x')} die Karte an Freunde schicken`), 500);
   }
-  $('#buehne').replaceChildren(); spielId = null; pausiert = false;
+  try { spielFenster()?.CoMsoleSpiel?.schliessen?.(); } catch { /* egal */ }
+  drehsperre(null);
+  $('#buehne').replaceChildren(); spielId = null; pausiert = false; mikroAn = false; $('#tonKnopf').hidden = true; tonSitzung();
   rundenSpielId = null; Runde.da(null); // als Gastgeber endet damit das Spiel für alle
   $('#spiel').hidden = true; $('#geraet').hidden = false; $('#hinweis').style.opacity = 0;
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -1025,6 +1167,8 @@ function zeigePause() {
   w('ton').textContent = einst.ton && !STUMM ? 'AN' : 'AUS';
   w('kreuz').textContent = $('#kreuz').hidden ? 'AUS' : 'AN';
   w('loeschen').textContent = loeschFrage ? 'Nochmal drücken = weg' : '';
+  // Neu starten lädt das Spiel nur auf diesem Gerät neu: im Spiel der Runde liefe es den anderen davon
+  $('#pauseListe [data-tun="neu"]').hidden = imRundenspiel();
   w('ende').textContent = imRundenspiel() && Runde.rolle() === 'gastgeber' ? 'für alle' : '';
 }
 // Pause. Im Spiel der Runde gilt sie für alle: Wer anhält oder weiterspielt, tut das für alle (siehe Runde.pausiere).
@@ -1038,15 +1182,17 @@ function haltAn(an) {
   spielFenster()?.CoMsoleSpiel?.anhalten(pausiert);
   $('#pause').hidden = !pausiert;
   if (pausiert) { zeigePause(); $('#pauseListe .taste').focus(); } else rahmen()?.focus();
+  tonSitzung();
 }
-function neuStarten() { const f = rahmen(); if (f) { f.src = f.src; f.addEventListener('load', () => f.focus(), { once: true }); } pause(false); }
+function neuStarten() { const f = rahmen(); try { spielFenster()?.CoMsoleSpiel?.schliessen?.(); } catch { /* egal */ } if (f) { f.src = f.src; f.addEventListener('load', () => f.focus(), { once: true }); } pause(false); }
 $('#pauseListe').addEventListener('click', (e) => {
   const t = e.target.closest('[data-tun]'); if (!t) return;
   const tun = t.dataset.tun;
   if (tun !== 'loeschen') loeschFrage = false;
   if (tun === 'weiter') pause(false);
+  if (tun === 'neu') { ton('tipp'); neuStarten(); }
   if (tun === 'ende') beende();
-  if (tun === 'ton') { einst.ton = !einst.ton; merke(); spielFenster()?.CoMsoleSpiel?.stumm(STUMM || !einst.ton); zeigePause(); }
+  if (tun === 'ton') { einst.ton = !einst.ton; merke(); tonSitzung(); spielFenster()?.CoMsoleSpiel?.stumm(STUMM || !einst.ton); zeigePause(); }
   if (tun === 'kreuz') { zeigeKreuz($('#kreuz').hidden); einst.kreuz[spielId] = !$('#kreuz').hidden; merke(); zeigePause(); }
   if (tun === 'sichern') {
     const s = stand(spielId), k = karten.find((x) => x.id === spielId);
@@ -1399,6 +1545,43 @@ $('#treffListe').addEventListener('click', async (e) => {
   if (tun === 'verlassen') { const gast = Runde.rolle() === 'gast'; Runde.verlasse(); schliesseTreff(); melde(gast ? 'Multiplayer verlassen' : 'Multiplayer beendet'); }
 });
 
+// ---------- Drehsperre: Ein Spiel hält das Bild fest (das Handy wird geneigt, z. B. als Lenkrad) ----------
+// winkel: wie das Bild stehen soll (0, 90, 180, 270, so wie screen.orientation.angle zählt), null gibt die Drehung frei.
+// Wo es geht (Android im Vollbild, installierte App), sperrt das Handy selbst. Das iPhone lässt das keiner Webseite zu:
+// Dort dreht sich das Bild weiter, und die Spielansicht dreht sich dagegen, sodass sie zum Handy gleich stehen bleibt.
+let sperrWinkel = null, spielDreh = 0;
+const aufViertel = (w) => (((Math.round((+w || 0) / 90) % 4) + 4) % 4) * 90;
+function bildWinkel() {
+  try { return aufViertel(typeof screen.orientation?.angle === 'number' ? screen.orientation.angle : window.orientation); } catch { return 0; }
+}
+function drehsperre(winkel) {
+  const neu = winkel === null || winkel === undefined ? null : aufViertel(winkel);
+  if (neu === sperrWinkel) return;
+  sperrWinkel = neu;
+  try {
+    const o = screen.orientation;
+    if (neu === null) o?.unlock?.();
+    else o?.lock?.(o.type)?.catch(() => {}); // hält das Bild, wie es gerade steht. Den Rest dreht richteSpiel
+  } catch { /* geht hier nicht */ }
+  richteSpiel();
+}
+function richteSpiel() {
+  const s = $('#spiel');
+  const d = sperrWinkel === null || s.hidden ? 0 : (sperrWinkel - bildWinkel() + 360) % 360;
+  if (d === spielDreh && !d) return;
+  spielDreh = d;
+  s.classList.remove('dreh', 'dreh90', 'dreh180', 'dreh270');
+  if (!d) { s.style.width = s.style.height = s.style.transform = ''; return; }
+  const quer = d !== 180;
+  s.classList.add('dreh', 'dreh' + d);
+  s.style.width = (quer ? innerHeight : innerWidth) + 'px'; s.style.height = (quer ? innerWidth : innerHeight) + 'px';
+  s.style.transform = `translate(-50%, -50%) rotate(${d}deg)`;
+  stickLos();
+}
+addEventListener('resize', richteSpiel);
+addEventListener('orientationchange', () => { richteSpiel(); setTimeout(richteSpiel, 300); });
+if (screen.orientation) screen.orientation.addEventListener('change', () => { richteSpiel(); setTimeout(richteSpiel, 300); });
+
 // ---------- Touch-Steuerung als virtueller Controller: Stick links, Knöpfe rechts ----------
 const knopf = new Array(17).fill(false); let achse = [0, 0];
 const stick = $('#stick'), knauf = stick.firstElementChild;
@@ -1411,6 +1594,7 @@ function stickLos() {
 function stickSetze(e) {
   const r = stick.getBoundingClientRect(), weg = r.width * 43 / 150;
   let x = (e.clientX - r.left - r.width / 2) / weg, y = (e.clientY - r.top - r.height / 2) / weg;
+  for (let k = spielDreh / 90; k > 0; k--) [x, y] = [y, -x]; // Spielansicht gedreht (Drehsperre): der Finger zählt in ihrer Richtung
   const l = Math.hypot(x, y);
   if (l > 1) { x /= l; y /= l; }
   knauf.style.transform = `translate(${x * weg}px, ${y * weg}px)`;
@@ -1464,7 +1648,42 @@ const virtuellesPad = () => $('#kreuz').hidden ? null : {
   id: 'CoMsole Touch-Steuerung (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: performance.now(),
   axes: [achse[0], achse[1], 0, 0], buttons: knopf.map((p) => ({ pressed: p, touched: p, value: p ? 1 : 0 })),
 };
-window.CoMsole = { pause: () => pause(), virtuellesPad, rundeStand: () => rundenStand(), rundeSende: (text, an, schnell) => { if (imRundenspiel()) Runde.sende(String(text), an, schnell); } };
+// Ton: Browser spielen Ton erst nach einem Tipp, und nach dem Zurückkehren aus dem Hintergrund bleibt er oft aus.
+// Jede Berührung oder Taste in der CoMsole weckt den Ton des Spiels mit (gleicher Ursprung: der Tipp gilt auch im Spiel).
+// Bleibt der Ton trotzdem blockiert (z. B. nur Controller, der zählt für den Browser nicht), bittet die CoMsole um einen Tipp.
+// iOS: Web Audio folgt sonst dem Stummschalter am Handy (lautlos = kein Ton im Spiel). Die Seite meldet sich als Wiedergabe
+// (navigator.audioSession, ab iOS 17). Das allein hält nicht: Nach dem Hintergrund oder beim nächsten Spiel greift der
+// Stummschalter wieder. Darum läuft zusätzlich ein stummes <audio> in Schleife, solange ein Spiel mit Ton läuft.
+// Es braucht einen Tipp zum Starten: jeder Tipp in der CoMsole und im Spiel (über CoMsole.tonSitzung) stößt es neu an.
+// Achtung: Mit „Wiedergabe“ und dem stummen <audio> verweigert iOS das Mikrofon (InvalidStateError), und nach einer Aufnahme
+// bliebe der Ton in der Hörmuschel. Will ein Spiel das Mikrofon, meldet es das (CoMsole.mikrofon). Bis zum Spielende steht die
+// Seite dann auf „auto“ wie vor den Ton-Tricks, das stumme <audio> ruht. In solchen Spielen gilt wieder der Stummschalter.
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let mikroAn = false;
+function tonArt() { try { if (navigator.audioSession) navigator.audioSession.type = mikroAn ? 'auto' : 'playback'; } catch { /* ältere Browser */ } }
+tonArt();
+let stilleSchleife = null;
+function tonSitzung() {
+  if (!IOS) return;
+  tonArt();
+  if (!stilleSchleife) {
+    const n = 4000, b = new Uint8Array(44 + n), v = new DataView(b.buffer), txt = (o, t) => [...t].forEach((c, i) => (b[o + i] = c.charCodeAt(0)));
+    txt(0, 'RIFF'); v.setUint32(4, 36 + n, true); txt(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); txt(36, 'data'); v.setUint32(40, n, true);
+    b.fill(128, 44);
+    stilleSchleife = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' })));
+    stilleSchleife.loop = true; stilleSchleife.setAttribute('playsinline', '');
+  }
+  if (spielId && !pausiert && einst.ton && !STUMM && !mikroAn) { if (stilleSchleife.paused) stilleSchleife.play().catch(() => {}); } else stilleSchleife.pause();
+}
+const tonWecken = () => {
+  tonSitzung();
+  if (tonwerk && tonwerk.state !== 'running') tonwerk.resume().catch(() => {});
+  try { spielFenster()?.CoMsoleSpiel?.tonWecken?.(); } catch { /* Spiel lädt noch */ }
+};
+for (const art of ['pointerdown', 'touchend', 'keydown', 'click']) addEventListener(art, tonWecken, true);
+$('#tonKnopf').onclick = () => { tonWecken(); $('#tonKnopf').hidden = true; rahmen()?.focus(); };
+window.CoMsole = { pause: () => pause(), virtuellesPad, drehsperre, mikrofon: (an) => { mikroAn = !!an; tonArt(); tonSitzung(); }, tonSitzung: () => { tonSitzung(); if (tonwerk && tonwerk.state !== 'running') tonwerk.resume().catch(() => {}); }, tonAus: () => STUMM || !einst.ton, tonBlockiert: (an) => { $('#tonKnopf').hidden = !an || !spielId || pausiert; }, rundeStand: () => rundenStand(), rundeSende: (text, an, schnell) => { if (imRundenspiel()) Runde.sende(String(text), an, schnell); } };
 
 // ---------- Controller und Tastatur ----------
 const echtePads = () => { try { return [...(navigator.getGamepads?.() || [])].filter(Boolean); } catch { return []; } };
@@ -1502,8 +1721,8 @@ function schleife() {
     // Echter Controller: dieselben Tasten wie unten auf dem Bildschirm
     if (neu(15) || neu('r')) waehle(sel + 1);
     if (neu(14) || neu('l')) waehle(sel - 1);
-    if (neu(12) || neu('o')) blaettereInfo(-1);
-    if (neu(13) || neu('u')) blaettereInfo(1);
+    if (neu(12) || neu('o') || neu(5)) hochRunter(1); // auch die Schultertasten wechseln das Thema
+    if (neu(13) || neu('u') || neu(4)) hochRunter(-1);
     if (neu(0)) { klack(); tasteA(); }
     if (neu(1)) { klack(); tasteB(); }
     if (neu(2)) { klack(); oeffneMenue('karte'); }
@@ -1515,7 +1734,7 @@ function schleife() {
   requestAnimationFrame(schleife);
 }
 function fokusLauf(wo, schritt) {
-  const l = [...document.querySelectorAll(wo + ' .taste')];
+  const l = [...document.querySelectorAll(wo + ' .taste')].filter((b) => !b.hidden);
   const i = l.indexOf(document.activeElement);
   l[(i + schritt + l.length) % l.length]?.focus(); ton('tipp');
 }
@@ -1536,13 +1755,15 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (menue) {
+    // Suche: Wer in der Trefferliste weitertippt, schreibt wieder ins Suchfeld
+    if (menue === 'suche' && (e.key.length === 1 || e.key === 'Backspace') && !e.ctrlKey && !e.metaKey && !e.altKey && e.key !== ' ') { $('#suchFeld').focus({ preventScroll: true }); return; }
     if (e.key.startsWith('Arrow')) { e.preventDefault(); fokusLauf('#menueListe', e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1); }
     if (e.key === 'Escape' || e.key === 'Backspace' || e.key === 'm' || e.key === 'M') { e.preventDefault(); schliesseMenue(); }
     return;
   }
   if (e.key === 'ArrowRight') { e.preventDefault(); waehle(sel + 1); }
   if (e.key === 'ArrowLeft') { e.preventDefault(); waehle(sel - 1); }
-  if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); blaettereInfo(e.key === 'ArrowDown' ? 1 : -1); }
+  if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); hochRunter(e.key === 'ArrowUp' ? 1 : -1); }
   if (e.key === 'Enter' && !e.target.closest('button')) { e.preventDefault(); tasteA(); }
   if (e.key === 'Escape' || e.key === 'Backspace') { e.preventDefault(); tasteB(); }
   const taste = e.key.toLowerCase();
@@ -1551,6 +1772,7 @@ addEventListener('keydown', (e) => {
   if (taste === 'r') oeffneTreff();
   if (taste === 's') sortiereWeiter();
   if (taste === 'm') oeffneMenue('start');
+  if ((taste === 'f' || e.key === '/') && !e.ctrlKey && !e.metaKey) { e.preventDefault(); oeffneMenue('suche'); }
 });
 
 // ---------- Größe, Start, Teilen ----------

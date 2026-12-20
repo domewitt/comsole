@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fernlenker</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0f16; color: #fff; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; user-select: none; -webkit-user-select: none; }
+  canvas#bild { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #hud, #menue, #laden { position: fixed; inset: 0; pointer-events: none; }
+  .sicht { position: absolute; overflow: hidden; }
+  .sicht + .sicht { box-shadow: 0 0 0 2px #0d0f16; }
+  .platz { position: absolute; left: 3%; top: 3%; font-weight: 900; font-style: italic; font-size: clamp(30px, 9vmin, 92px); line-height: 0.9; text-shadow: 0 3px 0 #000a, 0 0 14px #0008; }
+  .platz small { font-size: 40%; opacity: 0.85; }
+  .runde { position: absolute; left: 3%; top: calc(3% + clamp(32px, 9.5vmin, 96px)); font-weight: 800; font-style: italic; font-size: clamp(13px, 3vmin, 26px); text-shadow: 0 2px 0 #000a; letter-spacing: 0.04em; }
+  .zeit { position: absolute; right: 3%; top: calc(3% + clamp(64px, 14vmin, 110px)); font: 700 clamp(12px, 2.6vmin, 22px) ui-monospace, Menlo, Consolas, monospace; text-shadow: 0 2px 0 #000a; text-align: right; }
+  .item { position: absolute; right: 3%; top: 3%; width: clamp(52px, 12vmin, 100px); height: clamp(52px, 12vmin, 100px); border-radius: 18%; background: linear-gradient(160deg, #ffffff30, #00000060); border: 3px solid #ffffffb0; display: grid; place-items: center; font-size: clamp(28px, 7vmin, 60px); box-shadow: 0 4px 12px #0008; }
+  .item b { position: absolute; right: 6%; bottom: 2%; font-size: 36%; font-style: italic; text-shadow: 0 2px 0 #000; }
+  .item .sym { width: 82%; height: 82%; filter: drop-shadow(0 2px 2px #0009); }
+  .item.leer { border-color: #ffffff40 !important; }
+  .item.leer > b, .item.leer > .sym { display: none; }
+  #hud .weg { position: absolute; right: calc(3% + clamp(52px, 12vmin, 100px) + 8px); top: 3%; width: clamp(34px, 6.5vmin, 48px); height: clamp(34px, 6.5vmin, 48px); padding: 0; border-radius: 50%; font: 900 clamp(15px, 3vmin, 22px) system-ui, sans-serif; color: #fff; background: #10131de0; border: 2px solid #ffffff90; box-shadow: 0 3px 8px #0008; pointer-events: auto; touch-action: manipulation; cursor: pointer; }
+  #hud .weg[hidden] { display: none; }
+  #hud .weg:active { background: #c0392b; }
+  #hud .tafelchen .weg { right: auto; left: 100%; top: 50%; margin: 0 0.5em; transform: translateY(-50%); }
+  #hud .tafelchen.ro .weg, #hud .tafelchen.ru .weg { left: auto; right: 100%; }
+  .garage { margin: 0.4em 0.9em 0.6em; padding: 0.6em 0.8em; border-radius: 12px; background: #ffffff0a; border: 1px solid #ffffff1a; font-size: clamp(12px, 2.2vmin, 16px); }
+  .garage .gkopf b { color: #ffd36a; font-size: 1.15em; font-style: italic; } .garage .gkopf span { opacity: 0.7; font-weight: 700; }
+  .garage .gtext { opacity: 0.8; margin: 0.15em 0 0.45em; }
+  .garage .gwert { display: grid; grid-template-columns: 5.5em 1fr; align-items: center; gap: 0.6em; margin: 0.18em 0; font-weight: 700; }
+  .garage .gwert i { height: 0.55em; border-radius: 1em; background: #ffffff18; overflow: hidden; }
+  .garage .gwert u { display: block; height: 100%; border-radius: 1em; background: linear-gradient(90deg, #ff8a1a, #ffd36a); }
+  .stufe { letter-spacing: 0.02em; } .stufe.s0 { color: #7ee081; } .stufe.s1 { color: #c8e86a; } .stufe.s2 { color: #ffd36a; } .stufe.s3 { color: #ff9a3a; } .stufe.s4 { color: #ff4a5a; }
+  .item.rollt { animation: wackeln 0.12s infinite alternate; }
+  @keyframes wackeln { from { transform: rotate(-6deg) scale(1.04); } to { transform: rotate(6deg) scale(0.97); } }
+  .tempo { position: absolute; right: 3%; bottom: 3%; font-weight: 900; font-style: italic; font-size: clamp(18px, 5vmin, 44px); text-shadow: 0 2px 0 #000a; }
+  .tempo small { font-size: 45%; opacity: 0.8; }
+  .meldung { position: absolute; left: 0; right: 0; top: 34%; text-align: center; font-weight: 900; font-style: italic; font-size: clamp(30px, 11vmin, 120px); text-shadow: 0 4px 0 #000b, 0 0 24px #000a; transition: transform 0.15s; }
+  .meldung.klein { font-size: clamp(18px, 5vmin, 54px); }
+  .name { position: absolute; left: 3%; bottom: 3%; font-weight: 800; font-size: clamp(12px, 2.6vmin, 22px); padding: 0.2em 0.6em; border-radius: 0.5em; text-shadow: 0 1px 0 #0008; }
+  /* Gesamtansicht: Tafeln in den Ecken, Marken über den Autos, Rangliste */
+  .tafelchen { position: absolute; display: grid; grid-template-columns: auto auto; grid-template-areas: "kopf item" "z2 item"; gap: 0.2em 0.7em; align-items: center; padding: 0.55em 0.75em; border-radius: 16px; background: linear-gradient(160deg, #10131df0, #0a0c14d8); border: 2px solid var(--f); box-shadow: 0 6px 20px #0009, inset 0 0 0 1px #ffffff14; font-size: clamp(12px, 2.2vmin, 20px); }
+  .tafelchen.lo { left: 1.5%; top: 2%; } .tafelchen.ro { right: 1.5%; top: 2%; } .tafelchen.lu { left: 1.5%; bottom: 2%; } .tafelchen.ru { right: 1.5%; bottom: 2%; }
+  .tafelchen .kopf { grid-area: kopf; display: flex; align-items: baseline; gap: 0.6em; }
+  .tafelchen .kopf b { color: var(--f); font-weight: 900; font-size: 1.05em; text-shadow: 0 1px 0 #000; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tafelchen .platz { position: static; font-size: 2.4em; line-height: 0.9; }
+  .tafelchen .zeile2 { grid-area: z2; display: flex; gap: 0.8em; font-weight: 800; font-style: italic; opacity: 0.9; }
+  .tafelchen .runde { position: static; font-size: 1em; }
+  .tafelchen .zeit { position: static; font-size: 0.95em; }
+  .tafelchen .item { grid-area: item; position: relative; right: auto; top: auto; width: 3.4em; height: 3.4em; font-size: 1.2em; }
+  .tafelchen .item b { font-size: 45%; }
+  .tafelchen .meldung { position: absolute; top: 100%; left: 0; right: auto; margin-top: 0.3em; white-space: nowrap; text-align: left; font-size: 1.7em; }
+  .tafelchen.lu .meldung, .tafelchen.ru .meldung { top: auto; bottom: 100%; margin: 0 0 0.3em; }
+  .tafelchen.ro .meldung, .tafelchen.ru .meldung { left: auto; right: 0; text-align: right; }
+  .tafelchen .meldung.klein { font-size: 1.15em; }
+  .marke { position: absolute; left: 0; top: 0; padding: 0.15em 0.5em; border-radius: 0.6em; background: var(--f); color: #fff; font-weight: 900; font-size: clamp(11px, 1.8vmin, 16px); text-shadow: 0 1px 0 #0009; box-shadow: 0 2px 8px #000a, 0 0 0 2px #fff; will-change: transform; }
+  .marke::after { content: ''; position: absolute; left: 50%; bottom: -7px; margin-left: -6px; border: 6px solid transparent; border-top-color: #fff; border-bottom: 0; }
+  .gross-meldung { position: absolute; left: 0; right: 0; top: 38%; text-align: center; font-weight: 900; font-style: italic; font-size: clamp(50px, 16vmin, 180px); color: #fff; text-shadow: 0 5px 0 #000b, 0 0 40px #ff8a00aa; }
+  .stand { position: absolute; left: 1.2%; top: 50%; transform: translateY(-50%); display: grid; gap: 2px; font-weight: 800; font-size: clamp(10px, 1.6vmin, 14px); opacity: 0.92; }
+  .stand div { padding: 0.15em 0.6em 0.15em 0.3em; border-radius: 0.5em; background: #0a0c14b0; white-space: nowrap; }
+  .stand div.ich { background: #ffb020d0; color: #111; }
+  .stand i { display: inline-block; width: 0.7em; height: 0.7em; border-radius: 50%; margin-right: 0.4em; vertical-align: -0.05em; box-shadow: 0 0 0 1px #000a; }
+  @media (max-aspect-ratio: 1/1) { .stand { display: none; } }
+  #karte { position: absolute; opacity: 0.92; filter: drop-shadow(0 3px 6px #000a); }
+
+  #menue { display: grid; place-items: center; background: radial-gradient(ellipse at center, #0000 30%, #000a 100%); }
+  #menue.aus { display: none; }
+  .tafel { pointer-events: auto; min-width: min(560px, 92vw); max-width: 94vw; max-height: 92vh; overflow: auto; background: linear-gradient(170deg, #1d2333f2, #0f121cf2); border: 2px solid #ffffff22; border-radius: 22px; padding: clamp(14px, 3vmin, 28px); box-shadow: 0 20px 60px #000c; }
+  .logo { font-weight: 900; font-style: italic; font-size: clamp(40px, 11vmin, 104px); line-height: 0.9; letter-spacing: -0.02em; text-align: center; background: linear-gradient(180deg, #fff6b0, #ffb020 45%, #ff5a1a); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 5px 0 #000) drop-shadow(0 0 20px #ff6a0055); }
+  .unterzeile { text-align: center; font-weight: 700; opacity: 0.8; margin: 0.4em 0 1.1em; font-size: clamp(13px, 2.6vmin, 20px); }
+  h2 { margin: 0 0 0.6em; font-style: italic; font-weight: 900; font-size: clamp(22px, 5vmin, 40px); color: #ffc23a; text-shadow: 0 3px 0 #000; }
+  .zeile { display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: 0.55em 0.9em; margin: 0.25em 0; border-radius: 12px; font-weight: 800; font-size: clamp(15px, 3vmin, 24px); background: #ffffff0c; border: 2px solid transparent; cursor: pointer; }
+  .zeile.an { background: linear-gradient(90deg, #ff8a0040, #ffb02018); border-color: #ffb020; box-shadow: 0 0 18px #ff9a0040; }
+  .zeile .wert { color: #ffd36a; white-space: nowrap; }
+  .zeile.gross { justify-content: center; font-size: clamp(20px, 4.2vmin, 34px); font-style: italic; }
+  .zeile.aus { opacity: 0.45; cursor: default; }
+  /* Der Knopf, der das Rennen startet: Zielflagge mit leuchtendem Schild in der Mitte. Bleibt unten in der Tafel sichtbar. */
+  .zeile.los { position: sticky; bottom: calc(-1 * clamp(14px, 3vmin, 28px)); z-index: 2; margin: 0.7em 0 0; min-height: 3.4em; padding: 0.55em; border: 3px solid #fff; border-radius: 16px; overflow: hidden;
+    background: repeating-conic-gradient(#f4f4f2 0 25%, #16181f 0 50%) 0 0 / 1.6em 1.6em; box-shadow: 0 0 0 3px #16181f, 0 10px 28px #000c, 0 0 34px #ff9a0066; animation: flagge 1.6s linear infinite; }
+  .zeile.los::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #0000 0%, #00000055 30%, #00000055 70%, #0000 100%), linear-gradient(180deg, #ffffff22, #0000 40%, #0004); pointer-events: none; }
+  .zeile.los > span { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.05em; padding: 0.22em 1.3em 0.28em; border-radius: 999px; background: linear-gradient(180deg, #fff6b0, #ffb020 45%, #ff5a1a); border: 3px solid #16181f; box-shadow: 0 4px 0 #16181f, 0 0 22px #ffb02099; color: #16181f; text-shadow: 0 1px 0 #fff8; }
+  .zeile.los b { font-size: 1.3em; font-weight: 900; font-style: italic; letter-spacing: 0.04em; line-height: 1; }
+  .zeile.los small { font-size: 0.42em; font-weight: 900; font-style: normal; letter-spacing: 0.12em; opacity: 0.75; }
+  .zeile.los.an { box-shadow: 0 0 0 3px #16181f, 0 10px 28px #000c, 0 0 46px #ffb020; }
+  .zeile.los.an > span { animation: pochen 0.9s ease-in-out infinite; }
+  .zeile.los.aus { animation: none; filter: grayscale(1); }
+  .zeile.los:active > span { transform: translateY(3px); box-shadow: 0 1px 0 #16181f; }
+  @keyframes flagge { to { background-position: 1.6em 0; } }
+  @keyframes pochen { 50% { transform: scale(1.06); } }
+  .info { opacity: 0.75; font-size: clamp(12px, 2.3vmin, 17px); margin: 0.2em 0.9em 0.6em; }
+  .fahrer { display: flex; flex-wrap: wrap; gap: 0.5em; margin: 0.7em 0; }
+  .fahrer span { padding: 0.35em 0.8em; border-radius: 999px; font-weight: 800; font-size: clamp(13px, 2.4vmin, 19px); box-shadow: inset 0 -3px 0 #0004; }
+  .fahrer .frei { background: #ffffff10; border: 2px dashed #ffffff40; opacity: 0.8; }
+  .hinweis { margin-top: 0.9em; opacity: 0.7; text-align: center; font-size: clamp(12px, 2.2vmin, 16px); }
+  table { width: 100%; border-collapse: collapse; font-weight: 800; font-size: clamp(13px, 2.6vmin, 20px); }
+  td { padding: 0.35em 0.5em; border-bottom: 1px solid #ffffff14; }
+  td.r { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.ich td { background: #ffb02022; }
+  .punkt { display: inline-block; width: 0.8em; height: 0.8em; border-radius: 50%; margin-right: 0.5em; vertical-align: -0.05em; box-shadow: 0 0 0 2px #0006; }
+  /* Dieses Gerät ist Controller für ein anderes: kein Spielbild, nur der Stand des eigenen Autos. Unten liegt die Touch-Steuerung. */
+  #fern { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 0.5vmin; padding: max(2.5vmin, env(safe-area-inset-top)) 5vmin 0; text-align: center; background: radial-gradient(ellipse at 50% 0%, #2a3350, #0d0f16 75%); font-size: clamp(13px, 3.6vmin, 22px); }
+  #fern[hidden] { display: none; }
+  #fern .fkopf { font-weight: 900; font-style: italic; letter-spacing: 0.06em; font-size: 1.5em; background: linear-gradient(180deg, #fff6b0, #ffb020 45%, #ff5a1a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #fern .fziel { opacity: 0.8; font-weight: 700; }
+  #fern .fziel b { color: #ffd36a; }
+  #fern .fstand { min-height: 28vmin; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 800; }
+  #fern .fstand p { margin: 0.4em 0; line-height: 1.35; } #fern .fstand p b { color: #ffd36a; }
+  #fern .fzeile { display: flex; align-items: center; gap: 5vmin; }
+  #fern .fplatz { font-weight: 900; font-style: italic; font-size: 4.6em; line-height: 0.95; text-shadow: 0 3px 0 #000a; }
+  #fern .fplatz small { font-size: 38%; color: #fff; opacity: 0.8; }
+  #fern .fitem { position: relative; width: 3.6em; height: 3.6em; border-radius: 18%; background: linear-gradient(160deg, #ffffff30, #00000060); border: 3px solid #ffffffb0; display: grid; place-items: center; box-shadow: 0 4px 12px #0008; }
+  #fern .fitem.leer { border-color: #ffffff40; border-style: dashed; }
+  #fern .fitem.rollt { animation: wackeln 0.12s infinite alternate; }
+  #fern .fitem .sym { width: 82%; height: 82%; filter: drop-shadow(0 2px 2px #0009); }
+  #fern .fitem b { position: absolute; right: 6%; bottom: 2%; font-style: italic; text-shadow: 0 2px 0 #000; }
+  #fern .frunde { font-style: italic; opacity: 0.9; }
+  #fern .fmeld { min-height: 1.3em; font-weight: 900; font-style: italic; font-size: 1.5em; color: #ffd36a; text-shadow: 0 2px 0 #000a; }
+  #fern .fhilfe { opacity: 0.6; font-size: 0.72em; max-width: 34em; }
+  #fern .finhalt { display: contents; }
+  #fern .fbalken { position: relative; width: min(60vw, 22em); height: 0.5em; margin: 0.5em 0 0.7em; border-radius: 999px; background: linear-gradient(90deg, #ffffff30, #ffffff10 49%, #ffd36a 49%, #ffd36a 51%, #ffffff10 51%, #ffffff30); }
+  #fern .fbalken[hidden], #fern button[hidden] { display: none; }
+  #fern .fbalken i { position: absolute; top: 50%; width: 1.5em; height: 1.5em; margin: -0.75em 0 0 -0.75em; border-radius: 50%; background: #ffb020; border: 3px solid #fff; box-shadow: 0 2px 6px #000a; }
+  #fern .fknoepfe { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6em; margin-top: 0.6em; }
+  #fern button.fweg { margin: 0.2em 0 0.5em; font-size: 1em; padding: 0.6em 1.4em; background: #c0392b40; border-color: #ff8a7a; }
+  #fern button.fweg.aus { visibility: hidden; }
+  #fern button.gross { background: #ffb020; border-color: #fff; color: #1a1206; font-size: 1.05em; }
+  #fern button { font: inherit; font-weight: 800; font-size: 0.85em; color: #fff; padding: 0.5em 1em; border-radius: 999px; background: #ffffff14; border: 2px solid #ffffff40; touch-action: manipulation; }
+  @media (orientation: landscape) { #fern { padding-left: 26vw; padding-right: 26vw; } #fern .fstand { min-height: 24vmin; } }
+  #laden { display: grid; place-items: center; font-weight: 900; font-style: italic; font-size: 5vmin; background: #0d0f16; }
+  .bild .logo { font-size: 13.5vmin; }
+</style>
+<script type="importmap">{ "imports": { "three": "./three.module.min.js", "three/addons/": "./addons/" } }</script>
+</head>
+<body>
+<canvas id="bild"></canvas>
+<div id="hud"></div>
+<div id="menue" class="aus"></div>
+<div id="fern" hidden>
+  <div class="finhalt"></div>
+  <div class="fbalken" hidden><i></i></div>
+  <button data-tun="weg" class="fweg aus">✕ Gegenstand wegwerfen</button>
+  <div class="fhilfe"></div>
+  <div class="fknoepfe"><button data-tun="rad">Lenkrad einschalten</button><button data-tun="um" hidden>Lenkung umdrehen</button><button data-tun="anderes" hidden>Anderes Gerät</button><button data-tun="selbst">Selbst fahren</button></div>
+</div>
+<div id="laden">Lade …</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

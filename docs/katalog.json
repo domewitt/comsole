@@ -13,6 +13,12 @@
    "datum": "2026-12-12",
    "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/farbtunnel.spiel.png"
   },
+  "fernlenker": {
+   "titel": "Fernlenker",
+   "version": "1.12",
+   "datum": "2026-12-19",
+   "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/fernlenker.spiel.png"
+  },
   "flitzer": {
    "titel": "Flitzer",
    "version": "1.1",
@@ -49,6 +55,12 @@
    "datum": "2026-12-14",
    "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/kraxelschlange.spiel.png"
   },
+  "loopwerk": {
+   "titel": "Loopwerk",
+   "version": "0.5",
+   "datum": "2026-12-19",
+   "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/loopwerk.spiel.png"
+  },
   "luftkissen": {
    "titel": "Luftkissen",
    "version": "1.2",
@@ -63,8 +75,8 @@
   },
   "roboter-kampf-arena": {
    "titel": "Roboter Kampf Arena",
-   "version": "2.0",
-   "datum": "2026-12-14",
+   "version": "2.2",
+   "datum": "2026-12-19",
    "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/roboter-kampf-arena.spiel.png"
   },
   "ruinenlauf": {
@@ -97,6 +109,12 @@
    "datum": "2026-12-12",
    "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/summflug.spiel.png"
   },
+  "teekesselchen": {
+   "titel": "Teekesselchen",
+   "version": "0.1",
+   "datum": "2026-12-17",
+   "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/teekesselchen.spiel.png"
+  },
   "tiefenangel": {
    "titel": "Tiefenangel",
    "version": "1.0",
@@ -120,6 +138,12 @@
    "version": "1.2",
    "datum": "2026-12-14",
    "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/wortbruecke.spiel.png"
+  },
+  "wortschwall": {
+   "titel": "Wortschwall",
+   "version": "0.2",
+   "datum": "2026-12-17",
+   "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/wortschwall.spiel.png"
   }
  }
 }
