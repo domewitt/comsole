@@ -5,39 +5,46 @@ import * as THREE from 'three';
 import { finde, punktBei, BANDE_ABSTAND } from './strecken.js';
 
 // Die Symbole zeichnet js/symbole.js (eigene Zeichnungen statt Emojis).
-// Jedes Zimmer hat fünf eigene Gegenstände: zwei zum Angreifen, zwei zum Abwehren, eine Beschleunigung.
-// mech sagt, wie der Gegenstand wirkt (dieselben Regeln wie bisher), art im Inventar ist der Gegenstand selbst.
+// Jedes Zimmer hat sechs eigene Gegenstände mit denselben sechs Wirkungen (seit 2.0):
+// Mine (liegt hinter einem), Lenkrakete (sucht das Auto vor einem), Abpraller (rollt geradeaus und prallt von den Banden ab),
+// Schub (kurzer Turbo, hinten im Feld dreifach), Funkstörer (alle vor einem stottern) und Schild.
+// mech sagt, wie der Gegenstand wirkt, art im Inventar ist der Gegenstand selbst.
 export const ITEMS = {
   // Garten
-  zapfen: { name: 'Tannenzapfen', farbe: '#a0682a', munition: 3, mech: 'kugel', rolle: 'angriff' },
+  zwerg: { name: 'Gartenzwerg', farbe: '#d8282a', munition: 1, mech: 'mine', rolle: 'abwehr' },
   hummel: { name: 'Hummel', farbe: '#ffc21a', munition: 1, mech: 'rakete', rolle: 'angriff' },
-  zwerg: { name: 'Gartenzwerg', farbe: '#d8282a', munition: 2, mech: 'mine', rolle: 'abwehr' },
-  matsch: { name: 'Matsch', farbe: '#7a5432', munition: 1, mech: 'schleim', rolle: 'abwehr' },
-  schlauch: { name: 'Wasserschlauch', farbe: '#2fa84a', munition: 3, mech: 'turbo', rolle: 'tempo' },
+  schneckenhaus: { name: 'Schneckenhaus', farbe: '#c8a05a', munition: 1, mech: 'panzer', rolle: 'angriff' },
+  schlauch: { name: 'Wasserschlauch', farbe: '#2fa84a', munition: 1, mech: 'turbo', rolle: 'tempo' },
+  sprenger: { name: 'Rasensprenger', farbe: '#3aa0e0', munition: 1, mech: 'stoer', rolle: 'angriff' },
+  schirm: { name: 'Sonnenschirm', farbe: '#ff8a2a', munition: 1, mech: 'schild', rolle: 'abwehr' },
   // Wohnzimmer
+  zwecke: { name: 'Reißzwecken', farbe: '#c8ccd2', munition: 1, mech: 'mine', rolle: 'abwehr' },
   dartpfeil: { name: 'Dartpfeil', farbe: '#e8453c', munition: 1, mech: 'rakete', rolle: 'angriff' },
+  wolle: { name: 'Wollknäuel', farbe: '#d84a8a', munition: 1, mech: 'panzer', rolle: 'angriff' },
+  batterie: { name: 'Batterie', farbe: '#ffd23f', munition: 1, mech: 'turbo', rolle: 'tempo' },
   fernbedienung: { name: 'Fernbedienung', farbe: '#8a8d96', munition: 1, mech: 'stoer', rolle: 'angriff' },
-  murmeln: { name: 'Murmeln', farbe: '#4ab0ff', munition: 1, mech: 'oel', rolle: 'abwehr' },
   kissen: { name: 'Sofakissen', farbe: '#e8b84a', munition: 1, mech: 'schild', rolle: 'abwehr' },
-  batterie: { name: 'Batterie', farbe: '#ffd23f', munition: 1, mech: 'nitro', rolle: 'tempo' },
   // Küche
-  erbsen: { name: 'Erbsen', farbe: '#6abf3a', munition: 3, mech: 'kugel', rolle: 'angriff' },
-  korken: { name: 'Sektkorken', farbe: '#c89a5a', munition: 1, mech: 'dreirakete', rolle: 'angriff' },
-  banane: { name: 'Bananenschale', farbe: '#ffd84a', munition: 1, mech: 'oel', rolle: 'abwehr' },
-  honig: { name: 'Honig', farbe: '#f0a020', munition: 1, mech: 'schleim', rolle: 'abwehr' },
-  espresso: { name: 'Espresso', farbe: '#6a3a1a', munition: 1, mech: 'nitro', rolle: 'tempo' },
+  banane: { name: 'Bananenschale', farbe: '#ffd84a', munition: 1, mech: 'mine', rolle: 'abwehr' },
+  korken: { name: 'Sektkorken', farbe: '#c89a5a', munition: 1, mech: 'rakete', rolle: 'angriff' },
+  apfel: { name: 'Apfel', farbe: '#e8302a', munition: 1, mech: 'panzer', rolle: 'angriff' },
+  espresso: { name: 'Espresso', farbe: '#6a3a1a', munition: 1, mech: 'turbo', rolle: 'tempo' },
+  mixer: { name: 'Mixer', farbe: '#7a8a9a', munition: 1, mech: 'stoer', rolle: 'angriff' },
+  deckel: { name: 'Topfdeckel', farbe: '#b8c0c8', munition: 1, mech: 'schild', rolle: 'abwehr' },
   // Spielzimmer
-  flummi: { name: 'Flummis', farbe: '#ff4a9a', munition: 3, mech: 'kugel', rolle: 'angriff' },
+  baustein: { name: 'Baustein', farbe: '#3a8ce0', munition: 1, mech: 'mine', rolle: 'abwehr' },
   spielrakete: { name: 'Spielzeugrakete', farbe: '#ff5a3a', munition: 1, mech: 'rakete', rolle: 'angriff' },
-  baustein: { name: 'Baustein', farbe: '#3a8ce0', munition: 2, mech: 'mine', rolle: 'abwehr' },
-  feder: { name: 'Sprungfeder', farbe: '#c8ccd2', munition: 2, mech: 'huepfer', rolle: 'abwehr' },
-  aufzieher: { name: 'Aufziehschlüssel', farbe: '#e0b24a', munition: 3, mech: 'turbo', rolle: 'tempo' },
+  flummi: { name: 'Flummi', farbe: '#ff4a9a', munition: 1, mech: 'panzer', rolle: 'angriff' },
+  aufzieher: { name: 'Aufziehschlüssel', farbe: '#e0b24a', munition: 1, mech: 'turbo', rolle: 'tempo' },
+  walkie: { name: 'Walkie-Talkie', farbe: '#ffb020', munition: 1, mech: 'stoer', rolle: 'angriff' },
+  teddy: { name: 'Teddy', farbe: '#b07a4a', munition: 1, mech: 'schild', rolle: 'abwehr' },
   // Bad
+  seife: { name: 'Seife', farbe: '#f6c7d4', munition: 1, mech: 'mine', rolle: 'abwehr' },
   ente: { name: 'Quietscheente', farbe: '#ffd21a', munition: 1, mech: 'rakete', rolle: 'angriff' },
-  foehn: { name: 'Föhn', farbe: '#e85a8a', munition: 1, mech: 'blitz', rolle: 'angriff' },
-  seife: { name: 'Seife', farbe: '#f6c7d4', munition: 1, mech: 'oel', rolle: 'abwehr' },
+  badekugel: { name: 'Badekugel', farbe: '#a06ae0', munition: 1, mech: 'panzer', rolle: 'angriff' },
+  brause: { name: 'Brausetablette', farbe: '#7fd2ff', munition: 1, mech: 'turbo', rolle: 'tempo' },
+  foehn: { name: 'Föhn', farbe: '#e85a8a', munition: 1, mech: 'stoer', rolle: 'angriff' },
   schaum: { name: 'Schaumkrone', farbe: '#cfe8f8', munition: 1, mech: 'schild', rolle: 'abwehr' },
-  brause: { name: 'Brausetablette', farbe: '#7fd2ff', munition: 1, mech: 'nitro', rolle: 'tempo' },
 };
 export const mechVon = (art) => (ITEMS[art] ? ITEMS[art].mech : art);
 
@@ -49,9 +56,9 @@ export const MAX_ITEMS = 1; // immer nur ein Gegenstand: Wer einen hat, bekommt 
 // deshalb bekommt der Erste sie nur selten: vorne vor allem Schutz und Kleinkram,
 // das Mittelfeld die normalen Sachen, die Letzten Tempo und das, was nach vorne fliegt.
 const TOPF = {
-  vorne: { schild: 28, huepfer: 22, kugel: 20, oel: 4, mine: 3, schleim: 3, turbo: 4 },
-  mitte: { kugel: 22, turbo: 22, rakete: 14, schild: 14, huepfer: 8, oel: 5, mine: 5, schleim: 5, stoer: 6, nitro: 6, dreirakete: 3, blitz: 3 },
-  hinten: { nitro: 26, turbo: 20, dreirakete: 18, rakete: 18, blitz: 12, stoer: 12, schild: 6 },
+  vorne: { schild: 34, panzer: 26, mine: 12, turbo: 6, rakete: 2, stoer: 1 },
+  mitte: { panzer: 24, turbo: 22, rakete: 18, schild: 14, mine: 12, stoer: 8 },
+  hinten: { turbo: 32, rakete: 26, stoer: 20, panzer: 10, schild: 6, mine: 2 },
 };
 export function itemGewichte(anteil, auswahl = Object.keys(ITEMS)) {
   const t = Math.max(0, Math.min(1, anteil)) ** 1.5 * 2; // 0 = vorne, 1 = Mitte, 2 = hinten
@@ -115,8 +122,38 @@ function baue(art) {
 const MS = (farbe, o = {}) => new THREE.MeshStandardMaterial({ color: farbe, roughness: 0.5, ...o });
 const teil = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m; };
 const MODELL = {
-  zapfen() { const g = new THREE.Group(), m = MS('#8a5428', { roughness: 0.8, flatShading: true }); const k = teil(new THREE.ConeGeometry(0.42, 1.0, 8, 3), m); k.rotation.x = Math.PI / 2; g.add(k); for (let i = 0; i < 4; i++) { const r = teil(new THREE.TorusGeometry(0.34 - i * 0.07, 0.07, 4, 10), m, 0, 0, -0.3 + i * 0.2); g.add(r); } return g; },
-  erbsen() { const g = new THREE.Group(); g.add(teil(new THREE.SphereGeometry(0.42, 14, 10), MS('#6abf3a', { roughness: 0.4 }))); return g; },
+  // Abpraller (rollen geradeaus, prallen von der Bande ab)
+  schneckenhaus() {
+    const g = new THREE.Group(), m = MS('#c8a05a', { roughness: 0.5 });
+    const k = teil(new THREE.SphereGeometry(0.5, 16, 12), m); k.scale.set(0.7, 1, 1); g.add(k);
+    for (let i = 0; i < 3; i++) { const r = teil(new THREE.TorusGeometry(0.42 - i * 0.12, 0.05, 6, 18), MS('#6a4a20'), 0.32 + i * 0.03, 0, 0); r.rotation.y = Math.PI / 2; g.add(r); }
+    return g;
+  },
+  wolle() {
+    const g = new THREE.Group(), m = MS('#d84a8a', { roughness: 1 });
+    g.add(teil(new THREE.SphereGeometry(0.48, 14, 10), m));
+    for (let i = 0; i < 5; i++) { const r = teil(new THREE.TorusGeometry(0.47, 0.035, 4, 20), MS('#f07ab0', { roughness: 1 })); r.rotation.set(i * 0.7, i * 1.3, 0); g.add(r); }
+    const f = teil(new THREE.CylinderGeometry(0.03, 0.03, 0.9, 4), m, 0, -0.2, -0.6); f.rotation.x = 1.2; g.add(f);
+    return g;
+  },
+  apfel() {
+    const g = new THREE.Group(); const k = teil(new THREE.SphereGeometry(0.48, 16, 12), MS('#e8302a', { roughness: 0.25 })); k.scale.set(1, 0.9, 1); g.add(k);
+    g.add(teil(new THREE.CylinderGeometry(0.03, 0.04, 0.25, 5), MS('#5a3a1a'), 0, 0.5, 0));
+    const b = teil(new THREE.SphereGeometry(0.14, 8, 6), MS('#4aa83a'), 0.12, 0.55, 0); b.scale.set(1.4, 0.3, 0.7); g.add(b);
+    return g;
+  },
+  badekugel() {
+    const g = new THREE.Group(); g.add(teil(new THREE.SphereGeometry(0.46, 16, 12), MS('#a06ae0', { roughness: 0.6, emissive: '#2a1050' })));
+    for (let i = 0; i < 8; i++) { const w = i * 0.8; g.add(teil(new THREE.SphereGeometry(0.07, 6, 4), MS('#ffd0f0'), Math.cos(w) * 0.44, Math.sin(w * 1.7) * 0.2, Math.sin(w) * 0.44)); }
+    return g;
+  },
+  // Mine: Reißzwecken mit der Spitze nach oben
+  zwecke() {
+    const g = new THREE.Group(), metall = MS('#d8dce2', { metalness: 0.8, roughness: 0.25 });
+    for (let i = 0; i < 3; i++) { const w = i * 2.1; const x = Math.cos(w) * 0.35, z = Math.sin(w) * 0.35; g.add(teil(new THREE.CylinderGeometry(0.22, 0.22, 0.06, 14), MS(['#e8453c', '#3a8ce0', '#ffd23f'][i]), x, 0.03, z)); g.add(teil(new THREE.ConeGeometry(0.04, 0.35, 6), metall, x, 0.22, z)); }
+    const l = teil(new THREE.SphereGeometry(0.06, 6, 4), new THREE.MeshBasicMaterial({ color: '#ff2a2a' }), 0, 0.12, 0); l.name = 'licht'; g.add(l);
+    return g;
+  },
   flummi() { const g = new THREE.Group(); g.add(teil(new THREE.SphereGeometry(0.45, 16, 12), MS('#ff4a9a', { roughness: 0.15, emissive: '#601030' }))); g.add(teil(new THREE.TorusGeometry(0.46, 0.06, 6, 20), MS('#ffe04a'))); return g; },
   hummel() {
     const g = new THREE.Group(), gelb = MS('#ffc21a', { roughness: 0.8 }), schwarz = MS('#1a1a1a', { roughness: 0.8 });
@@ -160,11 +197,6 @@ const MODELL = {
     const l = teil(new THREE.SphereGeometry(0.06, 6, 4), new THREE.MeshBasicMaterial({ color: '#ff2a2a' }), 0, 0.6, 0); l.name = 'licht'; g.add(l);
     return g;
   },
-  murmeln() {
-    const g = new THREE.Group(), farben = ['#4ab0ff', '#ff5a8a', '#5adf8a', '#ffc24a', '#a05ad8'];
-    for (let i = 0; i < 9; i++) { const w = i * 2.4, r = 0.3 + (i % 3) * 0.35; const m = teil(new THREE.SphereGeometry(0.22, 10, 8), new THREE.MeshStandardMaterial({ color: farben[i % 5], roughness: 0.05, transparent: true, opacity: 0.85 }), Math.cos(w) * r, 0.22, Math.sin(w) * r); g.add(m); }
-    g.children.forEach((c) => { c.material.userData.ohneBlende = true; }); return g;
-  },
   banane() {
     const g = new THREE.Group(), m = MS('#ffd84a', { roughness: 0.6, side: THREE.DoubleSide });
     for (let i = 0; i < 4; i++) { const w = i * Math.PI / 2 + 0.3; const s = teil(new THREE.SphereGeometry(0.5, 10, 6, 0, 0.9, 0, Math.PI / 2), m, 0, 0, 0); s.rotation.y = w; s.scale.set(1, 0.3, 1.6); g.add(s); }
@@ -176,12 +208,9 @@ const MODELL = {
     return g;
   },
 };
-// Farben der Pfützen je Gegenstand (Schleim-Wirkung: Matsch, Honig)
-const PFUETZE = { matsch: ['#6a4a2a', '#3a2614'], honig: ['#f0a020', '#a06010'] };
 function baueGegenstand(aus, art) {
   if (aus && MODELL[aus]) return MODELL[aus]();
   const g = baue(art);
-  if (aus && PFUETZE[aus] && art === 'schleim') g.traverse((o) => { if (o.material) { o.material = o.material.clone(); o.material.color.set(PFUETZE[aus][0]); o.material.emissive.set(PFUETZE[aus][1]); o.material.emissiveIntensity = 0.2; } });
   return g;
 }
 
@@ -201,7 +230,7 @@ export class Waffen {
     const aus = it.art, art = mechVon(aus);
     if (--it.munition <= 0) auto.items.shift();
     const sp = this.spiel;
-    if (art === 'turbo') { auto.turbo = 1.25; sp.ton.turbo(auto); return; }
+    if (art === 'turbo') { auto.turbo = 1.35; sp.ton.turbo(auto); return; }
     if (art === 'schild') { auto.schild = 9; sp.ton.schild(auto); return; }
     if (art === 'stoer') { this.stoeren(auto.id); sp.netz.sende({ t: 'j', a: auto.id }); return; }
     if (art === 'nitro') { auto.turbo = 3.2; sp.ton.turbo(auto); return; }
@@ -225,7 +254,7 @@ export class Waffen {
       if (rueck === 'vorne') { d.x = auto.x + fx * 6; d.z = auto.z + fz * 6; }
     } else {
       const r = rueck ? -1 : 1;
-      const tempo = art === 'rakete' ? 56 : 46;
+      const tempo = art === 'rakete' ? 56 : art === 'panzer' ? 50 : 46;
       d = { id, art, aus, von: auto.id, x: auto.x + fx * 2 * r, z: auto.z + fz * 2 * r, w: auto.winkel + (rueck ? Math.PI : 0), v: Math.max(tempo, auto.vorwaerts * r + 20) };
       if (art === 'rakete' && !rueck) d.ziel = this.zielVor(auto);
     }
@@ -305,7 +334,7 @@ export class Waffen {
     for (let k = this.liste.length - 1; k >= 0; k--) {
       const g = this.liste[k];
       g.t += dt;
-      if (g.art === 'rakete' || g.art === 'kugel') {
+      if (g.art === 'rakete' || g.art === 'kugel' || g.art === 'panzer') {
         // Lenken: Rakete aufs Ziel (wenn nah) sonst die Strecke entlang
         const info = finde(st, g.x, g.y, g.z, g.i);
         g.i = info.i;
@@ -338,7 +367,7 @@ export class Waffen {
         if (g.mesh.children) for (const c of g.mesh.children) if (c.name === 'fluegel') c.rotation.z = Math.sin(zeit * 60) * 0.6 * Math.sign(c.position.x);
         if (g.art === 'rakete' && (!g.aus || g.aus === 'spielrakete' || g.aus === 'korken')) { sp.effekte.qualm(g.x - Math.sin(g.w) * 0.8, g.y, g.z - Math.cos(g.w) * 0.8, '#cfcfcf', 0.5); sp.effekte.flamme(g.x - Math.sin(g.w) * 0.7, g.y, g.z - Math.cos(g.w) * 0.7, 0, 0); }
         else if (g.art === 'kugel' && !g.aus && Math.random() < 0.6) sp.effekte.blitze(g.x, g.y - 1, g.z);
-        if (g.t > (g.art === 'rakete' ? 6 : 4.5)) { this.weg(g.id); continue; }
+        if (g.t > (g.art === 'rakete' ? 6 : g.art === 'panzer' ? 9 : 4.5)) { this.weg(g.id); continue; }
       } else if (g.art === 'mine') {
         const l = g.mesh.getObjectByName('licht');
         if (l) l.visible = Math.floor(zeit * 4) % 2 === 0;
@@ -349,7 +378,7 @@ export class Waffen {
       }
       g.mesh.position.set(g.x, g.art === 'oel' || g.art === 'schleim' ? g.y + 0.06 : g.art === 'mine' ? g.y + 0.02 : g.y, g.z);
       g.mesh.rotation.y = g.w;
-      if (g.art === 'kugel') g.mesh.rotation.x += dt * 10;
+      if (g.art === 'kugel' || g.art === 'panzer') g.mesh.rotation.x += dt * (g.art === 'panzer' ? g.v / 0.5 : 10);
 
       // Treffer bei meinen Autos
       for (const a of sp.autos) {
@@ -359,7 +388,7 @@ export class Waffen {
         if (g.art === 'oel' && (a.dreh > 0 || (a.oelSperre || 0) > zeit)) continue;
         if (g.art === 'schleim' && (a.klebe || 0) > 0.5) continue;
         if (a.huepf > 0 && !a.boden) continue; // im Sprung drüber weg
-        const r = g.art === 'oel' ? 1.5 : g.art === 'schleim' ? 1.6 : g.art === 'mine' ? 1.7 : 1.6;
+        const r = g.art === 'oel' ? 1.5 : g.art === 'schleim' ? 1.6 : g.art === 'mine' ? 1.7 : g.art === 'panzer' ? 1.8 : 1.6;
         if ((a.x - g.x) ** 2 + (a.z - g.z) ** 2 > r * r || Math.abs(a.y - g.y) > 3) continue;
         sp.treffer(a, g.art, g.id, g.von);
         break;

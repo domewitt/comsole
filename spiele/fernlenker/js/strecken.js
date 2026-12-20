@@ -475,6 +475,14 @@ function baueDeko(st, qualitaet) {
 
   baueZimmer(st, { belegt });
 
+  // Im Auge jeder Schnecke und jedes Kreisels steht ein Gegenstand des Zimmers (Gewürzgläser als Karussell)
+  for (const [cx, cz, r] of def.schnecken || []) {
+    if (!def.auge || !DINGE[def.auge]) continue;
+    const [probe, r0] = DINGE[def.auge](T.zufallsquelle(3)); probe.traverse((o) => o.geometry?.dispose?.());
+    const sk = Math.max(0.6, Math.min(5, (r - st.breite / 2 - BANDE_ABSTAND - 1.5) / r0));
+    if (def.auge === 'glas') { for (let k = 0; k < 7; k++) { const w = k * Math.PI * 2 / 7; ding('glas', cx + Math.cos(w) * r0 * sk * 0.62, cz + Math.sin(w) * r0 * sk * 0.62, -w, sk * 0.3); } ding('kreisel', cx, cz, 0, sk * 0.35); }
+    else ding(def.auge, cx, cz, zz() * 6, sk);
+  }
   // Großer Gegenstand im Innenfeld
   if (def.mitte && DINGE[def.mitte]) {
     const [probe, r, rKurz = r] = DINGE[def.mitte](T.zufallsquelle(1));
@@ -505,6 +513,16 @@ function baueDeko(st, qualitaet) {
   // Die Brücke der Acht ruht auf Gegenständen
   if (def.kreuz) baueKreuz(st, schatten, ding, belegt);
 
+  // Hindernisse auf der Bahn: stehen auf einer Fahrbahnhälfte, man muss außen herum
+  st.hindernisse = st.hindernisse || [];
+  const HINDERNIS = { garten: ['blumentopf', 1.9], wohnzimmer: ['buchstapel', 2], kueche: ['tasse', 1.8], spielzimmer: ['wuerfel', 1.9], bad: ['shampoo', 1.7] };
+  for (const [anteil, seite] of def.hindernisse || []) {
+    const i = Math.round(anteil * st.N) % st.N, q = seite * (st.breite / 2 - 2.3), [art, r] = HINDERNIS[def.thema] || HINDERNIS.garten;
+    const x = st.P[i].x + st.R[i].x * q, z = st.P[i].z + st.R[i].z * q;
+    const [probe, r0] = DINGE[art](zz); probe.traverse((o) => o.geometry?.dispose?.());
+    ding(art, x, z, zz() * 6, r / r0, st.P[i].y);
+    st.hindernisse.push({ x, z, y: st.P[i].y + 1, r, s: st.dist[i], quer: q, fest: true });
+  }
   // Slalom: an jede Kurve innen ein Hindernis (Gewürzglas)
   if (def.slalom) {
     for (let i = 0; i < st.N; i++) {

@@ -370,6 +370,7 @@ function treffer(a, art, gid, von) {
     else if (art === 'mine') { drehen(0.5, 0.7); a.vy = 8; a.boden = false; a.y += 0.1; }
     else if (art === 'rakete') { drehen(0.8, 0.35); a.vy = 9; a.boden = false; a.y += 0.1; }
     else if (art === 'kugel') { drehen(0.5, 0.55); ton.dreher(a); }
+    else if (art === 'panzer') { drehen(0.6, 0.5); a.vy = 5; a.boden = false; a.y += 0.1; ton.dreher(a); }
     if (a.mein) meldung(a, art === 'oel' ? 'Ausgerutscht!' : art === 'schleim' ? 'Klebt!' : 'Getroffen!', 1, true);
     const schuetze = spiel.autos.find((x) => x.id === von);
     if (schuetze && schuetze.mein && schuetze !== a) meldung(schuetze, 'Treffer!', 1, true);
@@ -493,7 +494,9 @@ function rennSchritt(dt) {
         const platz = n > 1 ? ((a.rang || 1) - 1) / (n - 1) : 0.5;
         const anteil = platz * (1 + (a.ki ? stufe(einst.stufe).itemBonus : 0));
         const art = zieheItem(anteil, weltVon(rennen.strecke).items);
-        a.items.push({ art, munition: ITEMS[art].munition }); a.itemRoll = a.ki ? 0.5 : 0.9;
+        // Schub gibt es weit hinten dreifach
+        const munition = ITEMS[art].mech === 'turbo' && anteil > 0.7 ? 3 : ITEMS[art].munition;
+        a.items.push({ art, munition }); a.itemRoll = a.ki ? 0.5 : 0.9;
         if (a.mein) ton.kiste(a);
       }
       break;

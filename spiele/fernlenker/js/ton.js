@@ -163,6 +163,7 @@ export class Ton {
     if (aus === 'dartpfeil') { this.geraeusch(0.35, { laut: 0.25, von: 2500, bis: 6000, typ: 'bandpass', q: 3, ort: a }); return; }
     if (art === 'rakete') { this.geraeusch(0.9, { laut: 0.4, von: 3000, bis: 400, ort: a }); this.ton(300, 0.6, { typ: 'sawtooth', bis: 120, laut: 0.06, ort: a }); }
     else if (art === 'kugel') this.ton(1400, 0.25, { typ: 'square', bis: 200, laut: 0.09, ort: a });
+    else if (art === 'panzer') { this.ton(220, 0.3, { typ: 'triangle', bis: 90, laut: 0.18, ort: a }); this.geraeusch(0.4, { laut: 0.15, von: 900, bis: 300, ort: a }); }
     else this.ton(180, 0.2, { typ: 'triangle', bis: 90, laut: 0.12, ort: a });
   }
   knall(staerke = 1, ort) { this.geraeusch(0.8 * staerke + 0.3, { laut: 0.7 * staerke, von: 1800, bis: 60, ort }); this.ton(90, 0.5, { typ: 'sine', bis: 35, laut: 0.4 * staerke, ort }); }

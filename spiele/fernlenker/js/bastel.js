@@ -497,7 +497,7 @@ export function baueZimmer(st, ctx) {
 export function rollendeBaelle(st) {
   const { P, R, F, N } = st, W = st.breite, zz = T.zufallsquelle(21);
   const geo = new THREE.SphereGeometry(1.3, 18, 12);
-  st.hindernisse = [];
+  st.hindernisse = st.hindernisse || [];
   for (let k = 0; k < 7; k++) {
     const i = Math.floor(((k + 0.5) / 7) * N), farbe = BUNT[k % 6];
     const m = new THREE.Mesh(geo, M(farbe, { roughness: 0.35 })); m.castShadow = true; st.gruppe.add(m);

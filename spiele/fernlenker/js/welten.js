@@ -43,7 +43,7 @@ export function zeichne(befehle, schritt = 3) {
 }
 function roh(befehle, schritt) {
   let x = 0, z = 0, w = 0, basis = 0, s = 0, tunnel = false, tunnelAb = 0;
-  const pkt = [[x, z, 0, 0]], marken = { kisten: [], turbos: [], tunnel: [] };
+  const pkt = [[x, z, 0, 0]], marken = { kisten: [], turbos: [], tunnel: [], hindernisse: [], schnecken: [] };
   const weiter = (d, dw, hoehe) => { // d Länge, dw Drehung gesamt, hoehe(t) für t in 0..1 (zusätzlich zur Basis)
     const n = Math.max(1, Math.round(d / schritt));
     for (let k = 1; k <= n; k++) {
@@ -59,6 +59,8 @@ function roh(befehle, schritt) {
     else if (art === 's') weiter(a, 0, (t) => (t < 0.78 ? c * Math.sin((t / 0.78) * Math.PI / 2) : t < 0.86 ? c : 0));
     else if (art === 'h') weiter(a, 0, (t) => c * 0.5 * (1 - Math.cos(t * Math.PI * 2)));
     else if (art === 'p') { const von = basis; weiter(a, 0, (t) => (von - basis) + (c - von) * (0.5 - 0.5 * Math.cos(t * Math.PI))); basis = c; }
+    else if (art === 'w') { const von = basis, h = b[3], sg = Math.sign(a); marken.schnecken.push([s + Math.abs(a) * RAD * c, x - Math.sin(w) * c * sg, z + Math.cos(w) * c * sg, c]); weiter(Math.abs(a) * RAD * c, a * RAD, (t) => (von - basis) + (h - von) * (0.5 - 0.5 * Math.cos(t * Math.PI))); basis = h; }
+    else if (art === 'O') marken.hindernisse.push([s, a]);
     else if (art === 'T') { if (tunnel) marken.tunnel.push([tunnelAb, s]); else tunnelAb = s; tunnel = !tunnel; }
     else if (art === 'K') marken.kisten.push(s);
     else if (art === 'B') marken.turbos.push(s);
@@ -68,7 +70,9 @@ function roh(befehle, schritt) {
   const punkte = pkt.slice(0, -1).map(([px, pz, h, ps]) => [px + ex * (ps / L), pz + ez * (ps / L), h]);
   const anteil = (v) => v / L;
   return {
-    punkte, fehler: Math.hypot(ex, ez), ex: x, ez: z, drehung: Math.round(w / RAD),
+    punkte, fehler: Math.hypot(ex, ez), ex: x, ez: z, drehung: Math.round(w / RAD), hoeheEnde: basis,
+    hindernisse: marken.hindernisse.map(([v, seite]) => [anteil(v), seite]),
+    schnecken: marken.schnecken.map(([v, cx, cz, r]) => [cx + ex * (v / L), cz + ez * (v / L), r]),
     kisten: marken.kisten.map(anteil), turbos: marken.turbos.map((v) => [anteil(v), 0]), tunnel: marken.tunnel.map(([a, b]) => [anteil(a), anteil(b)]),
   };
 }
@@ -80,76 +84,76 @@ const oval = (gerade, r, extra = {}) => ({
 // ---------- Die Welten ----------
 export const WELTEN = [
   { id: 'garten', name: 'Garten', text: 'Draußen im Gras: Bretterbahn, Blumentöpfe, Teich und Maulwürfe', farbe: '#5aa83a',
-    items: ['schlauch', 'zapfen', 'hummel', 'zwerg', 'matsch'] },
+    items: ['zwerg', 'hummel', 'schneckenhaus', 'schlauch', 'sprenger', 'schirm'] },
   { id: 'wohnzimmer', name: 'Wohnzimmer', text: 'Auf dem Teppich: Bücher als Bande, Couchtisch, Sessel und Fernseher', farbe: '#c77a3a',
-    items: ['batterie', 'dartpfeil', 'fernbedienung', 'murmeln', 'kissen'] },
+    items: ['zwecke', 'dartpfeil', 'wolle', 'batterie', 'fernbedienung', 'kissen'] },
   { id: 'kueche', name: 'Küche', text: 'Fliesenboden, Dosen als Bande, rauf auf die Spüle und rein in den Kühlschrank', farbe: '#e0b23a',
-    items: ['espresso', 'erbsen', 'korken', 'banane', 'honig'] },
+    items: ['banane', 'korken', 'apfel', 'espresso', 'mixer', 'deckel'] },
   { id: 'spielzimmer', name: 'Spielzimmer', text: 'Puzzlematte, Bauklötze, Murmelbahn und Bällebad', farbe: '#3a8ce0',
-    items: ['aufzieher', 'flummi', 'spielrakete', 'baustein', 'feder'] },
+    items: ['baustein', 'spielrakete', 'flummi', 'aufzieher', 'walkie', 'teddy'] },
   { id: 'bad', name: 'Badezimmer', text: 'Nasse Fliesen: rutschig! Handtücher als Bande, Schaum und Seife', farbe: '#3ac4c9',
-    items: ['brause', 'ente', 'foehn', 'seife', 'schaum'] },
+    items: ['seife', 'ente', 'badekugel', 'brause', 'foehn', 'schaum'] },
 ];
 
 // Strecken je Welt: Oval, Sprünge, Rennstrecke, Acht, Sonderstrecke (so ausgesucht am 20.12.2026)
 // mitte: großer Gegenstand im Innenfeld · kreuz: was an der Brücke der Acht steht · ueber: Abweichungen vom Zimmer-Thema
 const ROH = {
   garten: [
-    { id: 'teichoval', name: 'Teich-Oval', text: 'Gehwegplatten rund um den Gartenteich: zwei Geraden, zwei Kehren', breite: 11, mitte: 'teich', ...oval(92, 26) },
-    { id: 'maulwurf', name: 'Maulwurfshügel', text: 'Fünf Schanzen über Erdhaufen und ein Tonröhren-Tunnel', breite: 10,
-      befehle: [['g', 14], ['B'], ['s', 20, 2.4], ['g', 6], ['k', 120, 16], ['k', -90, 14], ['K'], ['s', 22, 2.4], ['g', 4], ['k', 150, 14], ['g', 8], ['T'], ['g', 18], ['T'], ['k', -60, 16], ['k', 120, 15], ['s', 20, 2.6], ['g', 4], ['k', 90, 16], ['K'], ['k', -40, 16], ['k', 70, 18], ['g', 10], ['B'], ['g', 16]] },
-    { id: 'kraeuterspirale', name: 'Kräuterspirale', text: 'Die Steinspirale hoch, oben um den Rosmarin und wieder runter', breite: 10, sockel: 'stein', mitte: 'spirale',
-      befehle: [['g', 30], ['K'], ['g', 10], ['k', 90, 16], ['p', 20, 2.2], ['k', 90, 15], ['g', 8], ['p', 14, 4.2], ['k', 180, 13], ['g', 10], ['p', 18, 1.6], ['k', -180, 14], ['B'], ['p', 14, 0], ['k', 90, 22], ['T'], ['g', 24], ['T'], ['K'], ['g', 22], ['k', 90, 18], ['g', 14], ['k', -80, 14], ['k', 80, 14], ['g', 10], ['B'], ['g', 24]] },
+    { id: 'teichoval', name: 'Teich-Oval', text: 'Gehwegplatten rund um den Teich: Holzsteg-Buckel, Blumentopf im Weg, Tunnel durch die Kehre', breite: 11, mitte: 'teich', befehle: [['g', 30], ['O', 1], ['g', 20], ['K'], ['g', 6], ['k', 180, 26], ['g', 8], ['B'], ['h', 22, 1.6], ['g', 6], ['k', -35, 30], ['k', 70, 30], ['k', -35, 30], ['g', 10], ['K'], ['g', 4], ['T'], ['k', 180, 26], ['T'], ['g', 20]] },
+    { id: 'maulwurf', name: 'Maulwurfshügel', text: 'Schanzen über Maulwurfshügel und ein Kreisel um den Gartenzwerg: oben springst du über die eigene Bahn', auge: 'gartenzwerg', breite: 10,
+      befehle: [['g', 40], ['B'], ['s', 22, 2.4], ['g', 8], ['s', 22, 2.6], ['g', 10], ['k', 135, 15], ['g', 4], ['k', -45, 16], ['g', 10], ['K'], ['s', 20, 2.4], ['g', 6], ['p', 50, 0], ['w', -270, 20, 8.6], ['p', 30, 8.6], ['s', 18, 2.2], ['p', 6, 8.6], ['p', 36, 0], ['g', 10], ['T'], ['g', 20], ['T'], ['g', 6], ['k', -45, 15], ['k', 90, 15], ['k', -45, 15], ['s', 22, 2.5], ['g', 10], ['k', 180, 13], ['g', 4], ['k', -90, 16], ['g', 6], ['K'], ['k', -40, 16], ['k', 80, 16], ['k', -40, 16], ['g', 14], ['B'], ['g', 10], ['k', 45, 26], ['g', 8], ['k', 45, 26], ['g', 16]] },
+    { id: 'kraeuterspirale', name: 'Kräuterspirale', text: 'Die Steinspirale hoch: einmal um den Rosmarin herum, über die eigene Bahn und wieder runter', auge: 'spirale', breite: 10, sockel: 'stein',
+      befehle: [['g', 36], ['K'], ['g', 10], ['k', -45, 16], ['g', 4], ['k', 135, 15], ['g', 20], ['p', 26, 0], ['w', -360, 22, 8.6], ['p', 42, 8.6], ['p', 36, 0], ['k', 180, 13], ['g', 4], ['k', -90, 16], ['B'], ['g', 10], ['k', -60, 14], ['k', 120, 15], ['k', -60, 14], ['T'], ['g', 20], ['T'], ['k', 90, 14], ['K'], ['g', 10], ['k', -50, 15], ['k', 100, 15], ['k', -50, 15], ['g', 10], ['k', 45, 26], ['g', 8], ['k', 45, 26], ['g', 10]] },
     { id: 'schlauchacht', name: 'Schlauch-Acht', text: 'Eine Acht, die Brücke führt über die Schlauchrolle', breite: 10, kreuz: 'schlauchrolle',
-      befehle: [['g', 10], ['g', 66], ['g', 6], ['K'], ['k', -90, 22], ['k', 40, 16], ['k', -80, 16], ['g', 10], ['k', -140, 22], ['g', 8], ['B'], ['g', 40], ['K'], ['k', 100, 20], ['k', -50, 14], ['k', 100, 16], ['g', 8], ['k', 120, 22], ['g', 6]] },
-    { id: 'seerosenteich', name: 'Seerosenteich', text: 'Auf Brettern über den Teich, von Seerosenblatt zu Seerosenblatt: nass und rutschig', breite: 10, grip: 0.86, teich: true,
+      befehle: [['g', 10], ['g', 70], ['g', 6], ['K'], ['k', -90, 22], ['k', 40, 16], ['k', -80, 16], ['g', 10], ['s', 20, 2.2], ['g', 6], ['k', -60, 18], ['k', -80, 20], ['g', 8], ['B'], ['g', 44], ['K'], ['k', 100, 20], ['k', -50, 14], ['k', 100, 16], ['g', 8], ['O', -1], ['g', 10], ['k', 60, 18], ['k', 60, 22], ['g', 6]] },
+    { id: 'seerosenteich', name: 'Seerosenteich', text: 'Auf Brettern über den Teich, eine Schnecke um die Gießkanne: nass und rutschig', auge: 'giesskanne', breite: 10, grip: 0.86, teich: true,
       ueber: { fahrbahn: 'bretter', boden: 'teichboden', maehen: false },
-      befehle: [['g', 14], ['K'], ['g', 6], ['k', 60, 13], ['k', -120, 13], ['k', 120, 13], ['k', -60, 13], ['g', 6], ['k', 120, 16], ['k', -60, 13], ['k', 120, 16], ['g', 8], ['B'], ['s', 20, 2.2], ['g', 6], ['k', -60, 13], ['k', 120, 13], ['k', -120, 13], ['k', 60, 13], ['K'], ['g', 6], ['k', 90, 16], ['k', -60, 14], ['k', 150, 18], ['B'], ['g', 14]] },
+      befehle: [['g', 20], ['K'], ['g', 6], ['k', -60, 13], ['k', 120, 13], ['k', -60, 13], ['g', 10], ['k', 90, 16], ['g', 10], ['p', 26, 0], ['w', -360, 20, 8.6], ['p', 40, 8.6], ['p', 36, 0], ['g', 6], ['k', 135, 15], ['g', 4], ['k', -45, 16], ['B'], ['s', 20, 2.2], ['g', 6], ['k', -60, 13], ['k', 120, 13], ['k', -60, 13], ['K'], ['g', 6], ['O', 1], ['g', 14], ['k', 180, 13], ['g', 4], ['k', -90, 16], ['g', 20], ['k', 90, 18], ['B'], ['g', 14]] },
   ],
   wohnzimmer: [
-    { id: 'couchtischoval', name: 'Couchtisch-Oval', text: 'Rund um den Couchtisch: zwei Geraden, zwei Kehren', breite: 11, mitte: 'couchtisch', ...oval(100, 24) },
-    { id: 'zeitschriften', name: 'Zeitschriften-Rampen', text: 'Viele kleine Sprünge über Zeitschriftenstapel', breite: 10,
-      befehle: [['g', 10], ['B'], ['s', 14, 1.6], ['g', 3], ['s', 14, 1.8], ['k', 90, 16], ['k', -90, 14], ['k', 150, 14], ['K'], ['s', 14, 1.7], ['g', 3], ['s', 14, 1.7], ['k', 60, 18], ['T'], ['g', 18], ['T'], ['k', -70, 15], ['k', 130, 15], ['s', 14, 1.9], ['g', 3], ['s', 14, 2], ['K'], ['k', 50, 16], ['k', -40, 16], ['k', 80, 18], ['g', 8], ['B'], ['g', 14]] },
-    { id: 'kabelsalat', name: 'Kabelsalat', text: 'Lauter Kurven, immer am Ladekabel entlang', breite: 10, kabel: true,
-      befehle: [['g', 24], ['K'], ['g', 6], ['k', 70, 16], ['k', -110, 13], ['k', 150, 13], ['g', 6], ['k', -70, 14], ['k', -60, 14], ['k', 170, 13], ['g', 10], ['B'], ['g', 6], ['k', 50, 18], ['T'], ['g', 18], ['T'], ['k', -90, 14], ['k', 160, 13], ['K'], ['g', 10], ['k', -50, 15], ['k', 100, 15], ['k', -30, 16], ['k', 70, 18], ['g', 8], ['B'], ['g', 18]] },
+    { id: 'couchtischoval', name: 'Couchtisch-Oval', text: 'Ein D rund um den Couchtisch: Zeitschriften-Schanze, Bücherstapel im Weg, Tunnel unterm Tisch', breite: 11, mitte: 'couchtisch', befehle: [['g', 34], ['K'], ['g', 6], ['s', 18, 1.6], ['g', 10], ['k', 90, 20], ['p', 34, 0], ['k', 90, 20], ['g', 30], ['B'], ['g', 20], ['O', -1], ['g', 20], ['K'], ['g', 6], ['T'], ['k', 180, 32], ['T'], ['g', 20]] },
+    { id: 'zeitschriften', name: 'Zeitschriften-Rampen', text: 'Zeitschriften-Schanzen und ein Kreisel um den Bücherstapel mit Sprung über die eigene Bahn', auge: 'buchstapel', breite: 10,
+      befehle: [['g', 36], ['B'], ['s', 14, 1.6], ['g', 3], ['s', 14, 1.8], ['g', 10], ['k', 135, 15], ['g', 4], ['k', -45, 16], ['K'], ['s', 14, 1.7], ['g', 3], ['s', 14, 1.7], ['g', 6], ['p', 50, 0], ['w', -270, 19, 8.6], ['p', 30, 8.6], ['s', 18, 2], ['p', 6, 8.6], ['p', 36, 0], ['g', 6], ['T'], ['g', 18], ['T'], ['s', 14, 1.9], ['g', 3], ['s', 14, 2], ['K'], ['g', 30], ['k', 180, 13], ['g', 4], ['k', -90, 16], ['k', -40, 16], ['k', 80, 16], ['k', -40, 16], ['g', 30], ['B'], ['g', 14], ['k', 45, 26], ['g', 8], ['k', 45, 26], ['g', 30]] },
+    { id: 'kabelsalat', name: 'Kabelsalat', text: 'Kurve auf Kurve am Ladekabel entlang, in der Mitte eine Schnecke um das Wollknäuel', auge: 'wollknaeuel', breite: 10, kabel: true,
+      befehle: [['g', 30], ['K'], ['g', 6], ['k', -70, 16], ['k', 140, 13], ['k', -70, 16], ['g', 10], ['k', 180, 13], ['g', 4], ['k', -90, 16], ['k', -60, 14], ['k', 120, 14], ['k', -60, 14], ['g', 10], ['B'], ['g', 10], ['p', 26, 0], ['w', -360, 21, 8.6], ['p', 40, 8.6], ['p', 36, 0], ['g', 16], ['k', 90, 16], ['T'], ['g', 18], ['T'], ['k', -70, 14], ['k', 140, 13], ['k', -70, 14], ['K'], ['g', 10], ['k', -90, 16], ['g', 4], ['k', 180, 13], ['k', -40, 16], ['k', 80, 16], ['k', -40, 16], ['g', 8], ['B'], ['g', 18], ['k', 90, 18], ['g', 10]] },
     { id: 'sesselacht', name: 'Sessel-Acht', text: 'Eine Acht: einmal übers Sitzpolster, einmal unter dem Sessel durch', breite: 10, kreuz: 'sessel', sockel: 'sofa',
-      befehle: [['g', 8], ['g', 66], ['g', 8], ['K'], ['k', -100, 22], ['k', 50, 15], ['k', -100, 15], ['g', 8], ['k', -120, 22], ['g', 6], ['B'], ['g', 40], ['K'], ['k', 120, 20], ['k', -60, 14], ['T'], ['g', 16], ['T'], ['k', 130, 18], ['k', 80, 22], ['g', 6]] },
-    { id: 'fernsehabend', name: 'Fernsehabend', text: 'Licht aus, nur der Fernseher leuchtet: ums Sofa im Dunkeln', breite: 10, nacht: true, mitte: 'fernseher',
-      befehle: [['g', 14], ['B'], ['g', 6], ['p', 20, 3], ['k', 90, 16], ['K'], ['k', -60, 14], ['k', 60, 14], ['g', 10], ['k', 120, 14], ['g', 6], ['p', 10, 0], ['k', -80, 14], ['k', 140, 14], ['T'], ['g', 20], ['T'], ['k', 60, 16], ['K'], ['k', -40, 15], ['k', 70, 18], ['B'], ['g', 20]], sockel: 'sofa' },
+      befehle: [['g', 8], ['g', 70], ['g', 8], ['K'], ['k', -100, 22], ['k', 50, 15], ['k', -100, 15], ['g', 8], ['s', 16, 1.8], ['g', 6], ['k', -120, 22], ['g', 6], ['B'], ['g', 40], ['K'], ['k', 120, 20], ['k', -60, 14], ['O', 1], ['T'], ['g', 16], ['T'], ['k', 130, 18], ['k', 80, 22], ['g', 6]] },
+    { id: 'fernsehabend', name: 'Fernsehabend', text: 'Licht aus: aufs Sofa, eine Schnecke um die Teetasse und zurück vor den Fernseher', auge: 'tasse', breite: 10, nacht: true, mitte: 'fernseher',
+      befehle: [['g', 24], ['B'], ['g', 6], ['p', 20, 3], ['g', 16], ['k', 90, 16], ['K'], ['k', -60, 14], ['k', 60, 14], ['g', 10], ['p', 14, 0], ['g', 24], ['p', 26, 0], ['w', -360, 20, 8.6], ['p', 40, 8.6], ['p', 36, 0], ['k', 135, 15], ['g', 4], ['k', -45, 16], ['T'], ['g', 20], ['T'], ['g', 10], ['k', 180, 13], ['g', 4], ['k', -90, 16], ['K'], ['k', -40, 15], ['k', 80, 15], ['k', -40, 15], ['O', -1], ['g', 12], ['B'], ['g', 20], ['k', 45, 26], ['g', 8], ['k', 45, 26], ['g', 10]], sockel: 'sofa' },
   ],
   kueche: [
-    { id: 'inseloval', name: 'Kücheninsel-Oval', text: 'Rund um die Kücheninsel: zwei Geraden, zwei weite Kehren', breite: 11, mitte: 'kuecheninsel', ...oval(84, 28) },
-    { id: 'spuelbecken', name: 'Spülbecken-Sprung', text: 'Rauf auf die Spüle und in einem Satz übers Becken', breite: 10, sockel: 'schrank', mitte: 'spuele',
-      befehle: [['g', 12], ['B'], ['g', 6], ['p', 26, 5], ['g', 10], ['p', 4, 0], ['g', 4], ['k', 150, 16], ['k', -60, 14], ['K'], ['g', 4], ['s', 20, 2.4], ['g', 4], ['k', 120, 15], ['k', -80, 14], ['T'], ['g', 16], ['T'], ['k', 140, 15], ['s', 22, 2.8], ['K'], ['k', -40, 15], ['k', 130, 18], ['g', 8], ['B'], ['g', 14]] },
-    { id: 'gewuerzregal', name: 'Gewürzregal-Slalom', text: 'Slalom zwischen Gewürzgläsern, dazwischen Vollgas', breite: 10, slalom: 'glas',
-      befehle: [['g', 16], ['K'], ['g', 4], ['k', 50, 11], ['k', -100, 11], ['k', 100, 11], ['k', -100, 11], ['k', 50, 11], ['g', 6], ['k', 120, 16], ['k', -60, 13], ['k', 120, 16], ['g', 10], ['B'], ['g', 6], ['k', -50, 11], ['k', 100, 11], ['k', -100, 11], ['k', 100, 11], ['k', -50, 11], ['K'], ['g', 6], ['k', 90, 16], ['k', -90, 14], ['k', 180, 15], ['g', 10], ['B'], ['g', 14]] },
+    { id: 'inseloval', name: 'Kücheninsel-Oval', text: 'Ein Ei rund um die Kücheninsel: Schneidebrett-Buckel und zwei Tassen im Weg', breite: 11, mitte: 'kuecheninsel', befehle: [['g', 24], ['O', 1], ['g', 24], ['K'], ['g', 6], ['k', 170, 22], ['g', 10], ['B'], ['h', 20, 1.4], ['g', 20], ['O', -1], ['g', 10], ['K'], ['g', 4], ['T'], ['k', 190, 32], ['T'], ['g', 16]] },
+    { id: 'spuelbecken', name: 'Spülbecken-Sprung', text: 'Rauf auf die Spüle, übers Becken und ein Kreisel um die Zuckerdose mit Sprung oben drüber', auge: 'zucker', breite: 10, sockel: 'schrank', mitte: 'spuele',
+      befehle: [['g', 20], ['B'], ['g', 6], ['p', 26, 5], ['g', 10], ['p', 4, 0], ['g', 10], ['k', 135, 15], ['g', 4], ['k', -45, 16], ['K'], ['g', 4], ['s', 20, 2.4], ['g', 6], ['p', 50, 0], ['w', -270, 19, 8.6], ['p', 30, 8.6], ['s', 18, 2.2], ['p', 6, 8.6], ['p', 36, 0], ['g', 10], ['T'], ['g', 16], ['T'], ['s', 22, 2.8], ['g', 6], ['K'], ['k', 180, 13], ['g', 4], ['k', -90, 16], ['k', -40, 15], ['k', 80, 15], ['k', -40, 15], ['g', 8], ['B'], ['g', 14], ['k', 45, 26], ['g', 8], ['k', 45, 26], ['g', 10]] },
+    { id: 'gewuerzregal', name: 'Gewürzregal-Slalom', text: 'Slalom zwischen Gewürzgläsern, dann einmal hoch ums Gewürzkarussell', auge: 'glas', breite: 10, slalom: 'glas',
+      befehle: [['g', 20], ['K'], ['g', 4], ['k', 50, 11], ['k', -100, 11], ['k', 100, 11], ['k', -100, 11], ['k', 50, 11], ['g', 8], ['k', 180, 13], ['g', 4], ['k', -90, 16], ['g', 10], ['B'], ['g', 6], ['k', -50, 11], ['k', 100, 11], ['k', -100, 11], ['k', 100, 11], ['k', -50, 11], ['K'], ['g', 10], ['p', 26, 0], ['w', -360, 20, 8.6], ['p', 40, 8.6], ['p', 36, 0], ['k', 135, 15], ['g', 4], ['k', -45, 16], ['g', 10], ['O', 1], ['g', 20], ['k', -90, 16], ['g', 4], ['k', 180, 13], ['k', -60, 13], ['k', 120, 16], ['k', -60, 13], ['g', 10], ['B'], ['g', 14], ['k', 90, 16], ['g', 10]] },
     { id: 'toasteracht', name: 'Toaster-Acht', text: 'Eine Acht, die Brücke liegt auf zwei Toastern', breite: 10, kreuz: 'toaster',
-      befehle: [['g', 8], ['g', 66], ['g', 6], ['K'], ['k', -120, 24], ['k', 60, 15], ['k', -120, 15], ['g', 10], ['k', -90, 22], ['g', 20], ['K'], ['g', 12], ['B'], ['k', 110, 20], ['k', -50, 14], ['k', 110, 16], ['g', 8], ['k', 100, 22], ['g', 6]] },
-    { id: 'kuehlschrank', name: 'Kühlschrank', text: 'Drinnen im Kühlschrank: eisglatt zwischen Joghurt und Gurken', breite: 10, grip: 0.7, kalt: true,
+      befehle: [['g', 8], ['g', 70], ['g', 6], ['K'], ['k', -120, 24], ['k', 60, 15], ['k', -120, 15], ['g', 10], ['s', 18, 2], ['g', 8], ['k', -90, 22], ['g', 20], ['K'], ['g', 12], ['B'], ['k', 110, 20], ['k', -50, 14], ['O', -1], ['g', 8], ['k', 110, 16], ['g', 8], ['k', 100, 22], ['g', 6]] },
+    { id: 'kuehlschrank', name: 'Kühlschrank', text: 'Eisglatt zwischen Joghurt und Gurken, eine Schnecke um den Apfel hoch ins obere Fach', auge: 'apfel', breite: 10, grip: 0.7, kalt: true,
       ueber: { fahrbahn: 'eis', boden: 'kuehlfach', wand: 'joghurt', nebel: '#dcefff', himmel: ['#eaf6ff', '#c8e2f5'], sonne: { farbe: '#e8f4ff', staerke: 2.6, richtung: [0.2, 1, 0.4] }, glanz: 0.15 },
-      befehle: [['g', 26], ['K'], ['g', 10], ['k', 90, 16], ['k', -90, 14], ['k', 90, 14], ['g', 16], ['B'], ['g', 4], ['k', 170, 13], ['g', 12], ['k', -80, 16], ['T'], ['g', 16], ['T'], ['k', 110, 16], ['K'], ['g', 10], ['k', -60, 15], ['k', 130, 18], ['g', 10], ['B'], ['g', 14]] },
+      befehle: [['g', 30], ['K'], ['g', 10], ['k', -45, 16], ['g', 4], ['k', 135, 15], ['k', -90, 14], ['k', 90, 14], ['g', 16], ['B'], ['g', 4], ['p', 26, 0], ['w', -360, 20, 8.6], ['p', 40, 8.6], ['p', 36, 0], ['k', 180, 13], ['g', 4], ['k', -90, 16], ['T'], ['g', 16], ['T'], ['g', 10], ['k', 90, 16], ['K'], ['g', 10], ['O', 1], ['g', 10], ['k', -60, 15], ['k', 120, 18], ['k', -60, 15], ['g', 10], ['B'], ['g', 14], ['k', 45, 26], ['g', 8], ['k', 45, 26], ['g', 10]] },
   ],
   spielzimmer: [
-    { id: 'stadion', name: 'Bauklotz-Stadion', text: 'Das Stadion aus Bauklötzen: zwei Geraden, zwei Kehren, Teddys auf der Tribüne', breite: 11, mitte: 'stadion', ...oval(96, 25) },
-    { id: 'trampolin', name: 'Trampolin', text: 'Federnde Hügel schleudern dich hoch hinaus', breite: 10, trampolin: true,
-      befehle: [['g', 10], ['B'], ['h', 22, 3.4], ['g', 4], ['k', 120, 16], ['s', 20, 2.3], ['k', -70, 14], ['k', 130, 15], ['K'], ['g', 6], ['T'], ['g', 16], ['T'], ['k', -60, 14], ['k', 150, 14], ['h', 20, 3.6], ['g', 2], ['h', 20, 3.6], ['K'], ['k', -40, 15], ['k', 130, 17], ['g', 6], ['B'], ['g', 14]] },
-    { id: 'murmelbahn', name: 'Murmelbahn-Kurs', text: 'In der Rinne der Murmelbahn: Kurve auf Kurve', breite: 10,
-      befehle: [['g', 26], ['K'], ['g', 8], ['k', 130, 15], ['g', 6], ['k', -130, 13], ['g', 4], ['k', 160, 13], ['g', 10], ['B'], ['g', 6], ['k', -40, 16], ['k', 80, 16], ['T'], ['g', 18], ['T'], ['k', -70, 14], ['k', -50, 14], ['k', 190, 14], ['K'], ['g', 8], ['k', 60, 16], ['k', -50, 15], ['k', 80, 18], ['g', 8], ['B'], ['g', 14]] },
+    { id: 'stadion', name: 'Bauklotz-Stadion', text: 'Das eckige Stadion aus Bauklötzen: Schanze, Würfel im Weg, Tunnel durch die Tribüne', breite: 11, mitte: 'stadion', befehle: [['g', 30], ['K'], ['g', 6], ['k', 90, 20], ['g', 20], ['s', 18, 1.8], ['g', 6], ['k', 90, 20], ['g', 24], ['B'], ['g', 26], ['O', 1], ['g', 16], ['k', 90, 20], ['g', 20], ['k', 90, 20], ['g', 4], ['T'], ['g', 14], ['T'], ['g', 10]] },
+    { id: 'trampolin', name: 'Trampolin', text: 'Federnde Hügel und ein Kreisel um den Teddy: oben federt es über die eigene Bahn', auge: 'teddy', breite: 10, trampolin: true,
+      befehle: [['g', 20], ['B'], ['h', 22, 3.4], ['g', 10], ['k', 135, 15], ['g', 4], ['k', -45, 16], ['s', 20, 2.3], ['g', 6], ['k', -60, 14], ['k', 120, 15], ['k', -60, 14], ['K'], ['g', 6], ['T'], ['g', 16], ['T'], ['g', 6], ['k', 180, 13], ['g', 4], ['k', -90, 16], ['p', 50, 0], ['w', -270, 19, 8.6], ['p', 30, 8.6], ['h', 20, 3], ['p', 6, 8.6], ['p', 36, 0], ['g', 6], ['h', 20, 3.6], ['g', 2], ['h', 20, 3.6], ['K'], ['g', 10], ['k', 90, 17], ['g', 6], ['B'], ['g', 14]] },
+    { id: 'murmelbahn', name: 'Murmelbahn-Kurs', text: 'Die Murmelbahn: eine Schnecke um den Kreisel hoch, dann Rinne an Rinne wieder runter', auge: 'kreisel', breite: 10,
+      befehle: [['g', 30], ['K'], ['g', 8], ['k', 180, 13], ['g', 4], ['k', -90, 16], ['g', 10], ['p', 26, 0], ['w', -360, 20, 8.6], ['p', 40, 8.6], ['p', 36, 0], ['k', 135, 15], ['g', 4], ['k', -45, 16], ['k', -65, 14], ['k', 130, 14], ['k', -65, 14], ['g', 8], ['k', -40, 16], ['k', 80, 16], ['k', -40, 16], ['T'], ['g', 18], ['T'], ['k', -90, 16], ['g', 4], ['k', 180, 13], ['K'], ['g', 8], ['k', -60, 16], ['k', 120, 16], ['k', -60, 16], ['O', 1], ['g', 10], ['k', 45, 26], ['g', 8], ['k', 45, 26], ['g', 8], ['B'], ['g', 14]] },
     { id: 'murmelacht', name: 'Murmel-Acht', text: 'Eine Acht mit einer Brücke aus Bauklötzen', breite: 10, kreuz: 'kloetze',
-      befehle: [['g', 8], ['g', 66], ['g', 8], ['K'], ['k', -80, 20], ['k', 60, 14], ['k', -110, 16], ['g', 6], ['k', -140, 22], ['g', 6], ['B'], ['g', 40], ['K'], ['k', 90, 18], ['k', -45, 18], ['k', 90, 18], ['g', 8], ['k', -60, 14], ['k', 195, 20], ['g', 6]] },
-    { id: 'baellebad', name: 'Bällebad', text: 'Mitten durchs Bällebad: die Bälle rollen dir vor die Räder', breite: 10, baelle: true, mitte: 'baellebad',
-      befehle: [['g', 22], ['K'], ['k', 110, 22], ['g', 10], ['k', -70, 15], ['k', 130, 18], ['B'], ['g', 14], ['k', 80, 16], ['T'], ['g', 18], ['T'], ['k', -90, 15], ['k', 120, 15], ['K'], ['g', 8], ['k', -40, 15], ['k', 120, 20], ['g', 12], ['B'], ['g', 8]] },
+      befehle: [['g', 8], ['g', 70], ['g', 8], ['K'], ['k', -80, 20], ['k', 60, 14], ['k', -110, 16], ['g', 6], ['s', 16, 2], ['g', 6], ['k', -140, 22], ['g', 6], ['B'], ['g', 40], ['K'], ['k', 90, 18], ['k', -45, 18], ['k', 90, 18], ['O', 1], ['g', 8], ['k', -60, 14], ['k', 195, 20], ['g', 6]] },
+    { id: 'baellebad', name: 'Bällebad', text: 'Die Leiter hoch und die Rutsche hinunter ins Bällebad, die Bälle rollen dir vor die Räder', auge: 'ball', breite: 10, baelle: true, mitte: 'baellebad',
+      befehle: [['g', 24], ['K'], ['g', 10], ['k', 45, 26], ['g', 8], ['k', 45, 26], ['g', 10], ['B'], ['g', 10], ['p', 34, 8], ['p', 30, 8], ['w', -360, 20, 0], ['p', 30, 0], ['k', 135, 15], ['g', 4], ['k', -45, 16], ['T'], ['g', 18], ['T'], ['g', 10], ['k', 180, 13], ['g', 4], ['k', -90, 16], ['K'], ['g', 8], ['O', -1], ['g', 10], ['k', -40, 15], ['k', 80, 15], ['k', -40, 15], ['g', 12], ['B'], ['k', 90, 20], ['g', 8]] },
   ],
   bad: [
-    { id: 'waschbeckenoval', name: 'Waschbecken-Oval', text: 'Rund um den Waschtisch: zwei Geraden, zwei rutschige Kehren', breite: 11, mitte: 'waschtisch', ...oval(86, 24) },
-    { id: 'seifenrutsche', name: 'Seifenrutsche', text: 'Schanzen aus Seifenstücken, Tunnel aus Klopapier', breite: 10,
-      befehle: [['g', 10], ['B'], ['s', 22, 2.5], ['g', 6], ['k', 130, 18], ['k', -50, 14], ['K'], ['s', 20, 2.4], ['g', 4], ['k', 100, 16], ['T'], ['g', 16], ['T'], ['k', -70, 14], ['k', 160, 14], ['s', 22, 2.8], ['g', 4], ['s', 20, 2.6], ['K'], ['k', -40, 15], ['k', 130, 18], ['g', 8], ['B'], ['g', 14]] },
-    { id: 'rundumsklo', name: 'Rund ums Klo', text: 'Enge Kehre ums Klo, dann schnell an der Wand entlang', breite: 10, mitte: 'klo',
-      befehle: [['g', 28], ['K'], ['g', 8], ['k', 90, 18], ['g', 8], ['k', 90, 14], ['k', -180, 13], ['k', 90, 14], ['g', 10], ['B'], ['g', 6], ['k', 60, 16], ['k', -60, 14], ['k', 120, 18], ['T'], ['g', 18], ['T'], ['K'], ['k', -50, 15], ['k', 110, 15], ['g', 8], ['k', -45, 16], ['k', 135, 20], ['g', 12], ['B'], ['g', 14]] },
+    { id: 'waschbeckenoval', name: 'Waschbecken-Oval', text: 'Ein Dreieck rund um den Waschtisch: Buckel, Shampooflasche im Weg, Tunnel', breite: 11, mitte: 'waschtisch', befehle: [['g', 40], ['K'], ['g', 6], ['k', 120, 22], ['g', 30], ['O', 1], ['g', 20], ['B'], ['k', 120, 22], ['g', 20], ['h', 20, 1.4], ['g', 10], ['K'], ['k', 120, 22], ['T'], ['g', 16], ['T'], ['g', 10]] },
+    { id: 'seifenrutsche', name: 'Seifenrutsche', text: 'Seifenschanzen und ein Kreisel um die Shampooflasche mit Sprung über die eigene Bahn', auge: 'shampoo', breite: 10,
+      befehle: [['g', 20], ['B'], ['s', 22, 2.5], ['g', 10], ['k', 135, 15], ['g', 4], ['k', -45, 16], ['K'], ['s', 20, 2.4], ['g', 6], ['p', 50, 0], ['w', -270, 19, 8.6], ['p', 30, 8.6], ['s', 18, 2.2], ['p', 6, 8.6], ['p', 36, 0], ['g', 6], ['T'], ['g', 16], ['T'], ['s', 22, 2.8], ['g', 4], ['s', 20, 2.6], ['K'], ['g', 6], ['k', 180, 13], ['g', 4], ['k', -90, 16], ['k', -40, 15], ['k', 80, 15], ['k', -40, 15], ['g', 8], ['B'], ['g', 14], ['k', 45, 26], ['g', 8], ['k', 45, 26], ['g', 10]] },
+    { id: 'rundumsklo', name: 'Rund ums Klo', text: 'Ums Klo, durchs Klopapier und eine Schnecke um die Quietscheente', auge: 'ente', breite: 10, mitte: 'klo',
+      befehle: [['g', 30], ['K'], ['g', 8], ['k', -45, 16], ['g', 4], ['k', 135, 15], ['g', 8], ['k', -90, 14], ['k', 180, 13], ['k', -90, 14], ['g', 10], ['B'], ['g', 6], ['k', 180, 13], ['g', 4], ['k', -90, 16], ['k', -60, 14], ['k', 120, 14], ['k', -60, 14], ['T'], ['g', 18], ['T'], ['K'], ['g', 10], ['p', 26, 0], ['w', -360, 20, 8.6], ['p', 40, 8.6], ['p', 36, 0], ['k', 135, 15], ['g', 4], ['k', -45, 16], ['g', 8], ['k', -45, 16], ['k', 90, 16], ['k', -45, 16], ['O', 1], ['g', 12], ['B'], ['k', 45, 26], ['g', 8], ['k', 45, 26], ['g', 14]] },
     { id: 'shampooacht', name: 'Shampoo-Acht', text: 'Eine Acht, die Brücke ruht auf Shampooflaschen', breite: 10, kreuz: 'shampoo',
-      befehle: [['g', 8], ['g', 66], ['g', 6], ['K'], ['k', -100, 26], ['k', 50, 15], ['k', -110, 18], ['g', 6], ['k', -110, 26], ['g', 8], ['B'], ['g', 26], ['K'], ['k', 120, 22], ['k', -60, 14], ['T'], ['g', 14], ['T'], ['k', 110, 18], ['k', 100, 22], ['g', 6]] },
-    { id: 'schaumbad', name: 'Schaumbad', text: 'Durch die Schaumberge neben der vollen Wanne', breite: 10, grip: 0.75, mitte: 'wanne', schaum: true,
-      befehle: [['g', 24], ['K'], ['g', 8], ['k', 90, 15], ['h', 20, 2.2], ['k', 60, 15], ['k', -60, 14], ['k', 90, 15], ['h', 22, 2.6], ['g', 6], ['B'], ['k', -50, 14], ['k', 140, 15], ['h', 20, 2.4], ['K'], ['k', -45, 16], ['k', 135, 18], ['h', 22, 2.2], ['B'], ['g', 20]] },
+      befehle: [['g', 8], ['g', 70], ['g', 6], ['K'], ['k', -100, 26], ['k', 50, 15], ['k', -110, 18], ['g', 6], ['s', 18, 2], ['g', 6], ['k', -110, 26], ['g', 8], ['B'], ['g', 30], ['K'], ['k', 120, 22], ['k', -60, 14], ['T'], ['g', 14], ['T'], ['O', 1], ['g', 8], ['k', 110, 18], ['k', 100, 22], ['g', 6]] },
+    { id: 'schaumbad', name: 'Schaumbad', text: 'Über Schaumberge am Wannenrand, eine Schnecke um die Seife: rutschig', auge: 'seife', breite: 10, grip: 0.75, mitte: 'wanne', schaum: true,
+      befehle: [['g', 28], ['K'], ['g', 8], ['k', 135, 15], ['g', 4], ['k', -45, 16], ['h', 20, 2.2], ['g', 6], ['k', -60, 14], ['k', 120, 14], ['k', -60, 14], ['h', 22, 2.6], ['g', 6], ['B'], ['k', 180, 13], ['g', 4], ['k', -90, 16], ['g', 10], ['p', 26, 0], ['w', -360, 20, 8.6], ['p', 40, 8.6], ['p', 36, 0], ['h', 20, 2.4], ['K'], ['k', 90, 16], ['k', -45, 16], ['k', 90, 16], ['k', -45, 16], ['O', -1], ['g', 10], ['h', 22, 2.2], ['B'], ['k', 45, 26], ['g', 8], ['k', 45, 26], ['g', 20]] },
   ],
 };
 
