@@ -171,6 +171,16 @@ input::placeholder { color: var(--dunkelgrau); }
 .takt.jetzt i { color: #555; }
 #s-text .liste { max-height: 30vh; }
 .instr-liste { display: flex; flex-direction: column; gap: .6rem; }
+.blatt { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 1.1rem; padding-right: .4rem; user-select: text; -webkit-user-select: text; }
+.blatt .teil { display: flex; flex-direction: column; gap: .35rem; }
+.blatt .teil > .etikett { margin-bottom: .2rem; }
+.blatt .teil.jetzt > .etikett { color: var(--lampe); }
+.blatt .tz { display: flex; flex-wrap: wrap; align-items: flex-end; line-height: 1.25; }
+.blatt .sb { display: inline-flex; flex-direction: column; white-space: pre; }
+.blatt .sb b { font-weight: 700; font-size: .85rem; min-height: 1.1em; padding-right: .5em; color: var(--weiss); }
+.blatt .sb span { color: #cfcfcb; }
+.blatt .takte { display: flex; flex-wrap: wrap; gap: .3rem; }
+.blatt .takte span { border-left: 1px solid var(--linie2); padding: .1rem .6rem; min-width: 4.5rem; font-weight: 700; font-size: .9rem; }
 .instr-zeile { display: grid; grid-template-columns: 7.5rem 2.8rem 1fr 2.8rem; align-items: center; gap: .6rem; }
 .instr-zeile .wert { text-align: center; font-weight: 600; }
 #s-klang .kopf .haupt { margin-left: auto; }
@@ -282,6 +292,7 @@ body.bild #app { display: none; }
         <button id="echt">Spielweise · ruhig</button>
         <button id="klang">Instrumente</button>
         <button id="text-knopf">Songtext</button>
+        <button id="blatt-knopf">Akkordblatt</button>
         <button id="orig">Original · aus</button>
       </div>
       <div id="orig-zeile" hidden>
@@ -311,6 +322,13 @@ body.bild #app { display: none; }
     <textarea id="x-feld" placeholder="Oder hier einfügen: am besten ein Akkordblatt (Akkorde über den Textzeilen) – dann liegt jede Zeile dort, wo ihre Akkorde klingen. Reiner Text und Zeiten wie [01:23.45] gehen auch."></textarea>
     <div class="zeile"><button class="haupt" id="x-uebernehmen">Text übernehmen</button><button id="x-loeschen">Text löschen</button></div>
     <p class="leise" id="x-info"></p>
+  </section>
+
+  <!-- Akkordblatt: Teile, Akkorde über dem Text, Export -->
+  <section id="s-blatt" hidden>
+    <div class="kopf"><button class="rund" id="a-zurueck" aria-label="Zurück">‹</button><h2 id="a-titel">Akkordblatt</h2><span class="werte" id="a-werte"></span></div>
+    <div class="blatt" id="a-blatt"></div>
+    <div class="zeile"><button id="a-chordpro">ChordPro</button><button id="a-midi">MIDI</button><span class="leise" id="a-info"></span></div>
   </section>
 
   <!-- Spielmenü: START, Esc oder ☰ -->
@@ -355,7 +373,15 @@ const mod12 = (x) => ((x % 12) + 12) % 12;
 // Tonarten mit Be-Vorzeichen (Grundton der Dur-Parallele): F, B, Es, As, Des, Ges
 const mitBe = (tonart) => [5, 10, 3, 8, 1, 6].includes(mod12(tonart.r + (tonart.moll ? 3 : 0)));
 function tonName(pc, tonart) { const t = (tonart && mitBe(tonart) ? BE : KREUZ)[international ? 'en' : 'de']; return t[mod12(pc)]; }
-function akkordName(a, tonart, verschiebung = 0) { return a ? tonName(a.r + verschiebung, tonart) + (a.m ? 'm' : '') : '–'; }
+// Akkordarten über Dur/Moll hinaus (vom Akkordmodell): a.q, Töne als Abstände zum Grundton
+const AKK_ART = { '7': [0, 4, 7, 10], maj7: [0, 4, 7, 11], min7: [0, 3, 7, 10], dim: [0, 3, 6], aug: [0, 4, 8], sus2: [0, 2, 7], sus4: [0, 5, 7], dim7: [0, 3, 6, 9], hdim7: [0, 3, 6, 10], min6: [0, 3, 7, 9], maj6: [0, 4, 7, 9], minmaj7: [0, 3, 7, 11] };
+const AKK_ZUSATZ = { '7': '7', maj7: 'maj7', min7: '7', dim: 'dim', aug: '+', sus2: 'sus2', sus4: 'sus4', dim7: 'dim7', hdim7: '7♭5', min6: '6', maj6: '6', minmaj7: 'maj7' };
+const intervalle = (a) => (a.q && AKK_ART[a.q]) || [0, a.m ? 3 : 4, 7];
+function akkordName(a, tonart, verschiebung = 0) {
+  if (!a) return '–';
+  const ohneM = a.q === 'dim' || a.q === 'dim7' || a.q === 'aug';
+  return tonName(a.r + verschiebung, tonart) + (a.m && !ohneM ? 'm' : '') + (a.q ? AKK_ZUSATZ[a.q] || '' : '');
+}
 
 /* =====================================================================================
    Ton: ein gemeinsamer AudioContext, erst nach der ersten Eingabe
@@ -1638,7 +1664,7 @@ const RUHIG = { beat: 0.4, hat: 0.5, sprung: 7, noten: 3, sicher: 0.5 };
 function geglaettet(song) {
   const takte = song.takte, n16 = takte.length * 16;
   const akkordBei = (p) => { const t = takte[Math.floor(p / 16)]; return t ? t.c[akkordIndex(t, p % 16)] : null; };
-  const imAkkord = (m, p) => { const c = akkordBei(p); return !c || [0, c.m ? 3 : 4, 7].includes(mod12(m - c.r)); };
+  const imAkkord = (m, p) => { const c = akkordBei(p); return !c || intervalle(c).includes(mod12(m - c.r)); };
   const leiter = song.tonart ? (song.tonart.moll ? [0, 2, 3, 5, 7, 8, 10, 11] : [0, 2, 4, 5, 7, 9, 11]).map((i) => mod12(song.tonart.r + i)) : null;
   const aus = {};
   // Bass
@@ -1728,6 +1754,7 @@ const Band = {
     const index = (noten) => { const m = new Map(); for (const n of noten || []) { if (!m.has(n.p)) m.set(n.p, []); m.get(n.p).push(n); } return m; };
     const ruhig = this.einst.weise !== 'genau', melRuhig = this.einst.melWeise !== 'original', g = ruhig || melRuhig ? geglaettet(this.song) : {}, r = ruhig ? g : {};
     this.spiel = { drums: r.drums || this.song.drums, anschlag: r.anschlag || this.song.anschlag };
+    this.grenzen = new Set(Blatt.teile(this.song).filter((x, i) => i > 0).map((x) => x.von));
     this.melodieIndex = index((melRuhig && g.mel) || this.song.mel); this.bassIndex = index(r.bass || this.song.bass); this.notenIndex = index(r.noten || this.song.noten);
     bereiteBand();
   },
@@ -1787,7 +1814,10 @@ const Band = {
     if (schlaegt(2, stil.h)) INSTRUMENT.hihat(dr, t, (s % 4 === 0 ? 1 : 0.6) * v, false);
     if (!muster && stil.oh?.includes(s)) INSTRUMENT.hihat(dr, t, v * 0.8, true);
     if (!muster && stil.roll?.includes(s)) INSTRUMENT.hihat(dr, t + d / 2, v * 0.45, false);   // Trap: Hi-Hat-Wirbel in Zweiunddreißigsteln
-    if (s === 0 && schritt % (16 * 8) === 0) INSTRUMENT.becken(dr, t, v);   // alle acht Takte ein Becken
+    // Becken auf jedem neuen Teil des Akkordblatts, davor ein kurzer Wirbel (im Stil, nicht beim gehörten Schlagzeug)
+    const tk = Math.floor(schritt / 16), grenzen = this.grenzen || new Set();
+    if (s === 0 && (grenzen.size ? grenzen.has(tk) : schritt % (16 * 8) === 0)) INSTRUMENT.becken(dr, t, v);
+    if (!muster && !stil.leise && s >= 12 && grenzen.has(tk + 1) && tk > 0) INSTRUMENT.snare(dr, t, v * (0.5 + (s - 12) * 0.12));
     // Bass: die erkannten Töne, sonst das Muster des Stils auf dem Grundton
     const echt = this.einst.weise === 'genau', wann = (n) => (echt && n.o ? Math.max(ac.currentTime, t + n.o * d) : t);   // echtes Timing: neben dem Raster, wie gehört
     if (original) for (const n of this.bassIndex.get(schritt) || []) INSTRUMENT.bass(this.busFuer('bass'), wann(n), n.m + tr, n.d * d - 0.02, 0.6 + 0.4 * (n.v ?? 1));
@@ -1805,7 +1835,7 @@ const Band = {
     if (!gehoert && !anschlag && s > 0 && lagen(takt).includes(s)) anschlag = [s, grenze - s];
     if (akkord && anschlag) {
       const l = anschlag[1];
-      const toene = [0, akkord.m ? 3 : 4, 7].map((i) => 55 + mod12(akkord.r + i + tr - 55 + 12 * 5));
+      const toene = intervalle(akkord).map((i) => 55 + mod12(akkord.r + i + tr - 55 + 12 * 5));
       INSTRUMENT.tasten(this.busFuer('tasten'), t, toene.sort((a, b) => a - b), laenge(l), stil.flaeche);
     }
     // Melodie
@@ -1908,6 +1938,27 @@ const Ablage = {
   hole(id) { return this.tu('readonly', (s) => s.get(id)); },
   weg(id) { return this.tu('readwrite', (s) => s.delete(id)).catch(() => {}); },
 };
+// ONNX-Laufzeit (für Trenner, Takt-, Akkord- und Textmodell), einmal geladen
+const ORT = {
+  bereit: null,
+  laden() {
+    return this.bereit || (this.bereit = (async () => {
+      if (!window.ort) await ladeSkript('ort.webgpu.min.js');
+      ort.env.wasm.wasmPaths = new URL('./', location.href).href;
+      // Die Laufzeit liegt gezippt bei (7 statt 29 MB) und wird hier entpackt
+      const w = await fetch('ort-wasm-simd-threaded.asyncify.wasm.gz'); if (!w.ok) throw new Error('keine Laufzeit');
+      ort.env.wasm.wasmBinary = await new Response(w.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+      ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1;
+    })().catch((e) => { this.bereit = null; throw e; }));
+  },
+  async sitzung(bytes, name, nurWasm) {
+    await this.laden();
+    for (const ep of [!nurWasm && 'gpu' in navigator ? 'webgpu' : null, 'wasm'].filter(Boolean)) {
+      try { return await ort.InferenceSession.create(bytes, { executionProviders: [ep], graphOptimizationLevel: 'all' }); } catch (e) { console.warn(name, ep, e); }
+    }
+    throw new Error('keine Rechenart');
+  },
+};
 const Trenner = (() => {
   const SR = 44100, N = 4096, HOP = 1024, BINS = 2048, L = 343980, LE = Math.ceil(L / HOP);
   const rev = new Uint32Array(N), cos = new Float64Array(N / 2), sin = new Float64Array(N / 2);
@@ -1981,19 +2032,7 @@ const Trenner = (() => {
       return bytes;
     },
     sitzung(melde) {
-      return sitzung || (sitzung = (async () => {
-        if (!window.ort) await ladeSkript('ort.webgpu.min.js');
-        ort.env.wasm.wasmPaths = new URL('./', location.href).href;
-        // Die Laufzeit liegt gezippt bei (7 statt 29 MB) und wird hier entpackt
-        const w = await fetch('ort-wasm-simd-threaded.asyncify.wasm.gz'); if (!w.ok) throw new Error('keine Laufzeit');
-        ort.env.wasm.wasmBinary = await new Response(w.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-        ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1;
-        const bytes = await this.modell(melde);
-        for (const ep of ['gpu' in navigator ? 'webgpu' : null, 'wasm'].filter(Boolean)) {
-          try { return await ort.InferenceSession.create(bytes, { executionProviders: [ep], graphOptimizationLevel: 'all' }); } catch (e) { console.warn('Trenner', ep, e); }
-        }
-        throw new Error('keine Rechenart');
-      })().catch((e) => { sitzung = null; throw e; }));
+      return sitzung || (sitzung = (async () => ORT.sitzung(await this.modell(melde), 'Trenner'))().catch((e) => { sitzung = null; throw e; }));
     },
     // Stereo-Ton (44,1 kHz) in vier Spuren zerlegen: [[l, r] Schlagzeug, Bass, Rest, Gesang]
     async trenne(kl, kr, melde) {
@@ -2023,6 +2062,188 @@ const Trenner = (() => {
     },
   };
 })();
+/* =====================================================================================
+   Takt und Akkorde aus zwei kleinen Modellen über dem Mitschnitt (beide liegen in der Karte):
+   Beat This! (Schläge und Takt-Eins) und ChordMini (170 Akkordarten). Danach gilt ihr Raster:
+   Bass, Melodie, Begleitung, Schlagzeug und Songtext werden über die Zeit darauf umgerechnet.
+   ===================================================================================== */
+const zeitBei = (z, p) => { const i = Math.floor(p / 4), n = z.length - 1; return i >= n ? z[n] + (p / 4 - n) * (z[n] - z[n - 1]) : i < 0 ? z[0] + p / 4 * (z[1] - z[0]) : z[i] + (p / 4 - i) * (z[i + 1] - z[i]); };
+const posBei = (z, t) => {
+  const n = z.length - 1; if (t <= z[0]) return (t - z[0]) / (z[1] - z[0]) * 4; if (t >= z[n]) return (n + (t - z[n]) / (z[n] - z[n - 1])) * 4;
+  let a = 0, b = n; while (b - a > 1) { const m = (a + b) >> 1; if (z[m] <= t) a = m; else b = m; }
+  return (a + (t - z[a]) / (z[a + 1] - z[a])) * 4;
+};
+// Harte-Name des Modells ("C#:min7", "N") in den Akkord der Karte
+const WURZEL = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+function ausHarte(v) {
+  const m = /^([A-G])([#b]?):?([a-z0-9]*)/.exec(v || ''); if (!m) return null;
+  const r = mod12(WURZEL[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0)), q = m[3] || 'maj';
+  const moll = /^(min|dim|hdim)/.test(q), a = { r, m: moll ? 1 : 0 };
+  if (AKK_ART[q]) a.q = q;
+  return a;
+}
+/* =====================================================================================
+   Akkordblatt: der Song in Teilen von vier Takten. Gleiche Akkordfolgen bekommen denselben Buchstaben,
+   direkt Wiederholtes wird zusammengefasst („×2“). Akkorde stehen über der Silbe, an der sie wechseln
+   (mit Wortzeiten aus der Texterkennung genau, sonst nach Anteil der Zeile). Export als ChordPro und MIDI.
+   ===================================================================================== */
+const Blatt = {
+  akkordBei(s, p) { const t = s.takte[Math.floor(p / 16)]; if (!t) return null; let a = null; t.c.forEach((c, k) => { if (t.p[k] <= p % 16) a = c; }); return a; },
+  // Wechsel im Bereich [von, bis): [{p, a}]
+  wechsel(s, von, bis) { const w = []; let vor; for (let p = von; p < bis; p++) { const a = this.akkordBei(s, p); if (p === von || !Blatt.gleich(a, vor)) w.push({ p, a }); vor = a; } return w; },
+  gleich: (x, y) => (!x && !y) || (x && y && x.r === y.r && x.m === y.m && x.q === y.q),
+  name(a, s) { return a ? akkordName({ ...a, r: a.r + (Band.einst.transpo || 0) }, s.tonart && { ...s.tonart, r: s.tonart.r + (Band.einst.transpo || 0) }) : 'N.C.'; },
+  // Teile von je vier Takten, mit Buchstaben nach Ähnlichkeit der Akkordfolge (halbe Takte)
+  teile(s) {
+    const n = s.takte.length, teile = [], muster = [];
+    const folge = (a, b) => { const f = []; for (let h = a * 2; h < b * 2; h++) { const c = this.akkordBei(s, h * 8); f.push(c ? c.r * 2 + c.m : -1); } return f; };
+    for (let a = 0; a < n; a += 4) {
+      const b = Math.min(n, a + 4), f = folge(a, b);
+      let k = muster.findIndex((m) => m.length === f.length && m.filter((x, i) => x === f[i]).length >= 0.75 * f.length);
+      if (k < 0) { muster.push(f); k = muster.length - 1; }
+      const vor = teile[teile.length - 1];
+      if (vor && vor.k === k && vor.mal < 4) { vor.bis = b; vor.mal++; } else teile.push({ k, von: a, bis: b, mal: 1 });
+    }
+    return teile;
+  },
+  zeichne() {
+    const s = Band.song, box = $('#a-blatt'); box.replaceChildren();
+    $('#a-titel').textContent = s.titel || 'Akkordblatt';
+    $('#a-werte').textContent = `${Math.round(s.bpm || 0)} BPM · ${s.tonart ? akkordName({ r: s.tonart.r + (Band.einst.transpo || 0), m: s.tonart.moll ? 1 : 0 }, s.tonart) : '–'}`;
+    const text = s.text || [], n16 = s.takte.length * 16;
+    for (const t of this.teile(s)) {
+      const d = document.createElement('div'); d.className = 'teil'; d.dataset.von = t.von; d.dataset.bis = t.bis;
+      const e = document.createElement('span'); e.className = 'etikett'; e.textContent = `Teil ${String.fromCharCode(65 + t.k % 26)} · Takt ${t.von + 1}` + (t.mal > 1 ? ` · ×${t.mal}` : ''); d.append(e);
+      const zeilen = text.map((z, i) => ({ ...z, bis: Math.min(text[i + 1]?.p ?? n16, z.p + 64) })).filter((z) => z.p >= t.von * 16 && z.p < t.bis * 16);
+      if (!zeilen.length) {
+        const tk = document.createElement('div'); tk.className = 'takte';
+        for (let i = t.von; i < Math.min(t.bis, t.von + 4); i++) { const x = document.createElement('span'); x.textContent = this.wechsel(s, i * 16, i * 16 + 16).map((w) => this.name(w.a, s)).join(' '); tk.append(x); }
+        d.append(tk);
+      }
+      for (const z of zeilen) d.append(this.zeile(s, z));
+      box.append(d);
+    }
+    if (!s.takte.length) box.textContent = 'Noch keine Takte.';
+  },
+  // Eine Textzeile mit Akkorden darüber: an der Wortzeit (z.w) oder nach Anteil der Zeile
+  zeile(s, z) {
+    const tz = document.createElement('div'); tz.className = 'tz';
+    const wechsel = this.wechsel(s, z.p, z.bis), x = z.x || '';
+    const stelle = (p) => {
+      if (z.w && z.w.length) { const woerter = [...x.matchAll(/\S+/g)]; let k = 0; z.w.forEach((wp, i) => { if (wp <= p && woerter[i]) k = woerter[i].index; }); return k; }
+      return Math.min(x.length, Math.max(0, Math.round((p - z.p) / Math.max(1, z.bis - z.p) * x.length)));
+    };
+    const st = wechsel.map((w) => ({ ...w, i: stelle(w.p) }));
+    // Wortanfang suchen, damit kein Akkord mitten in einem Wort steht
+    for (const w of st) { while (w.i > 0 && x[w.i - 1] !== ' ' && w.i < x.length) w.i--; }
+    st.sort((a, b) => a.p - b.p);
+    // Zwei Wechsel am selben Wort: der spätere rückt ans nächste Wort
+    for (let k = 1; k < st.length; k++) if (st[k].i <= st[k - 1].i) { const n = x.indexOf(' ', st[k - 1].i + 1); st[k].i = n < 0 ? x.length : n + 1; }
+    const stueck = (akk, txt) => { const sb = document.createElement('span'); sb.className = 'sb'; const b = document.createElement('b'); b.textContent = akk; const t = document.createElement('span'); t.textContent = txt; sb.append(b, t); tz.append(sb); };
+    if (!st.length || st[0].i > 0) stueck('', x.slice(0, st.length ? st[0].i : x.length));
+    st.forEach((w, k) => { const ende = k + 1 < st.length ? st[k + 1].i : x.length; stueck(this.name(w.a, s), x.slice(w.i, ende) || ' '); });
+    return tz;
+  },
+  mitlaufen() {
+    if (ansicht !== 's-blatt') return;
+    const takt = Math.floor(Band.schritt / 16);
+    for (const d of $('#a-blatt').children) { const an = Band.laeuft && takt >= +d.dataset.von && takt < +d.dataset.bis; if (an && !d.classList.contains('jetzt')) d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); d.classList.toggle('jetzt', an); }
+  },
+  chordpro(s) {
+    const z = [`{title: ${s.titel || 'Song'}}`, `{key: ${$('#a-werte').textContent.split('· ')[1] || ''}}`, `{tempo: ${Math.round(s.bpm || 0)}}`, ''];
+    const text = s.text || [], n16 = s.takte.length * 16;
+    for (const t of this.teile(s)) {
+      z.push(`{comment: Teil ${String.fromCharCode(65 + t.k % 26)}${t.mal > 1 ? ' x' + t.mal : ''}}`);
+      const zeilen = text.map((x, i) => ({ ...x, bis: Math.min(text[i + 1]?.p ?? n16, x.p + 64) })).filter((x) => x.p >= t.von * 16 && x.p < t.bis * 16);
+      if (!zeilen.length) for (let i = t.von; i < Math.min(t.bis, t.von + 4); i++) z.push('| ' + this.wechsel(s, i * 16, i * 16 + 16).map((w) => `[${this.name(w.a, s)}]`).join(' '));
+      for (const x of zeilen) {
+        const el = this.zeile(s, x); let l = '';
+        for (const sb of el.children) { const a = sb.firstChild.textContent; l += (a ? `[${a}]` : '') + sb.lastChild.textContent; }
+        z.push(l);
+      }
+      z.push('');
+    }
+    return z.join('\n');
+  },
+  // Standard-MIDI-Datei (Typ 1): Akkorde, Bass, Melodie, Schlagzeug; 120 Ticks je Sechzehntel, Tonart wie eingestellt
+  midi(s) {
+    const tr = Band.einst.transpo || 0, n16 = s.takte.length * 16, T = 120;
+    const vlq = (n) => { const b = [n & 127]; while ((n >>= 7)) b.unshift((n & 127) | 128); return b; };
+    const spur = (name, ereignisse) => {
+      ereignisse.sort((a, b) => a.t - b.t || a.ein - b.ein); const d = [0, 0xff, 3, ...vlq(name.length), ...[...name].map((c) => c.charCodeAt(0) & 127)]; let jetzt = 0;
+      for (const e of ereignisse) { d.push(...vlq(e.t - jetzt), ...e.b); jetzt = e.t; }
+      d.push(0, 0xff, 0x2f, 0); return [0x4d, 0x54, 0x72, 0x6b, d.length >>> 24, (d.length >> 16) & 255, (d.length >> 8) & 255, d.length & 255, ...d];
+    };
+    const note = (E, kanal, m, p, l, v = 90) => { if (m < 0 || m > 127) return; E.push({ t: p * T, ein: 1, b: [0x90 | kanal, m, v] }, { t: (p + l) * T - 1, ein: 0, b: [0x80 | kanal, m, 0] }); };
+    const us = Math.round(60e6 / (s.bpm || 120)), kopf = [{ t: 0, ein: 1, b: [0xff, 0x51, 3, us >> 16, (us >> 8) & 255, us & 255] }, { t: 0, ein: 1, b: [0xff, 0x58, 4, 4, 2, 24, 8] }];
+    const akk = [...kopf], W = this.wechsel(s, 0, n16); W.forEach((w, k) => { if (!w.a) return; const bis = W[k + 1]?.p ?? n16; for (const d of intervalle(w.a)) note(akk, 0, 48 + mod12(w.a.r + tr) + d, w.p, bis - w.p, 70); });
+    const bass = []; for (const x of s.bass || []) note(bass, 1, x.m + tr, x.p, x.d, 95);
+    const mel = []; for (const x of s.mel || []) note(mel, 2, x.m + tr, x.p, x.d, 100);
+    const dr = []; (s.drums || []).forEach((t, i) => t && [36, 38, 42].forEach((m, k) => { for (let q = 0; q < 16; q++) if (t[k] >> q & 1) note(dr, 9, m, i * 16 + q, 1, k === 2 ? 70 : 100); }));
+    const spuren = [spur('Akkorde', akk), spur('Bass', bass), spur('Melodie', mel), spur('Schlagzeug', dr)];
+    return new Uint8Array([0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 1, 0, spuren.length, (4 * T) >> 8, (4 * T) & 255, ...spuren.flat()]);
+  },
+  async teile_(datei) {
+    try { if (navigator.canShare?.({ files: [datei] })) { await navigator.share({ files: [datei], title: datei.name }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(datei); a.download = datei.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  },
+};
+$('#blatt-knopf').onclick = () => { $('#mehr').hidden = true; Blatt.zeichne(); zeige('s-blatt'); };
+$('#a-zurueck').onclick = () => zeige('s-band');
+$('#a-chordpro').onclick = () => { const s = Band.song; Blatt.teile_(new File([Blatt.chordpro(s)], (s.titel || 'song').replace(/[^\w\- ]+/g, '').trim() + '.cho', { type: 'text/plain' })); };
+$('#a-midi').onclick = () => { const s = Band.song; Blatt.teile_(new File([Blatt.midi(s)], (s.titel || 'song').replace(/[^\w\- ]+/g, '').trim() + '.mid', { type: 'audio/midi' })); };
+const Verfeinern = {
+  modelle: null,
+  async lauf(song, l, r, melde) {
+    const mono = new Float32Array(l.length); for (let i = 0; i < l.length; i++) mono[i] = (l[i] + r[i]) / 2;
+    melde('lädt Takt- und Akkordmodell');
+    if (typeof Takt === 'undefined') await ladeSkript('takt.js');
+    if (typeof Akkord === 'undefined') await ladeSkript('akkord.js');
+    const bytes = async (d) => { const a = await fetch(d); if (!a.ok) throw new Error(d + ' fehlt'); return new Uint8Array(await a.arrayBuffer()); };
+    // Die kleinen Modelle rechnen auf der CPU: WebGPU lohnt hier nicht und bleibt frei für den Trenner
+    this.modelle ||= Promise.all([ORT.sitzung(await bytes('takt.onnx'), 'Takt', true), ORT.sitzung(await bytes('akkord.onnx'), 'Akkord', true)]).catch((e) => { this.modelle = null; throw e; });
+    const [st, sa] = await this.modelle;
+    melde('hört Takt'); const T = await Takt.analysiere(mono, st, (x) => melde('hört Takt ' + x));
+    melde('hört Akkorde'); const A = await Akkord.analysiere(mono, sa, (x) => melde('hört Akkorde ' + x));
+    return this.setze(song, T, A);
+  },
+  // Schläge → Takte (4/4, Takt-Eins aus der häufigsten Lage), Akkorde je Achtel, alles Bisherige umrechnen
+  setze(song, T, A) {
+    const b = T.beats; if (b.length < 17) return false;
+    const lage = [0, 0, 0, 0];
+    for (const d of T.downbeats) { let k = 0; for (let i = 1; i < b.length; i++) if (Math.abs(b[i] - d) < Math.abs(b[k] - d)) k = i; if (Math.abs(b[k] - d) < 0.05) lage[k % 4]++; }
+    const i0 = lage.indexOf(Math.max(...lage)), zahl = Math.floor((b.length - 1 - i0) / 4);
+    if (zahl < 4) return false;
+    const neu = b.slice(i0, i0 + zahl * 4 + 1).map((t) => Math.round(t * 1000) / 1000), alt = song.zeiten;
+    // Akkorde: je Achtel der zeitlich längste, Wechsel nur wo nötig
+    const achtel = [];
+    for (let j = 0; j < zahl * 8; j++) {
+      const a = zeitBei(neu, j * 2), e = zeitBei(neu, j * 2 + 2), anteil = new Map();
+      for (const s of A.segmente) { const u = Math.min(e, s.t + s.d) - Math.max(a, s.t); if (u > 0) anteil.set(s.v, (anteil.get(s.v) || 0) + u); }
+      let best = 'N', w = 0; for (const [v, x] of anteil) if (x > w) { w = x; best = v; }
+      achtel.push(ausHarte(best));
+    }
+    const gleich = (x, y) => (x === null && y === null) || (x && y && x.r === y.r && x.m === y.m && x.q === y.q);
+    const takte = [];
+    for (let t = 0; t < zahl; t++) { const c = [], p = []; for (let q = 0; q < 8; q++) if (!c.length || !gleich(achtel[8 * t + q], c[c.length - 1])) { c.push(achtel[8 * t + q]); p.push(q * 2); } takte.push({ c, p }); }
+    // Tonart aus den Akkordtönen, nach Dauer gewichtet
+    const chroma = new Array(12).fill(0); for (const a of achtel) if (a) for (const d of intervalle(a)) chroma[mod12(a.r + d)] += d === 0 ? 1.5 : 1;
+    const tonart = findeTonart(chroma);
+    // Bisherige Noten über die Zeit aufs neue Raster
+    const n16 = zahl * 16;
+    const um = (noten) => noten && alt && alt.length > 4 ? noten.map((x) => { const t0 = zeitBei(alt, x.p), t1 = zeitBei(alt, x.p + (x.d || 1)), p = Math.round(posBei(neu, t0)); return { ...x, p, d: Math.max(1, Math.round(posBei(neu, t1)) - p) }; }).filter((x) => x.p >= 0 && x.p < n16) : noten;
+    if (Band.laeuft && Band.song === song) Band.stopp();
+    const drums = song.drums && alt ? Array.from({ length: zahl }, () => [0, 0, 0]) : song.drums;
+    if (song.drums && alt) song.drums.forEach((tk, i) => tk && [0, 1, 2].forEach((s) => { for (let k = 0; k < 16; k++) if (tk[s] >> k & 1) { const p = Math.round(posBei(neu, zeitBei(alt, i * 16 + k))); if (p >= 0 && p < n16) drums[p >> 4][s] |= 1 << (p & 15); } }));
+    Object.assign(song, {
+      bass: um(song.bass), mel: um(song.mel), noten: um(song.noten), drums, text: um(song.text),
+      takteVorher: song.takteVorher || song.takte, zeitenVorher: song.zeitenVorher || alt,
+      takte, zeiten: neu, tonart, akkordeAus: 'modell', bpm: Math.round(600 * 4 * zahl / (neu[neu.length - 1] - neu[0])) / 10,
+    });
+    if (Band.song === song) Band.schleife = null;
+    return true;
+  },
+};
 const Studio = {
   id: null, roh: null, puffer: null, key: '', status: '', rechnet: null, dehnt: null, quellen: [], bus: null, startT: 0, startO: 0, tempo: 1, spielt: false, arbeiter: [],
   hat(s) { return !!s?.mix && !!s.zeiten; },
@@ -2048,6 +2269,10 @@ const Studio = {
       const x = await off.startRendering();
       await Ablage.lege(song.id, { l: zuInt16(x.getChannelData(0)), r: zuInt16(x.getChannelData(1)) });
       song.mix = true; sichere('songs', songs);
+      try {
+        if (await Verfeinern.lauf(song, x.getChannelData(0), x.getChannelData(1), (t) => this.zeige(t))) { sichere('songs', songs); if (Band.song === song && ansicht === 's-band') zeichneBand(); }
+      } catch (e) { console.warn('Takt/Akkorde', e); }
+      this.zeige('');
       this.trenne(song);
     } catch (e) { console.warn('Mitschnitt', e); }
   },
@@ -2061,7 +2286,7 @@ const Studio = {
         const stems = await Trenner.trenne(zuFloat(mix.l), zuFloat(mix.r), (t) => this.zeige(t));
         this.halt(); this.id = song.id; this.roh = stems; this.puffer = null; this.key = ''; this.zeige('');
         this.gesang(song, stems[3]);
-        await this.akkorde(song, stems);
+        if (song.akkordeAus !== 'modell') await this.akkorde(song, stems);
       } catch (e) {
         console.warn('Trennen', e);
         this.fehlgeschlagen = song.id;
@@ -2880,7 +3105,7 @@ function zeichneOhr() {
     // Zwölf schmale Pegel wie an einem Pult, Akkordtöne heller. Leise, damit der Akkord darüber lesbar bleibt
     const px = devicePixelRatio, x = (i + 0.3) * w / 12, bw = w / 12 * 0.4, unten = h - 22 * px;
     const v = j ? j.chroma[i] / (Math.max(...j.chroma) || 1) : 0, hoehe = Math.max(2 * px, v * (unten - 16 * px));
-    const imAkkord = j && j.akkord && [0, j.akkord.m ? 3 : 4, 7].some((d) => mod12(j.akkord.r + d) === i);
+    const imAkkord = j && j.akkord && intervalle(j.akkord).some((d) => mod12(j.akkord.r + d) === i);
     g.fillStyle = imAkkord ? 'rgba(255,255,255,.32)' : 'rgba(255,255,255,.1)';
     g.beginPath(); g.roundRect ? g.roundRect(x, unten - hoehe, bw, hoehe, bw / 2) : g.rect(x, unten - hoehe, bw, hoehe); g.fill();
     g.fillStyle = 'rgba(255,255,255,.35)'; g.font = `600 ${10 * px}px system-ui`; g.textAlign = 'center';
@@ -2955,7 +3180,7 @@ $('#m-start').onclick = (e) => { if (!sicher(e.currentTarget)) return; if (vorMe
 
 function zurueck() {
   if (ansicht === 's-menue') menueZu();
-  else if (ansicht === 's-text' || ansicht === 's-klang') zeige('s-band');
+  else if (ansicht === 's-text' || ansicht === 's-klang' || ansicht === 's-blatt') zeige('s-band');
   else if (ansicht === 's-band' && gewaehlt >= 0) { gewaehlt = -1; zeichneBand(); }
   else menueAuf();   // nichts abzubrechen: B öffnet das Menü
 }
@@ -3018,7 +3243,8 @@ function schleife(jetzt) {
     }
     Liedtext.zeige();
   }
-  if (ansicht === 's-klang') Band.plane();
+  if (ansicht === 's-klang' || ansicht === 's-blatt') Band.plane();
+  Blatt.mitlaufen();
   if (ansicht === 's-hoeren') zeichneOhr();
   requestAnimationFrame(schleife);
 }
@@ -3060,7 +3286,7 @@ function kartenbild() {
       const ak = song.takte[Math.floor(s / 16)].c[0], x = rand + s * schritt;
       if (spur === 0 && s % 2 === 0) balken(x, y + zeile * (s % 8 === 4 ? 0.15 : 0.45), schritt * 0.55, zeile * 0.22, s % 4 === 0 ? 0.9 : 0.35);
       if (spur === 1 && s % 4 === 0) balken(x, y + zeile * (0.55 - mod12(ak.r) / 30), schritt * 3.3, zeile * 0.14, 0.75);
-      if (spur === 2 && s % 8 === 0) for (const d of [0, ak.m ? 3 : 4, 7]) balken(x, y + zeile * (0.62 - mod12(ak.r + d) / 18), schritt * 7.3, zeile * 0.08, 0.5);
+      if (spur === 2 && s % 8 === 0) for (const d of intervalle(ak)) balken(x, y + zeile * (0.62 - mod12(ak.r + d) / 18), schritt * 7.3, zeile * 0.08, 0.5);
     }
     if (spur === 3) for (const n of song.mel.filter((n) => n.p < 64)) balken(rand + n.p * schritt, y + zeile * (0.7 - (n.m - 64) / 16), n.d * schritt - 3, zeile * 0.1, 1);
   }
