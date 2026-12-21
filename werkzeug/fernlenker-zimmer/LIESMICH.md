@@ -74,6 +74,7 @@ export default {
 |---|---|
 | `['g', L]` | Gerade der Länge L |
 | `['k', grad, r]` | Kurve mit Radius r. Positiver Winkel dreht im Plan im Uhrzeigersinn (von +x nach +z) |
+| `['r', L, H]` | wie `'p'`, aber gleichmäßig geneigt mit weichem Anfang und Ende: für lange Gefälle |
 | `['s', L, H]` | Schanze: steigt auf H und bricht am Ende ab (Sprung), danach wieder auf der alten Höhe |
 | `['h', L, H]` | Hügel: rauf und wieder runter |
 | `['p', L, H]` | Auf- oder Abfahrt auf die Höhe H (relativ zur Starthöhe), danach bleibt es dort |
@@ -89,12 +90,12 @@ Was am Ende nicht ganz zusammenpasst, verteilt das Spiel über die Geraden. Am E
 
 - Kurvenradius mindestens 9.
 - Bergauf höchstens 40 % Steigung (über 12 Einheiten gemessen). `p` mit Höhe H braucht dafür ungefähr Länge ≥ 4 × H. Eine Tischplatte (37) erreicht man also über eine Rampe von etwa 150 oder über eine Schnecke.
-- Bergab steiler ist ein Sprung nach unten, höchstens 12 tief auf einmal.
+- **Keine Klippen:** Eine Kante nach unten ist höchstens 4 tief, also das Ende einer Schanze `['s', …]`. Größere Höhen gehen über Gefälle, am besten `['r', L, H]`.
 - Wo sich zwei Fahrbahnen kreuzen oder übereinanderliegen (auch zwei verschiedene Strecken), müssen mindestens 7 Höhe dazwischen sein. Nebeneinander brauchen sie so viel Abstand, dass die Banden nicht ineinanderstehen.
 - Nicht durch Möbel fahren: entweder obendrauf (Fahrbahnhöhe = Möbelhöhe) oder bei Tischen mit Luft drunter durch.
 - Alles im Raum, nicht zu nah an Wand und Decke.
 - **Kurvig:** Jede Strecke außer dem Oval hat mindestens 10 **Driftkurven**: 90° oder mehr am Stück (aufeinanderfolgende Kurven in dieselbe Richtung zählen zusammen), Radius höchstens 25. Am besten driftbar sind Radien von 10 bis 22: 90°-Ecken, Links-rechts-Wechsel, Haarnadeln (180°), Kreisel (270°). Lange Geraden aufbrechen, aber ein bis zwei Geraden zum Überholen behalten.
-- Steil bergab nur als Sprung mit höchstens 12 Tiefe, keine lange Rutschpartie.
+- Nie auf freier Strecke hinunter und gleich wieder hinauf. Ein Sprung hat immer Anlauf, Schanze und Landung.
 - Länge einer Runde 480–1200 (das Oval darf kürzer sein). Eine gute Rennstrecke hat 700–1000.
 
 Eine Fahrbahn, die in der Luft verläuft (Brücke, Rampe vom Boden auf den Tisch), bekommt im Spiel automatisch Stützen aus Gegenständen des Zimmers (Bücherstapel, Dosen, Bauklötze …).

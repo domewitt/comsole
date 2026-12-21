@@ -61,23 +61,23 @@ export default {
 
     // 3 Grand Prix übers Sofa, über das Oval und den Couchtisch, am Fernseher vorbei (eine Acht: die Brücke kreuzt die Startgerade)
     { id: 'sofaring', name: 'Sofa-Ring', art: 'gp', breite: 10,
-      text: 'Haarnadel hoch auf die Armlehne, Sprung aufs Polster, Brücke über das Oval auf den Couchtisch und am Fernseher entlang',
+      text: 'Haarnadel hoch auf die Armlehne, hinunter aufs Polster, Brücke über das Oval auf den Couchtisch und mit einem Schanzensprung am Fernseher entlang',
       vorbild: 'Spa-Francorchamps: Bus-Stop, La Source, Eau Rouge/Raidillon, Kemmel, Les Combes, Pouhon',
       start: { x: 60, z: 229, richtung: 0, hoehe: 0 },
       befehle: [
         ['g', 10], ['K'], ['g', 10], ['k', -20, 12], ['k', 40, 12], ['k', -20, 12], ['g', 21.58], // Start-Ziel zwischen Oval und Sofa, Bus-Stop-Schikane (weg vom Sofa)
         ['p', 84, 21], ['Z', 20], ['w', 180, 12, 30], // La Source: Haarnadel bergauf, Kiesbett außen
-        ['g', 28], ['p', 3, 22], // über die Armlehne, Sprung aufs Sitzpolster
-        ['g', 10], ['B'], ['g', 11], ['k', 90, 13], // über die Sitzkissen
-        ['w', -90, 12, 26], ['w', 90, 12, 30], // Eau Rouge / Raidillon: links-rechts bergauf, Brücke über die Startgerade
-        ['g', 18], ['p', 3, 22], ['g', 33], // über das Oval, Sprung auf den Couchtisch
-        ['p', 20, 25], ['g', 51], // Kemmel: Brücke über das Oval und den Fernsehabend
+        ['g', 26], ['r', 26, 22], // über die Armlehne, Rampe hinunter aufs Sitzpolster
+        ['B'], ['k', 90, 13], // über die Sitzkissen
+        ['w', -90, 12, 24], ['w', 90, 12, 26], // Eau Rouge / Raidillon: links-rechts bergauf, Brücke über die Startgerade
+        ['g', 10], ['p', 36, 22], ['g', 26], // Brücke über das Oval, sanft hinunter auf den Couchtisch
+        ['p', 24, 25], ['g', 29], // Kemmel: Brücke über das Oval und den Fernsehabend
         ['k', -90, 12], ['g', 8], ['k', 90, 12], ['g', 4], ['k', -90, 12], ['g', 8], ['k', 90, 12], ['g', 4], ['k', -90, 12], // Les Combes, Malmedy, Rivage: Treppe über dem Fernsehabend
         ['K'], ['g', 6], ['k', -90, 14],
-        ['g', 38], ['h', 24, 3], ['g', 31.18], ['s', 20, 3], ['g', 33], // Lowboard: Kuppe und Zeitschriften-Schanze vor dem Fernseher
-        ['p', 3, 13], // Sprung vom Lowboard
-        ['Z', 30], ['w', -90, 25, 0], // Pouhon: weiter Linksbogen bergab, Kiesbett außen
-        ['B'], ['g', 16]] },
+        ['g', 40], ['s', 20, 3], ['g', 67.18], // Lowboard: Zeitschriften-Schanze vor dem Fernseher, lange Landung
+        ['r', 22, 16.5], // Rampe vom Lowboard hinunter
+        ['Z', 30], ['w', -90, 25, 2.5], // Pouhon: weiter Linksbogen bergab, Kiesbett außen
+        ['B'], ['p', 16, 0]] },
 
     // 4 Bergstrecke: Schnecke um die Bodenvase, Karussell auf dem Esstisch, Skyline auf der Fensterbank, Esses hinunter
     { id: 'esstischberg', name: 'Esstisch-Berg', art: 'berg', breite: 10,
@@ -92,7 +92,7 @@ export default {
         ['g', 40], ['p', 30, 43], ['g', 26], ['k', -90, 12], // zwischen den Stuhllehnen hinüber zur Fensterbank
         ['g', 20], ['K'], ['g', 32], ['k', -90, 12], // Skyline am Fenster
         ['p', 30, 34], ['k', 90, 10], ['g', 6], ['k', -90, 10], ['g', 6], ['k', -90, 10], ['g', 11], ['k', 90, 10], // The Esses: Zickzack über dem Fernsehabend
-        ['g', 4], ['p', 3, 22], ['g', 6], ['p', 60, 9], // The Dipper: Sprung, dann als Brücke neben dem Oval hinunter
+        ['g', 4], ['r', 69, 9], // The Dipper: lange Abfahrt als Brücke neben dem Oval
         ['g', 10], ['k', -90, 14], ['p', 24, 0]] }, // Forrest's Elbow, auf die Conrod-Gerade
 
     // 5 Stadtkurs bei Nacht zwischen Fernseher, Fenster und Stehlampe, unter Sofa-Ring und Esstisch-Berg durch

@@ -5,6 +5,7 @@
 //   ['s', L, H]    Schanze: steigt auf H und bricht am Ende ab (Sprung)
 //   ['h', L, H]    Hügel: rauf und wieder runter, ohne Abbruch
 //   ['p', L, H]    Auffahrt oder Abfahrt auf die Höhe H, danach bleibt es dort (steile Abfahrt = Sprung nach unten)
+//   ['r', L, H]    wie 'p', aber gleichmäßig geneigt mit weichem Anfang und Ende: für lange Gefälle, in der Mitte weniger steil
 //   ['T']          Tunnel an/aus · ['K'] Kistenreihe · ['B'] Turbo-Feld
 // Was am Ende nicht ganz zusammenpasst, wird gleichmäßig über die Strecke verteilt, so schließt sich jeder Rundkurs.
 // Diese Datei braucht kein three.js (so lässt sie sich auch ohne Browser prüfen).
@@ -60,6 +61,7 @@ function roh(befehle, schritt) {
     else if (art === 's') weiter(a, 0, (t) => (t < 0.78 ? c * Math.sin((t / 0.78) * Math.PI / 2) : t < 0.86 ? c : 0));
     else if (art === 'h') weiter(a, 0, (t) => c * 0.5 * (1 - Math.cos(t * Math.PI * 2)));
     else if (art === 'p') { const von = basis; weiter(a, 0, (t) => (von - basis) + (c - von) * (0.5 - 0.5 * Math.cos(t * Math.PI))); basis = c; }
+    else if (art === 'r') { const von = basis, e = 0.2, v = 1 / (1 - e); weiter(a, 0, (t) => (c - von) * (t < e ? v * t * t / (2 * e) : t > 1 - e ? 1 - v * (1 - t) * (1 - t) / (2 * e) : v * (t - e / 2))); basis = c; }
     else if (art === 'w') { const von = basis, h = b[3], sg = Math.sign(a); marken.schnecken.push([s + Math.abs(a) * RAD * c, x - Math.sin(w) * c * sg, z + Math.cos(w) * c * sg, c]); weiter(Math.abs(a) * RAD * c, a * RAD, (t) => (von - basis) + (h - von) * (0.5 - 0.5 * Math.cos(t * Math.PI))); basis = h; }
     else if (art === 'O') marken.hindernisse.push([s, a]);
     else if (art === 'T') { if (tunnel) marken.tunnel.push([tunnelAb, s]); else tunnelAb = s; tunnel = !tunnel; }

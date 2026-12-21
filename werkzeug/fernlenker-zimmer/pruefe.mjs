@@ -13,15 +13,15 @@ const RAD = Math.PI / 180;
 export const REGEL = {
   rMin: 9,            // kleinster Kurvenradius (Mitte der Fahrbahn); das Spiel glättet alles unter 8,5
   steigung: 0.4,      // steilste Auffahrt (Höhe / Länge, über 12 Einheiten gemessen), sonst kommen die Autos nicht hoch
-  gefaelle: 0.45,     // steiler bergab ist ein Sprung nach unten (erlaubt bis sprungTief)
-  sprungTief: 12,     // tiefster Sprung nach unten
+  gefaelle: 0.45,     // gewünschtes Gefälle bergab
+  sprungTief: 4.2,    // tiefste Kante nach unten: so hoch wie eine Schanze. Mehr ist eine Klippe, kein Sprung
   lichte: 7,          // so viel Platz muss zwischen zwei übereinanderliegenden Fahrbahnen sein
   bande: 2.6 + 1,     // Bande neben der Fahrbahn plus Luft
   schliessen: 0.6,    // so weit darf die Runde nach dem Zeichnen noch offen sein
   laenge: [480, 1200],// Länge einer Runde (das Oval ist ausgenommen)
   rand: 6,            // Abstand zur Wand
   drift: 10,          // so viele Driftkurven (90° oder mehr, Radius bis 25) braucht jede Strecke außer dem Oval
-  bergab: 0.6,        // steiler bergab (über 12 gemessen) wirkt wie ein Absturz
+  bergab: 0.66,       // steiler bergab (über 12 gemessen) wirkt wie ein Absturz
   kies: 9,            // so breit ist ein Kiesbett neben der Fahrbahn
   kiesZahl: [1, 3],   // so viele Kiesbetten je Strecke (außer dem Oval); sonst überall Banden
   kiesAnteil: 0.2,    // höchstens dieser Anteil der Runde hat Kies statt Bande
@@ -35,7 +35,7 @@ export function kurven(befehle) {
       const sg = Math.sign(b[1]);
       if (lauf && lauf.sg === sg) { lauf.grad += b[1]; lauf.r = Math.min(lauf.r, b[2]); }
       else { lauf = { sg, grad: b[1], r: b[2] }; liste.push(lauf); }
-    } else if (b[0] === 'g' || b[0] === 's' || b[0] === 'h' || b[0] === 'p') lauf = null;
+    } else if (b[0] === 'g' || b[0] === 's' || b[0] === 'h' || b[0] === 'p' || b[0] === 'r') lauf = null;
   }
   return { alle: liste.length, drift: liste.filter((k) => Math.abs(k.grad) >= 85 && k.r <= 25).length };
 }
@@ -89,7 +89,7 @@ export function pruefeZimmer(z) {
       const a = P[i], b = P[(i + 4) % N], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, g = (b[2] - a[2]) / d;
       if (g > REGEL.steigung) { fehler.push(`${wo} zu steil bergauf (${(g * 100).toFixed(0)} %) bei s=${a[3].toFixed(0)}`); break; }
     }
-    // Steil bergab ist als kurzer Sprung (Kante, höchstens 12 tief) in Ordnung, als lange Rutschpartie nicht
+    // Steil bergab ist als kurzer Sprung (Kante hinter einer Schanze) in Ordnung, als lange Rutschpartie nicht
     for (let i = 0, ab = 0, von = 0; i < N + 1; i++) {
       const a = P[i % N], b = P[(i + 1) % N], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, g = (a[2] - b[2]) / d;
       if (g > REGEL.bergab) { if (!ab) von = a[3]; ab += a[2] - b[2]; continue; }

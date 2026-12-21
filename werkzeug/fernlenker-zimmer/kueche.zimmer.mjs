@@ -12,8 +12,8 @@ export default {
     { id: 'spuele', name: 'Spüle', art: 'block', x: 112, z: 16, b: 30, t: 22, h: 44, details: 'Edelstahlbecken in die Platte eingelassen (Rand h 44, Becken 10 tief), Wasserhahn hinten an der Wand' },
     { id: 'fensterbank', name: 'Fensterbank', art: 'block', x: 112, z: 3, b: 70, t: 6, h: 52, details: 'Fensterbank hinter der Spüle mit Kräutertöpfen (Basilikum, Schnittlauch), Fenster darüber bis h 110' },
     { id: 'zeile_links', name: 'Arbeitsplatte Kochseite', art: 'block', x: 16, z: 107, b: 32, t: 150, h: 44, details: 'Kochfeld mit zwei Töpfen bei z 95, Backofen darunter, Hängeschränke darüber (Unterkante h 72)' },
-    { id: 'kuehlschrank', name: 'Kühlschrank', art: 'tisch', x: 233, z: 18, b: 46, t: 36, h: 92, details: 'French-Door-Kühlschrank 92 × 72 cm, beide Türen offen; Seitenwände und Rückwand, innen Glasböden bei h 15 / 30 / 46 / 62 / 78' },
-    { id: 'kuehlfach', name: 'Kühlfach', art: 'tisch', x: 233, z: 19, b: 42, t: 32, h: 30, details: 'Glasboden in h 30, darauf fährt der Kühlschrank-Kurs (Joghurtbecher, Butter, Milch als Bande)' },
+    { id: 'kuehlschrank', name: 'Kühlschrank', art: 'tisch', x: 233, z: 18, b: 46, t: 36, h: 92, details: 'French-Door-Kühlschrank 92 × 72 cm, beide Türen offen; Seitenwände und Rückwand, innen Glasböden bei h 13 / 27 / 46 / 62 / 78' },
+    { id: 'kuehlfach', name: 'Kühlfach', art: 'tisch', x: 233, z: 19, b: 42, t: 32, h: 27, details: 'Glasboden in h 27, darauf fährt der Kühlschrank-Kurs (Joghurtbecher, Butter, Milch als Bande)' },
     { id: 'insel', name: 'Kücheninsel', art: 'block', x: 115, z: 88, b: 84, t: 34, h: 44, details: 'schmale Insel 168 × 68 cm, Eichenplatte, Obstschale und Brotkasten an den Enden' },
     { id: 'hochschrank', name: 'Vorratsschrank', art: 'block', x: 16, z: 266, b: 32, t: 64, h: 105, details: 'Hochschrank mit Vorräten, Besen daneben' },
     // Essplatz
@@ -44,7 +44,7 @@ export default {
         ['g', 16], ['K'], ['g', 10], ['s', 22, 3], ['g', 12], ['O', 1], ['g', 79],   // Start und Spülbecken-Sprung
         ['k', -90, 14],                                                                 // La Source
         ['g', 20], ['O', -1], ['g', 30], ['T'], ['g', 30], ['T'], ['K'], ['g', 20], ['O', 1], ['g', 30], ['B'], ['g', 22], // am Herd vorbei, durch die Küchenrolle
-        ['p', 12, -12], ['k', -90, 14], ['p', 48, 0],                                    // Eau Rouge und Raidillon
+        ['p', 12, -4], ['w', -90, 14, -11], ['p', 48, 0],                                    // Eau Rouge und Raidillon
         ['B'], ['g', 10], ['K'], ['k', 90, 11], ['k', -90, 11], ['g', 10],               // Kemmel, Les Combes (rechts-links)
         ['k', -90, 11], ['k', 90, 11], ['g', 30],                                        // Malmedy (links-rechts)
         ['Z', 30], ['k', -90, 16],                                                             // Pouhon, außen Reis als Kiesbett
@@ -87,7 +87,7 @@ export default {
         ['g', 92],                     // über beide Stuhlsitze
         ['w', 180, 18, 37],            // The Cutting: Steilkurve hinauf auf den Tisch
         ['g', 8], ['h', 18, 3], ['k', 90, 10], ['k', -90, 10], ['g', 4], ['k', -90, 10], ['k', 90, 10], ['g', 22], // Skyline: Kuppe und Haken über die Tischplatte
-        ['k', -30, 14], ['p', 16, 31], ['k', 30, 14], ['k', -90, 12], ['p', 3, 21], ['g', 3], ['p', 26, 11], // The Esses, The Dipper (Sprung)
+        ['k', -30, 14], ['p', 16, 31], ['w', 30, 14, 29], ['w', -90, 12, 24], ['r', 32, 11], // The Esses, The Dipper: Gefälle durch die Kurven
         ['k', -90, 12],                // Forrest’s Elbow, über die Mountain Straight
         ['g', 24], ['p', 40, 0], ['k', -25, 16], ['k', 50, 16], ['k', -25, 16], ['g', 20], // Conrod, The Chase
         ['Z', 38], ['k', 90, 10], ['g', 4], ['k', 90, 10], ['g', 15],  // Murray’s Corner
@@ -102,10 +102,10 @@ export default {
       befehle: [
         ['g', 6], ['K'], ['s', 20, 3], ['g', 8], ['Z', 20],          // Flugplatz
         ['k', -90, 10], ['k', 90, 10], ['g', 4], ['k', 90, 10], ['k', -90, 10], // Schwalbenschwanz: Haken links-rechts, rechts-links
-        ['w', -540, 18, 30],                               // Karussell, eineinhalb Runden hinauf
+        ['w', -540, 18, 33],                               // Karussell, eineinhalb Runden hinauf
         ['g', 16], ['B'], ['k', -90, 10], ['k', 90, 10], ['g', 8], ['k', 90, 10], ['k', -90, 10], ['g', 40], // Hochbahn mit Hatzenbach-Haken zum Kühlschrank
-        ['k', 90, 14], ['g', 21.96], ['k', 180, 11], ['g', 10], // durch den Kühlschrank
-        ['p', 3, 21], ['g', 16], ['p', 3, 11], ['g', 12], ['p', 3, 0], ['g', 11], ['Z', 26], ['k', -90, 14], ['g', 4], // Pflanzgarten: drei Sprünge hinab, unter der Hochbahn durch
+        ['w', 90, 14, 30], ['r', 21.96, 27], ['k', 180, 11], ['g', 10], // hinunter auf den Glasboden, durch den Kühlschrank
+        ['g', 2], ['r', 46, 5], ['Z', 26], ['w', -90, 14, 0], ['g', 4], // Pflanzgarten: lange Eisrutsche hinab, unter der Hochbahn durch
       ],
     },
   ],

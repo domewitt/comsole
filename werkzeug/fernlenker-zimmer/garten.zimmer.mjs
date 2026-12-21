@@ -85,7 +85,7 @@ export default {
         ['g', 8], ['w', -90, 12, 36],                                          // Mountain: aufs Hochbeet
         ['g', 26], ['k', -90, 10], ['k', 90, 10], ['g', 24], ['k', 90, 10], ['k', -90, 10], // The Esses: zwei Haken über das Beet
         ['B'], ['g', 8], ['h', 16, 2], ['g', 6],                               // Skyline-Kuppe
-        ['w', -90, 14, 30], ['p', 32, 22], ['w', -90, 14, 10],                 // The Dipper, Forrest's Elbow
+        ['w', -90, 14, 30], ['r', 32, 17], ['w', -90, 14, 9],                 // The Dipper, Forrest's Elbow
         ['p', 30, 0], ['s', 16, 3], ['g', 16]] },                           // Conrod mit Sprung
 
     // 5: Sonderstrecke hoch über der Terrasse: auf dem Gartentisch, eine Acht mit Kreuzung über sich selbst

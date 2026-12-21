@@ -2681,7 +2681,7 @@ def pruefe(z, objs):
                     ok, loc, nor, idx, ob, mx = sc.ray_cast(dg, bl((px, y + 6, pz)), bl((0, -1, 0)), distance=12)
                     if ok:
                         hy = loc.z
-                        if abs(hy - y) > 0.2:
+                        if abs(hy - y) > 0.25:   # Kantenrundungen dürfen etwas darunter liegen
                             k = (s['id'], ob.name)
                             hoehe.setdefault(k, []).append((round(px), round(pz), y, round(hy, 2)))
                 ok, loc, nor, idx, ob, mx = sc.ray_cast(dg, bl((px, y + 0.4, pz)), bl((0, 1, 0)), distance=3.6)
