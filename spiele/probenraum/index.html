@@ -1938,6 +1938,33 @@ const MODELL = {
   // Test: ?modell=<Adresse einer ganzen .onnx-Datei>
   adressen() { const a = ADRESSE.get('modell'); return a ? [a] : Array.from({ length: this.teile }, (_, i) => this.basis() + `${this.name}.teil${i + 1}`); },
 };
+// Text-Modelle (Whisper tiny), liegen wie der Trenner auf der CoMsole-Seite und werden einmal geladen
+const TEXTMODELL = {
+  'whisper-tiny-encoder.liedohr': { groesse: 8845478, sha256: '20d243b97b9a38a194d687a03afa6c0e82ea6d3df9cdd4f0b61d23ff418245a7' },
+  'whisper-tiny-decoder.liedohr': { groesse: 24472201, sha256: '13e3b674b528afc5f14725e44c7259cfa951d510fb90c602864ad05bf56a9cd1' },
+  'whisper-merges.txt': { groesse: 493869, sha256: '2df2990a395e35e8dfbc7511e08c12d56018d8d04691e0133e5d63b21e154dc6' },
+};
+async function holeModellDatei(name, melde) {
+  const d = TEXTMODELL[name], schluessel = new URL(`probenraum-${name}`, location.href).href;
+  let speicher = null; try { speicher = await caches.open('probenraum-modelle'); } catch { /* kein Cache erlaubt */ }
+  if (speicher) { const da = await speicher.match(schluessel); if (da) return new Uint8Array(await da.arrayBuffer()); }
+  if (!navigator.onLine) throw new Error('offline');
+  const a = await fetch(MODELL.basis() + name); if (!a.ok) throw new Error('kein Modell');
+  const bytes = new Uint8Array(d.groesse), leser = a.body.getReader(); let da = 0;
+  for (;;) { const { done, value } = await leser.read(); if (done) break; if (da + value.length > bytes.length) throw new Error('Modell kaputt'); bytes.set(value, da); da += value.length; melde(da / d.groesse); }
+  const summe = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (x) => x.toString(16).padStart(2, '0')).join('');
+  if (da !== d.groesse || summe !== d.sha256) throw new Error('Modell kaputt');
+  if (speicher) try { await speicher.put(schluessel, new Response(bytes)); } catch (e) { console.warn('Modell nicht abgelegt', e); }
+  return bytes;
+}
+// Sprache eines Liedtexts grob an häufigen Wörtern erkennen (sonst rät das Modell selbst)
+function textSprache(text) {
+  const w = (text.toLowerCase().match(/[a-zäöüßéèàñíóúç']+/g) || []), z = { de: 0, en: 0, es: 0, fr: 0 };
+  const L = { de: 'ich du und der die das nicht ist ein mir mich dich wir', en: 'the you and i to me my it is in your that', es: 'el la que y de no me te yo tu es en', fr: 'le la les je tu et de que pas un une est' };
+  for (const k in L) { const m = new Set(L[k].split(' ')); for (const x of w) if (m.has(x)) z[k]++; }
+  const best = Object.keys(z).sort((a, b) => z[b] - z[a])[0];
+  return w.length > 20 && z[best] > w.length * 0.08 ? best : null;
+}
 const neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const Ablage = {
   db: null,
@@ -2372,6 +2399,7 @@ const Studio = {
         this.halt(); this.id = song.id; this.roh = stems; this.puffer = null; this.key = ''; this.zeige('');
         this.gesang(song, stems[3]);
         if (song.akkordeAus !== 'modell') await this.akkorde(song, stems);
+        await this.text(song, stems[3]);
       } catch (e) {
         console.warn('Trennen', e);
         this.fehlgeschlagen = song.id;
@@ -2392,6 +2420,44 @@ const Studio = {
       sichere('songs', songs);
     } catch (e) { console.warn('Akkorde aus Spuren', e); } finally { this.zeige(''); }
   },
+  // Text mit Whisper an die Gesangsspur legen: vorhandene Zeilen bekommen Zeiten je Wort, ohne Text wird mitgeschrieben.
+  // Unsichere Zeilen (unter 0,3) werden markiert, „Antippen“ korrigiert sie wie bisher.
+  async text(song, [l, r], nochmal) {
+    if (song.textAus === 'modell' && !nochmal) return;
+    try {
+      this.zeige('lädt Textmodell');
+      if (typeof Liedohr === 'undefined') await ladeSkript('liedohr.js');
+      await ORT.laden();
+      this.textBereit ||= (async () => {
+        const anteil = {}, namen = Object.keys(TEXTMODELL), summe = namen.reduce((a, n) => a + TEXTMODELL[n].groesse, 0);
+        const hole = (name) => holeModellDatei(name, (x) => { anteil[name] = x * TEXTMODELL[name].groesse; this.zeige(`lädt Textmodell ${Math.round(Object.values(anteil).reduce((a, b) => a + b, 0) / summe * 100)} %`); });
+        await Liedohr.lade(hole, {});
+      })().catch((e) => { this.textBereit = null; throw e; });
+      await this.textBereit;
+      const mono = new Float32Array(l.length); for (let i = 0; i < l.length; i++) mono[i] = (l[i] + r[i]) / 2;
+      const zeilen = (song.text || []).map((z) => z.x), sprache = song.sprache || textSprache(zeilen.join(' '));
+      const phase = { vorbereiten: 'bereitet vor', erkennen: 'hört Gesang', luecken: 'füllt Lücken', ausrichten: 'legt Text an', fertig: '' };
+      const e = await Liedohr.ausrichten(mono, zeilen, sprache, (ph, x) => this.zeige(phase[ph] === '' ? '' : `${phase[ph] || ph} ${Math.round((x || 0) * 100)} %`), { rate: Trenner.SR });
+      const z = song.zeiten, woerter = {};
+      for (const w of e.woerter) if (w.zeile >= 0) (woerter[w.zeile] ||= []).push(w);
+      const neu = e.zeilen.map((x, i) => {
+        if (!x.text || !x.text.trim() || !isFinite(x.t)) return null;
+        const p = Math.max(0, Math.round(posBei(z, x.t))), aus = { p, x: x.text };
+        const w = woerter[i]; if (w && w.length === x.text.trim().split(/\s+/).length) aus.w = w.map((v) => Math.max(p, Math.round(posBei(z, v.t))));
+        if (x.sicher < 0.3) aus.unsicher = true;
+        return aus;
+      }).filter(Boolean);
+      if (!neu.length) return;
+      if (!zeilen.length) { song.textQuelle = 'mitgehört'; }
+      if (song.text) song.textVorher = song.text;
+      song.text = neu.sort((a, b) => a.p - b.p); song.textAus = 'modell'; song.sprache = e.info?.sprache || sprache || null;
+      Liedtext.tippIndex = -1; sichere('songs', songs);
+    } catch (e) {
+      console.warn('Text', e);
+      this.zeige({ 'kein Modell': 'Textmodell nicht erreichbar', offline: 'Textmodell braucht einmal Internet', 'Modell kaputt': 'Textmodell kam kaputt an' }[e.message] || 'Text ging nicht');
+      await new Promise((ok) => setTimeout(ok, 2500));
+    } finally { this.zeige(''); }
+  },
   // Gesang je Sechzehntel (0–9) für den Songtext; liegt schon ein Text mit Zeiten vor, wird er daran neu angelegt
   gesang(song, [l, r]) {
     const z = song.zeiten, n16 = song.takte.length * 16, sr = Trenner.SR, werte = [];
@@ -2403,7 +2469,7 @@ const Studio = {
     }
     const sortiert = werte.filter((v) => v > 0).sort((x, y) => x - y), oben = sortiert[Math.floor(sortiert.length * 0.95)] || 1;
     song.gesangSpur = werte.map((v) => Math.min(9, Math.round(9 * v / oben))).join('');
-    if (song.textRoh) Liedtext.setze(song, song.textRoh.roh, song.textRoh.quelle, song.textRoh.dauer, true);
+    if (song.textRoh && song.textAus !== 'modell') Liedtext.setze(song, song.textRoh.roh, song.textRoh.quelle, song.textRoh.dauer, true);
     sichere('songs', songs);
   },
   // Tempo und Tonhöhe: Schlagzeug nur gedehnt (WSOLA), die anderen Spuren gedehnt und umgestimmt (Phase-Vocoder)
@@ -2852,6 +2918,8 @@ const Liedtext = {
     return { text, transponiert: tr0, anker: best.paare.length, von: S.length };
   },
   setze(s, roh, quelle, dauer, still) {
+    // Neuer Text von Hand: später wieder an die Gesangsspur legen, falls die Spuren schon da sind
+    if (!still) { delete s.textAus; setTimeout(() => { if (Studio.id === s.id && Studio.roh && !Studio.rechnet) Studio.text(s, Studio.roh[3], true); }, 0); }
     if (roh.length < 20000) s.textRoh = { roh, quelle: quelle || null, dauer: dauer || null };
     const akkordblatt = this.blatt(roh), ausBlatt = akkordblatt && this.mitBlatt(s, akkordblatt);
     if (ausBlatt && ausBlatt.text.length) {
