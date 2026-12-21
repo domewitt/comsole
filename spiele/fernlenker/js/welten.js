@@ -28,7 +28,8 @@ export function zeichne(befehle, schritt = 3) {
           g.push([k, lx * Math.cos(w) - lz * Math.sin(w), lx * Math.sin(w) + lz * Math.cos(w), true]);
         }
         w += t;
-      } else if ((x[0] === 'g' && x[1] > 4.01) || ((x[0] === 's' || x[0] === 'h') && x[1] > 14.01)) g.push([k, Math.cos(w), Math.sin(w)]); }
+      } else if (x[0] === 'w') w += x[1] * RAD; // Schnecken drehen auch (vorher vergessen: Runden mit Schnecken liefen beim Schließen weg)
+      else if ((x[0] === 'g' && x[1] > 4.01) || ((x[0] === 's' || x[0] === 'h') && x[1] > 14.01)) g.push([k, Math.cos(w), Math.sin(w)]); }
     if (g.length < 2) break;
     // δ = Dᵀ (D Dᵀ)⁻¹ e  mit e = nötige Verschiebung
     let a = 0, bb = 0, c = 0; for (const [, dx, dz] of g) { a += dx * dx; bb += dx * dz; c += dz * dz; }

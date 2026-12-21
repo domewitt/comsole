@@ -19,7 +19,22 @@ export const REGEL = {
   schliessen: 0.6,    // so weit darf die Runde nach dem Zeichnen noch offen sein
   laenge: [480, 1200],// Länge einer Runde (das Oval ist ausgenommen)
   rand: 6,            // Abstand zur Wand
+  drift: 10,          // so viele Driftkurven (90° oder mehr, Radius bis 25) braucht jede Strecke außer dem Oval
+  bergab: 0.6,        // steiler bergab (über 12 gemessen) wirkt wie ein Absturz
 };
+
+// Driftkurven: aufeinanderfolgende Kurven in dieselbe Richtung zählen als eine Kurve
+export function kurven(befehle) {
+  const liste = []; let lauf = null;
+  for (const b of befehle) {
+    if (b[0] === 'k' || b[0] === 'w') {
+      const sg = Math.sign(b[1]);
+      if (lauf && lauf.sg === sg) { lauf.grad += b[1]; lauf.r = Math.min(lauf.r, b[2]); }
+      else { lauf = { sg, grad: b[1], r: b[2] }; liste.push(lauf); }
+    } else if (b[0] === 'g' || b[0] === 's' || b[0] === 'h' || b[0] === 'p') lauf = null;
+  }
+  return { alle: liste.length, drift: liste.filter((k) => Math.abs(k.grad) >= 85 && k.r <= 25).length };
+}
 
 // Strecke in Raumkoordinaten: Punkte [x, z, y, s]
 export function rechne(str) {
@@ -63,6 +78,15 @@ export function pruefeZimmer(z) {
       const a = P[i], b = P[(i + 4) % N], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, g = (b[2] - a[2]) / d;
       if (g > REGEL.steigung) { fehler.push(`${wo} zu steil bergauf (${(g * 100).toFixed(0)} %) bei s=${a[3].toFixed(0)}`); break; }
     }
+    // Steil bergab ist als kurzer Sprung (Kante, höchstens 12 tief) in Ordnung, als lange Rutschpartie nicht
+    for (let i = 0, ab = 0, von = 0; i < N + 1; i++) {
+      const a = P[i % N], b = P[(i + 1) % N], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, g = (a[2] - b[2]) / d;
+      if (g > REGEL.bergab) { if (!ab) von = a[3]; ab += a[2] - b[2]; continue; }
+      if (ab > REGEL.sprungTief) { warn.push(`${wo} steil bergab über ${ab.toFixed(0)} Höhe ab s=${von.toFixed(0)}: wirkt wie ein Absturz. Flacher machen oder als Sprung mit höchstens ${REGEL.sprungTief} Tiefe bauen`); break; }
+      ab = 0;
+    }
+    const ku = kurven(s.befehle);
+    if (s.art !== 'oval' && ku.drift < REGEL.drift) warn.push(`${wo} nur ${ku.drift} Driftkurven (90° oder mehr, Radius bis 25), gewünscht mindestens ${REGEL.drift}`);
     // Sprünge nach unten messen
     for (let i = 0; i < N; i++) {
       const a = P[i], b = P[(i + 1) % N];
@@ -74,7 +98,7 @@ export function pruefeZimmer(z) {
       if (p[0] < m || p[0] > B - m || p[1] < m || p[1] > T - m) { fehler.push(`${wo} ragt aus dem Raum bei (${p[0].toFixed(0)}, ${p[1].toFixed(0)})`); break; }
     }
     if (Math.max(...P.map((p) => p[2])) > z.decke - 12) fehler.push(`${wo} zu nah an der Decke`);
-    info.push(`${s.id.padEnd(18)} ${s.art.padEnd(7)} Länge ${r.L.toFixed(0).padStart(4)}  Höhe ${Math.min(...P.map((p) => p[2])).toFixed(0)}…${Math.max(...P.map((p) => p[2])).toFixed(0)}  enger Radius ${rmin.toFixed(1)}`);
+    info.push(`${s.id.padEnd(18)} ${s.art.padEnd(7)} Länge ${r.L.toFixed(0).padStart(4)}  Höhe ${Math.min(...P.map((p) => p[2])).toFixed(0)}…${Math.max(...P.map((p) => p[2])).toFixed(0)}  enger Radius ${rmin.toFixed(1)}  Kurven ${ku.alle}, davon Drift ${ku.drift}`);
   }
   // Fahrbahnen, die sich zu nah kommen (in sich und untereinander)
   const alle = [];

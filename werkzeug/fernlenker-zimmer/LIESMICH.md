@@ -82,7 +82,7 @@ export default {
 
 Höhen in `p`, `w`, `s`, `h` zählen ab der Starthöhe (`start.hoehe`). Am Ende der Runde muss die Höhe wieder 0 sein.
 
-Was am Ende nicht ganz zusammenpasst, verteilt das Spiel über die Geraden: **Die Summe aller Kurvenwinkel muss ±360 sein** (bei einer Acht 0 … dann ±360 nach Kreuzung, wie gewohnt: am Ende zeigt die Strecke wieder in die Startrichtung). Lieber vorher grob nachrechnen, dann muss das Spiel wenig verbiegen.
+Was am Ende nicht ganz zusammenpasst, verteilt das Spiel über die Geraden. Am Ende muss die Strecke wieder in die Startrichtung zeigen: Die Summe aller Kurvenwinkel (`k` und `w`) ist ein Vielfaches von 360, bei einem Rundkurs ±360, bei einer Acht 0, mit einer Schnecke über 720° auch mehr. Lieber vorher genau nachrechnen, dann muss das Spiel wenig verbiegen.
 
 ### Regeln (prüft `pruefe.mjs`)
 
@@ -92,13 +92,15 @@ Was am Ende nicht ganz zusammenpasst, verteilt das Spiel über die Geraden: **Di
 - Wo sich zwei Fahrbahnen kreuzen oder übereinanderliegen (auch zwei verschiedene Strecken), müssen mindestens 7 Höhe dazwischen sein. Nebeneinander brauchen sie so viel Abstand, dass die Banden nicht ineinanderstehen.
 - Nicht durch Möbel fahren: entweder obendrauf (Fahrbahnhöhe = Möbelhöhe) oder bei Tischen mit Luft drunter durch.
 - Alles im Raum, nicht zu nah an Wand und Decke.
+- **Kurvig:** Jede Strecke außer dem Oval hat mindestens 10 **Driftkurven**: 90° oder mehr am Stück (aufeinanderfolgende Kurven in dieselbe Richtung zählen zusammen), Radius höchstens 25. Am besten driftbar sind Radien von 10 bis 22: 90°-Ecken, Links-rechts-Wechsel, Haarnadeln (180°), Kreisel (270°). Lange Geraden aufbrechen, aber ein bis zwei Geraden zum Überholen behalten.
+- Steil bergab nur als Sprung mit höchstens 12 Tiefe, keine lange Rutschpartie.
 - Länge einer Runde 480–1200 (das Oval darf kürzer sein). Eine gute Rennstrecke hat 700–1000.
 
 Eine Fahrbahn, die in der Luft verläuft (Brücke, Rampe vom Boden auf den Tisch), bekommt im Spiel automatisch Stützen aus Gegenständen des Zimmers (Bücherstapel, Dosen, Bauklötze …).
 
 ## Was die Strecken sein sollen
 
-- **Strecke 1: das Oval** bleibt wie in Fernlenker 2.0 (Befehle unverändert übernehmen), wird aber sinnvoll ins Zimmer gestellt.
+- **Strecke 1: das Oval** bleibt wie in Fernlenker 2.0 (Befehle unverändert übernehmen), wird aber sinnvoll ins Zimmer gestellt. Ausnahme Bad: Dort läuft das Oval rundherum auf dem Badewannenrand und folgt dafür der Form der Wanne.
 - **Strecken 2–5: neu und deutlich komplexer**, angelehnt an echte Kartbahnen und Rennstrecken: Haarnadeln, Schikanen, schnelle Kurvenkombinationen, Höhenunterschiede, Bergauf-Kompressionen, Kuppen, Sprünge, Brücken über die eigene Bahn oder andere Strecken, Fahrten über mehrere Möbel. Jede Strecke hat einen eigenen Charakter (z. B. eine verwinkelte Kartbahn auf dem Boden, ein schneller Grand-Prix-Kurs, eine Bergstrecke mit vielen Höhenmetern, eine Sonderstrecke mit dem Clou des Zimmers).
 - Vorbilder sind Inspiration, keine Kopie: Kurvencharakter übernehmen und an die Möbel anpassen. Beispiele: Kartbahnen (Kerpen, Genk, Lonato, Wackersdorf, Suzuka-Kartbahn), Rennstrecken (Spa mit Eau Rouge, Nordschleife mit Karussell und Sprüngen, Laguna Seca mit Corkscrew, Monaco mit Haarnadel und Tunnel, Suzuka als Acht, Macau mit Bergsektion, Bathurst mit dem Berg).
 - Alle fünf Strecken zusammen sollen das Zimmer gestalten: Aus der Vogelperspektive soll man sehen, wie sie sich über Boden, Möbel und Ebenen verteilen und manchmal übereinander verlaufen.
