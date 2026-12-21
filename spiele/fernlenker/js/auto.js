@@ -142,6 +142,7 @@ export class Auto {
     const rx = -fz, rz = fx; // rechts
     let vf = this.vx * fx + this.vz * fz, vr = this.vx * rx + this.vz * rz;
     let lenk = ein.lenk, gas = ein.gas, bremse = ein.bremse;
+    const tempoVorher = this.tempo;
 
     if (this.stoer > 0) { // Störsender: die Funkverbindung stottert
       this.stoer -= dt;
@@ -239,8 +240,14 @@ export class Auto {
       this.x -= r.x * s * schieb; this.z -= r.z * s * schieb;
       const vn = this.vx * r.x * s + this.vz * r.z * s; // Tempo in die Bande hinein
       if (vn > 0) {
-        this.vx -= r.x * s * vn * 1.35; this.vz -= r.z * s * vn * 1.35;
-        this.vx *= 0.94; this.vz *= 0.94;
+        // Banden sind Gleitflächen: Wer sich anlehnt oder flach hineinfährt, rutscht ohne Tempoverlust daran entlang.
+        // Nur wer steil hineinknallt, verliert Schwung. Bremsen soll allein das Kiesbett.
+        const prall = this.vx || this.vz ? vn / Math.hypot(this.vx, this.vz) : 0, rest = prall > 0.55 ? 0.12 : 0;
+        this.vx -= r.x * s * vn * (1 + rest); this.vz -= r.z * s * vn * (1 + rest);
+        const jetzt = Math.hypot(this.vx, this.vz), halten = bremse > 0 || this.dreh > 0 || neben ? 0 : tempoVorher * (1 - Math.max(0, prall - 0.45) * 0.9);
+        if (jetzt > 1 && halten > jetzt) { const f = Math.min(halten / jetzt, 1.6); this.vx *= f; this.vz *= f; }
+        // Nase sanft an der Bande ausrichten, damit man nicht daran kleben bleibt
+        if (this.dreh <= 0 && jetzt > 3) { let d = Math.atan2(this.vx, this.vz) - this.winkel; d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) < 1.4) this.winkel += d * Math.min(1, dt * 7); }
         if (vn > 4) ev.bande = vn;
       }
       info = finde(st, this.x, this.y, this.z, this.i, true);
