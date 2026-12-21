@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><title>Zimmer im Spiel</title>
+<style>html,body{margin:0;height:100%;background:#14161c;overflow:hidden;font:15px system-ui;color:#fff}#i{position:fixed;left:10px;top:10px;text-shadow:0 1px 3px #000}button{font:inherit;padding:8px 12px;margin:2px;border-radius:9px;border:0}</style>
+<div id="i"></div><script type="importmap">{"imports":{"three":"/spiele/fernlenker/three.module.min.js","three/addons/":"/spiele/fernlenker/addons/"}}</script>
+<script type="module">
+// Prüfansicht: Zimmer mit dem echten Spielcode (zimmer.js, muster.js, leben.js), Strecken als einfache Bänder, je Strecke ein fahrendes Auto.
+// Adresse: ansicht.html?z=wohnzimmer&k=x,y,z,zx,zy,zz&t=Sekunden  (k = feste Kamera, t = Zeit sofort vorspulen)   Autosicht: &auto=<strecke>
+import * as THREE from 'three';
+import { ladeZimmer } from '/spiele/fernlenker/js/zimmer.js';
+const q = new URLSearchParams(location.search), id = q.get('z') || 'wohnzimmer', roh = q.has('roh');
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(innerWidth, innerHeight); r.setPixelRatio(Math.min(2, devicePixelRatio)); document.body.append(r.domElement);
+r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
+const s = new THREE.Scene(); s.background = new THREE.Color('#14161c');
+const D = (await (await fetch('/werkzeug/fernlenker-zimmer/vorschau/daten.json')).json()).find((z) => z.id === id), [B, T] = D.groesse, H = D.decke;
+const z = await ladeZimmer(roh ? `/werkzeug/fernlenker-raeume/${id}.glb` : `/spiele/fernlenker/zimmer/${id}.glb`); s.add(z.gruppe);
+const LICHT = { garten: ['#bfd9ff', '#7d9a5a', 1.5, '#ffd9a0', 3.6, [-0.7, 0.75, 0.55]], wohnzimmer: ['#ffe8cf', '#7a4a30', 1.25, '#ffb573', 3.4, [0.75, 0.9, -0.7]], kueche: ['#fff4e2', '#b08a60', 1.6, '#ffe0a8', 3.2, [0.35, 1, -0.75]], spielzimmer: ['#fff6e8', '#a98a66', 1.6, '#ffedc4', 3.2, [0.45, 1, -0.7]], bad: ['#f4fbff', '#a9b8a6', 1.6, '#fff0d2', 3.0, [-0.6, 1, -0.5]] }[id];
+s.add(new THREE.HemisphereLight(LICHT[0], LICHT[1], LICHT[2])); const so = new THREE.DirectionalLight(LICHT[3], LICHT[4]); const m = new THREE.Vector3(B / 2, 0, T / 2);
+so.position.copy(m).addScaledVector(new THREE.Vector3(...LICHT[5]).normalize(), 420); so.target.position.copy(m); so.castShadow = true; so.shadow.mapSize.set(4096, 4096); Object.assign(so.shadow.camera, { left: -250, right: 250, top: 250, bottom: -250, near: 50, far: 900 }); so.shadow.bias = -0.0006; so.shadow.normalBias = 0.5; s.add(so, so.target);
+const FA = ['#e5483c', '#2f7fd1', '#2f9e44', '#e09a1f', '#8e55c9'], autos = [];
+D.strecken.forEach((st, k) => { const P = st.pk, N = P.length, h = st.breite / 2, pos = [], idx = []; const V = P.map((p) => new THREE.Vector3(p[0], p[2] + 0.35, p[1]));
+  const band = (a, b, ya, yb, f) => { const po = [], ix = []; for (let i = 0; i <= N; i++) { const v = V[i % N], w = V[(i + 1) % N], u = V[(i - 1 + N) % N], dx = w.x - u.x, dz = w.z - u.z, l = Math.hypot(dx, dz) || 1, rx = -dz / l, rz = dx / l; po.push(v.x + rx * a, v.y + ya, v.z + rz * a, v.x + rx * b, v.y + yb, v.z + rz * b); if (i < N) ix.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(po, 3)); g.setIndex(ix); g.computeVertexNormals(); const me = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: f, side: THREE.DoubleSide, roughness: 0.8 })); me.castShadow = me.receiveShadow = true; s.add(me); };
+  if (st.teppich) { band(-h - 1.2, -h - 1.2, 0, 2.4, '#e23b30'); band(h + 1.2, h + 1.2, 0, 2.4, '#fbf8f1'); } else { band(-h, h, 0, 0, '#35363b'); band(-h - 1.2, -h, 0.05, 0.05, FA[k]); band(h, h + 1.2, 0.05, 0.05, FA[k]); band(-h - 1.2, -h - 1.2, -1.4, 2.4, '#f2ede2'); band(h + 1.2, h + 1.2, -1.4, 2.4, '#f2ede2'); }
+  const sg = new THREE.CylinderGeometry(0.7, 0.9, 1, 8), sm = new THREE.MeshStandardMaterial({ color: '#d9d2c4' }); for (const [x, zz, u, o, kx, kz] of st.stuetzen || []) { const c = new THREE.Mesh(sg, sm); c.scale.y = o - u; c.position.set(x, (o + u) / 2, zz); c.castShadow = true; s.add(c); }
+  const a = new THREE.Mesh(new THREE.BoxGeometry(3, 1.4, 1.8), new THREE.MeshStandardMaterial({ color: FA[k], roughness: 0.3 })); a.castShadow = true; s.add(a); const kv = new THREE.CatmullRomCurve3(V, true); autos.push({ a, kv, len: kv.getLength(), u: 0, id: st.id, x: 0, y: 0, z: 0 }); });
+const kam = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.5, 2500); let t = 0; const fest = q.get('k')?.split(',').map(Number), sicht = q.get('auto');
+const schritt = (dt) => { t += dt; for (const c of autos) { c.u = (c.u + dt * 34 / c.len) % 1; const p = c.kv.getPointAt(c.u), f = c.kv.getTangentAt(c.u); c.a.position.copy(p).y += 0.9; c.a.rotation.y = Math.atan2(-f.z, f.x); Object.assign(c, { x: p.x, y: p.y, z: p.z }); if (c.id === sicht) { kam.position.copy(p).addScaledVector(f, -11); kam.position.y += 5; kam.lookAt(p.x + f.x * 14, p.y + 1.5, p.z + f.z * 14); } } z.aktualisieren(dt, autos); };
+for (let k = 0; k < (+q.get('t') || 0) * 20; k++) schritt(0.05);
+let dreh = 0.5, w0 = null; addEventListener('pointerdown', (e) => (w0 = e.clientX)); addEventListener('pointerup', () => (w0 = null)); addEventListener('pointermove', (e) => { if (w0 !== null) { dreh += (e.clientX - w0) * 0.006; w0 = e.clientX; } });
+const bild = () => { if (fest) { kam.position.set(...fest.slice(0, 3)); kam.lookAt(...fest.slice(3, 6)); } else if (!sicht) { kam.position.set(B / 2 + Math.sin(dreh) * 420, 300, T / 2 + Math.cos(dreh) * 420); kam.lookAt(B / 2, 15, T / 2); } z.blickfrei(kam, B, T, H); r.render(s, kam); document.querySelector('#i').textContent = `${D.name}: ${Math.round(z.dreiecke)} Dreiecke, ${r.info.render.calls} Aufrufe, ${z.leben.dinge.length} lebendige Dinge`; };
+let alt = performance.now(); const lauf = (n) => { const dt = Math.min(0.05, (n - alt) / 1000); alt = n; if (!q.has('halt')) schritt(dt); if (!fest && !sicht && w0 === null) dreh += dt * 0.05; bild(); requestAnimationFrame(lauf); }; bild(); window.fertig = true; if (!q.has('halt')) requestAnimationFrame(lauf);
+</script>

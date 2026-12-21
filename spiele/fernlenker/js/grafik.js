@@ -82,7 +82,7 @@ export class Bildwerk {
     // Unschärfe in Bildhöhen gemessen, waagrecht auf gleiche Pixel umgerechnet
     this.tiltH.uniforms.richtung.value.set(h / b, 0);
     this.tiltV.uniforms.richtung.value.set(0, 1);
-    for (const p of [this.tiltH, this.tiltV]) p.uniforms.staerke.value = 0.0045;
+    for (const p of [this.tiltH, this.tiltV]) p.uniforms.staerke.value = 0.003;
   }
 
   // Thema der Strecke: Leuchtstärke, Unschärfe, Umgebung
@@ -90,7 +90,7 @@ export class Bildwerk {
     const th = st.thema;
     if (this.bloom) {
       this.bloom.strength = th.bloom ?? 0.3;
-      this.bloom.threshold = th.nacht ? 0.55 : 0.86;
+      this.bloom.threshold = th.nacht ? 0.55 : 0.95;
       this.bloom.radius = th.nacht ? 0.7 : 0.5;
       this.abstimmung.uniforms.saettigung.value = th.nacht ? 1.2 : th.boden === 'schnee' ? 1.05 : 1.14;
       this.abstimmung.uniforms.warm.value.set(...(th.nacht ? [0.98, 0.98, 1.06] : th.boden === 'schnee' ? [0.99, 1.0, 1.03] : [1.04, 1.0, 0.95]));
@@ -104,7 +104,7 @@ export class Bildwerk {
   // Kleine Himmelsszene, aus der die Spiegelungen (Lack, nasser Asphalt, Eis) entstehen
   umgebungBauen(th) {
     const s = new THREE.Scene();
-    const oben = new THREE.Color(th.himmel[0]), unten = new THREE.Color(th.himmel[1]), boden = new THREE.Color(th.umgebung[1]);
+    const [ho, hu] = th.spiegel || th.himmel, oben = new THREE.Color(ho), unten = new THREE.Color(hu), boden = new THREE.Color(th.umgebung[1]);
     const kugel = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false,
       uniforms: { oben: { value: oben }, unten: { value: unten }, boden: { value: boden } },
@@ -131,6 +131,9 @@ export class Bildwerk {
     return env;
   }
 
+  // Schärfeband dorthin legen, wo die eigenen Autos sind (0 = unten, 1 = oben); ohne Autos in die Mitte
+  fokus(y) { if (!this.composer) return; for (const p of [this.tiltH, this.tiltV]) { const m = p.uniforms.mitte; m.value += (Math.min(0.72, Math.max(0.28, y)) - m.value) * 0.12; } }
+
   zeichne(szene, kamera) {
     if (!this.composer) { this.renderer.render(szene, kamera); return; }
     this.renderPass.scene = szene; this.renderPass.camera = kamera;
@@ -147,10 +150,27 @@ export function umgebungSetzen(obj, env) {
   });
 }
 
+// Welcher Anteil der Strecke ist aus dieser Richtung verdeckt (von Möbeln, von anderen Hochbahnen)?
+function verdeckung(st, r) {
+  let zu = 0, n = 0; const platten = st.raum.platten || [];
+  for (let i = 0; i < st.N; i += 5) { const p = st.P[i]; n++;
+    const da = platten.some(([x, z, b, t, h]) => { if (h < p.y + 2) return false; for (const f of [0.35, 0.7, 1]) { const d = (h - p.y) * f / r.y; if (Math.abs(p.x + r.x * d - x) < b / 2 && Math.abs(p.z + r.z * d - z) < t / 2) return true; } return false; })
+      || st.raum.strecken.some((s) => { for (let k = 0; k < s.punkte.length; k += 2) { const q = s.punkte[k]; if (q[2] < p.y + 5) continue; const d = (q[2] - p.y) / r.y; if ((p.x + r.x * d - q[0]) ** 2 + (p.z + r.z * d - q[1]) ** 2 < 64) return true; } return false; });
+    if (da) zu++; }
+  return zu / n;
+}
+// Blickrichtung mit der freiesten Sicht. Steiler schaut die Kamera nur, wo es sich lohnt: flach sieht man mehr vom Zimmer
+function blickWaehlen(st) {
+  let best = null; for (const grad of [58, 66, 74, 80]) for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4, n = (grad * Math.PI) / 180, r = new THREE.Vector3(-Math.sin(a) * Math.cos(n), Math.sin(n), -Math.cos(a) * Math.cos(n));
+    const wert = verdeckung(st, r) + (grad - 58) * 0.006 + (k % 2 ? 0.05 : 0); if (!best || wert < best.wert - 1e-6) best = { wert, azimut: a, neigung: n }; }
+  return best;
+}
+
 // ---------- Feste Kamera über der ganzen Strecke ----------
 // Sucht Blickrichtung und Abstand so, dass jeder Punkt der Strecke (mit Banden) ins Bild passt.
 export function uebersichtBerechnen(st, aspect, opt = {}) {
-  const neigung = opt.neigung ?? (58 * Math.PI) / 180; // Blickwinkel über dem Boden
+  const wahl = st.raum ? (st.blickwahl ||= blickWaehlen(st)) : null;
+  const neigung = opt.neigung ?? wahl?.neigung ?? (58 * Math.PI) / 180; // Blickwinkel über dem Boden
   const fov = opt.fov ?? 38;
   const rand = st.breite / 2 + BANDE_ABSTAND + 1.2;
   const punkte = [];
@@ -161,7 +181,7 @@ export function uebersichtBerechnen(st, aspect, opt = {}) {
   }
   const kam = new THREE.PerspectiveCamera(fov, aspect, 1, 2000);
   const v = new THREE.Vector3();
-  const versuche = opt.richtungen ?? [0, Math.PI / 2, Math.PI, -Math.PI / 2];
+  const versuche = opt.richtungen ?? (wahl ? [wahl.azimut] : null) ?? [0, Math.PI / 2, Math.PI, -Math.PI / 2];
   let best = null;
   for (const azimut of versuche) {
     const ziel = new THREE.Vector3(st.grenzen.mitteX, 0, st.grenzen.mitteZ);
