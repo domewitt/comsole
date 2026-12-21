@@ -11,7 +11,7 @@ import { mitLoch } from './guckloch.js';
 const KACHEL = 110; // Kantenlänge der Blöcke, in die Festes zusammengefasst wird (fürs Weglassen außerhalb des Bildes)
 const WAND = /^(wand_[nswo]|decke)$/;
 
-function umbauen(geo, mat, m4, welt) {
+export function umbauen(geo, mat, m4, welt) {
   const g = new THREE.BufferGeometry(), P = geo.attributes.position, N = geo.attributes.normal, C = geo.attributes.color, n = P.count;
   const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), f1 = new Uint16Array(n * 3), f2 = new Uint16Array(n * 3), wt = new Uint8Array(n * 4), ruhe = new Float32Array(n * 3);
   const v = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(m4), wm = welt || m4;

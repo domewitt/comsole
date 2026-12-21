@@ -19,7 +19,7 @@ export default {
     { id: 'wannenrandoval', name: 'Wannenrand-Oval', art: 'oval', text: 'Einmal rund um die Wanne auf dem gefliesten Rand: Buckel, Shampooflasche im Weg, Tunnel unter dem Handtuch', breite: 11, mitte: 'wanne',
       vorbild: 'Waschbecken-Oval aus 2.0, der Wannenform angepasst', start: { x: 36, z: 22, richtung: 0, hoehe: 27 },
       befehle: [['g', 20], ['K'], ['g', 20], ['O', 1], ['g', 34], ['k', 90, 14], ['g', 14], ['B'], ['g', 20], ['k', 90, 14], ['g', 30], ['h', 20, 1.4], ['g', 24], ['K'], ['k', 90, 14], ['T'], ['g', 34], ['T'], ['k', 90, 14]] },
-    { id: 'fliesenkart', name: 'Fliesen-Kart', art: 'kart', text: 'Nasse Fliesen: Tunnel unter dem Waschtisch, eine Treppe aus Ecken und drei Haarnadeln, außen an zwei Kehren liegt Badesalz statt Bande', breite: 10, grip: 0.85,
+    { id: 'fliesenkart', name: 'Badfliesen-Kart', art: 'kart', text: 'Nasse Fliesen: Tunnel unter dem Waschtisch, eine Treppe aus Ecken und drei Haarnadeln, außen an zwei Kehren liegt Badesalz statt Bande', breite: 10, grip: 0.85,
       vorbild: 'Kartbahn Genk: lange Gerade, Spitzkehren und Zickzack im Infield', start: { x: 190, z: 280, richtung: 0, hoehe: 0 },
       befehle: [['g', 40], ['K'], ['g', 40], ['B'], ['g', 70], ['k', -90, 16], ['T'], ['g', 147.46], ['T'], ['Z', 32], ['k', -180, 10], ['g', 10],
         ['k', 90, 10], ['g', 6], ['k', -90, 10], ['g', 6], ['k', 90, 10], ['g', 6], ['k', -90, 10], ['g', 6], ['k', 90, 10], ['g', 6], ['k', -90, 10], ['g', 6],

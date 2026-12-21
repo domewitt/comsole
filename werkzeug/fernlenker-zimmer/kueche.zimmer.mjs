@@ -74,7 +74,7 @@ export default {
       ],
     },
     {
-      id: 'esstischberg', name: 'Esstisch-Berg', art: 'berg',
+      id: 'esstischberg', name: 'Frühstücks-Berg', art: 'berg',
       text: 'Vom Fliesenboden über die Stühle hinauf auf den Esstisch und in Schlangenlinien über die eigene Bahn zurück',
       vorbild: 'Mount Panorama Bathurst (Hell Corner, Mountain Straight, The Cutting, Skyline, The Esses, Forrest’s Elbow, Conrod Straight, The Chase)',
       breite: 10,

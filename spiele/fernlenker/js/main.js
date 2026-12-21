@@ -17,7 +17,7 @@
 //   funke { t:'cs', m, dabei, r, n, ru, rn, it, me, … }  Bildschirm -> Handy: Platz, Runde, Gegenstand, Meldung
 import * as THREE from 'three';
 import { STRECKEN, baueStrecke, finde, punktBei } from './strecken.js';
-import { Auto, PHYSIK, AUTOTYPEN, autoTyp } from './auto.js';
+import { Auto, PHYSIK, AUTOTYPEN, autoTyp, autosLaden } from './auto.js';
 import { Effekte } from './effekte.js';
 import { Waffen, ITEMS, MAX_ITEMS, zieheItem } from './waffen.js';
 import { weltVon, WELTEN } from './welten.js';
@@ -637,8 +637,9 @@ function fremdNachfuehren(a, dt) {
   a.dreh = n.zustand & 1 ? 0.2 : 0; a.turbo = n.zustand & 2 ? 0.2 : 0; a.schild = n.zustand & 4 ? 0.2 : 0; a.stoer = n.zustand & 8 ? 0.2 : 0; a.klein = n.zustand & 32 ? 0.2 : 0; a.klebe = n.zustand & 64 ? 0.2 : 0;
 }
 
+const rekordId = (st) => '3:' + st.thema + ':' + st.id; // Fassung 3: neue Strecken, neue Bestenliste
 function rekordMerken(a) {
-  const id = STRECKEN[rennen.strecke].id + '@' + rennen.stufe; // Rekorde je Schwierigkeit: die Klassen sind verschieden schnell
+  const id = rekordId(STRECKEN[rennen.strecke]) + '@' + rennen.stufe; // Rekorde je Schwierigkeit: die Klassen sind verschieden schnell
   const r = rekorde[id] || {};
   // Wer und mit welchem Auto (für die Bestenliste)
   const wer = { name: a.name, auto: a.typ ? a.typ.name : '' };
@@ -930,7 +931,7 @@ function zeigeMenue() {
   } else if (modus === 'bestenliste') {
     // Rekorde aller Strecken eines Zimmers für eine Schwierigkeit: beste Runde und bestes Rennen mit der eingestellten Rundenzahl
     const bl = einst.bl || (einst.bl = { welt: Math.floor(einst.strecke / 5), stufe: einst.stufe });
-    const zahl = Object.keys(rekorde).filter((k) => k.endsWith('@' + bl.stufe) && rekorde[k].runde).length;
+    const zahl = Object.keys(rekorde).filter((k) => k.startsWith('3:') && k.endsWith('@' + bl.stufe) && rekorde[k].runde).length;
     html += `<h2>Bestenliste</h2>`;
     punkt('Zimmer', `<span class="welt" style="--f:${WELTEN[bl.welt].farbe}">${WELTEN[bl.welt].name}</span>`, (r) => { bl.welt = (bl.welt + (r || 1) + WELTEN.length) % WELTEN.length; }, { werte: true });
     punkt('Schwierigkeit', `<span class="stufe s${bl.stufe}">${STUFEN[bl.stufe].name} ${'●'.repeat(bl.stufe + 1)}${'○'.repeat(STUFEN.length - 1 - bl.stufe)}</span>`, (r) => { bl.stufe = (bl.stufe + (r || 1) + STUFEN.length) % STUFEN.length; }, { werte: true });
@@ -938,7 +939,7 @@ function zeigeMenue() {
     const wer = (w) => (w ? `<small class="wer">${esc(w.name)}${w.auto ? ' · ' + esc(w.auto) : ''}</small>` : '');
     html += `<table class="besten"><tr><th>Strecke</th><th class="r">Beste Runde</th><th class="r">Bestes Rennen</th></tr>`;
     for (let k = 0; k < 5; k++) {
-      const nr = bl.welt * 5 + k, st = STRECKEN[nr], rek = rekorde[st.id + '@' + bl.stufe] || {};
+      const nr = bl.welt * 5 + k, st = STRECKEN[nr], rek = rekorde[rekordId(st) + '@' + bl.stufe] || {};
       const rr = rundenFuer(nr, einst.runden), rk = 'rennen' + einst.runden, rkCup = 'rennen' + rr;
       // Im Einzelrennen zählt die eingestellte Rundenzahl; sonst das Meisterschaftsrennen (Ovale ×2, Achten ×1,5)
       const rennenText = rek[rk] ? `${zeitText(rek[rk])}${wer(rek[rk + 'Wer'])}` : rr !== einst.runden && rek[rkCup] ? `${zeitText(rek[rkCup])}<small class="wer">${rr} Runden${rek[rkCup + 'Wer'] ? ' · ' + esc(rek[rkCup + 'Wer'].name) : ''}</small>` : '–';
@@ -965,7 +966,7 @@ function zeigeMenue() {
     const cupAn = gast && lobby ? lobby.cup : !!cup;
     html += `<h2>${cupAn ? 'Meisterschaft' : 'Einzelrennen'}</h2>`;
     if (!cupAn) {
-      const rek = rekorde[st.id + '@' + einst.stufe], welt = Math.floor(nrJetzt / 5), w = weltVon(nrJetzt);
+      const rek = rekorde[rekordId(st) + '@' + einst.stufe], welt = Math.floor(nrJetzt / 5), w = weltVon(nrJetzt);
       punkt('Zimmer', `<span class="welt" style="--f:${w.farbe}">${w.name}</span>`, (r) => { einst.strecke = ((welt + (r || 1) + WELTEN.length) % WELTEN.length) * 5 + (einst.strecke % 5); vorschauStarten(einst.strecke); lobbySenden(); }, { werte: true, aus: gast });
       punkt('Strecke', `${st.name} <small>${ARTNAMEN[st.art]}</small>`, (r) => { einst.strecke = welt * 5 + ((einst.strecke % 5) + (r || 1) + 5) % 5; vorschauStarten(einst.strecke); lobbySenden(); }, { werte: true, aus: gast });
       html += `<div class="info">${st.text}${rek ? ` · Rekord: Runde ${zeitText(rek.runde)}${rek['rennen' + einst.runden] ? `, ${einst.runden} Runden ${zeitText(rek['rennen' + einst.runden])}` : ''}` : ''}</div>`;
@@ -1487,6 +1488,7 @@ function schleife(t) {
 function blickSetzen(kamera, autos, x, y, b, h) {
   const st = spiel.strecke; if (st.zimmer) st.zimmer.blickfrei(kamera, st.raum.groesse[0], st.raum.groesse[1], st.raum.decke);
   if (autos.length) lochSetzen(kamera, autos, x, y, b, h); else lochAus();
+  bildwerk.fokus(autos.length ? autos.reduce((m, a) => m + ecke.set(a.x, a.y, a.z).project(kamera).y * 0.5 + 0.5, 0) / autos.length : 0.5);
 }
 function zeichnen(t, dt) {
   if (!spiel.strecke) return;
@@ -1517,6 +1519,7 @@ function zeichnen(t, dt) {
 
 // ---------- Start ----------
 async function start() {
+  await autosLaden();
   groesse();
   document.getElementById('laden').remove();
   const nr = Math.max(0, Math.min(STRECKEN.length - 1, +(PARAM.get('strecke') ?? einst.strecke) || 0));

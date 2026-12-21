@@ -82,7 +82,7 @@ export class Bildwerk {
     // Unschärfe in Bildhöhen gemessen, waagrecht auf gleiche Pixel umgerechnet
     this.tiltH.uniforms.richtung.value.set(h / b, 0);
     this.tiltV.uniforms.richtung.value.set(0, 1);
-    for (const p of [this.tiltH, this.tiltV]) p.uniforms.staerke.value = 0.0045;
+    for (const p of [this.tiltH, this.tiltV]) p.uniforms.staerke.value = 0.003;
   }
 
   // Thema der Strecke: Leuchtstärke, Unschärfe, Umgebung
@@ -130,6 +130,9 @@ export class Bildwerk {
     kugel.geometry.dispose(); kugel.material.dispose();
     return env;
   }
+
+  // Schärfeband dorthin legen, wo die eigenen Autos sind (0 = unten, 1 = oben); ohne Autos in die Mitte
+  fokus(y) { if (!this.composer) return; for (const p of [this.tiltH, this.tiltV]) { const m = p.uniforms.mitte; m.value += (Math.min(0.72, Math.max(0.28, y)) - m.value) * 0.12; } }
 
   zeichne(szene, kamera) {
     if (!this.composer) { this.renderer.render(szene, kamera); return; }
