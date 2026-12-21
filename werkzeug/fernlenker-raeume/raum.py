@@ -2371,7 +2371,10 @@ def stuetze_form(t, z, s, k, st):
 
 
 def strecken_vorschau(z):
+    nur = os.environ.get('NUR_STRECKE')   # für Einzelbilder: nur diese Strecke zeigen
     for k, s in enumerate(z.strecken):
+        if nur and s['id'] != nur:
+            continue
         t = Teil('strecke_' + s['id'], sammlung='strecken_vorschau', kante=60)
         P = [V((p[0], p[2] + 0.35, p[1])) for p in s['pk']]
         N = len(P)
@@ -2417,7 +2420,7 @@ def strecken_vorschau(z):
                     # Kiesbett als Wanne: Kies, darunter eine Platte, außen eine Bande, an den Enden zu
                     q3 = seite * (halb + 1.2 + 9)
                     q4 = seite * (halb + 1.9 + 9)
-                    tief, hoch, senk = V((0, 1.7, 0)), V((0, 2.6, 0)), V((0, 0.1, 0))
+                    tief, hoch, senk = V((0, 1.7, 0)), V((0, 2.6, 0)), V((0, 0.03, 0))   # knapp unter der Fahrbahn, aber über Teppichen (0,3)
                     ecke = lambda k, qq, dy: t.bm.verts.new(P[k] + R[k] * qq + dy)
                     f = t.face([ecke(i, q, -senk), ecke(j, q, -senk), ecke(j, q3, -senk), ecke(i, q3, -senk)], 'Kies')
                     f.normal_update()

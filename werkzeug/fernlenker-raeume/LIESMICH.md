@@ -338,3 +338,5 @@ Frühstückstisch (Teller, Becher) zeigen in der Nahaufnahme ihre Facetten; Glas
 - **Stützen** kommen fertig gerechnet aus `../fernlenker-zimmer/stuetzen.mjs` (`s['stuetzen']` in `daten.json`). `raum.py` stellt sie nur auf, `stuetze_form` darf ein Zimmer überschreiben (Küche: jedes dritte Paar ein Dosenstapel), höchstens Radius 1.4. `z.frei()` hält Kleinkram und Beine von ihnen fern.
 - **Dichte Prüfung** (`pruefe_dicht`): Nach jedem Bau wird der ganze Fahrraum jeder Strecke samt Banden gegen das fertige Modell geschnitten, ebenso jede Stütze. Gemeldet wird der Abstand zur Fahrbahnkante, negativ heißt mitten auf der Fahrbahn. Einzelne Strahlen reichen nicht, sie übersehen Stuhlbeine.
 - **Flächengleiche Klötze** rendern schwarz und flimmern im Spiel. `klotz` macht deshalb jeden Klotz im Grundriss unmerklich größer als den vorigen.
+- **`NUR_STRECKE=<id>`** (Umgebungsvariable) zeigt in den Bildern nur diese eine Strecke.
+- **Straßenteppich:** Der Druck entsteht aus der Strecke mit `teppich: 'strassenteppich'`. Wird der Kurs geändert, wandern Straßen, Häuser, Hafen und Casino von selbst mit.
