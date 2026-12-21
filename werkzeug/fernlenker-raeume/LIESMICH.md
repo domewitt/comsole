@@ -189,3 +189,146 @@ enthalten. Licht abstimmen wie beim Wohnzimmer über `SONNE` (Standard 6) und `H
 Noch schwach: Der Teich ist von Steg und Oval fast ganz bedeckt (nur zwei schmale Wasserstreifen sichtbar); Blätter sind
 stilisiert (Salat aus gewölbten Einzelblättern, Hecke als Block mit Beulen); Grasbüschel im Autoblick sind dort dichter
 gesetzt als im übrigen Rasen.
+
+## Badezimmer (`bau_bad.py`)
+
+Frisch geputztes Bad am Morgen: weiches, warmes Licht durch ein Milchglasfenster über der Wanne, aquafarbene Metro-Fliesen
+bis Brusthöhe mit Korallenfries, darüber cremefarbene Wand. `bau_bad.py` ersetzt `material` (Zusätze `tr`, `ior`, `sss`,
+`schattenfrei`), `muster` (Fliesen, Frottee, Flausch, Schwamm, Schaum, beschlagener Spiegel), `exportiere` (schattenfreies
+Milchglas wird für den Export auf reines Principled umgehängt), `huelle`, `wanddeko`, `kleinkram`, `auto_kamera`, `buehne`
+und `ansichten` und hängt eigene Bau-Funktionen vorn in `BAUPLAN` ein. `raum.py` ist unverändert. Bilder:
+`bad-ueberblick.png` (Süd-, Westwand und Decke ausgeblendet), `bad-auto.png` (auf Randhöhe über der Wanne: Schaumberge,
+Spielzeugboot, Handtuchbogen über dem Tunnel, Fenster), `bad-detail.png` (Waschtisch: Aufsatzbecken, Zahnputzbecher,
+Seifenspender, Zahnpasta, Seifenschale, beschlagener Spiegel mit frei gewischter Stelle).
+
+```
+bad
+├─ boden        große Bodenfliesen 15 × 15 (Fugen nur im Render)
+├─ wand_n/o/s/w Metro-Fliesen bis 62 (in der Dusche bis 112), Korallenfries, Farbe darüber; Milchglasfenster über der
+│               Wanne mit gefliester Bank (Pflanze, Muschel, Windlicht), Tür an freier Wandstelle, Spiegel mit
+│               Teakrahmen und Lichtleiste über dem Waschtisch, Spülplatte, Papierhalter, Wandbord, Haken mit Handtuch
+├─ wanne        Einbauwanne mit breitem, ebenem Cremefliesen-Rand auf h (Öffnung aus dem Oval berechnet), Wasser,
+│               Schaumberge aus Blasen, Spielzeugboot (Bullaugen als Chromringe), Handtuch als Bogen über dem Tunnel
+├─ klo          Wand-WC, Deckel oben auf h
+├─ korb         Weidenkorb mit schrägem Deckel, Handtuchzipfel
+├─ regal        Holzregal, Böden aus „Fächer bei“, gerollte und gefaltete Handtücher, Badekugeln, Pflanze
+├─ waschtisch   Marmorplatte auf h über Holzunterschrank, Aufsatzbecken wo frei, Wandarmaturen, Kleinkram, Gästetuch;
+│               unter der Platte bleibt die Kartbahn frei
+├─ hocker       runder Holzhocker mit gefalteten Handtüchern und Seife
+├─ heizung      Handtuchheizkörper mit Badetuch
+├─ matte        Hochflor-Badematte, 0,3 dick (statt h = 1: über ihr fahren Strecken auf y = 0)
+├─ dusche       Duschfläche 0,15 (bündig, aus demselben Grund), Rinne, Glaswand an freier Stelle, Regenbrause,
+│               Glasbord mit Flaschen ohne Schrift, Schaumwolke
+└─ kleinkram    Badelatschen, Stapelbecher, Ersatzrollen, Klobürste, Waage, Schwamm, Pfützen, Wassertropfen auf
+                Boden und Fliesen
+```
+
+Badesalz/Schaumpolster (Kiesbetten) zeigt die Vorschau in Rosa (`Kies` überschrieben). Licht abstimmen über `FENSTER`
+(Standard 6e5), `SONNE` (10), `SONNE_WINKEL` (10), `SPIEGELLICHT`, `HIMMEL` (0,55); Kameras zum Testen über
+`BAD_UEBERBLICK`, `BAD_AUTO`, `BAD_DETAIL` (`x,y,z,zx,zy,zz[,linse]`) und `BAD_AUS`.
+
+| Zimmer | Dreiecke | GLB |
+|---|---|---|
+| bad | 47 056 | 1,5 MB (keine Texturen) |
+
+Noch schwach: Der Autoblick ist eher pastellig und kontrastarm; die Badematte wirkt im Überblick flach, der Hochflor kommt
+nur im Render als Muster; Schaum besteht im GLB aus vielen Halbkugeln (gut 10 000 Dreiecke).
+
+## Spielzimmer (`bau_spielzimmer.py`)
+
+Helles Kinderzimmer am Vormittag: mintgrün gestreifte Tapete, gelbe Akzentwand hinter dem Hochbett, Morgensonne durchs
+Fenster über dem Schreibtisch (`SONNE` Standard 35, `HIMMEL` 0,55). `bau_spielzimmer.py` ersetzt `huelle`, `wanddeko`,
+`kleinkram`, `buehne`, `auto_kamera` und `ansichten`, umhüllt `strecken_vorschau` und hängt eigene Bau-Funktionen
+vorn in `BAUPLAN` ein. `raum.py` ist unverändert. Bilder: `spielzimmer-ueberblick.png`, `spielzimmer-auto.png` (im
+Bällebad neben dem Steg, Blick die Rutsche hinauf zum Hochbett), `spielzimmer-detail.png` (Schreibtisch: Malblock,
+Buntstiftbecher, Pilzlampe).
+
+```
+spielzimmer
+├─ schreibtisch     Buchenplatte, Pilzlampe, gepunkteter Stiftebecher, Malblock mit Kritzeleien, lose Buntstifte
+├─ murmelbahn       Holzgestell mit Zickzack-Rinnen, Trichter, Glöckchen, Murmeln
+├─ regal            Würfelregal 2 × 4 mit Stoffboxen, Spielen, Büchern, Wolkenkissen, Xylofon obendrauf
+├─ strassenteppich  Straßen, Zebrastreifen, Häuser von oben, Park mit Teich
+├─ puzzlematte      4 × 4 verzahnte Schaumstoffteile
+├─ spielplatte      Sperrholzplatte auf Holzböcken, Rasen-Innenfeld mit Linien
+├─ burg             Bauklotzburg: Mauern, Torbogen, Zinnen, Türme mit Kegeldächern und Wimpeln
+├─ truhe            blaue Spielzeugtruhe mit Sternen, Seilgriffe
+├─ trampolin        Polsterrand in Rot/Weiß, Sprungtuch, U-Beine
+├─ sitzsack         orange Birnenform mit Falten, Sternkissen
+├─ kiste            offene Holzkiste voller Bauklötze
+├─ hochbett, leiter Pfosten, Lattenrost, Matratze auf h, Rausfallschutz nur wo frei, Bettdecke mit Autodruck
+├─ spieltisch, hocker1/2  Tisch unter dem Bett, Pilzhocker (Farbe aus den Details)
+├─ rutsche          gelbe Wellenrutsche entlang der Strecke, roter Rand
+├─ baellebad        Polsterrand, Steg auf Streckenhöhe, Bälle (nur obere Hälften; nah an der Autokamera feiner)
+└─ kleinkram        Holzeisenbahn, Bauklötze, Noppensteine, Kreisel, Malblock, Papierflieger, Murmeln, Bälle
+```
+
+Abweichung: Teppich und Puzzlematte (h = 1) sind nur 0,3 dick, weil Strecken bei y = 0 über sie fahren; `pruefe`
+meldet deshalb 2 Punkte des Puzzle-GP auf der Matte (Rampe bei y = 1 über 0,3). In der Vorschau entfallen
+Tunnelröhren, die zu mindestens 70 % unter einem `tisch`-Möbel liegen (die Spielplatte ist dort der Tunnel). Die
+Kiesbetten bekommen je nach Text eigene Vorschau-Materialien: Noppensteine, Sand, Bauklötze, Bällebad-Bälle.
+
+| Zimmer | Dreiecke | GLB |
+|---|---|---|
+| spielzimmer | 52 196 | 1,6 MB (keine Texturen) |
+
+Noch schwach: Der Sitzsack bleibt eine eher glatte Form; die Murmelbahn wirkt zwischen den Streckenstützen gedrängt;
+im Autoblick nimmt der Steg links viel Bild ein.
+
+
+## Küche (`bau_kueche.py`)
+
+Große Wohnküche am Morgen: Sonne fällt durchs Sprossenfenster über der Spüle (Volant im roten Vichy-Karo),
+warmweiße Bodenfliesen 30 × 30 cm mit grauen Fugen, Metro-Fliesenspiegel in Mint bis unter die Hängeschränke,
+butterfarbene Wände, am Essplatz Apricot. `bau_kueche.py` ergänzt `MAT`, ersetzt `muster` (zusätzlich `fliesen`,
+`metro`, `koernig`), `wand_richtung` (bei Eckmöbeln gewinnt die Wand an der langen Seite), `huelle`, `wanddeko`,
+`kleinkram`, `strecken_vorschau`, `buehne`, `auto_kamera` und `ansichten` und hängt eigene Bau-Funktionen vorn in
+`BAUPLAN` ein. Alles richtet sich nach den Daten: Spüle und Kochfeld (`Kochfeld … bei z 95`) sitzen in der Zeile, in
+der sie liegen; Hängeschränke beginnen auf der `Unterkante h …`; Glasböden des Kühlschranks und Regalbretter kommen
+aus den Details; die Tür steht dort, wo `stimmung` sie nennt (`Tür … (x 300–345)`); Kiesbetten zählen für `frei()`
+mit (dort steht keine Deko).
+
+```
+kueche
+├─ boden        Fliesen (Fugen nur im Render)
+├─ wand_n       Fenster mit Volant, Tür mit Lichtschalter, Fliesenspiegel, Hängeschränke links und rechts vom Fenster,
+│               Schrank über dem Kühlschrank, Küchenuhr (zehn nach sieben), Pinnwand mit Zetteln, Steckdosen
+├─ wand_w       Fliesenspiegel, Hängeschränke, Edelstahl-Dunstabzug über dem Kochfeld, Steckdose
+├─ wand_s/o     Fußleisten (wand_o in Apricot hinter dem Essplatz)
+├─ decke        zwei blaue Emaille-Pendelleuchten über dem Esstisch (aus)
+├─ zeile_oben   weiße Unterschränke (Schubladen, Türen, Spülmaschine), Eichenplatte mit Ausschnitt für die Spüle;
+│               Kaffeemaschine mit halbvoller Kanne, Wasserkocher, Schneidebrett mit Brot, Eierkarton, Spülmittel, Schwamm
+├─ spuele       Edelstahlbecken bündig (Rand auf h, 10 tief), Schwanenhals-Hahn mit Tropfen
+├─ fensterbank  heller Stein, Basilikum und Schnittlauch (mit Blüten) in Terrakottatöpfen
+├─ zeile_links  Unterschränke, Backofen (Sichtfenster leuchtet schwach), Ceranfeld bündig in der Platte, zwei
+│               Emailletöpfe (einer mit Suppe und Kochlöffel), Geschirrtuch und Topflappen am Ofengriff,
+│               Steinguttopf mit Kochlöffeln, Öl, Salz und Pfeffer
+├─ kuehlschrank mintfarbener French-Door-Kühlschrank: Türen offen (Winkel so gewählt, dass keine Strecke berührt
+│               wird), Türfächer mit Flaschen, Glasböden, Gemüseschubladen, Erdbeertorte, Eier, Käse, Licht;
+│               Kinderzeichnung (Haus, Sonne, rotes Auto, keine Schrift) und Magnete an der freien Seitenwand
+├─ kuehlfach    befahrener Glasboden auf h; Milchflasche in der Haarnadel, Butterdose, Joghurtbecher (wo frei)
+├─ insel        salbeigrün, Fronten auf beiden Längsseiten, Eichenplatte; Brotkasten und Obstschale nur wo frei
+├─ hochschrank  taubenblauer Vorratsschrank mit Kassettentüren, Weidenkorb obendrauf, Besen und Kehrschaufel
+├─ esstisch     Eichentisch mit Läufer und Obstschale, Frühstück an der Bankseite (Brötchen mit Marmelade,
+│               Kaffeebecher, Ei im Eierbecher, Marmeladenglas, Krümel), Kerze
+├─ bank         Wangenbank mit Kissen im Vichy-Karo (Oberseite auf h)
+├─ stuhl1/2     Sitz auf h, Vorderbeine, Streben; lehne1/2: Pfosten (zugleich Hinterbeine), Kopfbrett, Sprossen
+├─ regal        zwei Eichenbretter mit Konsolen: Vorratsgläser, Gewürzbänkchen, Rührschüsseln, Kochbücher (ohne
+│               Schrift), Krug mit Kochlöffeln, Efeutute mit hängenden Ranken
+└─ kleinkram    Kochlöffel mit Suppenklecks vor dem Herd, Brotkrümel unter dem Tisch, Apfel und Schneebesen mit
+                Mehl im Autoblick, Fußmatte vor der Tür, Napf-Paar
+```
+
+Strecken-Vorschau (nicht im GLB): Die Kiesbetten sind nach Strecke eingefärbt (Reis, Zucker, Mehl, gestoßenes Eis;
+Sorte aus dem Streckentext, sonst nach Art), der Tunnel des Grand Prix ist eine Küchenrolle, und statt der Stangen
+tragen Stapel Konservendosen (bei wenig Höhe Kochbücher) die Hochbahnen. Licht: Morgensonne `SONNE` (Standard 19),
+`HIMMEL` (Standard 0,55), dazu ein Licht im offenen Kühlschrank. Kameras: Autoblick von der Essplatzseite über
+Apfel und Schneebesen zur Insel und zum Fenster, Detail auf das Frühstück am Esstisch.
+
+| Zimmer | Dreiecke | GLB |
+|---|---|---|
+| kueche | 55 263 | 1,85 MB (keine Texturen) |
+
+Noch schwach: Im Autoblick dominieren die Dosenstapel unter den Hochbahnen; der Grand Prix ragt in der Haarnadel bei
+x 204–206 ein bis drei Einheiten in die linke Kühlschrankwand (aus den Daten, nicht im Bau korrigiert); Kleinteile am
+Frühstückstisch (Teller, Becher) zeigen in der Nahaufnahme ihre Facetten; Glasinhalte lesen sich durch das Glas nur schwach.
