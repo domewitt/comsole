@@ -56,6 +56,8 @@ export async function autosLaden() {
 }
 const knotenName = (n) => /^(antenne|nummer|nummer_seite_[lr])$/.test(n);
 
+const BANDE_REIBUNG = 0.6; // Anteil des Tempos je Sekunde, den Schrammen an der Bande kostet: mit Vollgas bleiben gut 90 %
+
 export function baueModell(farbe, nummer, qualitaet = 1, typ = AUTOTYPEN[0]) {
   if (!schattenTex) {
     schattenTex = T.schattenFleck();
@@ -156,6 +158,7 @@ export class Auto {
     if (this.klebe > 0) this.klebe -= dt;
     if (this.klein > 0) this.klein -= dt;
     if (this.huepf > 0) this.huepf -= dt;
+    if (this.rutsch > 0) this.rutsch -= dt; // nasser Boden, von der Pfanne geschoben
     if (this.fertig && !this.mein && !this.ki) gas = Math.min(gas, 0.5);
     if (this.schutz > 0) this.schutz -= dt;
     if (this.turbo > 0) this.turbo -= dt;
@@ -199,7 +202,7 @@ export class Auto {
         this.driftZeit = 0;
       }
       // Seitenführung: Eis rutscht, Asphalt klebt
-      const grip = P.grip * Math.sqrt(kl) * thGrip * ty.grip * (neben ? 0.75 : 1) * (this.dreh > 0 ? 0.25 : 1) * (1 - P.drift * this.drift);
+      const grip = P.grip * Math.sqrt(kl) * thGrip * ty.grip * (neben ? 0.75 : 1) * (this.dreh > 0 ? 0.25 : 1) * (this.rutsch > 0 ? 0.3 : 1) * (1 - P.drift * this.drift);
       vr *= Math.exp(-grip * dt);
       if (this.drift > 0.2) vf -= Math.sign(vf) * Math.abs(vr) * 0.18 * this.drift * dt; // Quertreiben kostet etwas Tempo
       // Lenken: im Stand gar nicht, bei mittlerem Tempo am stärksten
@@ -233,6 +236,7 @@ export class Auto {
     // Bande
     // Die Bande steht an Kiesbetten weiter außen. Vom Kies zurück auf die Bahn geht es über die Querwand am Ende weich hinein
     const weit = info.quer > 0 ? st.grenzeR[info.i] : st.grenzeL[info.i], grenze = weit - P.radius * 0.8;
+    if (Math.abs(info.quer) > grenze - 0.12 && this.boden) { const f = 1 - BANDE_REIBUNG * dt; this.vx *= f; this.vz *= f; } // schrammt an der Bande
     if (Math.abs(info.quer) > grenze) {
       const s = Math.sign(info.quer), r = st.R[info.i];
       const zuviel = Math.abs(info.quer) - grenze;
@@ -240,8 +244,8 @@ export class Auto {
       this.x -= r.x * s * schieb; this.z -= r.z * s * schieb;
       const vn = this.vx * r.x * s + this.vz * r.z * s; // Tempo in die Bande hinein
       if (vn > 0) {
-        // Banden sind Gleitflächen: Wer sich anlehnt oder flach hineinfährt, rutscht ohne Tempoverlust daran entlang.
-        // Nur wer steil hineinknallt, verliert Schwung. Bremsen soll allein das Kiesbett.
+        // Wer sich an die Bande lehnt oder flach hineinfährt, gleitet daran entlang und verliert nur ein bisschen Tempo.
+        // Wer steil hineinknallt, verliert mehr. Der Straßenrand davor bremst gar nicht, richtig langsam macht das Kiesbett.
         const prall = this.vx || this.vz ? vn / Math.hypot(this.vx, this.vz) : 0, rest = prall > 0.55 ? 0.12 : 0;
         this.vx -= r.x * s * vn * (1 + rest); this.vz -= r.z * s * vn * (1 + rest);
         const jetzt = Math.hypot(this.vx, this.vz), halten = bremse > 0 || this.dreh > 0 || neben ? 0 : tempoVorher * (1 - Math.max(0, prall - 0.45) * 0.9);
