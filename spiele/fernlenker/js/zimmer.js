@@ -6,6 +6,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MUSTER, musterMaterial, zeit } from './muster.js';
 import { Leben } from './leben.js';
+import { mitLoch } from './guckloch.js';
 
 const KACHEL = 110; // Kantenlänge der Blöcke, in die Festes zusammengefasst wird (fürs Weglassen außerhalb des Bildes)
 const WAND = /^(wand_[nswo]|decke)$/;
@@ -38,9 +39,10 @@ export async function ladeZimmer(url, { grafik = 2 } = {}) {
   const { scene } = await lader.loadAsync(url); scene.updateMatrixWorld(true);
   const wurzel = new THREE.Group(); wurzel.name = 'zimmer';
   const fest = musterMaterial({}, grafik), beid = musterMaterial({ side: THREE.DoubleSide }, grafik), glas = new Map();
+  for (const m of [fest, beid]) { m.userData.spiegelt = true; m.envMapIntensity = 0.45; }
   const toepfe = new Map(), waende = {}, I = new THREE.Matrix4();
   const topf = (k, name) => { if (!toepfe.has(k)) toepfe.set(k, { name, geos: [], beid: k.endsWith('|2') }); return toepfe.get(k).geos; };
-  const klar = (m) => { if (!glas.has(m.name)) glas.set(m.name, new THREE.MeshStandardMaterial({ name: m.name, color: m.color, roughness: m.roughness, metalness: m.metalness, transparent: true, opacity: m.opacity, side: m.side, depthWrite: false, emissive: m.emissive, emissiveIntensity: m.emissiveIntensity, userData: { spiegelt: true } })); return glas.get(m.name); };
+  const klar = (m) => { if (!glas.has(m.name)) glas.set(m.name, mitLoch(new THREE.MeshStandardMaterial({ name: m.name, color: m.color, roughness: m.roughness, metalness: m.metalness, transparent: true, opacity: m.opacity, side: m.side, depthWrite: false, emissive: m.emissive, emissiveIntensity: m.emissiveIntensity, userData: { spiegelt: true } }))); return glas.get(m.name); };
   const lebend = (o) => { for (let p = o; p; p = p.parent) if (p.userData.leben) return p; return null; };
   const kopien = new Map(); // lebendes Original → Kopie
   const kopie = (o) => {

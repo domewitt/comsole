@@ -2,7 +2,7 @@
 // Gerechnet wird in Einheiten: Das Auto ist 2,4 lang. Vorne ist +z im Modell, der Winkel dreht um die Hochachse.
 import * as THREE from 'three';
 import * as T from './textur.js';
-import { finde, punktBei, BANDE_ABSTAND } from './strecken.js';
+import { finde, punktBei } from './strecken.js';
 
 // Version 1.7: deutlich schneller als 1.6 (vmax 23,5) und rutschiger, Drift lädt einen Turbo auf
 export const PHYSIK = {
@@ -274,7 +274,8 @@ export class Auto {
 
     const thGrip = st.thema.grip;
     const halb = st.breite / 2;
-    const neben = Math.abs(this.quer) > halb + 0.7;
+    // Langsam macht nur das Kiesbett; sonst stehen gleich hinter dem Rand die Banden
+    const neben = Math.abs(this.quer) > halb + 1 && !!(this.quer > 0 ? st.kiesFeld.r : st.kiesFeld.l)[this.i];
     this.aufStrasse = !neben;
     const tf = this.tempoFaktor || 1;
     let vmax = this.turbo > 0 ? P.turboMax * kl * (0.5 + ty.vmax * 0.5) * Math.max(1, tf) : vBasis * ty.vmax * tf;
@@ -292,7 +293,7 @@ export class Auto {
         else vf = Math.max(-P.rueckMax, vf - 16 * bremse * dt);
       }
       if (gas === 0 && bremse === 0) vf -= Math.sign(vf) * Math.min(Math.abs(vf), (2.5 + Math.abs(vf) * 0.45) * dt);
-      if (neben) vf -= Math.sign(vf) * Math.min(Math.abs(vf), Math.abs(vf) * 0.6 * (1 - ty.gelaende) * 2 * dt);
+      if (neben) vf -= Math.sign(vf) * Math.min(Math.abs(vf), Math.abs(vf) * (1 - ty.gelaende) * 2.6 * dt); // Kies frisst Schwung
       // Driften: wer schnell ist und stark einlenkt (oder dabei bremst), bricht mit dem Heck aus.
       // Das Auto dreht dann deutlich mehr ein, als es fährt, und rutscht quer durch die Kurve.
       // Der Drift hält eine Weile, auch wenn man die Lenkung etwas zurücknimmt, und lädt dabei einen Turbo auf.
@@ -341,11 +342,13 @@ export class Auto {
     if (sprung(info)) info = finde(st, this.x, this.y, this.z, this.i, true);
     this.i = info.i; this.quer = info.quer;
     // Bande
-    const grenze = halb + BANDE_ABSTAND - P.radius * 0.8;
+    // Die Bande steht an Kiesbetten weiter außen. Vom Kies zurück auf die Bahn geht es über die Querwand am Ende weich hinein
+    const weit = info.quer > 0 ? st.grenzeR[info.i] : st.grenzeL[info.i], grenze = weit - P.radius * 0.8;
     if (Math.abs(info.quer) > grenze) {
       const s = Math.sign(info.quer), r = st.R[info.i];
       const zuviel = Math.abs(info.quer) - grenze;
-      this.x -= r.x * s * zuviel; this.z -= r.z * s * zuviel;
+      const schieb = zuviel > 1.5 ? Math.min(zuviel, 14 * dt + 0.05) : zuviel;
+      this.x -= r.x * s * schieb; this.z -= r.z * s * schieb;
       const vn = this.vx * r.x * s + this.vz * r.z * s; // Tempo in die Bande hinein
       if (vn > 0) {
         this.vx -= r.x * s * vn * 1.35; this.vz -= r.z * s * vn * 1.35;
@@ -376,7 +379,7 @@ export class Auto {
 
     // Turbo-Felder
     for (const tf of st.turbos) {
-      if (this.boden && (tf.x - this.x) ** 2 + (tf.z - this.z) ** 2 < 6.5 && this.turbo < 0.7) { this.turbo = 1.1; ev.turbo = true; }
+      if (this.boden && (tf.x - this.x) ** 2 + (tf.z - this.z) ** 2 < 6.5 && Math.abs(tf.y - this.y) < 3 && this.turbo < 0.7) { this.turbo = 1.1; ev.turbo = true; }
     }
     // Feststecken und Falschrum fahren erkennen
     const vorwaerts = this.s - this.zuletztS; this.zuletztS = this.s;

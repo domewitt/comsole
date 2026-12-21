@@ -28,6 +28,8 @@ import { Ton } from './ton.js';
 import * as T from './textur.js';
 import { Bildwerk, uebersichtBerechnen, umgebungSetzen } from './grafik.js';
 import { Spuren } from './spuren.js';
+import { ladeZimmer } from './zimmer.js';
+import { lochSetzen, lochAus } from './guckloch.js';
 
 const runde = window.CoMsoleRunde || { ich: 0, spieler: [0], namen: {}, sende() {}, funke() {} };
 const PARAM = new URLSearchParams(location.search);
@@ -35,14 +37,15 @@ const FARBEN = ['#e63946', '#2a8cf4', '#2ecc71', '#ffbe0b', '#9b5de5', '#ff7b00'
 const KI_NAMEN = ['Brummer', 'Zündi', 'Kabel-Kalle', 'Rennsemmel', 'Frequenz', 'Wackel', 'Akku-Anni', 'Servo', 'Turbolotte', 'Antenne'];
 const PUNKTE = [10, 8, 6, 5, 4, 3, 2, 1];
 // Meisterschaften: je Zimmer, das ganze Haus, und Turniere nach Streckenart
-const ARTNAMEN = { oval: 'Oval', sprung: 'Sprung', rennen: 'Rennstrecken', acht: 'Achter', sonder: 'Sonder' };
+const ARTNAMEN = { oval: 'Oval', kart: 'Kartbahn', gp: 'Grand Prix', berg: 'Bergstrecke', sonder: 'Sonderstrecke' };
+const ARTMEHRZAHL = { oval: 'Ovale', kart: 'Kartbahnen', gp: 'Grands Prix', berg: 'Bergstrecken', sonder: 'Sonderstrecken' };
 const MEISTERSCHAFTEN = [
   ...WELTEN.map((w, wn) => ({ name: w.name + '-Meisterschaft', text: `Die fünf ${w.name}-Strecken`, liste: [0, 1, 2, 3, 4].map((k) => wn * 5 + k) })),
   { name: 'Hausmeisterschaft', text: 'Alle 25 Strecken, durchs ganze Haus', liste: STRECKEN.map((_, k) => k) },
-  ...Object.entries(ARTNAMEN).map(([art, n]) => ({ name: n + '-Turnier', text: `Alle fünf ${n === 'Achter' ? 'Achten' : n === 'Oval' ? 'Ovale' : n + '-Strecken'}, eine je Zimmer`, liste: STRECKEN.map((st, k) => (st.art === art ? k : -1)).filter((k) => k >= 0) })),
+  ...Object.entries(ARTNAMEN).map(([art, n]) => ({ name: n + '-Turnier', text: `Alle fünf ${ARTMEHRZAHL[art]}, eine je Zimmer`, liste: STRECKEN.map((st, k) => (st.art === art ? k : -1)).filter((k) => k >= 0) })),
 ];
-// In der Meisterschaft: Ovale doppelt, Achten anderthalbmal so viele Runden (sie sind kürzer)
-const rundenFuer = (nr, runden) => Math.max(1, Math.round(runden * ({ oval: 2, acht: 1.5 }[STRECKEN[nr].art] || 1)));
+// In der Meisterschaft: Ovale doppelt so viele Runden (sie sind kürzer)
+const rundenFuer = (nr, runden) => Math.max(1, Math.round(runden * (STRECKEN[nr].art === 'oval' ? 2 : 1)));
 const cupStrecke = () => cup.liste[cup.nr];
 const neuerCup = (m) => ({ m, liste: MEISTERSCHAFTEN[m].liste, name: MEISTERSCHAFTEN[m].name, nr: 0, punkte: {}, namen: {} });
 const MAX_LOKAL = 4;
@@ -137,6 +140,24 @@ function aufraeumen(obj) {
     for (const mm of Array.isArray(m) ? m : [m]) { for (const k of ['map', 'emissiveMap', 'normalMap']) if (mm[k]) mm[k].dispose(); mm.dispose(); }
   });
 }
+// Zimmer aus Blender: höchstens zwei im Speicher, das zuletzt gebrauchte bleibt
+const zimmerVorrat = new Map();
+let zimmerDa = null;
+function zimmerHolen(id) {
+  const k = id + '@' + einst.grafik;
+  if (!zimmerVorrat.has(k)) {
+    zimmerVorrat.set(k, ladeZimmer(`./zimmer/${id}.glb`, { grafik: einst.grafik }).catch((e) => { zimmerVorrat.delete(k); console.warn('Zimmer fehlt', id, e); return null; }));
+    for (const [alt, p] of zimmerVorrat) { if (zimmerVorrat.size <= 2) break; if (alt === k) continue; zimmerVorrat.delete(alt); p.then((z) => { if (z && z !== zimmerDa) z.entsorgen(); }); }
+  } else { const p = zimmerVorrat.get(k); zimmerVorrat.delete(k); zimmerVorrat.set(k, p); }
+  return zimmerVorrat.get(k);
+}
+function zimmerZeigen(st) {
+  zimmerHolen(st.def.thema).then((z) => {
+    if (!z || spiel.strecke !== st) return;
+    if (zimmerDa !== z) { if (zimmerDa) szene.remove(zimmerDa.gruppe); zimmerDa = z; szene.add(z.gruppe); }
+    st.zimmer = z; if (bildwerk.umgebung) umgebungSetzen(z.gruppe, bildwerk.umgebung); renderer.shadowMap.needsUpdate = true;
+  });
+}
 function streckeLaden(nr) {
   if (spiel.strecke) { szene.remove(spiel.strecke.gruppe); aufraeumen(spiel.strecke.gruppe); }
   const st = baueStrecke(STRECKEN[nr], einst.grafik);
@@ -148,6 +169,8 @@ function streckeLaden(nr) {
   renderer.shadowMap.needsUpdate = true;
   bildwerk.strecke(st, szene);
   spuren.thema(st.thema);
+  if (zimmerDa && spiel.zimmerId !== st.def.thema) { szene.remove(zimmerDa.gruppe); zimmerDa = null; }
+  spiel.zimmerId = st.def.thema; zimmerZeigen(st);
   for (const s of sichten) s.fest = null;
   // Kisten
   for (const k of spiel.kisten) szene.remove(k.mesh);
@@ -510,7 +533,7 @@ function rennSchritt(dt) {
     if (d >= r || d < 1e-4 || Math.abs(a.y - h.y) > h.r + 1.5) continue;
     const nx = dx / d, nz = dz / d, vn = a.vx * nx + a.vz * nz;
     a.x += nx * (r - d); a.z += nz * (r - d);
-    if (vn < 0) { a.vx -= 1.6 * vn * nx; a.vz -= 1.6 * vn * nz; a.vx *= 0.8; a.vz *= 0.8; if (a.mein && vn < -6) ton.bande(-vn * 2, a); }
+    if (vn < 0) { a.vx -= 1.6 * vn * nx; a.vz -= 1.6 * vn * nz; a.vx *= 0.8; a.vz *= 0.8; if (h.stoss !== undefined) h.stoss = Math.min(1.5, -vn / 14); if (a.mein && vn < -6) ton.bande(-vn * 2, a); }
   }
 
   spiel.waffen.schritt(dt, zeit);
@@ -536,10 +559,8 @@ function rennSchritt(dt) {
   }
   effekte.schritt(dt);
   if (einst.grafik > 0) spuren.schritt(spiel.autos);
-  // Publikum jubelt, wenn Autos an der Tribüne (Start/Ziel) vorbeifahren
-  if (st.publikum) for (const a of spiel.autos) { const d = ((a.s % st.L) + st.L) % st.L; if ((d < 20 || d > st.L - 14) && a.tempo > 8) st.publikum.jubel = Math.min(1, st.publikum.jubel + dt * 0.6); }
   r.uhr = (r.uhr || 0) + dt;
-  st.aktualisieren(r.uhr, dt);
+  st.aktualisieren(r.uhr, dt, spiel.autos);
   // Startampel: fünf rote Lampen gehen nacheinander an, bei LOS werden alle grün
   const an = r.phase === 'zaehlen' ? Math.min(5, Math.floor((3.8 - r.zaehler) / 0.66)) : 0, gruen = r.phase === 'laeuft' && r.zeit < 1.5 && !vorschau;
   st.startlampen.forEach((m, k) => { m.emissive.set(gruen ? '#20ff40' : '#ff2020'); m.emissiveIntensity = gruen || k < an ? 4 : 0; });
@@ -674,8 +695,26 @@ setInterval(() => {
   try { an = window.parent !== window && !!(window.parent.CoMsole && window.parent.CoMsole.virtuellesPad && window.parent.CoMsole.virtuellesPad()); } catch { /* fremder Ursprung */ }
   if (document.body.classList.contains('kreuz') !== an) { document.body.classList.toggle('kreuz', an); if (modus !== 'rennen') zeigeMenue(); }
 }, 400);
+// Hinter dem Menü fliegt die Kamera durchs Zimmer: im Titel einmal rundherum über alle Bahnen, in der Auswahl nah um die gewählte Strecke
+const flug = { p: new THREE.Vector3(), z: new THREE.Vector3(), an: false, t: 0, st: null };
+function flugKamera(s, dt) {
+  const cam = s.kamera, st = spiel.strecke, [B, T2] = st.raum.groesse, g = st.grenzen; flug.t += dt;
+  const hoch = s.b < s.h, nahe = modus !== 'titel', w = flug.t * (nahe ? 0.1 : 0.07) + 0.6, q = new THREE.Vector3(), z = new THREE.Vector3();
+  if (nahe) { // Schwenk um die gewählte Strecke
+    const gr = Math.max(g.maxX - g.minX, (g.maxZ - g.minZ) * 1.1), r = gr * (hoch ? 1.25 : 0.72) + 30; let y = 0; for (const p of st.P) y += p.y / st.N;
+    z.set(g.mitteX, y, g.mitteZ); q.set(g.mitteX + Math.sin(w) * r * 0.75, y + r * 0.85, g.mitteZ + Math.cos(w) * r * 0.75);
+  } else { // Rundflug: mal hoch über dem ganzen Zimmer, mal tief über den Bahnen
+    const tief = 0.5 - 0.5 * Math.cos(flug.t * 0.16), r = (hoch ? 430 : 330) * (1 - 0.52 * tief), h = (hoch ? 330 : 235) * (1 - 0.66 * tief) + 12;
+    q.set(B / 2 + Math.sin(w) * r, h, T2 / 2 + Math.cos(w) * r * 0.86); z.set(B / 2 - Math.sin(w + 0.5) * 60 * tief, 18, T2 / 2 - Math.cos(w + 0.5) * 50 * tief);
+  }
+  const k = flug.an && flug.st === st.def.thema ? 1 - Math.exp(-dt * 1.6) : 1; flug.p.lerp(q, k); flug.z.lerp(z, k); flug.an = true; flug.st = st.def.thema;
+  cam.fov = 40; cam.aspect = s.b / Math.max(1, s.h); cam.near = 1.5; cam.far = 2400; cam.clearViewOffset(); cam.updateProjectionMatrix();
+  cam.position.copy(flug.p); cam.lookAt(flug.z); s.fest = null;
+}
+
 function festeKamera(s, t, dt) {
   const cam = s.kamera, st = spiel.strecke;
+  if (vorschau) { flugKamera(s, dt); return; }
   // Hochkant in der Auswahl liegt die Tafel unten: Die Strecke kommt dann ganz in den freien Teil darüber
   let frei = 1;
   if (vorschau && modus === 'auswahl' && s.b < s.h * 0.9 && sichten.length === 1) {
@@ -697,24 +736,26 @@ function festeKamera(s, t, dt) {
   const ox = -f.richtung.x, oz = -f.richtung.z, ol = Math.hypot(ox, oz) || 1, oben = { x: ox / ol, z: oz / ol }, rechts = { x: -oben.z, z: oben.x };
   const neig = Math.asin(Math.min(1, f.richtung.y));
   const halbH0 = f.abstand * Math.tan((f.fov * Math.PI) / 360), halbB0 = halbH0 * aspect, halbT0 = halbH0 / Math.sin(neig);
-  // Näher dran („Von oben“): so weit hinein, dass alle eigenen Autos mit Rand ins Bild passen, höchstens 1,8-fach
+  // Näher dran („Von oben“): so weit hinein, dass alle eigenen Autos mit Rand ins Bild passen
   const autos = (s.autos || []).filter((a) => !a.fertig);
   const nah = einst.ansicht === 0 && rennen && !vorschau && autos.length;
-  let zoomZiel = 1, mx = f.ziel.x, mz = f.ziel.z;
+  let zoomZiel = 1, mx = f.ziel.x, mz = f.ziel.z, my = f.ziel.y;
   if (nah) {
     let r0 = 1e9, r1 = -1e9, o0 = 1e9, o1 = -1e9;
     for (const a of autos) {
       const dx = a.x - f.ziel.x, dz = a.z - f.ziel.z, r = dx * rechts.x + dz * rechts.z, o = dx * oben.x + dz * oben.z;
       r0 = Math.min(r0, r); r1 = Math.max(r1, r); o0 = Math.min(o0, o); o1 = Math.max(o1, o);
     }
-    const rand = 22;
-    zoomZiel = Math.min(1, Math.max(0.56, ((r1 - r0) / 2 + rand) / halbB0, ((o1 - o0) / 2 + rand) / halbT0));
+    const rand = 20, halb = s.b < s.h ? 44 : 33; // so viele Einheiten sieht man mindestens nach oben und unten
+    zoomZiel = Math.min(1, Math.max(halb / halbH0, ((r1 - r0) / 2 + rand) / halbB0, ((o1 - o0) / 2 + rand) / halbT0));
     // Mitte zu den Autos, aber nie über den Rand der Gesamtansicht hinaus
     const z = f.zoom, rm = Math.max(-halbB0 * (1 - z), Math.min(halbB0 * (1 - z), (r0 + r1) / 2)), om = Math.max(-halbT0 * (1 - z), Math.min(halbT0 * (1 - z), (o0 + o1) / 2));
     mx = f.ziel.x + rechts.x * rm + oben.x * om; mz = f.ziel.z + rechts.z * rm + oben.z * om;
   }
-  if (!f.mitte) f.mitte = new THREE.Vector3(mx, f.ziel.y, mz);
-  const k = 1 - Math.exp(-dt * 2.2);
+  if (nah) my = autos.reduce((h, a) => h + a.hoehe, 0) / autos.length;
+  if (!f.mitte) f.mitte = new THREE.Vector3(mx, my, mz);
+  f.mitte.y += (my - f.mitte.y) * (1 - Math.exp(-dt * 2));
+  const k = 1 - Math.exp(-dt * (nah ? 4.5 : 2.2));
   f.zoom += (zoomZiel - f.zoom) * (1 - Math.exp(-dt * 1.5));
   f.mitte.x += (mx - f.mitte.x) * k; f.mitte.z += (mz - f.mitte.z) * k;
   const atmen = Math.sin(t * 0.21) * 0.01, wiegen = nah ? 0 : Math.sin(t * 0.13) * 0.012; // beim Lenken nach Himmelsrichtung nicht drehen
@@ -1424,6 +1465,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && fe
 // Sind alle anderen Geräte nur Controller für dieses Bild, fährt sonst niemand: Dann steht es auch.
 const alleHier = () => !inRunde() || runde.spieler.every((p) => p === runde.ich || fernGeraete.has(p));
 const steht = () => pause && alleHier();
+let schattenTakt = false;
 function pauseRuhe() {
   for (const a of spiel.autos) if (a.mein) { ton.motor(a, false); ton.quietschen(a, 0); }
 }
@@ -1441,14 +1483,22 @@ function schleife(t) {
   hudZeichnen();
 }
 
+// Freie Sicht: Wände zur Kamera hin ausblenden, Verdeckendes über den eigenen Autos ausstanzen
+function blickSetzen(kamera, autos, x, y, b, h) {
+  const st = spiel.strecke; if (st.zimmer) st.zimmer.blickfrei(kamera, st.raum.groesse[0], st.raum.groesse[1], st.raum.decke);
+  if (autos.length) lochSetzen(kamera, autos, x, y, b, h); else lochAus();
+}
 function zeichnen(t, dt) {
   if (!spiel.strecke) return;
+  // Schatten im ganzen Zimmer sind teuer: je nach Grafikstufe nur jedes zweite Bild neu
+  renderer.shadowMap.autoUpdate = einst.grafik > 1; if (einst.grafik === 1 && (schattenTakt = !schattenTakt)) renderer.shadowMap.needsUpdate = true;
   const B = innerWidth, H = innerHeight;
   if (sichten.length === 1 && (sichten[0].festAn || vorschau || !rennen)) {
     const s = sichten[0];
     if (s.festAn) festeKamera(s, t, dt); else kameraFuehren(s, dt, t);
     renderer.setViewport(0, 0, B, H);
     effekte.skala(s.h * pixel, s.kamera.fov);
+    blickSetzen(s.kamera, vorschau ? [] : spiel.autos.filter((a) => a.mein), 0, 0, B * pixel, H * pixel);
     bildwerk.zeichne(szene, s.kamera);
     return;
   }
@@ -1458,6 +1508,7 @@ function zeichnen(t, dt) {
     const x = s.x, y = H - s.y - s.h;
     renderer.setViewport(x, y, s.b, s.h); renderer.setScissor(x, y, s.b, s.h);
     effekte.skala(s.h * pixel, s.kamera.fov);
+    blickSetzen(s.kamera, s.auto ? [s.auto] : [], x * pixel, y * pixel, s.b * pixel, s.h * pixel);
     renderer.render(szene, s.kamera);
   }
   renderer.setScissorTest(false);

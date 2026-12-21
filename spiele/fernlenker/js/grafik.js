@@ -104,7 +104,7 @@ export class Bildwerk {
   // Kleine Himmelsszene, aus der die Spiegelungen (Lack, nasser Asphalt, Eis) entstehen
   umgebungBauen(th) {
     const s = new THREE.Scene();
-    const oben = new THREE.Color(th.himmel[0]), unten = new THREE.Color(th.himmel[1]), boden = new THREE.Color(th.umgebung[1]);
+    const [ho, hu] = th.spiegel || th.himmel, oben = new THREE.Color(ho), unten = new THREE.Color(hu), boden = new THREE.Color(th.umgebung[1]);
     const kugel = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false,
       uniforms: { oben: { value: oben }, unten: { value: unten }, boden: { value: boden } },

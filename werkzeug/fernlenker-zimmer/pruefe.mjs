@@ -3,7 +3,7 @@
 // Schreibt <zimmer>.svg (Draufsicht und Höhenprofile) neben die Zimmerdatei und gibt Fehler und Warnungen aus.
 // Exit-Code 1, wenn ein Zimmer Fehler hat. Die Regeln stehen in LIESMICH.md.
 import { stuetzen } from './stuetzen.mjs';
-import { zeichne } from '../../spiele/fernlenker/js/welten.js';
+import { zeichne } from './zeichner.mjs';
 import { readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';

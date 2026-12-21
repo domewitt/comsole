@@ -2,6 +2,7 @@
 // So braucht ein Zimmer mit hundert Materialien nur eine Handvoll Zeichenaufrufe. Die Muster (Holz, Fliesen, Stoff …) rechnet der
 // Shader aus der Lage im Raum, ohne Texturdateien. Die Namen entsprechen 'mu' in werkzeug/fernlenker-raeume/raum.py.
 import * as THREE from 'three';
+import { mitLoch } from './guckloch.js';
 
 export const MUSTER = ['', 'holz', 'parkett', 'dielen', 'bretter', 'latten', 'tapete', 'karo', 'streifen', 'ringel', 'raute', 'stoff', 'strick', 'geflecht',
   'fliese', 'fliesen', 'metro', 'putz', 'stein', 'koernig', 'kies', 'rasen', 'blattwerk', 'schindel', 'wasser', 'frottee', 'flausch', 'schaum', 'schwamm', 'beschlag'];
@@ -67,5 +68,5 @@ export function musterMaterial(opt = {}, grafik = 2) {
         normal = normalize(abs(det) * normal - gr * ${grafik > 1 ? '0.6' : '0.4'}); }`);
   };
   m.customProgramCacheKey = () => 'muster' + (grafik < 1 ? 0 : grafik > 1 ? 2 : 1);
-  return m;
+  return mitLoch(m);
 }

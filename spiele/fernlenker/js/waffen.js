@@ -2,7 +2,7 @@
 // Wer trifft, entscheidet das Gerät, dem das getroffene Auto gehört (eigene Autos, beim Gastgeber auch die KI).
 // So sieht jeder seine eigenen Treffer sofort, und über das Netz kommt nur „getroffen“ an.
 import * as THREE from 'three';
-import { finde, punktBei, BANDE_ABSTAND } from './strecken.js';
+import { finde, punktBei } from './strecken.js';
 
 // Die Symbole zeichnet js/symbole.js (eigene Zeichnungen statt Emojis).
 // Jedes Zimmer hat sechs eigene Gegenstände mit denselben sechs Wirkungen (seit 2.0):
@@ -354,7 +354,7 @@ export class Waffen {
         const info2 = finde(st, g.x, g.y, g.z, g.i);
         g.i = info2.i; g.y += (info2.hoehe + 0.75 - g.y) * Math.min(1, dt * 12);
         // Bande: Kugeln prallen ab, Raketen explodieren
-        const grenze = st.breite / 2 + BANDE_ABSTAND - 0.5;
+        const grenze = (info2.quer > 0 ? st.grenzeR : st.grenzeL)[info2.i] - 0.5;
         if (Math.abs(info2.quer) > grenze) {
           if (g.art === 'rakete') { this.weg(g.id); continue; }
           const r = st.R[info2.i], s = Math.sign(info2.quer);
