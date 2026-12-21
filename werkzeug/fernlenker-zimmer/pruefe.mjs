@@ -1,0 +1,177 @@
+// Prüfstand für die Zimmer von Fernlenker 3.0: rechnet alle Strecken eines Zimmers aus, prüft sie und zeichnet einen Plan.
+// Aufruf: node werkzeug/fernlenker-zimmer/pruefe.mjs wohnzimmer [weitere …]   (ohne Angabe: alle Zimmer im Ordner)
+// Schreibt <zimmer>.svg (Draufsicht und Höhenprofile) neben die Zimmerdatei und gibt Fehler und Warnungen aus.
+// Exit-Code 1, wenn ein Zimmer Fehler hat. Die Regeln stehen in LIESMICH.md.
+import { zeichne } from '../../spiele/fernlenker/js/welten.js';
+import { readdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const HIER = dirname(fileURLToPath(import.meta.url));
+const RAD = Math.PI / 180;
+export const REGEL = {
+  rMin: 9,            // kleinster Kurvenradius (Mitte der Fahrbahn); das Spiel glättet alles unter 8,5
+  steigung: 0.4,      // steilste Auffahrt (Höhe / Länge, über 12 Einheiten gemessen), sonst kommen die Autos nicht hoch
+  gefaelle: 0.45,     // steiler bergab ist ein Sprung nach unten (erlaubt bis sprungTief)
+  sprungTief: 12,     // tiefster Sprung nach unten
+  lichte: 7,          // so viel Platz muss zwischen zwei übereinanderliegenden Fahrbahnen sein
+  bande: 2.6 + 1,     // Bande neben der Fahrbahn plus Luft
+  schliessen: 0.6,    // so weit darf die Runde nach dem Zeichnen noch offen sein
+  laenge: [480, 1200],// Länge einer Runde (das Oval ist ausgenommen)
+  rand: 6,            // Abstand zur Wand
+};
+
+// Strecke in Raumkoordinaten: Punkte [x, z, y, s]
+export function rechne(str) {
+  const r = zeichne(str.befehle);
+  const { x: sx, z: sz, richtung = 0, hoehe = 0 } = str.start;
+  const c = Math.cos(richtung * RAD), sn = Math.sin(richtung * RAD);
+  let s = 0;
+  const pk = r.punkte.map((p, i, a) => {
+    if (i) s += Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]);
+    return [sx + p[0] * c - p[1] * sn, sz + p[0] * sn + p[1] * c, hoehe + (p[2] || 0), s];
+  });
+  const L = s + Math.hypot(r.punkte[0][0] - r.punkte.at(-1)[0], r.punkte[0][1] - r.punkte.at(-1)[1]);
+  return { ...r, pk, L };
+}
+
+function radius(P, i) {
+  const N = P.length, a = P[(i - 2 + N) % N], b = P[i], d = P[(i + 2) % N];
+  const ab = Math.hypot(b[0] - a[0], b[1] - a[1]), bd = Math.hypot(d[0] - b[0], d[1] - b[1]), ad = Math.hypot(d[0] - a[0], d[1] - a[1]);
+  const k = Math.abs((b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]));
+  return (ab * bd * ad) / (2 * k + 1e-9);
+}
+
+export function pruefeZimmer(z) {
+  const fehler = [], warn = [], info = [];
+  const [B, T] = z.groesse;
+  const ber = z.strecken.map((s) => ({ s, r: rechne(s) }));
+  const ids = new Set();
+  for (const { s, r } of ber) {
+    const wo = `${s.id}:`;
+    if (ids.has(s.id)) fehler.push(`${wo} id doppelt`); ids.add(s.id);
+    if (r.fehler > REGEL.schliessen) fehler.push(`${wo} Runde schließt nicht (offen ${r.fehler.toFixed(2)}). Geraden ändern oder Winkel prüfen (Summe der Kurven: ${r.drehung}°, muss ±360 sein)`);
+    if (Math.abs(r.hoeheEnde) > 0.01) fehler.push(`${wo} Höhe am Ende ${r.hoeheEnde} statt 0 (mit ['p', L, 0] zurück auf Starthöhe)`);
+    if (s.art !== 'oval' && (r.L < REGEL.laenge[0] || r.L > REGEL.laenge[1])) warn.push(`${wo} Länge ${r.L.toFixed(0)} außerhalb ${REGEL.laenge.join('–')}`);
+    const P = r.pk, N = P.length;
+    // Radien
+    let rmin = 1e9, rminBei = 0; for (let i = 0; i < N; i++) { const rr = radius(P, i); if (rr < rmin) { rmin = rr; rminBei = P[i][3]; } }
+    if (rmin < REGEL.rMin * 0.9) fehler.push(`${wo} Kurve zu eng: Radius ${rmin.toFixed(1)} bei s=${rminBei.toFixed(0)} (mind. ${REGEL.rMin})`);
+    else if (rmin < REGEL.rMin) warn.push(`${wo} Kurve knapp: Radius ${rmin.toFixed(1)} bei s=${rminBei.toFixed(0)}`);
+    // Steigung (über 12 Einheiten gemessen). Steil bergab nur als Sprung.
+    for (let i = 0; i < N; i++) {
+      const a = P[i], b = P[(i + 4) % N], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, g = (b[2] - a[2]) / d;
+      if (g > REGEL.steigung) { fehler.push(`${wo} zu steil bergauf (${(g * 100).toFixed(0)} %) bei s=${a[3].toFixed(0)}`); break; }
+    }
+    // Sprünge nach unten messen
+    for (let i = 0; i < N; i++) {
+      const a = P[i], b = P[(i + 1) % N];
+      if (a[2] - b[2] > REGEL.sprungTief) { fehler.push(`${wo} Absturz ${(a[2] - b[2]).toFixed(1)} tief bei s=${a[3].toFixed(0)} (höchstens ${REGEL.sprungTief})`); break; }
+    }
+    // Im Raum?
+    for (const p of P) {
+      const m = 5 + REGEL.rand + (s.breite || 10) / 2;
+      if (p[0] < m || p[0] > B - m || p[1] < m || p[1] > T - m) { fehler.push(`${wo} ragt aus dem Raum bei (${p[0].toFixed(0)}, ${p[1].toFixed(0)})`); break; }
+    }
+    if (Math.max(...P.map((p) => p[2])) > z.decke - 12) fehler.push(`${wo} zu nah an der Decke`);
+    info.push(`${s.id.padEnd(18)} ${s.art.padEnd(7)} Länge ${r.L.toFixed(0).padStart(4)}  Höhe ${Math.min(...P.map((p) => p[2])).toFixed(0)}…${Math.max(...P.map((p) => p[2])).toFixed(0)}  enger Radius ${rmin.toFixed(1)}`);
+  }
+  // Fahrbahnen, die sich zu nah kommen (in sich und untereinander)
+  const alle = [];
+  for (const [k, { s, r }] of ber.entries()) for (const p of r.pk) alle.push([k, p, (s.breite || 10) / 2, r.L]);
+  const gemeldet = new Set();
+  for (let a = 0; a < alle.length; a++) for (let b = a + 1; b < alle.length; b++) {
+    const [ka, pa, ha, La] = alle[a], [kb, pb, hb] = alle[b];
+    const dx = pa[0] - pb[0], dz = pa[1] - pb[1], nah = ha + hb + 2 * REGEL.bande;
+    if (dx * dx + dz * dz > nah * nah) continue;
+    if (ka === kb) { let ds = Math.abs(pa[3] - pb[3]); ds = Math.min(ds, La - ds); if (ds < nah * 2.2) continue; }
+    const dy = Math.abs(pa[2] - pb[2]);
+    if (dy < REGEL.lichte) {
+      const name = ka === kb ? `${ber[ka].s.id} mit sich selbst` : `${ber[ka].s.id} und ${ber[kb].s.id}`;
+      const key = name + Math.round(pa[0] / 20) + ',' + Math.round(pa[1] / 20);
+      if (!gemeldet.has(key)) { gemeldet.add(key); fehler.push(`${name}: Fahrbahnen zu nah bei (${pa[0].toFixed(0)}, ${pa[1].toFixed(0)}), Höhenabstand ${dy.toFixed(1)} (mind. ${REGEL.lichte}, waagrecht mind. ${nah.toFixed(0)})`); }
+    }
+  }
+  // Möbel: auf der Platte fahren ist gut, durch die Platte nicht. Unter Tischen (art 'tisch') darf man durch, mit Luft.
+  for (const { s, r } of ber) for (const m of z.moebel || []) {
+    let schlimm = null;
+    for (const p of r.pk) {
+      const rand = (s.breite || 10) / 2;
+      if (Math.abs(p[0] - m.x) > m.b / 2 + rand * 0.6 || Math.abs(p[1] - m.z) > m.t / 2 + rand * 0.6) continue;
+      if (p[2] >= m.h - 0.5) continue; // obendrauf (oder drüber)
+      if (m.art === 'tisch' && p[2] <= m.h - REGEL.lichte) continue; // drunter durch
+      if (m.art === 'flach' && m.h <= 1.5) continue;
+      schlimm = p; break;
+    }
+    if (schlimm) fehler.push(`${s.id}: fährt durch ${m.name || m.id} bei (${schlimm[0].toFixed(0)}, ${schlimm[1].toFixed(0)}), Höhe ${schlimm[2].toFixed(1)}, Möbel ${m.h} hoch`);
+  }
+  return { fehler, warn, info, ber };
+}
+
+// ---------- Plan als SVG ----------
+const FARBEN = ['#e8453c', '#2d7fd0', '#2fa84f', '#e0a020', '#9b4fd0', '#d04f9b'];
+export function svg(z, ber) {
+  const [B, T] = z.groesse, sk = 900 / Math.max(B, T), w = B * sk, h = T * sk;
+  const profilH = 90, gesamtH = h + 60 + ber.length * (profilH + 30);
+  const o = [];
+  o.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${w + 40}" height="${gesamtH}" font-family="sans-serif" font-size="11">`);
+  o.push(`<rect width="100%" height="100%" fill="#fbfaf6"/>`);
+  o.push(`<text x="20" y="18" font-size="15" font-weight="bold">${z.name} (${B} × ${T}, Decke ${z.decke})</text>`);
+  o.push(`<g transform="translate(20,30)"><rect width="${w}" height="${h}" fill="#efe9dc" stroke="#555" stroke-width="2"/>`);
+  for (let x = 0; x <= B; x += 50) o.push(`<line x1="${x * sk}" y1="0" x2="${x * sk}" y2="${h}" stroke="#0001"/>`);
+  for (let y = 0; y <= T; y += 50) o.push(`<line x1="0" y1="${y * sk}" x2="${w}" y2="${y * sk}" stroke="#0001"/>`);
+  for (const m of z.moebel || []) {
+    const grau = Math.max(120, 225 - m.h * 3);
+    o.push(`<rect x="${(m.x - m.b / 2) * sk}" y="${(m.z - m.t / 2) * sk}" width="${m.b * sk}" height="${m.t * sk}" fill="rgb(${grau},${grau - 8},${grau - 20})" stroke="#666" ${m.art === 'tisch' ? 'stroke-dasharray="5 3"' : ''}/>`);
+    o.push(`<text x="${m.x * sk}" y="${m.z * sk}" text-anchor="middle" fill="#333">${m.name || m.id}</text><text x="${m.x * sk}" y="${m.z * sk + 12}" text-anchor="middle" fill="#555" font-size="9">h ${m.h}</text>`);
+  }
+  // Strecken: zuerst die tiefen Stücke, damit Brücken oben liegen
+  const segs = [];
+  for (const [k, { s, r }] of ber.entries()) {
+    const P = r.pk;
+    for (let i = 0; i < P.length; i++) segs.push([P[i][2], k, P[i], P[(i + 1) % P.length], s]);
+  }
+  segs.sort((a, b) => a[0] - b[0]);
+  for (const [y, k, a, b, s] of segs) {
+    const hell = Math.min(1, Math.max(0, y / Math.max(10, z.decke * 0.5)));
+    o.push(`<line x1="${a[0] * sk}" y1="${a[1] * sk}" x2="${b[0] * sk}" y2="${b[1] * sk}" stroke="#222" stroke-width="${(s.breite || 10) * sk + 2}" stroke-linecap="butt"/>`);
+    o.push(`<line x1="${a[0] * sk}" y1="${a[1] * sk}" x2="${b[0] * sk}" y2="${b[1] * sk}" stroke="${FARBEN[k]}" stroke-opacity="${0.55 + 0.45 * hell}" stroke-width="${(s.breite || 10) * sk}" stroke-linecap="round"/>`);
+  }
+  for (const [k, { s, r }] of ber.entries()) {
+    const P = r.pk, a = P[0], b = P[3];
+    o.push(`<circle cx="${a[0] * sk}" cy="${a[1] * sk}" r="6" fill="#fff" stroke="#000" stroke-width="2"/>`);
+    const ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI;
+    o.push(`<path d="M0,-5 L10,0 L0,5 z" fill="#000" transform="translate(${b[0] * sk},${b[1] * sk}) rotate(${ang})"/>`);
+    o.push(`<text x="${a[0] * sk + 9}" y="${a[1] * sk - 8}" font-weight="bold" fill="${FARBEN[k]}" stroke="#fff" stroke-width="3" paint-order="stroke">${k + 1} ${s.name}</text>`);
+  }
+  o.push(`</g>`);
+  // Höhenprofile
+  let y0 = h + 60;
+  const hMax = Math.max(z.decke * 0.6, ...ber.map(({ r }) => Math.max(...r.pk.map((p) => p[2])))) + 4;
+  for (const [k, { s, r }] of ber.entries()) {
+    const P = r.pk, xs = w / r.L, ys = profilH / hMax;
+    o.push(`<g transform="translate(20,${y0})"><text y="-4" font-weight="bold" fill="${FARBEN[k]}">${k + 1} ${s.name}: Länge ${r.L.toFixed(0)}${s.vorbild ? ' · Vorbild: ' + s.vorbild : ''}</text>`);
+    o.push(`<rect width="${w}" height="${profilH}" fill="#fff" stroke="#ccc"/>`);
+    for (const m of [0, 15, 30, 45, 60]) if (m < hMax) o.push(`<line x1="0" x2="${w}" y1="${profilH - m * ys}" y2="${profilH - m * ys}" stroke="#0001"/><text x="${w + 3}" y="${profilH - m * ys + 3}" font-size="8" fill="#888">${m}</text>`);
+    o.push(`<polyline fill="none" stroke="${FARBEN[k]}" stroke-width="2" points="${P.map((p) => `${(p[3] * xs).toFixed(1)},${(profilH - p[2] * ys).toFixed(1)}`).join(' ')}"/></g>`);
+    y0 += profilH + 30;
+  }
+  o.push(`</svg>`);
+  return o.join('\n');
+}
+
+// ---------- Aufruf ----------
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const namen = process.argv.slice(2).length ? process.argv.slice(2) : readdirSync(HIER).filter((f) => f.endsWith('.zimmer.mjs')).map((f) => f.replace('.zimmer.mjs', ''));
+  let schlecht = false;
+  for (const n of namen) {
+    const z = (await import(pathToFileURL(join(HIER, `${n}.zimmer.mjs`)).href + '?' + Date.now())).default;
+    const { fehler, warn, info, ber } = pruefeZimmer(z);
+    writeFileSync(join(HIER, `${n}.svg`), svg(z, ber));
+    console.log(`\n== ${z.name} ==`); info.forEach((x) => console.log('  ' + x));
+    warn.forEach((x) => console.log('  WARNUNG ' + x)); fehler.forEach((x) => console.log('  FEHLER  ' + x));
+    console.log(fehler.length ? `  ${fehler.length} Fehler` : '  alles in Ordnung');
+    if (fehler.length) schlecht = true;
+  }
+  process.exit(schlecht ? 1 : 0);
+}

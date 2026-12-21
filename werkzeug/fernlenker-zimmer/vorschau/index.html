@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fernlenker 3.0: Zimmer und Strecken</title>
+<meta name="claude:search" content="3D-Vorschau der fünf Zimmer eines Spielzeugauto-Rennspiels: Garten, Wohnzimmer, Küche, Spielzimmer und Bad, in denen je fünf Rennstrecken über Boden und Möbel verlaufen. Man fliegt mit der Kamera über das Zimmer, wählt eine Strecke und sieht ein Auto die Runde abfahren oder fährt in der Verfolgersicht mit. Streckenplan und Entwurfsansicht zum Absegnen.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ea,#14161c);--ink:light-dark(#1d1d1f,#f1efe9);--mut:light-dark(#5d5a55,#a9a59c);--panel:light-dark(#fffdf8ee,#1c1f27ee);--line:light-dark(#0002,#fff2);--akz:#ff8a1a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Rubik,system-ui,sans-serif;overflow:hidden}
+#buehne{position:fixed;inset:0}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+header{position:fixed;top:0;left:0;right:0;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:12px 16px;background:linear-gradient(var(--panel),transparent);pointer-events:none}
+header>*{pointer-events:auto}
+h1{font-size:22px;line-height:1.05;margin:0;font-weight:800}
+h1 span{color:var(--akz)}
+nav{display:flex;flex-wrap:wrap;gap:6px}
+button{font:600 15px Rubik,system-ui,sans-serif;min-height:40px;padding:6px 14px;border-radius:20px;border:2px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:3px solid var(--akz);outline-offset:2px}
+nav button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#seite{position:fixed;right:12px;top:72px;bottom:12px;width:min(380px,calc(100% - 24px));overflow:auto;background:var(--panel);border-radius:16px;padding:14px;box-shadow:0 8px 30px #0003;backdrop-filter:blur(8px)}
+#seite h2{font-size:26px;margin:0 0 2px;line-height:1.1}
+#stimmung{color:var(--mut);margin:0 0 10px;font-size:14px}
+.str{display:block;width:100%;text-align:left;border-radius:12px;padding:10px 12px;margin:0 0 8px;border:2px solid var(--line);background:transparent;font-weight:400}
+.str[aria-pressed=true]{border-color:var(--f);background:color-mix(in srgb,var(--f) 14%,transparent)}
+.str b{display:flex;gap:8px;align-items:center;font-size:17px}
+.str b i{width:14px;height:14px;border-radius:4px;background:var(--f);flex:none}
+.str small{display:block;color:var(--mut);font-size:13px;margin-top:2px}
+.str p{margin:6px 0 0;font-size:14px}
+.str .werte{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--mut);margin-top:6px}
+.profil{width:100%;height:46px;display:block;margin-top:6px}
+#knoepfe{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}
+#knoepfe button[aria-pressed=true]{border-color:var(--akz);color:var(--akz)}
+#hinweis{position:fixed;left:16px;bottom:14px;font-size:13px;color:var(--mut);background:var(--panel);padding:6px 10px;border-radius:10px;max-width:calc(100% - 420px)}
+#laden{position:fixed;inset:0;display:grid;place-items:center;font-size:18px;color:var(--mut)}
+@media(max-width:760px){#seite{top:auto;height:44%;right:8px;left:8px;width:auto}#hinweis{display:none}header{padding:8px 10px}h1{font-size:18px}button{min-height:36px;padding:4px 10px;font-size:14px}}
+</style>
+</head>
+<body>
+<div id="laden">Lade die Zimmer …</div>
+<div id="buehne"></div>
+<header><h1>Fernlenker <span>3.0</span></h1><nav id="zimmer" aria-label="Zimmer"></nav></header>
+<aside id="seite">
+  <h2 id="titel"></h2>
+  <p id="stimmung"></p>
+  <div id="knoepfe">
+    <button id="rund" aria-pressed="true">Rundflug</button>
+    <button id="mit" aria-pressed="false">Mitfahren</button>
+    <button id="schrift" aria-pressed="true">Möbel beschriften</button>
+  </div>
+  <div id="liste"></div>
+  <p style="font-size:12px;color:var(--mut)">Entwurf: Möbel sind noch Klötze, die Strecken noch ohne Banden und Deko. Maßstab 1 Einheit = 2 cm.</p>
+</aside>
+<div id="hinweis">Ziehen dreht, Mausrad oder zwei Finger zoomen. Strecke antippen: Die Kamera fliegt hin und ein Auto fährt die Runde.</div>
+
+<script type="module">
+import * as THREE from './three.module.min.js';
+{
+const FARBEN = ['#e8453c', '#2d7fd0', '#2fa84f', '#e8a317', '#9b4fd0'];
+const BODEN = { garten: '#6fa64a', wohnzimmer: '#b98a5e', kueche: '#d9d4c7', spielzimmer: '#9fcbe6', bad: '#dfe9ec' };
+const WAND = { wohnzimmer: '#efe3cc', kueche: '#f3efe6', spielzimmer: '#e4f1f8', bad: '#e7f1f3' };
+const $ = (s) => document.querySelector(s);
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+const daten = await (await fetch('daten.json')).json();
+$('#laden').remove();
+
+// ---------- Bühne ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
+$('#buehne').append(renderer.domElement);
+const szene = new THREE.Scene();
+const kamera = new THREE.PerspectiveCamera(42, 1, 1, 4000);
+szene.add(new THREE.HemisphereLight('#ffffff', '#6b5a48', 1.1));
+const sonne = new THREE.DirectionalLight('#fff3dc', 2.2);
+sonne.castShadow = true; sonne.shadow.mapSize.set(2048, 2048); sonne.shadow.bias = -0.0006; sonne.shadow.normalBias = 0.6;
+szene.add(sonne, sonne.target);
+let welt = null;
+
+function groesse() { // Auf breiten Schirmen rückt das Bild nach links, weil rechts die Liste liegt
+  const w = innerWidth, h = innerHeight, pw = w > 760 ? Math.min(380, w - 24) + 12 : 0;
+  renderer.setSize(w, h); kamera.aspect = (w + pw) / h;
+  if (pw) kamera.setViewOffset(w + pw, h, pw, 0, w, h); else kamera.clearViewOffset();
+  kamera.updateProjectionMatrix();
+}
+addEventListener('resize', groesse); groesse();
+
+// ---------- Bausteine ----------
+const mat = (farbe, o = {}) => new THREE.MeshStandardMaterial({ color: farbe, roughness: 0.75, ...o });
+function kachel(farbe, linie, n = 8) {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = farbe; g.fillRect(0, 0, 256, 256); g.strokeStyle = linie; g.lineWidth = 3;
+  for (let i = 0; i <= n; i++) { const p = (i * 256) / n; g.beginPath(); g.moveTo(p, 0); g.lineTo(p, 256); g.moveTo(0, p); g.lineTo(256, p); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function schild(text) {
+  const c = document.createElement('canvas'), g = c.getContext('2d'); g.font = '600 34px Rubik, sans-serif';
+  const w = Math.ceil(g.measureText(text).width) + 24; c.width = w; c.height = 50;
+  g.font = '600 34px Rubik, sans-serif'; g.fillStyle = '#ffffffd8'; g.beginPath(); g.roundRect(0, 0, w, 50, 14); g.fill();
+  g.fillStyle = '#222'; g.textBaseline = 'middle'; g.fillText(text, 12, 27);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
+  s.scale.set(w / 50 * 7, 7, 1); s.renderOrder = 10; return s;
+}
+function moebelFarbe(m, zid) {
+  const n = (m.id + ' ' + (m.name || '')).toLowerCase();
+  const tab = [[/sofa|sessel|polster|kissen|bett|matratze/, '#7d8fa8'], [/teppich|matte|vorleger/, '#c76b4a'], [/tisch|board|regal|schrank|kommode|holz|terrasse|deck|bank|hocker|stuhl|leiter/, '#a8774f'],
+    [/arbeitsplatte|insel|zeile|herd|spüle|spuele/, '#e8e2d6'], [/kühl|kuehl/, '#e9eef2'], [/wanne|klo|wc|waschtisch|becken|dusche/, '#f6f8f9'], [/teich|wasser|pool/, '#3f86b8'],
+    [/beet|erde|kräuter|kraeuter|kübel|kuebel|topf/, '#6b4a33'], [/mauer|stein|platten|weg/, '#a29d94'], [/rasen|gras|hecke|busch/, '#4f8a35'], [/bällebad|baellebad/, '#f2c14e'],
+    [/fernseh|tv|monitor/, '#2b2d33'], [/fenster/, '#cfe3f0'], [/trampolin/, '#3a3f4a'], [/bau|klotz|burg|kiste/, '#e0574a']];
+  for (const [re, f] of tab) if (re.test(n)) return f;
+  return '#b9a58c';
+}
+// Wo liegt der Boden unter (x, z) bis zur Höhe y? (für Stützen)
+function bodenUnter(z, x, zz, y) {
+  let b = 0;
+  for (const m of z.moebel) if (Math.abs(x - m.x) < m.b / 2 && Math.abs(zz - m.z) < m.t / 2 && m.h <= y + 0.5) b = Math.max(b, m.h);
+  return b;
+}
+
+// ---------- Zimmer bauen ----------
+function baueZimmer(z) {
+  if (welt) { szene.remove(welt.gruppe); welt.gruppe.traverse((o) => { o.geometry?.dispose(); }); }
+  const g = new THREE.Group(), [B, T] = z.groesse, innen = z.id !== 'garten';
+  const bt = kachel(BODEN[z.id] || '#cbbfae', '#00000018', z.id === 'garten' ? 2 : z.id === 'wohnzimmer' ? 3 : 8);
+  bt.repeat.set(B / 60, T / 60);
+  const boden = new THREE.Mesh(new THREE.PlaneGeometry(B, T), mat('#ffffff', { map: bt, roughness: 0.9 }));
+  boden.rotation.x = -Math.PI / 2; boden.position.set(B / 2, 0, T / 2); boden.receiveShadow = true; g.add(boden);
+  if (innen) { // Puppenhaus: zwei Wände hinten, vorn offen
+    const wm = mat(WAND[z.id] || '#eee', { roughness: 0.95 });
+    const w1 = new THREE.Mesh(new THREE.BoxGeometry(B, z.decke, 3), wm); w1.position.set(B / 2, z.decke / 2, -1.5);
+    const w2 = new THREE.Mesh(new THREE.BoxGeometry(3, z.decke, T), wm); w2.position.set(-1.5, z.decke / 2, T / 2);
+    w1.receiveShadow = w2.receiveShadow = true; g.add(w1, w2);
+    const fl = mat('#ffffff'); const l1 = new THREE.Mesh(new THREE.BoxGeometry(B, 5, 1), fl); l1.position.set(B / 2, 2.5, 0.5); g.add(l1);
+  } else { // Garten: niedriger Zaun hinten
+    for (let x = 4; x < B; x += 7) { const p = new THREE.Mesh(new THREE.BoxGeometry(5, 34, 1.4), mat('#c9a77a')); p.position.set(x, 17, -2); p.castShadow = true; g.add(p); }
+  }
+  const schilder = new THREE.Group(); g.add(schilder);
+  for (const m of z.moebel) {
+    const f = moebelFarbe(m, z.id);
+    if (m.art === 'tisch') {
+      const pl = new THREE.Mesh(new THREE.BoxGeometry(m.b, 2.4, m.t), mat(f)); pl.position.set(m.x, m.h - 1.2, m.z);
+      pl.castShadow = pl.receiveShadow = true; g.add(pl);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        const b = new THREE.Mesh(new THREE.BoxGeometry(2.4, m.h - 2.4, 2.4), mat(new THREE.Color(f).multiplyScalar(0.8)));
+        b.position.set(m.x + sx * (m.b / 2 - 3), (m.h - 2.4) / 2, m.z + sz * (m.t / 2 - 3)); b.castShadow = true; g.add(b);
+      }
+    } else {
+      const h = Math.max(0.6, m.h);
+      // Hohe Möbel an den offenen Seiten (vorn, rechts) werden durchsichtig, damit sie den Blick nicht versperren
+      const vorn = innen && h > 30 && (m.z + m.t / 2 > T - 25 || m.x + m.b / 2 > B - 25);
+      const k = new THREE.Mesh(new THREE.BoxGeometry(m.b, h, m.t), mat(f, m.art === 'flach' ? { roughness: 1 } : vorn ? { transparent: true, opacity: 0.3, depthWrite: false } : {}));
+      k.position.set(m.x, h / 2, m.z); k.castShadow = m.art !== 'flach'; k.receiveShadow = true; g.add(k);
+    }
+    const s = schild(m.name || m.id); s.position.set(m.x, m.h + 6, m.z); schilder.add(s);
+  }
+  schilder.visible = $('#schrift').getAttribute('aria-pressed') === 'true';
+  // Strecken
+  const bahnen = z.strecken.map((s, k) => baueBahn(z, s, FARBEN[k % FARBEN.length]));
+  for (const b of bahnen) g.add(b.gruppe);
+  // Licht passend zur Zimmergröße
+  const mitte = new THREE.Vector3(B / 2, 0, T / 2), r = Math.hypot(B, T) / 2;
+  sonne.position.set(B * 0.85, r * 1.8, -T * 0.25); sonne.target.position.copy(mitte);
+  Object.assign(sonne.shadow.camera, { left: -r * 1.1, right: r * 1.1, top: r * 1.1, bottom: -r * 1.1, near: 1, far: r * 5 }); sonne.shadow.camera.updateProjectionMatrix();
+  szene.background = new THREE.Color(innen ? '#2a2c33' : '#bcd8ef');
+  szene.fog = innen ? null : new THREE.Fog('#bcd8ef', r * 3, r * 7);
+  szene.add(g);
+  welt = { z, gruppe: g, bahnen, schilder, mitte, r };
+}
+
+function baueBahn(z, s, farbe) {
+  const gruppe = new THREE.Group(), P = s.pk, N = P.length, halb = s.breite / 2;
+  const V = P.map((p) => new THREE.Vector3(p[0], p[2] + 0.35, p[1]));
+  const R = [], dist = [0];
+  for (let i = 0; i < N; i++) {
+    const a = V[(i - 1 + N) % N], b = V[(i + 1) % N], f = new THREE.Vector3(b.x - a.x, 0, b.z - a.z).normalize();
+    R.push(new THREE.Vector3(-f.z, 0, f.x));
+    if (i) dist.push(dist[i - 1] + V[i].distanceTo(V[i - 1]));
+  }
+  const L = dist[N - 1] + V[0].distanceTo(V[N - 1]);
+  const band = (q0, q1, dy, m) => {
+    const pos = [], idx = [];
+    for (let i = 0; i <= N; i++) { const k = i % N, p = V[k], r = R[k]; pos.push(p.x + r.x * q0, p.y + dy, p.z + r.z * q0, p.x + r.x * q1, p.y + dy, p.z + r.z * q1); if (i < N) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    const me = new THREE.Mesh(geo, m); me.receiveShadow = true; me.castShadow = true; return me;
+  };
+  const mFahr = mat('#3b3d42', { roughness: 0.85, side: THREE.DoubleSide, transparent: true });
+  const mRand = mat(farbe, { roughness: 0.5, side: THREE.DoubleSide, transparent: true });
+  gruppe.add(band(-halb, halb, 0, mFahr), band(-halb - 1.2, -halb + 0.2, 0.05, mRand), band(halb - 0.2, halb + 1.2, 0.05, mRand));
+  // Seitenwände von Brücken und Rampen, damit man die Höhe sieht
+  const mSeite = mat(new THREE.Color(farbe).multiplyScalar(0.55), { side: THREE.DoubleSide, transparent: true });
+  for (const q of [-halb - 1.2, halb + 1.2]) {
+    const pos = [], idx = [];
+    for (let i = 0; i <= N; i++) { const k = i % N, p = V[k], r = R[k]; pos.push(p.x + r.x * q, p.y + 0.05, p.z + r.z * q, p.x + r.x * q, p.y - 1.6, p.z + r.z * q); if (i < N) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    gruppe.add(new THREE.Mesh(geo, mSeite));
+  }
+  // Stützen, wo die Bahn in der Luft hängt
+  const mStuetze = mat('#d9d2c4', { transparent: true });
+  for (let i = 0; i < N; i += 7) {
+    const p = V[i], unten = bodenUnter(z, p.x, p.z, p.y - 2);
+    const h = p.y - 1.6 - unten; if (h < 2.5) continue;
+    for (const q of [-halb + 1, halb - 1]) {
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, h, 6), mStuetze);
+      st.position.set(p.x + R[i].x * q, unten + h / 2, p.z + R[i].z * q); st.castShadow = true; gruppe.add(st);
+    }
+  }
+  // Tunnel als Bögen
+  const anteil = (t) => Math.floor(t * N) % N;
+  const mTunnel = mat(new THREE.Color(farbe).lerp(new THREE.Color('#ffffff'), 0.35), { side: THREE.DoubleSide, transparent: true, opacity: 0.8 });
+  for (const [a, b] of s.tunnel || []) {
+    for (let i = anteil(a); i !== anteil(b); i = (i + 1) % N) {
+      if (i % 3) continue;
+      const p = V[i], bo = new THREE.Mesh(new THREE.TorusGeometry(halb + 1.5, 0.9, 5, 14, Math.PI), mTunnel);
+      bo.position.copy(p); bo.rotation.y = Math.atan2(R[i].x, R[i].z) + Math.PI / 2; bo.castShadow = true; gruppe.add(bo);
+    }
+  }
+  // Turbo-Felder, Kisten, Start
+  for (const t of s.turbos || []) { const i = anteil(t), p = V[i]; const m = new THREE.Mesh(new THREE.BoxGeometry(halb * 1.2, 0.2, 5), mat('#ffd23f', { emissive: '#ffb000', emissiveIntensity: 0.6 })); m.position.copy(p).y += 0.1; m.rotation.y = Math.atan2(R[i].x, R[i].z) + Math.PI / 2; gruppe.add(m); }
+  for (const t of s.kisten || []) { const i = anteil(t), p = V[i]; for (let q = -halb + 2; q <= halb - 2; q += 3) { const m = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.6, 1.6), mat('#ffffff', { emissive: '#7fd8ff', emissiveIntensity: 0.5, transparent: true, opacity: 0.85 })); m.position.set(p.x + R[i].x * q, p.y + 1.3, p.z + R[i].z * q); gruppe.add(m); } }
+  { const c = document.createElement('canvas'); c.width = 16; c.height = 4; const g = c.getContext('2d'); for (let x = 0; x < 16; x++) for (let y = 0; y < 4; y++) { g.fillStyle = (x + y) % 2 ? '#111' : '#fff'; g.fillRect(x, y, 1, 1); }
+    const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(s.breite, 2.5), new THREE.MeshBasicMaterial({ map: t })); m.rotation.x = -Math.PI / 2; m.rotation.z = Math.atan2(R[0].x, R[0].z);
+    m.position.copy(V[0]).y += 0.12; gruppe.add(m); }
+  // Ausmaße für die Kamera
+  const box = new THREE.Box3().setFromPoints(V);
+  return { s, gruppe, V, R, dist, L, box, farbe, mats: [mFahr, mRand, mSeite, mStuetze, mTunnel] };
+}
+
+// ---------- Auto, das die Runde fährt ----------
+const auto = new THREE.Group();
+{ const k = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1, 3.2), mat('#ff8a1a', { roughness: 0.3 })); k.position.y = 1; k.castShadow = true;
+  const d = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.7, 1.4), mat('#1d2a3a', { roughness: 0.1 })); d.position.set(0, 1.7, -0.2);
+  auto.add(k, d);
+  for (const [x, zz] of [[-1.2, 1.1], [1.2, 1.1], [-1.2, -1.1], [1.2, -1.1]]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.5, 12), mat('#111')); r.rotation.z = Math.PI / 2; r.position.set(x, 0.6, zz); auto.add(r); } }
+auto.visible = false; szene.add(auto);
+let wahl = -1, s0 = 0;
+
+function wo(b, s) {
+  s = ((s % b.L) + b.L) % b.L; let lo = 0, hi = b.V.length - 1;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (b.dist[m] <= s) lo = m; else hi = m - 1; }
+  const i = lo, j = (i + 1) % b.V.length, t = (s - b.dist[i]) / Math.max(1e-6, (j ? b.dist[j] : b.L) - b.dist[i]);
+  return { p: b.V[i].clone().lerp(b.V[j], t), i };
+}
+
+// ---------- Kamera ----------
+const blick = { ziel: new THREE.Vector3(), dreh: 0.8, neig: 0.62, abst: 500 };
+const soll = { ziel: new THREE.Vector3(), abst: 500, neig: 0.62 };
+let rundflug = true, mitfahren = false, zuletzt = performance.now(), gezogen = 0, pendel = 0;
+function ansichtZimmer() { soll.ziel.copy(welt.mitte).setY(welt.z.decke * 0.12); soll.abst = welt.r * 2.15; soll.neig = 0.66; }
+function ansichtBahn(b) {
+  const c = b.box.getCenter(new THREE.Vector3()), s = b.box.getSize(new THREE.Vector3());
+  soll.ziel.copy(c); soll.abst = Math.max(120, Math.hypot(s.x, s.z) * 1.25); soll.neig = 0.72;
+}
+
+const zeiger = new Map(); let pinch = 0;
+const el = renderer.domElement;
+el.addEventListener('pointerdown', (e) => { el.setPointerCapture(e.pointerId); zeiger.set(e.pointerId, [e.clientX, e.clientY]); gezogen = 0; });
+el.addEventListener('pointermove', (e) => {
+  if (!zeiger.has(e.pointerId)) return;
+  const [x0, y0] = zeiger.get(e.pointerId); zeiger.set(e.pointerId, [e.clientX, e.clientY]);
+  if (zeiger.size === 2) { const [a, b] = [...zeiger.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) soll.abst *= pinch / d; pinch = d; return; }
+  gezogen += Math.abs(e.clientX - x0) + Math.abs(e.clientY - y0);
+  blick.dreh -= (e.clientX - x0) * 0.006; soll.neig = Math.min(1.45, Math.max(0.12, soll.neig + (e.clientY - y0) * 0.004));
+  if (gezogen > 6) setzeRund(false);
+});
+const los = (e) => { zeiger.delete(e.pointerId); pinch = 0; };
+el.addEventListener('pointerup', los); el.addEventListener('pointercancel', los);
+el.addEventListener('wheel', (e) => { e.preventDefault(); soll.abst *= Math.exp(e.deltaY * 0.0012); }, { passive: false });
+
+// ---------- Oberfläche ----------
+function zeigeZimmer(k) {
+  const z = daten[k]; if (!z) return;
+  wahl = -1; mitfahren = false; $('#mit').setAttribute('aria-pressed', 'false'); auto.visible = false;
+  baueZimmer(z);
+  for (const b of $('#zimmer').children) b.setAttribute('aria-pressed', String(b.dataset.k == k));
+  $('#titel').textContent = z.name; $('#stimmung').textContent = z.stimmung;
+  $('#liste').innerHTML = z.strecken.map((s, i) => {
+    const hs = s.pk.map((p) => p[2]);
+    return `<button class="str" data-i="${i}" aria-pressed="false" style="--f:${FARBEN[i % 5]}"><b><i></i>${i + 1} ${esc(s.name)}</b>
+      ${s.vorbild ? `<small>Vorbild: ${esc(s.vorbild)}</small>` : ''}<p>${esc(s.text)}</p>
+      <span class="werte"><span>${s.L} lang</span><span>Höhe ${Math.round(Math.min(...hs))} bis ${Math.round(Math.max(...hs))}</span><span>${esc(s.art)}</span></span>
+      <svg class="profil" viewBox="0 0 300 46" preserveAspectRatio="none"><polyline fill="none" stroke="${FARBEN[i % 5]}" stroke-width="2" vector-effect="non-scaling-stroke" points="${profil(s, z)}"/></svg></button>`;
+  }).join('');
+  for (const b of $('#liste').children) b.addEventListener('click', () => waehle(+b.dataset.i));
+  blick.abst = welt.r * 2.6; ansichtZimmer(); blick.ziel.copy(soll.ziel); setzeRund(true);
+  if (location.hash !== '#' + z.id) history.replaceState(null, '', '#' + z.id);
+}
+function profil(s, z) {
+  const top = Math.max(40, ...daten.flatMap((d) => d === z ? d.strecken.flatMap((x) => x.pk.map((p) => p[2])) : [])) + 4;
+  let L = 0; const pts = s.pk.map((p, i, a) => { if (i) L += Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]); return [L, p[2]]; });
+  return pts.map(([l, h]) => `${(l / L * 300).toFixed(1)},${(44 - h / top * 42).toFixed(1)}`).join(' ');
+}
+function waehle(i) {
+  wahl = wahl === i ? -1 : i;
+  for (const b of $('#liste').children) b.setAttribute('aria-pressed', String(+b.dataset.i === wahl));
+  welt.bahnen.forEach((b, k) => b.mats.forEach((m) => { m.opacity = wahl < 0 || k === wahl ? (m === b.mats[4] ? 0.8 : 1) : 0.25; m.depthWrite = wahl < 0 || k === wahl; }));
+  auto.visible = wahl >= 0; s0 = 0;
+  if (wahl >= 0) ansichtBahn(welt.bahnen[wahl]); else { mitfahren = false; $('#mit').setAttribute('aria-pressed', 'false'); ansichtZimmer(); }
+}
+function setzeRund(an) { rundflug = an; $('#rund').setAttribute('aria-pressed', String(an)); }
+$('#zimmer').innerHTML = daten.map((z, k) => `<button data-k="${k}" aria-pressed="false">${esc(z.name)}</button>`).join('');
+for (const b of $('#zimmer').children) b.addEventListener('click', () => zeigeZimmer(+b.dataset.k));
+$('#rund').addEventListener('click', () => { setzeRund(!rundflug); if (rundflug && wahl < 0) ansichtZimmer(); });
+$('#mit').addEventListener('click', () => { if (wahl < 0) waehle(0); mitfahren = !mitfahren; $('#mit').setAttribute('aria-pressed', String(mitfahren)); });
+$('#schrift').addEventListener('click', () => { const an = $('#schrift').getAttribute('aria-pressed') !== 'true'; $('#schrift').setAttribute('aria-pressed', String(an)); welt.schilder.visible = an; });
+addEventListener('keydown', (e) => { if (e.key >= '1' && e.key <= '5') waehle(+e.key - 1); if (e.key === 'Escape') waehle(wahl); });
+
+const start = Math.max(0, daten.findIndex((z) => '#' + z.id === location.hash));
+zeigeZimmer(start);
+addEventListener('hashchange', () => { const k = daten.findIndex((z) => '#' + z.id === location.hash); if (k >= 0 && daten[k] !== welt.z) zeigeZimmer(k); });
+
+// ---------- Schleife ----------
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const hinter = new THREE.Vector3(), vor = new THREE.Vector3();
+function schritt(jetzt) {
+  const dt = Math.min(0.05, (jetzt - zuletzt) / 1000); zuletzt = jetzt;
+  if (wahl >= 0) {
+    const b = welt.bahnen[wahl]; s0 += dt * 70;
+    const a = wo(b, s0), n = wo(b, s0 + 3);
+    auto.position.copy(a.p); auto.lookAt(n.p);
+    if (mitfahren) {
+      hinter.copy(wo(b, s0 - 16).p); vor.copy(wo(b, s0 + 14).p);
+      kamera.position.lerp(hinter.setY(Math.max(hinter.y, a.p.y) + 7), Math.min(1, dt * 5));
+      kamera.lookAt(vor.setY(vor.y + 1.5));
+    }
+  }
+  if (!mitfahren) {
+    if (rundflug && !still) { // drinnen pendelt die Kamera vor den offenen Seiten, draußen kreist sie
+      pendel += dt * 0.16;
+      if (welt.z.id === 'garten') blick.dreh += dt * 0.09; else blick.dreh += (0.8 + Math.sin(pendel) * 0.6 - blick.dreh) * Math.min(1, dt * 0.8);
+    }
+    const k = Math.min(1, dt * 2.2);
+    blick.ziel.lerp(soll.ziel, k); blick.abst += (soll.abst - blick.abst) * k; blick.neig += (soll.neig - blick.neig) * k;
+    kamera.position.set(blick.ziel.x + Math.cos(blick.dreh) * Math.cos(blick.neig) * blick.abst, blick.ziel.y + Math.sin(blick.neig) * blick.abst, blick.ziel.z + Math.sin(blick.dreh) * Math.cos(blick.neig) * blick.abst);
+    kamera.lookAt(blick.ziel);
+  }
+  welt.schilder.visible = !mitfahren && $('#schrift').getAttribute('aria-pressed') === 'true';
+  renderer.render(szene, kamera);
+  requestAnimationFrame(schritt);
+}
+requestAnimationFrame(schritt);
+}
+</script>
+</body>
+</html>
