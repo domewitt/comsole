@@ -10,7 +10,7 @@ und viele kleine Dinge zum Entdecken.
 | `raum.py` | Baut ein Zimmer aus den Daten, exportiert das GLB, rendert die Probebilder |
 | `wohnzimmer.glb` | Exportmodell (ohne Strecken) |
 | `wohnzimmer-ueberblick.png` | Puppenhaus-Ansicht schräg von oben, Wand Süd und Ost ausgeblendet, mit Strecken |
-| `wohnzimmer-auto.png` | Blick aus 2 Einheiten (4 cm) Höhe über den Teppich zum Sofa |
+| `wohnzimmer-auto.png` | Blick aus 2 Einheiten (4 cm) Höhe über den Teppich zum Sofa, mit Sonnenfleck und Ringelsocke |
 | `wohnzimmer-detail.png` | Couchtisch-Ecke mit Teetasse, Keks, Krümeln und Fernsehzeitung |
 
 ## Aufruf
@@ -79,7 +79,7 @@ Die größten Posten sind die Pflanzen (Ficus etwa 400 Blätter), das Regal (Bü
 
 | Zimmer | Dreiecke | GLB |
 |---|---|---|
-| wohnzimmer | 38 499 | 1,28 MB (73 Materialien, keine Texturen) |
+| wohnzimmer | 55 076 | 1,67 MB (82 Materialien, keine Texturen) |
 
 ## Materialien
 
@@ -104,6 +104,9 @@ Leuchtend (Emission): `Schirm`, `Gluehen` (Stehlampe), `Bildschirm` (Fernseher, 
 - `pruefe()` schießt nach jedem Bau Strahlen auf das fertige Modell und meldet (1) Stellen, an denen eine Strecke auf
   einem Möbel liegt, die Oberfläche aber nicht auf h ist, und (2) Stellen, an denen etwas in den Fahrraum
   (4 Einheiten über der Fahrbahn) ragt.
+- Sofa: Fährt eine Strecke quer über die Fuge zwischen zwei Sitzpolstern, werden die beiden zu einem durchgehenden
+  Polster (oben bündig); die Fuge bleibt nur als flache Paspel (0,03 hoch) sichtbar. Befahrene Armlehnen bekommen
+  eine schmale Kantenrundung, damit die Oberseite bis nah an den Rand auf h liegt.
 
 ## Bau-Bibliothek
 
@@ -115,6 +118,17 @@ Stehlampe, Pouf, Lowboard, Fernseher, Kommode, Teppich, Bücherregal, Korb, Bode
 Ausrichtung: Lehnen und Fronten richten sich nach den Details („Lehne zur Wand / zum Raum / zum Essplatz“),
 sonst nach dem nächsten Tisch oder der nächsten Wand. Regalfächer kommen aus „Fächer auf 15 / 30 / …“.
 
+Gemeinsame Kleinteile (für alle Zimmer nutzbar):
+`socke()` (Ringelsocke auf der Seite liegend: Bündchen mit Öffnung, weich geknickter Schaft, Fersentasche, Fuß,
+runde Spitze; Ringel als echte Farbringe, also auch im GLB), `kruemel()` / `kruemel_streuen()` (weiche,
+unregelmäßige Gebäckkrümel, viele kleine, wenige große), `keks()` (angebissener Keks mit Schokostückchen),
+`blatt_monstera()` (gewölbtes Herzblatt mit Schlitzen und erhabener Mittelrippe), `blatt_ficus()` (kleines,
+gefaltetes, glänzendes Blatt), `teetasse()` (Henkel jetzt ohne Knick). `Teil.weich(flächen)` schattiert wenige
+Flächen trotzdem rund (über dem Kantenwinkel), `Teil.rohr(..., seite=…)` hält den Querschnitt bei Bögen in einer
+senkrechten Ebene ruhig. Der Couchtisch hat eine echte Öffnung mit Glasplatte (`GlasTisch`) im Falz, man sieht hindurch.
+Autoblick: `sonnenfleck_blick()` rückt die Linse ein Stück zurück, bis ein Sonnenfleck auf dem Boden im Bild liegt
+(Strahlen zur Sonne); eine Ansicht kann `sonne=` (Faktor für die Sonne) tragen wie `raum=`.
+
 Für die anderen Zimmer (Küche, Spielzimmer, Bad, Garten) fehlen noch eigene Bau-Funktionen (Arbeitsplatte, Herd,
 Bett, Badewanne, Waschtisch, Spielzeugkiste, Beet, Teich …); sie fallen bis dahin auf weiche Klötze zurück.
 
@@ -124,9 +138,54 @@ Bett, Badewanne, Waschtisch, Spielzeugkiste, Beet, Teich …); sie fallen bis da
   Später: UV-Abwicklung (Lightmap-UV) und Cycles-Bake von Licht und Schatten in eine Textur (Abendsonne,
   weiche Kontaktschatten unter den Möbeln), dazu evtl. eine kleine Farbtextur für Parkett und Teppich.
 - Die Muster (Parkett, Tapete, Teppich-Rauten) gibt es nur im Render; im Spiel bräuchte es dafür kleine Kacheltexturen.
-- Der Glaseinsatz im Couchtisch ist im Render kaum zu sehen.
-- Zwischen den Sitzpolstern des Sofas ist eine 1 Einheit tiefe Fuge; fährt eine Strecke quer über die Polster,
-  liegt die eigentliche Fahrbahn (vom Spiel gebaut) darüber.
-- Kleine Schönheitsfehler: Der Henkel der Teetasse hat unten eine sichtbare Kante; die Socke wirkt im Autoblick eher wie
-  eine Ringelrolle; Monstera und Ficus sind stilisiert (flache Blätter).
+- Der Sonnenfleck im Autoblick ist wegen der flachen Linse nur ein Lichtstreifen; die Strecken (Sofa-Ring-Brücke,
+  Esstisch-Berg auf der Fensterbank) werfen viel Schatten, daher gibt es keinen großen Fleck vor dem Sofa.
+- Die Monstera hat Schlitze, aber keine Löcher an der Mittelrippe; Pampasgras ist eine geschlossene Rispe (keine
+  einzelnen Fasern).
 - Bauteile für die anderen vier Zimmer (siehe oben).
+
+## Garten (`bau_garten.py`)
+
+Ein Stück Garten hinterm Haus als Diorama-Ausschnitt, später Sommernachmittag: tiefe, warme Sonne von Westen (links),
+Himmel von Pfirsich am Horizont bis Hellblau, Bäume als weiche Kugeln hinter Hecke und Zaun (nur im Bild).
+`bau_garten.py` ersetzt `huelle`, `wanddeko`, `kleinkram`, `buehne`, `sichtbar`, `auto_kamera` und `ansichten` und hängt
+eigene Bau-Funktionen vorn in `BAUPLAN` ein. `raum.py` ist unverändert. Bilder: `garten-ueberblick.png`
+(Süd- und Ostzaun ausgeblendet), `garten-auto.png` (vom Rasen aufs Gerätehaus, Regentonne in der Spirale, Hauswand,
+Hochbeet, Vogeltränke), `garten-detail.png` (Hochbeet: Kopfsalat mit Marienkäfer, Kohlrabi).
+
+```
+garten
+├─ boden        Rasen (Mähstreifen nur im Render) mit Loch für den Teich, Grasbüschel nur dort, wo keine Strecke
+│               fährt, Kiesstreifen an der Hauswand, Diorama-Schnitt (Grasnarbe, Erde, Steine) bis y = −14
+├─ wand_n       Hauswand bei z < 0: Putz, Steinsockel, Terrassentür hinter dem Gartentisch, Fenster mit Läden,
+│               Geranienkasten, Außenlampe, Wasserhahn, Dachüberstand mit Ziegeln und Rinne
+├─ wand_w       geschnittene Hecke bei x < 0
+├─ wand_s       weißer Staketenzaun bei z > T, Sonnenblumen dahinter
+├─ wand_o       weißer Staketenzaun bei x > B
+├─ terrasse     Lärchendeck (Dielen im Render), Schattenfuge, Stufe vorn nur wo frei, Fußmatte; rückt eine Seite ein
+│               Stück zurück, wenn eine Bodenstrecke knapp in den Grundriss ragt
+├─ tisch        Teaktisch mit Lattenplatte, Glaskrug Limonade, zwei Gläser, Schale Erdbeeren (wo frei)
+├─ stuhl1…4     Teak-Klappstühle: Lattensitz auf h, X-Beine; fährt unter einer Seite die Kartbahn, stehen dort zwei
+│               gerade Beine, deren Füße von der Fahrbahn wegrücken
+├─ kuebel       Terrakotta-Kübel mit Oleander
+├─ regentonne   grün, Messinghahn, Kupfer-Fallrohr vom Gerätehaus durch das Auge der Spirale
+├─ haus         schwedenrotes Gerätehaus, Satteldach, Z-Tür, Fenster mit Geranien, Vogelhäuschen, Rechen und Spaten
+├─ plattenweg   Gehwegplatten in Splitt
+├─ hochbeet     Lärchenbohlen, Erde bündig auf h, Salat, Kohlrabi, Ringelblumen
+├─ kraeuterspirale  Natursteinkern mit Rosmarin, am Fuß Thymian, Schnittlauch, Salbei
+├─ teich        Folienteich (Umriss aus b, t, ecken), Kieselrand bis h, Wasser bei y = −1,1, Seerosen, Schilf, Rohrkolben
+├─ vogeltraenke Sandstein, Wasser, Kiesel, Feder
+└─ kleinkram    Zinkgießkanne, Gartenschlauch vom Wasserhahn, Blumentöpfe (einer umgekippt), Gänseblümchen, Kiesel,
+                Schneckenhaus, Marienkäfer, Hummel, Gartenclogs, Wasserball, Lavendel, Maulwurfshügel
+```
+
+Die Kiesbetten der Strecken zeigt die Vorschau als Kiesfläche (Material `Kies` mit Kieselmuster), im GLB sind sie nicht
+enthalten. Licht abstimmen wie beim Wohnzimmer über `SONNE` (Standard 6) und `HIMMEL` (Standard 0,9).
+
+| Zimmer | Dreiecke | GLB |
+|---|---|---|
+| garten | 56 740 | 2,2 MB (keine Texturen) |
+
+Noch schwach: Der Teich ist von Steg und Oval fast ganz bedeckt (nur zwei schmale Wasserstreifen sichtbar); Blätter sind
+stilisiert (Salat aus gewölbten Einzelblättern, Hecke als Block mit Beulen); Grasbüschel im Autoblick sind dort dichter
+gesetzt als im übrigen Rasen.

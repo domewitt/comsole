@@ -65,7 +65,7 @@ export default {
       vorbild: 'Spa-Francorchamps: Bus-Stop, La Source, Eau Rouge/Raidillon, Kemmel, Les Combes, Pouhon',
       start: { x: 60, z: 229, richtung: 0, hoehe: 0 },
       befehle: [
-        ['g', 10], ['K'], ['g', 10], ['k', 30, 12], ['k', -60, 12], ['k', 30, 12], ['g', 14], // Start-Ziel zwischen Oval und Sofa, Bus-Stop-Schikane
+        ['g', 10], ['K'], ['g', 10], ['k', -20, 12], ['k', 40, 12], ['k', -20, 12], ['g', 21.58], // Start-Ziel zwischen Oval und Sofa, Bus-Stop-Schikane (weg vom Sofa)
         ['p', 84, 21], ['Z', 20], ['w', 180, 12, 30], // La Source: Haarnadel bergauf, Kiesbett außen
         ['g', 28], ['p', 3, 22], // über die Armlehne, Sprung aufs Sitzpolster
         ['g', 10], ['B'], ['g', 11], ['k', 90, 13], // über die Sitzkissen

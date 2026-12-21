@@ -61,6 +61,7 @@ MAT = {
     'Tuer':        dict(f='#f6efe2', r=0.4, k=0.15),
     'Messing':     dict(f='#e0b25a', r=0.25, m=1.0),
     'Glas':        dict(f='#dfeef2', r=0.05, a=0.12, k=0.0),
+    'GlasTisch':   dict(f='#bfe3da', r=0.03, a=0.3, k=1.0),
     'Himmel':      dict(f='#ffd9a0', r=1.0, e=('#ffcf8f', 2.2)),
     'Vorhang':     dict(f='#e9b44c', r=0.8, s=0.6, d=True),
     'Eiche':       dict(f='#c99a62', r=0.42, k=0.35, mu='holz', f2='#a87842'),
@@ -85,6 +86,8 @@ MAT = {
     'Blatt':       dict(f='#3f8a3a', r=0.45, k=0.3, d=True),
     'BlattHell':   dict(f='#5fae46', r=0.45, k=0.3, d=True),
     'Stiel':       dict(f='#4f7d33', r=0.6),
+    'FicusBlatt':  dict(f='#2f7a34', r=0.22, k=0.6, d=True),   # kleine, glänzende Ficus-Blätter
+    'FicusHell':   dict(f='#5a9e3c', r=0.25, k=0.6, d=True),
     'Rinde':       dict(f='#8a6a4a', r=0.8),
     'Marmor':      dict(f='#ece6dc', r=0.2, k=0.5),
     'Schirm':      dict(f='#f7e7c6', r=0.8, e=('#ffc77a', 1.2), d=True),
@@ -101,6 +104,7 @@ MAT = {
     'Tee':         dict(f='#7a3a14', r=0.05, k=1.0),
     'Keks':        dict(f='#d9a45b', r=0.8),
     'Kruemel':     dict(f='#c8914c', r=0.9),
+    'Schoko':      dict(f='#4a2a1a', r=0.45, k=0.2),
     'Papier':      dict(f='#f3ede0', r=0.7),
     'Zeitung1':    dict(f='#e94f37', r=0.5),
     'Zeitung2':    dict(f='#3f88c5', r=0.5),
@@ -119,9 +123,15 @@ MAT = {
     'Banane':      dict(f='#f5d547', r=0.5),
     'Laeufer':     dict(f='#e8dcc4', r=0.9, s=0.6, mu='streifen', f2='#c75b3f'),
     'Keramik':     dict(f='#e9d9c2', r=0.3, k=0.6),
-    'Pampas':      dict(f='#f1dfc0', r=1.0, s=1.0),
+    'Pampas':      dict(f='#efdcbc', r=1.0, s=1.6, mu='stoff'),
+    'Halm':        dict(f='#b7a36a', r=0.7, d=True),
     'Wolle':       dict(f='#e0457b', r=0.9, s=1.0),
     'Socke':       dict(f='#4a90d9', r=0.9, s=0.8, mu='ringel', f2='#f4d35e'),
+    'Ringel1':     dict(f='#3f86d6', r=0.9, s=0.9, mu='stoff'),     # Ringelsocke: blau, gelb, Ferse/Spitze/Bündchen
+    'Ringel2':     dict(f='#f6d15a', r=0.9, s=0.9, mu='stoff'),
+    'Ringel3':     dict(f='#f4ecdc', r=0.9, s=0.9, mu='stoff'),
+    'SockeBund':   dict(f='#f4ecdc', r=0.9, s=0.9, mu='strick'),
+    'SockeInnen':  dict(f='#24497a', r=1.0),
     'Heizung':     dict(f='#f4f0e8', r=0.35, k=0.2),
     'Bild1':       dict(f='#f6c26b', r=0.8), 'Bild2': dict(f='#e9765b', r=0.8),
     'Bild3':       dict(f='#5b8e7d', r=0.8), 'Bild4': dict(f='#2f4858', r=0.8),
@@ -172,7 +182,7 @@ def material(name):
             m.surface_render_method = 'BLENDED'
         except Exception:
             pass
-    m.use_backface_culling = not sp.get('d', False) and name not in ('Glas',)
+    m.use_backface_culling = not sp.get('d', False) and name not in ('Glas', 'GlasTisch')
     m.diffuse_color = farbe
     if sp.get('mu'):
         muster(m, b, sp)
@@ -372,8 +382,17 @@ class Teil:
     def __init__(self, name, ursprung=(0, 0, 0), sammlung='zimmer', kante=38, glatt=True):
         self.name, self.ursprung, self.sammlung, self.kante, self.glatt = name, V(ursprung), sammlung, kante, glatt
         self.bm = bmesh.new()
+        self.bm.faces.layers.int.new('weich')   # gleich anlegen: eine neue Ebene machte vorhandene BMFace-Verweise ungültig
         self.mats = []
         Teil.alle.append(self)
+
+    def weich(self, elemente):
+        """Flächen (oder die Flächen an Ecken) immer weich schattieren, auch wenn der Winkel über 'kante' liegt
+        (Krümel, Socke, Blätter: wenige Flächen, die trotzdem rund aussehen sollen)."""
+        lay = self.bm.faces.layers.int.get('weich')
+        for e in elemente:
+            for f in (e.link_faces if isinstance(e, bmesh.types.BMVert) else (e,)):
+                f[lay] = 1
 
     def mi(self, mat):
         if mat not in self.mats:
@@ -536,16 +555,20 @@ class Teil:
                 v.co = V(mitte) + V((q.x, q.y, q.z * f))
         return alle
 
-    def rohr(self, punkte, r, mat, n=6, deckel=True, flach=1.0):
-        """Schlauch entlang punkte; flach < 1 drückt ihn senkrecht zusammen (liegende Kabel, Socke)."""
+    def rohr(self, punkte, r, mat, n=6, deckel=True, flach=1.0, seite=None):
+        """Schlauch entlang punkte; flach < 1 drückt ihn senkrecht zusammen (liegende Kabel, Socke).
+        seite = feste Querrichtung (für Bögen in einer senkrechten Ebene, z. B. Tassenhenkel; dann kippt nichts)."""
         P = [V(p) for p in punkte]
         ringe = []
         oben = V((0, 1, 0))
         for i, p in enumerate(P):
             t = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized()
-            s = t.cross(oben)
-            if s.length < 1e-4:
-                s = t.cross(V((1, 0, 0)))
+            if seite is not None:
+                s = V(seite) - t * V(seite).dot(t)
+            else:
+                s = t.cross(oben)
+                if s.length < 1e-4:
+                    s = t.cross(V((1, 0, 0)))
             s.normalize()
             u = s.cross(t).normalized()
             rr = r[i] if isinstance(r, (list, tuple)) else r
@@ -754,10 +777,19 @@ def baue_couchtisch(z, m, t, stil='couch'):
     dicke = 2.2 if stil == 'couch' else 3.0
     eck = 3.0 if stil == 'couch' else 2.5
     if stil == 'couch' and re.search('glas', m.get('details', ''), re.I):
-        # Rahmen aus Eiche, Glaseinsatz bündig
-        t.klotz(m['x'], m['z'], hb, ht, h - dicke, h, holz, r=eck, fo=0.7, fu=0.5, n=4, mat_oben=None)
-        # Glas liegt 0,02 über der Platte (bündig), etwas kleiner
-        t.klotz(m['x'], m['z'], hb - 5, ht - 5, h - 0.4, h + 0.02, 'Glas', r=1.5, n=3)
+        # Rahmen aus Eiche mit echter Öffnung, die Glasplatte liegt bündig in einem Falz (man sieht hindurch)
+        rb = 5.0
+        prof = [(rb, h - dicke), (rb, h - 0.45), (rb - 0.6, h - 0.45), (rb - 0.6, h)]
+        for k in range(4):   # weiche obere Außenkante
+            ph = PI / 2 * k / 3
+            prof.append((0.7 * (1 - math.sin(ph)), h - 0.7 + 0.7 * math.cos(ph)))
+        prof += [(0.0, h - dicke + 0.5), (0.15, h - dicke + 0.15), (0.5, h - dicke), (rb, h - dicke)]
+        ringe = []
+        for e, y in prof:
+            rr = rundrechteck(m['x'], m['z'], hb - e, ht - e, max(eck - e, 1.2), 4)
+            ringe.append([V((px, y, pz)) for px, pz in rr])
+        t.loft(ringe, holz, unten=False, oben=False)
+        t.klotz(m['x'], m['z'], hb - rb + 0.55, ht - rb + 0.55, h - 0.45, h, 'GlasTisch', r=1.2, n=4)
     else:
         t.klotz(m['x'], m['z'], hb, ht, h - dicke, h, holz, r=eck, fo=0.8, fu=0.6, n=4)
     # Zarge (bleibt hoch, damit unten frei ist)
@@ -895,9 +927,32 @@ def baue_sofa(z, m, t):
         n = zahl[mt.group(1).lower()]
     spalt = 0.2
     bw = (R.breite - spalt * (n - 1)) / n
-    for i in range(n):
-        u = -hb + bw / 2 + i * (bw + spalt)
-        R.klotz(t, u, 0, bw / 2, ht, sockel, h, 'Sofa', r=3.0, fo=1.0, fu=1.0, n=4, m=3, wulst=0.25)
+    # Fährt eine Strecke quer über eine Fuge zwischen zwei Polstern, werden die beiden zu einem durchgehenden
+    # Polster (oben bündig); die Fuge bleibt nur als flache Naht sichtbar.
+    def ueber_fuge(uf):
+        for px, pz, py, hbs in z.sp:
+            if abs(py - h) > 0.6:
+                continue
+            du, dw = px - R.cx, pz - R.cz
+            u_ = du * R.a[0] + dw * R.a[1]
+            w_ = du * R.d[0] + dw * R.d[1]
+            if abs(w_) < ht + hbs and abs(u_ - uf) < hbs + 3:
+                return True
+        return False
+    gruppen = [[0]]
+    for i in range(1, n):
+        if ueber_fuge(-hb + i * (bw + spalt) - spalt / 2):
+            gruppen[-1].append(i)
+        else:
+            gruppen.append([i])
+    for g in gruppen:
+        u0 = -hb + g[0] * (bw + spalt)
+        u1 = -hb + g[-1] * (bw + spalt) + bw
+        R.klotz(t, (u0 + u1) / 2, 0, (u1 - u0) / 2, ht, sockel, h, 'Sofa', r=3.0, fo=1.0, fu=1.0, n=4, m=3, wulst=0.25)
+        for i in g[1:]:   # Naht: dunkle Paspel, kaum erhaben (0,03), vorn ein Stück herunter
+            uf = -hb + i * (bw + spalt) - spalt / 2
+            R.klotz(t, uf, 0, 0.12, ht - 1.0, h - 0.05, h + 0.03, 'SofaDunkel', n=0, unten=False)
+            R.klotz(t, uf, -ht - 0.02, 0.12, 0.06, sockel + 1.0, h - 1.0, 'SofaDunkel', n=0)
     # Zierkissen vor der Lehne, nur wo keine Strecke läuft
     farben = ['Kissen1', 'Kissen2', 'Kissen3', 'Kissen4']
     gesetzt = 0
@@ -923,7 +978,11 @@ def baue_armlehne(z, m, t):
     mat = 'Sofa'
     hb, ht = m['b'] / 2, m['t'] / 2
     # Sockel und dick gepolsterte Lehne, oben eben
-    t.klotz(m['x'], m['z'], hb, ht, 3.0, h, mat, r=min(hb, ht) * 0.45, fo=min(hb, 3.2), fu=1.0, n=4, m=3, wulst=0.3)
+    # fährt eine Strecke über die Lehne, bleibt die Oberseite bis nah an die Kante eben
+    befahren = any(abs(py - h) < 0.6 and abs(px - m['x']) < hb + hbs and abs(pz - m['z']) < ht + hbs
+                   for px, pz, py, hbs in z.sp)
+    t.klotz(m['x'], m['z'], hb, ht, 3.0, h, mat, r=min(hb, ht) * 0.45, fo=1.0 if befahren else min(hb, 3.2), fu=1.0,
+            n=4, m=3, wulst=0.3)
     for sz in (-1, 1):
         p = (m['x'], m['z'] + sz * (ht - 3))
         t.dreh(p[0], p[1], [(0, 0), (0.8, 0), (1.1, 3.2), (0, 3.2)], 'Nuss', segs=8)
@@ -1182,7 +1241,8 @@ def baue_fensterbank(z, m, t):
 
 
 def blatt_monstera(t, basis, richtung, laenge, breite, mat, haengen=0.35, n=6):
-    """Monstera-Blatt: Herzform mit Spitze, tiefe Schlitze vom Rand zur Mittelrippe, leicht gewölbt."""
+    """Monstera-Blatt: breites Herz mit Spitze, gewölbt (Hälften steigen von der Mittelrippe an und hängen am Rand
+    über), tiefe Schlitze vom Rand entlang der Seitenadern, erhabene helle Mittelrippe. n = Lappen je Seite."""
     d = V(richtung)
     d.y = 0
     d.normalize()
@@ -1190,32 +1250,77 @@ def blatt_monstera(t, basis, richtung, laenge, breite, mat, haengen=0.35, n=6):
     seite = d.cross(oben).normalized()
     def mitte(s):
         return V(basis) + d * laenge * s + oben * (laenge * (0.3 * s - haengen * s * s))
-    def rand(s, sg):
-        # Herzform: Basislappen ragen nach hinten, vorn läuft das Blatt spitz zu
-        w = breite * math.sin(PI * (0.12 + 0.88 * s)) ** 0.75 * (1 - 0.25 * s)
-        zur = -laenge * 0.16 * (1 - s) ** 3
-        return mitte(s) + d * zur + seite * sg * w - oben * w * 0.22
-    M = [mitte(i / n) for i in range(n + 1)]
-    vm = [t.bm.verts.new(p) for p in M]
+    def tangente(s):
+        return (mitte(s + 0.01) - mitte(s - 0.01)).normalized()
+    def halb(s):
+        s = min(max(s, 0.0), 1.0)
+        return breite * math.sin(PI * (0.07 + 0.93 * s)) ** 0.55 * (1 - 0.18 * s)
+    def punkt(s, v, sg):
+        """s = Lage der Ader an der Mittelrippe, v = 0..1 von der Rippe zum Rand."""
+        # Seitenader läuft schräg nach vorn; die unteren biegen zu den Herzlappen nach hinten
+        vor = 0.14 if s > 0.25 else 0.14 - 1.5 * (0.25 - s)
+        sr = s + vor * v
+        w = halb(min(sr, 1.0)) * (1 - 0.05 * math.sin(v * PI))
+        m = mitte(s + (sr - s) * 0.35)
+        tg = tangente(min(max(s, 0.02), 0.98))
+        nrm = tg.cross(seite * sg).normalized() * sg
+        if nrm.y < 0:
+            nrm = -nrm
+        q = mitte(sr) * v + m * (1 - v) if sr <= 1 else mitte(1.0)
+        q = q + seite * sg * w * v
+        # Wölbung: erst leicht hoch (V), am Rand über die Kante hängend
+        q = q + nrm * (breite * (0.22 * v - 0.42 * v * v))
+        return q
+    ns = n + 1
+    lappen_s = [0.0] + [((j + 0.6) / ns) ** 0.95 for j in range(ns - 1)] + [1.0]
+    v_schnitt = 0.3
+    vs_alle = []
     for sg in (-1, 1):
-        inner = [t.bm.verts.new(M[i] + (rand(i / n, sg) - M[i]) * 0.28) for i in range(n + 1)]
-        for i in range(n):
-            t.face([vm[i], vm[i + 1], inner[i + 1], inner[i]], mat)
-        for i in range(n):
-            s0, s1 = i / n, (i + 1) / n
-            g = 0.2 / n if i < n - 1 else 0.0
-            a0, a1 = s0 + (g if i > 0 else 0), s1 - g
-            k = 3
-            pts = [rand(a0 + (a1 - a0) * j / k, sg) for j in range(k + 1)]
-            vo = [t.bm.verts.new(p) for p in pts]
-            # Lappen: von der inneren Kante bis zum Rand
-            mids = [t.bm.verts.new(inner[i].co + (inner[i + 1].co - inner[i].co) * j / k) for j in range(1, k)]
-            innen = [inner[i]] + mids + [inner[i + 1]]
-            for j in range(k):
-                t.face([innen[j], innen[j + 1], vo[j + 1], vo[j]], mat)
-    # Mittelrippe als dünner Schlauch (heller)
-    t.rohr([p + oben * 0.12 for p in M], 0.18, 'Stiel', n=4)
+        for j in range(len(lappen_s) - 1):
+            s0, s1 = lappen_s[j], lappen_s[j + 1]
+            spalt = 0.0 if j == len(lappen_s) - 2 else 0.075 * (s1 - s0)
+            reihen = (0.0, 0.18, v_schnitt, 0.62, 0.84, 1.0)
+            spalten = 3
+            gitter = []
+            for v in reihen:
+                g = spalt * max(0.0, (v - v_schnitt) / (1 - v_schnitt)) ** 1.3
+                a, b = s0 + (g if j > 0 else 0.0), s1 - g
+                gitter.append([t.bm.verts.new(punkt(a + (b - a) * k / spalten, v, sg)) for k in range(spalten + 1)])
+            for r in range(len(reihen) - 1):
+                for k in range(spalten):
+                    t.face([gitter[r][k], gitter[r][k + 1], gitter[r + 1][k + 1], gitter[r + 1][k]], mat)
+            vs_alle += [v for row in gitter for v in row]
+    t.weich(vs_alle)
+    M = [mitte(i / 8) for i in range(9)]
+    # Mittelrippe als erhabener, heller Strang, zur Spitze dünner
+    rip = t.rohr([p + oben * 0.1 for p in M], [0.34, 0.3, 0.27, 0.24, 0.2, 0.16, 0.12, 0.08, 0.04], 'Stiel', n=5, flach=0.6)
+    t.weich(rip)
     return M
+
+
+def blatt_ficus(t, p, d, L, B, mat):
+    """Kleines Ficus-Blatt: eiförmig mit ausgezogener Spitze, an der Mittelrippe leicht gefaltet, Spitze hängt."""
+    d = V(d).normalized()
+    s_ = d.cross(V((0, 1, 0)))
+    if s_.length < 1e-3:
+        s_ = d.cross(V((1, 0, 0)))
+    s_.normalize()
+    n_ = s_.cross(d).normalized()
+    if n_.y < 0:
+        n_ = -n_
+    def mid(u):
+        return p + d * L * u - n_ * (0.22 * L * u * u)
+    us = ((0.22, 0.72), (0.5, 1.0), (0.77, 0.62))
+    m = [t.bm.verts.new(mid(u)) for u in (0.0,) + tuple(u for u, w in us) + (1.0,)]
+    vs = list(m)
+    for sg in (-1, 1):
+        e = [t.bm.verts.new(mid(u) + s_ * sg * B * w + n_ * (0.3 * B * w)) for u, w in us]
+        vs += e
+        t.face([m[0], m[1], e[0]], mat)
+        for i in range(len(us) - 1):
+            t.face([m[i + 1], m[i + 2], e[i + 1], e[i]], mat)
+        t.face([m[-2], m[-1], e[-1]], mat)
+    t.weich(vs)
 
 
 def baue_pflanze(z, m, t, art='monstera'):
@@ -1233,33 +1338,43 @@ def baue_pflanze(z, m, t, art='monstera'):
             pts = [(cx + math.cos(i * 0.9 + k * PI) * 0.7, th - 1 + i * (h * 0.55 - th) / 6, cz + math.sin(i * 0.9 + k * PI) * 0.7)
                    for i in range(7)]
             t.rohr(pts, [1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.45], 'Rinde', n=6)
-        # Zweige mit Blattbüscheln, zusammen eine runde Krone
+        # Hauptäste, daran überhängende dünne Zweige mit vielen kleinen, glänzenden Blättern (Hängeform)
         kr = V((cx, h * 0.72, cz))
         stamm_oben = V((cx, h * 0.55, cz))
-        for zw in range(9):
+        def frei_hier(q):
+            return 2 < q.x < z.B - 2 and 2 < q.z < z.T - 2 and z.frei(q.x, q.z, q.y - 2, q.y + 2, r=1)
+        for zw in range(11):
             a = zw * 2.4 + rnd.uniform(-0.3, 0.3)
-            ziel = kr + V((math.cos(a) * r * 0.75, rnd.uniform(-h * 0.12, h * 0.2), math.sin(a) * r * 0.75))
+            ziel = kr + V((math.cos(a) * r * 0.6, rnd.uniform(-h * 0.08, h * 0.24), math.sin(a) * r * 0.6))
             if not (3 < ziel.x < z.B - 3 and 3 < ziel.z < z.T - 3):
                 ziel = kr + (ziel - kr) * 0.4
             t.rohr([stamm_oben, (stamm_oben + ziel) / 2 + V((0, 2, 0)), ziel], [0.45, 0.3, 0.2], 'Rinde', n=5)
-            for i in range(42):
-                q = V((rnd.gauss(0, 1), rnd.gauss(0, 0.8), rnd.gauss(0, 1)))
-                p = ziel + q * 4.0
-                if not (2 < p.x < z.B - 2 and 2 < p.z < z.T - 2) or not z.frei(p.x, p.z, p.y - 2, p.y + 2, r=1):
+            for k in range(5):
+                b = a + rnd.uniform(-1.1, 1.1)
+                aus = V((math.cos(b), rnd.uniform(0.1, 0.6), math.sin(b))).normalized()
+                pts = [ziel]
+                q, rr = ziel.copy(), aus
+                for i in range(7):
+                    rr = (rr + V((0, -0.22, 0))).normalized()
+                    q = q + rr * 1.6
+                    pts.append(q.copy())
+                if not all(frei_hier(q) for q in pts[2::2]):
                     continue
-                aus = (p - kr).normalized()
-                aus = V((aus.x, aus.y * 0.4 - 0.25, aus.z)).normalized()
-                seite = aus.cross(V((0, 1, 0)))
-                if seite.length < 1e-3:
-                    continue
-                seite.normalize()
-                L, B = rnd.uniform(3.6, 4.8), rnd.uniform(1.5, 2.0)
-                spitze = p + aus * L
-                mt = 'Blatt' if rnd.random() < 0.55 else 'BlattHell'
-                mid = (p + spitze) / 2 + V((0, 0.45, 0))
-                vs = [t.bm.verts.new(x) for x in (p, mid + seite * B, spitze, mid - seite * B, mid + V((0, 0.3, 0)))]
-                t.face([vs[0], vs[1], vs[2], vs[4]], mt)
-                t.face([vs[0], vs[4], vs[2], vs[3]], mt)
+                t.rohr(pts, 0.11, 'Rinde', n=3, deckel=False)
+                for i in range(1, len(pts)):
+                    for sg in ((-1, 1) if i == len(pts) - 1 else (1 if i % 2 else -1,)):
+                        q = pts[i - 1] + (pts[i] - pts[i - 1]) * rnd.uniform(0.3, 1.0)
+                        tg = (pts[min(i + 1, len(pts) - 1)] - pts[i - 1]).normalized()
+                        sw = tg.cross(V((0, 1, 0)))
+                        if sw.length < 1e-3:
+                            continue
+                        sw.normalize()
+                        dr = (tg * rnd.uniform(0.3, 0.8) + sw * sg * rnd.uniform(0.6, 1.0)
+                              + V((rnd.uniform(-0.3, 0.3), rnd.uniform(-0.7, 0.15), rnd.uniform(-0.3, 0.3)))).normalized()
+                        if not frei_hier(q + dr * 3):
+                            continue
+                        mt = 'FicusBlatt' if rnd.random() < 0.6 else 'FicusHell'
+                        blatt_ficus(t, q, dr, rnd.uniform(3.0, 3.9), rnd.uniform(0.8, 0.98), mt)
         return
     # Monstera im Terrakottatopf
     th = min(24, h * 0.33)
@@ -1273,7 +1388,7 @@ def baue_pflanze(z, m, t, art='monstera'):
             break
         a = rnd.uniform(0, 2 * PI)
         d = V((math.cos(a), 0, math.sin(a)))
-        L = rnd.uniform(16, 21)
+        L = rnd.uniform(15, 19)
         stiel_h = rnd.uniform(h * 0.5, h * 0.92) - 6
         basis = V((cx, 0, cz)) + d * rnd.uniform(5, 9) + V((0, stiel_h, 0))
         spitze = basis + d * L * 0.9
@@ -1286,7 +1401,7 @@ def baue_pflanze(z, m, t, art='monstera'):
         unten = V((cx + d.x * 1.5, th - 2, cz + d.z * 1.5))
         pts = [unten + (basis - unten) * s + V((0, math.sin(s * PI) * 3, 0)) - d * math.sin(s * PI) * 2 for s in (0, 0.2, 0.4, 0.6, 0.8, 1.0)]
         t.rohr(pts, [0.65, 0.6, 0.55, 0.5, 0.45, 0.4], 'Stiel', n=6)
-        blatt_monstera(t, basis, d, L, rnd.uniform(7.0, 8.5), 'Blatt' if gesetzt % 3 else 'BlattHell', haengen=0.4)
+        blatt_monstera(t, basis, d, L, rnd.uniform(8.6, 10.0), 'Blatt' if gesetzt % 3 else 'BlattHell', haengen=0.32, n=4)
         gesetzt += 1
 
 
@@ -1388,28 +1503,55 @@ def baue_vase(z, m, t):
     prof = [(0, 0), (r * 0.55, 0), (r * 0.8, h * 0.12), (r * 0.98, h * 0.35), (r * 0.85, h * 0.6), (r * 0.45, h * 0.85),
             (r * 0.38, h * 0.95), (r * 0.48, h), (r * 0.38, h + 0.2), (0, h - 1)]
     t.dreh(cx, cz, prof, 'Keramik', segs=24, mats=None)
-    # Pampasgras
+    # Pampasgras: gebogene Halme mit weichen, fedrigen Rispen (zur Spitze schmal, leicht nickend)
     rnd = random.Random(5)
     gesetzt = 0
-    for i in range(30):
-        if gesetzt >= 7:
+    for i in range(40):
+        if gesetzt >= 8:
             break
         a = rnd.uniform(0, 2 * PI)
-        neig = rnd.uniform(0.15, 0.4)
-        L = rnd.uniform(18, 30)
+        neig = rnd.uniform(0.15, 0.42)
+        L = rnd.uniform(20, 32)
         d = V((math.cos(a) * neig, 1, math.sin(a) * neig)).normalized()
+        quer = V((math.cos(a), 0, math.sin(a)))
         p0 = V((cx, h - 2, cz))
-        p1 = p0 + d * L
-        if not all(z.frei(q.x, q.z, q.y - 3, q.y + 4, r=2.5) for q in (p0 + d * L * 0.6, p1)):
+        def halm(u):   # Halm biegt sich nach außen über
+            return p0 + d * L * u + quer * (L * 0.12 * u * u) - V((0, L * 0.05 * u * u, 0))
+        p1 = halm(1.0)
+        if not all(z.frei(q.x, q.z, q.y - 3, q.y + 4, r=2.5) for q in (halm(0.6), p1, halm(1.0) + (p1 - halm(0.9)).normalized() * 9)):
             continue
-        t.rohr([p0, p0 + d * L * 0.5, p1], 0.18, 'Rinde', n=4)
-        ve = t.kugel((0, 0, 0), 1, 'Pampas', segs=8, ringe=6)
-        for v in ve:
-            v.co = V((v.co.x * 1.6, v.co.y * 5.5, v.co.z * 1.6))
-        rot = V((0, 1, 0)).rotation_difference(d).to_matrix()
-        for v in ve:
-            v.co = rot @ v.co + p1 + d * 4.5
+        t.rohr([halm(u) for u in (0, 0.25, 0.5, 0.75, 1.0)], [0.22, 0.2, 0.18, 0.16, 0.14], 'Rinde', n=4)
+        # Rispe: setzt den Bogen fort, dick in der unteren Hälfte, fedrig unregelmäßig
+        rl = rnd.uniform(13, 17)
+        rich = (p1 - halm(0.9)).normalized()
+        pts, rad = [], []
+        for k in range(15):
+            u = k / 14
+            q = p1 + rich * rl * u + quer * (rl * 0.3 * u * u) - V((0, rl * 0.22 * u * u, 0))
+            pts.append(q)
+            rad.append(max(0.06, 1.6 * math.sin(PI * min(1.0, 0.1 + u * 0.92)) ** 0.7 * (1 - 0.45 * u)))
+        vs = t.rohr(pts, rad, 'Pampas', n=10)
+        achse = list(pts)
+        for idx, v in enumerate(vs):   # fedrig: Querschnitt unregelmäßig zerzaust
+            ring = min(idx // 10, len(achse) - 1)
+            v.co = achse[ring] + (v.co - achse[ring]) * rnd.uniform(0.72, 1.18)
+        t.weich(vs)
         gesetzt += 1
+    # ein paar schmale, überhängende Grashalme am Vasenhals
+    for k in range(5):
+        a = k * 1.3 + 0.4
+        quer = V((math.cos(a), 0, math.sin(a)))
+        p0 = V((cx, h - 1, cz)) + quer * r * 0.3
+        L = rnd.uniform(10, 15)
+        pts = [p0 + quer * L * u * 0.8 + V((0, L * (0.9 * u - 1.0 * u * u), 0)) for u in (0, 0.25, 0.5, 0.75, 1.0)]
+        if not all(z.frei(q.x, q.z, q.y - 2, q.y + 2, r=1) for q in pts[2:]):
+            continue
+        seite = V((-math.sin(a), 0, math.cos(a)))
+        brt = [0.45, 0.4, 0.32, 0.2, 0.0]
+        rl = [t.bm.verts.new(q + seite * b) for q, b in zip(pts, brt)]
+        rr = [t.bm.verts.new(q - seite * b) for q, b in zip(pts, brt)]
+        for j in range(4):
+            t.face([rl[j], rl[j + 1], rr[j + 1], rr[j]] if j < 3 else [rl[j], rl[j + 1], rr[j]], 'Halm')
 
 
 def baue_block(z, m, t):
@@ -1439,17 +1581,14 @@ def baue_couchtisch_mit_deko(z, m, t):
             if z.frei(cx, cz, h, h + 5, r=5):
                 teetasse(t, cx, cz, h)
                 rnd = random.Random(2)
-                for i in range(12):
-                    a = rnd.uniform(0, 2 * PI)
-                    rr = rnd.uniform(4.5, 7.5)
-                    px, pz = cx + math.cos(a) * rr, cz + math.sin(a) * rr
-                    if abs(px - m['x']) < hb - 0.6 and abs(pz - m['z']) < ht - 0.6:
-                        s = rnd.uniform(0.18, 0.4)
-                        t.kugel((px, h + s * 0.45, pz), s, 'Kruemel', segs=7, ringe=4, skala=(1.2, 0.75, 0.9))
-                # angebissener Keks
+                def auf_tisch(px, pz):
+                    return abs(px - m['x']) < hb - 0.8 and abs(pz - m['z']) < ht - 0.8
+                kruemel_streuen(t, cx, h, cz, 4.4, 8.5, 16, rnd, passt=auf_tisch)
+                # angebissener Keks, der Biss zeigt zur Tasse
                 kx, kz = cx - sx * 5.5, cz + sz * 1.0
                 if abs(kx - m['x']) < hb - 2 and abs(kz - m['z']) < ht - 2:
-                    t.dreh(kx, kz, [(0, h), (1.8, h), (1.9, h + 0.35), (1.8, h + 0.6), (0, h + 0.6)], 'Keks', segs=14)
+                    # Biss zur Detail-Kamera hin (siehe ansichten), damit man ihn sieht
+                    keks(t, kx, kz, h, r=1.9, biss=math.atan2(cz + sz * 26 - kz, cx + sx * 22 - kx) - 0.3, rnd=rnd)
                 break
     if re.search('zeitung|zeitschrift', det, re.I):
         for sx in (-1, 1):
@@ -1474,12 +1613,12 @@ def baue_couchtisch_mit_deko(z, m, t):
 def teetasse(t, cx, cz, h):
     # Untertasse
     t.dreh(cx, cz, [(0, h), (2.2, h), (3.6, h + 0.45), (3.9, h + 0.7), (3.6, h + 0.65), (2.2, h + 0.35), (0, h + 0.35)],
-           'Porzellan', segs=24)
+           'Porzellan', segs=36)
     y = h + 0.35
     # Tasse (dicke Wand, innen Tee)
     t.dreh(cx, cz, [(0, y), (1.5, y), (2.1, y + 0.6), (2.5, y + 2.0), (2.65, y + 3.6), (2.45, y + 3.7), (2.3, y + 2.2),
-                    (1.9, y + 1.0), (0, y + 0.9)], 'Tasse', segs=24)
-    t.dreh(cx, cz, [(0, y + 2.9), (2.36, y + 2.9), (0, y + 2.91)], 'Tee', segs=24)
+                    (1.9, y + 1.0), (0, y + 0.9)], 'Tasse', segs=36)
+    t.dreh(cx, cz, [(0, y + 2.9), (2.36, y + 2.9), (0, y + 2.91)], 'Tee', segs=36)
     # Henkel
     def tr(yy):   # Außenradius der Tasse in der Höhe yy über der Untertasse
         tab = [(0.0, 1.5), (0.6, 2.1), (2.0, 2.5), (3.6, 2.65)]
@@ -1487,12 +1626,14 @@ def teetasse(t, cx, cz, h):
             if yy <= a1:
                 return r0 + (r1 - r0) * (yy - a0) / (a1 - a0)
         return 2.65
+    # Henkel: Ohrform in der senkrechten Ebene, ovaler Querschnitt, beide Enden tief in der Wand
     pts = []
-    for k in range(13):
-        ph = PI * k / 12
-        yy = 2.35 + 0.95 * math.cos(ph)
-        pts.append((cx + tr(yy) - 0.35 + 1.25 * math.sin(ph) ** 0.8, y + yy, cz))
-    t.rohr(pts, 0.32, 'Tasse', n=8)
+    for k in range(25):
+        ph = PI * k / 24
+        yy = 2.4 + 1.0 * math.cos(ph)
+        pts.append((cx + tr(yy) - 0.45 + 1.3 * math.sin(ph) ** 0.75, y + yy, cz))
+    vs = t.rohr(pts, 0.3, 'Tasse', n=12, flach=0.75, seite=(0, 0, 1))
+    t.weich(vs)
     # Teebeutel-Faden mit Etikett
     pts = [(cx - 1.2, y + 2.95, cz + 0.6), (cx - 2.4, y + 3.8, cz + 0.8), (cx - 2.8, y + 3.2, cz + 1.0), (cx - 3.0, y + 1.6, cz + 1.2)]
     t.rohr(pts, 0.05, 'Papier', n=3)
@@ -1888,6 +2029,226 @@ def wanddeko(z, waende):
         t.kugel((B - 1.5, y, et['z']), 0.6, 'Messing', segs=8, ringe=4)
 
 
+# ================================================================== Krümel und Keks
+def kruemel(t, x, y0, zz, s, mat='Kruemel', rnd=None):
+    """Weicher, unregelmäßiger Gebäckkrümel: rundlich, unten flach aufliegend, Größe s (halber Durchmesser)."""
+    rnd = rnd or random.Random(int(x * 1000 + zz * 7))
+    segs, ringe = (10, 7) if s > 0.3 else (8, 5)
+    vs = t.kugel((0, 0, 0), 1, mat, segs=segs, ringe=ringe)
+    a = [rnd.uniform(1.5, 3.2) for _ in range(3)]
+    ph = [rnd.uniform(0, 2 * PI) for _ in range(3)]
+    sk = (rnd.uniform(0.85, 1.25), rnd.uniform(0.55, 0.8), rnd.uniform(0.75, 1.1))
+    dr = rnd.uniform(0, 2 * PI)
+    cs, sn = math.cos(dr), math.sin(dr)
+    for v in vs:
+        q = v.co
+        f = (1 + 0.2 * math.sin(a[0] * q.x + ph[0]) * math.cos(a[1] * q.z + ph[1]) + 0.12 * math.sin(a[2] * q.y + ph[2])
+             + 0.06 * math.sin(7.1 * q.x + 5.3 * q.z + ph[0] * 2))
+        px, py, pz = q.x * f * sk[0], q.y * f * sk[1], q.z * f * sk[2]
+        if py < -0.25 * sk[1]:
+            py = -0.25 * sk[1] + (py + 0.25 * sk[1]) * 0.25   # liegt auf
+        v.co = V((x + (px * cs - pz * sn) * s, y0 + (py + 0.32 * sk[1]) * s, zz + (px * sn + pz * cs) * s))
+    t.weich(vs)
+    return vs
+
+
+def kruemel_streuen(t, cx, y0, cz, r0, r1, anzahl, rnd, passt=None, mats=('Kruemel', 'Keks')):
+    """Krümel um einen Mittelpunkt: viele kleine, wenige große (wie beim Abbeißen)."""
+    for i in range(anzahl * 3):
+        if anzahl <= 0:
+            break
+        a = rnd.uniform(0, 2 * PI)
+        rr = r0 + (r1 - r0) * rnd.random() ** 0.7
+        px, pz = cx + math.cos(a) * rr, cz + math.sin(a) * rr
+        if passt and not passt(px, pz):
+            continue
+        s = 0.12 + 0.5 * rnd.random() ** 2.6
+        kruemel(t, px, y0, pz, s, mats[0] if rnd.random() < 0.6 else mats[1], rnd)
+        anzahl -= 1
+
+
+def keks(t, cx, cz, h, r=1.9, biss=0.6, rnd=None, mat='Keks', chips='Schoko'):
+    """Runder Butterkeks mit weicher Kante, angebissen (biss = Richtung des Bisses), ein paar Schokostückchen."""
+    rnd = rnd or random.Random(7)
+    n = 36
+    br, bd = r * 0.55, r * 1.25                  # Bissradius, Abstand des Bisskreises von der Mitte
+    bx, bz = math.cos(biss) * bd, math.sin(biss) * bd
+    def rand(a):
+        rr = r * (1 + 0.025 * math.sin(5 * a + 1.3))
+        px, pz = math.cos(a) * rr, math.sin(a) * rr
+        dx, dz = px - bx, pz - bz
+        dist = math.hypot(dx, dz)
+        if dist < br:                            # in den Biss: auf den Bisskreis zurückziehen (zur Mitte hin)
+            lo, hi = 0.0, rr
+            for _ in range(18):
+                m = (lo + hi) / 2
+                if math.hypot(math.cos(a) * m - bx, math.sin(a) * m - bz) < br:
+                    hi = m
+                else:
+                    lo = m
+            rr = lo
+        return rr
+    dicke = 0.62
+    prof = [(0.0, 0.0), (0.93, 0.0), (1.0, 0.25), (1.0, 0.6), (0.94, 0.9), (0.8, 1.0), (0.0, 1.06)]
+    ringe = []
+    for f, yy in prof:
+        ring = []
+        for k in range(n):
+            a = 2 * PI * k / n
+            rr = rand(a)
+            ring.append(V((cx + math.cos(a) * (rr * f if f > 0 else 0.0) , h + yy * dicke, cz + math.sin(a) * (rr * f if f > 0 else 0.0))))
+        ringe.append(ring)
+    bv = [[t.bm.verts.new(p) for p in rg] for rg in ringe]
+    fs = []
+    for i in range(len(bv) - 1):
+        for k in range(n):
+            k1 = (k + 1) % n
+            fs.append(t.face([bv[i][k], bv[i][k1], bv[i + 1][k1], bv[i + 1][k]], mat))
+    bmesh.ops.remove_doubles(t.bm, verts=bv[0] + bv[-1], dist=1e-5)
+    fs = [f for f in fs if f.is_valid]
+    bmesh.ops.recalc_face_normals(t.bm, faces=fs)
+    t.weich(fs)
+    # Schokostückchen oben (nicht im Biss)
+    for i in range(5):
+        a = i * 2.4 + rnd.uniform(-0.4, 0.4)
+        rr = rnd.uniform(0.25, 0.75) * r
+        px, pz = math.cos(a) * rr, math.sin(a) * rr
+        if math.hypot(px - bx, pz - bz) < br + 0.3:
+            continue
+        kruemel(t, cx + px, h + dicke * 0.97, cz + pz, rnd.uniform(0.13, 0.2), chips, rnd)
+    # Krümel an der Bissstelle
+    kruemel_streuen(t, cx + bx * 0.9, h, cz + bz * 0.9, br * 0.6, br * 1.8, 5, rnd)
+
+
+# ================================================================== Ringelsocke
+def socke(t, x, zz, y0, richtung, groesse=1.0, knick=1.0, farben=('Ringel1', 'Ringel2', 'Ringel3', 'SockeInnen', 'SockeBund')):
+    """Liebevoll hingeworfene Ringelsocke, flach auf der Seite liegend: Bündchen mit Rippen und offener Öffnung,
+    Schaft mit weichem Knick, Ferse als ausgebeulte Tasche (andere Farbe), Fußteil, runde Spitze.
+    (x, zz) = ungefähr die Ferse, y0 = Boden darunter, richtung = Richtung des Schafts (Bogenmaß, Spiel-xz).
+    Ringel als echte Farbringe (Materialien je Ring), damit sie auch im GLB stimmen."""
+    f1, f2, f3, fi, fb = farben
+    g = groesse
+    Ls, Lf = 6.8 * g, 8.2 * g          # Schaft (inkl. Bündchen), Fuß (ab Ferse)
+    Lh = 2.6 * g                       # Fersenbogen
+    L = Ls + Lh + Lf
+    ds = 0.3 * g
+    nseg = int(L / ds)
+    ds = L / nseg
+    n = 22
+    # Rückgrat: Richtung über die Länge (Krümmung), Start am Bündchen
+    def kruemmung(s):
+        k = 0.0
+        # weicher Knick im Schaft, gegen die Fersenrichtung
+        k += -0.32 * knick * math.exp(-((s - 2.8 * g) / (0.9 * g)) ** 2) / (0.9 * g * math.sqrt(PI))
+        # Ferse: zusammen etwa 78 Grad
+        if Ls <= s <= Ls + Lh:
+            k += math.radians(78) / Lh * math.sin(PI * (s - Ls) / Lh) * PI / 2
+        # Fuß leicht gebogen
+        if s > Ls + Lh:
+            k += -0.025 / g
+        return k
+    pts, kurs = [], []
+    h = 0.0
+    p = V((0, 0, 0))
+    for i in range(nseg + 1):
+        s = i * ds
+        pts.append(p.copy())
+        kurs.append(h)
+        h += kruemmung(s + ds / 2) * ds
+        p = p + V((math.cos(h), 0, math.sin(h))) * ds
+    # Ferse liegt bei s = Ls + Lh/2: dorthin verschieben, dann drehen
+    iF = int((Ls + Lh * 0.5) / ds)
+    mitte = pts[iF].copy()
+    cs0, sn0 = math.cos(richtung), math.sin(richtung)
+    def welt(q):
+        q = q - mitte
+        return V((x + q.x * cs0 - q.z * sn0, q.y, zz + q.x * sn0 + q.z * cs0))
+    ringe, info = [], []
+    for i in range(nseg + 1):
+        s = i * ds
+        hd = kurs[i]
+        d = V((math.cos(hd), 0, math.sin(hd)))
+        sd = V((-math.sin(hd), 0, math.cos(hd)))       # Innenseite der Fersenkurve
+        oben = V((0, 1, 0))
+        # halbe Breite und halbe Dicke
+        W = 1.72 * g
+        Hh = 0.55 * g
+        if s < 1.5 * g:                                 # Bündchen: etwas offen und rund
+            u = 1 - s / (1.5 * g)
+            Hh += 0.55 * g * u ** 1.5
+            W -= 0.1 * g
+        fu = (s - (L - 2.3 * g)) / (2.3 * g)           # Spitze: rund zulaufen
+        if fu > 0:
+            fu = min(fu, 1.0)
+            k = math.sqrt(max(0.0, 1 - fu ** 2.2))
+            W *= max(k, 0.0)
+            Hh *= max(k ** 0.8, 0.0)
+        # weiche Falten im Schaft und am Spann
+        Hh *= 1 + 0.2 * math.sin(s / g * 2.6 + 0.7) * (1 if s < Ls else 0.4)
+        W *= 1 + 0.04 * math.sin(s / g * 2.6 + 2.0) * (1 if s < Ls else 0.3)
+        ferse = math.exp(-((s - (Ls + Lh * 0.45)) / (1.1 * g)) ** 2)
+        rolle = math.radians(14) * math.exp(-((s - 1.0 * g) / (2.0 * g)) ** 2)   # Bündchen leicht aufgekantet
+        ring = []
+        for k in range(n):
+            th = 2 * PI * k / n
+            c, sn = math.cos(th), math.sin(th)
+            px = W * math.copysign(abs(c) ** 0.75, c)
+            py = Hh * math.copysign(abs(sn) ** 0.8, sn)
+            if py < 0:
+                py *= 0.65                               # liegt flach auf
+            if px < 0:                                   # Fersentasche beult nach außen
+                px *= 1 + 0.38 * ferse * abs(c) ** 0.5
+                py *= 1 + 0.7 * ferse
+            # Rolle um die Längsachse
+            qy = py * math.cos(rolle) + px * math.sin(rolle)
+            qx = px * math.cos(rolle) - py * math.sin(rolle)
+            ring.append(pts[i] + sd * qx + oben * (qy + Hh * 0.65))
+        ringe.append(ring)
+        info.append((s, ferse))
+    # Mittel- und Spitzenring: letzter Ring zu einem Punkt
+    spitze = sum(ringe[-1], V((0, 0, 0))) / n
+    # in die Welt
+    tiefst = min(welt(q).y for r in ringe for q in r)
+    heb = y0 + 0.02 - tiefst
+    def wv(q):
+        w = welt(q)
+        return t.bm.verts.new(V((w.x, w.y + heb, w.z)))
+    bv = [[wv(q) for q in r] for r in ringe[:-1]]
+    vsp = wv(spitze)
+    fs = []
+    for i in range(len(bv) - 1):
+        s, ferse = info[i]
+        streif = f1 if (i // 3) % 2 == 0 else f2
+        for k in range(n):
+            k1 = (k + 1) % n
+            th = 2 * PI * (k + 0.5) / n
+            if s < 1.5 * g:
+                mt = fb
+            elif s > L - 2.4 * g:
+                mt = f3
+            elif ferse > 0.35 and math.cos(th) < -0.15:
+                mt = f3
+            else:
+                mt = streif
+            fs.append(t.face([bv[i][k], bv[i][k1], bv[i + 1][k1], bv[i + 1][k]], mt))
+    for k in range(n):
+        fs.append(t.face([bv[-1][k], bv[-1][(k + 1) % n], vsp], f3))
+    # Öffnung: Lippe und dunkles Innenfutter ein Stück hinein
+    o = bv[0]
+    mitte0 = sum((v.co for v in o), V((0, 0, 0))) / n
+    ein = (sum((v.co for v in bv[3]), V((0, 0, 0))) / n - mitte0)
+    innen1 = [t.bm.verts.new(mitte0 + (v.co - mitte0) * 0.86 + ein * 0.05) for v in o]
+    innen2 = [t.bm.verts.new(mitte0 + (v.co - mitte0) * 0.55 + ein * 1.6) for v in o]
+    for k in range(n):
+        k1 = (k + 1) % n
+        fs.append(t.face([o[k1], o[k], innen1[k], innen1[k1]], fb))
+        fs.append(t.face([innen1[k1], innen1[k], innen2[k], innen2[k1]], fi))
+    fs.append(t.face(innen2, fi))
+    bmesh.ops.recalc_face_normals(t.bm, faces=fs)
+    t.weich(fs)
+    return fs
+
+
 # ================================================================== Kleinkram auf dem Boden
 def kleinkram(z):
     t = Teil('kleinkram')
@@ -1914,14 +2275,12 @@ def kleinkram(z):
         if p:
             x, zz = p
             y0 = (tp['h'] if (tp := z.finde('teppich')) and abs(x - tp['x']) < tp['b'] / 2 and abs(zz - tp['z']) < tp['t'] / 2 else 0)
-            # Socke: Schaft mit Bündchen, Ferse, Fuß mit runder Spitze; flach liegend, leicht verdreht
-            pts = [(x - 6.5, y0 + 0.75, zz - 2.0), (x - 4.5, y0 + 0.8, zz - 1.2), (x - 2.5, y0 + 0.85, zz - 0.5),
-                   (x - 0.8, y0 + 0.85, zz - 0.2), (x + 0.6, y0 + 0.8, zz + 0.6), (x + 1.4, y0 + 0.8, zz + 2.2),
-                   (x + 1.9, y0 + 0.75, zz + 4.2), (x + 2.2, y0 + 0.7, zz + 6.0)]
-            t.rohr(pts, [1.25, 1.3, 1.3, 1.35, 1.4, 1.3, 1.25, 1.15], 'Socke', n=10, flach=0.5)
-            t.kugel((x + 2.25, y0 + 0.7, zz + 6.0), 1.15, 'Socke', segs=10, ringe=6, skala=(1, 0.5, 1))
-            t.rohr([(x - 6.4, y0 + 0.75, zz - 2.0), (x - 7.4, y0 + 0.75, zz - 2.4)], 1.4, 'Kissen2', n=10, flach=0.5)
-            t.kugel((x - 7.45, y0 + 0.75, zz - 2.42), 1.4, 'Kissen2', segs=10, ringe=6, skala=(0.35, 0.5, 1.0))
+            # Ringelsocke, auf der Seite liegend; Schaft quer zum Blick, die Ferse zeigt zur Linse
+            if z.auto_pos:
+                blick = math.atan2(sofa['z'] - z.auto_pos[2], sofa['x'] - z.auto_pos[0])
+            else:
+                blick = PI / 2
+            socke(t, x, zz, y0, blick + PI / 2 + 0.35, groesse=1.05)
     # Wollknäuel mit langem Faden
     pouf = z.finde('pouf') or z.finde('sessel')
     if pouf:
@@ -1954,8 +2313,7 @@ def kleinkram(z):
             x = tp['x'] + rnd.uniform(-tp['b'] / 2 + 10, tp['b'] / 2 - 10)
             zz = tp['z'] + tp['t'] / 2 - rnd.uniform(3, 18)
             if z.frei(x, zz, 0, 2, r=0.5) and z.frei_moebel(x, zz, 0.5):
-                s = rnd.uniform(0.2, 0.45)
-                t.kugel((x, tp['h'] + s * 0.4, zz), s, 'Kruemel', segs=5, ringe=3, skala=(1.2, 0.7, 1.0))
+                kruemel(t, x, tp['h'], zz, 0.15 + 0.4 * rnd.random() ** 2, 'Kruemel' if i % 3 else 'Keks', rnd)
     # Ein Holzbauklotz und eine Murmel, verloren
     for (mt, form) in (('Kissen2', 'klotz'), ('Buch2', 'murmel'), ('Kissen3', 'klotz')):
         ziel = (rnd.uniform(30, z.B - 30), rnd.uniform(40, z.T - 40))
@@ -2118,6 +2476,15 @@ def erzeuge_teile(teile, sammlungen):
         if t.glatt:
             me.shade_smooth()
             me.set_sharp_from_angle(angle=math.radians(t.kante))
+            wa = me.attributes.get('weich')
+            if wa:
+                sh = me.attributes.get('sharp_edge')
+                if sh:
+                    for p in me.polygons:
+                        if wa.data[p.index].value:
+                            for li in p.loop_indices:
+                                sh.data[me.loops[li].edge_index].value = False
+                me.attributes.remove(me.attributes['weich'])
         ob = bpy.data.objects.new(t.name, me)
         ob.location = S2B @ t.ursprung
         sammlungen[t.sammlung].objects.link(ob)
@@ -2204,6 +2571,7 @@ def bl(p):
 
 KULISSE = []
 RAUMLICHT = []
+SONNE_RICHTUNG = []   # wird in buehne gesetzt (Spielkoordinaten), für sonnenfleck_blick
 
 
 def buehne(z, info):
@@ -2252,6 +2620,7 @@ def buehne(z, info):
     so = bpy.data.objects.new('Sonne', sonne)
     kul.objects.link(so)
     richtung = V((-1.0, -0.55, 1.0)).normalized()   # Spiel: nach -x, nach unten, in den Raum (+z)
+    SONNE_RICHTUNG[:] = [richtung, sonne, sonne.energy]
     so.rotation_euler = bl(richtung).to_track_quat('-Z', 'Y').to_euler()
     # Himmel hinter dem Fenster (nur für die Kamera sichtbar)
     hm = bpy.data.meshes.new('himmel')
@@ -2392,6 +2761,74 @@ def auto_kamera(z):
     return pos or (sx, 2.0, vorn - 90)
 
 
+def sonnenfleck_blick(z, pos, ziel, linse=20):
+    """Autoblick so nachführen, dass ein Sonnenfleck auf dem Boden im Bild liegt: Die Linse rückt bis zu 24 Einheiten
+    vom Ziel weg (Blickrichtung bleibt), der Blick senkt sich etwas; gewertet wird die Zahl der besonnten Bodenpunkte im
+    unteren Bilddrittel (Strahlen zur Sonne, durchs Fensterglas hindurch)."""
+    if not SONNE_RICHTUNG:
+        return pos, ziel
+    sc = bpy.context.scene
+    dg = bpy.context.evaluated_depsgraph_get()
+    zur_sonne = bl(-SONNE_RICHTUNG[0])
+    def hell(x, zz):
+        q = bl((x, z.boden_unter(x, zz, 1) + 0.1, zz))
+        for _ in range(6):
+            ok, loc, nor, idx, ob, mx = sc.ray_cast(dg, q, zur_sonne, distance=2000)
+            if not ok:
+                return True
+            if ob.name in ('himmel', 'kulisse_draussen'):
+                return True
+            me = ob.data
+            mat = me.materials[me.polygons[idx].material_index].name if me.materials else ''
+            if not mat.startswith('Glas'):
+                return False
+            q = loc + zur_sonne * 0.01
+        return False
+    px, _, pz = pos
+    vx, vz = ziel[0] - px, ziel[2] - pz
+    l = math.hypot(vx, vz)
+    vx, vz = vx / l, vz / l
+    halb = math.atan(18 / linse) * 0.85        # halber waagrechter Bildwinkel (36-mm-Sensor), etwas Rand
+    karte = {}
+    for i in range(-10, 90):                    # besonnte Bodenpunkte vor der Linse vormerken
+        for j in range(-40, 41):
+            x, zz = px + vx * i * 1.5 - vz * j * 1.5, pz + vz * i * 1.5 + vx * j * 1.5
+            if 2 < x < z.B - 2 and 2 < zz < z.T - 2 and z.frei_moebel(x, zz, 0.5):
+                karte[(i, j)] = (x, zz)
+    hell_ = {k: hell(*p) for k, p in karte.items()}
+    beste = (0, pos, ziel)
+    for zurueck in range(0, 25, 3):
+        cx, cz = px - vx * zurueck, pz - vz * zurueck
+        if not (8 < cx < z.B - 8 and 8 < cz < z.T - 8 and z.frei(cx, cz, 0, 4, r=4) and z.frei_moebel(cx, cz, 2)):
+            continue
+        for senk in (0, 2.5, 5):
+            zy = ziel[1] - senk
+            neig = math.atan2(zy - pos[1], l + zurueck)
+            unten = neig - math.atan(10.125 / linse)    # Unterkante des Bildes (36-mm-Sensor, 16:9)
+            if unten >= 0:
+                continue
+            nah = pos[1] / math.tan(-unten)
+            fern = nah * 4.0
+            n = 0
+            for (i, j), hl in hell_.items():
+                if not hl:
+                    continue
+                x, zz = karte[(i, j)]
+                dv = (x - cx) * vx + (zz - cz) * vz
+                dq = -(x - cx) * vz + (zz - cz) * vx
+                if abs(math.atan2(dq, max(dv, 0.1))) < halb:
+                    if nah < dv < fern:
+                        n += 1
+                    elif 0 < dv <= nah:
+                        n -= 1.0      # Fleck unten abgeschnitten: man sieht seinen Rand nicht
+            wert = n - zurueck * 0.05 - senk * 0.1
+            if n >= 6 and wert > beste[0]:
+                beste = (wert, (cx, pos[1], cz), (ziel[0], zy, ziel[2]))
+    if beste[0] > 0:
+        print(f'  Autoblick mit Sonnenfleck: Linse {[round(c) for c in beste[1]]}, Ziel {[round(c) for c in beste[2]]}')
+    return beste[1], beste[2]
+
+
 def ansichten(z, info):
     """Kameras aus den Daten: Überblick schräg von Südost, Autoblick zum Sofa, Detail am Couchtisch."""
     B, T, H = z.B, z.T, z.H
@@ -2402,7 +2839,9 @@ def ansichten(z, info):
                              aus={'wand_s', 'wand_o', 'decke'}, raum=0.4)
     sx, sz = sofa['x'], sofa['z']
     pos = z.auto_pos or auto_kamera(z)
-    out['auto'] = dict(pos=pos, ziel=(sx + (pos[0] - sx) * 0.15, 21, sz), linse=20, aus=set(), raum=2.5, belichtung=0.5)
+    ziel = (sx + (pos[0] - sx) * 0.15, 21, sz)
+    pos, ziel = sonnenfleck_blick(z, pos, ziel)
+    out['auto'] = dict(pos=pos, ziel=ziel, linse=20, aus=set(), raum=1.0, sonne=2.6, belichtung=0.75)
     # Detail: Couchtisch-Ecke mit Tasse
     if ct:
         hb, ht = ct['b'] / 2, ct['t'] / 2
@@ -2455,6 +2894,11 @@ def main():
             pos_args.append(ARGS[i])
         i += 1
     zid = pos_args[0] if pos_args else 'wohnzimmer'
+    # Zimmer-Erweiterung: bau_<zimmer>.py läuft im Namensraum dieses Skripts. Sie kann MAT ergänzen, eigene
+    # baue_…-Funktionen vorn in BAUPLAN einfügen und Funktionen wie huelle, wanddeko, kleinkram oder ansichten ersetzen.
+    erw = os.path.join(HIER, f'bau_{zid}.py')
+    if os.path.exists(erw):
+        exec(compile(open(erw, encoding='utf-8').read(), erw, 'exec'), globals())
     t0 = time.time()
     z = Zimmer(lade_daten(zid))
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -2490,6 +2934,8 @@ def main():
         sichtbar(objs, v['aus'])
         for l, e in RAUMLICHT:
             l.energy = e * v.get('raum', 1.0) * float(os.environ.get('RAUMLICHT', '1'))
+        if len(SONNE_RICHTUNG) > 2:
+            SONNE_RICHTUNG[1].energy = SONNE_RICHTUNG[2] * v.get('sonne', 1.0)
         bpy.context.scene.view_settings.exposure = v.get('belichtung', 0.0)
         kamera(co, v['pos'], v['ziel'], v['linse'], v.get('dof'))
         datei = (f'probe-{z.id}-{name}.png' if PROBE else f'{z.id}-{name}.png')
