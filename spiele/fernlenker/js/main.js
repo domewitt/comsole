@@ -880,7 +880,7 @@ function zeigeMenue() {
   const punkt = (label, wert, aktion, extra = {}) => { menuePunkte.push({ aktion, ...extra }); const k = menuePunkte.length - 1; html += `<div class="zeile${k === wahl ? ' an' : ''}${extra.gross ? ' gross' : ''}${extra.los ? ' los' : ''}${extra.aus ? ' aus' : ''}" data-k="${k}"><span>${label}</span>${wert !== null && wert !== undefined ? `<span class="wert">${wert}</span>` : ''}</div>`; };
 
   if (modus === 'titel') {
-    html += `<div class="logo">FERNLENKER</div><div class="unterzeile">5 Zimmer · 25 Strecken · 25 Gegenstände · 5 Schwierigkeiten · bis 8 Fahrer</div>`;
+    html += `<div class="logo">FERNLENKER</div><div class="unterzeile">5 Zimmer · 25 Strecken · 30 Gegenstände · 5 Schwierigkeiten · bis 8 Fahrer</div>`;
     punkt('Einzelrennen', null, () => zurAuswahl(false), { gross: true });
     punkt('Meisterschaft', '11 Wertungen', () => zurAuswahl(true));
     punkt('Bestenliste', null, () => { modus = 'bestenliste'; wahl = 0; zeigeMenue(); });
