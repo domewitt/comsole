@@ -75,6 +75,13 @@ export async function ladeZimmer(url, { grafik = 2 } = {}) {
   }
   const leben = new Leben(wurzel, { grafik });
   wurzel.add(leben.szene);
+  // Lebendiges an einer Wand (Uhrzeiger, Lichterkette, hängende Kellen) gehört zu ihr und verschwindet mit ihr
+  const raumBox = new THREE.Box3(); for (const l of Object.values(waende)) for (const me of l) raumBox.expandByObject(me);
+  const anWand = (p) => (p.z < 7 ? 'wand_n' : p.x < 7 ? 'wand_w' : raumBox.max.x > 0 && p.x > raumBox.max.x - 12 ? 'wand_o' : raumBox.max.z > 0 && p.z > raumBox.max.z - 12 ? 'wand_s' : null);
+  for (const d of leben.dinge) {
+    if (d.L.some((l) => l.art === 'bahn') || kopien.has(d.o.parent) || d.o.parent !== wurzel) continue; const w = anWand(d.welt); if (!w || !waende[w]) continue;
+    waende[w].push(d.o); for (const l of d.L) for (const x of [l.sprite, l.mesh]) if (x) waende[w].push(x);
+  }
   const mitte = new THREE.Box3().setFromObject(wurzel).getCenter(new THREE.Vector3());
   return {
     gruppe: wurzel, waende, leben, dreiecke, material: fest,

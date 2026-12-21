@@ -2,6 +2,7 @@
 // Die Angaben kommen aus Blender (werkzeug/fernlenker-raeume, 'leben' an den Objekten). Bedeutung der Arten: LIESMICH.md dort.
 import * as THREE from 'three';
 const PI2 = Math.PI * 2, X = new THREE.Vector3(), Q = new THREE.Quaternion();
+const ACHSE_X = new THREE.Vector3(1, 0, 0);
 const achse = (l, std) => new THREE.Vector3(...(l.achse || std)).normalize();
 const weich = (t) => t * t * (3 - 2 * t);
 // Flackern ohne Zufall je Bild: Summe von Sinus, wirkt wie Kerze oder Feuer
@@ -77,7 +78,7 @@ export class Leben {
           vA = smoothstep(0.0, 0.15, a) * (1.0 - smoothstep(0.65, 1.0, a)); if (art == 2) vA *= pow(max(0.0, sin(t * (1.5 + saat.w) + saat.x * 20.0)), 2.0);
           vec4 mv = modelViewMatrix * vec4(p, 1.0); mv.xy += position.xy * mix(gr.x, gr.y, a); gl_Position = projectionMatrix * mv; }`,
       fragmentShader: 'uniform sampler2D bild; uniform vec3 farbe; uniform vec4 d; varying vec2 vUv; varying float vA; void main() { vec4 c = texture2D(bild, vUv); gl_FragColor = vec4(farbe * c.rgb, c.a * vA * d.w); if (gl_FragColor.a < 0.004) discard; }' });
-    const me = new THREE.Mesh(geo, mat); me.frustumCulled = false; me.position.copy(d.welt); me.renderOrder = 5; l.mat = mat; this.szene.add(me);
+    const me = new THREE.Mesh(geo, mat); me.frustumCulled = false; me.position.copy(d.welt); me.renderOrder = 5; l.mat = mat; l.mesh = me; this.szene.add(me);
     if (d.L.some((x) => x.art === 'bahn')) l.folgt = me;
   }
   schein(l, d) {
@@ -119,7 +120,8 @@ export class Leben {
             else if (l.tut === 'huepf') o.position.y += (l.hub ?? 2) * Math.abs(Math.sin(u * Math.PI * 2)) * ab;
             else if (l.tut === 'dreh') o.quaternion.multiply(Q.setFromAxisAngle(l.a, w * weich(u)));
             else if (l.tut === 'kipp') o.quaternion.multiply(Q.setFromAxisAngle(l.a, w * (u < 0.25 ? weich(u / 0.25) : u > 0.7 ? weich((1 - u) / 0.3) : 1)));
-            else if (l.tut === 'flieh' || l.tut === 'pust') { const v = u < 0.35 ? weich(u / 0.35) : u > 0.75 ? weich((1 - u) / 0.25) : 1; o.position.y += (l.hub ?? 6) * v; if (l.weg) { o.position.x += l.weg[0] * v; o.position.z += l.weg[2] * v; } }
+            else if (l.tut === 'flieh' || l.tut === 'pust') { const v = u < 0.35 ? weich(u / 0.35) : u > 0.75 ? weich((1 - u) / 0.25) : 1; o.position.y += (l.hub ?? 6) * v; if (l.weg) { o.position.x += l.weg[0] * v; o.position.z += l.weg[2] * v; }
+              if (l.tut === 'flieh') { o.position.y += Math.sin(z * 9) * 0.35 * v; o.quaternion.multiply(Q.setFromAxisAngle(ACHSE_X, Math.sin(z * 34) * 0.32 * v)); } } // flattert
             else if (l.tut === 'leucht') hell = THREE.MathUtils.lerp(l.bis ?? 1, l.von ?? 0, u * u);
             break; }
         }

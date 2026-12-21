@@ -90,7 +90,7 @@ export class Bildwerk {
     const th = st.thema;
     if (this.bloom) {
       this.bloom.strength = th.bloom ?? 0.3;
-      this.bloom.threshold = th.nacht ? 0.55 : 0.86;
+      this.bloom.threshold = th.nacht ? 0.55 : 0.95;
       this.bloom.radius = th.nacht ? 0.7 : 0.5;
       this.abstimmung.uniforms.saettigung.value = th.nacht ? 1.2 : th.boden === 'schnee' ? 1.05 : 1.14;
       this.abstimmung.uniforms.warm.value.set(...(th.nacht ? [0.98, 0.98, 1.06] : th.boden === 'schnee' ? [0.99, 1.0, 1.03] : [1.04, 1.0, 0.95]));

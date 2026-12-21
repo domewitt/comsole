@@ -15,31 +15,31 @@ const THEMEN = {
     fahrbahn: 'bretter', boden: 'gras', kerbe: ['#e8453c', '#f5f5f0'], wand: 'topf', sockel: 'holz', tunnel: 'tonrohr', randstein: 'ziegel', rampe: 'brett', maehen: true, glanz: 0.75,
     himmel: ['#5b9be0', '#d7ebff'], nebel: '#cfe4f7',
     sonne: { farbe: '#fff1d6', staerke: 3.2, richtung: [-0.55, 1, 0.45] }, umgebung: ['#cfe6ff', '#3f6b2a', 0.9],
-    grip: 0.98, bloom: 0.25,
+    grip: 0.98, bloom: 0.16,
   },
   wohnzimmer: {
     fahrbahn: 'krepp', boden: 'teppich', kerbe: ['#f1e2b4', '#d8c48e'], wand: 'buecher', sockel: 'buecher', tunnel: 'buch', randstein: 'lineal', rampe: 'buchdeckel', innen: ['#e9dcc0', '#dccaa4'], glanz: 0.9,
     himmel: ['#f3e6cc', '#d9c4a0'], nebel: '#e4d3b2',
     sonne: { farbe: '#ffe2b0', staerke: 2.8, richtung: [0.6, 1, 0.3] }, umgebung: ['#fff0d6', '#7a3a2a', 1.0],
-    grip: 1.02, bloom: 0.2,
+    grip: 1.02, bloom: 0.16,
   },
   kueche: {
     fahrbahn: 'backpapier', boden: 'fliesen', kachel: 30, kerbe: ['#e8453c', '#ffffff'], wand: 'dosen', sockel: 'holz', tunnel: 'rolle', randstein: 'karo', rampe: 'schneidebrett', innen: ['#f3efe2', '#e2dac2'], glanz: 0.85,
     himmel: ['#fbf6ea', '#e6dcc4'], nebel: '#efe6d2',
     sonne: { farbe: '#fff4e0', staerke: 3.0, richtung: [-0.4, 1, 0.55] }, umgebung: ['#ffffff', '#8a5a3a', 1.0],
-    grip: 0.93, bloom: 0.2,
+    grip: 0.93, bloom: 0.16,
   },
   spielzimmer: {
     fahrbahn: 'spielstrasse', boden: 'puzzle', kachel: 44, kerbe: ['#ffd23f', '#3a8ce0'], wand: 'bausteine', sockel: 'bauklotz', tunnel: 'bogen', randstein: 'noppen', rampe: 'grundplatte', innen: ['#d8ecf7', '#c3dff0'], glanz: 0.95,
     himmel: ['#e6f4fb', '#c6e0ef'], nebel: '#d6eaf5',
     sonne: { farbe: '#ffffff', staerke: 3.0, richtung: [0.45, 1, 0.5] }, umgebung: ['#ffffff', '#5a6a9a', 1.0],
-    grip: 1, bloom: 0.25,
+    grip: 1, bloom: 0.16,
   },
   bad: {
     fahrbahn: 'mosaik', boden: 'badfliesen', kachel: 26, kerbe: ['#ffffff', '#2d7fd0'], wand: 'handtuch', sockel: 'fliese', tunnel: 'klorolle', randstein: 'zahnpasta', rampe: 'seife', innen: ['#cfe5e8', '#b7d6db'], glanz: 0.38,
     himmel: ['#f1fafb', '#d2e8ea'], nebel: '#e2f1f3',
     sonne: { farbe: '#f4fbff', staerke: 2.2, richtung: [0.3, 1, 0.6] }, umgebung: ['#ffffff', '#5a8a9a', 0.75],
-    grip: 0.8, bloom: 0.12,
+    grip: 0.8, bloom: 0.16,
   },
 };
 
@@ -47,7 +47,7 @@ const THEMEN = {
 const LICHT = {
   garten: { sonne: { farbe: '#ffdca8', staerke: 3.7, richtung: [-0.7, 0.8, 0.5] }, umgebung: ['#c4dcff', '#6f8a4a', 1.45], himmel: ['#5b9be0', '#ffe3c2'], kies: ['#cbbfa8', '#9c927f', '#e4dcc8'], nebel: '#cfe0f0' },
   wohnzimmer: { sonne: { farbe: '#ffb877', staerke: 3.5, richtung: [0.75, 0.95, -0.7] }, umgebung: ['#ffe9d2', '#7a4a30', 1.3], himmel: ['#2a2430', '#3a2c2c'], spiegel: ['#fff0dc', '#d9b48c'], kies: ['#f6e7b8', '#efd48a', '#fff6dc'], nebel: '#2a2228' },
-  kueche: { sonne: { farbe: '#ffe2ae', staerke: 2.9, richtung: [0.4, 1, -0.75] }, umgebung: ['#fff1dc', '#a8794c', 1.2], himmel: ['#2c2a2c', '#3a3430'], spiegel: ['#fffaf0', '#e0c8a4'], kies: ['#ffffff', '#f1e9d8', '#e6dcc6'], nebel: '#2c2826' },
+  kueche: { sonne: { farbe: '#ffe2ae', staerke: 2.6, richtung: [0.4, 1, -0.75] }, umgebung: ['#fff1dc', '#a8794c', 1.0], himmel: ['#2c2a2c', '#3a3430'], spiegel: ['#fffaf0', '#e0c8a4'], kies: ['#ffffff', '#f1e9d8', '#e6dcc6'], nebel: '#2c2826' },
   spielzimmer: { sonne: { farbe: '#ffeec8', staerke: 3.3, richtung: [0.45, 1, -0.7] }, umgebung: ['#fff7ec', '#a98a66', 1.3], himmel: ['#26303a', '#33404a'], spiegel: ['#f4fbff', '#d8c8a8'], kies: ['#e5483c', '#f6c22f', '#2f7fd1', '#43ad5b'], nebel: '#26303a' },
   bad: { sonne: { farbe: '#fff1d6', staerke: 2.5, richtung: [-0.6, 1, -0.5] }, umgebung: ['#eef8ff', '#8fa596', 1.05], himmel: ['#25323a', '#33444a'], spiegel: ['#fbffff', '#c8d8d0'], kies: ['#f6d9ec', '#dfe9fb', '#fff3f8', '#d9f2e6'], nebel: '#25323a' },
 };

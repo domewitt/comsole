@@ -176,19 +176,170 @@ garten
 ├─ teich        Folienteich (Umriss aus b, t, ecken), Kieselrand bis h, Wasser bei y = −1,1, Seerosen, Schilf, Rohrkolben
 ├─ vogeltraenke Sandstein, Wasser, Kiesel, Feder
 └─ kleinkram    Zinkgießkanne, Gartenschlauch vom Wasserhahn, Blumentöpfe (einer umgekippt), Gänseblümchen, Kiesel,
-                Schneckenhaus, Marienkäfer, Hummel, Gartenclogs, Wasserball, Lavendel, Maulwurfshügel
+                Marienkäfer, Gartenclogs, Lavendel
 ```
 
 Die Kiesbetten der Strecken zeigt die Vorschau als Kiesfläche (Material `Kies` mit Kieselmuster), im GLB sind sie nicht
 enthalten. Licht abstimmen wie beim Wohnzimmer über `SONNE` (Standard 6) und `HIMMEL` (Standard 0,9).
 
+### Deko und Leben im Garten
+
+Abschnitt „Deko und Leben“ am Ende von `bau_garten.py`: Materialien, Platzsuche, Bau-Helfer, Pflanzen, Tiere, Dinge, Szenen,
+`leben_und_deko(z)`. `garten_plan` vergibt die großen Plätze, bevor Gras gesät wird; danach sucht jede Szene ihren Platz mit
+`such_platz` (Rasen) oder `such_oben` (Terrasse, Stühle, Hochbeet) ab einem Wunschort neben einem Möbel. Kiesbetten gelten über
+`kies_merken` als belegt. `Lokal(t, ort, dreh)` baut ein Ding um den Nullpunkt und stellt es danach hin, `flugbahn` legt Bahnen
+von Blüte zu Blüte (`z.blueten`) und hebt sie über alle Fahrbahnen. `GARTEN_DEBUG=1` nennt alle Plätze und lebendigen Teile.
+
+- **Pflanzen:** Kletterrose am Spalier und über der Terrassentür, Efeu an Haus und Zaun, Zaunwinden in der Hecke, Farne,
+  Funkien, Fingerhut, Hortensien, Mohn, Margeriten, Kornblumen, Schwertlilien im Teich, Tomaten, Kürbis, Buchskugel.
+- **Teich:** Papierboot, Springbrunnen, zwei Schwimmkerzen, zwei Koi, Kaulquappen, Laich, Frosch, Angelsteg, Libelle.
+- **Licht:** Lichterkette (drei Gruppen), Außenlampe, Fenster, Solarleuchten, Laternen, Feuerschale, Zwergenhaus, Mauseloch,
+  Lichtpilze, Warnlicht, Radio, Schwimmkerzen, Leuchtkäfer.
+- **Reagiert auf Autos:** Vögel fliegen auf, Eichelmännchen springen, Maulwurf pustet Erde, Frosch hüpft, Regenwurm und Korken
+  ducken sich, Solarleuchten und Lichtpilze werden heller, Wasserball rollt, Klotzturm, Boot, Pilze und Blumen wackeln.
+
+Zu entdecken (x, z; ohne Angabe am Boden, * = von einer Strecke aus zu sehen):
+
+| Was | Wo |
+|---|---|
+| Zwergenhaus im Baumstumpf mit Licht, Rauch, Leiter und Pilztisch auf dem Dach * | 151, 178 |
+| Ameisenstraße von den Krümeln der Picknickdecke zum Ameisenhügel * | 83, 171 → 48, 185 |
+| Schneckenrennen mit Start- und Zieltor, die Schnecken kriechen wirklich * | 115, 264 |
+| Eichelmännchen auf der Brettchen-Tribüne * | 167, 264 |
+| Hexenring mit leuchtenden Pilzen * | 57, 262 |
+| Mini-Baustelle am Maulwurfshügel mit Kran, Schubkarre und Warnlicht * | 242, 229 |
+| Schlafender Igel in seinem Laubhaus * | 9, 210 |
+| Mauseloch im Haussockel mit Tisch, Stuhl und Bild, davor Fußmatte und Käse * | 246, 2 |
+| Angelsteg aus Eisstielen, der Korken wippt * | 83, 223 (Teich) |
+| Vogelnest mit drei Eiern auf der Buchskugel * | 213, 203 (Höhe 11) |
+| Schatzkiste mit Goldtalern | 305, 278 |
+| Regenwurm im Hochbeet * | 348, 161 (Höhe 36) |
+| Spinnennetz mit Tautropfen am Ostzaun * | 383, 171 (Höhe 43) |
+| Katze schläft auf dem Gartenstuhl | 115, 19 (Höhe 32) |
+| Bauklotzturm und Murmeln unter dem Gartentisch * | 111, 45 (Höhe 8) |
+| Kreidebilder auf dem Plattenweg * | 222–302, 104 |
+| Flaschenpost im Gras | östlich vom Teich |
+
+### Deko und Leben im Garten
+
+Abschnitt „Deko und Leben“ am Ende von `bau_garten.py`: Materialien, Platzsuche, Bau-Helfer, Pflanzen, Tiere, Dinge, Szenen,
+`leben_und_deko(z)`. `garten_plan` vergibt die großen Plätze, bevor Gras gesät wird; danach sucht jede Szene ihren Platz mit
+`such_platz` (Rasen) oder `such_oben` (Terrasse, Stühle, Hochbeet) ab einem Wunschort neben einem Möbel. Kiesbetten gelten über
+`kies_merken` als belegt. `Lokal(t, ort, dreh)` baut ein Ding um den Nullpunkt und stellt es danach hin, `flugbahn` legt Bahnen
+von Blüte zu Blüte (`z.blueten`) und hebt sie über alle Fahrbahnen. `GARTEN_DEBUG=1` nennt alle Plätze und lebendigen Teile.
+
+- **Pflanzen:** Kletterrose am Spalier und über der Terrassentür, Efeu an Haus und Zaun, Zaunwinden in der Hecke, Farne,
+  Funkien, Fingerhut, Hortensien, Mohn, Margeriten, Kornblumen, Schwertlilien im Teich, Tomaten, Kürbis, Buchskugel.
+- **Teich:** Papierboot, Springbrunnen, zwei Schwimmkerzen, zwei Koi, Kaulquappen, Laich, Frosch, Angelsteg, Libelle.
+- **Licht:** Lichterkette (drei Gruppen), Außenlampe, Fenster, Solarleuchten, Laternen, Feuerschale, Zwergenhaus, Mauseloch,
+  Lichtpilze, Warnlicht, Radio, Schwimmkerzen, Leuchtkäfer.
+- **Reagiert auf Autos:** Vögel fliegen auf, Eichelmännchen springen, Maulwurf pustet Erde, Frosch hüpft, Regenwurm und Korken
+  ducken sich, Solarleuchten und Lichtpilze werden heller, Wasserball rollt, Klotzturm, Boot, Pilze und Blumen wackeln.
+
+Zu entdecken (x, z; ohne Angabe am Boden, * = von einer Strecke aus zu sehen):
+
+| Was | Wo |
+|---|---|
+| Zwergenhaus im Baumstumpf mit Licht, Rauch, Leiter und Pilztisch auf dem Dach * | 151, 178 |
+| Ameisenstraße von den Krümeln der Picknickdecke zum Ameisenhügel * | 83, 171 → 48, 185 |
+| Schneckenrennen mit Start- und Zieltor, die Schnecken kriechen wirklich * | 115, 264 |
+| Eichelmännchen auf der Brettchen-Tribüne * | 167, 264 |
+| Hexenring mit leuchtenden Pilzen * | 57, 262 |
+| Mini-Baustelle am Maulwurfshügel mit Kran, Schubkarre und Warnlicht * | 242, 229 |
+| Schlafender Igel in seinem Laubhaus * | 9, 210 |
+| Mauseloch im Haussockel mit Tisch, Stuhl und Bild, davor Fußmatte und Käse | 246, 2 |
+| Angelsteg aus Eisstielen, der Korken wippt * | 83, 223 (Teich) |
+| Vogelnest mit drei Eiern auf der Buchskugel * | 213, 203 (Höhe 11) |
+| Schatzkiste mit Goldtalern | 305, 278 |
+| Regenwurm im Hochbeet * | 348, 161 (Höhe 36) |
+| Spinnennetz mit Tautropfen am Ostzaun * | 383, 171 (Höhe 43) |
+| Katze schläft auf dem Gartenstuhl | 115, 19 (Höhe 32) |
+| Bauklotzturm und Murmeln unter dem Gartentisch * | 111, 45 (Höhe 8) |
+| Kreidebilder auf dem Plattenweg * | 222–302, 104 |
+| Flaschenpost im Gras | östlich vom Teich |
+
+### Deko und Leben im Garten
+
+Abschnitt „Deko und Leben“ am Ende von `bau_garten.py`: Materialien, Platzsuche, Bau-Helfer, Pflanzen, Tiere, Dinge, Szenen,
+`leben_und_deko(z)`. `garten_plan` vergibt die großen Plätze, bevor Gras gesät wird; danach sucht jede Szene ihren Platz mit
+`such_platz` (Rasen) oder `such_oben` (Terrasse, Stühle, Hochbeet) ab einem Wunschort neben einem Möbel. Kiesbetten gelten über
+`kies_merken` als belegt. `Lokal(t, ort, dreh)` baut ein Ding um den Nullpunkt und stellt es danach hin, `flugbahn` legt Bahnen
+von Blüte zu Blüte (`z.blueten`) und hebt sie über alle Fahrbahnen. `GARTEN_DEBUG=1` nennt alle Plätze und lebendigen Teile.
+
+- **Pflanzen:** Kletterrose am Spalier und über der Terrassentür, Efeu an Haus und Zaun, Zaunwinden in der Hecke, Farne,
+  Funkien, Fingerhut, Hortensien, Mohn, Margeriten, Kornblumen, Schwertlilien im Teich, Tomaten, Kürbis, Buchskugel.
+- **Teich:** Papierboot, Springbrunnen, zwei Schwimmkerzen, zwei Koi, Kaulquappen, Laich, Frosch, Angelsteg, Libelle.
+- **Licht:** Lichterkette (drei Gruppen), Außenlampe, Fenster, Solarleuchten, Laternen, Feuerschale, Zwergenhaus, Mauseloch,
+  Lichtpilze, Warnlicht, Radio, Schwimmkerzen, Leuchtkäfer.
+- **Reagiert auf Autos:** Vögel fliegen auf, Eichelmännchen springen, Maulwurf pustet Erde, Frosch hüpft, Regenwurm und Korken
+  ducken sich, Solarleuchten und Lichtpilze werden heller, Wasserball rollt, Klotzturm, Boot, Pilze und Blumen wackeln.
+
+Zu entdecken (x, z; ohne Angabe am Boden, * = von einer Strecke aus zu sehen):
+
+| Was | Wo |
+|---|---|
+| Zwergenhaus im Baumstumpf mit Licht, Rauch, Leiter und Pilztisch auf dem Dach * | 151, 178 |
+| Ameisenstraße von den Krümeln der Picknickdecke zum Ameisenhügel * | 83, 171 → 48, 185 |
+| Schneckenrennen mit Start- und Zieltor, die Schnecken kriechen wirklich * | 115, 264 |
+| Eichelmännchen auf der Brettchen-Tribüne * | 167, 264 |
+| Hexenring mit leuchtenden Pilzen * | 57, 262 |
+| Mini-Baustelle am Maulwurfshügel mit Kran, Schubkarre und Warnlicht * | 242, 229 |
+| Schlafender Igel in seinem Laubhaus * | 9, 210 |
+| Mauseloch im Haussockel mit Tisch, Stuhl und Bild, davor Fußmatte und Käse | 246, 2 |
+| Angelsteg aus Eisstielen, der Korken wippt * | 83, 223 (Teich) |
+| Vogelnest mit drei Eiern auf der Buchskugel * | 213, 203 (Höhe 11) |
+| Schatzkiste mit Goldtalern | 305, 278 |
+| Regenwurm im Hochbeet * | 348, 161 (Höhe 36) |
+| Spinnennetz mit Tautropfen am Ostzaun * | 383, 171 (Höhe 43) |
+| Katze schläft auf dem Gartenstuhl | 115, 19 (Höhe 32) |
+| Bauklotzturm und Murmeln unter dem Gartentisch * | 111, 45 (Höhe 8) |
+| Kreidebilder auf dem Plattenweg * | 222–302, 104 |
+| Flaschenpost im Gras | östlich vom Teich |
+
+### Deko und Leben im Garten
+
+Abschnitt „Deko und Leben“ am Ende von `bau_garten.py`: Materialien, Platzsuche, Bau-Helfer, Pflanzen, Tiere, Dinge, Szenen,
+`leben_und_deko(z)`. `garten_plan` vergibt die großen Plätze, bevor Gras gesät wird; danach sucht jede Szene ihren Platz mit
+`such_platz` (Rasen) oder `such_oben` (Terrasse, Stühle, Hochbeet) ab einem Wunschort neben einem Möbel. Kiesbetten gelten über
+`kies_merken` als belegt. `Lokal(t, ort, dreh)` baut ein Ding um den Nullpunkt und stellt es danach hin, `flugbahn` legt Bahnen
+von Blüte zu Blüte (`z.blueten`) und hebt sie über alle Fahrbahnen. `GARTEN_DEBUG=1` nennt alle Plätze und lebendigen Teile.
+
+- **Pflanzen:** Kletterrose am Spalier und über der Terrassentür, Efeu an Haus und Zaun, Zaunwinden in der Hecke, Farne,
+  Funkien, Fingerhut, Hortensien, Mohn, Margeriten, Kornblumen, Schwertlilien im Teich, Tomaten, Kürbis, Buchskugel.
+- **Teich:** Papierboot, Springbrunnen, zwei Schwimmkerzen, zwei Koi, Kaulquappen, Laich, Frosch, Angelsteg, Libelle.
+- **Licht:** Lichterkette (drei Gruppen), Außenlampe, Fenster, Solarleuchten, Laternen, Feuerschale, Zwergenhaus, Mauseloch,
+  Lichtpilze, Warnlicht, Radio, Schwimmkerzen, Leuchtkäfer.
+- **Reagiert auf Autos:** Vögel fliegen auf, Eichelmännchen springen, Maulwurf pustet Erde, Frosch hüpft, Regenwurm und Korken
+  ducken sich, Solarleuchten und Lichtpilze werden heller, Wasserball rollt, Klotzturm, Boot, Pilze und Blumen wackeln.
+
+Zu entdecken (x, z; ohne Angabe am Boden, * = von einer Strecke aus zu sehen):
+
+| Was | Wo |
+|---|---|
+| Zwergenhaus im Baumstumpf mit Licht, Rauch, Leiter und Pilztisch auf dem Dach * | 151, 178 |
+| Ameisenstraße von den Krümeln der Picknickdecke zum Ameisenhügel * | 83, 171 → 48, 185 |
+| Schneckenrennen mit Start- und Zieltor, die Schnecken kriechen wirklich * | 115, 264 |
+| Eichelmännchen auf der Brettchen-Tribüne * | 167, 264 |
+| Hexenring mit leuchtenden Pilzen * | 57, 262 |
+| Mini-Baustelle am Maulwurfshügel mit Kran, Schubkarre und Warnlicht * | 242, 229 |
+| Schlafender Igel in seinem Laubhaus * | 9, 210 |
+| Mauseloch im Haussockel mit Tisch, Stuhl und Bild, davor Fußmatte und Käse | 246, 2 |
+| Angelsteg aus Eisstielen, der Korken wippt * | 83, 223 (Teich) |
+| Vogelnest mit drei Eiern auf der Buchskugel * | 213, 203 (Höhe 11) |
+| Schatzkiste mit Goldtalern | 305, 278 |
+| Regenwurm im Hochbeet * | 348, 161 (Höhe 36) |
+| Spinnennetz mit Tautropfen am Ostzaun * | 383, 171 (Höhe 43) |
+| Katze schläft auf dem Gartenstuhl | 115, 19 (Höhe 32) |
+| Bauklotzturm und Murmeln unter dem Gartentisch * | 111, 45 (Höhe 8) |
+| Kreidebilder auf dem Plattenweg * | 222–302, 104 |
+| Flaschenpost im Gras | östlich vom Teich |
+
 | Zimmer | Dreiecke | GLB |
 |---|---|---|
-| garten | 56 740 | 2,2 MB (keine Texturen) |
+| garten | 129 948 | 4,3 MB (keine Texturen), 89 lebendige Teile |
 
-Noch schwach: Der Teich ist von Steg und Oval fast ganz bedeckt (nur zwei schmale Wasserstreifen sichtbar); Blätter sind
-stilisiert (Salat aus gewölbten Einzelblättern, Hecke als Block mit Beulen); Grasbüschel im Autoblick sind dort dichter
-gesetzt als im übrigen Rasen.
+Noch schwach: Der Steg deckt den Teich in der Mitte weiter ab; die Blütenblätter sind aus der Nähe kantig (Dreiecksbudget);
+die Hecke ist ein Block mit einzelnen Blättern; aufgeflogene Vögel stehen mit angelegten Flügeln in der Luft.
 
 ## Badezimmer (`bau_bad.py`)
 
@@ -219,28 +370,68 @@ bad
 ├─ matte        Hochflor-Badematte, 0,3 dick (statt h = 1: über ihr fahren Strecken auf y = 0)
 ├─ dusche       Duschfläche 0,15 (bündig, aus demselben Grund), Rinne, Glaswand an freier Stelle, Regenbrause,
 │               Glasbord mit Flaschen ohne Schrift, Schaumwolke
-└─ kleinkram    Badelatschen, Stapelbecher, Ersatzrollen, Klobürste, Waage, Schwamm, Pfützen, Wassertropfen auf
-                Boden und Fliesen
+├─ kleinkram    Badelatschen, Stapelbecher, Ersatzrollen, Klobürste, Schwamm, Pfützen, Wassertropfen auf Boden und Fliesen
+├─ deko_…       unbewegte Deko in Sammel-Teilen (deko_boden, deko_wanne, deko_waschtisch, deko_pflanzen, deko_nass)
+└─ …            94 lebendige Dinge (Teile mit `leben` und Knoten), siehe unten
 ```
 
 Badesalz/Schaumpolster (Kiesbetten) zeigt die Vorschau in Rosa (`Kies` überschrieben). Licht abstimmen über `FENSTER`
 (Standard 6e5), `SONNE` (10), `SONNE_WINKEL` (10), `SPIEGELLICHT`, `HIMMEL` (0,55); Kameras zum Testen über
 `BAD_UEBERBLICK`, `BAD_AUTO`, `BAD_DETAIL` (`x,y,z,zx,zy,zz[,linse]`) und `BAD_AUS`.
 
+### Deko und Leben
+
+Der Abschnitt „Deko und Leben“ in `bau_bad.py`: Materialien → Formhelfer (`blatt`, `wedel`, `topf`, `kerze`, `glas_mit`, `papierboot`,
+`platte`, `gestellt` …) → Dinge (`deko_…`, `pf_…`) → `plaene()` vergibt die Plätze (große Szenen zuerst, Wunschort aus der Lage der Möbel,
+dann über `stelle()` der nächste freie) → `leben_und_deko()` stellt alles auf. Kiesbetten zählen für `z.frei()` mit. Alles, was an einer Wand
+hängt, landet im Wandobjekt und verschwindet mit ihm; die Südwand hat für das Mauseloch eine echte Öffnung. Meldet der Lauf
+„Deko: kein Platz für …“, ist nach einer Streckenänderung für eine Szene kein Platz mehr, sie fehlt dann einfach.
+
+- **Bewegt:** Segelboot, Badeente, U-Boot mit Schraube, zwei Schauminseln, Papierboot-Regatta, Wäscheständer (Socken, Shirt, Hose, Strandtuch),
+  Waschtrommel, Badradio mit Noten, Ventilator, Leuchtturmstrahl, Mobile, Uhr, drei Fische und Wasserpflanzen, Waschstraßen-Bürsten, Minikran,
+  Schmetterling, Libelle, Spinne, Hängeampeln, Palmen, Farn, Monstera, atmende Katze, Dampf, Tropfen, Seifenblasen, Staub im Fensterlicht.
+- **Leuchtet:** zwei Lichterketten, Kerzen (drei Gruppen auf der Wanne, Wandbord, Fensterbank, Banklaterne), Salzlampe, Leuchtturm, Aquarium,
+  Nachtlicht-Muschel, Lagerfeuer-Teelicht, Mauselampe, Radio, Waschmaschine, Zahnbürste, Baustellen- und Waschstraßenlicht.
+- **Reagiert auf Autos (32):** Schatztruhe klappt auf, Badekugel-Publikum, Entenkinder und Badeente hüpfen, Waagenzeiger schlägt aus, Föhn rüttelt,
+  Windrad dreht durch, Fähnchen, Boje, Wäsche, Kranhaken, Zielband, Flaschenpost, Katzenschwanz, Farn, Palmen, Radio …
+
+**Zum Entdecken** (Lage x, z; * = von einer Strecke aus zu sehen):
+
+| Ort | Was |
+|---|---|
+| 272, 300 * | Mauseloch im Fliesensockel: Licht, Bett aus Streichholzschachtel, Garnrollentisch, davor Wäscheleine mit winzigen Socken |
+| 86, 247 * | Insel auf der Seifenschale mit Palme und Schatztruhe, die aufklappt |
+| 6, 122 * | Mini-Baustelle: eine Fliese fehlt, Gerüst aus Streichhölzern, Zuckerwürfel als Ziegel, Kran aus Zahnstochern |
+| 52, 134 * | Schneckenrennen mit Kreidebahn, Zieltor und Salatblatt als Preis |
+| 152, 85 * | Lager am Wannenfuß: Waschlappen-Zelt auf Zahnbürsten, Teelicht als Feuer, Wattestäbchen als Spieß |
+| 265, 109 * | Papierboot-Regatta in der Pfütze, ein Boot ist gestrandet |
+| 166, 235 * | Waschstraße aus Schwämmen, zwei Spielzeugautos stehen Schlange |
+| 280, 57 * | Leuchtturm im Auge der Spirale |
+| 38, 215 * | Flaschenpost im Sand |
+| 87, 193 * | getigerte Katze schläft auf dem Handtuch |
+| 280, 21 | die verschwundene Ringelsocke klemmt zwischen Wäschekorb und Waschmaschine (auf der Leine hängt nur eine) |
+| 368, 185 * | im Waschbecken segelt eine Walnussschale unter dem tropfenden Hahn; daneben glitzert ein vergessener Ring (365, 156) |
+| 378, 135 * | in den Spiegelbeschlag gemalt: Boot, Wellen und Sonne |
+| 373, 8 | Spinnennetz mit Tautropfen über dem Regal, die Spinne seilt sich ab |
+| Kiesbetten * | umgekippte Badesalzgläser: daher kommt das Salz in den Auslaufzonen |
+
+Lichthöfe (`schein`) an Wänden bleiben klein (höchstens etwa 13), sonst schneidet die Wand sie sichtbar ab. Metall wird nur für den Export auf
+0,4 gedämpft (`exportiere`), weil es im Spiel ohne starke Umgebungsspiegelung fast schwarz wäre.
+
 | Zimmer | Dreiecke | GLB |
 |---|---|---|
-| bad | 47 104 | 1,4 MB (keine Texturen) |
+| bad | 129 824 | 4,1 MB ungepackt (keine Texturen) |
 
-Noch schwach: Der Autoblick ist eher pastellig und kontrastarm; die Badematte wirkt im Überblick flach, der Hochflor kommt
-nur im Render als Muster; Schaum besteht im GLB aus vielen Halbkugeln (gut 10 000 Dreiecke).
+Noch schwach: Der Autoblick ist eher pastellig; die obere Westwand über dem Heizkörper ist schlicht; aus der Nähe sieht man an kleinen
+Kugeln und Blättern Facetten (Dreiecke gespart); der Schaum ist eher körnig als blasig.
 
 ## Spielzimmer (`bau_spielzimmer.py`)
 
 Helles Kinderzimmer am Vormittag: mintgrün gestreifte Tapete, gelbe Akzentwand hinter dem Hochbett, Morgensonne durchs
 Fenster über dem Schreibtisch (`SONNE` Standard 35, `HIMMEL` 0,55). `bau_spielzimmer.py` ersetzt `huelle`, `wanddeko`,
 `kleinkram`, `buehne`, `auto_kamera` und `ansichten`, umhüllt `strecken_vorschau` und hängt eigene Bau-Funktionen
-vorn in `BAUPLAN` ein. `raum.py` ist unverändert. Bilder: `spielzimmer-ueberblick.png`, `spielzimmer-auto.png` (im
-Bällebad neben dem Steg, Blick die Rutsche hinauf zum Hochbett), `spielzimmer-detail.png` (Schreibtisch: Malblock,
+vorn in `BAUPLAN` ein. `raum.py` ist unverändert. Bilder: `spielzimmer-ueberblick.png`, `spielzimmer-auto.png` (aus dem
+Hafen über die Teppichstadt: Leuchtturm, Startbogen, Tribüne, hinten Schreibtisch und Fenster), `spielzimmer-detail.png` (Schreibtisch: Malblock,
 Buntstiftbecher, Pilzlampe).
 
 ```
@@ -248,7 +439,7 @@ spielzimmer
 ├─ schreibtisch     Buchenplatte, Pilzlampe, gepunkteter Stiftebecher, Malblock mit Kritzeleien, lose Buntstifte
 ├─ murmelbahn       Holzgestell mit Zickzack-Rinnen, Trichter, Glöckchen, Murmeln
 ├─ regal            Würfelregal 2 × 4 mit Stoffboxen, Spielen, Büchern, Wolkenkissen, Xylofon obendrauf
-├─ strassenteppich  Straßen, Zebrastreifen, Häuser von oben, Park mit Teich
+├─ strassenteppich  normaler Stadtteppich mit Straßennetz, dazu die rot-weißen Absperrungen; Holzhäuser usw. in `stadt`
 ├─ puzzlematte      4 × 4 verzahnte Schaumstoffteile
 ├─ spielplatte      Sperrholzplatte auf Holzböcken, Rasen-Innenfeld mit Linien
 ├─ burg             Bauklotzburg: Mauern, Torbogen, Zinnen, Türme mit Kegeldächern und Wimpeln
@@ -259,8 +450,9 @@ spielzimmer
 ├─ hochbett, leiter Pfosten, Lattenrost, Matratze auf h, Rausfallschutz nur wo frei, Bettdecke mit Autodruck
 ├─ spieltisch, hocker1/2  Tisch unter dem Bett, Pilzhocker (Farbe aus den Details)
 ├─ rutsche          gelbe Wellenrutsche entlang der Strecke, roter Rand
-├─ baellebad        Polsterrand, Steg auf Streckenhöhe, Bälle (nur obere Hälften; im Vordergrund der Autokamera feiner)
-└─ kleinkram        Holzeisenbahn, Bauklötze, Noppensteine, Kreisel, Malblock, Papierflieger, Murmeln, Bälle
+├─ baellebad        Polsterrand, Steg auf Streckenhöhe, Bälle (nur obere Hälften)
+├─ kleinkram        Bauklötze, Noppensteine, Kreisel, Malblock, Papierflieger, Murmeln, Bälle
+└─ Deko und Leben   siehe unten (`stadt`, `stadion_deko`, `spielzeug_boden`, Pflanzen, Luftraum, Wandbilder …)
 ```
 
 Abweichung: Teppich und Puzzlematte (h = 1) sind nur 0,3 dick, weil Strecken bei y = 0 über sie fahren; `pruefe`
@@ -268,13 +460,51 @@ meldet deshalb 2 Punkte des Puzzle-GP auf der Matte (Rampe bei y = 1 über 0,3).
 Tunnelröhren, die zu mindestens 70 % unter einem `tisch`-Möbel liegen (die Spielplatte ist dort der Tunnel). Die
 Kiesbetten bekommen je nach Text eigene Vorschau-Materialien: Noppensteine, Sand, Bauklötze, Bällebad-Bälle.
 
-| Zimmer | Dreiecke | GLB |
+### Deko und Leben
+
+Alles entsteht in `leben_und_deko(z)` am Ende von `kleinkram`. Gebaut wird um den Ursprung (vorn = +x) und mit `setze()`
+gedreht und hingestellt; Plätze suchen `suche()` (Boden) und `suche_auf()` (Möbeloberseite) selbst, der Bau meldet
+„Deko: kein Platz …“, wenn etwas entfällt. `verdecktes_weg()` entfernt am Schluss Flächen, die niemand sehen kann
+(rund 6000 Dreiecke). Messing und Gold sind hier absichtlich kaum metallisch: ohne Umgebungsspiegelung wären sie im Spiel schwarz.
+
+- **Teppichstadt:** Holzhäuser auf den aufgedruckten Grundstücken, Casino, Hafen mit Leuchtturm und drei Booten, Schwimmbad,
+  Park mit Tassenkarussell und Riesenrad, Pokal im Kreisverkehr, Ampeln, Laternen (hellen beim Vorbeifahren auf), Startbogen
+  mit Lichtern (Unterkante über 8), zwei Bauklotz-Tribünen, Fähnchenketten, geparkte Holzautos, hüpfende Kegelfiguren hinter den Sperren.
+- **Stadion:** Flutlicht, Windräder, Publikum, Fußballspiel mit hüpfendem Ball, flackernde Turmfenster.
+- **Bewegt:** Eisenbahn mit Dampf, Doppeldecker an der Schnur, Papierflieger, Schmetterling, Mobile, Leuchtglobus, Lavalampe,
+  Murmeln in der Murmelbahn, Drehkran, Schaukelpferd, Kreisel, Aufziehkäfer, Uhr, Drachenschwanz, Ballons, Spieluhr mit Noten,
+  Seifenblasen, Roboter.
+- **Reagiert:** Rakete, Dominosteine, Bälle im Bällebad, Hase auf dem Trampolin, Puppenhauslampen, Kasse im Kaufladen,
+  Wichtellaterne, Tulpen, Sonnenblumen, Monstera, Katze.
+- **Pflanzen:** Monstera, Bogenhanf, Palme, zwei Sonnenblumen, Efeutute und Grünlilie in Hängeampeln, auf dem Fensterbrett
+  Kakteen, Kressekopf und Bohnenkeimlinge, dazu Tulpen, Wiesenblumen und eine Topfpflanze auf dem Wandbord.
+- `ausblick` (Himmel und Hügel vor dem Fenster) ist nur fürs Spiel, in den Renderbildern ausgeblendet.
+
+**Zum Entdecken** (x, y, z; der Bau gibt die Liste jedes Mal aus):
+
+| Was | Wo | Zu sehen von |
 |---|---|---|
-| spielzimmer | 54 025 | 1,7 MB (keine Texturen) |
+| Mauseloch in der Fußleiste: Stube mit Kerze, schlafende Maus im Streichholzschachtelbett | 0, 2, 53 | Straßenteppich-Kurs |
+| Zeltlager mit Lagerfeuer unter dem Schreibtisch | 86, 0, 32 | Straßenteppich-Kurs, Casino-Gerade |
+| dunkle Flosse zieht Kreise im Schwimmbad | 79, 1, 149 | Straßenteppich-Kurs |
+| Goldpokal im Kreisverkehr | 104, 4, 164 | Straßenteppich-Kurs |
+| offene Schatztruhe im Dunkeln unter der Bauplatte | 115, 0, 212 | Straßenteppich-Kurs, Tunnel |
+| Dominostrecke, kippt an | 188, 0, 192 | Straßenteppich-Kurs |
+| Schneckenrennen auf Kreidebahnen, kurz vor dem Ziel | 193, 0, 129 | Straßenteppich-Kurs, Murmelberg |
+| Ameisenstraße vom angebissenen Keks zur Truhe | 195, 0, 108 | Murmelberg |
+| Klötzchen-Baustelle mit Kran, Kipplaster und Helmfiguren | 216, 0, 26 | Hochbett-Express, Murmelberg |
+| Goldschatz im Burghof (durchs Tor) | 85, 27, 233 | Bauklotz-Stadion |
+| Wichteltür mit Laterne und Pilzgarten | 308, 4, 300 | Hochbett-Express, Startgerade |
+| Picknick unter der Rutsche | 343, 0, 145 | Puzzle-Grand-Prix |
+| Deckenhöhle mit Taschenlampe, Buch und Hase | 349, 3, 31 | freie Kamera |
+| schlafende Katze im Schienenoval | 176, 3, 257 | Hochbett-Express, Bauklotz-Stadion |
 
-Noch schwach: Der Sitzsack bleibt eine eher glatte Form; die Murmelbahn wirkt zwischen den Streckenstützen gedrängt;
-im Autoblick nimmt der Steg links viel Bild ein.
+| Zimmer | Dreiecke | GLB | lebendige Dinge |
+|---|---|---|---|
+| spielzimmer | 129 528 | 4,4 MB (keine Texturen) | 92 |
 
+Noch schwach: Die Hochbahn verdeckt im Spiel Teile der Stadt; am gedruckten Casino bleibt neben dem Holzbau ein Stück Aufdruck
+sichtbar, weil dort Stützen stehen; Köpfe der Kegelfiguren und Ballons zeigen ganz nah ihre Facetten.
 
 ## Küche (`bau_kueche.py`)
 
@@ -295,11 +525,11 @@ kueche
 │               Schrank über dem Kühlschrank, Küchenuhr (zehn nach sieben), Pinnwand mit Zetteln, Steckdosen
 ├─ wand_w       Fliesenspiegel, Hängeschränke, Edelstahl-Dunstabzug über dem Kochfeld, Steckdose
 ├─ wand_s/o     Fußleisten (wand_o in Apricot hinter dem Essplatz)
-├─ decke        zwei blaue Emaille-Pendelleuchten über dem Esstisch (aus)
+├─ decke        Rosetten der zwei Pendelleuchten (die Leuchten selbst sind lebendig: lampe1/2)
 ├─ zeile_oben   weiße Unterschränke (Schubladen, Türen, Spülmaschine), Eichenplatte mit Ausschnitt für die Spüle;
 │               Kaffeemaschine mit halbvoller Kanne, Wasserkocher, Schneidebrett mit Brot, Eierkarton, Spülmittel, Schwamm
 ├─ spuele       Edelstahlbecken bündig (Rand auf h, 10 tief), Schwanenhals-Hahn mit Tropfen
-├─ fensterbank  heller Stein, Basilikum und Schnittlauch (mit Blüten) in Terrakottatöpfen
+├─ fensterbank  heller Stein (die Kräutertöpfe kommen aus deko_fenster)
 ├─ zeile_links  Unterschränke, Backofen (Sichtfenster leuchtet schwach), Ceranfeld bündig in der Platte, zwei
 │               Emailletöpfe (einer mit Suppe und Kochlöffel), Geschirrtuch und Topflappen am Ofengriff,
 │               Steinguttopf mit Kochlöffeln, Öl, Salz und Pfeffer
@@ -327,11 +557,47 @@ Apfel und Schneebesen zur Insel und zum Fenster, Detail auf das Frühstück am E
 
 | Zimmer | Dreiecke | GLB |
 |---|---|---|
-| kueche | 55 263 | 1,85 MB (keine Texturen) |
+| kueche | 128 919 | 4,1 MB (keine Texturen), 90 lebendige Dinge |
 
-Noch schwach: Im Autoblick dominieren die Dosenstapel unter den Hochbahnen; der Grand Prix ragt in der Haarnadel bei
-x 204–206 ein bis drei Einheiten in die linke Kühlschrankwand (aus den Daten, nicht im Bau korrigiert); Kleinteile am
-Frühstückstisch (Teller, Becher) zeigen in der Nahaufnahme ihre Facetten; Glasinhalte lesen sich durch das Glas nur schwach.
+### Küche: Deko und Leben
+
+Abschnitt „Deko und Leben“ in `bau_kueche.py`: `leben_und_deko(z)` läuft am Ende von `kleinkram` und ruft je Ecke eine
+Funktion (`deko_fenster`, `deko_zeilen`, `deko_westwand`, `deko_kuehlschrank`, `deko_insel`, `deko_essplatz`,
+`deko_unterm_tisch`, `deko_katze`, `deko_baustelle`, `deko_ameisen`, `deko_schnecken`, `deko_grosse_pflanzen`,
+`deko_suedwand`, `deko_waende`, `deko_ballon`, `deko_tribuenen`, `deko_streckenrand`). Plätze suchen `ort()` (Fußboden) und
+`flaeche()` (Oberseite eines Möbels, merkt sich Belegtes in `z.oben`), Flugbahnen prüft `bahn_frei()`. Unbewegtes steckt
+in Sammel-Teilen (`deko_…`) oder im Wand-Teil, damit es mit der Wand ausgeblendet wird. Süd- und Ostwand tragen deshalb
+nichts Lebendiges (lebendige Teile verschwinden nicht mit der Wand).
+
+- **Metalle** haben in der Küche nur `m=0.3`: Das Spiel hat keine Umgebungsspiegelung, volle Metalle wären schwarz.
+- **Sparsame Rundungen:** `Teil.dreh` und `Teil.kugel` sind überschrieben und kappen die Segmente nach dem Radius
+  (nicht bei `welle`). Wer eine Kante in Nahaufnahme sieht, dreht dort an der Formel.
+- **Ausblick:** Landschaft hinter dem Fenster aus Flächen `Aussen…`, gehört zu `wand_n`; `buehne` entfernt sie fürs Rendern,
+  sonst käme die Sonne nicht herein.
+- **Backofen:** echte Röhre hinter der Scheibe (`backofen`), der Korpus der Zeile lässt dafür Platz.
+- **Mauseloch:** `maus_platz(z)` wählt die Stelle, `huelle` schneidet die Südwand dort auf.
+
+**Entdeckungen** (x, y, z in Einheiten; die Plätze wandern mit den Zimmerdaten):
+
+| Was | Wo | zu sehen von |
+|---|---|---|
+| Mausestube hinter der Fußleiste: Streichholzschachtelbett mit schlafender Maus, Garnrollentisch, Käsevorrat, Lichterkette | 196, 0–9, 300–315 | fliesenkart (Kurve 1), esstischberg |
+| Krümel-Baustelle: Kran aus Gabel und Löffel, Zuckerwürfelmauer, Laster, Warnlicht | 142, 0–15, 251 | fliesenkart, arbeitsplatte |
+| Ameisenstraße: kommt unter dem Vorratsschrank hervor und verschwindet wieder darunter | 31–41, 0, 255–277 | fliesenkart (Kehre links) |
+| Wichteltür im Sockel der Insel mit Laterne, Briefkasten, Weg aus Linsen und Wäscheleine | 75, 0–4, 83 | inseloval (Westseite) |
+| Schneckenrennen auf Schnittlauchbahnen | 309–327, 0, 114 | kuehlschrank |
+| Schatzkiste unter der Bank, der Deckel hebt sich, wenn ein Auto vorbeikommt | 322, 0–3, 217 | esstischberg |
+| Leuchtsterne und Mond unter der Tischplatte, strahlen bei Vorbeifahrt auf | 295, 34, 175 | esstischberg, kuehlschrank |
+| Spinnennetz am Tischbein mit Spinne am Faden | 256, 20–30, 186–193 | esstischberg |
+| Iglu aus Eiswürfeln mit Licht im Kühlfach | 220, 27, 6 | kuehlschrank |
+| Schlafende Katze im Korb, dazu ausgelaufene Erdbeermilch mit Pfotenspuren | 13, 0, 220 | fliesenkart, arbeitsplatte |
+| Nussschalenboot im Wassernapf | 356, 2, 286 | esstischberg |
+| Marienkäfer auf der Fensterbank, draußen ein pickender Vogel | 105, 52, 6 und 100, 53, −6 | arbeitsplatte |
+| Heißluftballon mit Nussschalenkorb auf Rundflug | Ellipse um 179, 84, 168 | überall |
+
+Noch schwach: Sehr nah betrachtet zeigen kleine Rundungen (Gläser, Bonbons, Radieschen) Ecken; Lampen hängen in der
+Puppenhaus-Ansicht ohne Decke an losen Kabeln; auf Autohöhe verdecken Banden und Stützen einen Teil der Bodenszenen;
+Glasinhalte lesen sich durch das Glas nur schwach.
 
 ## Prüfung und Stützen (gilt für alle Zimmer)
 
