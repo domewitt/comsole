@@ -171,16 +171,25 @@ input::placeholder { color: var(--dunkelgrau); }
 .takt.jetzt i { color: #555; }
 #s-text .liste { max-height: 30vh; }
 .instr-liste { display: flex; flex-direction: column; gap: .6rem; }
-.blatt { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 1.1rem; padding-right: .4rem; user-select: text; -webkit-user-select: text; }
-.blatt .teil { display: flex; flex-direction: column; gap: .35rem; }
-.blatt .teil > .etikett { margin-bottom: .2rem; }
-.blatt .teil.jetzt > .etikett { color: var(--lampe); }
-.blatt .tz { display: flex; flex-wrap: wrap; align-items: flex-end; line-height: 1.25; }
+.blatt { flex: 1; min-height: 0; overflow: hidden auto; position: relative; padding-right: .4rem; user-select: text; -webkit-user-select: text; }
+.blatt.laeuft { overflow: hidden; }
+.blatt-innen { display: flex; flex-direction: column; gap: .9rem; transition: transform .35s cubic-bezier(.3,.7,.3,1); padding-bottom: 60vh; }
+.blatt .kopfzeile { margin-top: .6rem; }
+.blatt .bz { display: flex; flex-direction: column; gap: .25rem; padding: .35rem .6rem; border-radius: 10px; transition: opacity .3s, background .3s; }
+.blatt.laeuft .bz { opacity: .45; }
+.blatt.laeuft .bz.vorbei { opacity: .25; }
+.blatt.laeuft .bz.jetzt { opacity: 1; background: var(--feld); box-shadow: inset 3px 0 0 var(--lampe); }
+.blatt .tz { display: flex; flex-wrap: wrap; align-items: flex-end; line-height: 1.25; font-size: 1.15rem; }
 .blatt .sb { display: inline-flex; flex-direction: column; white-space: pre; }
-.blatt .sb b { font-weight: 700; font-size: .85rem; min-height: 1.1em; padding-right: .5em; color: var(--weiss); }
+.blatt .sb b { font-weight: 700; font-size: .85rem; min-height: 1.2em; padding: 0 .45em 0 0; color: var(--weiss); border-radius: 4px; transition: background .15s, color .15s; }
+.blatt .sb b.an { background: var(--weiss); color: var(--schwarz); padding: 0 .3em; margin-right: .15em; }
 .blatt .sb span { color: #cfcfcb; }
-.blatt .takte { display: flex; flex-wrap: wrap; gap: .3rem; }
-.blatt .takte span { border-left: 1px solid var(--linie2); padding: .1rem .6rem; min-width: 4.5rem; font-weight: 700; font-size: .9rem; }
+.blatt .leiste { display: flex; gap: 3px; }
+.blatt .leiste i { position: relative; flex: 1; max-width: 9rem; height: 1.5rem; border: 1px solid var(--linie); border-radius: 5px; font: 700 .8rem/1.4rem var(--schrift); font-style: normal; padding: 0 .45rem; color: var(--grau); overflow: hidden; white-space: nowrap; }
+.blatt .leiste.gross i { height: 2.4rem; font-size: 1.05rem; line-height: 2.3rem; color: var(--weiss); }
+.blatt .leiste i u { position: absolute; inset: 0 auto 0 0; width: 0; background: rgba(255,255,255,.16); text-decoration: none; }
+.blatt .leiste i em { position: relative; font-style: normal; }
+.blatt .leiste i.an { border-color: var(--weiss); color: var(--weiss); }
 .instr-zeile { display: grid; grid-template-columns: 7.5rem 2.8rem 1fr 2.8rem; align-items: center; gap: .6rem; }
 .instr-zeile .wert { text-align: center; font-weight: 600; }
 #s-klang .kopf .haupt { margin-left: auto; }
@@ -327,8 +336,8 @@ body.bild #app { display: none; }
   <!-- Akkordblatt: Teile, Akkorde über dem Text, Export -->
   <section id="s-blatt" hidden>
     <div class="kopf"><button class="rund" id="a-zurueck" aria-label="Zurück">‹</button><h2 id="a-titel">Akkordblatt</h2><span class="werte" id="a-werte"></span></div>
-    <div class="blatt" id="a-blatt"></div>
-    <div class="zeile"><button id="a-chordpro">ChordPro</button><button id="a-midi">MIDI</button><span class="leise" id="a-info"></span></div>
+    <div class="blatt" id="a-blatt"><div class="blatt-innen" id="a-innen"></div></div>
+    <div class="zeile"><button class="haupt" id="a-spielen">▶ Mitspielen</button><button id="a-stil">Stil</button><span class="trenner"></span><button id="a-chordpro">ChordPro</button><button id="a-midi">MIDI</button></div>
   </section>
 
   <!-- Spielmenü: START, Esc oder ☰ -->
@@ -2088,13 +2097,13 @@ function ausHarte(v) {
    (mit Wortzeiten aus der Texterkennung genau, sonst nach Anteil der Zeile). Export als ChordPro und MIDI.
    ===================================================================================== */
 const Blatt = {
-  akkordBei(s, p) { const t = s.takte[Math.floor(p / 16)]; if (!t) return null; let a = null; t.c.forEach((c, k) => { if (t.p[k] <= p % 16) a = c; }); return a; },
+  akkordBei(s, p) { const t = s.takte[Math.floor(p / 16)]; return t ? t.c[akkordIndex(t, p % 16)] ?? null : null; },
   // Wechsel im Bereich [von, bis): [{p, a}]
   wechsel(s, von, bis) { const w = []; let vor; for (let p = von; p < bis; p++) { const a = this.akkordBei(s, p); if (p === von || !Blatt.gleich(a, vor)) w.push({ p, a }); vor = a; } return w; },
   gleich: (x, y) => (!x && !y) || (x && y && x.r === y.r && x.m === y.m && x.q === y.q),
   name(a, s) { return a ? akkordName({ ...a, r: a.r + (Band.einst.transpo || 0) }, s.tonart && { ...s.tonart, r: s.tonart.r + (Band.einst.transpo || 0) }) : 'N.C.'; },
   // Teile von je vier Takten, mit Buchstaben nach Ähnlichkeit der Akkordfolge (halbe Takte)
-  teile(s) {
+  teile(s, einzeln) {
     const n = s.takte.length, teile = [], muster = [];
     const folge = (a, b) => { const f = []; for (let h = a * 2; h < b * 2; h++) { const c = this.akkordBei(s, h * 8); f.push(c ? c.r * 2 + c.m : -1); } return f; };
     for (let a = 0; a < n; a += 4) {
@@ -2102,28 +2111,52 @@ const Blatt = {
       let k = muster.findIndex((m) => m.length === f.length && m.filter((x, i) => x === f[i]).length >= 0.75 * f.length);
       if (k < 0) { muster.push(f); k = muster.length - 1; }
       const vor = teile[teile.length - 1];
-      if (vor && vor.k === k && vor.mal < 4) { vor.bis = b; vor.mal++; } else teile.push({ k, von: a, bis: b, mal: 1 });
+      if (!einzeln && vor && vor.k === k && vor.mal < 4) { vor.bis = b; vor.mal++; } else teile.push({ k, von: a, bis: b, mal: 1 });
     }
     return teile;
   },
+  // Der ganze Song der Reihe nach in Zeilen: Textzeilen, dazwischen Takte ohne Text (höchstens vier je Zeile)
+  zeilen(s) {
+    const n16 = s.takte.length * 16, text = [...(s.text || [])].sort((a, b) => a.p - b.p), z = [];
+    const grenzen = new Set(this.teile(s, true).map((t) => t.von * 16));
+    const ohneText = (a, b) => { while (a < b) { let e = Math.min(b, (Math.floor(a / 16) + 4) * 16); for (const g of grenzen) if (g > a && g < e) e = g; z.push({ von: a, bis: e }); a = e; } };
+    let pos = 0;
+    text.forEach((t, i) => {
+      if (t.p >= n16) return;
+      if (t.p - pos < 16 && z.length && z[z.length - 1].x !== undefined) z[z.length - 1].bis = t.p; else ohneText(pos, t.p);
+      const bis = Math.min(n16, text[i + 1]?.p ?? n16, Math.max(t.p + 16, Math.ceil((t.p + 1) / 16) * 16 + 48));
+      z.push({ von: t.p, bis, x: t.x, w: t.w }); pos = bis;
+    });
+    ohneText(pos, n16);
+    return z;
+  },
   zeichne() {
-    const s = Band.song, box = $('#a-blatt'); box.replaceChildren();
+    const s = Band.song, innen = $('#a-innen'); innen.replaceChildren();
     $('#a-titel').textContent = s.titel || 'Akkordblatt';
     $('#a-werte').textContent = `${Math.round(s.bpm || 0)} BPM · ${s.tonart ? akkordName({ r: s.tonart.r + (Band.einst.transpo || 0), m: s.tonart.moll ? 1 : 0 }, s.tonart) : '–'}`;
-    const text = s.text || [], n16 = s.takte.length * 16;
-    for (const t of this.teile(s)) {
-      const d = document.createElement('div'); d.className = 'teil'; d.dataset.von = t.von; d.dataset.bis = t.bis;
-      const e = document.createElement('span'); e.className = 'etikett'; e.textContent = `Teil ${String.fromCharCode(65 + t.k % 26)} · Takt ${t.von + 1}` + (t.mal > 1 ? ` · ×${t.mal}` : ''); d.append(e);
-      const zeilen = text.map((z, i) => ({ ...z, bis: Math.min(text[i + 1]?.p ?? n16, z.p + 64) })).filter((z) => z.p >= t.von * 16 && z.p < t.bis * 16);
-      if (!zeilen.length) {
-        const tk = document.createElement('div'); tk.className = 'takte';
-        for (let i = t.von; i < Math.min(t.bis, t.von + 4); i++) { const x = document.createElement('span'); x.textContent = this.wechsel(s, i * 16, i * 16 + 16).map((w) => this.name(w.a, s)).join(' '); tk.append(x); }
-        d.append(tk);
+    $('#a-stil').textContent = 'Stil · ' + (STILE[s.stil] || STILE.gerade).name;
+    if (!s.takte.length) { innen.textContent = 'Noch keine Takte.'; return; }
+    const teile = this.teile(s, true), schon = {}; let k = -1;
+    this.elemente = [];
+    for (const z of this.zeilen(s)) {
+      const t = teile.findIndex((x) => z.von >= x.von * 16 && z.von < x.bis * 16);
+      if (t !== k) { k = t; const e = document.createElement('span'); e.className = 'etikett kopfzeile'; const x = teile[t], n = (schon[x.k] = (schon[x.k] || 0) + 1); e.textContent = `Teil ${String.fromCharCode(65 + x.k % 26)}${n > 1 ? ' · ' + n + '. Mal' : ''} · Takt ${x.von + 1}`; innen.append(e); }
+      const d = document.createElement('div'); d.className = 'bz';
+      // Taktleiste: ein Kästchen je Takt, darin läuft der Block mit
+      const leiste = document.createElement('div'); leiste.className = 'leiste' + (z.x === undefined ? ' gross' : '');
+      const kaesten = [];
+      for (let b = Math.floor(z.von / 16); b * 16 < z.bis; b++) {
+        const i = document.createElement('i'), u = document.createElement('u'), em = document.createElement('em');
+        em.textContent = z.x === undefined ? this.wechsel(s, b * 16, b * 16 + 16).map((w) => this.name(w.a, s)).join('  ') : String(b + 1);
+        i.append(u, em); leiste.append(i); kaesten.push({ el: i, u, von: b * 16 });
       }
-      for (const z of zeilen) d.append(this.zeile(s, z));
-      box.append(d);
+      d.append(leiste);
+      let akk = [];
+      if (z.x !== undefined) { const tz = this.zeile(s, { p: z.von, bis: z.bis, x: z.x, w: z.w }); d.append(tz); akk = [...tz.querySelectorAll('b')].filter((b) => b.dataset.p !== undefined).map((b) => ({ el: b, p: +b.dataset.p })); }
+      innen.append(d);
+      this.elemente.push({ el: d, von: z.von, bis: z.bis, kaesten, akk });
     }
-    if (!s.takte.length) box.textContent = 'Noch keine Takte.';
+    this.aktiv = -1; innen.style.transform = '';
   },
   // Eine Textzeile mit Akkorden darüber: an der Wortzeit (z.w) oder nach Anteil der Zeile
   zeile(s, z) {
@@ -2134,20 +2167,33 @@ const Blatt = {
       return Math.min(x.length, Math.max(0, Math.round((p - z.p) / Math.max(1, z.bis - z.p) * x.length)));
     };
     const st = wechsel.map((w) => ({ ...w, i: stelle(w.p) }));
-    // Wortanfang suchen, damit kein Akkord mitten in einem Wort steht
     for (const w of st) { while (w.i > 0 && x[w.i - 1] !== ' ' && w.i < x.length) w.i--; }
     st.sort((a, b) => a.p - b.p);
     // Zwei Wechsel am selben Wort: der spätere rückt ans nächste Wort
     for (let k = 1; k < st.length; k++) if (st[k].i <= st[k - 1].i) { const n = x.indexOf(' ', st[k - 1].i + 1); st[k].i = n < 0 ? x.length : n + 1; }
-    const stueck = (akk, txt) => { const sb = document.createElement('span'); sb.className = 'sb'; const b = document.createElement('b'); b.textContent = akk; const t = document.createElement('span'); t.textContent = txt; sb.append(b, t); tz.append(sb); };
-    if (!st.length || st[0].i > 0) stueck('', x.slice(0, st.length ? st[0].i : x.length));
-    st.forEach((w, k) => { const ende = k + 1 < st.length ? st[k + 1].i : x.length; stueck(this.name(w.a, s), x.slice(w.i, ende) || ' '); });
+    const stueck = (w, txt) => { const sb = document.createElement('span'); sb.className = 'sb'; const b = document.createElement('b'); b.textContent = w ? this.name(w.a, s) : ''; if (w) b.dataset.p = w.p; const t = document.createElement('span'); t.textContent = txt; sb.append(b, t); tz.append(sb); };
+    if (!st.length || st[0].i > 0) stueck(null, x.slice(0, st.length ? st[0].i : x.length));
+    st.forEach((w, k) => { const ende = k + 1 < st.length ? st[k + 1].i : x.length; stueck(w, x.slice(w.i, ende) || ' '); });
     return tz;
   },
+  // Beim Spielen: die aktuelle Zeile steht immer an derselben Stelle (ein Viertel von oben), der Takt-Block läuft mit
   mitlaufen() {
-    if (ansicht !== 's-blatt') return;
-    const takt = Math.floor(Band.schritt / 16);
-    for (const d of $('#a-blatt').children) { const an = Band.laeuft && takt >= +d.dataset.von && takt < +d.dataset.bis; if (an && !d.classList.contains('jetzt')) d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); d.classList.toggle('jetzt', an); }
+    if (ansicht !== 's-blatt' || !this.elemente) return;
+    const box = $('#a-blatt'), innen = $('#a-innen'), laeuft = Band.laeuft;
+    box.classList.toggle('laeuft', laeuft);
+    $('#a-spielen').textContent = laeuft ? '■ Stopp' : '▶ Mitspielen';
+    if (!laeuft) { if (this.aktiv >= 0) { this.aktiv = -1; innen.style.transform = ''; for (const e of this.elemente) e.el.classList.remove('jetzt', 'vorbei'); } return; }
+    const p = Math.max(0, Band.schrittJetzt());
+    let k = this.elemente.findIndex((e) => p >= e.von && p < e.bis); if (k < 0) k = this.aktiv;
+    if (k !== this.aktiv && k >= 0) {
+      this.elemente.forEach((e, i) => { e.el.classList.toggle('jetzt', i === k); e.el.classList.toggle('vorbei', i < k); });
+      this.aktiv = k;
+      innen.style.transform = `translateY(${Math.round(box.clientHeight * 0.22 - this.elemente[k].el.offsetTop)}px)`;
+    }
+    const e = this.elemente[k]; if (!e) return;
+    for (const q of e.kaesten) { const f = Math.max(0, Math.min(1, (p - q.von) / 16)); q.u.style.width = (f * 100).toFixed(1) + '%'; q.el.classList.toggle('an', f > 0 && f < 1); }
+    let an = null; for (const a of e.akk) if (a.p <= p) an = a;
+    for (const a of e.akk) a.el.classList.toggle('an', a === an);
   },
   chordpro(s) {
     const z = [`{title: ${s.titel || 'Song'}}`, `{key: ${$('#a-werte').textContent.split('· ')[1] || ''}}`, `{tempo: ${Math.round(s.bpm || 0)}}`, ''];
@@ -2190,6 +2236,8 @@ const Blatt = {
 };
 $('#blatt-knopf').onclick = () => { $('#mehr').hidden = true; Blatt.zeichne(); zeige('s-blatt'); };
 $('#a-zurueck').onclick = () => zeige('s-band');
+$('#a-spielen').onclick = () => spielenUmschalten();
+$('#a-stil').onclick = () => { $('#stil').onclick(); Blatt.zeichne(); if (Band.laeuft) neuStarten(); };
 $('#a-chordpro').onclick = () => { const s = Band.song; Blatt.teile_(new File([Blatt.chordpro(s)], (s.titel || 'song').replace(/[^\w\- ]+/g, '').trim() + '.cho', { type: 'text/plain' })); };
 $('#a-midi').onclick = () => { const s = Band.song; Blatt.teile_(new File([Blatt.midi(s)], (s.titel || 'song').replace(/[^\w\- ]+/g, '').trim() + '.mid', { type: 'audio/midi' })); };
 const Verfeinern = {
