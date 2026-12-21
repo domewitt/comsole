@@ -30,6 +30,25 @@ for (const n of namen) {
     })),
   });
 }
+// Kistenreihen auffüllen: höchstens 210 Einheiten (rund 7 Sekunden) bis zur nächsten, auf geraden, ebenen Stücken,
+// mit Abstand zu Start, Turbo-Feldern und Hindernissen. Die von Hand gesetzten Reihen ('K') bleiben.
+function kistenreihen(s) {
+  const P = s.pk, N = P.length, L = [0]; for (let i = 0; i < N; i++) { const a = P[i], b = P[(i + 1) % N]; L.push(L[i] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
+  const ges = L[N], reihen = (s.kisten || []).map((k) => k * ges).sort((a, b) => a - b), rund = (a, b) => { const d = Math.abs(a - b); return Math.min(d, ges - d); };
+  const kurs = (i) => { const a = P[(i + N) % N], b = P[(i + 1 + N) % N]; return Math.atan2(b[1] - a[1], b[0] - a[0]); };
+  const gut = []; for (let i = 0; i < N; i++) {
+    let dreh = 0, steil = 0; for (let k = -2; k < 2; k++) { const d = kurs(i + k + 1) - kurs(i + k); dreh += Math.abs(Math.atan2(Math.sin(d), Math.cos(d))); steil = Math.max(steil, Math.abs(P[(i + k + 1 + N) % N][2] - P[(i + k + N) % N][2])); }
+    const w = L[i]; if (steil > 0.5 || rund(w, 0) < 26 || (s.turbos || []).some((t) => rund(w, t * ges) < 14) || (s.hindernisse || []).some(([t]) => rund(w, t * ges) < 16)) continue; gut.push([w, dreh]);
+  }
+  for (let runde = 0; runde < 12; runde++) {
+    let von = 0, weit = reihen.length ? 0 : ges; reihen.forEach((r, k) => { const d = ((reihen[(k + 1) % reihen.length] - r + ges) % ges) || ges; if (d > weit) { weit = d; von = r; } });
+    if (weit <= 210) break; const n = Math.ceil(weit / 200), ziel = (von + weit / n) % ges;
+    const best = gut.filter(([w]) => reihen.every((r) => rund(w, r) > 70)).map(([w, d]) => [w, rund(w, ziel) + d * 60]).sort((a, b) => a[1] - b[1])[0]; if (!best) break;
+    reihen.push(best[0]); reihen.sort((a, b) => a - b);
+  }
+  return reihen.map((r) => r / ges);
+}
+for (const z of zimmer) for (const s of z.strecken) s.kisten = kistenreihen(s);
 // Dieselben Daten für das Spiel, ohne alles, was es nicht braucht
 const r4 = (v) => Math.round(v * 1e4) / 1e4, tief = (a) => a.map((v) => (Array.isArray(v) ? tief(v) : r4(v)));
 const spiel = zimmer.map((z) => ({ id: z.id, name: z.name, groesse: z.groesse, decke: z.decke,

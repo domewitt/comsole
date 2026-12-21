@@ -1195,7 +1195,10 @@ function naechsteWahl(r) {
 }
 
 // ---------- Netz ----------
+// Solange Autos und Zimmer noch laden, warten Nachrichten der anderen Geräte hier
+let bereit = false; const wartend = [];
 runde.beiDaten = (d, von) => {
+  if (!bereit) { if (d && d.t !== 'p') wartend.push([d, von]); return; }
   if (!d || typeof d !== 'object') return;
   if (d.t === 'fern') { fernNachricht(d, von); return; }
   if (d.t === 'c') { if (fernGeraete.has(von)) ein.fernSetzen('fern' + von, d.p, +d.n || 0); return; }
@@ -1562,11 +1565,12 @@ async function start() {
     if (PARAM.has('runden')) einst.runden = +PARAM.get('runden');
     losFahren();
   } else if (inRunde() && !chef()) {
-    modus = 'auswahl'; mitmachenAutomatisch(); vorschauStarten(0); zeigeMenue();
+    modus = 'auswahl'; if (!lokale.length) mitmachenAutomatisch(); vorschauStarten(0); zeigeMenue();
   } else {
     modus = 'titel'; wahl = 0; vorschauStarten(nr); zeigeMenue();
     if (inRunde()) lobbySenden();
   }
+  bereit = true; for (const [d, von] of wartend.splice(0)) runde.beiDaten(d, von);
   requestAnimationFrame(schleife);
 }
 start();
