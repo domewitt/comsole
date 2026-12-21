@@ -20,7 +20,7 @@ for (const n of namen) {
     strecken: ber.map(({ s, r }) => ({
       id: s.id, name: s.name, text: s.text || '', vorbild: s.vorbild || '', art: s.art, breite: s.breite || 10, L: Math.round(r.L),
       pk: r.pk.map((p) => [r1(p[0]), r1(p[1]), r1(p[2])]),
-      tunnel: r.tunnel, kisten: r.kisten, turbos: r.turbos.map((t) => t[0]),
+      tunnel: r.tunnel, kisten: r.kisten, turbos: r.turbos.map((t) => t[0]), kies: r.kies.map((k) => [k.a, k.b, k.seite]),
     })),
   });
 }

@@ -50,3 +50,12 @@ Start ist auf dem Schreibtisch. Nach der Linkskurve am Regal kommen der Flugplat
 - **Länge:** 742 · **Höhe:** 0–51 · 12 Driftkurven
 
 Der Clou des Zimmers. Auf der Conrod-Geraden geht es übers Trampolin, und der Wagen federt über zwei Wellen. Durch die Murray-Kurve geht es auf den Deckel der Spielzeugtruhe. Danach kommt The Cutting: ein Zickzack mit sechs 90°-Kurven, das quer über den Grand Prix hinweg bis auf 48 klettert. An der Fensterwand liegt die Kuppe Skyline, danach eine Rechts-links-Kombination aufs Hochbett. Als The Dipper geht es die Rutsche hinunter, mit einem Absatz in der Mitte (Kante 10), und auf einem Steg übers Bällebad, wo die Bälle vor die Räder rollen (`trampolin: true`, `baelle: true`).
+
+## Kiesbetten (Runde 3)
+
+Je Strecke außer dem Oval zwei Kiesbetten, immer direkt vor den Kurven, in denen man am ehesten abfliegt. Sonst gibt es überall Banden.
+
+- **Teppich-Kartbahn** (Legosteine): am Ende der langen Start-Ziel-Geraden vor der Linkskurve in den Tunnel unter der Spielplatte; dazu vor der Ost-Haarnadel auf dem Straßenteppich (130|118).
+- **Puzzle-Grand-Prix** (Sandkastensand): nach der Startgeraden vor der La-Source-Haarnadel (315|232); dazu am Ende der Pouhon-Abfahrt vor der Rechtskurve (314|190).
+- **Murmelberg** (lose Bauklötze): am Ende der Schreibtisch-Geraden vor der Linkskurve am Regal (40|30); dazu nach dem Anstieg an der Einfahrt ins Karussell um die Murmelbahn (176|62).
+- **Hochbett-Express** (Bällebad-Bälle): nach der Skyline-Kuppe auf dem Hochbett vor der Kurve an der Fensterwand (285|40); dazu nach dem Bällebad-Steg vor der Kurve bei (344|276).

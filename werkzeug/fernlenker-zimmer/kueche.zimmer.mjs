@@ -36,7 +36,7 @@ export default {
     },
     {
       id: 'arbeitsplatte', name: 'Arbeitsplatten-GP', art: 'gp',
-      text: 'Grand Prix in Hüfthöhe: übers Spülbecken springen, am Herd vorbei, die Eau Rouge hinab und über die Kücheninsel',
+      text: 'Grand Prix in Hüfthöhe: übers Spülbecken springen, am Herd vorbei, die Eau Rouge hinab und über die Kücheninsel, Reis, Zucker und Mehl als Kiesbett',
       vorbild: 'Spa-Francorchamps (La Source, Eau Rouge/Raidillon, Kemmel, Les Combes, Malmedy, Pouhon, Stavelot, Bus Stop)',
       breite: 10,
       start: { x: 172, z: 19, richtung: 180, hoehe: 44 },
@@ -47,9 +47,9 @@ export default {
         ['p', 12, -12], ['k', -90, 14], ['p', 48, 0],                                    // Eau Rouge und Raidillon
         ['B'], ['g', 10], ['K'], ['k', 90, 11], ['k', -90, 11], ['g', 10],               // Kemmel, Les Combes (rechts-links)
         ['k', -90, 11], ['k', 90, 11], ['g', 30],                                        // Malmedy (links-rechts)
-        ['k', -90, 16],                                                                  // Pouhon
-        ['g', 30], ['h', 24, 4], ['g', 36], ['k', -90, 14],                              // Kuppe, Stavelot
-        ['g', 20], ['K'], ['g', 40], ['O', -1], ['g', 30], ['k', 180, 22],               // über die Insel, Kehre
+        ['Z', 30], ['k', -90, 16],                                                             // Pouhon, außen Reis als Kiesbett
+        ['g', 30], ['h', 24, 4], ['g', 36], ['Z', 26], ['k', -90, 14],                              // Kuppe, Stavelot mit Zucker-Kiesbett
+        ['g', 20], ['K'], ['g', 40], ['O', -1], ['g', 30], ['Z', 70], ['k', 180, 22],               // über die Insel, Kehre mit Mehl-Kiesbett
         ['g', 20], ['k', -15, 40], ['k', 15, 40], ['g', 10], ['K'],                      // Blanchimont
         ['k', 90, 11], ['k', -180, 11], ['k', 90, 11], ['g', 12],                        // Bus Stop
         ['k', -180, 12.5], ['g', 22],
@@ -63,9 +63,9 @@ export default {
       start: { x: 66, z: 274, richtung: 0, hoehe: 0 },
       befehle: [
         ['g', 33], ['K'], ['g', 74],                                  // Start und Ziel an der Fußleiste
-        ['k', -90, 16],                                               // Kurve 1
+        ['Z', 30], ['k', -90, 16],                                               // Kurve 1 mit Reis-Kiesbett
         ['g', 10], ['k', -90, 10], ['k', 90, 10], ['g', 6], ['k', 90, 10], ['k', -90, 10], ['B'], ['g', 47], // Kerpen-Schikane, unter dem Grand Prix durch
-        ['k', -180, 12],                                              // Kehre am Oval
+        ['Z', 40], ['k', -180, 12],                                              // Kehre am Oval, außen Kiesbett
         ['g', 20], ['k', 90, 12],
         ['p', 40, 10], ['g', 10], ['p', 40, 0],                       // Brücke über die eigene Bahn
         ['k', 90, 12], ['g', 10], ['k', 90, 12], ['g', 33], ['K'], ['k', 90, 12], // Schleife vorm Herd
@@ -81,7 +81,7 @@ export default {
       start: { x: 320, z: 264, richtung: 180, hoehe: 0 },
       befehle: [
         ['g', 40], ['K'], ['g', 26],
-        ['k', 90, 14],                 // Hell Corner
+        ['Z', 25], ['k', 90, 14],                 // Hell Corner mit Zucker-Kiesbett
         ['p', 98, 23],                 // Mountain Straight
         ['k', 90, 12],                 // Griffins Bend
         ['g', 92],                     // über beide Stuhlsitze
@@ -90,7 +90,7 @@ export default {
         ['k', -30, 14], ['p', 16, 31], ['k', 30, 14], ['k', -90, 12], ['p', 3, 21], ['g', 3], ['p', 26, 11], // The Esses, The Dipper (Sprung)
         ['k', -90, 12],                // Forrest’s Elbow, über die Mountain Straight
         ['g', 24], ['p', 40, 0], ['k', -25, 16], ['k', 50, 16], ['k', -25, 16], ['g', 20], // Conrod, The Chase
-        ['k', 90, 10], ['g', 4], ['k', 90, 10], ['g', 15],  // Murray’s Corner
+        ['Z', 38], ['k', 90, 10], ['g', 4], ['k', 90, 10], ['g', 15],  // Murray’s Corner
       ],
     },
     {
@@ -100,12 +100,12 @@ export default {
       breite: 10, grip: 0.82, kalt: true,
       start: { x: 262, z: 100, richtung: 0, hoehe: 0 },
       befehle: [
-        ['g', 6], ['K'], ['s', 20, 3], ['g', 8],          // Flugplatz
+        ['g', 6], ['K'], ['s', 20, 3], ['g', 8], ['Z', 20],          // Flugplatz
         ['k', -90, 10], ['k', 90, 10], ['g', 4], ['k', 90, 10], ['k', -90, 10], // Schwalbenschwanz: Haken links-rechts, rechts-links
         ['w', -540, 18, 30],                               // Karussell, eineinhalb Runden hinauf
         ['g', 16], ['B'], ['k', -90, 10], ['k', 90, 10], ['g', 8], ['k', 90, 10], ['k', -90, 10], ['g', 40], // Hochbahn mit Hatzenbach-Haken zum Kühlschrank
         ['k', 90, 14], ['g', 21.96], ['k', 180, 11], ['g', 10], // durch den Kühlschrank
-        ['p', 3, 21], ['g', 16], ['p', 3, 11], ['g', 12], ['p', 3, 0], ['g', 11], ['k', -90, 14], ['g', 4], // Pflanzgarten: drei Sprünge hinab, unter der Hochbahn durch
+        ['p', 3, 21], ['g', 16], ['p', 3, 11], ['g', 12], ['p', 3, 0], ['g', 11], ['Z', 26], ['k', -90, 14], ['g', 4], // Pflanzgarten: drei Sprünge hinab, unter der Hochbahn durch
       ],
     },
   ],

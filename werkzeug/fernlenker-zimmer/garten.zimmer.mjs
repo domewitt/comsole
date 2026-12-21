@@ -30,19 +30,20 @@ export default {
       details: 'Hochbeet aus Lärchenbohlen 2,1 × 0,8 m, 72 cm hoch, oben Erde mit Salat, Kohlrabi und Ringelblumen' },
     { id: 'kraeuterspirale', name: 'Kräuterspirale', art: 'block', x: 340, z: 258, b: 16, t: 16, h: 40,
       details: 'Kern der Kräuterspirale aus Natursteinen (80 cm hoch) mit Rosmarin oben; die Bahn ist der Steinweg, der sich zweimal herumwindet' },
-    { id: 'teich', name: 'Teich', art: 'flach', x: 119, z: 226, b: 100, t: 30, h: 1,
-      details: 'Folienteich 2 × 0,6 m mit Seerosen und Schilfrand, rundum Gehwegplatten (das Teich-Oval)' },
+    { id: 'teich', name: 'Teich', art: 'flach', x: 119, z: 226, b: 106, t: 26, h: 1, ecken: 13,
+      details: 'Folienteich in Stadionform 2,1 × 0,5 m mit Seerosen und Schilfrand; das Teich-Oval rahmt ihn genau ein, die Innenbande ist der Teichrand' },
     { id: 'vogeltraenke', name: 'Vogeltränke', art: 'block', x: 225, z: 175, b: 12, t: 12, h: 30,
       details: 'Vogeltränke aus Stein auf Säule (60 cm), steht in der Rasenmitte zwischen Raidillon und Blanchimont' },
   ],
   strecken: [
-    // 1: das Oval aus Fernlenker 2.0, unverändert, jetzt rund um den Teich
+    // 1: das Oval, jetzt genau um den Teich herum (Innenbande = Teichrand)
     { id: 'teichoval', name: 'Teich-Oval', art: 'oval',
-      text: 'Gehwegplatten rund um den Teich: Holzsteg-Buckel, Blumentopf im Weg, Tunnel durch die Kehre',
-      vorbild: 'Fernlenker 2.0 (unverändert)',
+      text: 'Gehwegplatten genau um den Teich: Holzsteg-Buckel, Blumentopf im Weg, Tunnel durch die Kehre, Kiesbett in der Ostkehre',
+      vorbild: 'Oval aus Fernlenker 2.0, der Teichform angepasst',
       breite: 11, mitte: 'teich',
-      start: { x: 95, z: 195, richtung: 0, hoehe: 0 },
-      befehle: [['g', 30], ['O', 1], ['g', 20], ['K'], ['g', 6], ['k', 180, 26], ['g', 8], ['B'], ['h', 22, 1.6], ['g', 6], ['k', -35, 30], ['k', 70, 30], ['k', -35, 30], ['g', 10], ['K'], ['g', 4], ['T'], ['k', 180, 26], ['T'], ['g', 20]] },
+      start: { x: 79, z: 206, richtung: 0, hoehe: 0 },
+      befehle: [['g', 16], ['K'], ['g', 14], ['O', 1], ['g', 20], ['B'], ['g', 30], ['Z', 50], ['k', 180, 20],
+        ['g', 10], ['h', 22, 1.6], ['g', 18], ['K'], ['g', 30], ['T'], ['k', 180, 20], ['T']] },
 
     // 2: Kartbahn auf den Terrassendielen, nur 90°-Ecken, unter dem Gartentisch und den Stühlen durch
     { id: 'terrassenkart', name: 'Terrassen-Kartbahn', art: 'kart',
@@ -51,7 +52,7 @@ export default {
       breite: 10,
       start: { x: 34, z: 102, richtung: 0, hoehe: 8 },
       befehle: [['g', 6], ['k', -90, 10], ['g', 2], ['k', 90, 10], ['g', 7], ['k', 90, 10], ['g', 2], ['k', -90, 10],
-        ['B'], ['g', 30], ['h', 20, 1.5], ['g', 30], ['k', -90, 14], ['g', 52], ['k', -90, 14],
+        ['B'], ['g', 30], ['h', 20, 1.5], ['g', 14], ['Z', 36], ['g', 16], ['k', -90, 14], ['g', 52], ['k', -90, 14],
         ['g', 20], ['K'], ['k', -90, 10], ['g', 20], ['k', 90, 10], ['g', 24], ['k', 90, 10], ['g', 20], ['k', -90, 10],
         ['g', 44], ['k', -90, 12], ['O', 1], ['g', 56], ['k', -90, 12]] },
 
@@ -67,8 +68,8 @@ export default {
         ['k', -60, 22], ['k', -120, 28], ['p', 44, 0],                           // Les Combes, bergab
         ['g', 95], ['k', -90, 12], ['g', 8], ['k', 90, 12], ['g', 6], ['k', 90, 12], ['g', 8], ['k', -90, 12], // Malmedy und Rivage
         ['g', 4], ['k', -45, 22], ['k', -45, 22],                                // Pouhon
-        ['g', 40], ['K'], ['k', -90, 10], ['k', 90, 10], ['g', 50],             // Fagnes / Stavelot
-        ['k', -90, 18], ['g', 140],                                              // Blanchimont
+        ['g', 40], ['K'], ['Z', 18], ['k', -90, 10], ['k', 90, 10], ['g', 50],             // Fagnes / Stavelot
+        ['Z', 34], ['k', -90, 18], ['g', 140],                                              // Blanchimont
         ['B'], ['k', 40, 12], ['k', -80, 12], ['k', 40, 12], ['g', 20],          // Bus Stop
         ['k', -180, 10]] },                                                   // La Source
 
@@ -78,7 +79,7 @@ export default {
       vorbild: 'Mount Panorama Bathurst (Mountain, Skyline, The Esses, Conrod, The Chase) mit Nordschleifen-Karussell',
       breite: 10,
       start: { x: 300, z: 170, richtung: 90, hoehe: 0 },
-      befehle: [['g', 6], ['k', -90, 10], ['g', 2], ['k', 90, 10], ['g', 30],              // The Chase: Haken nach links
+      befehle: [['g', 6], ['k', -90, 10], ['g', 2], ['k', 90, 10], ['g', 16], ['Z', 34], ['g', 14],              // The Chase: Haken nach links
         ['k', -90, 14], ['g', 4],                                              // Murray's Corner
         ['K'], ['w', 720, 18, 34],                                             // Kräuterspirale: zweimal herum, 34 hoch
         ['g', 8], ['w', -90, 12, 36],                                          // Mountain: aufs Hochbeet
@@ -97,7 +98,7 @@ export default {
         ['g', 61], ['p', 100, -32],                                             // Sturzflug über die Kartbahn
         ['k', 90, 10], ['k', -90, 10], ['g', 6],                              // Haken zur Regentonne
         ['B'], ['w', -360, 21, 0],                                             // Spirale um die Regentonne, unter sich selbst durch
-        ['g', 6], ['k', 90, 14], ['g', 4], ['k', 90, 14], ['g', 28],           // Wende vor dem Gerätehaus
+        ['g', 6], ['k', 90, 14], ['g', 4], ['k', 90, 14], ['g', 28], ['Z', 18],           // Wende vor dem Gerätehaus
         ['k', 90, 10], ['g', 8], ['k', -90, 10], ['g', 16], ['k', -90, 10], ['k', 90, 10], ['g', 16], ['k', 90, 10], ['k', -90, 10], // Treppe über die Terrasse
         ['g', 30.8]] },
   ],

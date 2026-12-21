@@ -21,6 +21,9 @@ export const REGEL = {
   rand: 6,            // Abstand zur Wand
   drift: 10,          // so viele Driftkurven (90° oder mehr, Radius bis 25) braucht jede Strecke außer dem Oval
   bergab: 0.6,        // steiler bergab (über 12 gemessen) wirkt wie ein Absturz
+  kies: 9,            // so breit ist ein Kiesbett neben der Fahrbahn
+  kiesZahl: [1, 3],   // so viele Kiesbetten je Strecke (außer dem Oval); sonst überall Banden
+  kiesAnteil: 0.2,    // höchstens dieser Anteil der Runde hat Kies statt Bande
 };
 
 // Driftkurven: aufeinanderfolgende Kurven in dieselbe Richtung zählen als eine Kurve
@@ -47,7 +50,14 @@ export function rechne(str) {
     return [sx + p[0] * c - p[1] * sn, sz + p[0] * sn + p[1] * c, hoehe + (p[2] || 0), s];
   });
   const L = s + Math.hypot(r.punkte[0][0] - r.punkte.at(-1)[0], r.punkte[0][1] - r.punkte.at(-1)[1]);
-  return { ...r, pk, L };
+  // Kiesbetten: Seite bestimmen (0 = außen an der Kurve), Drehung im Bereich messen
+  const N = pk.length, kurs = (i) => { const a = pk[(i - 1 + N) % N], b = pk[(i + 1) % N]; return Math.atan2(b[1] - a[1], b[0] - a[0]); };
+  const kies = (r.kies || []).map(([a, b, seite]) => {
+    const i0 = pk.findIndex((p) => p[3] >= a * L), i1 = Math.max(i0, pk.findLastIndex((p) => p[3] <= b * L));
+    let dreh = 0; for (let i = i0; i < i1; i++) { let d = kurs(i + 1) - kurs(i); d = Math.atan2(Math.sin(d), Math.cos(d)); dreh += d; }
+    return { a, b, i0, i1, dreh: dreh / RAD, seite: seite || (dreh >= 0 ? -1 : 1) };
+  });
+  return { ...r, pk, L, kies };
 }
 
 function radius(P, i) {
@@ -87,6 +97,11 @@ export function pruefeZimmer(z) {
     }
     const ku = kurven(s.befehle);
     if (s.art !== 'oval' && ku.drift < REGEL.drift) warn.push(`${wo} nur ${ku.drift} Driftkurven (90° oder mehr, Radius bis 25), gewünscht mindestens ${REGEL.drift}`);
+    // Kiesbetten: nur an ein paar Stellen, sonst Banden
+    const kl = r.kies.reduce((t, k) => t + (k.b - k.a) * r.L, 0);
+    if (s.art !== 'oval' && (r.kies.length < REGEL.kiesZahl[0] || r.kies.length > REGEL.kiesZahl[1])) warn.push(`${wo} ${r.kies.length} Kiesbetten, gewünscht ${REGEL.kiesZahl.join('–')} (außen an den Kurven, wo man am ehesten rausfliegt; sonst Banden)`);
+    if (kl > REGEL.kiesAnteil * r.L) warn.push(`${wo} ${(kl / r.L * 100).toFixed(0)} % der Runde mit Kies statt Bande, höchstens ${REGEL.kiesAnteil * 100} %`);
+    for (const k of r.kies) if (Math.abs(k.dreh) < 45 && k.b - k.a > 0) warn.push(`${wo} Kiesbett ab s=${(k.a * r.L).toFixed(0)} liegt an einer fast geraden Stelle (Drehung ${k.dreh.toFixed(0)}°), gehört außen an eine Kurve`);
     // Sprünge nach unten messen
     for (let i = 0; i < N; i++) {
       const a = P[i], b = P[(i + 1) % N];
@@ -98,7 +113,7 @@ export function pruefeZimmer(z) {
       if (p[0] < m || p[0] > B - m || p[1] < m || p[1] > T - m) { fehler.push(`${wo} ragt aus dem Raum bei (${p[0].toFixed(0)}, ${p[1].toFixed(0)})`); break; }
     }
     if (Math.max(...P.map((p) => p[2])) > z.decke - 12) fehler.push(`${wo} zu nah an der Decke`);
-    info.push(`${s.id.padEnd(18)} ${s.art.padEnd(7)} Länge ${r.L.toFixed(0).padStart(4)}  Höhe ${Math.min(...P.map((p) => p[2])).toFixed(0)}…${Math.max(...P.map((p) => p[2])).toFixed(0)}  enger Radius ${rmin.toFixed(1)}  Kurven ${ku.alle}, davon Drift ${ku.drift}`);
+    info.push(`${s.id.padEnd(18)} ${s.art.padEnd(7)} Länge ${r.L.toFixed(0).padStart(4)}  Höhe ${Math.min(...P.map((p) => p[2])).toFixed(0)}…${Math.max(...P.map((p) => p[2])).toFixed(0)}  enger Radius ${rmin.toFixed(1)}  Kurven ${ku.alle}, davon Drift ${ku.drift}  Kies ${r.kies.length}`);
   }
   // Fahrbahnen, die sich zu nah kommen (in sich und untereinander)
   const alle = [];
@@ -114,6 +129,29 @@ export function pruefeZimmer(z) {
       const name = ka === kb ? `${ber[ka].s.id} mit sich selbst` : `${ber[ka].s.id} und ${ber[kb].s.id}`;
       const key = name + Math.round(pa[0] / 20) + ',' + Math.round(pa[1] / 20);
       if (!gemeldet.has(key)) { gemeldet.add(key); fehler.push(`${name}: Fahrbahnen zu nah bei (${pa[0].toFixed(0)}, ${pa[1].toFixed(0)}), Höhenabstand ${dy.toFixed(1)} (mind. ${REGEL.lichte}, waagrecht mind. ${nah.toFixed(0)})`); }
+    }
+  }
+  // Kiesbetten brauchen Platz: keine andere Fahrbahn und kein Möbel darin, nicht aus dem Raum
+  for (const [k, { s, r }] of ber.entries()) for (const kz of r.kies) {
+    const P = r.pk, N = P.length, halb = (s.breite || 10) / 2, gemeldetK = new Set();
+    for (let i = kz.i0; i <= kz.i1; i++) {
+      const p = P[i], a = P[(i - 1 + N) % N], b = P[(i + 1) % N], fx = b[0] - a[0], fz = b[1] - a[1], fl = Math.hypot(fx, fz) || 1;
+      const rx = -fz / fl * kz.seite, rz = fx / fl * kz.seite, q = halb + REGEL.kies / 2;
+      const gx = p[0] + rx * q, gz = p[1] + rz * q;
+      if (gx < REGEL.rand || gx > B - REGEL.rand || gz < REGEL.rand || gz > T - REGEL.rand) { if (!gemeldetK.has('raum')) { gemeldetK.add('raum'); fehler.push(`${s.id}: Kiesbett ab s=${(kz.a * r.L).toFixed(0)} ragt aus dem Raum`); } }
+      for (const [k2, { s: s2, r: r2 }] of ber.entries()) for (const p2 of r2.pk) {
+        if (k2 === k) { let ds = Math.abs(p2[3] - p[3]); ds = Math.min(ds, r.L - ds); if (ds < 30) continue; }
+        if (Math.abs(p2[2] - p[2]) >= REGEL.lichte) continue;
+        if (Math.hypot(p2[0] - gx, p2[1] - gz) > REGEL.kies / 2 + (s2.breite || 10) / 2 + 1) continue;
+        const key = s2.id; if (gemeldetK.has(key)) continue; gemeldetK.add(key);
+        fehler.push(`${s.id}: Kiesbett ab s=${(kz.a * r.L).toFixed(0)} liegt auf der Fahrbahn von ${s2.id === s.id ? 'sich selbst' : s2.id} bei (${gx.toFixed(0)}, ${gz.toFixed(0)})`);
+      }
+      for (const m of z.moebel || []) {
+        if (m.art === 'flach' || Math.abs(gx - m.x) > m.b / 2 || Math.abs(gz - m.z) > m.t / 2) continue;
+        if (p[2] >= m.h - 0.5 || (m.art === 'tisch' && p[2] <= m.h - REGEL.lichte)) continue;
+        if (gemeldetK.has(m.id)) continue; gemeldetK.add(m.id);
+        fehler.push(`${s.id}: Kiesbett ab s=${(kz.a * r.L).toFixed(0)} steht in ${m.name || m.id}`);
+      }
     }
   }
   // Möbel: auf der Platte fahren ist gut, durch die Platte nicht. Unter Tischen (art 'tisch') darf man durch, mit Luft.
@@ -144,10 +182,20 @@ export function svg(z, ber) {
   o.push(`<g transform="translate(20,30)"><rect width="${w}" height="${h}" fill="#efe9dc" stroke="#555" stroke-width="2"/>`);
   for (let x = 0; x <= B; x += 50) o.push(`<line x1="${x * sk}" y1="0" x2="${x * sk}" y2="${h}" stroke="#0001"/>`);
   for (let y = 0; y <= T; y += 50) o.push(`<line x1="0" y1="${y * sk}" x2="${w}" y2="${y * sk}" stroke="#0001"/>`);
-  for (const m of z.moebel || []) {
+  for (const m of [...(z.moebel || [])].sort((a, b) => (b.art === 'flach') - (a.art === 'flach'))) { // Flaches (Teppich, Teich) zuerst, sonst verdeckt es Möbel
     const grau = Math.max(120, 225 - m.h * 3);
-    o.push(`<rect x="${(m.x - m.b / 2) * sk}" y="${(m.z - m.t / 2) * sk}" width="${m.b * sk}" height="${m.t * sk}" fill="rgb(${grau},${grau - 8},${grau - 20})" stroke="#666" ${m.art === 'tisch' ? 'stroke-dasharray="5 3"' : ''}/>`);
+    o.push(`<rect x="${(m.x - m.b / 2) * sk}" y="${(m.z - m.t / 2) * sk}" width="${m.b * sk}" height="${m.t * sk}" rx="${(m.ecken || 0) * sk}" fill="rgb(${grau},${grau - 8},${grau - 20})" stroke="#666" ${m.art === 'tisch' ? 'stroke-dasharray="5 3"' : ''}/>`);
     o.push(`<text x="${m.x * sk}" y="${m.z * sk}" text-anchor="middle" fill="#333">${m.name || m.id}</text><text x="${m.x * sk}" y="${m.z * sk + 12}" text-anchor="middle" fill="#555" font-size="9">h ${m.h}</text>`);
+  }
+  // Kiesbetten (sandfarben, gepunktet) unter den Strecken
+  for (const { s, r } of ber) for (const kz of r.kies) {
+    const P = r.pk, N = P.length, q = (s.breite || 10) / 2 + REGEL.kies / 2, pts = [];
+    for (let i = kz.i0; i <= kz.i1; i++) {
+      const p = P[i], a = P[(i - 1 + N) % N], b = P[(i + 1) % N], fl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      pts.push(`${((p[0] - (b[1] - a[1]) / fl * kz.seite * q) * sk).toFixed(1)},${((p[1] + (b[0] - a[0]) / fl * kz.seite * q) * sk).toFixed(1)}`);
+    }
+    o.push(`<polyline fill="none" stroke="#d8c08a" stroke-width="${REGEL.kies * sk}" stroke-linecap="round" points="${pts.join(' ')}"/>`);
+    o.push(`<polyline fill="none" stroke="#a08550" stroke-width="2" stroke-dasharray="1 4" points="${pts.join(' ')}"/>`);
   }
   // Strecken: zuerst die tiefen Stücke, damit Brücken oben liegen
   const segs = [];

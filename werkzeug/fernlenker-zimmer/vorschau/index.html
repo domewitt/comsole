@@ -54,7 +54,7 @@ nav button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color
     <button id="schrift" aria-pressed="true">Möbel beschriften</button>
   </div>
   <div id="liste"></div>
-  <p style="font-size:12px;color:var(--mut)">Entwurf: Möbel sind noch Klötze, die Strecken noch ohne Banden und Deko. Maßstab 1 Einheit = 2 cm.</p>
+  <p style="font-size:12px;color:var(--mut)">Entwurf: Möbel sind noch Klötze, die Strecken noch ohne Deko. Weiß: Banden, sandfarben: Kiesbetten. Maßstab 1 Einheit = 2 cm.</p>
 </aside>
 <div id="hinweis">Ziehen dreht, Mausrad oder zwei Finger zoomen. Strecke antippen: Die Kamera fliegt hin und ein Auto fährt die Runde.</div>
 
@@ -157,7 +157,14 @@ function baueZimmer(z) {
       const h = Math.max(0.6, m.h);
       // Hohe Möbel an den offenen Seiten (vorn, rechts) werden durchsichtig, damit sie den Blick nicht versperren
       const vorn = innen && h > 30 && (m.z + m.t / 2 > T - 25 || m.x + m.b / 2 > B - 25);
-      const k = new THREE.Mesh(new THREE.BoxGeometry(m.b, h, m.t), mat(f, m.art === 'flach' ? { roughness: 1 } : vorn ? { transparent: true, opacity: 0.3, depthWrite: false } : {}));
+      let geo = new THREE.BoxGeometry(m.b, h, m.t);
+      if (m.ecken) { // abgerundete Ecken (Teich, Teppich)
+        const e = Math.min(m.ecken, m.b / 2 - 0.01, m.t / 2 - 0.01), x0 = -m.b / 2, z0 = -m.t / 2, sh = new THREE.Shape();
+        sh.moveTo(x0 + e, z0); sh.lineTo(-x0 - e, z0); sh.absarc(-x0 - e, z0 + e, e, -Math.PI / 2, 0); sh.lineTo(-x0, -z0 - e); sh.absarc(-x0 - e, -z0 - e, e, 0, Math.PI / 2);
+        sh.lineTo(x0 + e, -z0); sh.absarc(x0 + e, -z0 - e, e, Math.PI / 2, Math.PI); sh.lineTo(x0, z0 + e); sh.absarc(x0 + e, z0 + e, e, Math.PI, Math.PI * 1.5);
+        geo = new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: 12 }).rotateX(Math.PI / 2).translate(0, h / 2, 0);
+      }
+      const k = new THREE.Mesh(geo, mat(f, m.art === 'flach' ? { roughness: 1 } : vorn ? { transparent: true, opacity: 0.3, depthWrite: false } : {}));
       k.position.set(m.x, h / 2, m.z); k.castShadow = m.art !== 'flach'; k.receiveShadow = true; g.add(k);
     }
     const s = schild(m.name || m.id); s.position.set(m.x, m.h + 6, m.z); schilder.add(s);
@@ -195,6 +202,29 @@ function baueBahn(z, s, farbe) {
   const mFahr = mat('#3b3d42', { roughness: 0.85, side: THREE.DoubleSide, transparent: true });
   const mRand = mat(farbe, { roughness: 0.5, side: THREE.DoubleSide, transparent: true });
   gruppe.add(band(-halb, halb, 0, mFahr), band(-halb - 1.2, -halb + 0.2, 0.05, mRand), band(halb - 0.2, halb + 1.2, 0.05, mRand));
+  // Banden rundum, außer wo ein Kiesbett liegt (dort ein sandfarbener Auslauf)
+  const kiesBei = (i, seite) => (s.kies || []).some(([a, b, sg]) => sg === seite && dist[i] / L >= a && dist[i] / L <= b);
+  const mBande = mat('#f4f1ea', { roughness: 0.6, transparent: true }), mKies = mat('#d9c48f', { roughness: 1, transparent: true });
+  for (const seite of [-1, 1]) {
+    const q = seite * (halb + 1.2), wpos = [], widx = [], kpos = [], kidx = [];
+    for (let i = 0; i < N; i++) {
+      const j = (i + 1) % N, p = V[i], o = V[j], r = R[i], ro = R[j];
+      if (kiesBei(i, seite) && kiesBei(j, seite)) {
+        const q2 = seite * (halb + 1.2 + 9), a = kpos.length / 3;
+        kpos.push(p.x + r.x * q, p.y - 0.1, p.z + r.z * q, p.x + r.x * q2, p.y - 0.1, p.z + r.z * q2, o.x + ro.x * q, o.y - 0.1, o.z + ro.z * q, o.x + ro.x * q2, o.y - 0.1, o.z + ro.z * q2);
+        kidx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+      } else {
+        const a = wpos.length / 3;
+        wpos.push(p.x + r.x * q, p.y, p.z + r.z * q, p.x + r.x * q, p.y + 2.6, p.z + r.z * q, o.x + ro.x * q, o.y, o.z + ro.z * q, o.x + ro.x * q, o.y + 2.6, o.z + ro.z * q);
+        widx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+    }
+    for (const [pos, idx, m] of [[wpos, widx, mBande], [kpos, kidx, mKies]]) {
+      if (!idx.length) continue;
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+      const me = new THREE.Mesh(geo, m); me.material.side = THREE.DoubleSide; me.castShadow = m === mBande; me.receiveShadow = true; gruppe.add(me);
+    }
+  }
   // Seitenwände von Brücken und Rampen, damit man die Höhe sieht
   const mSeite = mat(new THREE.Color(farbe).multiplyScalar(0.55), { side: THREE.DoubleSide, transparent: true });
   for (const q of [-halb - 1.2, halb + 1.2]) {

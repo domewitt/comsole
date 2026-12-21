@@ -44,7 +44,7 @@ export function zeichne(befehle, schritt = 3) {
 }
 function roh(befehle, schritt) {
   let x = 0, z = 0, w = 0, basis = 0, s = 0, tunnel = false, tunnelAb = 0;
-  const pkt = [[x, z, 0, 0]], marken = { kisten: [], turbos: [], tunnel: [], hindernisse: [], schnecken: [] };
+  const pkt = [[x, z, 0, 0]], marken = { kisten: [], turbos: [], tunnel: [], hindernisse: [], schnecken: [], kies: [] };
   const weiter = (d, dw, hoehe) => { // d Länge, dw Drehung gesamt, hoehe(t) für t in 0..1 (zusätzlich zur Basis)
     const n = Math.max(1, Math.round(d / schritt));
     for (let k = 1; k <= n; k++) {
@@ -65,6 +65,7 @@ function roh(befehle, schritt) {
     else if (art === 'T') { if (tunnel) marken.tunnel.push([tunnelAb, s]); else tunnelAb = s; tunnel = !tunnel; }
     else if (art === 'K') marken.kisten.push(s);
     else if (art === 'B') marken.turbos.push(s);
+    else if (art === 'Z') marken.kies.push([s, s + a, c || 0]); // Kiesbett statt Bande: ab hier a lang, Seite c (+1 rechts, -1 links, 0 außen an der Kurve)
   }
   // Zusammenschließen: Fehler am Ende anteilig über den Weg verteilen
   const L = s, [ex, ez] = [-x, -z];
@@ -75,6 +76,7 @@ function roh(befehle, schritt) {
     hindernisse: marken.hindernisse.map(([v, seite]) => [anteil(v), seite]),
     schnecken: marken.schnecken.map(([v, cx, cz, r]) => [cx + ex * (v / L), cz + ez * (v / L), r]),
     kisten: marken.kisten.map(anteil), turbos: marken.turbos.map((v) => [anteil(v), 0]), tunnel: marken.tunnel.map(([a, b]) => [anteil(a), anteil(b)]),
+    kies: marken.kies.map(([a, b, seite]) => [anteil(a), anteil(b), seite]),
   };
 }
 

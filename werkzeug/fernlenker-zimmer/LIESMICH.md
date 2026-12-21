@@ -79,6 +79,7 @@ export default {
 | `['p', L, H]` | Auf- oder Abfahrt auf die Höhe H (relativ zur Starthöhe), danach bleibt es dort |
 | `['w', grad, r, H]` | Schnecke: Kurve und dabei auf die Höhe H |
 | `['T']` | Tunnel an/aus · `['K']` Kistenreihe (Gegenstände) · `['B']` Turbo-Feld · `['O', ±1]` Hindernis links/rechts |
+| `['Z', L, seite]` | Kiesbett statt Bande, ab hier L lang (direkt vor die Kurve setzen). `seite` +1 rechts, −1 links, weglassen = außen an der Kurve. Bremst, wer rausrutscht; 9 breit neben der Fahrbahn |
 
 Höhen in `p`, `w`, `s`, `h` zählen ab der Starthöhe (`start.hoehe`). Am Ende der Runde muss die Höhe wieder 0 sein.
 
@@ -100,7 +101,8 @@ Eine Fahrbahn, die in der Luft verläuft (Brücke, Rampe vom Boden auf den Tisch
 
 ## Was die Strecken sein sollen
 
-- **Strecke 1: das Oval** bleibt wie in Fernlenker 2.0 (Befehle unverändert übernehmen), wird aber sinnvoll ins Zimmer gestellt. Ausnahme Bad: Dort läuft das Oval rundherum auf dem Badewannenrand und folgt dafür der Form der Wanne.
+- **Strecke 1: das Oval** umrahmt das Herzstück des Zimmers genau: Garten den Teich, Wohnzimmer den Teppich, Bad den Wannenrand. Die Innenbande ist dann die Kante des Teichs, Teppichs usw. (`ecken` an flachen Möbeln rundet sie passend ab). Küche und Spielzimmer behalten ihr Oval aus 2.0.
+- **Ränder: fast überall Banden.** Nur an 1–3 Stellen je Strecke (außer dem Oval) ein Kiesbett `['Z', …]`, und zwar außen an den Kurven, in denen man am ehesten rausrutscht: nach langen Geraden, in schnellen Kurven, vor Haarnadeln. Höchstens 20 % der Runde. Das Kiesbett braucht 9 Einheiten Platz neben der Fahrbahn, ohne andere Fahrbahn oder Möbel darin.
 - **Strecken 2–5: neu und deutlich komplexer**, angelehnt an echte Kartbahnen und Rennstrecken: Haarnadeln, Schikanen, schnelle Kurvenkombinationen, Höhenunterschiede, Bergauf-Kompressionen, Kuppen, Sprünge, Brücken über die eigene Bahn oder andere Strecken, Fahrten über mehrere Möbel. Jede Strecke hat einen eigenen Charakter (z. B. eine verwinkelte Kartbahn auf dem Boden, ein schneller Grand-Prix-Kurs, eine Bergstrecke mit vielen Höhenmetern, eine Sonderstrecke mit dem Clou des Zimmers).
 - Vorbilder sind Inspiration, keine Kopie: Kurvencharakter übernehmen und an die Möbel anpassen. Beispiele: Kartbahnen (Kerpen, Genk, Lonato, Wackersdorf, Suzuka-Kartbahn), Rennstrecken (Spa mit Eau Rouge, Nordschleife mit Karussell und Sprüngen, Laguna Seca mit Corkscrew, Monaco mit Haarnadel und Tunnel, Suzuka als Acht, Macau mit Bergsektion, Bathurst mit dem Berg).
 - Alle fünf Strecken zusammen sollen das Zimmer gestalten: Aus der Vogelperspektive soll man sehen, wie sie sich über Boden, Möbel und Ebenen verteilen und manchmal übereinander verlaufen.

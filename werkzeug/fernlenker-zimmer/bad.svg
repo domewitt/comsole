@@ -17,24 +17,38 @@
 <line x1="0" y1="473.6842105263157" x2="899.9999999999999" y2="473.6842105263157" stroke="#0001"/>
 <line x1="0" y1="592.1052631578947" x2="899.9999999999999" y2="592.1052631578947" stroke="#0001"/>
 <line x1="0" y1="710.5263157894736" x2="899.9999999999999" y2="710.5263157894736" stroke="#0001"/>
-<rect x="18.94736842105263" y="18.94736842105263" width="307.89473684210526" height="213.15789473684208" fill="rgb(144,136,124)" stroke="#666" />
-<text x="172.89473684210526" y="125.52631578947367" text-anchor="middle" fill="#333">Badewanne</text><text x="172.89473684210526" y="137.52631578947367" text-anchor="middle" fill="#555" font-size="9">h 27</text>
-<rect x="368.2894736842105" y="0" width="45" height="66.3157894736842" fill="rgb(165,157,145)" stroke="#666" />
-<text x="390.7894736842105" y="33.1578947368421" text-anchor="middle" fill="#333">Klo</text><text x="390.7894736842105" y="45.1578947368421" text-anchor="middle" fill="#555" font-size="9">h 20</text>
-<rect x="606.3157894736842" y="9.473684210526315" width="56.84210526315789" height="56.84210526315789" fill="rgb(135,127,115)" stroke="#666" />
-<text x="634.7368421052631" y="37.89473684210526" text-anchor="middle" fill="#333">Wäschekorb</text><text x="634.7368421052631" y="49.89473684210526" text-anchor="middle" fill="#555" font-size="9">h 30</text>
-<rect x="757.8947368421052" y="9.473684210526315" width="118.42105263157893" height="47.368421052631575" fill="rgb(120,112,100)" stroke="#666" />
-<text x="817.1052631578947" y="33.1578947368421" text-anchor="middle" fill="#333">Handtuchregal</text><text x="817.1052631578947" y="45.1578947368421" text-anchor="middle" fill="#555" font-size="9">h 60</text>
-<rect x="828.9473684210526" y="255.78947368421052" width="66.3157894736842" height="198.9473684210526" fill="rgb(120,112,100)" stroke="#666" stroke-dasharray="5 3"/>
-<text x="862.1052631578947" y="355.2631578947368" text-anchor="middle" fill="#333">Doppelwaschtisch</text><text x="862.1052631578947" y="367.2631578947368" text-anchor="middle" fill="#555" font-size="9">h 43</text>
-<rect x="691.578947368421" y="241.57894736842104" width="37.89473684210526" height="37.89473684210526" fill="rgb(159,151,139)" stroke="#666" />
-<text x="710.5263157894736" y="260.52631578947364" text-anchor="middle" fill="#333">Hocker</text><text x="710.5263157894736" y="272.52631578947364" text-anchor="middle" fill="#555" font-size="9">h 22</text>
-<rect x="2.3684210526315788" y="338.6842105263158" width="14.210526315789473" height="80.52631578947367" fill="rgb(120,112,100)" stroke="#666" />
-<text x="9.473684210526315" y="378.9473684210526" text-anchor="middle" fill="#333">Handtuchheizkörper</text><text x="9.473684210526315" y="390.9473684210526" text-anchor="middle" fill="#555" font-size="9">h 60</text>
-<rect x="224.99999999999997" y="315" width="142.10526315789474" height="80.52631578947367" fill="rgb(222,214,202)" stroke="#666" />
+<rect x="224.99999999999997" y="315" width="142.10526315789474" height="80.52631578947367" rx="0" fill="rgb(222,214,202)" stroke="#666" />
 <text x="296.05263157894734" y="355.2631578947368" text-anchor="middle" fill="#333">Badematte</text><text x="296.05263157894734" y="367.2631578947368" text-anchor="middle" fill="#555" font-size="9">h 1</text>
-<rect x="18.94736842105263" y="530.5263157894736" width="151.57894736842104" height="161.05263157894734" fill="rgb(223.5,215.5,203.5)" stroke="#666" />
+<rect x="18.94736842105263" y="530.5263157894736" width="151.57894736842104" height="161.05263157894734" rx="0" fill="rgb(223.5,215.5,203.5)" stroke="#666" />
 <text x="94.73684210526315" y="611.0526315789473" text-anchor="middle" fill="#333">Dusche</text><text x="94.73684210526315" y="623.0526315789473" text-anchor="middle" fill="#555" font-size="9">h 0.5</text>
+<rect x="18.94736842105263" y="18.94736842105263" width="307.89473684210526" height="213.15789473684208" rx="0" fill="rgb(144,136,124)" stroke="#666" />
+<text x="172.89473684210526" y="125.52631578947367" text-anchor="middle" fill="#333">Badewanne</text><text x="172.89473684210526" y="137.52631578947367" text-anchor="middle" fill="#555" font-size="9">h 27</text>
+<rect x="368.2894736842105" y="0" width="45" height="66.3157894736842" rx="0" fill="rgb(165,157,145)" stroke="#666" />
+<text x="390.7894736842105" y="33.1578947368421" text-anchor="middle" fill="#333">Klo</text><text x="390.7894736842105" y="45.1578947368421" text-anchor="middle" fill="#555" font-size="9">h 20</text>
+<rect x="606.3157894736842" y="9.473684210526315" width="56.84210526315789" height="56.84210526315789" rx="0" fill="rgb(135,127,115)" stroke="#666" />
+<text x="634.7368421052631" y="37.89473684210526" text-anchor="middle" fill="#333">Wäschekorb</text><text x="634.7368421052631" y="49.89473684210526" text-anchor="middle" fill="#555" font-size="9">h 30</text>
+<rect x="757.8947368421052" y="9.473684210526315" width="118.42105263157893" height="47.368421052631575" rx="0" fill="rgb(120,112,100)" stroke="#666" />
+<text x="817.1052631578947" y="33.1578947368421" text-anchor="middle" fill="#333">Handtuchregal</text><text x="817.1052631578947" y="45.1578947368421" text-anchor="middle" fill="#555" font-size="9">h 60</text>
+<rect x="828.9473684210526" y="255.78947368421052" width="66.3157894736842" height="198.9473684210526" rx="0" fill="rgb(120,112,100)" stroke="#666" stroke-dasharray="5 3"/>
+<text x="862.1052631578947" y="355.2631578947368" text-anchor="middle" fill="#333">Doppelwaschtisch</text><text x="862.1052631578947" y="367.2631578947368" text-anchor="middle" fill="#555" font-size="9">h 43</text>
+<rect x="691.578947368421" y="241.57894736842104" width="37.89473684210526" height="37.89473684210526" rx="0" fill="rgb(159,151,139)" stroke="#666" />
+<text x="710.5263157894736" y="260.52631578947364" text-anchor="middle" fill="#333">Hocker</text><text x="710.5263157894736" y="272.52631578947364" text-anchor="middle" fill="#555" font-size="9">h 22</text>
+<rect x="2.3684210526315788" y="338.6842105263158" width="14.210526315789473" height="80.52631578947367" rx="0" fill="rgb(120,112,100)" stroke="#666" />
+<text x="9.473684210526315" y="378.9473684210526" text-anchor="middle" fill="#333">Handtuchheizkörper</text><text x="9.473684210526315" y="390.9473684210526" text-anchor="middle" fill="#555" font-size="9">h 60</text>
+<polyline fill="none" stroke="#d8c08a" stroke-width="21.31578947368421" stroke-linecap="round" points="863.4,261.7 856.9,248.8 846.6,238.5 833.7,231.9 819.4,229.7 805.1,231.9 792.2,238.5 782.0,248.8 775.4,261.7 773.2,274.2"/>
+<polyline fill="none" stroke="#a08550" stroke-width="2" stroke-dasharray="1 4" points="863.4,261.7 856.9,248.8 846.6,238.5 833.7,231.9 819.4,229.7 805.1,231.9 792.2,238.5 782.0,248.8 775.4,261.7 773.2,274.2"/>
+<polyline fill="none" stroke="#d8c08a" stroke-width="21.31578947368421" stroke-linecap="round" points="476.9,490.2 465.1,495.1 455.1,502.8 447.3,512.9 442.5,524.6 440.8,537.2 442.5,549.8 447.3,561.5 455.1,571.6 465.1,579.3 476.9,584.2"/>
+<polyline fill="none" stroke="#a08550" stroke-width="2" stroke-dasharray="1 4" points="476.9,490.2 465.1,495.1 455.1,502.8 447.3,512.9 442.5,524.6 440.8,537.2 442.5,549.8 447.3,561.5 455.1,571.6 465.1,579.3 476.9,584.2"/>
+<polyline fill="none" stroke="#d8c08a" stroke-width="21.31578947368421" stroke-linecap="round" points="505.5,237.3 517.3,242.2 527.3,249.9 535.0,260.0 539.9,271.7 541.5,282.8 541.6,290.6"/>
+<polyline fill="none" stroke="#a08550" stroke-width="2" stroke-dasharray="1 4" points="505.5,237.3 517.3,242.2 527.3,249.9 535.0,260.0 539.9,271.7 541.5,282.8 541.6,290.6"/>
+<polyline fill="none" stroke="#d8c08a" stroke-width="21.31578947368421" stroke-linecap="round" points="290.9,464.2 279.1,459.4 269.1,451.7 261.3,441.6 256.5,429.9 254.9,418.7"/>
+<polyline fill="none" stroke="#a08550" stroke-width="2" stroke-dasharray="1 4" points="290.9,464.2 279.1,459.4 269.1,451.7 261.3,441.6 256.5,429.9 254.9,418.7"/>
+<polyline fill="none" stroke="#d8c08a" stroke-width="21.31578947368421" stroke-linecap="round" points="768.3,374.9 756.0,380.0 745.5,388.1 737.4,398.6 732.3,410.9 730.6,422.6"/>
+<polyline fill="none" stroke="#a08550" stroke-width="2" stroke-dasharray="1 4" points="768.3,374.9 756.0,380.0 745.5,388.1 737.4,398.6 732.3,410.9 730.6,422.6"/>
+<polyline fill="none" stroke="#d8c08a" stroke-width="21.31578947368421" stroke-linecap="round" points="530.1,407.3 518.4,403.1 507.8,396.5 499.0,387.7 492.3,377.1 488.2,365.3 486.9,354.2"/>
+<polyline fill="none" stroke="#a08550" stroke-width="2" stroke-dasharray="1 4" points="530.1,407.3 518.4,403.1 507.8,396.5 499.0,387.7 492.3,377.1 488.2,365.3 486.9,354.2"/>
+<polyline fill="none" stroke="#d8c08a" stroke-width="21.31578947368421" stroke-linecap="round" points="583.8,486.6 596.1,491.7 606.7,499.8 614.8,510.4 619.9,522.7 621.5,534.5"/>
+<polyline fill="none" stroke="#a08550" stroke-width="2" stroke-dasharray="1 4" points="583.8,486.6 596.1,491.7 606.7,499.8 614.8,510.4 619.9,522.7 621.5,534.5"/>
 <line x1="449.99999999999994" y1="663.1578947368421" x2="457.2874127475879" y2="663.1579012416884" stroke="#222" stroke-width="25.684210526315788" stroke-linecap="butt"/>
 <line x1="449.99999999999994" y1="663.1578947368421" x2="457.2874127475879" y2="663.1579012416884" stroke="#2d7fd0" stroke-opacity="0.55" stroke-width="23.684210526315788" stroke-linecap="round"/>
 <line x1="457.2874127475879" y1="663.1579012416884" x2="464.57482549517584" y2="663.1579077465349" stroke="#222" stroke-width="25.684210526315788" stroke-linecap="butt"/>
