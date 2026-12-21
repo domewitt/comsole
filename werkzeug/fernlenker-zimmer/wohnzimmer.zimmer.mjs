@@ -1,7 +1,7 @@
 // Wohnzimmer für Fernlenker 3.0: ein Raum, fünf Strecken gleichzeitig.
 // Oben (z = 0) die Fensterwand mit Sitzfensterbank, links der Fernseher, unten das Sofa, rechts der Essplatz.
 // Mitte: Teppich mit Couchtisch und dem Oval. Der Sofa-Ring fliegt als Brücke darüber, der Fernsehabend fährt
-// unter dem Sofa-Ring und unter dem Esstisch-Berg durch, die Stuhlbein-Acht liegt unter dem Esstisch, über ihr das Karussell.
+// unter dem Sofa-Ring und unter dem Esstisch-Berg durch, das Stuhlbein-Kart liegt unter dem Esstisch, über ihr das Karussell.
 // Prüfen: node werkzeug/fernlenker-zimmer/pruefe.mjs wohnzimmer
 export default {
   id: 'wohnzimmer', name: 'Wohnzimmer', groesse: [380, 290], decke: 125,
@@ -12,7 +12,7 @@ export default {
     { id: 'monstera', name: 'Monstera', art: 'block', x: 362, z: 24, b: 26, t: 26, h: 65, details: 'Großblättrige Monstera im Terrakottatopf in der Ecke' },
     { id: 'sessel', name: 'Sessel', art: 'block', x: 183, z: 60, b: 34, t: 34, h: 22, details: 'Senfgelber Ohrensessel, Sitz h 22, Rückenlehne h 40 zur Fensterwand, Wolldecke über der Lehne' },
     { id: 'stehlampe', name: 'Stehlampe', art: 'block', x: 205, z: 40, b: 10, t: 10, h: 80, details: 'Messing-Stehlampe mit Stoffschirm neben dem Sessel, runder Marmorfuß' },
-    { id: 'pouf', name: 'Pouf', art: 'block', x: 80, z: 62, b: 24, t: 24, h: 18, details: 'Runder Strickpouf, darauf ein Stapel Zeitschriften' },
+    { id: 'pouf', name: 'Pouf', art: 'block', x: 94, z: 66, b: 24, t: 24, h: 18, details: 'Runder Strickpouf, darauf ein Stapel Zeitschriften' },
     // Fernsehecke (links)
     { id: 'lowboard', name: 'Fernsehboard', art: 'block', x: 12, z: 120, b: 24, t: 120, h: 25, details: 'Langes Lowboard aus Nussbaum, Spielkonsole, Fernbedienungen und Ladekabel' },
     { id: 'fernseher', name: 'Fernseher', art: 'block', x: 4, z: 120, b: 4, t: 66, h: 64, details: 'Flachbildfernseher (55 Zoll) auf dem Lowboard, Kabelsalat dahinter' },
@@ -103,9 +103,9 @@ export default {
         ['g', 15], ['K'], ['g', 15], ['k', -20, 15], ['k', 40, 15], ['k', -20, 15], ['g', 20], ['O', 1], ['g', 22], // Schwimmbad-Schlenker
         ['p', 26, 6], ['w', -90, 13, 10], ['p', 40, 16], // Sainte Devote und Beau Rivage bergauf, unter dem Esstisch-Berg
         ['k', -90, 12], ['g', 15], ['B'], ['g', 15], // Casino am Sessel
-        ['p', 24, 8], ['k', -90, 10], ['p', 15, 0], ['k', 180, 9], ['g', 15], ['k', -90, 10], // Mirabeau und Loews-Haarnadel bergab
-        ['T'], ['g', 42], ['T'], // Tunnel unter dem Sofa-Ring
-        ['k', -30, 12], ['k', 30, 12], ['g', 6], // Hafenschikane
-        ['k', -90, 12], ['g', 18], ['K'], ['g', 19.77], ['k', -90, 12], ['g', 32.66]] }, // Tabac und Rascasse vor dem Fernseher
+        ['p', 24, 8], ['k', -90, 10], ['p', 10, 0], ['k', 180, 9], ['g', 10], ['k', -90, 10], // Mirabeau und Loews-Haarnadel bergab
+        ['T'], ['g', 4], ['k', -90, 9], ['k', 90, 9], ['g', 4], ['k', 90, 9], ['k', -90, 9], ['T'], // Tunnel-Schikane unter dem Sofa-Ring
+        ['g', 15], ['k', -90, 12], ['g', 4], ['k', -90, 9], ['k', 90, 9], // Hafenschikane am Pouf vorbei
+        ['g', 10], ['K'], ['g', 10], ['k', -90, 12], ['g', 10]] }, // Rascasse vor dem Fernseher
   ],
 };

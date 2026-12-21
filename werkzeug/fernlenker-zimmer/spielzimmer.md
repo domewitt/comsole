@@ -4,41 +4,49 @@ Zimmer 380 × 300 Einheiten (7,6 × 6 m), Decke 125. Plan: `spielzimmer.svg` / `
 
 ## So ist das Zimmer aufgebaut
 
-Fenster und Tür sind in der oberen Wand. Unter dem Fenster steht der Schreibtisch (37), daneben die Holz-Murmelbahn (44), an der linken Wand ein hohes Würfelregal. Davor liegt der Straßenteppich. Unten links steht eine große Spielplatte auf Holzböcken (27) mit der Bauklotz-Burg, rechts oben das halbhohe Hochbett (50) mit Leiter, Kinderspieltisch und Hockern darunter. Vom Hochbett führt eine Rutsche ins Bällebad unten rechts. In der Mitte liegt die Puzzlematte, unten stehen Trampolin, Sitzsack, Spielzeugtruhe und eine Bausteinkiste.
+Fenster und Tür sind in der oberen Wand. Unter dem Fenster steht der Schreibtisch (37), rechts daneben die Holz-Murmelbahn (44), an der linken Wand ein hohes Würfelregal. Davor liegt der Straßenteppich. Unten links steht eine große Spielplatte auf Holzböcken (27) mit der Bauklotz-Burg. Rechts oben ist das halbhohe Hochbett (50) mit Leiter, darunter stehen der Kinderspieltisch (27) und zwei Hocker. Vom Hochbett führt eine Rutsche ins Bällebad unten rechts. In der Mitte liegt die Puzzlematte, unten stehen Trampolin, Sitzsack, Spielzeugtruhe und Bausteinkiste.
 
-Die Strecken liegen auf **vier Ebenen**: auf dem Boden die Kartbahn und der Start des Grand Prix, auf der Spielplatte (27) das Oval, auf dem Schreibtisch (37) der Start der Bergstrecke und auf dem Hochbett (50) der Hochbett-Express. Die linke Zimmerhälfte gehört der Kartbahn und dem Murmelberg, der in 12 bis 56 Höhe über die Kartbahn hinwegführt. Die rechte Hälfte gehört dem Grand Prix. Um ihn herum zieht der Hochbett-Express einen großen Rahmen durchs Zimmer: übers Trampolin, quer durch die Mitte hinauf, als Hochbahn an der Fensterwand entlang, übers Bett und die Rutsche hinunter. Von oben sieht man, wie die Strecken übereinanderliegen: Die Kartbahn taucht unter dem Stadion und unter dem Schreibtisch durch, der Murmelberg fährt dreimal über die Kartbahn, der Grand Prix fährt unter seiner eigenen Brücke durch und hat seine Haarnadel unter dem Hochbett, genau unter dem Hochbett-Express.
+Die Strecken liegen auf **vier Ebenen**: auf dem Boden die Kartbahn und der Start des Grand Prix, auf der Spielplatte (27) das Oval, auf dem Schreibtisch (37) der Start der Bergstrecke und auf dem Hochbett (50) der Hochbett-Express. Die linke Zimmerhälfte gehört der Kartbahn und dem Murmelberg. Der Murmelberg ist eine Hochbahn (16 bis 56) und überquert die Kartbahn viermal. In der rechten Hälfte windet sich der Grand Prix über die Puzzlematte bis unter das Hochbett. Der Hochbett-Express klettert im Zickzack über ihn hinweg, fährt übers Bett und kommt die Rutsche hinunter.
+
+Von oben sieht man, wie die Strecken übereinanderliegen:
+- Die Kartbahn taucht unter dem Stadion durch.
+- Der Murmelberg kreuzt im Karussell seine eigene Bahn.
+- Der Grand Prix überquert seine eigene Kemmel-Gerade und unterquert seine Brücke am Spieltisch.
+- Die Haarnadel des Grand Prix liegt unter dem Hochbett-Express.
+
+Alle Strecken außer dem Oval sind fast nur aus driftbaren Kurven von 90° und mehr gebaut (Radius 10–16): Haarnadeln, Links-rechts-Wechsel, Zickzack und das 270°-Karussell. Jede behält ein oder zwei Geraden zum Überholen. Steile Abfahrten gibt es nur als kurze Sprünge mit einer Kante von höchstens 10.
 
 ## 1 Bauklotz-Stadion (Oval)
 
 - **Vorbild:** das Oval aus Fernlenker 2.0, Befehle unverändert
-- **Länge:** 315 · **Höhe:** 27–29 (auf der Spielplatte)
+- **Länge:** 315 · **Höhe:** 27–29 (auf der Spielplatte) · 4 Kurven
 
-Das eckige Stadion steht jetzt auf der großen Spielplatte, die Bauklotz-Burg im Innenfeld. Schanze, Würfel im Weg und Tunnel durch die Tribüne bleiben wie gewohnt. Neu ist, dass unter der Platte die Kartbahn durchfährt.
+Das eckige Stadion steht auf der großen Spielplatte, mit der Bauklotz-Burg im Innenfeld. Schanze, Würfel im Weg und Tunnel durch die Tribüne bleiben wie gewohnt. Unter der Platte fährt die Kartbahn durch.
 
 ## 2 Teppich-Kartbahn (Kart)
 
-- **Vorbild:** Kartbahn Kerpen (Erftlandring): lange Gerade, enge Haarnadeln, Schikane
-- **Länge:** 825 · **Höhe:** 0 (ganz am Boden)
+- **Vorbild:** Kartbahn Kerpen (Erftlandring): Start-Ziel-Gerade, enge Haarnadeln, Links-rechts-Wechsel
+- **Länge:** 762 · **Höhe:** 0 (ganz am Boden) · 12 Driftkurven
 
-Die lange Start-Ziel-Gerade läuft neben der Spielplatte hinunter, danach geht es im Tunnel unter dem Bauklotz-Stadion quer durch und wieder hinauf. Nach der Schikane kommen auf dem Straßenteppich zwei enge Haarnadeln hintereinander, eine rechts, eine links. Zum Schluss fährt man im Tunnel unter dem Schreibtisch und unter der Bergstrecke durch, an der Murmelbahn vorbei zurück auf die Gerade. Die Strecke ist flach, aber sehr verwinkelt. Wer an den Haarnadeln zu spät bremst, verliert viel Zeit.
+Die lange Start-Ziel-Gerade läuft neben der Spielplatte hinunter, danach geht es im Tunnel unter dem Bauklotz-Stadion quer durch. Am Regal kommt ein Rechts-links-Haken, dann eine Mäanderstrecke quer über den Straßenteppich: drei Bahnen hin und her, verbunden durch Haarnadeln, zuletzt links-rechts-rechts zurück auf die Gerade. Die Strecke ist flach und eng, gewonnen wird beim Bremsen und Rausdriften aus den Haarnadeln. Über die Kartbahn fährt viermal die Bergstrecke.
 
 ## 3 Puzzle-Grand-Prix (GP)
 
-- **Vorbild:** Spa-Francorchamps: La Source, Eau Rouge/Raidillon, Kemmel-Gerade, Les Combes, Bruxelles, Pouhon, Bus-Stop
-- **Länge:** 666 · **Höhe:** 0–27
+- **Vorbild:** Spa-Francorchamps: La Source, Eau Rouge/Raidillon, Kemmel-Gerade, Bruxelles, Pouhon, Bus-Stop
+- **Länge:** 655 · **Höhe:** 0–27 · 12 Driftkurven
 
-Gleich nach dem Start kommt die Haarnadel La Source vor dem Trampolin. Danach geht es durch die Links-rechts-Senke der Eau Rouge steil hinauf auf eine Brücke (27), die als Kemmel-Gerade nach oben zur Fensterwand führt. Hinter Les Combes geht es unter das Hochbett, und die Haarnadel Bruxelles liegt auf dem Kinderspieltisch, genau unter dem Hochbett-Express. Die schnelle Doppel-Links Pouhon fällt wieder zu Boden, dann kommen die Bus-Stop-Schikane und die Unterführung unter der eigenen Kemmel-Brücke. Die Strecke ist schnell und hat Höhenunterschiede, die Schlüsselstellen sind die Bergauf-Kompression der Eau Rouge und die Haarnadel auf dem Tisch.
+Nach der Start-Ziel-Geraden kommt die Haarnadel La Source. Rechts geht es in die Eau Rouge und die Kemmel-Gerade hinauf auf 27. Oben fährt man nach rechts unter das Hochbett, und die Haarnadel Bruxelles liegt auf dem Kinderspieltisch. Die Pouhon fällt danach als langer Linksbogen über die eigene Kemmel-Brücke hinweg. Weiter geht es in einer Rechtskurve über die Einfahrt der Eau Rouge, dann folgen ein Rechts-links-links-Zickzack über die Puzzlematte und eine Unterführung unter dem Hochbett-Express zurück zum Start. Die Strecke ist schnell, hat drei Ebenen und überquert sich zweimal.
 
 ## 4 Murmelberg (Berg)
 
-- **Vorbild:** Nürburgring-Nordschleife: Karussell, Hohe Acht, Flugplatz, Fuchsröhre, Adenauer Forst, Kesselchen
-- **Länge:** 512 · **Höhe:** 12–56 (44 Höhenmeter)
+- **Vorbild:** Nürburgring-Nordschleife: Flugplatz, Fuchsröhre, Adenauer Forst, Karussell, Hohe Acht
+- **Länge:** 671 · **Höhe:** 16–56 (40 Höhenmeter) · 13 Driftkurven
 
-Der Start liegt auf dem Schreibtisch. Über eine Brücke geht es zur Murmelbahn, dort schraubt sich die Strecke als Karussell in einer halben Runde um den Murmelturm hinauf zur Hohen Acht (52). Auf dem Gipfel kommt der Flugplatz-Sprung, danach stürzt die Fuchsröhre als schnelle Links-rechts-Abfahrt rund 25 Einheiten in die Tiefe. Unten folgen die Schikane Adenauer Forst über der Kartbahn und eine zweite Abfahrt. Zum Schluss geht es am Regal entlang durchs Kesselchen den langen Anstieg zurück auf den Schreibtisch. Die Strecke ist kurz, hat aber viele Höhenmeter, und sie fährt dreimal über die Kartbahn.
+Start ist auf dem Schreibtisch. Nach der Linkskurve am Regal kommen der Flugplatz-Sprung und die Fuchsröhre: Bergab mit einer Kante geht es hinunter auf 16. Unten fährt man durch den Adenauer Forst, zwei Zickzack-Wellen mit acht 90°-Kurven quer über der Kartbahn. Danach geht es den Anstieg hinauf, und das Karussell schraubt sich in 270° um den Murmelturm auf 48 hinauf. Aus dem Karussell fährt man über die eigene Bahn hinweg zur Hohen Acht (56). Nach einem letzten Sprung mit Kante geht es zurück auf den Schreibtisch.
 
 ## 5 Hochbett-Express (Sonder)
 
-- **Vorbild:** Mount Panorama Bathurst: Mountain Straight, The Cutting, Skyline, The Esses, The Dipper, Conrod Straight, The Chase
-- **Länge:** 754 · **Höhe:** 0–53
+- **Vorbild:** Mount Panorama Bathurst: Conrod Straight, Murray-Kurve, The Cutting, Skyline, The Esses, The Dipper
+- **Länge:** 742 · **Höhe:** 0–51 · 12 Driftkurven
 
-Der Clou des Zimmers. Auf der Conrod-Geraden fährt man übers Trampolin und federt über zwei Wellen (The Chase). In Murray's Corner geht es nach links, die Mountain Straight klettert über den Deckel der Spielzeugtruhe und durch die Kurven von The Cutting quer durchs Zimmer hinauf. Oben führt die Hochbahn in 50 Höhe an der Fensterwand entlang, mit der Kuppe Skyline. Danach geht es aufs Hochbett, durch die Esses auf der Matratze und als The Dipper die Rutsche hinunter. Auf einem Steg fährt man übers Bällebad, wo einem die Bälle vor die Räder rollen. Die Strecke nutzt fast alle Ebenen des Zimmers und hat die größten Höhenunterschiede (Trampolin `trampolin: true`, Bällebad `baelle: true`).
+Der Clou des Zimmers. Auf der Conrod-Geraden geht es übers Trampolin, und der Wagen federt über zwei Wellen. Durch die Murray-Kurve geht es auf den Deckel der Spielzeugtruhe. Danach kommt The Cutting: ein Zickzack mit sechs 90°-Kurven, das quer über den Grand Prix hinweg bis auf 48 klettert. An der Fensterwand liegt die Kuppe Skyline, danach eine Rechts-links-Kombination aufs Hochbett. Als The Dipper geht es die Rutsche hinunter, mit einem Absatz in der Mitte (Kante 10), und auf einem Steg übers Bällebad, wo die Bälle vor die Räder rollen (`trampolin: true`, `baelle: true`).

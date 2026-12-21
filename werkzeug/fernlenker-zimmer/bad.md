@@ -1,30 +1,48 @@
 # Badezimmer (Fernlenker 3.0)
 
-Großes Familienbad, 360 × 280 Einheiten (7,2 × 5,6 m), Decke 125. Plan: `bad.svg` / `bad.png`.
+Großes Familienbad, 380 × 300 Einheiten (7,6 × 6 m), Decke 125. Plan: `bad.svg` / `bad.png`.
 
 ## Wie das Bad aufgebaut ist
 
-Oben liegt die Fensterwand: links die Badewanne unter dem Milchglasfenster, daneben das Wand-WC, dann Wäschekorb, Tür und das hohe Handtuchregal. An der rechten Wand hängt der Doppelwaschtisch (Platte 43, darunter frei) mit großem Spiegel, davor Badematte und Hocker. Links unten ist die bodengleiche Dusche, an der linken Wand der Handtuchheizkörper, mitten im Raum ein freistehendes Kinder-Waschbecken.
-Die fünf Strecken teilen das Bad unter sich auf und liegen in drei Ebenen übereinander. **Unten auf den Fliesen** fahren das Oval in der Mitte, die Kartbahn rechts unten und die Acht in der Dusche. **Auf der Wanne (27)** liegt der Wannen-Ring, **auf dem Waschtisch (43)** der Waschtisch-Berg. Dazwischen laufen Brücken auf Stelzen: Der Waschtisch-Berg kommt in 17 Höhe über das Oval zurück und fährt 43 hoch über den Kart-Tunnel. Die Dusch-Acht schwingt sich in 9,5 Höhe über die Kartbahn samt deren Startgerade. Der Wannen-Ring fährt zweimal unter seiner eigenen Brücke durch. Beim Kameraflug sieht man also links das Wannen-Labyrinth, rechts den Berg mit Spirale und Waschtisch, in der Mitte das Dreieck und unten die Acht, die über die Kartbahn gespannt ist.
+Oben ist die Fensterwand. Links steht eine große eingemauerte Badewanne mit breiter gefliester Umrandung (27), daneben das Wand-WC, dann der Wäschekorb, die Tür und das Handtuchregal. Rechts hängt der Doppelwaschtisch (Platte 43, darunter frei) mit großem Spiegel, davor ein Hocker. Links unten ist die bodengleiche Dusche, an der linken Wand der Handtuchheizkörper und in der Mitte eine Badematte.
+
+Die Strecken nutzen drei Ebenen:
+- **Auf dem Wannenrand (27)** läuft das Oval einmal rund um das Badewasser.
+- **Auf dem Waschtisch (43)** liegt der Waschtisch-Berg.
+- **Auf den Fliesen** fahren die anderen drei: der Badematten-Ring links in der Mitte, die Kartbahn rechts unten und die Acht in der Dusche.
+
+Dazwischen laufen Hochbahnen. Der Waschtisch-Berg fährt in 43 Höhe über den Kart-Tunnel. Dann zieht er seine S-Kurven über das Kart-Infield und kommt auf Stelzen (20) über den Badematten-Ring zurück. Die rechte Schleife der Dusch-Acht schwebt in 12 Höhe über der Kartbahn und deren Startgerade. Alle Strecken außer dem Oval haben 10 bis 12 Driftkurven: 90°-Ecken, Wechselkurven und Haarnadeln. Lange Geraden gibt es nur noch zum Überholen.
 
 ## Die Strecken
 
-### 1 Waschbecken-Oval (oval, unverändert aus 2.0)
-Länge 307 · Höhe 0–1,4 · Fliesen in der Zimmermitte.
-Das bekannte Dreieck mit Buckel, Shampooflasche und Tunnel liegt jetzt um das freistehende Kinder-Waschbecken in der Raummitte. Über seine linke Ecke führt die Brücke des Waschtisch-Bergs, unten verläuft die Kartbahn, oben die Startgerade des Bergs: Hier fährt man mittendrin im Verkehr.
+### 1 Wannenrand-Oval (oval)
+Länge 304 · Höhe 27–28 · ringsum auf dem gefliesten Wannenrand.
+Ein abgerundetes Rechteck mit vier 90°-Kurven um das Wasser mit Schaum und Quietscheente. Es hat den Charakter des alten Waschbecken-Ovals: zwei Kistenreihen, eine Shampooflasche im Weg, Turbo, einen Buckel auf der Rückseite und einen Tunnel unter dem Handtuch an der Kopfseite.
 
 ### 2 Fliesen-Kart (kart)
-Vorbild: Kartbahn Genk · Länge 636 · Höhe 0–1 · Grip 0,85 (nasse Fliesen).
-Eine lange Start-Ziel-Gerade an der Wand, dann eine Linkskurve in den 130 langen Tunnel unter dem Doppelwaschtisch. Am Ende kommt eine Spitzkehre, über den Badematten-Huckel geht es in ein Infield mit Schlangenlinien und drei Haarnadeln, die abwechselnd links und rechts herum gehen. Typisch Kart: kaum Geraden zum Ausruhen, man muss rutschig auf den Fliesen sauber anbremsen. Über der Startgerade und dem Infield schwebt die Dusch-Acht.
+Vorbild: Kartbahn Genk · Länge 859 · Höhe 0 · Grip 0,85 (nasse Fliesen) · 12 Driftkurven.
+- Lange Start-Ziel-Gerade an der Wand (Überholgerade), dann eine Linkskurve in den langen Tunnel unter dem Doppelwaschtisch.
+- Spitzkehre, danach eine Treppe aus sechs 90°-Ecken im Wechsel links und rechts, mitten unter den S-Kurven des Waschtisch-Bergs.
+- Unten drei Haarnadeln hintereinander, eine mit Shampooflasche im Weg.
+- Ein Teil der Bahn liegt unter der Hochbahn der Dusch-Acht.
 
-### 3 Wannen-Ring (gp)
-Vorbild: Spa-Francorchamps · Länge 702 · Höhe 0–27.
-Start auf dem Wannenbrett über dem Badewasser (Kemmel-Gerade, 27 hoch). Am Wannenende kommt der Absprung auf eine Brücke in 15 Höhe, dann eine Rechtskurve und eine Abfahrt in die La-Source-Haarnadel. Danach fährt man zweimal unter der eigenen Brücke durch, hin und nach einer Kehre zurück. Über die Badematte geht es zur Bus-Stop-Schikane, dann über eine Seifen-Schanze. Nach der Kehre an der Wand kommt die lange Raidillon-Rampe am Heizkörper vorbei wieder hinauf auf die Wanne.
+### 3 Badematten-Ring (gp)
+Vorbild: Spa-Francorchamps · Länge 658 · Höhe 0–10 · 12 Driftkurven.
+- Start oben auf der Kuppe nach der Raidillon-Rampe, dann die Kemmel-Gerade bergab (Überholgerade). Sie führt unter der Conrod-Brücke des Waschtisch-Bergs durch.
+- Danach Ecke an Ecke: La Source als eckige Doppel-Rechts, Wechselkurven quer über die Badematte und die Blanchimont-Schanze auf der unteren Geraden.
+- Die Bus-Stop-Kurvenfolge und die Raidillon-Rampe am Heizkörper führen wieder hinauf.
 
 ### 4 Waschtisch-Berg (berg)
-Vorbild: Mount Panorama Bathurst (Mountain Straight, Skyline, The Dipper, Conrod/The Chase) · Länge 728 · Höhe 0–46.
-Die Mountain Straight steigt vom Boden auf, dann dreht man eine ganze Spirale beim Wäschekorb bergauf. Eine weite Rechtskurve führt auf den Doppelwaschtisch (43). Oben fährt man an Becken und Spiegel vorbei über die Skyline-Kuppe (46). Am Waschtisch-Ende kommt der Sprung in die Senke (The Dipper), dann bergab durch die S-Kurven über dem Kart-Infield. Die Conrod-Gerade läuft in 17 Höhe auf Stelzen quer über das Oval, mit der Schikane The Chase. Kurz vor dem Start geht es zurück auf die Fliesen.
+Vorbild: Mount Panorama Bathurst · Länge 743 · Höhe 0–46 · 11 Driftkurven.
+- Mountain Straight bergauf, dann eine ganze Spirale (360°) beim Wäschekorb nach oben.
+- Eine weite Kurve führt auf den Doppelwaschtisch (43), oben die Skyline-Kuppe vor dem Spiegel (46).
+- Am Ende des Waschtischs der Sprung in die Senke (The Dipper, 12 tief).
+- Vier 90°-S-Kurven bergab über der Kartbahn, dann Forrest's Elbow.
+- Die Conrod-Gerade in 20 Höhe auf Stelzen über den Badematten-Ring, mit The Chase als Rechts-Links-Haken. Murray's Corner führt zurück zum Start.
 
 ### 5 Dusch-Acht (sonder)
-Vorbild: Suzuka (Acht mit Kreuzungsbrücke, S-Kurven, Degner, Spoon) · Länge 556 · Höhe 0–9,5 · Grip 0,75, Schaum.
-Die rechte Schleife steigt auf eine Brücke aus Shampooflaschen und bleibt in 9,5 Höhe. Sie fährt über S-Kurven und die Degner-Kurve als Hochbahn über die Kartbahn und deren Startgerade. Danach überquert sie an der Kreuzung die eigene Bahn. Die linke Schleife liegt in der nassen, schaumigen Dusche: Kurve, Seifenschanze und die doppelte Spoon-Kurve. Wenig Grip und Schaum machen sie zur Rutschpartie, die Kreuzung unter der Brücke zum Clou.
+Vorbild: Suzuka · Länge 618 · Höhe 0–12 · Grip 0,75, Schaum · 10 Driftkurven.
+- Die Acht startet schräg aus der Dusche und steigt auf eine Hochbahn aus Shampooflaschen (12).
+- Die rechte Schleife fährt die S-Kurven, die Degner-Doppelecke und die lange Gegengerade über der Kartbahn. Dann überquert sie an der Kreuzung die eigene Bahn.
+- Die linke Schleife liegt in der nassen, schaumigen Dusche: Wechselkurve, Seifenschanze und die doppelte Spoon-Kurve.
+- Wenig Grip, Schaum und die Kreuzung unter der Brücke machen sie zur Sonderstrecke des Bads.

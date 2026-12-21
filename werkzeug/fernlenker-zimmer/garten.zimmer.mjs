@@ -44,10 +44,10 @@ export default {
       start: { x: 95, z: 195, richtung: 0, hoehe: 0 },
       befehle: [['g', 30], ['O', 1], ['g', 20], ['K'], ['g', 6], ['k', 180, 26], ['g', 8], ['B'], ['h', 22, 1.6], ['g', 6], ['k', -35, 30], ['k', 70, 30], ['k', -35, 30], ['g', 10], ['K'], ['g', 4], ['T'], ['k', 180, 26], ['T'], ['g', 20]] },
 
-    // 2: Kartbahn auf den Terrassendielen, zweimal unter dem Gartentisch und den Stühlen durch
+    // 2: Kartbahn auf den Terrassendielen, nur 90°-Ecken, unter dem Gartentisch und den Stühlen durch
     { id: 'terrassenkart', name: 'Terrassen-Kartbahn', art: 'kart',
-      text: 'Verwinkelte Kartbahn auf den Terrassendielen: Haarnadeln, Schikane und zweimal unter Tisch und Stühlen durch',
-      vorbild: 'Kartbahn Genk (Haarnadel-Tasche, Schikane auf der Gegengeraden) und Kerpen (enge Kehren)',
+      text: 'Eckige Drift-Kartbahn auf den Terrassendielen: zwölf 90°-Kurven, Haken unter den Stühlen und ein Labyrinth unter dem Gartentisch',
+      vorbild: 'Kartbahn Lonato und Genk (eckige 90°-Folgen, Haken nach dem Start) und Kerpen (enge Kehren)',
       breite: 10,
       start: { x: 34, z: 102, richtung: 0, hoehe: 8 },
       befehle: [['g', 6], ['k', -90, 10], ['g', 2], ['k', 90, 10], ['g', 7], ['k', 90, 10], ['g', 2], ['k', -90, 10],
@@ -74,7 +74,7 @@ export default {
 
     // 4: zwei Runden die Kräuterspirale hinauf, über das Hochbeet und den Berg hinunter
     { id: 'hochbeetberg', name: 'Hochbeet-Berg', art: 'berg',
-      text: 'Zweimal die Kräuterspirale hinauf, Esses über das Hochbeet und mit Sprung die Conrod-Gerade hinunter',
+      text: 'Zweimal die Kräuterspirale hinauf, eckige Esses über das Hochbeet und mit Sprung die Conrod-Gerade hinunter',
       vorbild: 'Mount Panorama Bathurst (Mountain, Skyline, The Esses, Conrod, The Chase) mit Nordschleifen-Karussell',
       breite: 10,
       start: { x: 300, z: 170, richtung: 90, hoehe: 0 },
@@ -89,7 +89,7 @@ export default {
 
     // 5: Sonderstrecke hoch über der Terrasse: auf dem Gartentisch, eine Acht mit Kreuzung über sich selbst
     { id: 'tischflug', name: 'Gartentisch-Flug', art: 'sonder',
-      text: 'Haarnadel auf dem Gartentisch, Sturzflug über die Kartbahn und die Spirale um die Regentonne wieder hinauf',
+      text: 'Haarnadel auf dem Gartentisch, Sturzflug über die Kartbahn, Spirale um die Regentonne und eine Treppe aus Haken zurück',
       vorbild: 'Suzuka (Acht mit Überführung) und Macau (enge Melco-Haarnadel, Bergab-Passage)',
       breite: 10, auge: 'regentonne',
       start: { x: 130, z: 70, richtung: 180, hoehe: 45 },
@@ -97,8 +97,8 @@ export default {
         ['g', 61], ['p', 100, -32],                                             // Sturzflug über die Kartbahn
         ['k', 90, 10], ['k', -90, 10], ['g', 6],                              // Haken zur Regentonne
         ['B'], ['w', -360, 21, 0],                                             // Spirale um die Regentonne, unter sich selbst durch
-        ['g', 6], ['k', 90, 14], ['g', 4], ['k', 90, 14], ['g', 10],           // Wende vor dem Gerätehaus
-        ['k', 90, 10], ['k', -90, 10], ['g', 16], ['k', -90, 10], ['k', 90, 10], ['g', 16], ['k', 90, 10], ['k', -90, 10], // Treppe über die Terrasse
-        ['g', 40]] },
+        ['g', 6], ['k', 90, 14], ['g', 4], ['k', 90, 14], ['g', 28],           // Wende vor dem Gerätehaus
+        ['k', 90, 10], ['g', 8], ['k', -90, 10], ['g', 16], ['k', -90, 10], ['k', 90, 10], ['g', 16], ['k', 90, 10], ['k', -90, 10], // Treppe über die Terrasse
+        ['g', 30.8]] },
   ],
 };
