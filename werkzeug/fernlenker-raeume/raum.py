@@ -35,6 +35,13 @@ ZIMMER_DIR = os.path.join(REPO, 'werkzeug', 'fernlenker-zimmer')
 DATEN = os.path.join(ZIMMER_DIR, 'vorschau', 'daten.json')
 V = Vector
 PI = math.pi
+import zlib
+
+
+def hash(x):   # Pythons hash() ist bei jedem Lauf anders; Pflanzen und Kleinkram sollen aber immer gleich aussehen
+    return zlib.crc32(repr(x).encode())
+
+
 S2B = Matrix(((1, 0, 0), (0, 0, -1), (0, 1, 0)))   # Spiel (x, y, z) -> Blender (x, -z, y)
 ARGS = sys.argv[1:]
 PROBE = '--probe' in ARGS

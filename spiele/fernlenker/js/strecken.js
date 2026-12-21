@@ -49,7 +49,7 @@ const LICHT = {
   wohnzimmer: { sonne: { farbe: '#ffb877', staerke: 3.5, richtung: [0.75, 0.95, -0.7] }, umgebung: ['#ffe9d2', '#7a4a30', 1.3], himmel: ['#2a2430', '#3a2c2c'], spiegel: ['#fff0dc', '#d9b48c'], kies: ['#f6e7b8', '#efd48a', '#fff6dc'], nebel: '#2a2228' },
   kueche: { sonne: { farbe: '#ffe2ae', staerke: 2.6, richtung: [0.4, 1, -0.75] }, umgebung: ['#fff1dc', '#a8794c', 1.0], himmel: ['#2c2a2c', '#3a3430'], spiegel: ['#fffaf0', '#e0c8a4'], kies: ['#ffffff', '#f1e9d8', '#e6dcc6'], nebel: '#2c2826' },
   spielzimmer: { sonne: { farbe: '#ffeec8', staerke: 3.3, richtung: [0.45, 1, -0.7] }, umgebung: ['#fff7ec', '#a98a66', 1.3], himmel: ['#26303a', '#33404a'], spiegel: ['#f4fbff', '#d8c8a8'], kies: ['#e5483c', '#f6c22f', '#2f7fd1', '#43ad5b'], nebel: '#26303a' },
-  bad: { sonne: { farbe: '#fff1d6', staerke: 2.5, richtung: [-0.6, 1, -0.5] }, umgebung: ['#eef8ff', '#8fa596', 1.05], himmel: ['#25323a', '#33444a'], spiegel: ['#fbffff', '#c8d8d0'], kies: ['#f6d9ec', '#dfe9fb', '#fff3f8', '#d9f2e6'], nebel: '#25323a' },
+  bad: { sonne: { farbe: '#fff1d6', staerke: 2.5, richtung: [-0.6, 1, -0.5] }, umgebung: ['#eef8ff', '#8fa596', 1.05], himmel: ['#25323a', '#33444a'], spiegel: ['#fbffff', '#c8d8d0'], kies: ['#f3c3d8', '#c9d8f6', '#fff0f6', '#c4ead8'], nebel: '#25323a' },
 };
 export { STRECKEN } from './welten.js';
 

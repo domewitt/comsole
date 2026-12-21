@@ -144,6 +144,46 @@ Bett, Badewanne, Waschtisch, Spielzeugkiste, Beet, Teich …); sie fallen bis da
   einzelnen Fasern).
 - Bauteile für die anderen vier Zimmer (siehe oben).
 
+## Wohnzimmer: Deko und Leben (`bau_wohnzimmer.py`)
+
+Die Möbel kommen weiter aus `raum.py`. `bau_wohnzimmer.py` ersetzt oder umhüllt Fernseher (Abendfilm mit ziehendem Boot),
+Kommode (Plattenspieler mit eigenem Drehteller), Regal (Nischen, `NISCHEN`), Monstera und Ficus (Laub als eigenes Teil),
+Vorhänge, Fußleiste und Ostwand (Durchbruch fürs Mauseloch) sowie `kleinkram`. Alles Weitere steht in `leben_und_deko(z)`.
+
+- **Plätze** werden gesucht, nicht eingetragen: `frei_stelle` (Boden), `am_rand` (neben einer Strecke), `ostwand_frei`,
+  `nordwand_plaetze`. Belegtes steht in `z.kram`, Kiesbetten sperrt `kies_sperren`. „Deko: kein Platz“ in der Ausgabe heißt: Ding entfällt.
+- **`with sparsam():`** begrenzt Segmente nach Größe des Bauteils. Ohne das wären es über 200 000 Dreiecke.
+- **Ausblick** hinter dem Fenster ist ein flaches Schaubild (Kind von `wand_n`) und wirft im Blender-Bild keinen Schatten.
+- `hash()` ist hier fest (crc32), sonst sähe der Ficus bei jedem Bau anders aus.
+- `Messing` und `Gold` haben wenig Metall: reines Metall wird ohne Umgebungsbild schwarz.
+
+| Zimmer | Dreiecke | lebendige Teile | GLB |
+|---|---|---|---|
+| wohnzimmer mit Deko | 129 939 | 93 | 4,0 MB roh |
+
+**Zu entdecken** (x, z; Orte aus der Bau-Ausgabe, sie wandern mit den Daten):
+
+| Was | Ort | gut zu sehen von |
+|---|---|---|
+| Mauseloch mit warmem Zimmer (Schachtelbett, Garnrollentisch, Käse) | 380, 92 | Stuhlbein-Kart |
+| Modelleisenbahn mit Mäuse-Bahnsteig, der Zug bringt Käse und Kekskrümel | 367, 92 | Stuhlbein-Kart |
+| Puppenstube mit Licht im untersten Regalfach | 372, 237 | Esstisch-Berg (Schnecke) |
+| Mini-Baustelle: Bagger, Hütchen, Blinklicht | 9, 210 | Sofa-Ring |
+| Ameisenstraße vom Kuchenkrümel zum Blatt | 282, 95 | Stuhlbein-Kart |
+| Marienkäfer-Rennen auf Kreidebahnen mit Zielbogen | 232, 150 | Stuhlbein-Kart, Teppich-Oval |
+| Buchzelt mit Laterne und Lagerfeuer | 264, 158 | Stuhlbein-Kart |
+| Dominoreihe, fällt beim Vorbeifahren und steht wieder auf | 148, 199 | Teppich-Oval |
+| Schatzkiste hinter der Monstera | 352, 44 | Stuhlbein-Kart |
+| Untertassen-Hafen mit Papierschiffchen | 313, 37 | Stuhlbein-Kart |
+| Fingerhut-Garten | 334, 179 | Stuhlbein-Kart |
+| Schlafende Katze, die Schwanzspitze zuckt | 97, 248 | Sofa-Ring |
+| Vogel auf dem Ast, Ballon und Dorf vor dem Fenster | 285, −8 | Esstisch-Berg |
+| Buddelschiff auf dem Kaminsims, Schneekugel (Regal, Fach 30), Spinne am Regal | 166, 7 · 367, 248 · 360, 277 | Fernsehabend, Esstisch-Berg |
+| Verlorenes unter Sofa, Kommode und Fernsehboard (Münzen, Fernbedienung, Staubmäuse) | – | Teppich-Oval |
+
+Noch schwach: Lebendige Teile an einer Wand bleiben stehen, wenn das Spiel die Wand ausblendet (siehe `zimmer.js`); sehr
+nah betrachtet zeigen kleine Dinge (Münzen, Becher, Kerzen) Ecken im Umriss.
+
 ## Garten (`bau_garten.py`)
 
 Ein Stück Garten hinterm Haus als Diorama-Ausschnitt, später Sommernachmittag: tiefe, warme Sonne von Westen (links),
@@ -392,7 +432,7 @@ hängt, landet im Wandobjekt und verschwindet mit ihm; die Südwand hat für das
   Schmetterling, Libelle, Spinne, Hängeampeln, Palmen, Farn, Monstera, atmende Katze, Dampf, Tropfen, Seifenblasen, Staub im Fensterlicht.
 - **Leuchtet:** zwei Lichterketten, Kerzen (drei Gruppen auf der Wanne, Wandbord, Fensterbank, Banklaterne), Salzlampe, Leuchtturm, Aquarium,
   Nachtlicht-Muschel, Lagerfeuer-Teelicht, Mauselampe, Radio, Waschmaschine, Zahnbürste, Baustellen- und Waschstraßenlicht.
-- **Reagiert auf Autos (32):** Schatztruhe klappt auf, Badekugel-Publikum, Entenkinder und Badeente hüpfen, Waagenzeiger schlägt aus, Föhn rüttelt,
+- **Reagiert auf Autos (33):** Schatztruhe klappt auf, Badekugel-Publikum, Entenkinder und Badeente hüpfen, Waagenzeiger schlägt aus, Föhn rüttelt,
   Windrad dreht durch, Fähnchen, Boje, Wäsche, Kranhaken, Zielband, Flaschenpost, Katzenschwanz, Farn, Palmen, Radio …
 
 **Zum Entdecken** (Lage x, z; * = von einer Strecke aus zu sehen):
@@ -467,7 +507,7 @@ gedreht und hingestellt; Plätze suchen `suche()` (Boden) und `suche_auf()` (Mö
 „Deko: kein Platz …“, wenn etwas entfällt. `verdecktes_weg()` entfernt am Schluss Flächen, die niemand sehen kann
 (rund 6000 Dreiecke). Messing und Gold sind hier absichtlich kaum metallisch: ohne Umgebungsspiegelung wären sie im Spiel schwarz.
 
-- **Teppichstadt:** Holzhäuser auf den aufgedruckten Grundstücken, Casino, Hafen mit Leuchtturm und drei Booten, Schwimmbad,
+- **Teppichstadt:** Holzhäuser auf den aufgedruckten Grundstücken, Casino, Hafen mit Leuchtturm und zwei Booten, Schwimmbad,
   Park mit Tassenkarussell und Riesenrad, Pokal im Kreisverkehr, Ampeln, Laternen (hellen beim Vorbeifahren auf), Startbogen
   mit Lichtern (Unterkante über 8), zwei Bauklotz-Tribünen, Fähnchenketten, geparkte Holzautos, hüpfende Kegelfiguren hinter den Sperren.
 - **Stadion:** Flutlicht, Windräder, Publikum, Fußballspiel mit hüpfendem Ball, flackernde Turmfenster.
@@ -480,24 +520,24 @@ gedreht und hingestellt; Plätze suchen `suche()` (Boden) und `suche_auf()` (Mö
   Kakteen, Kressekopf und Bohnenkeimlinge, dazu Tulpen, Wiesenblumen und eine Topfpflanze auf dem Wandbord.
 - `ausblick` (Himmel und Hügel vor dem Fenster) ist nur fürs Spiel, in den Renderbildern ausgeblendet.
 
-**Zum Entdecken** (x, y, z; der Bau gibt die Liste jedes Mal aus):
+**Zum Entdecken** (x, y, z; der Bau gibt die Liste jedes Mal aus; Sichtbarkeit mit Strahlen von der Fahrbahn aus über die Banden geprüft):
 
 | Was | Wo | Zu sehen von |
 |---|---|---|
-| Mauseloch in der Fußleiste: Stube mit Kerze, schlafende Maus im Streichholzschachtelbett | 0, 2, 53 | Straßenteppich-Kurs |
-| Zeltlager mit Lagerfeuer unter dem Schreibtisch | 86, 0, 32 | Straßenteppich-Kurs, Casino-Gerade |
-| dunkle Flosse zieht Kreise im Schwimmbad | 79, 1, 149 | Straßenteppich-Kurs |
-| Goldpokal im Kreisverkehr | 104, 4, 164 | Straßenteppich-Kurs |
-| offene Schatztruhe im Dunkeln unter der Bauplatte | 115, 0, 212 | Straßenteppich-Kurs, Tunnel |
-| Dominostrecke, kippt an | 188, 0, 192 | Straßenteppich-Kurs |
-| Schneckenrennen auf Kreidebahnen, kurz vor dem Ziel | 193, 0, 129 | Straßenteppich-Kurs, Murmelberg |
-| Ameisenstraße vom angebissenen Keks zur Truhe | 195, 0, 108 | Murmelberg |
-| Klötzchen-Baustelle mit Kran, Kipplaster und Helmfiguren | 216, 0, 26 | Hochbett-Express, Murmelberg |
-| Goldschatz im Burghof (durchs Tor) | 85, 27, 233 | Bauklotz-Stadion |
-| Wichteltür mit Laterne und Pilzgarten | 308, 4, 300 | Hochbett-Express, Startgerade |
+| Mauseloch in der Fußleiste: Stube mit Kerze, schlafende Maus im Streichholzschachtelbett | 0, 2, 53 | Murmelberg (Straßenteppich-Kurs nur kurz) |
+| Zeltlager mit Lagerfeuer unter dem Schreibtisch | 86, 0, 32 | Straßenteppich-Kurs, Murmelberg |
+| dunkle Flosse zieht Kreise im Schwimmbad | 79, 1, 149 | Straßenteppich-Kurs, Murmelberg |
+| Goldpokal im Kreisverkehr | 104, 4, 164 | Straßenteppich-Kurs, Murmelberg |
+| offene Schatztruhe im Dunkeln unter der Bauplatte | 115, 0, 212 | Straßenteppich-Kurs (vor dem Tunnel) |
+| Dominostrecke, kippt an | 188, 0, 192 | Straßenteppich-Kurs, Hochbett-Express |
+| Schneckenrennen auf Kreidebahnen, kurz vor dem Ziel | 193, 0, 129 | Straßenteppich-Kurs, Murmelberg, Puzzle-Grand-Prix |
+| Ameisenstraße vom angebissenen Keks zur Truhe | 195, 0, 108 | Straßenteppich-Kurs, Murmelberg, Puzzle-Grand-Prix |
+| Klötzchen-Baustelle mit Kran, Kipplaster und Helmfiguren | 216, 0, 26 | Hochbett-Express, Murmelberg, Straßenteppich-Kurs |
+| Goldschatz im Burghof (durchs Tor) | 85, 27, 233 | nur freie Kamera, durchs Tor |
+| Wichteltür mit Laterne und Pilzgarten | 308, 4, 300 | Hochbett-Express, Puzzle-Grand-Prix |
 | Picknick unter der Rutsche | 343, 0, 145 | Puzzle-Grand-Prix |
-| Deckenhöhle mit Taschenlampe, Buch und Hase | 349, 3, 31 | freie Kamera |
-| schlafende Katze im Schienenoval | 176, 3, 257 | Hochbett-Express, Bauklotz-Stadion |
+| Deckenhöhle mit Taschenlampe, Buch und Hase | 349, 3, 31 | Hochbett-Express |
+| schlafende Katze im Schienenoval | 176, 3, 257 | Hochbett-Express, Straßenteppich-Kurs |
 
 | Zimmer | Dreiecke | GLB | lebendige Dinge |
 |---|---|---|---|
