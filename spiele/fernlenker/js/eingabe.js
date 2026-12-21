@@ -25,6 +25,7 @@ const achsen = (ax, ay, rt, lt) => ({
 export class Eingabe {
   constructor() {
     this.tasten = new Set();
+    this.kurz = new Set(); // seit dem letzten Bild gedrückt: zählt einmal, auch wenn die Taste schon wieder los ist
     this.vorher = new Map(); // Quelle -> Knöpfe des letzten Bilds (für „gerade gedrückt“)
     this.jetzt = new Map();
     this.wiederholen = new Map();
@@ -33,7 +34,7 @@ export class Eingabe {
     this.beiAktivitaet = null;
     addEventListener('keydown', (e) => {
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Tab'].includes(e.key)) e.preventDefault();
-      this.tasten.add(e.code);
+      this.tasten.add(e.code); this.kurz.add(e.code);
       this.beiAktivitaet?.();
     });
     addEventListener('keyup', (e) => this.tasten.delete(e.code));
@@ -95,11 +96,12 @@ export class Eingabe {
       this.jetzt.set(q, roh);
       if (q !== 'tastatur' && Object.values(roh).some((v) => v === true)) this.beiAktivitaet?.();
     }
+    this.kurz.clear();
   }
 
   roh(q) {
     if (q === 'tastatur') {
-      const t = (...c) => c.some((k) => this.tasten.has(k));
+      const t = (...c) => c.some((k) => this.tasten.has(k) || this.kurz.has(k));
       return {
         hoch: t('ArrowUp', 'KeyW'), runter: t('ArrowDown', 'KeyS'), links: t('ArrowLeft', 'KeyA'), rechts: t('ArrowRight', 'KeyD'),
         a: t('Space', 'Enter', 'NumpadEnter'), b: t('Escape', 'Backspace', 'KeyX'), x: t('Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft'), y: t('KeyR'),

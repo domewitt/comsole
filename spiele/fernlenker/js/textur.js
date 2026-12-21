@@ -292,6 +292,7 @@ export function hoehenRauschen(b, h, zz, koerner = 30000, groesse = 2.5, flecken
 
 // Fahrbahn mit Relief. u quer, v längs; eine Kachel = 8 Einheiten
 export function fahrbahnSatz(art) {
+  if (NEU_FAHRBAHN[art]) return NEU_FAHRBAHN[art]();
   const b = 512, zz = zufallsquelle(art.length * 131 + 7);
   const [c, g] = leinwand(b, b);
   let hoehe;
@@ -339,6 +340,7 @@ export function fahrbahnSatz(art) {
 
 // Boden um die Strecke, eine Kachel = 16 Einheiten
 export function bodenSatz(art) {
+  if (NEU_BODEN[art]) return NEU_BODEN[art]();
   const b = 512, zz = zufallsquelle(art.length * 57 + 3);
   const [c, g] = leinwand(b, b);
   let hoehe;
@@ -414,4 +416,272 @@ export function blattwerk(farbe) {
   g.fillStyle = farbe; g.fillRect(0, 0, 128, 128);
   for (let i = 0; i < 500; i++) { g.fillStyle = zz() < 0.5 ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.22)'; g.beginPath(); g.arc(zz() * 128, zz() * 128, 2 + zz() * 5, 0, 7); g.fill(); }
   return alsTextur(c, true);
+}
+
+// ---------- Haus: Bastel-Oberflächen (Fernlenker 2.0) ----------
+// Alles sieht aus wie gebastelt: Bretter, Malerkrepp auf Pappe, Backpapier, Spielteppich, Fliesen.
+const NEU_FAHRBAHN = {
+  // Garten: Holzbretter quer, Nägel, Kreidelinie
+  bretter() {
+    const b = 512, zz = zufallsquelle(911), [c, g] = leinwand(b, b), [hc, hg] = leinwand(b, b);
+    hg.fillStyle = '#9a9a9a'; hg.fillRect(0, 0, b, b);
+    for (let y = 0; y < b; y += 64) {
+      const ton = 0.07 + zz() * 0.03, l = 0.5 + zz() * 0.12;
+      g.fillStyle = `hsl(${ton * 360},45%,${l * 100}%)`; g.fillRect(0, y, b, 64);
+      for (let k = 0; k < 40; k++) { g.strokeStyle = `rgba(70,40,15,${0.08 + zz() * 0.12})`; g.lineWidth = 1 + zz() * 2; g.beginPath(); const yy = y + 4 + zz() * 56; g.moveTo(0, yy); g.bezierCurveTo(b * 0.3, yy + (zz() - 0.5) * 8, b * 0.7, yy + (zz() - 0.5) * 8, b, yy); g.stroke(); }
+      if (zz() < 0.5) { const x = zz() * b; g.fillStyle = 'rgba(70,40,15,0.45)'; g.beginPath(); g.ellipse(x, y + 32, 10, 5, 0, 0, 7); g.fill(); }
+      g.fillStyle = 'rgba(30,15,5,0.7)'; g.fillRect(0, y, b, 3); hg.fillStyle = '#000'; hg.fillRect(0, y, b, 4);
+      for (const x of [26, b - 26]) for (const dy of [18, 46]) { g.fillStyle = '#4a4a4f'; g.beginPath(); g.arc(x, y + dy, 3.5, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillRect(x - 1.5, y + dy - 2, 1.5, 1.5); }
+    }
+    g.fillStyle = 'rgba(250,250,240,0.85)';
+    for (let y = 0; y < b; y += 4) { g.fillRect(48 + (zz() - 0.5) * 3, y, 8, 4); g.fillRect(b - 56 + (zz() - 0.5) * 3, y, 8, 4); }
+    for (let y = 20; y < b; y += 128) for (let k = 0; k < 60; k++) g.fillRect(b / 2 - 4 + (zz() - 0.5) * 3, y + k, 8, 1);
+    return { map: alsTextur(c), normalMap: relief(hc, 3) };
+  },
+  // Wohnzimmer: Wellpappe, Ränder aus Malerkrepp, Mittellinie mit Filzstift
+  krepp() {
+    const b = 512, zz = zufallsquelle(912), [c, g] = leinwand(b, b), [hc, hg] = leinwand(b, b);
+    rauschen(g, b, b, '#b48d5d', 0.12, zz, 30000, 2);
+    hg.fillStyle = '#808080'; hg.fillRect(0, 0, b, b);
+    for (let y = 0; y < b; y += 16) { g.fillStyle = 'rgba(90,60,30,0.12)'; g.fillRect(0, y, b, 6); hg.fillStyle = 'rgba(0,0,0,0.35)'; hg.fillRect(0, y, b, 7); }
+    flecken(g, b, b, ['rgba(120,80,40,0.25)', 'rgba(230,200,150,0.2)'], 20, 20, 70, zz);
+    for (const x0 of [10, b - 70]) {
+      g.fillStyle = 'rgba(236,220,170,0.96)'; g.fillRect(x0, 0, 60, b);
+      for (let k = 0; k < 600; k++) { g.fillStyle = `rgba(160,140,90,${zz() * 0.18})`; g.fillRect(x0 + zz() * 60, zz() * b, 2, 6); }
+      g.fillStyle = 'rgba(120,100,60,0.35)'; for (let y = 0; y < b; y += 3) { g.fillRect(x0 - 1 + Math.sin(y * 0.7) * 1.2, y, 2, 3); g.fillRect(x0 + 59 + Math.sin(y * 0.9) * 1.2, y, 2, 3); }
+      hg.fillStyle = '#a8a8a8'; hg.fillRect(x0, 0, 60, b);
+    }
+    g.strokeStyle = 'rgba(25,25,40,0.85)'; g.lineWidth = 7; g.lineCap = 'round';
+    for (let y = 30; y < b; y += 128) { g.beginPath(); g.moveTo(b / 2 + (zz() - 0.5) * 4, y); g.lineTo(b / 2 + (zz() - 0.5) * 4, y + 62); g.stroke(); }
+    return { map: alsTextur(c), normalMap: relief(hc, 2) };
+  },
+  // Küche: Backpapier mit Knicken, Ränder aus gepunktetem Klebeband
+  backpapier() {
+    const b = 512, zz = zufallsquelle(913), [c, g] = leinwand(b, b), [hc, hg] = leinwand(b, b);
+    rauschen(g, b, b, '#efe4cc', 0.06, zz, 20000, 2);
+    hg.fillStyle = '#808080'; hg.fillRect(0, 0, b, b);
+    for (let k = 0; k < 14; k++) { const x = zz() * b, y = zz() * b, w = zz() * 3; const dx = Math.cos(w) * 300, dy = Math.sin(w) * 300; g.strokeStyle = 'rgba(160,130,90,0.22)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x - dx, y - dy); g.lineTo(x + dx, y + dy); g.stroke(); hg.strokeStyle = zz() < 0.5 ? '#fff' : '#000'; hg.globalAlpha = 0.4; hg.lineWidth = 3; hg.beginPath(); hg.moveTo(x - dx, y - dy); hg.lineTo(x + dx, y + dy); hg.stroke(); hg.globalAlpha = 1; }
+    flecken(g, b, b, ['rgba(200,160,100,0.2)', 'rgba(255,255,255,0.4)'], 30, 20, 80, zz);
+    for (const x0 of [8, b - 58]) {
+      g.fillStyle = '#e8453c'; g.fillRect(x0, 0, 50, b);
+      g.fillStyle = '#fff'; for (let y = 6; y < b; y += 22) for (const dx of [12, 37]) { g.beginPath(); g.arc(x0 + dx, y + (dx > 20 ? 11 : 0), 5, 0, 7); g.fill(); }
+      hg.fillStyle = '#a0a0a0'; hg.fillRect(x0, 0, 50, b);
+    }
+    g.fillStyle = 'rgba(200,60,50,0.75)';
+    for (let y = 40; y < b; y += 128) { g.beginPath(); g.moveTo(b / 2 - 22, y + 30); g.lineTo(b / 2, y); g.lineTo(b / 2 + 22, y + 30); g.lineTo(b / 2 + 10, y + 30); g.lineTo(b / 2, y + 16); g.lineTo(b / 2 - 10, y + 30); g.fill(); }
+    return { map: alsTextur(c), normalMap: relief(hc, 2) };
+  },
+  // Spielzimmer: die gedruckte Straße vom Spielteppich (Stoff)
+  spielstrasse() {
+    const b = 512, zz = zufallsquelle(914), [c, g] = leinwand(b, b), [hc, hg] = leinwand(b, b);
+    g.fillStyle = '#5a5f6e'; g.fillRect(0, 0, b, b);
+    hg.fillStyle = '#808080'; hg.fillRect(0, 0, b, b);
+    for (let y = 0; y < b; y += 3) for (let x = (y / 3) % 2 ? 0 : 1.5; x < b; x += 3) { const v = zz() * 0.12; g.fillStyle = `rgba(255,255,255,${v})`; g.fillRect(x, y, 1.5, 1.5); hg.fillStyle = v > 0.06 ? '#9a9a9a' : '#6a6a6a'; hg.fillRect(x, y, 1.5, 1.5); }
+    g.fillStyle = '#ffd23f'; g.fillRect(20, 0, 14, b); g.fillRect(b - 34, 0, 14, b);
+    g.fillStyle = '#ffffff'; for (let y = 16; y < b; y += 128) g.fillRect(b / 2 - 8, y, 16, 70);
+    g.fillStyle = '#3a9a3a'; g.fillRect(0, 0, 14, b); g.fillRect(b - 14, 0, 14, b);
+    return { map: alsTextur(c), normalMap: relief(hc, 1.5) };
+  },
+  // Bad: kleine Mosaikfliesen, nass und glänzend
+  mosaik() {
+    const b = 512, zz = zufallsquelle(915), [c, g] = leinwand(b, b), [hc, hg] = leinwand(b, b);
+    g.fillStyle = '#c9d3d6'; g.fillRect(0, 0, b, b); hg.fillStyle = '#000'; hg.fillRect(0, 0, b, b);
+    for (let y = 0; y < b; y += 32) for (let x = 0; x < b; x += 32) {
+      const rand = x < 64 || x >= b - 64, l = 88 + zz() * 8;
+      g.fillStyle = rand ? `hsl(205,60%,${30 + zz() * 8}%)` : `hsl(195,${22 + zz() * 15}%,${l - 22}%)`; g.fillRect(x + 2, y + 2, 28, 28);
+      g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(x + 4, y + 4, 10, 3);
+      hg.fillStyle = '#b0b0b0'; hg.fillRect(x + 3, y + 3, 26, 26);
+    }
+    flecken(g, b, b, ['rgba(255,255,255,0.35)', 'rgba(120,170,190,0.2)'], 25, 20, 60, zz);
+    return { map: alsTextur(c), normalMap: relief(hc, 2) };
+  },
+};
+const NEU_BODEN = {
+  // Kühlschrank: weiße Kunststoffwanne mit Rillen
+  kuehlfach() {
+    const b = 512, zz = zufallsquelle(925), [c, g] = leinwand(b, b), [hc, hg] = leinwand(b, b);
+    g.fillStyle = '#eef4f8'; g.fillRect(0, 0, b, b); hg.fillStyle = '#808080'; hg.fillRect(0, 0, b, b);
+    for (let y = 0; y < b; y += 32) { g.fillStyle = 'rgba(160,190,210,0.25)'; g.fillRect(0, y, b, 6); hg.fillStyle = '#404040'; hg.fillRect(0, y, b, 6); }
+    for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(255,255,255,${zz() * 0.5})`; g.beginPath(); g.arc(zz() * b, zz() * b, 2 + zz() * 6, 0, 7); g.fill(); }
+    return { map: alsTextur(c), normalMap: relief(hc, 1.5) };
+  },
+  // Teich: dunkles Wasser mit Algenflecken (die Bretter liegen darauf)
+  teichboden() {
+    const b = 512, zz = zufallsquelle(926), [c, g] = leinwand(b, b);
+    rauschen(g, b, b, '#285f74', 0.12, zz, 30000, 2);
+    flecken(g, b, b, ['rgba(60,120,60,0.35)', 'rgba(120,190,210,0.25)'], 30, 20, 90, zz);
+    return { map: alsTextur(c), normalMap: relief(hoehenRauschen(b, b, zz, 900, 8, 60), 3) };
+  },
+  // Wohnzimmer: Wollteppich mit Rauten
+  teppich() {
+    const b = 512, zz = zufallsquelle(921), [c, g] = leinwand(b, b);
+    rauschen(g, b, b, '#9b3a2e', 0.16, zz, 70000, 1.5);
+    g.strokeStyle = 'rgba(240,200,120,0.5)'; g.lineWidth = 10;
+    for (let k = -2; k < 6; k++) { g.beginPath(); g.moveTo(k * 128, 0); g.lineTo(k * 128 + 256, 256); g.lineTo(k * 128, 512); g.stroke(); }
+    g.fillStyle = 'rgba(30,40,80,0.45)'; for (let y = 64; y < b; y += 128) for (let x = 0; x < b; x += 128) { g.beginPath(); g.moveTo(x + 64, y - 30); g.lineTo(x + 94, y); g.lineTo(x + 64, y + 30); g.lineTo(x + 34, y); g.fill(); }
+    rauschen(g, b, b, 'rgba(0,0,0,0)', 0.12, zz, 40000, 1.5);
+    return { map: alsTextur(c), normalMap: relief(hoehenRauschen(b, b, zz, 90000, 1.4, 0), 2) };
+  },
+  // Küche: helle und rote Fliesen im Schachbrett
+  fliesen() { // Küche: große Steinzeugfliesen, ruhig, sandfarben mit feinen Fugen
+    const b = 512, zz = zufallsquelle(922), [c, g] = leinwand(b, b), [hc, hg] = leinwand(b, b);
+    g.fillStyle = '#9a8f80'; g.fillRect(0, 0, b, b); hg.fillStyle = '#000'; hg.fillRect(0, 0, b, b);
+    for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) {
+      g.fillStyle = `hsl(34,${18 + zz() * 6}%,${72 + zz() * 5}%)`; g.fillRect(x * 256 + 3, y * 256 + 3, 250, 250);
+      hg.fillStyle = '#b4b4b4'; hg.fillRect(x * 256 + 4, y * 256 + 4, 248, 248);
+    }
+    flecken(g, b, b, ['rgba(255,255,255,0.15)', 'rgba(120,90,60,0.08)'], 24, 30, 110, zz);
+    return { map: alsTextur(c), normalMap: relief(hc, 2) };
+  },
+  // Spielzimmer: bunte Puzzlematten aus Schaumstoff
+  puzzle() {
+    const b = 512, zz = zufallsquelle(923), [c, g] = leinwand(b, b), [hc, hg] = leinwand(b, b);
+    const farben = ['#e7a7a0', '#9fc3e6', '#f2dc94', '#a9d6a6', '#c9b2e2', '#f4c09a'];
+    hg.fillStyle = '#000'; hg.fillRect(0, 0, b, b);
+    for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) {
+      g.fillStyle = farben[(x + y * 2 + (y ? 2 : 0)) % farben.length]; g.fillRect(x * 256, y * 256, 256, 256);
+      hg.fillStyle = '#909090'; hg.fillRect(x * 256 + 3, y * 256 + 3, 250, 250);
+    }
+    // Puzzle-Zacken an den Rändern
+    g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.35)';
+    for (let k = 0; k <= 2; k++) for (let j = 0; j < 8; j++) {
+      const t = j * 64 + 32, a = k * 256;
+      g.beginPath(); g.moveTo(a, t - 14); g.lineTo(a + (j % 2 ? 12 : -12), t - 14); g.lineTo(a + (j % 2 ? 12 : -12), t + 14); g.lineTo(a, t + 14); g.stroke();
+      g.beginPath(); g.moveTo(t - 14, a); g.lineTo(t - 14, a + (j % 2 ? -12 : 12)); g.lineTo(t + 14, a + (j % 2 ? -12 : 12)); g.lineTo(t + 14, a); g.stroke();
+    }
+    for (let i = 0; i < 6000; i++) { g.fillStyle = `rgba(${zz() < 0.5 ? '255,255,255' : '0,0,0'},${zz() * 0.08})`; g.fillRect(zz() * b, zz() * b, 2, 2); }
+    return { map: alsTextur(c), normalMap: relief(hc, 2) };
+  },
+  // Bad: große helle Fliesen
+  badfliesen() {
+    const b = 512, zz = zufallsquelle(924), [c, g] = leinwand(b, b), [hc, hg] = leinwand(b, b);
+    g.fillStyle = '#a7b9be'; g.fillRect(0, 0, b, b); hg.fillStyle = '#000'; hg.fillRect(0, 0, b, b);
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+      g.fillStyle = `hsl(182,${30 + zz() * 8}%,${52 + zz() * 5}%)`; g.fillRect(x * 128 + 3, y * 128 + 3, 122, 122);
+      const gr = g.createLinearGradient(x * 128, y * 128, x * 128 + 128, y * 128 + 128); gr.addColorStop(0, 'rgba(255,255,255,0.25)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x * 128 + 3, y * 128 + 3, 122, 122);
+      hg.fillStyle = '#b8b8b8'; hg.fillRect(x * 128 + 4, y * 128 + 4, 120, 120);
+    }
+    return { map: alsTextur(c), normalMap: relief(hc, 2) };
+  },
+};
+// Seitenwände erhöhter Stücke: woraus die Rampe gebaut ist. u längs (4 Einheiten), v hoch
+export function sockel(art) {
+  const [c, g] = leinwand(256, 256), zz = zufallsquelle(art.length * 31 + 9);
+  if (art === 'holz') { rauschen(g, 256, 256, '#a87a48', 0.15, zz, 8000, 2); for (let k = 0; k < 30; k++) { g.strokeStyle = 'rgba(80,45,15,0.25)'; g.lineWidth = 1 + zz() * 2; g.beginPath(); const y = zz() * 256; g.moveTo(0, y); g.bezierCurveTo(90, y + 8, 160, y - 8, 256, y); g.stroke(); } for (let y = 0; y < 256; y += 64) { g.fillStyle = 'rgba(40,20,5,0.6)'; g.fillRect(0, y, 256, 3); } }
+  else if (art === 'buecher') { let x = 0; while (x < 256) { const w = 14 + zz() * 22; g.fillStyle = `hsl(${zz() * 360},${35 + zz() * 30}%,${30 + zz() * 25}%)`; g.fillRect(x, 0, w - 1, 256); g.fillStyle = 'rgba(255,230,150,0.7)'; g.fillRect(x + 3, 40 + zz() * 30, w - 7, 4); g.fillRect(x + 3, 180 + zz() * 20, w - 7, 4); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(x + w - 3, 0, 2, 256); x += w; } }
+  else if (art === 'stein') { g.fillStyle = '#6a6258'; g.fillRect(0, 0, 256, 256); for (let y = 0; y < 256; y += 42) for (let x = (y / 42) % 2 ? -30 : 0; x < 256; x += 64) { g.fillStyle = `hsl(30,${8 + zz() * 10}%,${48 + zz() * 18}%)`; g.beginPath(); g.ellipse(x + 32, y + 21, 29, 18, (zz() - 0.5) * 0.3, 0, 7); g.fill(); } }
+  else if (art === 'sofa') { rauschen(g, 256, 256, '#3f6f8f', 0.14, zz, 20000, 1.5); g.strokeStyle = 'rgba(20,40,60,0.6)'; g.setLineDash([6, 5]); g.lineWidth = 3; for (const y of [40, 216]) { g.beginPath(); g.moveTo(0, y); g.lineTo(256, y); g.stroke(); } for (const x of [0, 128]) { g.beginPath(); g.moveTo(x + 2, 0); g.lineTo(x + 2, 256); g.stroke(); } }
+  else if (art === 'schrank') { g.fillStyle = '#f2efe8'; g.fillRect(0, 0, 256, 256); g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(0, 0, 3, 256); g.fillRect(126, 0, 3, 256); g.fillStyle = '#8a8f99'; g.fillRect(100, 110, 6, 40); g.fillRect(150, 110, 6, 40); g.fillStyle = '#7a5530'; g.fillRect(0, 0, 256, 24); }
+  else if (art === 'bauklotz') { const f = ['#e8453c', '#3a8ce0', '#ffd23f', '#3aaa4a']; for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) { g.fillStyle = f[(x + y * 3) % 4]; g.fillRect(x * 128 + 2, y * 128 + 2, 124, 124); g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(x * 128 + 6, y * 128 + 6, 116, 8); } }
+  else { g.fillStyle = '#9fb4b8'; g.fillRect(0, 0, 256, 256); for (let y = 0; y < 256; y += 64) for (let x = 0; x < 256; x += 64) { g.fillStyle = `hsl(185,25%,${82 + zz() * 6}%)`; g.fillRect(x + 2, y + 2, 60, 60); } }
+  return alsTextur(c);
+}
+// Wand eines Zimmers: Tapete mit Streifen oder Muster, unten Fußleiste. u quer (eine Kachel = 16 Einheiten)
+export function tapete(grund, muster, leiste = '#f4f1ea') {
+  const [c, g] = leinwand(256, 256), zz = zufallsquelle(grund.length * 5 + muster.length);
+  g.fillStyle = grund; g.fillRect(0, 0, 256, 256);
+  g.fillStyle = muster; for (let x = 0; x < 256; x += 32) g.fillRect(x, 0, 10, 230);
+  for (let i = 0; i < 4000; i++) { g.fillStyle = `rgba(0,0,0,${zz() * 0.05})`; g.fillRect(zz() * 256, zz() * 256, 2, 2); }
+  g.fillStyle = leiste; g.fillRect(0, 230, 256, 26); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, 230, 256, 3);
+  return alsTextur(c);
+}
+// Pappkarton mit Fragezeichen in Filzstift, oben ein Streifen Paketband
+export function kartonKiste() {
+  const [c, g] = leinwand(128, 128), zz = zufallsquelle(77);
+  rauschen(g, 128, 128, '#c9965a', 0.12, zz, 3000, 1.5);
+  g.fillStyle = 'rgba(230,200,140,0.75)'; g.fillRect(0, 52, 128, 24);
+  g.strokeStyle = '#2a1a3a'; g.lineWidth = 9; g.lineCap = 'round'; g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(44, 40); g.bezierCurveTo(44, 16, 86, 14, 86, 38); g.bezierCurveTo(86, 54, 64, 54, 64, 72); g.stroke();
+  g.beginPath(); g.arc(64, 96, 5, 0, 7); g.fillStyle = '#2a1a3a'; g.fill();
+  g.strokeStyle = 'rgba(80,50,20,0.5)'; g.lineWidth = 3; g.strokeRect(3, 3, 122, 122);
+  return alsTextur(c, false);
+}
+export function stoffTupfen(grund, punkt) {
+  const [c, g] = leinwand(128, 128), zz = zufallsquelle(grund.length * 13);
+  rauschen(g, 128, 128, grund, 0.1, zz, 6000, 1.5);
+  g.fillStyle = punkt; for (let y = 8; y < 128; y += 24) for (let x = (y / 24) % 2 ? 20 : 8; x < 128; x += 24) { g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); }
+  return alsTextur(c);
+}
+// Pappschild mit Filzstift-Schrift (Starttor)
+export function pappSchild(text) {
+  const [c, g] = leinwand(512, 64), zz = zufallsquelle(text.length);
+  rauschen(g, 512, 64, '#c9965a', 0.1, zz, 4000, 1.5);
+  g.fillStyle = 'rgba(240,225,180,0.9)'; g.fillRect(0, 0, 40, 64); g.fillRect(472, 0, 40, 64);
+  g.font = 'bold 44px "Comic Sans MS", "Chalkboard SE", "Marker Felt", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#1a1a2a'; g.fillText(text, 256, 35);
+  return alsTextur(c, false);
+}
+
+// Randsteine aus Gegenständen. u quer (Breite des Randsteins), v längs (eine Kachel = 3 Einheiten)
+export function kerbeArt(art) {
+  const [c, g] = leinwand(128, 128), zz = zufallsquelle(art.length * 17);
+  if (art === 'ziegel') { // Ziegelsteine mit Fugen
+    g.fillStyle = '#d8d0c0'; g.fillRect(0, 0, 128, 128);
+    for (let y = 0; y < 128; y += 32) for (let x = (y / 32) % 2 ? -32 : 0; x < 128; x += 64) { g.fillStyle = `hsl(10,${45 + zz() * 15}%,${36 + zz() * 10}%)`; g.fillRect(x + 3, y + 3, 58, 26); }
+  } else if (art === 'lineal') { // gelbes Holzlineal mit Zentimeter-Strichen
+    g.fillStyle = '#f2c94a'; g.fillRect(0, 0, 128, 128);
+    g.fillStyle = '#1a1a1a'; for (let y = 0; y < 128; y += 4.27) { const lang = Math.round(y / 4.27) % 10 === 0 ? 70 : Math.round(y / 4.27) % 5 === 0 ? 50 : 30; g.fillRect(128 - lang, y, lang, 1.6); }
+    g.font = 'bold 18px sans-serif'; g.save(); g.translate(30, 0); g.rotate(Math.PI / 2); for (let k = 0; k < 3; k++) g.fillText(String(k + 1), k * 42.7 + 4, 0); g.restore();
+    g.fillStyle = 'rgba(120,80,20,0.25)'; g.fillRect(0, 0, 6, 128);
+  } else if (art === 'karo') { // rot-weiß kariertes Geschirrtuch
+    for (let y = 0; y < 128; y += 16) for (let x = 0; x < 128; x += 16) { g.fillStyle = ((x + y) / 16) % 2 ? '#ffffff' : '#d8382c'; g.fillRect(x, y, 16, 16); }
+    g.fillStyle = 'rgba(255,255,255,0.35)'; for (let y = 0; y < 128; y += 16) g.fillRect(0, y + 6, 128, 4);
+  } else if (art === 'noppen') { // Bausteinplatte: Noppen in wechselnden Farben
+    const f = ['#e8453c', '#ffd23f', '#3a8ce0', '#3aaa4a'];
+    for (let y = 0; y < 4; y++) { g.fillStyle = f[y % 4]; g.fillRect(0, y * 32, 128, 32); for (let x = 0; x < 4; x++) { g.fillStyle = 'rgba(0,0,0,0.25)'; g.beginPath(); g.arc(x * 32 + 17, y * 32 + 18, 10, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.arc(x * 32 + 15, y * 32 + 15, 9, 0, 7); g.fill(); g.fillStyle = f[y % 4]; g.beginPath(); g.arc(x * 32 + 16, y * 32 + 16, 8, 0, 7); g.fill(); } }
+  } else { // Zahnpasta: weiß mit roten und blauen Streifen
+    g.fillStyle = '#f8fbfc'; g.fillRect(0, 0, 128, 128);
+    for (let y = 0; y < 128; y += 64) { g.fillStyle = '#e8453c'; g.fillRect(0, y + 8, 128, 14); g.fillStyle = '#2d7fd0'; g.fillRect(0, y + 36, 128, 14); }
+  }
+  return alsTextur(c);
+}
+// Oberfläche von Rampen und Brücken: Brett, Buchdeckel, Schneidebrett, Bausteinplatte, Seife. u quer, v längs (4 Einheiten)
+export function rampe(art) {
+  const [c, g] = leinwand(256, 256), zz = zufallsquelle(art.length * 29);
+  if (art === 'brett') {
+    rauschen(g, 256, 256, '#c8935a', 0.12, zz, 9000, 2);
+    for (let k = 0; k < 26; k++) { g.strokeStyle = 'rgba(90,50,20,0.25)'; g.lineWidth = 1 + zz() * 2; g.beginPath(); const x = zz() * 256; g.moveTo(x, 0); g.bezierCurveTo(x + 8, 90, x - 8, 170, x, 256); g.stroke(); }
+    g.fillStyle = 'rgba(40,20,5,0.55)'; g.fillRect(0, 0, 4, 256); g.fillRect(252, 0, 4, 256);
+    for (const x of [16, 240]) for (const y of [30, 226]) { g.fillStyle = '#55585e'; g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); }
+  } else if (art === 'buchdeckel') {
+    g.fillStyle = '#7a1f22'; g.fillRect(0, 0, 256, 256); rauschen(g, 256, 256, 'rgba(0,0,0,0)', 0.12, zz, 8000, 1.5);
+    g.strokeStyle = '#e0b24a'; g.lineWidth = 5; g.strokeRect(18, 18, 220, 220); g.lineWidth = 2; g.strokeRect(30, 30, 196, 196);
+    g.fillStyle = '#e0b24a'; g.font = 'bold 30px Georgia, serif'; g.textAlign = 'center'; g.fillText('ROMAN', 128, 138);
+  } else if (art === 'schneidebrett') {
+    rauschen(g, 256, 256, '#e2c08a', 0.08, zz, 8000, 2);
+    for (let k = 0; k < 18; k++) { g.strokeStyle = 'rgba(120,80,40,0.18)'; g.lineWidth = 1.5; g.beginPath(); const x = zz() * 256; g.moveTo(x, 0); g.lineTo(x + (zz() - 0.5) * 10, 256); g.stroke(); }
+    for (let k = 0; k < 30; k++) { g.strokeStyle = 'rgba(90,60,30,0.3)'; g.lineWidth = 1; g.beginPath(); const x = zz() * 256, y = zz() * 256, w = zz() * 3; g.moveTo(x, y); g.lineTo(x + Math.cos(w) * 30, y + Math.sin(w) * 30); g.stroke(); }
+    g.fillStyle = 'rgba(80,50,20,0.5)'; g.fillRect(0, 0, 5, 256); g.fillRect(251, 0, 5, 256);
+  } else if (art === 'grundplatte') {
+    g.fillStyle = '#3aaa4a'; g.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const cx = x * 32 + 16, cy = y * 32 + 16; g.fillStyle = 'rgba(0,0,0,0.25)'; g.beginPath(); g.arc(cx + 1.5, cy + 2, 9, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,0.3)'; g.beginPath(); g.arc(cx - 1, cy - 1, 8.5, 0, 7); g.fill(); g.fillStyle = '#3aaa4a'; g.beginPath(); g.arc(cx, cy, 7.5, 0, 7); g.fill(); }
+  } else {
+    const gr = g.createLinearGradient(0, 0, 256, 0); gr.addColorStop(0, '#e88aa8'); gr.addColorStop(0.5, '#f8c8d6'); gr.addColorStop(1, '#e88aa8'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+    for (let k = 0; k < 30; k++) { g.fillStyle = `rgba(255,255,255,${0.25 + zz() * 0.4})`; g.beginPath(); g.arc(zz() * 256, zz() * 256, 3 + zz() * 10, 0, 7); g.fill(); }
+    g.fillStyle = 'rgba(160,60,90,0.4)'; g.font = 'bold 34px sans-serif'; g.textAlign = 'center'; g.fillText('SEIFE', 128, 140);
+  }
+  return alsTextur(c);
+}
+
+// Oberflächen der Möbel und Gegenstände, auf denen die Strecke liegt (eine Kachel = 24 Einheiten)
+export function platte(art) {
+  const [c, g] = leinwand(256, 256), zz = zufallsquelle(art.length * 41 + 3);
+  const maserung = (grund, linie, n = 34) => { rauschen(g, 256, 256, grund, 0.1, zz, 9000, 2); for (let k = 0; k < n; k++) { g.strokeStyle = linie; g.lineWidth = 1 + zz() * 2.5; g.beginPath(); const y = zz() * 256; g.moveTo(0, y); g.bezierCurveTo(80, y + (zz() - 0.5) * 20, 170, y + (zz() - 0.5) * 20, 256, y); g.stroke(); } };
+  if (art === 'holz') maserung('#b07a46', 'rgba(90,50,20,0.22)');
+  else if (art === 'holzdunkel') maserung('#5a3a22', 'rgba(20,10,0,0.3)');
+  else if (art === 'sperrholz') { maserung('#e0c08a', 'rgba(150,100,50,0.18)', 20); g.fillStyle = 'rgba(120,80,40,0.25)'; g.fillRect(0, 126, 256, 3); }
+  else if (art === 'latten') { maserung('#9a6a3a', 'rgba(60,30,10,0.25)'); for (let y = 0; y < 256; y += 32) { g.fillStyle = 'rgba(20,10,0,0.75)'; g.fillRect(0, y, 256, 4); } }
+  else if (art === 'arbeitsplatte') { rauschen(g, 256, 256, '#3a3c40', 0.35, zz, 26000, 2.2); for (let k = 0; k < 400; k++) { g.fillStyle = `rgba(230,220,200,${zz() * 0.5})`; g.fillRect(zz() * 256, zz() * 256, 2, 2); } }
+  else if (art === 'marmor') { g.fillStyle = '#f1efea'; g.fillRect(0, 0, 256, 256); for (let k = 0; k < 14; k++) { g.strokeStyle = `rgba(120,120,130,${0.1 + zz() * 0.2})`; g.lineWidth = 1 + zz() * 2; g.beginPath(); let x = zz() * 256, y = 0; g.moveTo(x, y); while (y < 256) { x += (zz() - 0.5) * 30; y += 10 + zz() * 20; g.lineTo(x, y); } g.stroke(); } }
+  else if (art === 'keramik') { const gr = g.createLinearGradient(0, 0, 256, 256); gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#e6eef2'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); }
+  else if (art === 'sofastoff') { rauschen(g, 256, 256, '#3f6f8f', 0.14, zz, 24000, 1.5); g.strokeStyle = 'rgba(20,40,60,0.55)'; g.setLineDash([6, 5]); g.lineWidth = 3; g.strokeRect(6, 6, 244, 244); g.fillStyle = 'rgba(20,40,60,0.6)'; g.beginPath(); g.arc(128, 128, 6, 0, 7); g.fill(); }
+  else if (art === 'sesselstoff') { rauschen(g, 256, 256, '#a8484a', 0.14, zz, 24000, 1.5); g.fillStyle = 'rgba(60,10,10,0.5)'; for (const [x, y] of [[64, 64], [192, 64], [64, 192], [192, 192]]) { g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); } g.strokeStyle = 'rgba(60,10,10,0.25)'; g.lineWidth = 2; g.beginPath(); g.moveTo(64, 64); g.lineTo(192, 192); g.moveTo(192, 64); g.lineTo(64, 192); g.stroke(); }
+  else if (art === 'polsterrand') { for (let x = 0; x < 256; x += 64) { g.fillStyle = ['#e8453c', '#ffd23f', '#3a8ce0', '#3aaa4a'][x / 64]; g.fillRect(x, 0, 64, 256); } rauschen(g, 256, 256, 'rgba(0,0,0,0)', 0.08, zz, 6000, 1.5); }
+  else if (art === 'spieltisch') { g.fillStyle = '#f4f1e8'; g.fillRect(0, 0, 256, 256); for (let k = 0; k < 18; k++) { g.strokeStyle = ['#e8453c', '#3a8ce0', '#3aaa4a', '#ffb020'][k % 4]; g.globalAlpha = 0.35; g.lineWidth = 2 + zz() * 3; g.beginPath(); const x = zz() * 256, y = zz() * 256; g.moveTo(x, y); g.bezierCurveTo(x + 30, y - 20, x + 40, y + 30, x + 70 * (zz() - 0.3), y + 50 * (zz() - 0.3)); g.stroke(); } g.globalAlpha = 1; }
+  else if (art === 'trampolin') { g.fillStyle = '#1c1e22'; g.fillRect(0, 0, 256, 256); g.strokeStyle = 'rgba(255,255,255,0.07)'; g.lineWidth = 1; for (let k = 0; k < 256; k += 4) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k, 256); g.moveTo(0, k); g.lineTo(256, k); g.stroke(); } }
+  else if (art === 'flausch') { rauschen(g, 256, 256, '#8fc8d8', 0.25, zz, 30000, 3); }
+  else if (art === 'erde') { rauschen(g, 256, 256, '#5a3e26', 0.3, zz, 20000, 3); for (let k = 0; k < 60; k++) { g.fillStyle = `hsl(100,${40 + zz() * 20}%,${25 + zz() * 15}%)`; g.beginPath(); g.ellipse(zz() * 256, zz() * 256, 3 + zz() * 5, 1.5, zz() * 3, 0, 7); g.fill(); } }
+  else if (art === 'steinplatten') { g.fillStyle = '#7a756c'; g.fillRect(0, 0, 256, 256); for (let y = 0; y < 256; y += 64) for (let x = 0; x < 256; x += 64) { g.fillStyle = `hsl(35,${6 + zz() * 8}%,${58 + zz() * 12}%)`; g.fillRect(x + 3, y + 3, 58, 58); } }
+  else { g.fillStyle = '#cfe8f0'; g.fillRect(0, 0, 256, 256); }
+  return alsTextur(c);
 }
