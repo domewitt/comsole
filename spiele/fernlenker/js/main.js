@@ -34,8 +34,9 @@ import { Ton } from './ton.js';
 import * as T from './textur.js';
 import { Bildwerk, uebersichtBerechnen, umgebungSetzen } from './grafik.js';
 import { Spuren } from './spuren.js';
+import { spurVon } from './bahnbau.js';
 import { ladeZimmer } from './zimmer.js';
-import { lochSetzen, lochAus } from './guckloch.js';
+import { nahSetzen } from './freiesicht.js';
 
 const runde = window.CoMsoleRunde || { ich: 0, spieler: [0], namen: {}, sende() {}, funke() {} };
 const PARAM = new URLSearchParams(location.search);
@@ -164,7 +165,7 @@ function zimmerZeigen(st) {
   zimmerHolen(st.def.thema).then((z) => {
     if (!z || spiel.strecke !== st) return;
     if (zimmerDa !== z) { if (zimmerDa) szene.remove(zimmerDa.gruppe); zimmerDa = z; szene.add(z.gruppe); }
-    st.zimmer = z; if (bildwerk.umgebung) umgebungSetzen(z.gruppe, bildwerk.umgebung); renderer.shadowMap.needsUpdate = true;
+    st.zimmer = z; if (bildwerk.umgebung) umgebungSetzen(z.gruppe, bildwerk.umgebung); st.frei.setze(false); nahSetzen(0); renderer.shadowMap.needsUpdate = true; bildwerk.raumUmgebung(szene, st);
   });
 }
 function streckeLaden(nr) {
@@ -177,7 +178,7 @@ function streckeLaden(nr) {
   renderer.shadowMap.enabled = einst.grafik > 0;
   renderer.shadowMap.needsUpdate = true;
   bildwerk.strecke(st, szene);
-  spuren.thema(st.thema);
+  spuren.thema(st);
   if (zimmerDa && spiel.zimmerId !== st.def.thema) { szene.remove(zimmerDa.gruppe); zimmerDa = null; }
   spiel.zimmerId = st.def.thema; zimmerZeigen(st);
   for (const s of sichten) s.fest = null;
@@ -457,7 +458,7 @@ function rennSchritt(dt) {
       if (ev.bande) { effekte.funken(a.x, a.y + 0.4, a.z, 6); if (a.mein) ton.bande(ev.bande, a); }
       if (ev.turbo) ton.turbo(a);
       if (ev.driftTurbo) { effekte.funken(a.x, a.y + 0.4, a.z, 10, ev.driftTurbo > 1.8 ? '#ff6af0' : ev.driftTurbo > 1.2 ? '#ffb020' : '#5fd7ff'); if (a.mein) { ton.driftTurbo(a); if (ev.driftTurbo > 1.2) meldung(a, ev.driftTurbo > 1.8 ? 'Super-Drift!' : 'Drift-Turbo!', 0.9, true); } }
-      if (ev.landung) { effekte.staub(a.x, a.y, a.z, staubFarbe(), 6); ton.landung(a); }
+      if (ev.landung) { effekte.staub(a.x, a.y, a.z, staubFarbe(a), 6); ton.landung(a); }
     }
     stoesse();
   }
@@ -517,13 +518,12 @@ function rennSchritt(dt) {
   spiel.waffen.schritt(dt);
 
   // Teilchen
-  const staub = staubFarbe();
   for (const a of spiel.autos) {
     const fx = Math.sin(a.winkel), fz = Math.cos(a.winkel);
     if (a.boden && a.tempo > 6) {
-      if (!a.aufStrasse && Math.random() < 0.7) effekte.staub(a.x - fx * 1.2, a.y, a.z - fz * 1.2, staub, 1);
-      else if (Math.abs(a.seitlich || 0) > 3.8 && Math.random() < 0.5) effekte.qualm(a.x - fx, a.y + 0.2, a.z - fz, st.thema.fahrbahn === 'eis' ? '#ffffff' : '#bbbbbb', 0.3);
-      else if (st.thema.fahrbahn !== 'asphalt' && st.thema.fahrbahn !== 'nacht' && Math.random() < 0.25) effekte.staub(a.x - fx * 1.2, a.y, a.z - fz * 1.2, staub, 1);
+      if (!a.aufStrasse && Math.random() < 0.7) effekte.staub(a.x - fx * 1.2, a.y, a.z - fz * 1.2, staubFarbe(a), 1);
+      else if (Math.abs(a.seitlich || 0) > 3.8 && Math.random() < 0.5) effekte.qualm(a.x - fx, a.y + 0.2, a.z - fz, st.def.id === 'kuehlschrank' ? '#ffffff' : '#d5d5d5', 0.3);
+      else if (Math.random() < 0.25) effekte.staub(a.x - fx * 1.2, a.y, a.z - fz * 1.2, staubFarbe(a), 1);
     }
     // Drift: Funken an den Hinterrädern, blau, dann orange, dann pink (wie viel Turbo schon geladen ist)
     if (a.boden && (a.drift || 0) > 0.5 && a.tempo > 8 && a.driftZeit > 0.4 && Math.random() < 0.55) {
@@ -568,7 +568,7 @@ function rennSchritt(dt) {
   }
 }
 const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100;
-function staubFarbe() { const f = spiel.strecke.thema.fahrbahn; return { sand: '#d9b77e', erde: '#9a7a55', eis: '#ffffff', asphalt: '#7a8a5a', nacht: '#555a66', bretter: '#c8a070', krepp: '#e8dcb8', backpapier: '#f2e8d4', spielstrasse: '#9a9aa4', mosaik: '#e8f6fa' }[f] || '#999'; }
+const staubFarbe = (a) => spurVon(spiel.strecke, a.i)[0]; // je nach Belag unter dem Auto
 
 function kisteWeg(k) { if (!k.da) return; k.da = false; k.zurueck = 3.5; effekte.funken(k.x, k.y, k.z, 14, '#ffd36a'); }
 
@@ -692,6 +692,15 @@ function flugKamera(s, dt) {
   cam.position.copy(flug.p); cam.lookAt(flug.z); s.fest = null;
 }
 
+// Wohin die Bahn vor dem Auto führt: Die Mitte des Bilds rückt dorthin, damit man die nächsten Kurven früh sieht und hinter sich noch genug.
+// Gibt die Ecken zurück, die im Bild liegen müssen (bei einem Auto: genau die Bildmitte)
+function vorausblick(a, dt) {
+  const st = spiel.strecke, v = (a.voraus ||= { x: 0, z: 0 }); let x = 0, z = 0; const n = [5, 9, 13];
+  for (const k of n) { const p = st.P[(a.i + k) % st.N]; x += (p.x - a.x) / n.length; z += (p.z - a.z) / n.length; }
+  const l = Math.hypot(x, z) || 1, soll = Math.min(17, l * 0.62) * Math.min(1, 0.45 + a.tempo / 30), k = 1 - Math.exp(-dt * 1.5);
+  v.x += ((x / l) * soll - v.x) * k; v.z += ((z / l) * soll - v.z) * k;
+  return eigeneSichtAutos().length > 1 ? [{ x: 0, z: 0 }, v] : [v];
+}
 function festeKamera(s, t, dt) {
   const cam = s.kamera, st = spiel.strecke;
   if (vorschau) { flugKamera(s, dt); return; }
@@ -722,15 +731,18 @@ function festeKamera(s, t, dt) {
   let zoomZiel = 1, mx = f.ziel.x, mz = f.ziel.z, my = f.ziel.y;
   if (nah) {
     let r0 = 1e9, r1 = -1e9, o0 = 1e9, o1 = -1e9;
-    for (const a of autos) {
-      const dx = a.x - f.ziel.x, dz = a.z - f.ziel.z, r = dx * rechts.x + dz * rechts.z, o = dx * oben.x + dz * oben.z;
+    for (const a of autos) for (const v of vorausblick(a, dt)) {
+      const dx = a.x + v.x - f.ziel.x, dz = a.z + v.z - f.ziel.z, r = dx * rechts.x + dz * rechts.z, o = dx * oben.x + dz * oben.z;
       r0 = Math.min(r0, r); r1 = Math.max(r1, r); o0 = Math.min(o0, o); o1 = Math.max(o1, o);
     }
-    const rand = 20, halb = s.b < s.h ? 44 : 33; // so viele Einheiten sieht man mindestens nach oben und unten
+    const rand = 24, halb = (s.b < s.h ? 52 : 41) + 7 * Math.min(1, Math.max(...autos.map((a) => a.tempo)) / 34); // so viele Einheiten sieht man mindestens nach oben und unten, bei Tempo mehr
     zoomZiel = Math.min(1, Math.max(halb / halbH0, ((r1 - r0) / 2 + rand) / halbB0, ((o1 - o0) / 2 + rand) / halbT0));
     // Mitte zu den Autos, aber nie über den Rand der Gesamtansicht hinaus
     const z = f.zoom, rm = Math.max(-halbB0 * (1 - z), Math.min(halbB0 * (1 - z), (r0 + r1) / 2)), om = Math.max(-halbT0 * (1 - z), Math.min(halbT0 * (1 - z), (o0 + o1) / 2));
     mx = f.ziel.x + rechts.x * rm + oben.x * om; mz = f.ziel.z + rechts.z * rm + oben.z * om;
+    // Nicht über die Zimmerwand hinausschauen, wenn im Zimmer noch etwas zu sehen ist (das Auto bleibt dabei immer gut im Bild)
+    const quer = Math.abs(rechts.x) > 0.7, hx = (quer ? halbB0 : halbT0) * z, hz = (quer ? halbT0 : halbB0) * z, [rb, rt] = st.raum.groesse, innen = (v, h, g) => { const r = Math.min(h * 0.8, g / 2), n = Math.max(r, Math.min(g - r, v)); return Math.max(v - h * 0.42, Math.min(v + h * 0.42, n)); };
+    mx = innen(mx, hx, rb); mz = innen(mz, hz, rt);
   }
   if (nah) my = autos.reduce((h, a) => h + a.hoehe, 0) / autos.length;
   if (!f.mitte) f.mitte = new THREE.Vector3(mx, my, mz);
@@ -761,12 +773,12 @@ function kameraFuehren(s, dt, t = performance.now() / 1000) {
   if (s.pos === null) { s.w = a.winkel; s.pos = new THREE.Vector3(); }
   if (a.dreh <= 0) { let dw = a.winkel - s.w; while (dw > Math.PI) dw -= 2 * Math.PI; while (dw < -Math.PI) dw += 2 * Math.PI; s.w += dw * Math.min(1, dt * 3.2); }
   const hoch = einst.ansicht === 3;
-  const abstand = hoch ? 9 : 10, hoehe = hoch ? 22 : 10.5;
+  const abstand = hoch ? 13 : 12.5, hoehe = hoch ? 27 : 11.5, vor = hoch ? 10 : 8;
   const ziel = new THREE.Vector3(a.x - Math.sin(s.w) * abstand, Math.max(a.y, a.hoehe) + hoehe, a.z - Math.cos(s.w) * abstand);
   if (s.pos.lengthSq() === 0) s.pos.copy(ziel);
   s.pos.lerp(ziel, 1 - Math.exp(-dt * 7));
   cam.position.copy(s.pos);
-  cam.lookAt(a.x + Math.sin(s.w) * 4, a.y + 0.6, a.z + Math.cos(s.w) * 4);
+  cam.lookAt(a.x + Math.sin(s.w) * vor, a.y + 0.6, a.z + Math.cos(s.w) * vor);
 }
 
 // ---------- HUD ----------
@@ -1493,23 +1505,33 @@ function schleife(t) {
   hudZeichnen();
 }
 
-// Freie Sicht: Wände zur Kamera hin ausblenden, Verdeckendes über den eigenen Autos ausstanzen
-function blickSetzen(kamera, autos, x, y, b, h) {
+// Freie Sicht: Wände zur Kamera hin ausblenden, dazu alles, was ganz dicht vor der Kamera steht
+function blickSetzen(kamera, autos) {
   const st = spiel.strecke; if (st.zimmer) st.zimmer.blickfrei(kamera, st.raum.groesse[0], st.raum.groesse[1], st.raum.decke);
-  if (autos.length) lochSetzen(kamera, autos, x, y, b, h, st); else lochAus();
+  nahSetzen(autos.length ? Math.min(...autos.map((a) => ecke.set(a.x, a.y, a.z).distanceTo(kamera.position))) * 0.55 : 0);
   bildwerk.fokus(autos.length ? autos.reduce((m, a) => m + ecke.set(a.x, a.y, a.z).project(kamera).y * 0.5 + 0.5, 0) / autos.length : 0.5);
+}
+// Im Rennen fehlt, was über der eigenen Bahn liegt (freiesicht.js); was auf einem weggelassenen Stück steht oder fährt, fehlt mit
+function freieSicht(dt) {
+  const st = spiel.strecke, f = st.frei, an = !!rennen && !vorschau; let neu = f.setze(an, !!sichten[0]?.festAn);
+  if (f.takt(an ? sichten.flatMap((s) => (s.festAn ? s.autos : [s.auto]).filter(Boolean).map((auto) => ({ auto, kamera: s.kamera }))) : [], dt)) neu = true;
+  if (neu) renderer.shadowMap.needsUpdate = true; st.zimmer?.leben.schneiden(f); if (!f.stuecke.length) return;
+  for (const a of spiel.autos) { const weg = !a.mein && f.fehlt(a.i); a.modell.fleck.visible = !weg; if (weg) a.modell.wurzel.visible = false; }
+  for (const k of spiel.kisten) if (f.fehlt(k.i)) k.mesh.visible = false;
+  for (const l of [st.turbos, st.hindernisse]) for (const x of l) x.mesh.visible = !f.fehlt(x.i);
 }
 function zeichnen(t, dt) {
   if (!spiel.strecke) return;
   // Schatten im ganzen Zimmer sind teuer: je nach Grafikstufe nur jedes zweite Bild neu
   renderer.shadowMap.autoUpdate = einst.grafik > 1; if (einst.grafik === 1 && (schattenTakt = !schattenTakt)) renderer.shadowMap.needsUpdate = true;
-  const B = innerWidth, H = innerHeight;
+  freieSicht(dt);
+  const B = innerWidth, H = innerHeight; if (sichten[0]?.kamera) spiel.strecke.sicht?.(sichten.map((s) => s.kamera));
   if (sichten.length === 1 && (sichten[0].festAn || vorschau || !rennen)) {
     const s = sichten[0];
     if (s.festAn) festeKamera(s, t, dt); else kameraFuehren(s, dt, t);
     renderer.setViewport(0, 0, B, H);
     effekte.skala(s.h * pixel, s.kamera.fov);
-    blickSetzen(s.kamera, vorschau ? [] : spiel.autos.filter((a) => a.mein), 0, 0, B * pixel, H * pixel);
+    blickSetzen(s.kamera, vorschau ? [] : spiel.autos.filter((a) => a.mein));
     bildwerk.zeichne(szene, s.kamera);
     return;
   }
@@ -1519,7 +1541,7 @@ function zeichnen(t, dt) {
     const x = s.x, y = H - s.y - s.h;
     renderer.setViewport(x, y, s.b, s.h); renderer.setScissor(x, y, s.b, s.h);
     effekte.skala(s.h * pixel, s.kamera.fov);
-    blickSetzen(s.kamera, s.auto ? [s.auto] : [], x * pixel, y * pixel, s.b * pixel, s.h * pixel);
+    blickSetzen(s.kamera, s.auto ? [s.auto] : []);
     renderer.render(szene, s.kamera);
   }
   renderer.setScissorTest(false);
@@ -1539,12 +1561,13 @@ async function start() {
     vorschauStarten(bnr); await new Promise((r) => setTimeout(r, 300));
     for (let k = 0; k < P('t', 8) * 30; k++) rennSchritt(1 / 30);
     document.getElementById('hud').innerHTML = '';
-    menueEl.className = 'bild'; menueEl.innerHTML = '<div class="logo" style="position:absolute;left:0;right:0;bottom:5%">FERNLENKER</div>';
+    menueEl.className = PARAM.has('nackt') ? 'aus' : 'bild'; menueEl.innerHTML = PARAM.has('nackt') ? '' : '<div class="logo" style="position:absolute;left:0;right:0;bottom:5%">FERNLENKER</div>';
     const a = [...spiel.autos].sort((x, y) => y.s - x.s)[2] || spiel.autos[0], w = a.winkel + P('w', 0.5);
     const kam = new THREE.PerspectiveCamera(P('f', 42), innerWidth / innerHeight, 0.5, 2000);
     kam.position.set(a.x - Math.sin(w) * P('d', 17), a.y + P('h', 9), a.z - Math.cos(w) * P('d', 17));
     kam.lookAt(a.x + Math.sin(a.winkel) * 5, a.y + 1.5, a.z + Math.cos(a.winkel) * 5);
-    const mal = () => { renderer.setViewport(0, 0, innerWidth, innerHeight); renderer.shadowMap.needsUpdate = true; blickSetzen(kam, [], 0, 0, innerWidth, innerHeight); bildwerk.zeichne(szene, kam); };
+    if (PARAM.has('k')) { const k = PARAM.get('k').split(',').map(Number); kam.position.set(k[0], k[1], k[2]); kam.lookAt(k[3], k[4], k[5]); } // freie Kamera zum Prüfen: k=x,y,z,zielx,ziely,zielz
+    const mal = () => { renderer.setViewport(0, 0, innerWidth, innerHeight); renderer.shadowMap.needsUpdate = true; kam.updateProjectionMatrix(); spiel.strecke.sicht?.([kam], true); blickSetzen(kam, []); bildwerk.zeichne(szene, kam); };
     requestAnimationFrame(() => { mal(); requestAnimationFrame(() => { mal(); window.bildFertig = true; }); });
     return;
   }
@@ -1578,4 +1601,4 @@ start();
 // Für den Runde-Prüfstand (spiele/runde-pruefstand.html): lauf(sekunden) rechnet alle Instanzen im Gleichschritt
 window.schritt = (dt) => { ein.aktualisieren(); if (fernAn()) { fernSteuern(dt); fernZeichnen(); return; } menueEingabe(dt); fernFunken(dt); if (rennen && !steht()) rennSchritt(dt); };
 // Für Prüfungen von außen (Konsole, Playwright)
-window.fernlenker = { spiel, einst, kamera: () => sichten[0] && sichten[0].kamera, kameraSchritt: (dt) => sichten[0] && sichten[0].festAn && festeKamera(sichten[0], 0, dt), get rennen() { return rennen; }, get modus() { return modus; }, rennSchritt, rennenStarten, aufstellung, feiern, lokale: () => lokale, losFahren, zurAuswahl, mitmachen, ein, fernSetzen, fernZiel: () => fernZiel, rad, dreh, set autopilot(v) { autopilot = v; } };
+window.fernlenker = { spiel, einst, info: () => ({ ...renderer.info.render }), szene, bildwerk, renderer, kamera: () => sichten[0] && sichten[0].kamera, kameraSchritt: (dt) => sichten[0] && sichten[0].festAn && festeKamera(sichten[0], 0, dt), get rennen() { return rennen; }, get modus() { return modus; }, rennSchritt, rennenStarten, aufstellung, feiern, lokale: () => lokale, losFahren, zurAuswahl, mitmachen, ein, fernSetzen, fernZiel: () => fernZiel, rad, dreh, set autopilot(v) { autopilot = v; } };

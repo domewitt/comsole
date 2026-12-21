@@ -8,6 +8,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { umbauen } from './zimmer.js';
 import { musterMaterial } from './muster.js';
+import { BAU, DRECK, anbauteile, faehnchen, lackMaterial, lichter, nummernBild, reifenschrift } from './autoteile.js';
 
 // Version 1.7: deutlich schneller als 1.6 (vmax 23,5) und rutschiger, Drift lädt einen Turbo auf
 export const PHYSIK = {
@@ -45,8 +46,10 @@ export async function autosLaden() {
       const inv = o.matrixWorld.clone().invert(), topf = { alles: [], lack: [], glas: [], roh: null };
       o.traverse((m) => { if (!m.isMesh) return; for (let p = m; p && p !== o; p = p.parent) if (knotenName(p.name)) return; // gehört zu einem Unterteil
         const rel = inv.clone().multiply(m.matrixWorld);
-        if (n.startsWith('nummer')) { topf.roh = m.geometry.clone().applyMatrix4(rel); return; }
+        if (n.startsWith('nummer')) { topf.roh = nummernBild(m.geometry, m.matrixWorld, n); return; }
         const g = umbauen(m.geometry, m.material, rel); topf[m.material.name === 'Lack' ? 'lack' : m.material.name === 'Scheibe' ? 'glas' : 'alles'].push(g); });
+      if (n === 'karosse' && topf.lack.length) { const g = anbauteile(t.id, topf.lack.length > 1 ? mergeGeometries(topf.lack) : topf.lack[0]); if (g) topf.alles.push(g); }
+      if (n.startsWith('rad_') && topf.alles.length) { const g = reifenschrift(topf.alles.length > 1 ? mergeGeometries(topf.alles) : topf.alles[0], t.id); if (g) topf.alles.push(g); }
       const fertig = (l) => { if (!l.length) return null; const g = l.length > 1 ? mergeGeometries(l) : l[0]; g.userData.geteilt = true; return g; };
       if (topf.roh) topf.roh.userData.geteilt = true;
       knoten[n] = { ort: new THREE.Vector3().setFromMatrixPosition(o.matrixWorld), alles: fertig(topf.alles), lack: fertig(topf.lack), glas: fertig(topf.glas), roh: topf.roh };
@@ -58,15 +61,15 @@ const knotenName = (n) => /^(antenne|nummer|nummer_seite_[lr])$/.test(n);
 
 const BANDE_REIBUNG = 0.6; // Anteil des Tempos je Sekunde, den Schrammen an der Bande kostet: mit Vollgas bleiben gut 90 %
 
-export function baueModell(farbe, nummer, qualitaet = 1, typ = AUTOTYPEN[0]) {
+export function baueModell(farbe, nummer, qualitaet = 1, typ = AUTOTYPEN[0], mensch = false) {
   if (!schattenTex) {
     schattenTex = T.schattenFleck();
     teileGeo.schatten = new THREE.PlaneGeometry(2.8, 3.7).rotateX(-Math.PI / 2); teileGeo.schild = new THREE.SphereGeometry(2.25, 24, 16); teileGeo.ring = new THREE.RingGeometry(1.75, 2.1, 40).rotateX(-Math.PI / 2);
     for (const g of Object.values(teileGeo)) g.userData.geteilt = true;
   }
   const K = vorlagen.get(typ.id), wirft = qualitaet > 0, wurzel = new THREE.Group(); wurzel.rotation.order = 'YXZ'; // erst drehen, dann nicken
-  const basis = new THREE.Color(farbe), aufbau = new THREE.Group(); wurzel.add(aufbau); // aufbau federt und neigt sich
-  const lack = qualitaet > 0 ? new THREE.MeshPhysicalMaterial({ color: basis, roughness: 0.3, metalness: 0.05, clearcoat: 0.8, clearcoatRoughness: 0.1, envMapIntensity: 0.7 }) : new THREE.MeshStandardMaterial({ color: basis, roughness: 0.32, metalness: 0.15 });
+  const aufbau = new THREE.Group(); wurzel.add(aufbau); // aufbau federt und neigt sich
+  const lack = lackMaterial(farbe, nummer, typ, qualitaet);
   const glas = new THREE.MeshStandardMaterial({ color: '#0e1a26', roughness: 0.05, metalness: 0.3, envMapIntensity: 1.6 }); for (const m of [lack, glas]) m.userData.spiegelt = true;
   const stecke = (k, eltern, weg = null) => { const v = K[k]; if (!v) return null; const g = new THREE.Group(); g.position.copy(v.ort); if (weg) g.position.sub(weg);
     for (const [geo, mat] of [[v.alles, allesMat], [v.lack, lack], [v.glas, glas]]) if (geo) { const m = new THREE.Mesh(geo, mat); m.castShadow = wirft; m.receiveShadow = true; g.add(m); }
@@ -74,14 +77,15 @@ export function baueModell(farbe, nummer, qualitaet = 1, typ = AUTOTYPEN[0]) {
   stecke('karosse', aufbau); stecke('chassis', wurzel);
   const antenne = stecke('antenne', aufbau) || new THREE.Group();
   const nm = new THREE.MeshStandardMaterial({ map: T.startNummer(nummer, farbe), roughness: 0.5, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  for (const n of ['nummer', 'nummer_seite_l', 'nummer_seite_r']) if (K[n]?.roh) { const m = new THREE.Mesh(K[n].roh, nm); m.position.copy(K[n].ort); aufbau.add(m); }
-  const raeder = ['rad_vl', 'rad_vr', 'rad_hl', 'rad_hr'].map((n) => { const lenk = new THREE.Group(); lenk.position.copy(K[n].ort); wurzel.add(lenk); const dreh = stecke(n, lenk, K[n].ort); return { lenk, dreh, vorne: n[4] === 'v', x: K[n].ort.x, z: K[n].ort.z }; });
+  for (const n of ['nummer', 'nummer_seite_l', 'nummer_seite_r']) if (K[n]?.roh) { const m = new THREE.Mesh(K[n].roh, nm); aufbau.add(m); }
+  const raeder = ['rad_vl', 'rad_vr', 'rad_hl', 'rad_hr'].map((n) => { const lenk = new THREE.Group(); lenk.position.copy(K[n].ort); wurzel.add(lenk); const dreh = stecke(n, lenk, K[n].ort); return { lenk, dreh, vorne: n[4] === 'v', x: K[n].ort.x, y: K[n].ort.y, z: K[n].ort.z }; });
+  const licht = lichter(typ.id, aufbau, wurzel); if (mensch) faehnchen(antenne, farbe, nummer);
   // Weicher Schatten direkt darunter (sieht man auch ohne Schattenwurf)
   const fleck = new THREE.Mesh(teileGeo.schatten, new THREE.MeshBasicMaterial({ map: schattenTex, transparent: true, depthWrite: false, opacity: 0.8 })); fleck.renderOrder = 1;
   // Farbiger Ring unter Autos von Menschen, damit man sich in der Gesamtansicht schnell findet
   const ring = new THREE.Mesh(teileGeo.ring, new THREE.MeshBasicMaterial({ color: new THREE.Color(farbe).multiplyScalar(1.6), transparent: true, opacity: 0.85, depthWrite: false })); ring.renderOrder = 2; ring.visible = false; fleck.add(ring);
   const schild = new THREE.Mesh(teileGeo.schild, new THREE.MeshStandardMaterial({ color: '#7fe3ff', emissive: '#3fb6ff', emissiveIntensity: 1.2, transparent: true, opacity: 0.28, depthWrite: false })); schild.position.y = 0.8; schild.visible = false; wurzel.add(schild);
-  return { wurzel, aufbau, raeder, antenne, fleck, schild, lack, ring, basisY: 0, radR: K.rad_vl.ort.y };
+  return { wurzel, aufbau, raeder, antenne, fleck, schild, lack, ring, licht, bau: BAU[typ.id], radR: K.rad_vl.ort.y };
 }
 
 // ---------- Ein Auto im Rennen ----------
@@ -95,10 +99,10 @@ export class Auto {
       items: [], dreh: 0, drift: 0, driftZeit: 0, drehRichtung: 1, turbo: 0, schild: 0, stoer: 0, schutz: 0, wurf: 0,
       steckt: 0, zuletztS: 0, falsch: 0,
       // Sicht
-      federNick: 0, federRoll: 0, antX: 0, antZ: 0, antVX: 0, antVZ: 0, radDreh: 0, vorherV: 0,
+      federNick: 0, federRoll: 0, nickV: 0, rollV: 0, hub: 0, hubV: 0, schmutz: 0, bremsLicht: 0, inLuft: false, fallV: 0, antX: 0, antZ: 0, antVX: 0, antVZ: 0, radDreh: 0, vorherV: 0,
     });
     this.typ = autoTyp(opt.auto);
-    this.modell = baueModell(opt.farbe, opt.nummer, opt.qualitaet, this.typ);
+    this.modell = baueModell(opt.farbe, opt.nummer, opt.qualitaet, this.typ, !opt.ki);
     this.modell.wurzel.userData.auto = this;
   }
 
@@ -164,7 +168,7 @@ export class Auto {
     if (this.turbo > 0) this.turbo -= dt;
     if (this.schild > 0) this.schild -= dt;
 
-    const thGrip = st.thema.grip;
+    const thGrip = st.thema.grip * (st.gripFeld ? st.gripFeld[this.i] : 1);
     const halb = st.breite / 2;
     // Langsam macht nur das Kiesbett; sonst stehen gleich hinter dem Rand die Banden
     const neben = Math.abs(this.quer) > halb + 1 && !!(this.quer > 0 ? st.kiesFeld.r : st.kiesFeld.l)[this.i];
@@ -299,17 +303,19 @@ export class Auto {
     const zielNick = this.boden ? -Math.atan(steig * dotF) : Math.max(-0.5, Math.min(0.5, -this.vy * 0.025));
     w.rotation.x += (zielNick - w.rotation.x) * Math.min(1, dt * 10);
     const vf = this.vorwaerts;
-    // Federung: beim Beschleunigen hinten tief, in Kurven nach außen
-    const nick = Math.max(-0.09, Math.min(0.09, -this.laengs * 0.0035));
-    const roll = Math.max(-0.12, Math.min(0.12, this.gier * vf * 0.0045));
-    this.federNick += (nick - this.federNick) * Math.min(1, dt * 8);
-    this.federRoll += (roll - this.federRoll) * Math.min(1, dt * 8);
-    m.aufbau.rotation.x = this.federNick; m.aufbau.rotation.z = this.federRoll;
-    m.aufbau.position.y = m.basisY + (this.boden ? Math.sin(performance.now() / 60 + this.nummer) * Math.min(0.02, this.tempo * 0.001) * (this.aufStrasse ? 1 : 3) : 0.05);
+    // Federung: beim Beschleunigen hinten tief, in Kurven nach außen. Echte Feder mit Dämpfer, sie schwingt kurz nach
+    const B = m.bau, t = Math.min(dt, 0.034), holpern = (this.aufStrasse ? 0.35 : 1.6) * Math.min(1, this.tempo / 14);
+    const nick = Math.max(-0.11, Math.min(0.11, -this.laengs * 0.0036)) * B.neig, roll = Math.max(-0.14, Math.min(0.14, this.gier * vf * 0.0046)) * B.neig;
+    this.nickV += ((nick - this.federNick) * 190 - this.nickV * 15) * t; this.federNick += this.nickV * t;
+    this.rollV += ((roll - this.federRoll) * 170 - this.rollV * 13) * t; this.federRoll += this.rollV * t;
+    if (!this.boden) { this.inLuft = true; this.fallV = Math.min(this.fallV, this.vy); } else if (this.inLuft) { this.inLuft = false; this.hubV += Math.max(-3.4, this.fallV * 0.14) * B.hub; this.fallV = 0; }
+    this.hubV += (((this.boden ? 0 : 0.1 * B.hub) - this.hub) * 210 - this.hubV * 13) * t; this.hub = Math.max(-0.17 * B.hub, Math.min(0.2 * B.hub, this.hub + this.hubV * t));
+    m.aufbau.rotation.x = this.federNick; m.aufbau.rotation.z = this.federRoll; m.aufbau.position.y = this.hub + Math.sin(this.s * 1.9 + this.nummer) * 0.012 * holpern;
     // Räder
     this.radDreh += (vf * dt) / m.radR;
     this.lenkSicht += ((this.dreh > 0 ? 0 : -this.gier * 0.17) - this.lenkSicht) * Math.min(1, dt * 12);
-    for (const r of m.raeder) { r.dreh.rotation.x = this.radDreh; if (r.vorne) r.lenk.rotation.y = Math.max(-0.5, Math.min(0.5, this.lenkSicht)); }
+    for (const r of m.raeder) { r.dreh.rotation.x = this.radDreh; r.lenk.position.y = r.y + (this.boden ? Math.max(0, Math.sin((this.s + r.z) * 2.7 + r.x * 4)) * 0.045 * holpern * B.hub : -0.07 * B.hub); // jedes Rad holpert für sich
+      if (r.vorne) r.lenk.rotation.y = Math.max(-0.5, Math.min(0.5, this.lenkSicht)); }
     // Antenne: Feder mit Dämpfung
     const kraftX = this.laengs * 0.015, kraftZ = -this.gier * vf * 0.012;
     this.antVX += (-80 * this.antX - 4 * this.antVX + kraftX * 60) * dt; this.antX += this.antVX * dt;
@@ -322,6 +328,12 @@ export class Auto {
     const ab = Math.max(0, this.y - this.hoehe);
     m.fleck.material.opacity = Math.max(0.15, 0.8 - ab * 0.12);
     m.fleck.scale.setScalar(1.15 + ab * 0.08);
+    // Lichter: vorn an, hinten rot beim Bremsen. Nachts leuchten die Scheinwerfer auf die Bahn
+    const nacht = !!st.thema.nacht, L = m.licht; this.bremsLicht += ((this.laengs < -9 && vf > 2 ? 1 : 0) - this.bremsLicht) * Math.min(1, dt * 14);
+    if (L.vorn) L.vorn.material.opacity = nacht ? 1 : 0.28; if (L.hinten) L.hinten.material.opacity = Math.max(nacht ? 0.5 : 0.1, this.bremsLicht); L.strahler.visible = nacht && this.boden;
+    // Schmutz: kommt beim Fahren von selbst, im Kiesbett schnell; Wasser spült ihn ab
+    const D = DRECK[st.def?.thema] || DRECK.garten; if (this.boden) this.schmutz = Math.min(0.62, this.schmutz + this.tempo * dt * (this.aufStrasse ? 0.00016 : 0.012) * D[1]);
+    const lu = m.lack.userData.u; lu.schmutz.value = this.schmutz; if (m.dreck !== D) { m.dreck = D; lu.schmutzFarbe.value.set(D[0]); }
     // Schild, Blinken nach dem Zurücksetzen
     m.schild.visible = this.schild > 0;
     if (m.schild.visible) { m.schild.rotation.y += dt * 2; m.schild.material.opacity = 0.22 + Math.sin(performance.now() / 90) * 0.06; }
