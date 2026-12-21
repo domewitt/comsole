@@ -185,6 +185,8 @@ def material(name):
     m.use_backface_culling = not sp.get('d', False) and name not in ('Glas', 'GlasTisch')
     m.diffuse_color = farbe
     if sp.get('mu'):
+        m['mu'] = sp['mu']      # das Spiel zeichnet das Muster selbst nach (muster.js)
+        m['f2'] = sp.get('f2', sp['f'])
         muster(m, b, sp)
     return m
 
@@ -379,7 +381,12 @@ class Teil:
     """Ein späteres Blender-Objekt. Sammelt Geometrie in einem bmesh (Spielkoordinaten, Weltlage)."""
     alle = []
 
-    def __init__(self, name, ursprung=(0, 0, 0), sammlung='zimmer', kante=38, glatt=True):
+    def __init__(self, name, ursprung=(0, 0, 0), sammlung='zimmer', kante=38, glatt=True, leben=None, eltern=None):
+        """leben: Verhalten im Spiel, eine Liste von dict(art=…, …), siehe Abschnitt 'Leben' und LIESMICH.md.
+        eltern: Name eines anderen Teils, an dem dieses hängt (Flügel am Vogel). ursprung ist trotzdem in Zimmerkoordinaten
+        und zugleich der Drehpunkt; gebaut wird wie immer in Zimmerkoordinaten."""
+        self.leben = [leben] if isinstance(leben, dict) else list(leben or [])
+        self.eltern = eltern
         self.name, self.ursprung, self.sammlung, self.kante, self.glatt = name, V(ursprung), sammlung, kante, glatt
         self.bm = bmesh.new()
         self.bm.faces.layers.int.new('weich')   # gleich anlegen: eine neue Ebene machte vorhandene BMFace-Verweise ungültig
@@ -2487,6 +2494,58 @@ def strecken_vorschau(z):
                     fc.normal_flip()
 
 
+# ================================================================== Leben: was sich im Spiel bewegt, leuchtet, reagiert
+KNOTEN = []
+LEBEN_ARTEN = {'dreh', 'pendel', 'schweb', 'bahn', 'puls', 'licht', 'nah', 'teilchen', 'schein'}
+NAH_ARTEN = {'wackel', 'huepf', 'dreh', 'leucht', 'flieh', 'kipp', 'pust'}
+
+
+def knoten(name, ort, *leben):
+    """Leerer Punkt mit Leben, ohne eigenes Modell: Dampf über der Tasse, Lichtschein an der Lampe."""
+    KNOTEN.append((name, tuple(ort), list(leben)))
+
+
+def leben_pose(L, t, nah):
+    """Verschiebung und Drehung (Achse, Winkel) in Spielkoordinaten zur Zeit t; nah = 0…1 Ausschlag der Reaktion.
+    Muss zu spiele/fernlenker/js/leben.js passen, damit die Prüfung stimmt."""
+    ort, dr = V((0, 0, 0)), []
+    for l in L:
+        a = l['art']
+        if a == 'dreh':
+            dr.append((V(l.get('achse', (0, 1, 0))), l.get('tempo', 1) * t))
+        elif a == 'pendel':
+            dr.append((V(l.get('achse', (0, 0, 1))), math.radians(l.get('winkel', 10)) * math.sin(2 * PI * (t / l.get('periode', 2) + l.get('phase', 0)))))
+        elif a == 'schweb':
+            ort.y += l.get('hub', 1) * math.sin(2 * PI * (t / l.get('periode', 3) + l.get('phase', 0)))
+        elif a == 'nah':
+            if l['tut'] in ('huepf', 'pust'):
+                ort.y += l.get('hub', 2) * nah
+            elif l['tut'] in ('kipp', 'wackel', 'dreh'):
+                dr.append((V(l.get('achse', (0, 0, 1))), math.radians(l.get('winkel', 12)) * nah))
+    return ort, dr
+
+
+def leben_pruefen(z, objs):
+    """Fehler in den Angaben früh melden, statt still nichts zu tun."""
+    for ob in bpy.data.objects:
+        if 'leben' not in ob:
+            continue
+        for l in json.loads(ob['leben']):
+            if l.get('art') not in LEBEN_ARTEN:
+                print(f"    Leben: {ob.name}: unbekannte Art {l.get('art')}")
+            if l.get('art') == 'nah' and l.get('tut') not in NAH_ARTEN:
+                print(f"    Leben: {ob.name}: unbekannte Reaktion {l.get('tut')}")
+            if l.get('art') == 'bahn' and len(l.get('punkte', [])) < 3:
+                print(f'    Leben: {ob.name}: Bahn braucht mindestens 3 Punkte')
+    n = sum(1 for ob in bpy.data.objects if 'leben' in ob)
+    arten = {}
+    for ob in bpy.data.objects:
+        for l in json.loads(ob.get('leben', '[]')):
+            k = l.get('art') + (':' + l['tut'] if l.get('tut') else ':' + l['sorte'] if l.get('sorte') else '')
+            arten[k] = arten.get(k, 0) + 1
+    print(f'  Leben: {n} Dinge, ' + ', '.join(f'{v}× {k}' for k, v in sorted(arten.items())))
+
+
 # ================================================================== Objekte erzeugen und exportieren
 def erzeuge(z):
     sammlungen = {}
@@ -2501,6 +2560,20 @@ def erzeuge(z):
         if ob.users_collection[0].name == 'zimmer':
             ob.parent = wurzel
         objs[ob.name] = ob
+    for ob in objs.values():     # Teile an Teilen (Flügel am Vogel)
+        e = objs.get(ob.get('_eltern') or '')
+        if e:
+            ob.parent = e
+            ob.location = ob.location - e.location
+        if '_eltern' in ob:
+            del ob['_eltern']
+    for name, ort, leben in KNOTEN:
+        ob = bpy.data.objects.new(name, None)
+        ob.location = S2B @ V(ort)
+        ob['leben'] = json.dumps(leben, separators=(',', ':'))
+        sammlungen['zimmer'].objects.link(ob)
+        ob.parent = wurzel
+    KNOTEN.clear()
     Teil.alle.clear()
     return wurzel, objs, sammlungen
 
@@ -2541,6 +2614,9 @@ def erzeuge_teile(teile, sammlungen):
                 me.attributes.remove(me.attributes['weich'])
         ob = bpy.data.objects.new(t.name, me)
         ob.location = S2B @ t.ursprung
+        if t.leben:
+            ob['leben'] = json.dumps(t.leben, separators=(',', ':'))
+        ob['_eltern'] = t.eltern or ''
         sammlungen[t.sammlung].objects.link(ob)
         if t.sammlung == 'zimmer':
             wn = ob.modifiers.new('Gewichtete Normalen', 'WEIGHTED_NORMAL')
@@ -2557,7 +2633,7 @@ def exportiere(wurzel, pfad):
     muster_fuer_export(False)
     bpy.ops.export_scene.gltf(filepath=pfad, export_format='GLB', use_selection=True, export_apply=True,
                               export_yup=True, export_texcoords=False, export_normals=True,
-                              export_materials='EXPORT', export_extras=False, export_animations=False,
+                              export_materials='EXPORT', export_extras=True, export_animations=False,
                               export_cameras=False, export_lights=False)
     muster_fuer_export(True)
 
@@ -2586,6 +2662,30 @@ def pruefe_dicht(z, objs, dg):
         ps = [tuple(q.vertices) for q in me.polygons]
         if ps:
             raum.append((n, vs, ps, BVHTree.FromPolygons(vs, ps)))
+        # Bewegte Dinge: auch in ihren Ausschlägen nichts in den Fahrweg
+        L = json.loads(o.get('leben', '[]'))
+        if ps and L:
+            u = o.matrix_world.translation
+            for l in [l for l in L if l['art'] == 'bahn']:
+                mitte = V((sum(v.x for v in vs) / len(vs), sum(v.y for v in vs) / len(vs), sum(v.z for v in vs) / len(vs)))
+                rad = max((v - u).length for v in vs)
+                pk = [bl(p) for p in l['punkte']]
+                nn = len(pk) if l.get('schliessen', True) else len(pk) - 1
+                for i in range(nn):
+                    for k in range(8):
+                        q = pk[i] + (pk[(i + 1) % len(pk)] - pk[i]) * (k / 8)
+                        kv = [q + V((sx * rad * 0.7, sy * rad * 0.7, sz * rad * 0.7)) for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)]
+                        kp = [(0, 1, 3, 2), (4, 5, 7, 6), (0, 1, 5, 4), (2, 3, 7, 6), (0, 2, 6, 4), (1, 3, 7, 5)]
+                        raum.append((n + ' (unterwegs)', kv, kp, BVHTree.FromPolygons(kv, kp)))
+            if any(l['art'] in ('dreh', 'pendel', 'schweb', 'nah') for l in L):
+                from mathutils import Quaternion
+                for k in range(8):
+                    ort, dr = leben_pose(L, k * 0.77, (1, -1)[k % 2])
+                    dq = Quaternion()
+                    for ax, w in dr:
+                        dq = dq @ Quaternion(S2B.to_3x3() @ ax.normalized(), w)
+                    kv = [u + dq @ (v - u) + S2B.to_3x3() @ ort for v in vs]
+                    raum.append((n + ' (bewegt)', kv, ps, BVHTree.FromPolygons(kv, ps)))
     fahr, stz = [], []
     for s in z.strecken:
         P, N, halb = s['pk'], len(s['pk']), s['breite'] / 2 + 1.7
@@ -2691,6 +2791,7 @@ def pruefe(z, objs):
                 if ok:
                     k = (s['id'], ob.name)
                     luft.setdefault(k, []).append((round(px), round(pz), y, round(loc.z, 1)))
+    leben_pruefen(z, objs)
     fahr, stz = pruefe_dicht(z, objs, dg)
     for n, o in objs.items():
         o.hide_viewport = False

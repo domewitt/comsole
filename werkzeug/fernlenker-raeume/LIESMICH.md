@@ -340,3 +340,23 @@ Frühstückstisch (Teller, Becher) zeigen in der Nahaufnahme ihre Facetten; Glas
 - **Flächengleiche Klötze** rendern schwarz und flimmern im Spiel. `klotz` macht deshalb jeden Klotz im Grundriss unmerklich größer als den vorigen.
 - **`NUR_STRECKE=<id>`** (Umgebungsvariable) zeigt in den Bildern nur diese eine Strecke.
 - **Straßenteppich:** ein normaler Teppich mit Straßennetz (`strassen`, `kreisel` in den Zimmerdaten). Der Kurs mit `teppich: 'strassenteppich'` folgt den Straßen, `absperrung.mjs` stellt an jede abgehende Straße eine Sperre. Häuser, Hafen und Casino füllen die Blöcke von selbst.
+
+## Leben: was sich bewegt, leuchtet und reagiert
+
+`Teil(name, ursprung=…, leben=[dict(art=…), …], eltern=…)` macht ein Teil lebendig, `knoten(name, ort, dict(art=…), …)` setzt einen Punkt ohne Modell (Dampf, Lichtschein). `ursprung` ist der Drehpunkt. Alle Angaben in Spielkoordinaten (x, y hoch, z) und Einheiten (1 = 2 cm). Im Spiel führt `spiele/fernlenker/js/leben.js` das aus, die Prüfung in `raum.py` kontrolliert auch die Ausschläge gegen die Fahrbahnen.
+
+| art | Angaben | wofür |
+|---|---|---|
+| `dreh` | `achse`, `tempo` (rad/s) | Ventilator, Plattenteller, Mobile, Uhrzeiger, Windrad |
+| `pendel` | `achse`, `winkel` (°), `periode` (s), `phase` 0–1 | Uhrpendel, Lampe, Blätter im Wind, Vorhang, Schaukel |
+| `schweb` | `hub`, `periode`, `phase` | Boot auf Wasser, Ballon, Ente |
+| `puls` | `von`, `bis`, `periode` | atmen, pumpen |
+| `bahn` | `punkte` [[x,y,z],…], `tempo` (Einheiten/s), `schliessen`, `blick` (Nase zeigt nach +x), `neigen` | Eisenbahn, Schmetterling, Hummel, Papierflieger, Marienkäfer |
+| `licht` | `von`, `bis`, `periode`, `phase`, `wie`: `puls`/`flacker`/`blink`/`lauf`/`fernseher` | leuchtende Materialien (`e=(farbe, stärke)` in MAT) heller und dunkler |
+| `schein` | `farbe`, `groesse`, `staerke`, `wie`: `flacker` | weicher Lichthof um eine Lampe oder Kerze |
+| `teilchen` | `sorte`: `dampf`, `blasen`, `tropfen`, `funkeln`, `staub`, `pollen`, `gluehwuermchen`, `blaetter`, `funken`, `noten`; dazu `menge`, `weit`, `groesse`, `dauer`, `farbe` | Dampf, Seifenblasen, Staub im Sonnenlicht |
+| `nah` | `radius`, `tut`: `wackel` (`achse`, `winkel`), `huepf` (`hub`), `dreh` (`winkel`), `kipp` (`winkel`, geht wieder zurück), `flieh` (`hub`, `weg` [x,y,z]), `pust` (`hub`), `leucht` (`von`, `bis`); dazu `dauer` | reagiert, wenn ein Auto näher als `radius` vorbeifährt |
+
+Mehrere Arten an einem Teil sind erlaubt. Teile einer Bewegung an `eltern` hängen (Flügel am Vogel). Lebendige Teile sparsam zählen: je Teil ein bis zwei Zeichenaufrufe, also höchstens etwa 90 je Zimmer; viele Blätter lieber zu Büscheln zusammenfassen.
+
+**Im Spiel ansehen (ohne Blender-Render, echte Bewegung):** erst `node packe.mjs <zimmer>` (braucht `NODE_PATH_WERKZEUG`, siehe Datei), dann `node ansicht.cjs bild.png "z=<zimmer>&k=x,y,z,zx,zy,zz&t=5" [bild2.png "…"]`. `t` spult die Zeit vor, `auto=<strecke>` fährt mit. Mit `roh` statt gepackter Datei geht es ohne Packen: `"roh&z=…"`.

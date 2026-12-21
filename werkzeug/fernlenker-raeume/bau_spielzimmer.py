@@ -685,7 +685,8 @@ def baue_strassenteppich(z, m, t):
     """Ganz normaler Spielteppich mit aufgedruckter Hafenstadt: Straßennetz mit Kreuzungen, Zebrastreifen und Kreisverkehr
     (Felder 'strassen' und 'kreisel' in den Zimmerdaten). Die Rennstrecke entsteht erst durch die Absperrungen
     ('sperren', gerechnet in absperrung.mjs). Dünn (0,3), weil der Kurs auf y = 0 liegt."""
-    hh = flach_hoehe(m)
+    hh = 0.08     # Unterlage dünn, darüber liegen die Drucklagen; LAGE spreizt sie, sonst flimmern sie im Spiel
+    LAGE = 8.5
     hb, ht = m['b'] / 2, m['t'] / 2
     x0, x1, z0, z1 = m['x'] - hb, m['x'] + hb, m['z'] - ht, m['z'] + ht
     t.klotz(m['x'], m['z'], hb, ht, 0, hh, 'TepGehweg', r=4, fo=0.12, n=4, m=1, unten=False)     # eingefasste Kante
@@ -709,11 +710,11 @@ def baue_strassenteppich(z, m, t):
     sb = m.get('strassenbreite', 10) / 2
     netz, kreisel = m.get('strassen', []), m.get('kreisel', [])
     def rect(cx, cz, w, d, mat, dy):
-        flaeche(t, [(cx - w, y + dy, cz - d), (cx + w, y + dy, cz - d), (cx + w, y + dy, cz + d), (cx - w, y + dy, cz + d)], mat, up)
+        flaeche(t, [(cx - w, y + dy * LAGE, cz - d), (cx + w, y + dy * LAGE, cz - d), (cx + w, y + dy * LAGE, cz + d), (cx - w, y + dy * LAGE, cz + d)], mat, up)
     def rund(cx, cz, r, mat, dy, n=14):
-        flaeche(t, [(cx + a, y + dy, cz + b) for a, b in kreis2(0, 0, r, n)], mat, up)
+        flaeche(t, [(cx + a, y + dy * LAGE, cz + b) for a, b in kreis2(0, 0, r, n)], mat, up)
     # Gehwege und Asphalt: jede Lage minimal höher als die vorige, damit an Kreuzungen nichts flimmert
-    band(-halb - 2.6, halb + 2.6, y + 0.003, 'TepGehweg')
+    band(-halb - 2.6, halb + 2.6, y + 0.003 * LAGE, 'TepGehweg')
     for k, (xa, za, xb, zb) in enumerate(netz):
         xa, xb, za, zb = max(xa, x0 + 1.2), min(xb, x1 - 1.2), max(za, z0 + 1.2), min(zb, z1 - 1.2)
         w, d = max((xb - xa) / 2, sb), max((zb - za) / 2, sb)
@@ -733,8 +734,8 @@ def baue_strassenteppich(z, m, t):
         for g in range(24):      # gestrichelter Innenring
             w = 2 * PI * g / 24
             a, b = w - 0.05, w + 0.05
-            flaeche(t, [(kx + math.cos(ww) * rr, y + 0.021, kz + math.sin(ww) * rr) for ww, rr in ((a, r - 0.2), (b, r - 0.2), (b, r + 0.2), (a, r + 0.2))], 'TepLinie', up)
-    band(-halb, halb, y + 0.017, 'TepStrasse')     # ausgerundete Kreuzungsecken
+            flaeche(t, [(kx + math.cos(ww) * rr, y + 0.021 * LAGE, kz + math.sin(ww) * rr) for ww, rr in ((a, r - 0.2), (b, r - 0.2), (b, r + 0.2), (a, r + 0.2))], 'TepLinie', up)
+    band(-halb, halb, y + 0.017 * LAGE, 'TepStrasse')     # ausgerundete Kreuzungsecken
     # Mittellinien und Zebrastreifen: gehören zu den Straßen, nicht zum Rennen. An Kreuzungen unterbrochen
     def kreuzt(x, zz, selbst, rand):
         for k, (xa, za, xb, zb) in enumerate(netz):
@@ -767,7 +768,7 @@ def baue_strassenteppich(z, m, t):
             vorher = jetzt
     # Absperrungen fürs Rennwochenende
     for x, zz, dx, dz, breit in m.get('sperren', []):
-        absperrgitter(t, x + dx * 0.3, zz + dz * 0.3, dx, dz, breit, hh)
+        absperrgitter(t, x + dx * 0.3, zz + dz * 0.3, dx, dz, breit, 0.25)
 
     # ---- Stadt zwischen den Straßen: nur dort, wo kein Gehweg und kein Kiesbett liegt
     kies = []
@@ -793,7 +794,7 @@ def baue_strassenteppich(z, m, t):
                 return False
         return not any(math.hypot(max(abs(q.x - cx) - w, 0), max(abs(q.z - cz) - d, 0)) < 6 for q in kies)
     def ecke(cx, cz, w, d, r, mat, dy):
-        flaeche(t, [(a, y + dy, b) for a, b in rundrechteck(cx, cz, w, d, r, 3)], mat, up)
+        flaeche(t, [(a, y + dy * LAGE, b) for a, b in rundrechteck(cx, cz, w, d, r, 3)], mat, up)
     def groesster(gx, gz, ux, uz, wmax, dmax, wmin, dmin):
         """Größtes freies Rechteck (halbe Maße) mit Mitte in gx ± ux, gz ± uz"""
         best = None
@@ -825,7 +826,7 @@ def baue_strassenteppich(z, m, t):
             rect(cx + sg * (w - 1.2) * 0.55, zz + 2.6, (w - 1.2) * 0.45, 0.45, 'KlotzNatur', 0.010)       # Steg
             bx, bl_ = cx + sg * (w - 1.2) * 0.42, min(3.6, w * 0.45)
             pts = [(-bl_, -1.1), (bl_ * 0.4, -1.1), (bl_, 0), (bl_ * 0.4, 1.1), (-bl_, 1.1)]
-            flaeche(t, [(bx - sg * a, y + 0.010, zz + b) for a, b in pts], 'TepLinie', up)
+            flaeche(t, [(bx - sg * a, y + 0.010 * LAGE, zz + b) for a, b in pts], 'TepLinie', up)
             rect(bx + sg * bl_ * 0.35, zz, bl_ * 0.35, 0.6, ['SpRot', 'SpBlau', 'SpGelb'][k % 3], 0.013)
     # Schwimmbad gleich oberhalb
     bad = groesster(80, 148, 5, 3, 9, 7, 4, 3)
