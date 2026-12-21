@@ -33,7 +33,7 @@ export default {
     { id: 'stuhl5', name: 'Stuhl', art: 'tisch', x: 242, z: 125, b: 22, t: 22, h: 23, details: 'Stuhl an der Stirnseite, Sitz h 23, Lehne h 45' },
     { id: 'regal', name: 'Bücherregal', art: 'block', x: 371, z: 235, b: 18, t: 90, h: 100, details: 'Hohes Bücherregal, Fächer auf 15 / 30 / 45 / 60 / 80, Bücher, Brettspiele, Pokal' },
     { id: 'kommode', name: 'Kommode', art: 'block', x: 280, z: 277, b: 100, t: 24, h: 40, details: 'Kommode mit Plattenspieler und Schallplatten' },
-    { id: 'korb', name: 'Zeitschriftenkorb', art: 'block', x: 262, z: 240, b: 20, t: 20, h: 16, details: 'Weidenkorb voller Zeitschriften' },
+    { id: 'korb', name: 'Zeitschriftenkorb', art: 'block', x: 243, z: 252, b: 16, t: 16, h: 16, details: 'Weidenkorb voller Zeitschriften' },
     { id: 'vase', name: 'Bodenvase', art: 'block', x: 324, z: 234, b: 12, t: 12, h: 45, details: 'Hohe Bodenvase mit Pampasgras, die Schnecke des Esstisch-Bergs windet sich um sie' },
   ],
   strecken: [
@@ -44,20 +44,19 @@ export default {
       start: { x: 111.5, z: 114.5, richtung: 0, hoehe: 1 },
       befehle: [['g', 34], ['K'], ['g', 6], ['s', 18, 1.6], ['g', 10], ['k', 90, 20], ['p', 34, 0], ['k', 90, 20], ['g', 30], ['B'], ['g', 20], ['O', -1], ['g', 20], ['K'], ['g', 6], ['T'], ['k', 180, 32], ['T'], ['g', 20]] },
 
-    // 2 Kartbahn auf dem Parkett unter dem Esstisch: Acht mit Brücke, zwei Haarnadel-Finger zwischen den Stuhlbeinen
-    { id: 'stuhlbeinacht', name: 'Stuhlbein-Acht', art: 'kart', breite: 10,
-      text: 'Kartbahn unterm Esstisch: eine Acht mit Brücke und zwei Haarnadeln zwischen den Stuhlbeinen',
-      vorbild: 'Suzuka-Kartbahn (Acht mit Brücke) und die Haarnadeln vom Erftlandring Kerpen',
-      start: { x: 332, z: 190.3, richtung: 180, hoehe: 0 },
+    // 2 Kartbahn auf dem Parkett unter dem Esstisch: Ecke an Ecke, zwei Haarnadel-Finger zwischen den Stuhlbeinen und eine Kehre unterm Tisch
+    { id: 'stuhlbeinkart', name: 'Stuhlbein-Kart', art: 'kart', breite: 10,
+      text: 'Kartbahn unterm Esstisch: Ecke an Ecke, zwei Haarnadel-Finger zwischen den Stuhlbeinen und eine Kehre unter der Tischplatte',
+      vorbild: 'Erftlandring Kerpen (Haarnadeln, Kurve an Kurve) und Lonato (enge Kehren)',
+      start: { x: 334, z: 190, richtung: 180, hoehe: 0 },
       befehle: [
-        ['g', 7.17], ['k', 90, 10], ['g', 15], ['k', -180, 9], ['g', 15], ['k', 90, 10], // untere Haarnadel zwischen den Stühlen
-        ['g', 18.5], ['k', 90, 14], ['g', 4], ['k', 45, 14],
-        ['h', 18, 2], ['g', 42], ['K'], ['g', 60], // die Diagonale unter der Brücke durch
-        ['k', -45, 14], ['g', 4], ['k', -90, 14],
-        ['g', 13], ['k', -90, 10], ['g', 15], ['k', 180, 9], ['g', 15], ['k', -90, 10], ['g', 14], // obere Haarnadel
-        ['K'], ['k', -90, 14], ['g', 4], ['k', -45, 14],
-        ['p', 44, 8], ['g', 32], ['p', 44, 0], // Brücke über die eigene Bahn
-        ['B'], ['k', 45, 14], ['g', 4], ['k', 90, 14], ['g', 1]] },
+        ['g', 8], ['K'], ['k', 90, 9], ['g', 12], ['k', -180, 9], ['g', 12], ['k', 90, 9], // untere Haarnadel zwischen den Stühlen
+        ['g', 28], ['k', 90, 12], // Ecke unter dem Stirnstuhl
+        ['g', 40], ['s', 16, 1.6], ['g', 58], ['k', 90, 12], // Gegengerade mit Kabelkante-Sprung
+        ['g', 18], ['k', 90, 9], ['g', 12], ['k', -180, 9], ['g', 12], ['k', 90, 9], ['g', 18], // obere Haarnadel
+        ['B'], ['k', 90, 12], ['g', 22], ['h', 18, 2], ['g', 4], ['k', 90, 12], // Kuppe am Fenster-Ende
+        ['g', 54], ['k', -180, 10], ['g', 26], ['K'], ['g', 28], // Kehre unter der Tischplatte
+        ['k', 90, 12], ['g', 26], ['k', 90, 12], ['g', 0.5]] },
 
     // 3 Grand Prix übers Sofa, über das Oval und den Couchtisch, am Fernseher vorbei (eine Acht: die Brücke kreuzt die Startgerade)
     { id: 'sofaring', name: 'Sofa-Ring', art: 'gp', breite: 10,
@@ -66,16 +65,18 @@ export default {
       start: { x: 60, z: 212, richtung: 0, hoehe: 0 },
       befehle: [
         ['g', 10], ['K'], ['g', 10], ['k', -30, 12], ['k', 60, 12], ['k', -30, 12], ['g', 30], // Start-Ziel mit Bus-Stop-Schikane
-        ['p', 70, 16], ['w', 180, 19, 30], // La Source: bergauf durch die Haarnadel
+        ['p', 70, 16], ['w', 90, 19, 23], ['g', 4], ['w', 90, 19, 30], // La Source: zwei Rechtsecken bergauf
         ['g', 30], ['p', 3, 22], // über die Armlehne, Sprung aufs Sitzpolster
-        ['g', 14], ['B'], ['g', 20], ['k', 90, 13], // über die Sitzkissen
-        ['w', -25, 45, 26], ['w', 25, 45, 30], // Eau Rouge / Raidillon: links-rechts bergauf über das Oval
-        ['g', 30], ['p', 3, 22], ['g', 33], // Sprung auf den Couchtisch
-        ['p', 20, 25], ['g', 75], // Kemmel: Brücke über das Oval und den Fernsehabend
-        ['k', -90, 12], ['g', 14], ['k', -30, 14], ['k', 30, 14], ['g', 20], ['K'], ['g', 22], // Les Combes
-        ['k', -90, 16], ['g', 28.61], ['h', 24, 3], ['g', 30], ['s', 20, 3], ['g', 33], // Lowboard: Kuppe und Zeitschriften-Schanze vor dem Fernseher
-        ['w', -45, 25, 12], ['g', 8], ['w', -45, 25, 0], // Pouhon: Doppellinks bergab
-        ['B'], ['g', 11.82]] },
+        ['g', 14], ['B'], ['g', 5], ['k', 90, 13], // über die Sitzkissen, rechts vom Sofa
+        ['w', -90, 12, 26], ['w', 90, 12, 30], // Eau Rouge / Raidillon: links-rechts bergauf über das Oval
+        ['g', 18], ['p', 3, 22], ['g', 33], // Sprung auf den Couchtisch
+        ['p', 20, 25], ['g', 51], // Kemmel: Brücke über das Oval und den Fernsehabend
+        ['k', -90, 12], ['g', 8], ['k', 90, 12], ['g', 4], ['k', -90, 12], ['g', 8], ['k', 90, 12], ['g', 4], ['k', -90, 12], // Les Combes, Malmedy, Rivage: Treppe über dem Pouf
+        ['K'], ['g', 6], ['k', -90, 14],
+        ['g', 38], ['h', 24, 3], ['g', 31.18], ['s', 20, 3], ['g', 33], // Lowboard: Kuppe und Zeitschriften-Schanze vor dem Fernseher
+        ['p', 3, 13], // Sprung vom Lowboard
+        ['w', -90, 25, 0], // Pouhon: weiter Linksbogen bergab
+        ['B'], ['g', 16.21]] },
 
     // 4 Bergstrecke: Schnecke um die Bodenvase, Karussell auf dem Esstisch, Skyline auf der Fensterbank, Esses hinunter
     { id: 'esstischberg', name: 'Esstisch-Berg', art: 'berg', breite: 10,
@@ -83,15 +84,15 @@ export default {
       vorbild: 'Mount Panorama Bathurst (Conrod, The Chase, Mountain Straight, Skyline, The Esses, The Dipper) mit dem Karussell der Nordschleife',
       start: { x: 245, z: 210, richtung: 0, hoehe: 0 },
       befehle: [
-        ['g', 10], ['B'], ['g', 10], ['k', 25, 14], ['k', -50, 14], ['k', 25, 14], ['g', 15], ['K'], ['g', 15], // Conrod mit The Chase
+        ['g', 4], ['B'], ['g', 4], ['k', 90, 10], ['g', 10], ['k', -90, 10], ['g', 10], ['k', -90, 10], ['g', 10], ['k', 90, 10], ['K'], ['g', 14], // Conrod und The Chase: Rechts-links-links-rechts um den Zeitschriftenkorb
         ['w', 270, 24, 28], // Schnecke um die Bodenvase, oben über die eigene Bahn
-        ['p', 70, 37], ['g', 39], // Mountain Straight über die Stuhlbein-Acht auf den Esstisch
+        ['p', 70, 37], ['g', 39], // Mountain Straight über das Stuhlbein-Kart auf den Esstisch
         ['w', 360, 14, 46], // Karussell auf dem Esstisch, um die Obstschale, über die eigene Einfahrt
         ['g', 40], ['p', 30, 43], ['g', 26], ['k', -90, 12], // zwischen den Stuhllehnen hinüber zur Fensterbank
         ['g', 20], ['K'], ['g', 32], ['k', -90, 12], // Skyline am Fenster
-        ['p', 50, 30], ['k', 20, 20], ['k', -40, 20], ['k', 20, 20], ['g', 6], // The Esses bergab
-        ['p', 3, 18], ['g', 10], ['p', 45, 0], // The Dipper: Sprung und steile Abfahrt
-        ['g', 25.57], ['k', -90, 14], ['g', 12.34]] }, // Forrest's Elbow
+        ['p', 30, 34], ['k', 90, 10], ['g', 6], ['k', -90, 10], ['g', 6], ['k', -90, 10], ['g', 6], ['k', 90, 10], // The Esses: Zickzack über dem Sessel
+        ['g', 4], ['p', 3, 22], ['g', 6], ['p', 70, 0], // The Dipper: Sprung und Abfahrt
+        ['g', 8], ['k', -90, 14], ['g', 10]] }, // Forrest's Elbow
 
     // 5 Stadtkurs bei Nacht zwischen Fernseher, Pouf und Sessel, unter Sofa-Ring und Esstisch-Berg durch
     { id: 'fernsehabend', name: 'Fernsehabend', art: 'sonder', breite: 10, nacht: true, kabel: true,

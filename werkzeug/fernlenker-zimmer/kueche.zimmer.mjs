@@ -37,39 +37,40 @@ export default {
     {
       id: 'arbeitsplatte', name: 'Arbeitsplatten-GP', art: 'gp',
       text: 'Grand Prix in Hüfthöhe: übers Spülbecken springen, am Herd vorbei, die Eau Rouge hinab und über die Kücheninsel',
-      vorbild: 'Spa-Francorchamps (La Source, Eau Rouge/Raidillon, Kemmel, Les Combes, Pouhon, Bus Stop)',
+      vorbild: 'Spa-Francorchamps (La Source, Eau Rouge/Raidillon, Kemmel, Les Combes, Malmedy, Pouhon, Stavelot, Bus Stop)',
       breite: 10,
       start: { x: 172, z: 19, richtung: 180, hoehe: 44 },
       befehle: [
         ['g', 16], ['K'], ['g', 10], ['s', 22, 3], ['g', 12], ['O', 1], ['g', 79],   // Start und Spülbecken-Sprung
         ['k', -90, 14],                                                                 // La Source
         ['g', 20], ['O', -1], ['g', 30], ['T'], ['g', 30], ['T'], ['K'], ['g', 20], ['O', 1], ['g', 30], ['B'], ['g', 22], // am Herd vorbei, durch die Küchenrolle
-        ['p', 12, -12], ['k', -50, 14], ['k', 30, 14], ['k', -70, 16], ['p', 48, 0],     // Eau Rouge und Raidillon
-        ['B'], ['g', 62], ['K'], ['k', 45, 12], ['k', -45, 12], ['g', 12],               // Kemmel, Les Combes
-        ['k', -45, 16], ['g', 8], ['k', -45, 16],                                        // Pouhon
-        ['g', 30], ['h', 24, 4], ['g', 54], ['k', -90, 14],                              // Kuppe, Stavelot
+        ['p', 12, -12], ['k', -90, 14], ['p', 48, 0],                                    // Eau Rouge und Raidillon
+        ['B'], ['g', 10], ['K'], ['k', 90, 11], ['k', -90, 11], ['g', 10],               // Kemmel, Les Combes (rechts-links)
+        ['k', -90, 11], ['k', 90, 11], ['g', 30],                                        // Malmedy (links-rechts)
+        ['k', -90, 16],                                                                  // Pouhon
+        ['g', 30], ['h', 24, 4], ['g', 36], ['k', -90, 14],                              // Kuppe, Stavelot
         ['g', 20], ['K'], ['g', 40], ['O', -1], ['g', 30], ['k', 180, 22],               // über die Insel, Kehre
         ['g', 20], ['k', -15, 40], ['k', 15, 40], ['g', 10], ['K'],                      // Blanchimont
-        ['k', 50, 11], ['k', -100, 11], ['k', 50, 11], ['g', 10],                       // Bus Stop
+        ['k', 90, 11], ['k', -180, 11], ['k', 90, 11], ['g', 12],                        // Bus Stop
         ['k', -180, 12.5], ['g', 22],
       ],
     },
     {
       id: 'fliesenkart', name: 'Fliesen-Kartbahn', art: 'kart',
-      text: 'Verwinkelte Kartbahn auf den Bodenfliesen: zwei Kehren, eine Schikane und eine Brücke über die eigene Bahn',
+      text: 'Verwinkelte Kartbahn auf den Bodenfliesen: Haken an Haken, zwei Kehren und eine Brücke über die eigene Bahn',
       vorbild: 'Kartbahn Kerpen (Erftlandring), als Acht mit Brücke wie in Suzuka',
       breite: 10,
       start: { x: 66, z: 274, richtung: 0, hoehe: 0 },
       befehle: [
-        ['g', 30], ['K'], ['g', 74],                                  // Start und Ziel an der Fußleiste
+        ['g', 33], ['K'], ['g', 74],                                  // Start und Ziel an der Fußleiste
         ['k', -90, 16],                                               // Kurve 1
-        ['g', 16], ['k', 35, 16], ['k', -35, 16], ['g', 10], ['B'], ['g', 56], // Schikane, unter dem Grand Prix durch
+        ['g', 10], ['k', -90, 10], ['k', 90, 10], ['g', 6], ['k', 90, 10], ['k', -90, 10], ['B'], ['g', 47], // Kerpen-Schikane, unter dem Grand Prix durch
         ['k', -180, 12],                                              // Kehre am Oval
         ['g', 20], ['k', 90, 12],
         ['p', 40, 10], ['g', 10], ['p', 40, 0],                       // Brücke über die eigene Bahn
         ['k', 90, 12], ['g', 10], ['k', 90, 12], ['g', 33], ['K'], ['k', 90, 12], // Schleife vorm Herd
         ['g', 40], ['O', 1], ['g', 31],                               // unter der Brücke durch
-        ['k', 90, 12], ['g', 32], ['k', -90, 12], ['k', -90, 11],     // Schlangenlinie zurück
+        ['k', 90, 12], ['g', 29], ['k', -90, 12], ['g', 3], ['k', -90, 11], // Schlangenlinie zurück
       ],
     },
     {
@@ -85,24 +86,24 @@ export default {
         ['k', 90, 12],                 // Griffins Bend
         ['g', 92],                     // über beide Stuhlsitze
         ['w', 180, 18, 37],            // The Cutting: Steilkurve hinauf auf den Tisch
-        ['g', 16], ['h', 22, 3], ['g', 50], // Skyline über die Tischplatte
-        ['k', -30, 14], ['p', 12, 30], ['k', 30, 14], ['k', -90, 12], ['g', 6.13], ['p', 24, 11], // The Esses, The Dipper
+        ['g', 8], ['h', 18, 3], ['k', 90, 10], ['k', -90, 10], ['g', 4], ['k', -90, 10], ['k', 90, 10], ['g', 22], // Skyline: Kuppe und Haken über die Tischplatte
+        ['k', -30, 14], ['p', 16, 31], ['k', 30, 14], ['k', -90, 12], ['p', 3, 21], ['g', 3], ['p', 26, 11], // The Esses, The Dipper (Sprung)
         ['k', -90, 12],                // Forrest’s Elbow, über die Mountain Straight
         ['g', 24], ['p', 40, 0], ['k', -25, 16], ['k', 50, 16], ['k', -25, 16], ['g', 20], // Conrod, The Chase
-        ['k', 180, 12], ['g', 22.66],  // Murray’s Corner
+        ['k', 90, 10], ['g', 4], ['k', 90, 10], ['g', 15],  // Murray’s Corner
       ],
     },
     {
       id: 'kuehlschrank', name: 'Kühlschrank-Karussell', art: 'sonder',
       text: 'Eiskalt: über den Flugplatz, eineinhalb Runden das Karussell hinauf und auf dem Glasboden durch den offenen Kühlschrank',
-      vorbild: 'Nürburgring-Nordschleife (Flugplatz, Schwalbenschwanz, Karussell)',
+      vorbild: 'Nürburgring-Nordschleife (Flugplatz, Schwalbenschwanz, Karussell, Hatzenbach, Pflanzgarten)',
       breite: 10, grip: 0.82, kalt: true,
       start: { x: 262, z: 100, richtung: 0, hoehe: 0 },
       befehle: [
-        ['g', 10], ['K'], ['s', 20, 3], ['g', 8],          // Flugplatz
-        ['k', -40, 14], ['k', 80, 14], ['k', -40, 14], ['g', 4], // Schwalbenschwanz
+        ['g', 6], ['K'], ['s', 20, 3], ['g', 8],          // Flugplatz
+        ['k', -90, 10], ['k', 90, 10], ['g', 4], ['k', 90, 10], ['k', -90, 10], // Schwalbenschwanz: Haken links-rechts, rechts-links
         ['w', -540, 18, 30],                               // Karussell, eineinhalb Runden hinauf
-        ['g', 40], ['B'], ['g', 64.13],                       // Hochbahn zum Kühlschrank
+        ['g', 16], ['B'], ['k', -90, 10], ['k', 90, 10], ['g', 8], ['k', 90, 10], ['k', -90, 10], ['g', 40], // Hochbahn mit Hatzenbach-Haken zum Kühlschrank
         ['k', 90, 14], ['g', 21.96], ['k', 180, 11], ['g', 10], // durch den Kühlschrank
         ['p', 3, 21], ['g', 16], ['p', 3, 11], ['g', 12], ['p', 3, 0], ['g', 11], ['k', -90, 14], ['g', 4], // Pflanzgarten: drei Sprünge hinab, unter der Hochbahn durch
       ],

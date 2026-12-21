@@ -28,14 +28,12 @@ export default {
       details: 'Gehwegplatten 30 × 30 cm in Splitt, von der Terrassenstufe zur Gerätehaus-Tür' },
     { id: 'hochbeet', name: 'Hochbeet', art: 'block', x: 350, z: 162, b: 40, t: 106, h: 36,
       details: 'Hochbeet aus Lärchenbohlen 2,1 × 0,8 m, 72 cm hoch, oben Erde mit Salat, Kohlrabi und Ringelblumen' },
-    { id: 'kraeuterspirale', name: 'Kräuterspirale', art: 'block', x: 318, z: 252, b: 16, t: 16, h: 40,
+    { id: 'kraeuterspirale', name: 'Kräuterspirale', art: 'block', x: 340, z: 258, b: 16, t: 16, h: 40,
       details: 'Kern der Kräuterspirale aus Natursteinen (80 cm hoch) mit Rosmarin oben; die Bahn ist der Steinweg, der sich zweimal herumwindet' },
-    { id: 'komposter', name: 'Komposter', art: 'block', x: 360, z: 272, b: 24, t: 24, h: 40,
-      details: 'Holz-Komposter 50 × 50 cm, 80 cm hoch, oben offen' },
     { id: 'teich', name: 'Teich', art: 'flach', x: 119, z: 226, b: 100, t: 30, h: 1,
       details: 'Folienteich 2 × 0,6 m mit Seerosen und Schilfrand, rundum Gehwegplatten (das Teich-Oval)' },
-    { id: 'vogeltraenke', name: 'Vogeltränke', art: 'block', x: 251, z: 205, b: 12, t: 12, h: 30,
-      details: 'Vogeltränke aus Stein auf Säule (60 cm), steht in der Rasenmitte zwischen Eau Rouge und Fagnes' },
+    { id: 'vogeltraenke', name: 'Vogeltränke', art: 'block', x: 225, z: 175, b: 12, t: 12, h: 30,
+      details: 'Vogeltränke aus Stein auf Säule (60 cm), steht in der Rasenmitte zwischen Raidillon und Blanchimont' },
   ],
   strecken: [
     // 1: das Oval aus Fernlenker 2.0, unverändert, jetzt rund um den Teich
@@ -51,9 +49,11 @@ export default {
       text: 'Verwinkelte Kartbahn auf den Terrassendielen: Haarnadeln, Schikane und zweimal unter Tisch und Stühlen durch',
       vorbild: 'Kartbahn Genk (Haarnadel-Tasche, Schikane auf der Gegengeraden) und Kerpen (enge Kehren)',
       breite: 10,
-      start: { x: 50, z: 100, richtung: 0, hoehe: 8 },
-      befehle: [['g', 32.05], ['B'], ['h', 20, 1.5], ['g', 60], ['k', -90, 14], ['g', 5.98], ['k', -90, 12], ['g', 20], ['k', 180, 10], ['g', 20], ['k', -90, 12], ['k', -90, 14],
-        ['g', 30], ['K'], ['k', -30, 15], ['k', 60, 15], ['k', -30, 15], ['g', 62], ['k', -90, 12], ['g', 10], ['k', -90, 12], ['g', 62], ['k', 180, 11], ['g', 20], ['O', 1], ['g', 32], ['k', -90, 11], ['k', -90, 11]] },
+      start: { x: 34, z: 102, richtung: 0, hoehe: 8 },
+      befehle: [['g', 6], ['k', -90, 10], ['g', 2], ['k', 90, 10], ['g', 7], ['k', 90, 10], ['g', 2], ['k', -90, 10],
+        ['B'], ['g', 30], ['h', 20, 1.5], ['g', 30], ['k', -90, 14], ['g', 52], ['k', -90, 14],
+        ['g', 20], ['K'], ['k', -90, 10], ['g', 20], ['k', 90, 10], ['g', 24], ['k', 90, 10], ['g', 20], ['k', -90, 10],
+        ['g', 44], ['k', -90, 12], ['O', 1], ['g', 56], ['k', -90, 12]] },
 
     // 3: großer Rasenkurs um den Teich, die Kemmel-Gerade ist ein Holzsteg quer über Teich und Oval
     { id: 'rasengp', name: 'Rasen-GP', art: 'gp',
@@ -61,15 +61,15 @@ export default {
       vorbild: 'Spa-Francorchamps (La Source, Eau Rouge/Raidillon, Kemmel, Les Combes, Pouhon, Bus Stop)',
       breite: 11,
       start: { x: 50, z: 142, richtung: 0, hoehe: 0 },
-      befehle: [['g', 30], ['K'], ['g', 100],
-        ['k', 40, 26], ['k', -25, 20], ['w', 85, 34, 8], ['w', 80, 34, 14],   // Eau Rouge / Raidillon
-        ['B'], ['g', 145],                                                    // Kemmel: Steg über den Teich
-        ['k', -60, 22], ['k', -120, 32], ['p', 44, 0],                        // Les Combes, bergab
-        ['g', 40], ['k', -30, 16], ['k', 60, 16], ['k', -30, 16], ['g', 70],  // Malmedy-Schikane
-        ['k', -45, 24], ['k', -45, 24],                                       // Pouhon
-        ['g', 30], ['K'], ['k', 25, 20], ['k', -50, 20], ['k', 25, 20], ['g', 50.18], // Fagnes
-        ['k', -90, 18], ['g', 150.37],                                        // Blanchimont
-        ['B'], ['k', 40, 12], ['k', -80, 12], ['k', 40, 12], ['g', 20],       // Bus Stop
+      befehle: [['g', 25], ['K'], ['g', 70],
+        ['k', 30, 18], ['k', -30, 18], ['w', 90, 22, 7], ['p', 38, 12], ['w', 90, 22, 14],    // Eau Rouge / Raidillon
+        ['B'], ['g', 120],                                                       // Kemmel: Steg über den Teich
+        ['k', -60, 22], ['k', -120, 28], ['p', 44, 0],                           // Les Combes, bergab
+        ['g', 95], ['k', -90, 12], ['g', 8], ['k', 90, 12], ['g', 6], ['k', 90, 12], ['g', 8], ['k', -90, 12], // Malmedy und Rivage
+        ['g', 4], ['k', -45, 22], ['k', -45, 22],                                // Pouhon
+        ['g', 40], ['K'], ['k', -90, 10], ['k', 90, 10], ['g', 50],             // Fagnes / Stavelot
+        ['k', -90, 18], ['g', 140],                                              // Blanchimont
+        ['B'], ['k', 40, 12], ['k', -80, 12], ['k', 40, 12], ['g', 20],          // Bus Stop
         ['k', -180, 10]] },                                                   // La Source
 
     // 4: zwei Runden die Kräuterspirale hinauf, über das Hochbeet und den Berg hinunter
@@ -78,14 +78,14 @@ export default {
       vorbild: 'Mount Panorama Bathurst (Mountain, Skyline, The Esses, Conrod, The Chase) mit Nordschleifen-Karussell',
       breite: 10,
       start: { x: 300, z: 170, richtung: 90, hoehe: 0 },
-      befehle: [['g', 15], ['k', -25, 15], ['k', 50, 15], ['k', -25, 15], ['g', 10],  // The Chase
+      befehle: [['g', 6], ['k', -90, 10], ['g', 2], ['k', 90, 10], ['g', 30],              // The Chase: Haken nach links
         ['k', -90, 14], ['g', 4],                                              // Murray's Corner
         ['K'], ['w', 720, 18, 34],                                             // Kräuterspirale: zweimal herum, 34 hoch
-        ['g', 18], ['w', -90, 12, 36],                                         // aufs Hochbeet
-        ['g', 10], ['k', -20, 20], ['k', 40, 20], ['k', -20, 20], ['g', 10], ['k', 20, 20], ['k', -40, 20], ['k', 20, 20], // The Esses
-        ['B'], ['g', 16], ['h', 20, 2], ['g', 10],                             // Skyline-Kuppe
-        ['w', -90, 14, 30], ['p', 20, 24], ['w', -90, 14, 16],                 // The Dipper, Forrest's Elbow
-        ['p', 40, 0], ['s', 18, 3], ['g', 10.38]] },                           // Conrod mit Sprung
+        ['g', 8], ['w', -90, 12, 36],                                          // Mountain: aufs Hochbeet
+        ['g', 26], ['k', -90, 10], ['k', 90, 10], ['g', 24], ['k', 90, 10], ['k', -90, 10], // The Esses: zwei Haken über das Beet
+        ['B'], ['g', 8], ['h', 16, 2], ['g', 6],                               // Skyline-Kuppe
+        ['w', -90, 14, 30], ['p', 32, 22], ['w', -90, 14, 10],                 // The Dipper, Forrest's Elbow
+        ['p', 30, 0], ['s', 16, 3], ['g', 16]] },                           // Conrod mit Sprung
 
     // 5: Sonderstrecke hoch über der Terrasse: auf dem Gartentisch, eine Acht mit Kreuzung über sich selbst
     { id: 'tischflug', name: 'Gartentisch-Flug', art: 'sonder',
@@ -93,10 +93,12 @@ export default {
       vorbild: 'Suzuka (Acht mit Überführung) und Macau (enge Melco-Haarnadel, Bergab-Passage)',
       breite: 10, auge: 'regentonne',
       start: { x: 130, z: 70, richtung: 180, hoehe: 45 },
-      befehle: [['g', 20], ['s', 16, 3], ['g', 14], ['K'], ['k', 180, 12],       // Tisch: Sprung über die Fuge, Melco-Haarnadel
-        ['g', 58], ['p', 90, -32],                                             // Sturzflug über die Kartbahn
-        ['k', 30, 30], ['g', 16], ['k', -30, 30], ['g', 6],
+      befehle: [['g', 20], ['s', 16, 3], ['g', 6], ['K'], ['k', 90, 11], ['g', 2], ['k', 90, 11],    // Tisch: Sprung über die Fuge, Melco-Haarnadel in zwei Ecken
+        ['g', 61], ['p', 100, -32],                                             // Sturzflug über die Kartbahn
+        ['k', 90, 10], ['k', -90, 10], ['g', 6],                              // Haken zur Regentonne
         ['B'], ['w', -360, 21, 0],                                             // Spirale um die Regentonne, unter sich selbst durch
-        ['g', 6], ['k', 180, 14], ['g', 20], ['k', 45, 24], ['g', 8.44], ['k', -45, 24], ['g', 93.94]] },
+        ['g', 6], ['k', 90, 14], ['g', 4], ['k', 90, 14], ['g', 10],           // Wende vor dem Gerätehaus
+        ['k', 90, 10], ['k', -90, 10], ['g', 16], ['k', -90, 10], ['k', 90, 10], ['g', 16], ['k', 90, 10], ['k', -90, 10], // Treppe über die Terrasse
+        ['g', 40]] },
   ],
 };

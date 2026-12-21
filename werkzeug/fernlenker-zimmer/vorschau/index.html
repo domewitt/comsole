@@ -106,8 +106,9 @@ function schild(text) {
   g.font = '600 34px Rubik, sans-serif'; g.fillStyle = '#ffffffd8'; g.beginPath(); g.roundRect(0, 0, w, 50, 14); g.fill();
   g.fillStyle = '#222'; g.textBaseline = 'middle'; g.fillText(text, 12, 27);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
-  s.scale.set(w / 50 * 7, 7, 1); s.renderOrder = 10; return s;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true, sizeAttenuation: false }));
+  s.scale.set(w / 50 * 0.032, 0.032, 1); // feste Größe auf dem Schirm
+  s.renderOrder = 10; return s;
 }
 function moebelFarbe(m, zid) {
   const n = (m.id + ' ' + (m.name || '')).toLowerCase();
@@ -240,6 +241,14 @@ const auto = new THREE.Group();
   const d = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.7, 1.4), mat('#1d2a3a', { roughness: 0.1 })); d.position.set(0, 1.7, -0.2);
   auto.add(k, d);
   for (const [x, zz] of [[-1.2, 1.1], [1.2, 1.1], [-1.2, -1.1], [1.2, -1.1]]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.5, 12), mat('#111')); r.rotation.z = Math.PI / 2; r.position.set(x, 0.6, zz); auto.add(r); } }
+// Gegen Verdecken: 1) Umriss, der nur dort erscheint, wo etwas vor dem Auto liegt (Tiefentest „dahinter“),
+// als etwas größerer, abgerundeter Körper, damit das Auto sich nicht selbst verdeckt. 2) Marke über dem Auto, immer sichtbar.
+{ const geist = new THREE.Mesh(new THREE.CapsuleGeometry(1.45, 1.6, 4, 12).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffb066', transparent: true, opacity: 0.75, depthFunc: THREE.GreaterDepth, depthWrite: false }));
+  geist.position.y = 1.2; geist.scale.set(1, 0.75, 1); geist.renderOrder = 5; auto.add(geist);
+  const marke = new THREE.Group(); marke.name = 'marke';
+  const spitze = new THREE.Mesh(new THREE.ConeGeometry(1, 1.8, 3).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: '#ff8a1a', depthTest: false }));
+  const rand = new THREE.Mesh(new THREE.ConeGeometry(1.35, 2.3, 3).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: '#ffffff', depthTest: false }));
+  spitze.renderOrder = 21; rand.renderOrder = 20; rand.position.y = 0.15; marke.add(rand, spitze); auto.add(marke); }
 auto.visible = false; szene.add(auto);
 let wahl = -1, s0 = 0;
 
@@ -326,6 +335,8 @@ function schritt(jetzt) {
     const b = welt.bahnen[wahl]; s0 += dt * 70;
     const a = wo(b, s0), n = wo(b, s0 + 3);
     auto.position.copy(a.p); auto.lookAt(n.p);
+    { const m = auto.getObjectByName('marke'), d = kamera.position.distanceTo(a.p), k = Math.max(1, d / 90); // gleich groß auf dem Schirm
+      m.visible = !mitfahren; m.scale.setScalar(k); m.position.y = 4 + 3 * k + Math.sin(jetzt / 250) * 0.6 * k; m.rotation.y = jetzt / 600; }
     if (mitfahren) {
       hinter.copy(wo(b, s0 - 16).p); vor.copy(wo(b, s0 + 14).p);
       kamera.position.lerp(hinter.setY(Math.max(hinter.y, a.p.y) + 7), Math.min(1, dt * 5));
@@ -347,6 +358,7 @@ function schritt(jetzt) {
   requestAnimationFrame(schritt);
 }
 requestAnimationFrame(schritt);
+window.vorschau = { setze: (s) => { s0 = s; } }; // für Bildschirmfotos beim Prüfen
 }
 </script>
 </body>
