@@ -5,79 +5,46 @@
 // Brücken, Kisten, Turbo-Felder, Tribüne mit Publikum und die Landschaft drumherum.
 import * as THREE from 'three';
 import * as T from './textur.js';
+import { baueUnterbau } from './unterbau.js';
+import { baueBande, baueTunnel, baueZimmer, rollendeBaelle, DINGE, STREU } from './bastel.js';
 
-// ---------- Themen ----------
+// ---------- Themen: die fünf Zimmer ----------
+// fahrbahn/boden: Texturen (textur.js), wand: woraus die Bande ist, sockel: woraus Rampen und Brücken sind,
+// tunnel: woraus die Tunnelbögen sind, deko: Riesen-Gegenstände drumherum (bastel.js), innen: Zimmer mit Wänden.
 const THEMEN = {
-  hinterhof: {
-    fahrbahn: 'asphalt', boden: 'gras', kerbe: ['#d8352b', '#f5f5f0'], wand: 'reifen', sockel: '#6b5a45', maehen: true,
+  garten: {
+    fahrbahn: 'bretter', boden: 'gras', kerbe: ['#e8453c', '#f5f5f0'], wand: 'topf', sockel: 'holz', tunnel: 'tonrohr', randstein: 'ziegel', rampe: 'brett', maehen: true, glanz: 0.75,
     himmel: ['#5b9be0', '#d7ebff'], nebel: '#cfe4f7',
     sonne: { farbe: '#fff1d6', staerke: 3.2, richtung: [-0.55, 1, 0.45] }, umgebung: ['#cfe6ff', '#3f6b2a', 0.9],
-    deko: [['baum', 34], ['busch', 50], ['blumen', 40], ['huetchen', 24], ['gras', 1400], ['teich', 1], ['zaun', 1], ['schuppen', 2]], grip: 1, bloom: 0.25,
+    deko: [['grashalm', 900], ['gaensebluemchen', 50], ['kiesel', 40], ['blumentopf', 10], ['giesskanne', 2], ['gartenzwerg', 6], ['schlauch', 2], ['kohl', 12], ['teich', 1], ['zaun', 1]], grip: 0.98, bloom: 0.25,
   },
-  duene: {
-    fahrbahn: 'sand', boden: 'duene', kerbe: ['#2f6fd6', '#f5f5f0'], wand: 'heu', sockel: '#b88a52',
-    himmel: ['#3f8fd6', '#ffe1ad'], nebel: '#f3d9ae',
-    sonne: { farbe: '#ffe0b0', staerke: 3.6, richtung: [0.6, 0.85, 0.35] }, umgebung: ['#ffe9c9', '#a8783f', 0.8],
-    deko: [['kaktus', 30], ['fels', 40], ['palme', 16], ['huetchen', 16], ['schirm', 6], ['teich', 1]], grip: 0.86, bloom: 0.25,
+  wohnzimmer: {
+    fahrbahn: 'krepp', boden: 'teppich', kerbe: ['#f1e2b4', '#d8c48e'], wand: 'buecher', sockel: 'buecher', tunnel: 'buch', randstein: 'lineal', rampe: 'buchdeckel', innen: ['#e9dcc0', '#dccaa4'], glanz: 0.9,
+    himmel: ['#f3e6cc', '#d9c4a0'], nebel: '#e4d3b2',
+    sonne: { farbe: '#ffe2b0', staerke: 2.8, richtung: [0.6, 1, 0.3] }, umgebung: ['#fff0d6', '#7a3a2a', 1.0],
+    deko: [['sofa', 1], ['pflanze', 3], ['zeitschrift', 8], ['buchstapel', 6], ['tasse', 3], ['kissen', 4], ['fernbedienung', 2], ['wollknaeuel', 3]], grip: 1.02, bloom: 0.2,
   },
-  baustelle: {
-    fahrbahn: 'erde', boden: 'kies', kerbe: ['#f0c419', '#1c1c1c'], wand: 'beton', sockel: '#8b8780',
-    himmel: ['#7ea7c9', '#e7e1d2'], nebel: '#dcd5c4',
-    sonne: { farbe: '#fff0d6', staerke: 3.0, richtung: [-0.4, 1, 0.5] }, umgebung: ['#e6e6e6', '#6a5a45', 0.9],
-    deko: [['container', 14], ['fass', 36], ['rohr', 6], ['huetchen', 40], ['sandhaufen', 10], ['kran', 1], ['palette', 14], ['bagger', 2]], grip: 0.93, bloom: 0.25,
+  kueche: {
+    fahrbahn: 'backpapier', boden: 'fliesen', kachel: 30, kerbe: ['#e8453c', '#ffffff'], wand: 'dosen', sockel: 'holz', tunnel: 'rolle', randstein: 'karo', rampe: 'schneidebrett', innen: ['#f3efe2', '#e2dac2'], glanz: 0.85,
+    himmel: ['#fbf6ea', '#e6dcc4'], nebel: '#efe6d2',
+    sonne: { farbe: '#fff4e0', staerke: 3.0, richtung: [-0.4, 1, 0.55] }, umgebung: ['#ffffff', '#8a5a3a', 1.0],
+    deko: [['apfel', 10], ['zucker', 16], ['tasse', 4], ['topf', 2], ['kochloeffel', 3], ['kruemel', 60], ['kuehlschrank', 1], ['erbse', 30]], grip: 0.93, bloom: 0.2,
   },
-  eis: {
-    fahrbahn: 'eis', boden: 'schnee', kerbe: ['#2d5fd0', '#ffffff'], wand: 'schnee', sockel: '#d6e4f0',
-    himmel: ['#8db3d9', '#f1f6fb'], nebel: '#e8f0f8',
-    sonne: { farbe: '#f4f8ff', staerke: 2.1, richtung: [0.4, 0.8, 0.6] }, umgebung: ['#dfeaf7', '#6d8299', 0.75],
-    deko: [['tanne', 70], ['schneemann', 8], ['fels', 14], ['huette', 3], ['teich', 1]], grip: 0.5, bloom: 0.3,
+  spielzimmer: {
+    fahrbahn: 'spielstrasse', boden: 'puzzle', kachel: 44, kerbe: ['#ffd23f', '#3a8ce0'], wand: 'bausteine', sockel: 'bauklotz', tunnel: 'bogen', randstein: 'noppen', rampe: 'grundplatte', innen: ['#d8ecf7', '#c3dff0'], glanz: 0.95,
+    himmel: ['#e6f4fb', '#c6e0ef'], nebel: '#d6eaf5',
+    sonne: { farbe: '#ffffff', staerke: 3.0, richtung: [0.45, 1, 0.5] }, umgebung: ['#ffffff', '#5a6a9a', 1.0],
+    deko: [['bauklotz', 34], ['wuerfel', 6], ['teddy', 2], ['buntstift', 12], ['murmel', 24], ['ball', 3], ['kreisel', 3]], grip: 1, bloom: 0.25,
   },
-  nacht: {
-    fahrbahn: 'nacht', boden: 'pflaster', kerbe: ['#ff3fa4', '#1d1e2a'], wand: 'leitplanke', sockel: '#262838', nacht: true,
-    himmel: ['#05060f', '#2a1f4a'], nebel: '#120f24',
-    sonne: { farbe: '#9fb0ff', staerke: 0.9, richtung: [0.3, 1, 0.4] }, umgebung: ['#6a70b0', '#1a1420', 0.9],
-    deko: [['laterne', 0], ['parkdeck', 1], ['geparkt', 14], ['hochhaus', 26], ['neonschild', 6]], grip: 1.04, bloom: 1.1,
+  bad: {
+    fahrbahn: 'mosaik', boden: 'badfliesen', kachel: 26, kerbe: ['#ffffff', '#2d7fd0'], wand: 'handtuch', sockel: 'fliese', tunnel: 'klorolle', randstein: 'zahnpasta', rampe: 'seife', innen: ['#cfe5e8', '#b7d6db'], glanz: 0.38,
+    himmel: ['#f1fafb', '#d2e8ea'], nebel: '#e2f1f3',
+    sonne: { farbe: '#f4fbff', staerke: 2.2, richtung: [0.3, 1, 0.6] }, umgebung: ['#ffffff', '#5a8a9a', 0.75],
+    deko: [['klopapier', 6], ['ente', 6], ['seife', 6], ['shampoo', 7], ['zahnbecher', 2], ['badematte', 1], ['pfuetze', 8], ['wanne', 1]], grip: 0.8, bloom: 0.12,
   },
 };
 
-// ---------- Strecken (kompakt, damit die ganze Strecke ins Bild passt) ----------
-function baustellenAcht() {
-  const p = [];
-  for (let k = 0; k < 24; k++) {
-    const t = 0.35 + (k / 24) * Math.PI * 2;
-    const u = Math.min(1, Math.max(0, (-Math.cos(t) - 0.05) / 0.55));
-    p.push([70 * Math.sin(t), 40 * Math.sin(2 * t), 6.5 * u * u * (3 - 2 * u)]);
-  }
-  return p;
-}
-
-export const STRECKEN = [
-  {
-    id: 'hinterhof', name: 'Hinterhof-Ring', text: 'Asphalt im Garten, viel Grip, enge Haarnadeln', thema: 'hinterhof', breite: 10,
-    punkte: [[-40, -32], [10, -32], [44, -31], [62, -22], [64, -6], [54, 2], [36, -4], [22, -10], [8, -6], [4, 8], [16, 20], [40, 18], [58, 19], [72, 28], [66, 42], [46, 45], [20, 40], [-10, 36], [-24, 22], [-40, 28], [-56, 38], [-70, 28], [-70, 0], [-62, -24]],
-    kisten: [0.2, 0.47, 0.75], turbos: [[0.06, 0], [0.62, 0]],
-  },
-  {
-    id: 'duene', name: 'Dünensprung', text: 'Sandpiste mit drei Schanzen', thema: 'duene', breite: 10,
-    punkte: [[-50, -34, 0], [-10, -34, 0], [8, -34, 2.2], [20, -34, 0], [48, -32, 0], [66, -18, 0], [60, 0, 0], [40, 4, 0], [26, 14, 1.8], [36, 26, 0], [58, 28, 0], [72, 38], [66, 51], [48, 53, 0], [20, 48, 0], [-6, 40, 0], [-20, 24, 0], [-14, 8, 0], [-28, -4, 0], [-50, 0, 2.4], [-62, 8, 0.2], [-72, 0, 0], [-70, -24, 0]],
-    kisten: [0.17, 0.45, 0.72], turbos: [[0.03, 0], [0.38, 0], [0.88, 0]],
-  },
-  {
-    id: 'baustelle', name: 'Baustellen-Acht', text: 'Eine Acht mit Brücke über die Kreuzung', thema: 'baustelle', breite: 10,
-    punkte: baustellenAcht(),
-    kisten: [0.15, 0.4, 0.65, 0.9], turbos: [[0.28, 0], [0.78, 0]],
-  },
-  {
-    id: 'eis', name: 'Eiskanal', text: 'Glatteis: früh lenken, sanft Gas geben', thema: 'eis', breite: 12,
-    punkte: [[-56, -32, 0], [20, -32, 0], [58, -27, 0.5], [72, -6, 1.5], [58, 16, 2.5], [64, 40, 2.5], [44, 56, 2], [12, 50, 1.2], [-6, 30, 0.5], [-28, 42, 0.5], [-56, 52, 0.4], [-76, 32, 0.2], [-62, 10, 0], [-74, -14, 0]],
-    kisten: [0.22, 0.5, 0.78], turbos: [[0.05, 0], [0.6, 0]],
-  },
-  {
-    id: 'nacht', name: 'Neonhafen', text: 'Nachts auf dem Parkdeck, kurvig und lang', thema: 'nacht', breite: 10,
-    punkte: [[-50, -36], [30, -36], [58, -34], [70, -22], [60, -10], [40, -12], [24, -17], [8, -14], [4, -2], [20, 8], [48, 10], [70, 22], [68, 38], [50, 46], [30, 38], [14, 28], [-2, 34], [-6, 48], [-30, 52], [-46, 40], [-34, 24], [-18, 14], [-24, -2], [-46, 4], [-66, 18], [-78, 6], [-72, -22]],
-    kisten: [0.13, 0.36, 0.6, 0.83], turbos: [[0.04, 0], [0.5, 0]],
-  },
-];
+export { STRECKEN } from './welten.js';
 
 export const BANDE_ABSTAND = 2.6; // so weit hinter dem Fahrbahnrand steht die Bande
 const KERBE = 1.1;
@@ -85,7 +52,10 @@ const R_MIN = 8.5;
 
 // ---------- Bau ----------
 export function baueStrecke(def, qualitaet = 1) {
-  const thema = THEMEN[def.thema];
+  const thema = { ...THEMEN[def.thema], ...(def.ueber || {}), ...(def.grip ? { grip: def.grip } : {}), ...(def.nacht ? { nacht: true } : {}) };
+  if (thema.nacht) Object.assign(thema, { // Licht aus: nur Fernseher und Lichterkette leuchten
+    sonne: { farbe: '#8fa8ff', staerke: 0.35, richtung: [0.3, 1, 0.5] }, umgebung: ['#4a5a9a', '#2a1a1a', 0.35], himmel: ['#141826', '#0a0c14'], nebel: '#0e1018',
+  });
   const gruppe = new THREE.Group();
   const W = def.breite, halb = W / 2;
   const kurve = new THREE.CatmullRomCurve3(def.punkte.map((p) => new THREE.Vector3(p[0], (p[2] || 0) + 0.06, p[1])), true, 'centripetal');
@@ -175,19 +145,26 @@ export function baueStrecke(def, qualitaet = 1) {
 
   // Fahrbahn
   const fb = T.fahrbahnSatz(thema.fahrbahn);
-  const eis = thema.fahrbahn === 'eis';
   const strassenMat = new THREE.MeshStandardMaterial({
     map: fb.map, normalMap: fb.normalMap, normalScale: new THREE.Vector2(0.6, 0.6),
-    roughness: eis ? 0.12 : thema.nacht ? 0.32 : thema.fahrbahn === 'asphalt' ? 0.82 : 0.95, metalness: eis ? 0.1 : thema.nacht ? 0.15 : 0,
-    envMapIntensity: thema.nacht ? 1.4 : eis ? 0.9 : 0.35,
+    roughness: thema.glanz, metalness: thema.glanz < 0.4 ? 0.05 : 0, envMapIntensity: thema.glanz < 0.4 ? 1.1 : 0.35,
   });
   strassenMat.userData.spiegelt = true;
   const fahrbahn = new THREE.Mesh(band(-halb, halb, 0, 8), strassenMat);
   fahrbahn.receiveShadow = true;
   gruppe.add(fahrbahn);
 
+  // Rampen und Brücken: eigenes Brett obendrauf (Buchdeckel, Schneidebrett, Bausteinplatte ...), mit sichtbarer Kante
+  if (thema.rampe) {
+    const hochR = (k) => P[k].y > 0.35 && P[(k + 1) % N].y > 0.35;
+    const rampeMat = new THREE.MeshStandardMaterial({ map: T.rampe(thema.rampe), roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const r = new THREE.Mesh(band(-halb - 0.35, halb + 0.35, 0.03, 4, 1, hochR), rampeMat);
+    r.receiveShadow = true; gruppe.add(r);
+    for (const sg of [-1, 1]) { const k = new THREE.Mesh(wand(sg * (halb + 0.35), (y) => y - 0.25, (y) => y + 0.03, 4, hochR), rampeMat); k.castShadow = schatten; gruppe.add(k); }
+  }
+
   // Randsteine nur in den Kurven, wie an echten Strecken
-  const kerbeMat = new THREE.MeshStandardMaterial({ map: T.kerbe(...thema.kerbe), roughness: 0.6, emissive: thema.nacht ? '#ff3fa4' : '#000000', emissiveIntensity: thema.nacht ? 0.5 : 0 });
+  const kerbeMat = new THREE.MeshStandardMaterial({ map: thema.randstein ? T.kerbeArt(thema.randstein) : T.kerbe(...thema.kerbe), roughness: 0.6 });
   // Randstein dort, wo die Krümmung in der Nähe groß genug ist (mit etwas Vorlauf vor und nach der Kurve)
   const kurvig = new Uint8Array(N);
   for (let i = 0; i < N; i++) if (Math.abs(kruemmung[i]) > 0.28) for (let k = -3; k <= 14; k++) kurvig[(i + k + N) % N] = 1;
@@ -197,14 +174,14 @@ export function baueStrecke(def, qualitaet = 1) {
   }
   // Seitenstreifen bis zur Bande
   const bs = T.bodenSatz(thema.boden);
-  const randMat = new THREE.MeshStandardMaterial({ map: bs.map, normalMap: bs.normalMap, roughness: 1, color: thema.nacht ? '#9aa0b8' : '#dddddd' });
+  const randMat = new THREE.MeshStandardMaterial({ map: bs.map, normalMap: bs.normalMap, roughness: 1, color: '#dddddd' });
   bs.map.repeat.set(1, 1);
   for (const s of [-1, 1]) {
     const r = new THREE.Mesh(band(s * halb, s * (halb + BANDE_ABSTAND + 0.8), -0.015, 16, 0.25), randMat);
     r.receiveShadow = true; gruppe.add(r);
   }
   // Sockel unter erhöhten Stellen (Schanzen, Hügel, Brücke)
-  const sockelMat = new THREE.MeshStandardMaterial({ color: thema.sockel, roughness: 0.95 });
+  const sockelMat = new THREE.MeshStandardMaterial({ map: T.sockel(def.sockel || thema.sockel), roughness: 0.85 });
   const hoch = (k) => P[k].y > 0.25 || P[(k + 1) % N].y > 0.25;
   for (const s of [-1, 1]) {
     const q = s * (halb + BANDE_ABSTAND + 0.8);
@@ -214,10 +191,10 @@ export function baueStrecke(def, qualitaet = 1) {
   const unter = new THREE.Mesh(band(halb + BANDE_ABSTAND + 0.8, -(halb + BANDE_ABSTAND + 0.8), -1.2, 8, 1, (k) => P[k].y > 3), sockelMat);
   gruppe.add(unter);
   // Brückenpfeiler
-  const pfeilerGeo = new THREE.CylinderGeometry(0.7, 0.9, 1, 12);
+  const pfeilerGeo = new THREE.BoxGeometry(1.6, 1, 1.6);
   for (let i = 0; i < N; i += 6) {
     const p = P[i];
-    if (p.y < 3) continue;
+    if (p.y < 3 || def.kreuz) continue;
     for (const q of [-(halb + 1.5), halb + 1.5]) {
       const x = p.x + R[i].x * q, z = p.z + R[i].z * q;
       let frei = true;
@@ -238,21 +215,23 @@ export function baueStrecke(def, qualitaet = 1) {
   const rand0 = halb + BANDE_ABSTAND + 1;
   strecke.grenzen = { minX: minX - rand0, maxX: maxX + rand0, minZ: minZ - rand0, maxZ: maxZ + rand0, mitteX: (minX + maxX) / 2, mitteZ: (minZ + maxZ) / 2 };
   const gz = strecke.grenzen;
+  baueUnterbau(strecke, qualitaet);
+  const unten = strecke.unten;
   const groesse = Math.max(gz.maxX - gz.minX, gz.maxZ - gz.minZ) + 260;
-  const bodenTex = bs.map.clone(); bodenTex.needsUpdate = true; bodenTex.repeat.set(groesse / 16, groesse / 16);
-  const bodenRel = bs.normalMap.clone(); bodenRel.needsUpdate = true; bodenRel.repeat.set(groesse / 16, groesse / 16);
-  const bodenMesh = new THREE.Mesh(new THREE.PlaneGeometry(groesse, groesse), new THREE.MeshStandardMaterial({ map: bodenTex, normalMap: bodenRel, roughness: 1, color: thema.nacht ? '#a0a6c0' : '#ffffff' }));
+  const bodenTex = bs.map.clone(); bodenTex.needsUpdate = true; bodenTex.repeat.set(groesse / (thema.kachel || 16), groesse / (thema.kachel || 16));
+  const bodenRel = bs.normalMap.clone(); bodenRel.needsUpdate = true; bodenRel.repeat.set(groesse / (thema.kachel || 16), groesse / (thema.kachel || 16));
+  const bodenMesh = new THREE.Mesh(new THREE.PlaneGeometry(groesse, groesse), new THREE.MeshStandardMaterial({ map: bodenTex, normalMap: bodenRel, roughness: 1, color: '#ffffff' }));
   bodenMesh.rotation.x = -Math.PI / 2;
-  bodenMesh.position.set(gz.mitteX, -0.03, gz.mitteZ);
+  bodenMesh.position.set(gz.mitteX, unten - 0.03, gz.mitteZ);
   bodenMesh.receiveShadow = true;
   gruppe.add(bodenMesh);
   if (thema.maehen) { // gemähte Streifen im Rasen
     const m = new THREE.Mesh(new THREE.PlaneGeometry(gz.maxX - gz.minX + 120, gz.maxZ - gz.minZ + 80), new THREE.MeshStandardMaterial({ map: T.maehStreifen(18), transparent: true, depthWrite: false, roughness: 1 }));
-    m.rotation.x = -Math.PI / 2; m.position.set(gz.mitteX, -0.025, gz.mitteZ); m.receiveShadow = true; m.renderOrder = -1;
+    m.rotation.x = -Math.PI / 2; m.position.set(gz.mitteX, unten - 0.025, gz.mitteZ); m.receiveShadow = true; m.renderOrder = -1;
     gruppe.add(m);
   }
 
-  baueBanden(strecke, qualitaet, versatz);
+  baueBande(strecke, qualitaet, versatz, langsDerBande);
   baueStart(strecke, qualitaet);
 
   // ---- Turbo-Felder ----
@@ -277,6 +256,8 @@ export function baueStrecke(def, qualitaet = 1) {
       strecke.kisten.push({ i, quer: q, x: P[i].x + R[i].x * q, y: P[i].y + 1, z: P[i].z + R[i].z * q });
     }
   }
+
+  baueTunnel(strecke, qualitaet);
 
   // ---- Licht ----
   strecke.himmel = T.himmel(...thema.himmel);
@@ -305,8 +286,8 @@ export function baueStrecke(def, qualitaet = 1) {
   return strecke;
 }
 
-// ---------- Banden: echte 3D-Teile statt bemalter Wände ----------
-function langsDerBande(st, seite, abstand, versatz, jedes) {
+// ---------- Banden: Punkte entlang der Bandenlinie (die Teile selbst baut bastel.js) ----------
+export function langsDerBande(st, seite, abstand, versatz, jedes) {
   // Ruft jedes(x, y, z, winkel, i, n) alle „abstand“ Einheiten auf der Bandenlinie einer Seite
   const q0 = seite * (st.breite / 2 + BANDE_ABSTAND + 0.45);
   let rest = 0, n = 0, alt = null;
@@ -326,141 +307,91 @@ function langsDerBande(st, seite, abstand, versatz, jedes) {
   }
 }
 
-function baueBanden(st, qualitaet, versatz) {
-  const th = st.thema, g = st.gruppe, schatten = qualitaet > 0;
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sk = new THREE.Vector3();
-  const sammeln = (abstand, f) => { const l = []; for (const s of [-1, 1]) langsDerBande(st, s, abstand, versatz, (x, y, z, w, i, n) => f(l, x, y, z, w, n, s)); return l; };
-  const setzen = (geo, mat, orte, farbe) => {
-    const im = new THREE.InstancedMesh(geo, mat, orte.length);
-    orte.forEach((o, k) => {
-      e.set(o.rx || 0, o.w, o.rz || 0); q.setFromEuler(e); sk.set(o.sx || 1, o.sy || 1, o.sz || 1); v.set(o.x, o.y, o.z);
-      m4.compose(v, q, sk); im.setMatrixAt(k, m4);
-      if (farbe) im.setColorAt(k, farbe(o, k));
-    });
-    im.castShadow = schatten; im.receiveShadow = true; g.add(im); return im;
-  };
-  const zz = T.zufallsquelle(st.N * 7);
-
-  if (th.wand === 'reifen') {
-    // Reifenstapel: zwei Lagen, einzelne weiß oder rot bemalt
-    const geo = new THREE.TorusGeometry(0.5, 0.24, 10, 18); geo.rotateX(Math.PI / 2);
-    const orte = sammeln(1.05, (l, x, y, z, w, n) => { for (let h = 0; h < 2; h++) l.push({ x: x + (h ? 0.05 : 0), y: y + 0.24 + h * 0.46, z, w: w + h * 0.7, n }); });
-    const schwarz = new THREE.Color('#1c1c1f'), weiss = new THREE.Color('#e8e8e8'), rot = new THREE.Color('#c8322a');
-    setzen(geo, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.85 }), orte, (o) => (o.n % 8 === 0 ? weiss : o.n % 8 === 4 ? rot : schwarz));
-  } else if (th.wand === 'heu') {
-    const geo = new THREE.CylinderGeometry(0.62, 0.62, 1.7, 14); geo.rotateX(Math.PI / 2); geo.translate(0, 0.6, 0);
-    const tex = T.blattwerk('#d8b45a'); tex.repeat.set(2, 1);
-    const orte = sammeln(1.78, (l, x, y, z, w) => l.push({ x, y, z, w }));
-    setzen(geo, new THREE.MeshStandardMaterial({ map: tex, color: '#ffffff', roughness: 1 }), orte, () => new THREE.Color().setHSL(0.11 + zz() * 0.02, 0.55, 0.55 + zz() * 0.1));
-    // Bindeschnüre
-    const ring = new THREE.TorusGeometry(0.63, 0.03, 4, 18); ring.translate(0, 0.6, 0);
-    const ringe = []; for (const o of orte) for (const d of [-0.45, 0.45]) ringe.push({ x: o.x + Math.sin(o.w) * d, y: o.y, z: o.z + Math.cos(o.w) * d, w: o.w });
-    setzen(ring, new THREE.MeshStandardMaterial({ color: '#7a2a1a', roughness: 0.8 }), ringe);
-  } else if (th.wand === 'beton') {
-    // Leitwand-Elemente mit Trapez-Querschnitt
-    const form = new THREE.Shape();
-    form.moveTo(-0.45, 0); form.lineTo(0.45, 0); form.lineTo(0.42, 0.25); form.lineTo(0.18, 0.5); form.lineTo(0.15, 1.0); form.lineTo(-0.15, 1.0); form.lineTo(-0.18, 0.5); form.lineTo(-0.42, 0.25); form.lineTo(-0.45, 0);
-    const geo = new THREE.ExtrudeGeometry(form, { depth: 1.95, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 1 }); geo.translate(0, 0, -0.975);
-    const orte = sammeln(2.05, (l, x, y, z, w, n) => l.push({ x, y, z, w, n }));
-    setzen(geo, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.8 }), orte, (o) => new THREE.Color(o.n % 2 ? '#d23c2c' : '#e9e6df'));
-  } else if (th.wand === 'schnee') {
-    const geo = new THREE.IcosahedronGeometry(0.9, 1);
-    const orte = sammeln(0.9, (l, x, y, z, w) => l.push({ x: x + (zz() - 0.5) * 0.4, y: y + 0.15, z: z + (zz() - 0.5) * 0.4, w: zz() * 6, sx: 0.9 + zz() * 0.5, sy: 0.55 + zz() * 0.35, sz: 0.9 + zz() * 0.5 }));
-    setzen(geo, new THREE.MeshStandardMaterial({ color: '#dbe7f3', roughness: 0.85 }), orte);
-    // Rote Stangen als Markierung
-    const stange = new THREE.CylinderGeometry(0.05, 0.05, 2, 6); stange.translate(0, 1, 0);
-    const st2 = sammeln(5, (l, x, y, z, w) => l.push({ x, y, z, w }));
-    setzen(stange, new THREE.MeshStandardMaterial({ color: '#d0302a', roughness: 0.5 }), st2);
-  } else if (th.wand === 'leitplanke') {
-    const pfosten = new THREE.BoxGeometry(0.14, 0.9, 0.14); pfosten.translate(0, 0.45, 0);
-    setzen(pfosten, new THREE.MeshStandardMaterial({ color: '#9aa0aa', metalness: 0.8, roughness: 0.35 }), sammeln(2, (l, x, y, z, w) => l.push({ x, y, z, w })));
-    const planke = new THREE.BoxGeometry(0.08, 0.34, 2.05); planke.translate(0, 0.62, 0);
-    const plankeMat = new THREE.MeshStandardMaterial({ color: '#c9ced6', metalness: 0.9, roughness: 0.25 }); plankeMat.userData.spiegelt = true;
-    setzen(planke, plankeMat, sammeln(2, (l, x, y, z, w) => l.push({ x, y, z, w })));
-    // Leuchtstreifen oben auf der Planke
-    const neon = new THREE.BoxGeometry(0.1, 0.06, 2.0); neon.translate(0, 0.82, 0);
-    const orte = sammeln(2, (l, x, y, z, w, n, s) => l.push({ x, y, z, w, s }));
-    setzen(neon, new THREE.MeshBasicMaterial({ color: '#ffffff' }), orte, (o) => new THREE.Color(o.s > 0 ? '#ff4fb4' : '#3fe8ff').multiplyScalar(2.2)).castShadow = false;
-  }
-}
-
 // ---------- Start: Linie, Startplätze, Startbrücke mit Ampel, Tribüne ----------
 function baueStart(st, qualitaet) {
-  const { P, F, R, breite: W, thema: th, gruppe: g } = st;
+  const { P, F, R, breite: W, gruppe: g } = st;
   const halb = W / 2, schatten = qualitaet > 0;
   const sg = new THREE.Group();
   sg.position.copy(P[0]);
   sg.rotation.y = Math.atan2(F[0].x, F[0].z);
+  // Ziellinie: ein Streifen Klebeband mit Schachbrett
   const linie = new THREE.Mesh(new THREE.PlaneGeometry(W, 1.6), new THREE.MeshStandardMaterial({ map: T.schachbrett(), roughness: 0.7 }));
   linie.rotation.x = -Math.PI / 2; linie.position.y = 0.035; linie.receiveShadow = true; sg.add(linie);
-  // Startplätze
   const platzMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.75 });
   for (let n = 0; n < 8; n++) {
     const reihe = Math.floor(n / 2), q = (n % 2 ? 1 : -1) * W * 0.2;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.18), platzMat);
     m.rotation.x = -Math.PI / 2; m.position.set(-q, 0.04, -4.4 - reihe * 5); sg.add(m);
   }
-  // Startbrücke mit Werbung und fünf Lampen
-  const metall = new THREE.MeshStandardMaterial({ color: '#d0d4da', metalness: 0.85, roughness: 0.3 });
-  metall.userData.spiegelt = true;
-  for (const s of [-1, 1]) { const pf = new THREE.Mesh(new THREE.BoxGeometry(0.5, 6.4, 0.5), metall); pf.position.set(s * (halb + 1.8), 3.2, 0); pf.castShadow = schatten; sg.add(pf); }
-  const traeger = new THREE.Mesh(new THREE.BoxGeometry(W + 4.1, 1.3, 0.5), metall); traeger.position.set(0, 6.2, 0); traeger.castShadow = schatten; sg.add(traeger);
-  for (const s of [-1, 1]) {
-    const w = new THREE.Mesh(new THREE.PlaneGeometry(W + 3.6, 1.1), new THREE.MeshStandardMaterial({ map: T.werbung(0), emissive: th.nacht ? '#ffffff' : '#000000', emissiveMap: th.nacht ? T.werbung(0) : null, emissiveIntensity: 0.6 }));
-    w.position.set(0, 6.2, s * 0.26); if (s < 0) w.rotation.y = Math.PI; sg.add(w);
-  }
-  const lampeGeo = new THREE.SphereGeometry(0.28, 12, 8);
+  // Starttor: zwei Buntstifte als Pfosten, ein Pappschild dazwischen, Ampel aus Murmeln
+  const pfosten = (x, farbe) => {
+    const holz = new THREE.CylinderGeometry(0.42, 0.42, 6.4, 6); holz.translate(0, 3.2, 0);
+    const spitzeH = new THREE.ConeGeometry(0.43, 1.0, 6); spitzeH.translate(0, 6.9, 0);
+    const spitze = new THREE.ConeGeometry(0.2, 0.5, 6); spitze.translate(0, 7.45, 0);
+    for (const [geo, m] of [[holz, new THREE.MeshStandardMaterial({ color: farbe, roughness: 0.5 })], [spitzeH, new THREE.MeshStandardMaterial({ color: '#e8c890', roughness: 0.8 })], [spitze, new THREE.MeshStandardMaterial({ color: farbe, roughness: 0.5 })]]) {
+      const t = new THREE.Mesh(geo, m); t.position.x = x; t.castShadow = schatten; sg.add(t);
+    }
+  };
+  pfosten(-(halb + 1.8), '#e8453c'); pfosten(halb + 1.8, '#3a8ce0');
+  const schild = new THREE.Mesh(new THREE.BoxGeometry(W + 4.4, 1.7, 0.12), [0, 0, 0, 0, 1, 1].map((k) => new THREE.MeshStandardMaterial({ map: k ? T.pappSchild('START · ZIEL') : null, color: k ? '#ffffff' : '#b48d5d', roughness: 0.9 })));
+  schild.position.set(0, 5.6, 0); schild.castShadow = schatten; sg.add(schild);
+  const lampeGeo = new THREE.SphereGeometry(0.34, 14, 10);
   for (let k = 0; k < 5; k++) {
-    const mat = new THREE.MeshStandardMaterial({ color: '#330808', emissive: '#ff2020', emissiveIntensity: 0 });
-    const l = new THREE.Mesh(lampeGeo, mat); l.position.set((k - 2) * 0.8, 7.25, 0); sg.add(l);
+    const mat = new THREE.MeshStandardMaterial({ color: '#3a1010', emissive: '#ff2020', emissiveIntensity: 0, roughness: 0.1, transparent: true, opacity: 0.92 });
+    const l = new THREE.Mesh(lampeGeo, mat); l.position.set((k - 2) * 0.9, 6.85, 0); sg.add(l);
     st.startlampen.push(mat);
   }
   g.add(sg);
 
-  // Tribüne an der Seite mit mehr Platz, entlang der Start-Geraden
-  const frei = (q) => { const x = P[0].x + R[0].x * q, z = P[0].z + R[0].z * q; for (let j = 0; j < st.N; j += 2) if ((P[j].x - x) ** 2 + (P[j].z - z) ** 2 < (halb + 10) ** 2 && Math.abs(j - 0) > 30 && Math.abs(j - st.N) > 30) return false; return true; };
-  // Lieber auf der von der Kamera abgewandten Seite (Kamera steht meist bei kleinem z), dann schaut die Tribüne ins Bild
+  // Tribüne aus Pappkartons, darauf Spielfiguren als Publikum
+  // Die ganze Grundfläche der Tribüne (26 lang, 7 tief) muss neben der Fahrbahn liegen, auch neben anderen Streckenteilen
+  const frei = (sg, ab) => {
+    for (let a = -13; a <= 13; a += 1.5) for (let t = 0; t <= 7; t += 1.75) {
+      const q = sg * (ab + t), x = P[0].x + R[0].x * q + F[0].x * a, z = P[0].z + R[0].z * q + F[0].z * a;
+      for (let j = 0; j < st.N; j++) if ((P[j].x - x) ** 2 + (P[j].z - z) ** 2 < (halb + BANDE_ABSTAND + 1.5) ** 2) return false;
+    }
+    return true;
+  };
   const hinten = R[0].z >= 0 ? 1 : -1;
-  const seite = frei(hinten * (halb + 10)) ? hinten : frei(-hinten * (halb + 10)) ? -hinten : 0;
+  let seite = 0, ab = halb + BANDE_ABSTAND + 3.2;
+  for (const versuch of [[hinten, ab], [-hinten, ab], [hinten, ab + 5], [-hinten, ab + 5], [hinten, ab + 10], [-hinten, ab + 10]]) if (frei(versuch[0], versuch[1] - 0.6)) { [seite, ab] = versuch; break; }
   if (!seite) return;
   const tr = new THREE.Group();
-  tr.position.set(P[0].x + R[0].x * seite * (halb + BANDE_ABSTAND + 3.2), P[0].y, P[0].z + R[0].z * seite * (halb + BANDE_ABSTAND + 3.2));
+  tr.position.set(P[0].x + R[0].x * seite * ab, P[0].y, P[0].z + R[0].z * seite * ab);
   tr.rotation.y = Math.atan2(F[0].x, F[0].z) + (seite > 0 ? -Math.PI / 2 : Math.PI / 2);
   const laenge = 26, stufen = 4;
-  const beton = new THREE.MeshStandardMaterial({ color: th.nacht ? '#3a3d4c' : '#8c8f99', roughness: 0.9 });
-  const sitze = new THREE.MeshStandardMaterial({ color: th.nacht ? '#2a3a7a' : '#2f6fd6', roughness: 0.6 });
+  const pappe = new THREE.MeshStandardMaterial({ map: T.fahrbahnSatz('krepp').map, color: '#e8d0a8', roughness: 0.95 });
+  const band = new THREE.MeshStandardMaterial({ color: '#d8c79a', roughness: 0.6 });
   for (let k = 0; k < stufen; k++) {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(laenge, 0.7 + k * 0.7, 1.4), k % 2 ? beton : sitze);
-    b.position.set(0, (0.7 + k * 0.7) / 2, -1.2 - k * 1.4 + 0); b.castShadow = schatten; b.receiveShadow = true; tr.add(b);
+    const h = 0.7 + k * 0.7;
+    const b = new THREE.Mesh(new THREE.BoxGeometry(laenge, h, 1.4), pappe);
+    b.position.set(0, h / 2, -1.2 - k * 1.4); b.castShadow = schatten; b.receiveShadow = true; tr.add(b);
+    const k2 = new THREE.Mesh(new THREE.BoxGeometry(laenge + 0.02, 0.25, 1.42), band); k2.position.set(0, h - 0.12, -1.2 - k * 1.4); tr.add(k2);
   }
-  // Rückwand mit Fahnenmasten statt Dach (ein Dach würde von oben das Publikum verdecken)
-  const wandH = new THREE.Mesh(new THREE.BoxGeometry(laenge, 3.6, 0.3), beton); wandH.position.set(0, 1.8, -1.2 - stufen * 1.4); wandH.castShadow = schatten; tr.add(wandH);
   const fahnen = ['#e63946', '#ffbe0b', '#2a8cf4', '#2ecc71', '#ff7b00'];
+  const spiess = new THREE.MeshStandardMaterial({ color: '#e8c890', roughness: 0.8 });
   for (let k = 0; k < 5; k++) {
     const x = -laenge / 2 + 1 + k * (laenge - 2) / 4;
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 4.6, 6), metall); mast.position.set(x, 4.1, -1.2 - stufen * 1.4); tr.add(mast);
-    const fahne = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.8, 6, 1), new THREE.MeshStandardMaterial({ color: fahnen[k], side: THREE.DoubleSide, roughness: 0.7 }));
-    fahne.geometry.translate(0.65, 0, 0); fahne.position.set(x, 5.9, -1.2 - stufen * 1.4); tr.add(fahne);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 4.6, 6), spiess); mast.position.set(x, 4.1, -1.2 - (stufen - 1) * 1.4); tr.add(mast);
+    const fahne = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.8, 6, 1), new THREE.MeshStandardMaterial({ color: fahnen[k], side: THREE.DoubleSide, roughness: 0.9 }));
+    fahne.geometry.translate(0.65, 0, 0); fahne.position.set(x, 5.9, -1.2 - (stufen - 1) * 1.4); tr.add(fahne);
     const pos = fahne.geometry.attributes.position, basisX = Float32Array.from({ length: pos.count }, (_, i) => pos.getX(i));
     st.animiert.push((t) => { for (let i = 0; i < pos.count; i++) pos.setZ(i, Math.sin(t * 5 + basisX[i] * 3 + k) * 0.12 * basisX[i]); pos.needsUpdate = true; });
   }
-  // Werbebande vorn
-  for (let k = 0; k < 3; k++) {
-    const w = new THREE.Mesh(new THREE.PlaneGeometry(laenge / 3 - 0.2, 0.9), new THREE.MeshStandardMaterial({ map: T.werbung(k + 1), emissive: th.nacht ? '#ffffff' : '#000', emissiveMap: th.nacht ? T.werbung(k + 1) : null, emissiveIntensity: 0.5 }));
-    w.position.set((k - 1) * laenge / 3, 0.5, -0.48); tr.add(w);
-  }
-  // Publikum: hüpft, wenn Autos vorbeikommen
-  const koerper = new THREE.CapsuleGeometry(0.26, 0.4, 3, 8); koerper.translate(0, 0.46, 0);
-  const kopf = new THREE.SphereGeometry(0.2, 8, 6); kopf.translate(0, 1.05, 0);
+  // Spielfiguren (Kegel mit Kugelkopf): hüpfen, wenn Autos vorbeikommen
+  const koerper = new THREE.ConeGeometry(0.32, 0.8, 12); koerper.translate(0, 0.4, 0);
+  const kopf = new THREE.SphereGeometry(0.24, 12, 8); kopf.translate(0, 0.95, 0);
   const leute = [];
   const zz = T.zufallsquelle(77);
-  for (let k = 0; k < stufen; k++) for (let x = -laenge / 2 + 0.6; x < laenge / 2 - 0.4; x += 0.7) {
-    if (zz() < 0.18) continue;
-    leute.push({ x: x + (zz() - 0.5) * 0.2, y: 0.7 + k * 0.7, z: -1.2 - k * 1.4, phase: zz() * 6, farbe: new THREE.Color().setHSL(zz(), 0.6, 0.35 + zz() * 0.3), haut: new THREE.Color().setHSL(0.07, 0.45, 0.35 + zz() * 0.4) });
+  const farben = ['#e8453c', '#3a8ce0', '#ffd23f', '#3aaa4a', '#ff8a2a', '#a05ad8', '#ffffff'];
+  for (let k = 0; k < stufen; k++) for (let x = -laenge / 2 + 0.6; x < laenge / 2 - 0.4; x += 0.75) {
+    if (zz() < 0.2) continue;
+    leute.push({ x: x + (zz() - 0.5) * 0.2, y: 0.7 + k * 0.7, z: -1.2 - k * 1.4, phase: zz() * 6, farbe: new THREE.Color(farben[Math.floor(zz() * farben.length)]) });
   }
-  const imK = new THREE.InstancedMesh(koerper, new THREE.MeshStandardMaterial({ roughness: 0.8 }), leute.length);
-  const imH = new THREE.InstancedMesh(kopf, new THREE.MeshStandardMaterial({ roughness: 0.7 }), leute.length);
-  leute.forEach((l, k) => { imK.setColorAt(k, l.farbe); imH.setColorAt(k, l.haut); });
+  const glanz = { roughness: 0.25, metalness: 0.05 };
+  const imK = new THREE.InstancedMesh(koerper, new THREE.MeshStandardMaterial(glanz), leute.length);
+  const imH = new THREE.InstancedMesh(kopf, new THREE.MeshStandardMaterial(glanz), leute.length);
+  leute.forEach((l, k) => { imK.setColorAt(k, l.farbe); imH.setColorAt(k, l.farbe); });
   imK.castShadow = imH.castShadow = schatten;
   tr.add(imK, imH);
   g.add(tr);
@@ -483,15 +414,14 @@ function abstandZurStrecke(st, x, z) {
   return Math.sqrt(best);
 }
 
-// ---------- Landschaft aus Instanzen ----------
+// ---------- Deko: Gegenstände aus dem Zimmer rund um die Strecke ----------
 function baueDeko(st, qualitaet) {
-  const th = st.thema, zz = T.zufallsquelle(st.def.id.length * 1013 + st.N);
+  const th = st.thema, def = st.def, zz = T.zufallsquelle(def.id.length * 1013 + st.N);
   const g = st.gruppe, rand = st.breite / 2 + BANDE_ABSTAND + 1.2;
   const { minX, maxX, minZ, maxZ } = st.grenzen;
   const schatten = qualitaet > 0;
-  const belegt = []; // große Dinge (Teich, Gebäude), damit nichts hineinwächst
+  const belegt = [];
   const frei = (x, z, r) => !belegt.some((b) => (b.x - x) ** 2 + (b.z - z) ** 2 < (b.r + r) ** 2);
-
   const plaetze = (n, dmin, dmax, aussen = 26, r = 1.5) => {
     const l = [];
     for (let versuch = 0; l.length < n && versuch < n * 60; versuch++) {
@@ -504,278 +434,207 @@ function baueDeko(st, qualitaet) {
     }
     return l;
   };
-  // Größter freier Fleck im Innenfeld (für Teich, Schuppen)
+  // Größter freier Fleck im Innenfeld
   const grosserFleck = (r) => {
     let best = null;
-    for (let k = 0; k < 900; k++) {
+    for (let k = 0; k < 1500; k++) {
       const x = minX + zz() * (maxX - minX), z = minZ + zz() * (maxZ - minZ), d = abstandZurStrecke(st, x, z);
-      if (d - rand < r) continue;
+      if (d - rand < Math.min(r, 6)) continue;
       if (!frei(x, z, r)) continue;
       if (!best || d > best.d) best = { x, z, d };
     }
     return best;
   };
-  const instanzen = (teile, orte, farbeVon) => {
+  // Auf der Platte stehen Dinge oben, daneben unten auf dem Zimmerboden. Im Loch (Wasser, Schaum, Bälle) nichts.
+  const hoehe = (x, z) => (st.aufPlatte(x, z) ? 0 : st.unten);
+  const ding = (art, x, z, w, skala = 1, y = null) => {
+    if (y === null) { if (st.imLoch(x, z) && st.def.unterbau.loch !== 'glas') return new THREE.Group(); y = st.imLoch(x, z) ? st.unten : hoehe(x, z); }
+    const [grp, r] = DINGE[art](zz);
+    grp.position.set(x, y, z); grp.rotation.y += w; grp.scale.multiplyScalar(skala);
+    if (!schatten) grp.traverse((o) => { o.castShadow = false; });
+    g.add(grp); belegt.push({ x, z, r: r * skala * (art === def.mitte ? 0.75 : 1) });
+    return grp;
+  };
+  const streuen = (art, anzahl) => {
+    const sp = STREU[art], orte = plaetze(anzahl, rand + (sp.nah ?? 1), 46, 30, sp.r);
     if (!orte.length) return;
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sk = new THREE.Vector3();
-    for (const [ti, teil] of teile.entries()) {
+    for (const teil of sp.teile()) {
       const im = new THREE.InstancedMesh(teil.geo, teil.mat, orte.length);
       orte.forEach((o, k) => {
-        e.set(o.kippen || 0, o.w, 0); q.setFromEuler(e);
-        sk.set(o.sx ?? o.s, o.sy ?? o.s, o.sz ?? o.s);
-        v.set(o.x, o.y || 0, o.z);
-        m4.compose(v, q, sk);
-        im.setMatrixAt(k, m4);
-        if (farbeVon && teil.farbig) im.setColorAt(k, farbeVon(o, k, ti));
+        const z2 = T.zufallsquelle(k * 31 + 7);
+        e.set(sp.kippen ? (z2() - 0.5) * sp.kippen : 0, o.w, sp.kippen ? (z2() - 0.5) * sp.kippen : 0); q.setFromEuler(e);
+        const s = o.s; sk.set(s * (sp.formen ? 0.6 + z2() * 1.2 : 1), s * (sp.flach ?? 1) * (sp.formen ? 0.5 + z2() : 1), s * (sp.formen ? 0.6 + z2() * 1.4 : 1));
+        if (st.imLoch(o.x, o.z)) sk.setScalar(0);
+        v.set(o.x, hoehe(o.x, o.z), o.z); m4.compose(v, q, sk); im.setMatrixAt(k, m4);
+        if (teil.farbig && sp.farbe) im.setColorAt(k, sp.farbe(zz));
       });
-      im.castShadow = schatten && teil.schatten !== false; im.receiveShadow = teil.empfangen !== false;
-      g.add(im);
+      im.castShadow = schatten && teil.schatten !== false; im.receiveShadow = true; g.add(im);
     }
-  };
-  const mat = (farbe, extra = {}) => new THREE.MeshStandardMaterial({ color: farbe, roughness: 0.85, ...extra });
-  const versetzt = (geo, x, y, z, rx = 0, rz = 0) => { geo.rotateX(rx); geo.rotateZ(rz); geo.translate(x, y, z); return geo; };
-  const farbe = (h, s, l) => new THREE.Color().setHSL(h, s, l);
-  const wasser = (r, farbeW, gefroren) => {
-    const f = grosserFleck(r);
-    if (!f) return;
-    belegt.push({ x: f.x, z: f.z, r: r + 1 });
-    const form = new THREE.Shape(); const n = 18;
-    const radien = Array.from({ length: n }, () => r * (0.8 + zz() * 0.3));
-    for (let k = 0; k <= n; k++) { const w = (k / n) * Math.PI * 2, rr = radien[k % n]; k ? form.lineTo(Math.cos(w) * rr, Math.sin(w) * rr) : form.moveTo(Math.cos(w) * rr, Math.sin(w) * rr); }
-    const ufer = new THREE.Mesh(new THREE.ShapeGeometry(form, 4), mat(gefroren ? '#c9dceb' : '#6b5a3d'));
-    ufer.rotation.x = -Math.PI / 2; ufer.scale.setScalar(1.12); ufer.position.set(f.x, -0.01, f.z); ufer.receiveShadow = true; g.add(ufer);
-    const wTex = T.relief(T.hoehenRauschen(128, 128, T.zufallsquelle(7), 600, 6, 40), 3);
-    wTex.repeat.set(3, 3);
-    const flaeche = new THREE.Mesh(new THREE.ShapeGeometry(form, 4), new THREE.MeshStandardMaterial({ color: farbeW, roughness: gefroren ? 0.08 : 0.04, metalness: 0.2, normalMap: wTex, normalScale: new THREE.Vector2(gefroren ? 0.1 : 0.35, gefroren ? 0.1 : 0.35), envMapIntensity: 1.6, transparent: !gefroren, opacity: 0.88 }));
-    flaeche.material.userData.spiegelt = true;
-    flaeche.rotation.x = -Math.PI / 2; flaeche.position.set(f.x, 0.04, f.z); flaeche.receiveShadow = true; g.add(flaeche);
-    if (!gefroren) st.animiert.push((t) => { wTex.offset.set(t * 0.02, t * 0.013); });
-    // Schilf / Steine am Ufer
-    const ring = [];
-    for (let k = 0; k < 26; k++) { const w = zz() * Math.PI * 2, rr = r * (1.0 + zz() * 0.15); ring.push({ x: f.x + Math.cos(w) * rr, z: f.z + Math.sin(w) * rr, w: zz() * 6, s: 0.4 + zz() * 0.4, sy: 0.25 + zz() * 0.2 }); }
-    instanzen([{ geo: new THREE.DodecahedronGeometry(1, 0), mat: mat('#ffffff', { flatShading: true }), farbig: true }], ring, () => (gefroren ? farbe(0.6, 0.1, 0.8) : farbe(0.08, 0.1, 0.45 + zz() * 0.15)));
   };
 
-  for (const [art, anzahl] of th.deko) {
-    if (art === 'teich') wasser(th.boden === 'schnee' ? 11 : 9, th.boden === 'schnee' ? '#bfe0f5' : th.boden === 'duene' ? '#1f9fb0' : '#2a6f8a', th.boden === 'schnee');
-    else if (art === 'baum') {
-      const orte = plaetze(anzahl, rand + 2.5, 40, 22, 3);
-      for (const o of orte) belegt.push({ x: o.x, z: o.z, r: 2 });
-      const laub = T.blattwerk('#3f7a2c'); laub.repeat.set(2, 2);
-      const kronenMat = new THREE.MeshStandardMaterial({ map: laub, roughness: 0.9, color: '#ffffff' });
-      instanzen([
-        { geo: versetzt(new THREE.CylinderGeometry(0.28, 0.42, 3, 8), 0, 1.5, 0), mat: mat('#5b3e24') },
-        { geo: versetzt(new THREE.IcosahedronGeometry(2.3, 2), 0, 4.2, 0), mat: kronenMat, farbig: true },
-        { geo: versetzt(new THREE.IcosahedronGeometry(1.7, 2), 1.1, 5.4, 0.4), mat: kronenMat, farbig: true },
-        { geo: versetzt(new THREE.IcosahedronGeometry(1.5, 2), -0.9, 5.1, -0.7), mat: kronenMat, farbig: true },
-      ], orte, () => farbe(0.24 + zz() * 0.1, 0.45, 0.42 + zz() * 0.12));
-    } else if (art === 'busch') {
-      const laub = T.blattwerk('#356a26');
-      const orte = plaetze(anzahl, rand + 0.6, 36, 22, 1.2).map((o) => ({ ...o, sy: o.s * 0.75 }));
-      instanzen([{ geo: versetzt(new THREE.IcosahedronGeometry(1.1, 2), 0, 0.6, 0), mat: new THREE.MeshStandardMaterial({ map: laub, roughness: 0.95 }), farbig: true }], orte, () => farbe(0.25 + zz() * 0.08, 0.5, 0.4 + zz() * 0.15));
-    } else if (art === 'blumen') {
-      const orte = []; for (const o of plaetze(anzahl, rand + 0.3, 30, 18, 1)) for (let k = 0; k < 9; k++) orte.push({ x: o.x + (zz() - 0.5) * 2.2, z: o.z + (zz() - 0.5) * 2.2, y: 0.25, w: 0, s: 0.18 + zz() * 0.1, c: o.w });
-      instanzen([{ geo: new THREE.IcosahedronGeometry(1, 1), mat: mat('#ffffff', { roughness: 0.6 }), farbig: true, schatten: false }], orte, (o) => farbe([0, 0.13, 0.85, 0.6, 0.95][Math.floor(o.c) % 5], 0.8, 0.6));
-    } else if (art === 'gras') {
-      // Grasbüschel: viele kleine Spitzen
-      const orte = plaetze(anzahl, rand - 0.5, 34, 22, 0.15).map((o) => ({ ...o, s: 0.35 + zz() * 0.35 }));
-      const geo = new THREE.ConeGeometry(0.25, 1, 4); geo.translate(0, 0.45, 0);
-      instanzen([{ geo, mat: mat('#ffffff', { roughness: 1 }), farbig: true, schatten: false }], orte, () => farbe(0.24 + zz() * 0.06, 0.55, 0.25 + zz() * 0.15));
-    } else if (art === 'zaun') {
-      // Gartenzaun rund ums Grundstück
-      const latten = [];
-      const x0 = minX - 18, x1 = maxX + 18, z0 = minZ - 14, z1 = maxZ + 14;
-      for (let x = x0; x <= x1; x += 0.9) for (const z of [z0, z1]) latten.push({ x, z, w: 0, s: 1 });
-      for (let z = z0; z <= z1; z += 0.9) for (const x of [x0, x1]) latten.push({ x, z, w: Math.PI / 2, s: 1 });
-      instanzen([{ geo: versetzt(new THREE.BoxGeometry(0.5, 2.2, 0.12), 0, 1.1, 0), mat: mat('#c9a476', { roughness: 0.9 }), farbig: true }], latten, () => farbe(0.08, 0.35, 0.55 + zz() * 0.08));
-    } else if (art === 'schuppen' || art === 'huette') {
-      for (let k = 0; k < anzahl; k++) {
-        const f = plaetze(1, rand + 6, 30, 18, 5)[0]; if (!f) continue;
-        belegt.push({ x: f.x, z: f.z, r: 5 });
-        const haus = new THREE.Group(); haus.position.set(f.x, 0, f.z); haus.rotation.y = Math.round(f.w / (Math.PI / 2)) * Math.PI / 2;
-        const korpus = new THREE.Mesh(new THREE.BoxGeometry(6, 3.2, 4.5), new THREE.MeshStandardMaterial({ color: art === 'huette' ? '#a0704a' : '#b98a5a', roughness: 0.9 }));
-        korpus.position.y = 1.6; korpus.castShadow = korpus.receiveShadow = schatten; haus.add(korpus);
-        const dachForm = new THREE.Shape(); dachForm.moveTo(-2.7, 0); dachForm.lineTo(0, 1.9); dachForm.lineTo(2.7, 0); dachForm.lineTo(-2.7, 0);
-        const dach = new THREE.Mesh(new THREE.ExtrudeGeometry(dachForm, { depth: 6.6, bevelEnabled: false }), mat(art === 'huette' ? '#f6faff' : '#8a3a2a'));
-        dach.rotation.y = Math.PI / 2; dach.position.set(-3.3, 3.2, 0); dach.castShadow = schatten; haus.add(dach);
-        const tuer = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 2.1), mat('#4a2f1a')); tuer.position.set(0, 1.05, 2.26); haus.add(tuer);
-        const fenster = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.9), mat('#9cc7e6', { roughness: 0.1, metalness: 0.5, emissive: art === 'huette' ? '#ffcf7a' : '#000', emissiveIntensity: 0.6 })); fenster.position.set(1.8, 1.9, 2.26); haus.add(fenster);
-        g.add(haus);
-      }
-    } else if (art === 'huetchen') {
-      const orte = plaetze(anzahl, rand - 0.6, rand + 2.5, 10, 0.6).map((o) => ({ ...o, s: 0.85 }));
-      instanzen([
-        { geo: versetzt(new THREE.ConeGeometry(0.38, 1.05, 14), 0, 0.58, 0), mat: mat('#ff6a13', { roughness: 0.5 }) },
-        { geo: versetzt(new THREE.CylinderGeometry(0.24, 0.3, 0.18, 14), 0, 0.6, 0), mat: mat('#ffffff', { roughness: 0.4 }), schatten: false },
-        { geo: versetzt(new THREE.BoxGeometry(0.95, 0.07, 0.95), 0, 0.035, 0), mat: mat('#ff6a13') },
-      ], orte);
-    } else if (art === 'kaktus') {
-      const orte = plaetze(anzahl, rand + 1.5, 40, 22, 1.5);
-      const k = mat('#3f7d3a', { roughness: 0.7 });
-      instanzen([
-        { geo: versetzt(new THREE.CapsuleGeometry(0.42, 3.2, 4, 10), 0, 2, 0), mat: k },
-        { geo: versetzt(new THREE.CapsuleGeometry(0.28, 1.1, 4, 8), 0.95, 2.5, 0), mat: k },
-        { geo: versetzt(new THREE.CylinderGeometry(0.26, 0.26, 1.0, 8), 0.5, 1.9, 0, 0, Math.PI / 2), mat: k },
-        { geo: versetzt(new THREE.CapsuleGeometry(0.26, 0.9, 4, 8), -0.85, 2.9, 0), mat: k },
-        { geo: versetzt(new THREE.CylinderGeometry(0.24, 0.24, 0.8, 8), -0.45, 2.4, 0, 0, Math.PI / 2), mat: k },
-        { geo: versetzt(new THREE.SphereGeometry(0.2, 8, 6), 0, 3.75, 0), mat: mat('#ff4f8a') },
-      ], orte);
-    } else if (art === 'fels') {
-      const orte = plaetze(anzahl, rand + 0.5, 40, 22, 1.5).map((o) => ({ ...o, sx: o.s * (0.8 + zz()), sy: o.s * (0.5 + zz() * 0.5), sz: o.s * (0.8 + zz() * 0.8) }));
-      instanzen([{ geo: versetzt(new THREE.DodecahedronGeometry(1.2, 1), 0, 0.4, 0), mat: mat('#ffffff', { flatShading: true }), farbig: true }], orte,
-        () => (th.boden === 'schnee' ? farbe(0.6, 0.08, 0.5 + zz() * 0.1) : farbe(0.07 + zz() * 0.03, 0.3, 0.4 + zz() * 0.12)));
-    } else if (art === 'palme') {
-      const orte = plaetze(anzahl, rand + 3, 40, 22, 2.5);
-      const blatt = new THREE.ConeGeometry(0.5, 4, 4); blatt.translate(0, 2, 0); blatt.rotateZ(-1.2); blatt.scale(1, 1, 0.25);
-      const teile = [{ geo: versetzt(new THREE.CylinderGeometry(0.22, 0.4, 7, 8), 0, 3.5, 0), mat: mat('#8a6a43') }];
-      for (let k = 0; k < 7; k++) { const b = blatt.clone(); b.rotateY((k / 7) * Math.PI * 2); b.translate(0, 7, 0); teile.push({ geo: b, mat: mat('#2f8a3a', { side: THREE.DoubleSide }) }); }
-      teile.push({ geo: versetzt(new THREE.SphereGeometry(0.35, 8, 6), 0.3, 6.7, 0.2), mat: mat('#5a3a1a') });
-      instanzen(teile, orte);
-    } else if (art === 'schirm') {
-      const orte = plaetze(anzahl, rand + 1.5, 26, 16, 2);
-      instanzen([
-        { geo: versetzt(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 6), 0, 1.3, 0), mat: mat('#eeeeee') },
-        { geo: versetzt(new THREE.ConeGeometry(1.6, 0.6, 10), 0, 2.6, 0), mat: mat('#ffffff', { side: THREE.DoubleSide }), farbig: true },
-        { geo: versetzt(new THREE.BoxGeometry(1.0, 0.05, 1.9), 0.9, 0.05, 0.6), mat: mat('#ffffff'), farbig: true },
-      ], orte, () => farbe([0, 0.55, 0.12, 0.9][Math.floor(zz() * 4)], 0.75, 0.55));
-    } else if (art === 'container') {
-      const orte = plaetze(anzahl, rand + 3, 34, 20, 4).map((o) => ({ ...o, s: 1, w: Math.round(o.w / (Math.PI / 2)) * Math.PI / 2 }));
-      for (const o of orte) belegt.push({ x: o.x, z: o.z, r: 3.5 });
-      instanzen([{ geo: versetzt(new THREE.BoxGeometry(2.4, 2.6, 6), 0, 1.3, 0), mat: mat('#ffffff', { metalness: 0.35, roughness: 0.55 }), farbig: true }], orte,
-        () => new THREE.Color(['#c0392b', '#2471a3', '#d68910', '#1e8449', '#7d3c98'][Math.floor(zz() * 5)]));
-    } else if (art === 'fass') {
-      const orte = plaetze(anzahl, rand - 0.5, 20, 12, 0.7).map((o) => ({ ...o, s: 1 }));
-      instanzen([
-        { geo: versetzt(new THREE.CylinderGeometry(0.55, 0.55, 1.3, 16), 0, 0.65, 0), mat: mat('#ffffff', { metalness: 0.5, roughness: 0.4 }), farbig: true },
-        { geo: versetzt(new THREE.TorusGeometry(0.56, 0.04, 4, 16), 0, 0.35, 0, Math.PI / 2), mat: mat('#333', { metalness: 0.6 }) },
-        { geo: versetzt(new THREE.TorusGeometry(0.56, 0.04, 4, 16), 0, 0.95, 0, Math.PI / 2), mat: mat('#333', { metalness: 0.6 }) },
-      ], orte, () => new THREE.Color(zz() < 0.6 ? '#e67e22' : '#2e6fd8'));
-    } else if (art === 'rohr') {
-      const orte = plaetze(anzahl, rand + 2, 28, 16, 4).map((o) => ({ ...o, s: 1 }));
-      const rohr = new THREE.CylinderGeometry(0.9, 0.9, 6, 20, 1, true); rohr.rotateZ(Math.PI / 2); rohr.translate(0, 0.9, 0);
-      const m = mat('#8c8f94', { metalness: 0.6, roughness: 0.45, side: THREE.DoubleSide });
-      instanzen([{ geo: rohr, mat: m }, { geo: rohr.clone().translate(0, 0, 1.85), mat: m }, { geo: rohr.clone().translate(0, 1.6, 0.92), mat: m }], orte);
-    } else if (art === 'sandhaufen') {
-      const orte = plaetze(anzahl, rand + 2, 34, 20, 3.5).map((o) => ({ ...o, sy: o.s * 0.6 }));
-      instanzen([{ geo: versetzt(new THREE.ConeGeometry(3, 2.6, 16, 2), 0, 1.3, 0), mat: mat('#ffffff', { roughness: 1 }), farbig: true }], orte, () => farbe(0.09, 0.35, 0.55 + zz() * 0.1));
-    } else if (art === 'palette') {
-      const orte = plaetze(anzahl, rand + 1, 26, 16, 1.5).map((o) => ({ ...o, s: 1 }));
-      instanzen([
-        { geo: versetzt(new THREE.BoxGeometry(1.6, 0.18, 1.2), 0, 0.3, 0), mat: mat('#b48a55') },
-        { geo: versetzt(new THREE.BoxGeometry(1.5, 0.9, 1.1), 0, 0.85, 0), mat: mat('#ffffff'), farbig: true },
-      ], orte, () => farbe(zz() < 0.5 ? 0.0 : 0.6, 0.15, 0.55));
-    } else if (art === 'kran' || art === 'bagger') {
-      for (const f of plaetze(anzahl, rand + 8, 30, 14, 6)) {
-        belegt.push({ x: f.x, z: f.z, r: 6 });
-        const gr = new THREE.Group(); gr.position.set(f.x, 0, f.z); gr.rotation.y = f.w;
-        const gelb = mat('#f2b705', { metalness: 0.3, roughness: 0.5 }), dunkel = mat('#333');
-        const teil = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = schatten; o.receiveShadow = true; gr.add(o); return o; };
-        if (art === 'kran') {
-          for (let h = 0; h < 22; h += 2) { teil(new THREE.BoxGeometry(1.6, 0.12, 0.12), gelb, 0, h, 0.8); teil(new THREE.BoxGeometry(1.6, 0.12, 0.12), gelb, 0, h, -0.8); }
-          for (const x of [-0.8, 0.8]) for (const z of [-0.8, 0.8]) teil(new THREE.BoxGeometry(0.15, 22, 0.15), gelb, x, 11, z);
-          teil(new THREE.BoxGeometry(24, 0.9, 0.9), gelb, 8, 22.5, 0);
-          teil(new THREE.BoxGeometry(3, 2.2, 2.2), dunkel, -3.5, 21.3, 0);
-          teil(new THREE.BoxGeometry(0.06, 9, 0.06), dunkel, 16, 18, 0);
-          const last = teil(new THREE.BoxGeometry(2.4, 1, 2.4), mat('#c0392b'), 16, 13, 0);
-          st.animiert.push((t) => { gr.rotation.y = f.w + Math.sin(t * 0.15) * 0.6; last.position.y = 13 + Math.sin(t * 0.4) * 1.5; });
-        } else {
-          teil(new THREE.BoxGeometry(2.8, 0.8, 4), dunkel, 0, 0.4, 0);
-          const oben = new THREE.Group(); oben.position.y = 0.8; gr.add(oben);
-          const ob = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = schatten; oben.add(o); return o; };
-          ob(new THREE.BoxGeometry(2.6, 1.4, 3), gelb, 0, 0.7, -0.3);
-          ob(new THREE.BoxGeometry(1.2, 1.3, 1.2), mat('#9cc7e6', { roughness: 0.1, metalness: 0.5 }), -0.6, 1.95, 0.4);
-          const arm = ob(new THREE.BoxGeometry(0.5, 0.5, 4.2), gelb, 0.6, 2.1, 2.6); arm.rotation.x = 0.5;
-          ob(new THREE.BoxGeometry(0.5, 0.5, 2.6), gelb, 0.6, 1.4, 5.0).rotation.x = -0.9;
-          ob(new THREE.BoxGeometry(1.2, 0.8, 0.9), dunkel, 0.6, 0.4, 5.6);
-          st.animiert.push((t) => { oben.rotation.y = Math.sin(t * 0.3 + f.x) * 0.8; });
-        }
-        g.add(gr);
-      }
-    } else if (art === 'tanne') {
-      const orte = plaetze(anzahl, rand + 1.5, 40, 22, 2.2);
-      const gruen = mat('#2b5a3c', { roughness: 0.9 }), weiss = mat('#f3f8ff', { roughness: 0.6 });
-      instanzen([
-        { geo: versetzt(new THREE.CylinderGeometry(0.25, 0.35, 1.6, 6), 0, 0.8, 0), mat: mat('#5a3d26') },
-        { geo: versetzt(new THREE.ConeGeometry(2.2, 3, 9), 0, 2.6, 0), mat: gruen },
-        { geo: versetzt(new THREE.ConeGeometry(1.7, 2.6, 9), 0, 4.2, 0), mat: gruen },
-        { geo: versetzt(new THREE.ConeGeometry(1.1, 2.2, 9), 0, 5.6, 0), mat: gruen },
-        { geo: versetzt(new THREE.ConeGeometry(0.62, 1.1, 9), 0, 6.5, 0), mat: weiss },
-        { geo: versetzt(new THREE.ConeGeometry(1.8, 0.7, 9), 0, 3.5, 0), mat: weiss, schatten: false },
-        { geo: versetzt(new THREE.ConeGeometry(1.25, 0.6, 9), 0, 5.0, 0), mat: weiss, schatten: false },
-      ], orte);
-    } else if (art === 'schneemann') {
-      const orte = plaetze(anzahl, rand + 1, 22, 14, 1.4).map((o) => ({ ...o, s: 0.8 }));
-      const w = mat('#f7fbff', { roughness: 0.7 });
-      instanzen([
-        { geo: versetzt(new THREE.SphereGeometry(1.1, 16, 12), 0, 1, 0), mat: w },
-        { geo: versetzt(new THREE.SphereGeometry(0.8, 16, 12), 0, 2.5, 0), mat: w },
-        { geo: versetzt(new THREE.SphereGeometry(0.55, 16, 12), 0, 3.6, 0), mat: w },
-        { geo: versetzt(new THREE.ConeGeometry(0.11, 0.6, 8), 0, 3.6, 0.75, Math.PI / 2), mat: mat('#ff7a1a') },
-        { geo: versetzt(new THREE.CylinderGeometry(0.42, 0.42, 0.6, 14), 0, 4.3, 0), mat: mat('#222') },
-        { geo: versetzt(new THREE.TorusGeometry(0.62, 0.12, 6, 14), 0, 3.15, 0, Math.PI / 2), mat: mat('#d0302a') },
-      ], orte);
-    } else if (art === 'parkdeck') {
-      // Parkbuchten-Markierungen außen herum
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(maxX - minX + 60, maxZ - minZ + 50), new THREE.MeshStandardMaterial({ map: T.parkdeck(), transparent: true, depthWrite: false, roughness: 0.5 }));
-      m.material.map.repeat.set((maxX - minX + 60) / 16, (maxZ - minZ + 50) / 16);
-      m.rotation.x = -Math.PI / 2; m.position.set(st.grenzen.mitteX, -0.02, st.grenzen.mitteZ); m.renderOrder = -1;
-      // Markierungen nur dort, wo keine Strecke ist: wird von der Strecke ohnehin überdeckt
-      g.add(m);
-      // Pfeiler des Parkhauses
-      const orte = []; for (let x = minX - 20; x <= maxX + 20; x += 24) for (let z = minZ - 16; z <= maxZ + 16; z += 24) if (abstandZurStrecke(st, x, z) > rand + 1.5) orte.push({ x, z, w: 0, s: 1 });
-      instanzen([{ geo: versetzt(new THREE.BoxGeometry(1.4, 10, 1.4), 0, 5, 0), mat: mat('#4a4d5c', { roughness: 0.8 }) },
-        { geo: versetzt(new THREE.BoxGeometry(1.5, 0.3, 1.5), 0, 1.0, 0), mat: new THREE.MeshBasicMaterial({ color: '#f4c541' }), schatten: false }], orte);
-    } else if (art === 'geparkt') {
-      // Geparkte (echt große) Autos als Kulisse
-      const orte = plaetze(anzahl, rand + 3, 26, 18, 4.5).map((o) => ({ ...o, s: 1, w: Math.round(o.w / (Math.PI / 2)) * Math.PI / 2 }));
-      for (const o of orte) belegt.push({ x: o.x, z: o.z, r: 4.5 });
-      instanzen([
-        { geo: versetzt(new THREE.BoxGeometry(3.4, 1.3, 8), 0, 1.0, 0), mat: mat('#ffffff', { metalness: 0.6, roughness: 0.3 }), farbig: true },
-        { geo: versetzt(new THREE.BoxGeometry(3.0, 1.1, 4.2), 0, 2.2, -0.4), mat: mat('#121620', { metalness: 0.7, roughness: 0.1 }) },
-        { geo: versetzt(new THREE.BoxGeometry(3.2, 0.3, 0.2), 0, 1.0, 4.0), mat: new THREE.MeshBasicMaterial({ color: '#fff3c0' }), schatten: false },
-        { geo: versetzt(new THREE.BoxGeometry(3.2, 0.3, 0.2), 0, 1.1, -4.0), mat: new THREE.MeshBasicMaterial({ color: '#ff2020' }), schatten: false },
-      ], orte, () => new THREE.Color(['#b0b6c2', '#202430', '#8a1f22', '#1d3f7a', '#e8e8e8'][Math.floor(zz() * 5)]));
-    } else if (art === 'hochhaus') {
-      // Ringsum hohe Häuser (stehen außerhalb, ragen von unten ins Bild)
-      const orte = plaetze(anzahl, rand + 16, 80, 50, 7).map((o) => ({ ...o, sx: 1 + zz() * 0.6, sy: 1 + zz() * 3, sz: 1 + zz() * 0.6 }));
-      const fass = T.hausFassade(true), licht = T.hausFassade(true, true);
-      instanzen([{ geo: versetzt(new THREE.BoxGeometry(12, 12, 12), 0, 6, 0), mat: new THREE.MeshStandardMaterial({ map: fass, emissiveMap: licht, emissive: '#ffffff', emissiveIntensity: 0.8, roughness: 0.6 }) }], orte);
-      instanzen([{ geo: versetzt(new THREE.BoxGeometry(12.4, 0.4, 12.4), 0, 12, 0), mat: new THREE.MeshBasicMaterial({ color: '#ffffff' }), farbig: true, schatten: false }],
-        orte, () => new THREE.Color(zz() < 0.5 ? '#ff3fa4' : '#2fe6ff').multiplyScalar(2));
-    } else if (art === 'neonschild') {
-      for (const f of plaetze(anzahl, rand + 2, 24, 14, 3)) {
-        const w = new THREE.Mesh(new THREE.PlaneGeometry(7, 1.4), new THREE.MeshBasicMaterial({ map: T.werbung(Math.floor(zz() * 7)), side: THREE.DoubleSide }));
-        w.material.color.setScalar(1.8);
-        w.position.set(f.x, 3.2, f.z); w.rotation.y = f.w; g.add(w);
-        for (const s of [-3, 3]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.2, 6), mat('#555', { metalness: 0.7 })); p.position.set(f.x + Math.cos(f.w) * s, 1.6, f.z - Math.sin(f.w) * s); g.add(p); }
+  baueZimmer(st, { belegt });
+
+  // Im Auge jeder Schnecke und jedes Kreisels steht ein Gegenstand des Zimmers (Gewürzgläser als Karussell)
+  for (const [cx, cz, r] of def.schnecken || []) {
+    if (!def.auge || !DINGE[def.auge]) continue;
+    const [probe, r0] = DINGE[def.auge](T.zufallsquelle(3)); probe.traverse((o) => o.geometry?.dispose?.());
+    const sk = Math.max(0.6, Math.min(5, (r - st.breite / 2 - BANDE_ABSTAND - 1.5) / r0));
+    if (def.auge === 'glas') { for (let k = 0; k < 7; k++) { const w = k * Math.PI * 2 / 7; ding('glas', cx + Math.cos(w) * r0 * sk * 0.62, cz + Math.sin(w) * r0 * sk * 0.62, -w, sk * 0.3); } ding('kreisel', cx, cz, 0, sk * 0.35); }
+    else ding(def.auge, cx, cz, zz() * 6, sk);
+  }
+  // Großer Gegenstand im Innenfeld
+  if (def.mitte && DINGE[def.mitte]) {
+    const [probe, r, rKurz = r] = DINGE[def.mitte](T.zufallsquelle(1));
+    let f = grosserFleck(rKurz), skala = 1;
+    if (def.mitte === 'fernseher') { f = { x: (minX + maxX) / 2, z: maxZ + 16, d: 1e9 }; skala = 1.5; }
+    if (def.mitte === 'spuele') { // Spüle direkt hinter der Absprungkante, neben der Bahn
+      let ib = 0; for (let i = 0; i < st.N; i++) if (st.P[i].y - st.P[(i + 3) % st.N].y > st.P[ib].y - st.P[(ib + 3) % st.N].y) ib = i;
+      const i = (ib + 8) % st.N, q = st.breite / 2 + BANDE_ABSTAND + 6;
+      const ort = [1, -1].map((sg) => ({ x: st.P[i].x + st.R[i].x * q * sg, z: st.P[i].z + st.R[i].z * q * sg })).find((o) => abstandZurStrecke(st, o.x, o.z) > q - 1) || { x: st.P[i].x, z: st.P[i].z };
+      f = { ...ort, d: 1e9 }; skala = 0.7;
+    }
+    if (!f || f.d - rand < rKurz * 0.6) { f = { x: (minX + maxX) / 2, z: maxZ + rKurz + 6, d: 1e9 }; skala = 1; }
+    if (f) {
+      if (f.d < 1e8) skala = Math.min(1, Math.max(0.45, (f.d - rand) / rKurz));
+      // Längliche Dinge (Oval, Wanne, Tisch) quer zur nächsten Geraden ausrichten
+      let bi = 0, bd = 1e18; for (let i = 0; i < st.N; i += 2) { const d = (st.P[i].x - f.x) ** 2 + (st.P[i].z - f.z) ** 2; if (d < bd) { bd = d; bi = i; } }
+      const w = def.mitte === 'fernseher' ? Math.PI : Math.atan2(-st.F[bi].z, st.F[bi].x);
+      const grp = ding(def.mitte, f.x, f.z, w, skala);
+      if (grp.userData.welle) st.animiert.push((t) => { grp.userData.welle.offset.set(t * 0.02, t * 0.013); });
+      if (grp.userData.bild) { // Fernseher flimmert und wirft blaues Licht
+        const l = new THREE.PointLight('#7fc0ff', 260, 90, 1.4); l.position.set(f.x, 12, f.z); g.add(l); st.lichter.push(l);
+        st.animiert.push((t) => { const v = 0.75 + Math.sin(t * 7) * 0.1 + Math.sin(t * 23) * 0.08; grp.userData.bild.material.color.setHSL(0.56 + Math.sin(t * 0.7) * 0.05, 0.7, 0.55 * v + 0.2); l.intensity = 260 * v; });
       }
     }
+    probe.traverse((o) => o.geometry && o.geometry.dispose());
   }
 
-  // Laternen (nachts) und ein paar echte Lichter
+  // Die Brücke der Acht ruht auf Gegenständen
+  if (def.kreuz) baueKreuz(st, schatten, ding, belegt);
+
+  // Hindernisse auf der Bahn: stehen auf einer Fahrbahnhälfte, man muss außen herum
+  st.hindernisse = st.hindernisse || [];
+  const HINDERNIS = { garten: ['blumentopf', 1.9], wohnzimmer: ['buchstapel', 2], kueche: ['tasse', 1.8], spielzimmer: ['wuerfel', 1.9], bad: ['shampoo', 1.7] };
+  for (const [anteil, seite] of def.hindernisse || []) {
+    const i = Math.round(anteil * st.N) % st.N, q = seite * (st.breite / 2 - 2.3), [art, r] = HINDERNIS[def.thema] || HINDERNIS.garten;
+    const x = st.P[i].x + st.R[i].x * q, z = st.P[i].z + st.R[i].z * q;
+    const [probe, r0] = DINGE[art](zz); probe.traverse((o) => o.geometry?.dispose?.());
+    ding(art, x, z, zz() * 6, r / r0, st.P[i].y);
+    st.hindernisse.push({ x, z, y: st.P[i].y + 1, r, s: st.dist[i], quer: q, fest: true });
+  }
+  // Slalom: an jede Kurve innen ein Hindernis (Gewürzglas)
+  if (def.slalom) {
+    for (let i = 0; i < st.N; i++) {
+      const k = st.kruemmung[(i - 6 + st.N) % st.N];
+      if (Math.abs(k) < 0.55) continue;
+      let max = true; for (let j = -8; j <= 8; j++) if (Math.abs(st.kruemmung[(i - 6 + j + st.N) % st.N]) > Math.abs(k)) max = false;
+      if (!max) continue;
+      const s = k > 0 ? 1 : -1, q = s * (st.breite / 2 + BANDE_ABSTAND + 2.4);
+      ding(def.slalom === true ? 'kohl' : def.slalom, st.P[i].x + st.R[i].x * q, st.P[i].z + st.R[i].z * q, zz() * 6);
+    }
+  }
+  // Ladekabel liegt neben der Strecke
+  if (def.kabel) {
+    const pkt = [];
+    for (let i = 0; i < st.N; i += 3) { const q = st.breite / 2 + BANDE_ABSTAND + 1.8 + Math.sin(i * 0.15) * 0.6; pkt.push(new THREE.Vector3(st.P[i].x + st.R[i].x * q, 0.25, st.P[i].z + st.R[i].z * q)); }
+    const kabel = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pkt, true), pkt.length * 3, 0.25, 6, true), new THREE.MeshStandardMaterial({ color: '#f4f4f4', roughness: 0.4 }));
+    kabel.castShadow = schatten; g.add(kabel);
+  }
+  // Trampolin: Sprungfedern unter den Hügeln
+  if (def.trampolin) {
+    const feder = new THREE.TorusGeometry(0.5, 0.09, 6, 14); feder.rotateX(Math.PI / 2);
+    const orte = [];
+    for (let i = 0; i < st.N; i += 3) { const p = st.P[i]; if (p.y < 1.2) continue; for (const s of [-1, 1]) for (let h = 0.3; h < p.y - 0.4; h += 0.45) orte.push([p.x + st.R[i].x * s * (st.breite / 2 + 0.6), h, p.z + st.R[i].z * s * (st.breite / 2 + 0.6)]); }
+    const im = new THREE.InstancedMesh(feder, new THREE.MeshStandardMaterial({ color: '#c8ccd2', metalness: 0.9, roughness: 0.25 }), orte.length), m4 = new THREE.Matrix4();
+    orte.forEach(([x, y, z], k) => { m4.makeTranslation(x, y, z); im.setMatrixAt(k, m4); }); g.add(im);
+  }
+  // Schaumbad: Schaumflocken auf den Hügeln und am Rand
+  if (def.schaum) {
+    const geo = new THREE.IcosahedronGeometry(1, 2), orte = [];
+    for (let i = 0; i < st.N; i += 2) for (const s of [-1, 1]) { const gr = 0.6 + zz() * 1.2, q = s * (st.breite / 2 + 0.8 + gr + zz() * 3), x = st.P[i].x + st.R[i].x * q, z = st.P[i].z + st.R[i].z * q; if (abstandZurStrecke(st, x, z) < st.breite / 2 + 0.6 + gr) continue; orte.push([x, st.P[i].y + 0.2, z, gr]); }
+    const im = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, transparent: true, opacity: 0.92 }), orte.length), m4 = new THREE.Matrix4();
+    orte.forEach(([x, y, z, s], k) => { m4.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(s, s * 0.6, s)); im.setMatrixAt(k, m4); }); im.receiveShadow = true; g.add(im);
+  }
+  if (def.baelle) rollendeBaelle(st);
+
+  // Deko-Liste des Zimmers (bei der Kühlschrank-Strecke eigene)
+  const liste = def.baelle ? [['spielball', 160], ['bauklotz', 14], ['teddy', 2]] : def.kalt ? [['ei', 8], ['gurke', 4], ['milch', 3], ['apfel', 4]] : def.teich ? [['seerose', 40], ['kiesel', 30], ['grashalm', 300], ['ente', 3]] : th.deko;
+  for (const [art, anzahl] of liste) {
+    if (STREU[art]) { streuen(art, anzahl); continue; }
+    if (!DINGE[art] || art === def.mitte) continue;
+    if (art === 'zaun') { const [grp] = DINGE.zaun(); grp.position.set(minX - 20, st.unten, maxZ + 30); g.add(grp); continue; }
+    if (art === 'wanne' && (def.id === 'schaumbad' || def.id === 'seifenrutsche')) continue;
+    if (art === 'sofa' || art === 'kuehlschrank' || art === 'wanne' || art === 'badematte' || art === 'teich') {
+      // groß: draußen am Rand hinten
+      const f = plaetze(1, rand + 14, 50, 40, 12)[0]; if (f) ding(art, f.x, f.z, Math.atan2(f.x - (minX + maxX) / 2, f.z - (minZ + maxZ) / 2) + Math.PI, 1);
+      continue;
+    }
+    const probe = DINGE[art](T.zufallsquelle(2))[1];
+    for (const o of plaetze(anzahl, rand + 0.5, 34, 22, probe)) ding(art, o.x, o.z, o.w, 0.85 + zz() * 0.3);
+  }
+  // Seerosen-Teich: der Boden ist Wasser – Blätter treiben direkt neben der Bahn
+  if (def.teich) { const welle = st.gruppe.userData.welle; if (welle) st.animiert.push((t) => welle.offset.set(t * 0.02, t * 0.013)); }
+
+  // Fernsehabend: Lichterkette an der Bande statt Deckenlicht
   if (th.nacht) {
     const orte = [];
-    for (let i = 0; i < st.N; i += 14) {
-      const s = (i / 14) % 2 ? 1 : -1, q = s * (st.breite / 2 + BANDE_ABSTAND + 1.3);
-      const x = st.P[i].x + st.R[i].x * q, z = st.P[i].z + st.R[i].z * q;
-      if (abstandZurStrecke(st, x, z) < st.breite / 2 + BANDE_ABSTAND + 0.8) continue;
-      orte.push({ x, z, y: st.P[i].y, w: Math.atan2(-st.R[i].x * s, -st.R[i].z * s), s: 1, i, seite: s });
-    }
-    instanzen([
-      { geo: versetzt(new THREE.CylinderGeometry(0.12, 0.18, 6, 8), 0, 3, 0), mat: mat('#3a3d4a', { metalness: 0.6 }) },
-      { geo: versetzt(new THREE.BoxGeometry(0.2, 0.2, 2), 0, 6, 0.9), mat: mat('#3a3d4a') },
-      { geo: versetzt(new THREE.BoxGeometry(0.6, 0.15, 0.9), 0, 5.85, 1.8), mat: new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff1c4').multiplyScalar(3) }), schatten: false },
-    ], orte);
-    const fleckMat = new THREE.MeshBasicMaterial({ map: T.leuchtPunkt(), color: '#ffcf7a', transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending });
-    const fleckGeo = new THREE.PlaneGeometry(9, 9); fleckGeo.rotateX(-Math.PI / 2);
-    const im = new THREE.InstancedMesh(fleckGeo, fleckMat, orte.length), m4 = new THREE.Matrix4();
-    orte.forEach((o, k) => { m4.makeTranslation(o.x + Math.sin(o.w) * 1.8, o.y + 0.07, o.z + Math.cos(o.w) * 1.8); im.setMatrixAt(k, m4); });
-    im.renderOrder = 2; g.add(im);
-    if (qualitaet > 0) for (let k = 0; k < Math.min(6, orte.length); k++) {
+    for (let i = 0; i < st.N; i += 3) for (const s of [-1, 1]) { const q = s * (st.breite / 2 + BANDE_ABSTAND + 0.45); orte.push({ x: st.P[i].x + st.R[i].x * q, y: st.P[i].y + 1.7, z: st.P[i].z + st.R[i].z * q, k: i / 3 }); }
+    const im = new THREE.InstancedMesh(new THREE.SphereGeometry(0.18, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffffff' }), orte.length), m4 = new THREE.Matrix4();
+    const farben = ['#ffcf6a', '#ff6a6a', '#6affa0', '#6ab8ff'];
+    orte.forEach((o, k) => { m4.makeTranslation(o.x, o.y, o.z); im.setMatrixAt(k, m4); im.setColorAt(k, new THREE.Color(farben[o.k % 4]).multiplyScalar(2.5)); });
+    g.add(im);
+    if (qualitaet > 0) for (let k = 0; k < 6; k++) {
       const o = orte[Math.floor((k / 6) * orte.length)];
-      const l = new THREE.PointLight('#ffd59a', 30, 22, 1.6);
-      l.position.set(o.x + Math.sin(o.w) * 1.8, 5.5, o.z + Math.cos(o.w) * 1.8);
-      g.add(l); st.lichter.push(l);
+      const l = new THREE.PointLight('#ffd59a', 26, 24, 1.6); l.position.set(o.x, o.y + 2, o.z); g.add(l); st.lichter.push(l);
+    }
+  }
+}
+
+// Brücke der Acht: Gegenstände links und rechts unter der oberen Fahrbahn (Schlauchrolle, Toaster, Shampoo, Klötze, Sessel)
+function baueKreuz(st, schatten, ding, belegt) {
+  const { P, R, F, N } = st, W = st.breite, halb = W / 2;
+  let top = 0; for (let i = 0; i < N; i++) if (P[i].y > P[top].y) top = i;
+  // Mitte des flachen Stücks oben
+  let a = top, b = top; while (P[(a - 1 + N) % N].y > P[top].y - 0.05) a = (a - 1 + N) % N; while (P[(b + 1) % N].y > P[top].y - 0.05) b = (b + 1) % N;
+  const ia = a, ib = b < a ? b + N : b, mi = Math.round((ia + ib) / 2) % N;
+  const h = P[mi].y - 0.6;
+  const unten = (x, z, r) => { for (let j = 0; j < N; j++) if (P[j].y < 2 && (P[j].x - x) ** 2 + (P[j].z - z) ** 2 < (halb + BANDE_ABSTAND + r) ** 2) return true; return false; };
+  const art = st.def.kreuz;
+  if (art === 'sessel') {
+    // Die Brücke ist das Sitzpolster: Armlehnen links und rechts, vier Beine, Rückenlehne quer am Ende
+    const stoff = new THREE.MeshStandardMaterial({ color: '#3f6f8f', roughness: 0.95 });
+    const len = Math.min(40, (ib - ia) * 1.5 + 10), fx = F[mi].x, fz = F[mi].z, w = Math.atan2(fx, fz);
+    const grp = new THREE.Group(); grp.position.set(P[mi].x, 0, P[mi].z); grp.rotation.y = w;
+    const teil = (geo, x, y, z) => { const m = new THREE.Mesh(geo, stoff); m.position.set(x, y, z); m.castShadow = schatten; m.receiveShadow = true; grp.add(m); };
+    for (const s of [-1, 1]) {
+      teil(new THREE.BoxGeometry(2.6, 3.4, len * 0.7), s * (halb + 2.2), h + 1.6, 0);
+      for (const t of [-1, 1]) { const x = s * (halb + 2.2), z = t * len * 0.32; const wx = P[mi].x + Math.sin(w) * z + Math.cos(w) * x, wz = P[mi].z + Math.cos(w) * z - Math.sin(w) * x; if (!unten(wx, wz, 0.6)) { const bein = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.35, h, 10), new THREE.MeshStandardMaterial({ color: '#5a3a22', roughness: 0.5 })); bein.position.set(x, h / 2, z); bein.castShadow = schatten; grp.add(bein); } }
+    }
+    st.gruppe.add(grp);
+    return;
+  }
+  // Sonst: entlang der Brücke beidseitig Stützen, nur wo die untere Fahrbahn frei bleibt
+  const groesse = { schlauchrolle: 6.2, toaster: 6.2, shampoo: 6.8, kloetze: 6 }[art] || 6;
+  const gesetzt = [];
+  for (let k = ia; k <= ib; k += 4) {
+    const i = k % N;
+    for (const s of [-1, 1]) {
+      const q = s * (halb + 2.6), x = P[i].x + R[i].x * q, z = P[i].z + R[i].z * q;
+      if (unten(x, z, 3.2) || gesetzt.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < 49)) continue;
+      gesetzt.push({ x, z });
+      const w = Math.atan2(F[i].x, F[i].z);
+      if (art === 'kloetze') {
+        const farben = ['#e8453c', '#3a8ce0', '#ffd23f', '#3aaa4a'];
+        for (let y = 0, n = 0; y < h - 0.1; y += 2, n++) {
+          const m = new THREE.Mesh(new THREE.BoxGeometry(2.2, Math.min(2, h - y), 2.2), new THREE.MeshStandardMaterial({ color: farben[(n + gesetzt.length) % 4], roughness: 0.4 }));
+          m.position.set(x, y + Math.min(2, h - y) / 2, z); m.rotation.y = w + n * 0.2; m.castShadow = schatten; st.gruppe.add(m);
+        }
+        belegt.push({ x, z, r: 1.6 });
+      } else {
+        const grp = ding(art, x, z, w + (art === 'toaster' ? Math.PI / 2 : 0), h / groesse);
+        grp.scale.x = grp.scale.z = Math.min(1.1, grp.scale.y * 1.1);
+      }
     }
   }
 }

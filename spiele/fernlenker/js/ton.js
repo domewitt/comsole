@@ -155,9 +155,15 @@ export class Ton {
   kiste(a) { [880, 1175, 1568].forEach((f, i) => this.ton(f, 0.12, { typ: 'triangle', laut: 0.12, nach: i * 0.05, ort: a })); }
   turbo(a) { this.geraeusch(0.7, { laut: 0.35, von: 400, bis: 3500, typ: 'bandpass', q: 2, ort: a }); this.ton(220, 0.5, { typ: 'sawtooth', bis: 880, laut: 0.08, ort: a }); }
   schild(a) { [523, 659, 784, 1046].forEach((f, i) => this.ton(f, 0.25, { typ: 'sine', laut: 0.1, nach: i * 0.06, ort: a })); }
-  schuss(art, a) {
+  schuss(art, a, aus) {
+    if (aus === 'hummel') { this.ton(160, 1.2, { typ: 'sawtooth', bis: 190, laut: 0.05, ort: a }); return; }
+    if (aus === 'ente') { this.ton(1200, 0.18, { typ: 'square', bis: 1600, laut: 0.08, ort: a }); this.ton(1500, 0.15, { typ: 'square', bis: 1000, laut: 0.07, nach: 0.18, ort: a }); return; }
+    if (aus === 'korken') { this.ton(600, 0.08, { typ: 'sine', bis: 1800, laut: 0.25, ort: a }); this.geraeusch(0.3, { laut: 0.2, von: 5000, bis: 2000, ort: a }); return; }
+    if (aus === 'flummi') { this.ton(300, 0.3, { typ: 'sine', bis: 900, laut: 0.14, ort: a }); return; }
+    if (aus === 'dartpfeil') { this.geraeusch(0.35, { laut: 0.25, von: 2500, bis: 6000, typ: 'bandpass', q: 3, ort: a }); return; }
     if (art === 'rakete') { this.geraeusch(0.9, { laut: 0.4, von: 3000, bis: 400, ort: a }); this.ton(300, 0.6, { typ: 'sawtooth', bis: 120, laut: 0.06, ort: a }); }
     else if (art === 'kugel') this.ton(1400, 0.25, { typ: 'square', bis: 200, laut: 0.09, ort: a });
+    else if (art === 'panzer') { this.ton(220, 0.3, { typ: 'triangle', bis: 90, laut: 0.18, ort: a }); this.geraeusch(0.4, { laut: 0.15, von: 900, bis: 300, ort: a }); }
     else this.ton(180, 0.2, { typ: 'triangle', bis: 90, laut: 0.12, ort: a });
   }
   knall(staerke = 1, ort) { this.geraeusch(0.8 * staerke + 0.3, { laut: 0.7 * staerke, von: 1800, bis: 60, ort }); this.ton(90, 0.5, { typ: 'sine', bis: 35, laut: 0.4 * staerke, ort }); }
@@ -172,6 +178,15 @@ export class Ton {
   zaehlen(letzter) { this.ton(letzter ? 1046 : 523, letzter ? 0.6 : 0.25, { typ: 'square', laut: 0.12 }); }
   runde() { [784, 988].forEach((f, i) => this.ton(f, 0.15, { typ: 'triangle', laut: 0.12, nach: i * 0.1 })); }
   ziel() { [523, 659, 784, 1046, 784, 1046].forEach((f, i) => this.ton(f, 0.22, { typ: 'square', laut: 0.08, nach: i * 0.11 })); }
+  // Siegerfanfare am Ende der Meisterschaft: Trompetenmelodie über Akkorden, Pauke, dann Applaus
+  sieg() {
+    const mel = [[523, 0, 0.16], [523, 0.18, 0.16], [523, 0.36, 0.16], [698, 0.54, 0.5], [880, 1.1, 0.2], [784, 1.32, 0.2], [880, 1.54, 0.2], [1046, 1.76, 1.2]];
+    for (const [f, t, d] of mel) { this.ton(f, d + 0.1, { typ: 'sawtooth', laut: 0.07, nach: t }); this.ton(f * 2, d, { typ: 'square', laut: 0.025, nach: t }); }
+    for (const [akk, t, d] of [[[349, 440, 523], 0.54, 0.55], [[392, 494, 587], 1.1, 0.65], [[523, 659, 784], 1.76, 1.4]]) for (const f of akk) this.ton(f / 2, d, { typ: 'triangle', laut: 0.08, nach: t });
+    for (const t of [0, 0.18, 0.36, 0.54, 1.1, 1.76]) this.ton(110, 0.35, { typ: 'sine', bis: 45, laut: 0.35, nach: t });
+    this.geraeusch(0.6, { laut: 0.25, von: 8000, bis: 3000, typ: 'highpass', nach: 1.76 });
+    for (let i = 0; i < 40; i++) this.geraeusch(0.05, { laut: 0.08 + Math.random() * 0.06, von: 2500 + Math.random() * 2000, bis: 1500, typ: 'bandpass', q: 1.5, nach: 2.2 + Math.random() * 2.4 });
+  }
   klick() { this.ton(660, 0.05, { typ: 'square', laut: 0.06 }); }
   ok() { this.ton(880, 0.08, { typ: 'square', laut: 0.07 }); this.ton(1320, 0.12, { typ: 'square', laut: 0.06, nach: 0.06 }); }
   weg(a) { this.ton(520, 0.16, { typ: 'triangle', bis: 180, laut: 0.1, ort: a }); }

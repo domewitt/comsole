@@ -2,7 +2,7 @@
 // weichen Ölflecken und Minen aus, holen sich Kisten und setzen ihre Gegenstände halbwegs schlau ein.
 import { punktBei } from './strecken.js';
 import { PHYSIK } from './auto.js';
-import { MAX_ITEMS } from './waffen.js';
+import { MAX_ITEMS, mechVon } from './waffen.js';
 
 // Fünf Schwierigkeitsstufen. koennen: Grundtempo der KI (1 = so schnell wie ein Mensch mit gleichem Auto),
 // kurve: wie mutig sie in Kurven bleibt, vorne/hinten: Tempo, wenn sie weit vor oder hinter den Menschen liegt
@@ -56,6 +56,12 @@ export function kiSteuer(auto, st, spiel, dt) {
       if (Math.abs(q - ziel) < 3.5) ziel = q > 0 ? q - 4.5 : q + 4.5;
     }
   }
+  // Feste Hindernisse auf der Bahn: rechtzeitig auf die freie Seite
+  for (const h of st.hindernisse || []) {
+    if (h.s === undefined) continue;
+    let d = h.s - (((auto.s % st.L) + st.L) % st.L); if (d < -st.L / 2) d += st.L;
+    if (d > -2 && d < 18 + tempo * 0.9 && Math.abs(h.quer - ziel) < h.r + 2.6) ziel = h.quer > 0 ? h.quer - h.r - 2.8 : h.quer + h.r + 2.8;
+  }
   // Vor einem langsameren Auto direkt voraus: daneben vorbei
   for (const a of spiel.autos) {
     if (a === auto) continue;
@@ -94,7 +100,7 @@ export function kiSteuer(auto, st, spiel, dt) {
     k.halten += dt;
     const vorne = naechster(auto, spiel.autos, 1), hinten = naechster(auto, spiel.autos, -1);
     const gerade = kurve < 0.35;
-    switch (auto.item) {
+    switch (mechVon(auto.item)) {
       case 'turbo': case 'nitro': ein.feuer = gerade && auto.boden && k.halten > 0.5 * r; break;
       case 'rakete': case 'dreirakete': ein.feuer = (vorne && vorne.d < 90) || k.halten > 9 * r; break;
       case 'blitz': ein.feuer = k.halten > 1.2 * r; break;
@@ -104,7 +110,7 @@ export function kiSteuer(auto, st, spiel, dt) {
         for (const g of spiel.waffen.liste) if (g.von !== auto.id && (g.x - auto.x) ** 2 + (g.z - auto.z) ** 2 < 49) gefahr = true;
         ein.feuer = (gefahr && auto.boden) || k.halten > 10 * r; break;
       }
-      case 'kugel': {
+      case 'kugel': case 'panzer': {
         let gezielt = false;
         if (vorne && vorne.d < 35) { const w = Math.atan2(vorne.a.x - auto.x, vorne.a.z - auto.z) - auto.winkel; gezielt = Math.abs(Math.atan2(Math.sin(w), Math.cos(w))) < 0.2; }
         ein.feuer = gezielt || k.halten > 9 * r; break;
