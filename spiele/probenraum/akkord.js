@@ -128,29 +128,32 @@ const Akkord = (() => {
     const y22 = halbiere(mono44, 1);
     sag('CQT');
     const { F, T } = merkmale(y22);
-    const nW = Math.ceil(T / SEQ), nG = Math.ceil(nW / GRP), WL = SEQ * NB;
-    const L = new Float32Array(nW * SEQ * NC);
-    const ein = sitzung.inputNames[0], aus = sitzung.outputNames[0];
-    for (let g = 0; g < nG; g++) {
-      sag(`Modell ${g + 1}/${nG}`);
-      const X = new Float32Array(GRP * WL), w0 = g * GRP, nw = Math.min(GRP, nW - w0);
-      X.set(F.subarray(w0 * WL, Math.min(F.length, (w0 + nw) * WL)));
-      const r = await sitzung.run({ [ein]: new ort.Tensor('float32', X, [GRP, SEQ, NB]) });
-      L.set(r[aus].data.subarray(0, nw * SEQ * NC), w0 * SEQ * NC);
+    // Zweimal hören, das zweite Mal um ein halbes Fenster versetzt: Am Fensterrand fehlt dem Netz der Zusammenhang.
+    // Gemittelt werden die Wahrscheinlichkeiten, die Fenstermitte zählt mehr.
+    const laeufe = [0, 0.5], WL = SEQ * NB, ein = sitzung.inputNames[0], aus = sitzung.outputNames[0];
+    const Tm = Math.max(0, Math.min(T, Math.floor((y22.length / SR) / FD))) || T, P = new Float32Array(Tm * NC), G = new Float32Array(Tm), s = new Float64Array(NC);
+    let leise = Infinity; for (let i = 0; i < F.length; i++) if (F[i] < leise) leise = F[i];
+    const stuecke = laeufe.reduce((x, f) => x + Math.ceil((Math.ceil((T + (f ? SEQ : 0)) / SEQ)) / GRP), 0); let nr = 0;
+    for (const fenster of laeufe) {
+      const vor = Math.round(fenster * SEQ), nW = Math.ceil((T + vor) / SEQ), nG = Math.ceil(nW / GRP), L = new Float32Array(nW * SEQ * NC);
+      for (let g = 0; g < nG; g++) {
+        sag(`Modell ${++nr}/${stuecke}`);
+        const X = new Float32Array(GRP * WL), w0 = g * GRP, nw = Math.min(GRP, nW - w0);
+        for (let i = 0; i < GRP * SEQ; i++) { const t = w0 * SEQ + i - vor; if (t < 0 || t >= T) { if (vor) X.fill(leise, i * NB, i * NB + NB); continue; }
+          X.set(F.subarray(t * NB, t * NB + NB), i * NB); }
+        const r = await sitzung.run({ [ein]: new ort.Tensor('float32', X, [GRP, SEQ, NB]) });
+        L.set(r[aus].data.subarray(0, nw * SEQ * NC), w0 * SEQ * NC);
+      }
+      for (let t = 0; t < Tm; t++) {
+        const tv = t + vor, w = Math.floor(tv / SEQ), u = tv - w * SEQ, a = Math.max(0, u - 4), b = Math.min(SEQ - 1, u + 4), gew = 0.15 + Math.min(u, SEQ - 1 - u) / (SEQ / 2);
+        s.fill(0); for (let v = a; v <= b; v++) { const q = (w * SEQ + v) * NC; for (let c = 0; c < NC; c++) s[c] += L[q + c]; }
+        let mx = -Infinity; for (let c = 0; c < NC; c++) { s[c] /= K; if (s[c] > mx) mx = s[c]; }
+        let z = 0; for (let c = 0; c < NC; c++) { s[c] = Math.exp(s[c] - mx); z += s[c]; }
+        for (let c = 0; c < NC; c++) P[t * NC + c] += gew * s[c] / z; G[t] += gew;
+      }
     }
-    // Glättung je Fenster (avg_pool1d k=9, Null-Padding, /9), Softmax, argmax
-    const Tm = Math.max(0, Math.min(T, Math.floor((y22.length / SR) / FD))) || T;
-    const P = new Float32Array(Tm * NC), pred = new Int32Array(Tm), s = new Float64Array(NC);
-    for (let t = 0; t < Tm; t++) {
-      const w = Math.floor(t / SEQ), u = t - w * SEQ, a = Math.max(0, u - 4), b = Math.min(SEQ - 1, u + 4);
-      s.fill(0);
-      for (let v = a; v <= b; v++) { const o = (w * SEQ + v) * NC; for (let c = 0; c < NC; c++) s[c] += L[o + c]; }
-      let mx = -Infinity, am = 0;
-      for (let c = 0; c < NC; c++) { s[c] /= K; if (s[c] > mx) { mx = s[c]; am = c; } }
-      let z = 0; for (let c = 0; c < NC; c++) { const e = Math.exp(s[c] - mx); P[t * NC + c] = e; z += e; }
-      for (let c = 0; c < NC; c++) P[t * NC + c] /= z;
-      pred[t] = am;
-    }
+    const pred = new Int32Array(Tm);
+    for (let t = 0; t < Tm; t++) { let am = 0; for (let c = 0; c < NC; c++) { P[t * NC + c] /= G[t]; if (P[t * NC + c] > P[t * NC + am]) am = c; } pred[t] = am; }
     const segmente = [], rd = x => Math.round(x * 1e4) / 1e4;
     for (let i = 1, st = 0; i <= Tm; i++) if (i === Tm || pred[i] !== pred[st]) {
       segmente.push({ t: rd(st * FD), d: rd((i - st) * FD), v: labels[pred[st]] }); st = i;
