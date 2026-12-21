@@ -88,6 +88,7 @@ export async function ladeZimmer(url, { grafik = 2 } = {}) {
     aktualisieren(dt, autos) { zeit.value += dt; leben.aktualisieren(dt, autos); },
     // Puppenhaus: Wände, hinter denen die Kamera steht, verschwinden
     blickfrei(kamera, B, T, H) {
+      leben.blick(kamera);
       const p = kamera.position, aus = { wand_n: p.z < 0, wand_s: p.z > T, wand_w: p.x < 0, wand_o: p.x > B, decke: p.y > H - 1 };
       for (const [n, l] of Object.entries(waende)) for (const me of l) me.visible = !aus[n];
     },

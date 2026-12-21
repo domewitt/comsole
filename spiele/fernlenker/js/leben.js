@@ -87,6 +87,8 @@ export class Leben {
     s.scale.setScalar(l.groesse || 20); s.position.copy(d.welt); s.renderOrder = 4; l.sprite = s; l.basis = l.staerke ?? 0.35; this.szene.add(s);
     if (d.L.some((x) => x.art === 'bahn')) l.folgt = s;
   }
+  // Lichthöfe dicht vor der Kamera würden das ganze Bild überstrahlen: dort ausblenden
+  blick(kamera) { for (const d of this.dinge) for (const l of d.L) if (l.sprite) l.nahe = Math.min(1, Math.max(0, (kamera.position.distanceTo(l.sprite.position) - (l.groesse || 20) * 1.2) / ((l.groesse || 20) * 2.5))); }
   // autos: Liste von {x, y, z} in Zimmerkoordinaten
   aktualisieren(dt, autos = []) {
     const t = (this.t += dt);
@@ -112,7 +114,7 @@ export class Leben {
           case 'licht': { const v = l.von ?? 0.2, b = l.bis ?? 1, tt = PI2 * t / (l.periode || 2) + l.ph;
             hell = l.wie === 'flacker' ? v + (b - v) * flacker(t, l.ph) : l.wie === 'blink' ? (Math.sin(tt) > 0 ? b : v) : l.wie === 'fernseher' ? v + (b - v) * (0.5 + 0.5 * Math.sin(Math.floor(t * 2.3 + l.ph) * 12.9)) : l.wie === 'lauf' ? v + (b - v) * Math.max(0, Math.cos(tt)) ** 6 : v + (b - v) * (0.5 + 0.5 * Math.sin(tt)); break; }
           case 'teilchen': if (l.mat) l.mat.uniforms.t.value = t + l.ph * 7; if (l.folgt) l.folgt.position.copy(d.welt); break;
-          case 'schein': if (l.sprite) { l.sprite.material.opacity = l.basis * (l.wie === 'flacker' ? flacker(t, l.ph) : 1); if (l.folgt) l.folgt.position.copy(d.welt); } break;
+          case 'schein': if (l.sprite) { l.sprite.material.opacity = l.basis * (l.nahe ?? 1) * (l.wie === 'flacker' ? flacker(t, l.ph) : 1); if (l.folgt) l.folgt.position.copy(d.welt); } break;
           case 'nah': {
             const z = l.zeit, D = l.dauer || 1.6; if (z === undefined) { if (l.tut === 'leucht') hell ??= l.von ?? 0; break; }
             const u = Math.min(1, z / D), ab = 1 - u, w = (l.winkel ?? 12) * Math.PI / 180; bewegt = true;
