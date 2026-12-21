@@ -229,7 +229,7 @@ Badesalz/Schaumpolster (Kiesbetten) zeigt die Vorschau in Rosa (`Kies` überschr
 
 | Zimmer | Dreiecke | GLB |
 |---|---|---|
-| bad | 47 056 | 1,5 MB (keine Texturen) |
+| bad | 47 104 | 1,4 MB (keine Texturen) |
 
 Noch schwach: Der Autoblick ist eher pastellig und kontrastarm; die Badematte wirkt im Überblick flach, der Hochflor kommt
 nur im Render als Muster; Schaum besteht im GLB aus vielen Halbkugeln (gut 10 000 Dreiecke).
@@ -259,7 +259,7 @@ spielzimmer
 ├─ hochbett, leiter Pfosten, Lattenrost, Matratze auf h, Rausfallschutz nur wo frei, Bettdecke mit Autodruck
 ├─ spieltisch, hocker1/2  Tisch unter dem Bett, Pilzhocker (Farbe aus den Details)
 ├─ rutsche          gelbe Wellenrutsche entlang der Strecke, roter Rand
-├─ baellebad        Polsterrand, Steg auf Streckenhöhe, Bälle (nur obere Hälften; nah an der Autokamera feiner)
+├─ baellebad        Polsterrand, Steg auf Streckenhöhe, Bälle (nur obere Hälften; im Vordergrund der Autokamera feiner)
 └─ kleinkram        Holzeisenbahn, Bauklötze, Noppensteine, Kreisel, Malblock, Papierflieger, Murmeln, Bälle
 ```
 
@@ -270,7 +270,7 @@ Kiesbetten bekommen je nach Text eigene Vorschau-Materialien: Noppensteine, Sand
 
 | Zimmer | Dreiecke | GLB |
 |---|---|---|
-| spielzimmer | 52 196 | 1,6 MB (keine Texturen) |
+| spielzimmer | 54 025 | 1,7 MB (keine Texturen) |
 
 Noch schwach: Der Sitzsack bleibt eine eher glatte Form; die Murmelbahn wirkt zwischen den Streckenstützen gedrängt;
 im Autoblick nimmt der Steg links viel Bild ein.
@@ -332,3 +332,9 @@ Apfel und Schneebesen zur Insel und zum Fenster, Detail auf das Frühstück am E
 Noch schwach: Im Autoblick dominieren die Dosenstapel unter den Hochbahnen; der Grand Prix ragt in der Haarnadel bei
 x 204–206 ein bis drei Einheiten in die linke Kühlschrankwand (aus den Daten, nicht im Bau korrigiert); Kleinteile am
 Frühstückstisch (Teller, Becher) zeigen in der Nahaufnahme ihre Facetten; Glasinhalte lesen sich durch das Glas nur schwach.
+
+## Prüfung und Stützen (gilt für alle Zimmer)
+
+- **Stützen** kommen fertig gerechnet aus `../fernlenker-zimmer/stuetzen.mjs` (`s['stuetzen']` in `daten.json`). `raum.py` stellt sie nur auf, `stuetze_form` darf ein Zimmer überschreiben (Küche: jedes dritte Paar ein Dosenstapel), höchstens Radius 1.4. `z.frei()` hält Kleinkram und Beine von ihnen fern.
+- **Dichte Prüfung** (`pruefe_dicht`): Nach jedem Bau wird der ganze Fahrraum jeder Strecke samt Banden gegen das fertige Modell geschnitten, ebenso jede Stütze. Gemeldet wird der Abstand zur Fahrbahnkante, negativ heißt mitten auf der Fahrbahn. Einzelne Strahlen reichen nicht, sie übersehen Stuhlbeine.
+- **Flächengleiche Klötze** rendern schwarz und flimmern im Spiel. `klotz` macht deshalb jeden Klotz im Grundriss unmerklich größer als den vorigen.

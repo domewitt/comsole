@@ -7,13 +7,13 @@ export default {
   moebel: [
     // x, z = Mitte; b = Breite (x), t = Tiefe (z), h = Höhe der Oberseite
     { id: 'schreibtisch', name: 'Schreibtisch', art: 'tisch', x: 90, z: 30, b: 66, t: 32, h: 37, details: 'Kinderschreibtisch 130 × 65 cm unter dem Fenster, Buche, Schreibtischlampe und Stiftebecher hinten links; Murmelbahn-Berg startet auf der Platte' },
-    { id: 'murmelbahn', name: 'Murmelbahn', art: 'block', x: 192, z: 78, b: 16, t: 16, h: 44, details: 'Holz-Murmelturm 32 × 32 cm, 88 cm hoch, mit Zickzack-Rinnen und Glocke oben; die Bergstrecke schraubt sich als Karussell um ihn herum' },
+    { id: 'murmelbahn', name: 'Murmelbahn', art: 'block', x: 192, z: 78, b: 13, t: 13, h: 44, details: 'Holz-Murmelturm 32 × 32 cm, 88 cm hoch, mit Zickzack-Rinnen und Glocke oben; die Bergstrecke schraubt sich als Karussell um ihn herum' },
     { id: 'regal', name: 'Spielzeugregal', art: 'block', x: 10, z: 100, b: 20, t: 72, h: 74, details: 'Würfelregal hochkant an der linken Wand, 2 × 4 Fächer mit Stoffkisten, Brettspielen und Kuscheltieren' },
-    { id: 'strassenteppich', name: 'Straßenteppich', art: 'flach', x: 95, z: 100, b: 110, t: 100, h: 1, details: 'Spielteppich mit aufgedruckter Stadt, Straßen und Zebrastreifen; darauf die Haarnadeln der Kartbahn' },
+    { id: 'strassenteppich', name: 'Straßenteppich', art: 'flach', x: 95, z: 100, b: 110, t: 100, h: 0.3, details: 'Spielteppich mit aufgedruckter Stadt, Straßen und Zebrastreifen; darauf die Haarnadeln der Kartbahn' },
     { id: 'spielplatte', name: 'Spielplatte', art: 'tisch', x: 85, z: 228, b: 128, t: 92, h: 27, details: 'Große Bauplatte 256 × 184 cm auf Holzböcken (55 cm), obendrauf das Bauklotz-Stadion; darunter fährt die Kartbahn im Tunnel' },
     { id: 'burg', name: 'Bauklotz-Burg', art: 'block', x: 85, z: 228, b: 40, t: 22, h: 47, details: 'Burg aus Holzbauklötzen mitten im Stadion, steht auf der Spielplatte (40 cm hoch über der Platte), Türme mit Fähnchen' },
-    { id: 'truhe', name: 'Spielzeugtruhe', art: 'block', x: 212, z: 193, b: 30, t: 30, h: 27, details: 'Holztruhe 60 × 60 cm, Deckel zu, bemalt mit Sternen; der Hochbett-Express fährt über den Deckel' },
-    { id: 'puzzlematte', name: 'Puzzlematte', art: 'flach', x: 270, z: 150, b: 120, t: 120, h: 1, details: 'Schaumstoff-Puzzlematte 4 × 4 Teile in Rot, Gelb, Blau, Grün; das Feld des Grand Prix' },
+    { id: 'truhe', name: 'Spielzeugtruhe', art: 'block', x: 211, z: 193, b: 28, t: 30, h: 27, details: 'Holztruhe 60 × 60 cm, Deckel zu, bemalt mit Sternen; der Hochbett-Express fährt über den Deckel' },
+    { id: 'puzzlematte', name: 'Puzzlematte', art: 'flach', x: 270, z: 150, b: 120, t: 120, h: 0.3, details: 'Schaumstoff-Puzzlematte 4 × 4 Teile in Rot, Gelb, Blau, Grün; das Feld des Grand Prix' },
     { id: 'trampolin', name: 'Trampolin', art: 'block', x: 250, z: 263, b: 42, t: 42, h: 12, details: 'Rundes Kindertrampolin Ø 85 cm, blaues Sprungtuch, gepolsterter Rand; Haltegriff abgebaut' },
     { id: 'sitzsack', name: 'Sitzsack', art: 'block', x: 300, z: 255, b: 20, t: 20, h: 20, details: 'Knautschiger orangefarbener Sitzsack zwischen Trampolin und Bällebad' },
     { id: 'kiste', name: 'Bausteinkiste', art: 'block', x: 205, z: 291, b: 30, t: 14, h: 15, details: 'Offene Kiste voller Holzbauklötze an der unteren Wand, ein paar Klötze liegen daneben' },
@@ -22,7 +22,7 @@ export default {
     { id: 'spieltisch', name: 'Kinderspieltisch', art: 'tisch', x: 351, z: 80, b: 40, t: 60, h: 27, details: 'Kleiner Spieltisch 80 × 120 cm, 55 cm hoch, steht unter dem Hochbett; darauf die Haarnadel des Grand Prix' },
     { id: 'hocker1', name: 'Hocker', art: 'block', x: 365, z: 28, b: 14, t: 14, h: 15, details: 'Pilzhocker, rot mit weißen Punkten, unter dem Hochbett' },
     { id: 'hocker2', name: 'Hocker', art: 'block', x: 364, z: 130, b: 14, t: 14, h: 15, details: 'Pilzhocker, gelb, neben der Rutsche' },
-    { id: 'rutsche', name: 'Rutsche', art: 'flach', x: 344, z: 153, b: 18, t: 70, h: 1, details: 'Kunststoffrutsche vom Hochbett mit Absatz in der Mitte: oben 50 hoch, Kante, unten 13 am Rand des Bällebads (im Plan flach, weil die Strecke darauf fährt)' },
+    { id: 'rutsche', name: 'Rutsche', traegt: true, art: 'flach', x: 344, z: 153, b: 18, t: 70, h: 1, details: 'Kunststoffrutsche vom Hochbett mit Absatz in der Mitte: oben 50 hoch, Kante, unten 13 am Rand des Bällebads (im Plan flach, weil die Strecke darauf fährt)' },
     { id: 'baellebad', name: 'Bällebad', art: 'block', x: 349, z: 213, b: 48, t: 46, h: 12, details: 'Faltbares Bällebad 95 × 90 cm, Polsterrand 24 cm, randvoll mit bunten Bällen; die Strecke führt auf einem Steg darüber' },
   ],
   strecken: [

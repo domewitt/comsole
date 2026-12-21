@@ -383,6 +383,8 @@ class Teil:
         self.name, self.ursprung, self.sammlung, self.kante, self.glatt = name, V(ursprung), sammlung, kante, glatt
         self.bm = bmesh.new()
         self.bm.faces.layers.int.new('weich')   # gleich anlegen: eine neue Ebene machte vorhandene BMFace-Verweise ungültig
+        self.bm.edges.layers.int.new('rund')
+        self.versatz = 0
         self.mats = []
         Teil.alle.append(self)
 
@@ -426,6 +428,12 @@ class Teil:
         """Quader: Mitte (cx, cz), halbe Breite hb (x), halbe Tiefe ht (z), von y0 bis y1.
         r = Eckradius im Grundriss, fo/fu = Rundung der oberen/unteren Kante.
         wulst > 0: die Seiten bauchen in der Mitte um wulst aus (Polster)."""
+        # Jeder Klotz ist unmerklich größer als der vorige. Ohne das liegen Leisten an Rahmenecken flächengleich
+        # übereinander: im Render schwarze Ecken, im Spiel Flimmern.
+        # Die Höhe bleibt genau: Aufdrucke liegen nur Tausendstel über der Oberseite, und Strecken fahren darauf.
+        eps = 0.01 * (self.versatz % 4)
+        self.versatz += 1
+        hb, ht = hb + eps, ht + eps
         prof = []
         if fu > 0:
             for k in range(m + 1):
@@ -493,6 +501,13 @@ class Teil:
                 else:
                     vs = [A[k], A[k1], B[k1], B[k]]
                 fs.append(self.face(vs, mt))
+        if segs >= 8:   # rundherum weich, auch bei wenigen Segmenten; Kanten im Profil bleiben scharf
+            lay = self.bm.edges.layers.int.get('rund')
+            for A, B in zip(ringe, ringe[1:]):
+                for k in range(segs):
+                    e = self.bm.edges.get((A[k % len(A)], B[k % len(B)]))
+                    if e:
+                        e[lay] = 1
         if fs:
             bmesh.ops.recalc_face_normals(self.bm, faces=fs)
         return [v for r in ringe for v in r]
@@ -512,6 +527,7 @@ class Teil:
         vs = self.dreh(0, 0, prof, mat, segs=segs, achse=((0, 0, 0), (0, 1, 0)))
         for v in vs:
             v.co = V((v.co.x * r * skala[0], v.co.y * r * skala[1], v.co.z * r * skala[2])) + V(mitte)
+        self.weich(vs)
         return vs
 
     def kissen(self, mitte, halb, mat, e=0.35, segs=14, ringe=9, bausch=0.0):
@@ -565,11 +581,14 @@ class Teil:
             t = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized()
             if seite is not None:
                 s = V(seite) - t * V(seite).dot(t)
+            elif flach == 1.0 and i and (quer - t * quer.dot(t)).length > 0.05:
+                s = quer - t * quer.dot(t)   # Querrichtung mitführen, sonst knickt der Schlauch in senkrechten Bögen
             else:
                 s = t.cross(oben)
                 if s.length < 1e-4:
                     s = t.cross(V((1, 0, 0)))
             s.normalize()
+            quer = s
             u = s.cross(t).normalized()
             rr = r[i] if isinstance(r, (list, tuple)) else r
             ringe.append([self.bm.verts.new(p + (s * math.cos(2 * PI * k / n) + u * math.sin(2 * PI * k / n) * flach) * rr)
@@ -580,6 +599,17 @@ class Teil:
             for k in range(n):
                 k1 = (k + 1) % n
                 fs.append(self.face([A[k], A[k1], B[k1], B[k]], mat))
+        if n >= 5:   # Mantel weich, nur die Deckelkanten bleiben scharf
+            lay = self.bm.edges.layers.int.get('rund')
+            for i in range(len(ringe)):
+                for k in range(n):
+                    paare = [(ringe[i][k], ringe[i + 1][k])] if i < len(ringe) - 1 else []
+                    if 0 < i < len(ringe) - 1:
+                        paare.append((ringe[i][k], ringe[i][(k + 1) % n]))
+                    for a, b in paare:
+                        e = self.bm.edges.get((a, b))
+                        if e:
+                            e[lay] = 1
         if deckel:
             fs.append(self.face(list(reversed(ringe[0])), mat))
             fs.append(self.face(ringe[-1], mat))
@@ -630,6 +660,8 @@ class Zimmer:
                     t = k / n
                     self.sp.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t,
                                     s['breite'] / 2 + 1.5))
+        # Stützen (x, z, unten, oben): Kleinkram und Möbelbeine halten Abstand
+        self.stz = [(st[0], st[1], st[2], st[3]) for s in self.strecken for st in s.get('stuetzen', [])]
 
     def frei(self, x, z, y0, y1, r=1.0):
         """Ist der Zylinder (x, z, Radius r) von Höhe y0 bis y1 frei von Fahrbahn, Banden und Fahrraum?"""
@@ -638,7 +670,7 @@ class Zimmer:
                 continue
             if math.hypot(px - x, pz - z) < hb + r and py - 2.0 < y1 and py + 5.0 > y0:
                 return False
-        return True
+        return not any(u < y1 and o > y0 and math.hypot(sx - x, sz - z) < r + 1.5 for sx, sz, u, o in self.stz)
 
     def frei_moebel(self, x, z, r, ausser=()):
         for m in self.moebel:
@@ -2329,6 +2361,15 @@ def kleinkram(z):
 
 
 # ================================================================== Strecken-Vorschau
+def stuetze_form(t, z, s, k, st):
+    """Eine Stütze [x, z, unten, oben, kx, kz]; steht sie neben der Bahn, trägt ein Querbalken bis (kx, kz).
+    Zimmer dürfen das überschreiben, aber höchstens Radius 1.4, sonst ragt sie in Banden."""
+    x, zz, unten, oben, kx, kz = st
+    t.zylinder((x, unten, zz), (x, oben, zz), 0.9, 'Stuetze', segs=10, r2=0.7)
+    if math.hypot(kx - x, kz - zz) > 0.1:
+        t.zylinder((x, oben - 0.7, zz), (kx, oben - 0.7, kz), 0.7, 'Stuetze', segs=8, r2=0.7)
+
+
 def strecken_vorschau(z):
     for k, s in enumerate(z.strecken):
         t = Teil('strecke_' + s['id'], sammlung='strecken_vorschau', kante=60)
@@ -2373,13 +2414,22 @@ def strecken_vorschau(z):
             for i in range(N):
                 j = (i + 1) % N
                 if kies_bei(i, seite) and kies_bei(j, seite):
+                    # Kiesbett als Wanne: Kies, darunter eine Platte, außen eine Bande, an den Enden zu
                     q3 = seite * (halb + 1.2 + 9)
-                    vs = [t.bm.verts.new(x) for x in (P[i] + R[i] * q - V((0, 0.1, 0)), P[j] + R[j] * q - V((0, 0.1, 0)),
-                                                      P[j] + R[j] * q3 - V((0, 0.1, 0)), P[i] + R[i] * q3 - V((0, 0.1, 0)))]
-                    f = t.face(vs, 'Kies')
+                    q4 = seite * (halb + 1.9 + 9)
+                    tief, hoch, senk = V((0, 1.7, 0)), V((0, 2.6, 0)), V((0, 0.1, 0))
+                    ecke = lambda k, qq, dy: t.bm.verts.new(P[k] + R[k] * qq + dy)
+                    f = t.face([ecke(i, q, -senk), ecke(j, q, -senk), ecke(j, q3, -senk), ecke(i, q3, -senk)], 'Kies')
                     f.normal_update()
                     if f.normal.y < 0:
                         f.normal_flip()
+                    t.face([ecke(i, q, -tief), ecke(j, q, -tief), ecke(j, q4, -tief), ecke(i, q4, -tief)], 'Fahrbahn')
+                    t.face([ecke(i, q4, -tief), ecke(j, q4, -tief), ecke(j, q4, hoch), ecke(i, q4, hoch)], 'Bande')
+                    t.face([ecke(i, q3, hoch), ecke(j, q3, hoch), ecke(j, q4, hoch), ecke(i, q4, hoch)], 'Bande')
+                    t.face([ecke(i, q3, -senk), ecke(j, q3, -senk), ecke(j, q3, hoch), ecke(i, q3, hoch)], 'Bande')
+                    for k, nachbar in ((i, (i - 1) % N), (j, (j + 1) % N)):
+                        if not kies_bei(nachbar, seite):
+                            t.face([ecke(k, q, -tief), ecke(k, q4, -tief), ecke(k, q4, hoch), ecke(k, q, hoch)], 'Bande')
                     continue
                 pi0, pi1 = P[i] + R[i] * q, P[i] + R[i] * q2
                 pj0, pj1 = P[j] + R[j] * q, P[j] + R[j] * q2
@@ -2388,16 +2438,9 @@ def strecken_vorschau(z):
                 b = [t.bm.verts.new(x) for x in (pj0, pj0 + hgt, pj1 + hgt, pj1)]
                 for e in range(3):
                     t.face([a[e], a[e + 1], b[e + 1], b[e]], 'Bande')
-        # Stützen, wo die Bahn in der Luft hängt
-        for i in range(0, N, 6):
-            p = P[i]
-            unten = z.boden_unter(p.x, p.z, p.y - 2)
-            hh = p.y - 1.6 - unten
-            if hh < 2.5:
-                continue
-            for q in (-halb + 1.5, halb - 1.5):
-                c = p + R[i] * q
-                t.zylinder((c.x, unten, c.z), (c.x, p.y - 1.6, c.z), 0.9, 'Stuetze', segs=8, r2=0.7)
+        # Stützen, wo die Bahn in der Luft hängt. Die Positionen rechnet stuetzen.mjs: nie auf einer Fahrbahn.
+        for k, st in enumerate(s.get('stuetzen', [])):
+            stuetze_form(t, z, s, k, st)
         # Tunnel als durchgehende Halbröhre
         for a, b in s.get('tunnel', []):
             i0, i1 = int(a * N) % N, int(b * N) % N
@@ -2476,6 +2519,14 @@ def erzeuge_teile(teile, sammlungen):
         if t.glatt:
             me.shade_smooth()
             me.set_sharp_from_angle(angle=math.radians(t.kante))
+            ru = me.attributes.get('rund')
+            if ru:
+                sh = me.attributes.get('sharp_edge')
+                if sh:
+                    for k, d in enumerate(ru.data):
+                        if d.value:
+                            sh.data[k].value = False
+                me.attributes.remove(me.attributes['rund'])
             wa = me.attributes.get('weich')
             if wa:
                 sh = me.attributes.get('sharp_edge')
@@ -2518,6 +2569,91 @@ def glb_statistik(pfad):
 
 
 # ================================================================== Prüfung der Fahrflächen
+def pruefe_dicht(z, objs, dg):
+    """Lückenlose Prüfung gegen das gebaute Zimmer (Strahlen übersehen dünne Beine):
+    1. Der ganze Fahrraum jeder Strecke samt Banden, in Lamellen zerlegt, darf kein Objekt schneiden.
+    2. Keine Stütze steckt in einem Objekt (außer dem Fuß auf dem Möbel, auf dem sie steht)."""
+    from mathutils.bvhtree import BVHTree
+    raum = []
+    for n, o in objs.items():
+        if n.startswith('strecke_') or n == 'boden' or o.type != 'MESH' or o.users_collection[0].name != 'zimmer':
+            continue
+        me = o.evaluated_get(dg).to_mesh()
+        vs = [o.matrix_world @ v.co for v in me.vertices]
+        ps = [tuple(q.vertices) for q in me.polygons]
+        if ps:
+            raum.append((n, vs, ps, BVHTree.FromPolygons(vs, ps)))
+    fahr, stz = [], []
+    for s in z.strecken:
+        P, N, halb = s['pk'], len(s['pk']), s['breite'] / 2 + 1.7
+        vs, ps = [], []
+        # Im Bereich der Banden zählt erst, was höher als 1.3 ist: dort darf eine Teppich- oder Teichkante anliegen
+        innen = s['breite'] / 2 - 0.2
+        lagen = [(q, 0.6 if abs(q) <= innen else 1.3, q, 3.4) for q in [-halb + k * 2 * halb / 14 for k in range(15)]]
+        lagen += [(-innen, 0.7, innen, 0.7)] + [(-halb, y, halb, y) for y in (1.6, 2.5, 3.4)]
+        for q0, y0, q1, y1 in lagen:
+            basis = len(vs)
+            for i in range(N):
+                a, b, p = P[(i - 1) % N], P[(i + 1) % N], P[i]
+                l = math.hypot(b[0] - a[0], b[1] - a[1]) or 1
+                rx, rz = -(b[1] - a[1]) / l, (b[0] - a[0]) / l
+                vs += [bl((p[0] + rx * q0, p[2] + y0, p[1] + rz * q0)), bl((p[0] + rx * q1, p[2] + y1, p[1] + rz * q1))]
+            for i in range(N):
+                j = (i + 1) % N
+                ps.append((basis + 2 * i, basis + 2 * i + 1, basis + 2 * j + 1, basis + 2 * j))
+        def tiefe(x, zz, y):
+            """Abstand zur Fahrbahnkante (negativ = auf der Fahrbahn), wenn der Punkt im Fahrraum liegt, sonst None"""
+            best = None
+            for i in range(N):
+                p, q = P[i], P[(i + 1) % N]
+                if abs(p[0] - x) > 14 or abs(p[1] - zz) > 14:
+                    continue
+                ux, uz = q[0] - p[0], q[1] - p[1]
+                if p[2] - q[2] > 3:   # Absprungkante: hier fliegt das Auto
+                    continue
+                u = max(0, min(1, ((x - p[0]) * ux + (zz - p[1]) * uz) / ((ux * ux + uz * uz) or 1)))
+                dy = y - p[2] - (q[2] - p[2]) * u
+                dd = math.hypot(p[0] + ux * u - x, p[1] + uz * u - zz) - s['breite'] / 2
+                if 0.5 <= dy <= 3.5 and dd < 1.7 and (dd < 0 or dy > 1.2) and (best is None or dd < best):
+                    best = dd
+            return best
+        def treffer(baum, vv, pp, n, bv):
+            orte = {}
+            for f in {f for _, f in baum.overlap(bv)}:
+                ek = [vv[k] for k in pp[f]]
+                for A, B, C in ((ek[0], ek[k], ek[k + 1]) for k in range(1, len(ek) - 1)):
+                    nn = min(60, max(1, int(max((B - A).length, (C - A).length, (C - B).length) / 0.5)))
+                    for i in range(nn + 1):
+                        for j in range(nn + 1 - i):
+                            m = A + (B - A) * (i / nn) + (C - A) * (j / nn)
+                            tf = tiefe(m.x, -m.y, m.z)
+                            if tf is not None:
+                                o = (round(m.x / 3) * 3, round(-m.y / 3) * 3)
+                                orte[o] = min(orte.get(o, 99), round(tf, 1))
+            return sorted((tf, x, zz) for (x, zz), tf in orte.items())
+        baum = BVHTree.FromPolygons(vs, ps)
+        for n, vv, pp, bv in raum:
+            l = treffer(baum, vv, pp, n, bv)
+            if l:
+                fahr.append((s['id'], n, l))
+        vs, ps = [], []
+        for x, zz, unten, oben, kx, kz in s.get('stuetzen', []):
+            basis = len(vs)
+            for y in (unten + 0.3, oben - 0.3):
+                vs += [bl((x + 0.8 * math.cos(k * PI / 3), y, zz + 0.8 * math.sin(k * PI / 3))) for k in range(6)]
+            ps += [(basis + k, basis + (k + 1) % 6, basis + 6 + (k + 1) % 6, basis + 6 + k) for k in range(6)]
+        if ps:
+            baum = BVHTree.FromPolygons(vs, ps)
+            for n, vv, pp, bv in raum:
+                orte = set()
+                for f, _ in baum.overlap(bv):
+                    st = s['stuetzen'][f // 6]
+                    orte.add((round(st[0]), round(st[1]), round(st[2]), round(st[3])))
+                if orte:
+                    stz.append((s['id'], n, sorted(orte)))
+    return fahr, stz
+
+
 def pruefe(z, objs):
     """Strahlen gegen das gebaute Zimmer (ohne Strecken):
     1. Liegt eine Strecke auf einem Möbel, muss die Oberfläche dort genau auf h liegen.
@@ -2552,8 +2688,15 @@ def pruefe(z, objs):
                 if ok:
                     k = (s['id'], ob.name)
                     luft.setdefault(k, []).append((round(px), round(pz), y, round(loc.z, 1)))
+    fahr, stz = pruefe_dicht(z, objs, dg)
     for n, o in objs.items():
         o.hide_viewport = False
+    for sid, on, l in fahr:
+        print(f'    Im Fahrweg: {on} steht auf {sid}: {len(l)} Stellen (Abstand zur Fahrbahnkante, x, z), z. B. {l[:6]}')
+    for sid, on, l in stz:
+        print(f'    Stütze: {sid} steckt in {on}: {len(l)} Stellen, z. B. {l[::max(1, len(l) // 6)][:7]}')
+    if not fahr and not stz:
+        print('    dichte Prüfung: nichts auf den Fahrbahnen, keine Stütze steckt in etwas')
     print('  Prüfung Fahrflächen:')
     if not hoehe and not luft:
         print('    alles frei, alle Oberseiten auf Höhe')

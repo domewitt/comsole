@@ -119,13 +119,6 @@ function moebelFarbe(m, zid) {
   for (const [re, f] of tab) if (re.test(n)) return f;
   return '#b9a58c';
 }
-// Wo liegt der Boden unter (x, z) bis zur Höhe y? (für Stützen)
-function bodenUnter(z, x, zz, y) {
-  let b = 0;
-  for (const m of z.moebel) if (Math.abs(x - m.x) < m.b / 2 && Math.abs(zz - m.z) < m.t / 2 && m.h <= y + 0.5) b = Math.max(b, m.h);
-  return b;
-}
-
 // ---------- Zimmer bauen ----------
 function baueZimmer(z) {
   if (welt) { szene.remove(welt.gruppe); welt.gruppe.traverse((o) => { o.geometry?.dispose(); }); }
@@ -213,6 +206,11 @@ function baueBahn(z, s, farbe) {
         const q2 = seite * (halb + 1.2 + 9), a = kpos.length / 3;
         kpos.push(p.x + r.x * q, p.y - 0.1, p.z + r.z * q, p.x + r.x * q2, p.y - 0.1, p.z + r.z * q2, o.x + ro.x * q, o.y - 0.1, o.z + ro.z * q, o.x + ro.x * q2, o.y - 0.1, o.z + ro.z * q2);
         kidx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+        // Wanne: Außenbande und an den Enden eine Querwand
+        const wandStueck = (A, ra, qa, B, rb, qb) => { const w = wpos.length / 3; for (const [P, r2, qq] of [[A, ra, qa], [B, rb, qb]]) wpos.push(P.x + r2.x * qq, P.y - 1.6, P.z + r2.z * qq, P.x + r2.x * qq, P.y + 2.6, P.z + r2.z * qq); widx.push(w, w + 1, w + 2, w + 1, w + 3, w + 2); };
+        wandStueck(p, r, q2, o, ro, q2);
+        if (!kiesBei((i - 1 + N) % N, seite)) wandStueck(p, r, q, p, r, q2);
+        if (!kiesBei((j + 1) % N, seite)) wandStueck(o, ro, q, o, ro, q2);
       } else {
         const a = wpos.length / 3;
         wpos.push(p.x + r.x * q, p.y, p.z + r.z * q, p.x + r.x * q, p.y + 2.6, p.z + r.z * q, o.x + ro.x * q, o.y, o.z + ro.z * q, o.x + ro.x * q, o.y + 2.6, o.z + ro.z * q);
@@ -235,13 +233,13 @@ function baueBahn(z, s, farbe) {
   }
   // Stützen, wo die Bahn in der Luft hängt
   const mStuetze = mat('#d9d2c4', { transparent: true });
-  for (let i = 0; i < N; i += 7) {
-    const p = V[i], unten = bodenUnter(z, p.x, p.z, p.y - 2);
-    const h = p.y - 1.6 - unten; if (h < 2.5) continue;
-    for (const q of [-halb + 1, halb - 1]) {
-      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, h, 6), mStuetze);
-      st.position.set(p.x + R[i].x * q, unten + h / 2, p.z + R[i].z * q); st.castShadow = true; gruppe.add(st);
-    }
+  // (Positionen aus stuetzen.mjs: nie auf einer Fahrbahn, notfalls außen mit Querbalken)
+  for (const [x, zz, unten, oben, kx, kz] of s.stuetzen || []) {
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, oben - unten, 6), mStuetze);
+    st.position.set(x, (oben + unten) / 2, zz); st.castShadow = true; gruppe.add(st);
+    const l = Math.hypot(kx - x, kz - zz); if (l < 0.1) continue;
+    const ba = new THREE.Mesh(new THREE.BoxGeometry(l + 1.4, 1.2, 1.2), mStuetze);
+    ba.position.set((x + kx) / 2, oben - 0.6, (zz + kz) / 2); ba.rotation.y = -Math.atan2(kz - zz, kx - x); ba.castShadow = true; gruppe.add(ba);
   }
   // Tunnel als Bögen
   const anteil = (t) => Math.floor(t * N) % N;

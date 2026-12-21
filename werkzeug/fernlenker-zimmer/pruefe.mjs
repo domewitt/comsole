@@ -2,6 +2,7 @@
 // Aufruf: node werkzeug/fernlenker-zimmer/pruefe.mjs wohnzimmer [weitere …]   (ohne Angabe: alle Zimmer im Ordner)
 // Schreibt <zimmer>.svg (Draufsicht und Höhenprofile) neben die Zimmerdatei und gibt Fehler und Warnungen aus.
 // Exit-Code 1, wenn ein Zimmer Fehler hat. Die Regeln stehen in LIESMICH.md.
+import { stuetzen } from './stuetzen.mjs';
 import { zeichne } from '../../spiele/fernlenker/js/welten.js';
 import { readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -232,6 +233,19 @@ export function svg(z, ber) {
   return o.join('\n');
 }
 
+// Gegenprobe zu stuetzen.mjs, absichtlich eigener Code: steht eine Stütze auf einer Fahrbahn oder in einer Bande?
+export function pruefeStuetzen(z, ber, st) {
+  const fehler = [];
+  for (const [id, { liste }] of Object.entries(st)) for (const [x, zz, unten, oben, kx, kz] of liste) for (const { s, r } of ber) {
+    // getragene Stelle auf der eigenen Strecke: die Rampe direkt davor und dahinter ist etwas tiefer und zählt nicht
+    let hier = null; if (s.id === id) for (const p of r.pk) { const d = Math.hypot(p[0] - kx, p[1] - kz) + 3 * Math.abs(p[2] + 0.35 - 1.6 - oben); if (!hier || d < hier.d) hier = { d, s: p[3] }; }
+    const nah = (p) => { if (!hier) return false; const ds = Math.abs(p[3] - hier.s); return Math.min(ds, r.L - ds) < 16; };
+    const p = r.pk.find((p) => p[2] >= unten - 1 && p[2] < oben - 1 && !nah(p) && Math.hypot(p[0] - x, p[1] - zz) < (s.breite || 10) / 2 + 1.9 + 0.9);
+    if (p) fehler.push(`${id}: Stütze bei (${x.toFixed(0)}, ${zz.toFixed(0)}) steht auf ${s.id}`);
+  }
+  return fehler;
+}
+
 // ---------- Aufruf ----------
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const namen = process.argv.slice(2).length ? process.argv.slice(2) : readdirSync(HIER).filter((f) => f.endsWith('.zimmer.mjs')).map((f) => f.replace('.zimmer.mjs', ''));
@@ -239,6 +253,9 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   for (const n of namen) {
     const z = (await import(pathToFileURL(join(HIER, `${n}.zimmer.mjs`)).href + '?' + Date.now())).default;
     const { fehler, warn, info, ber } = pruefeZimmer(z);
+    const st = stuetzen(z, ber);
+    fehler.push(...pruefeStuetzen(z, ber, st));
+    info.push(`Stützen: ${Object.values(st).reduce((a, b) => a + b.liste.length, 0)}, größte Spannweite ohne Stütze ${Math.max(...Object.values(st).map((a) => a.luecke)).toFixed(0)}`);
     writeFileSync(join(HIER, `${n}.svg`), svg(z, ber));
     console.log(`\n== ${z.name} ==`); info.forEach((x) => console.log('  ' + x));
     warn.forEach((x) => console.log('  WARNUNG ' + x)); fehler.forEach((x) => console.log('  FEHLER  ' + x));

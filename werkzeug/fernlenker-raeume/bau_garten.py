@@ -437,7 +437,7 @@ def baue_terrasse(z, m, t):
     gr = {'x0': cx - hb, 'x1': cx + hb, 'z0': cz - ht, 'z1': cz + ht}
     for s in z.strecken:
         P = s['pk']
-        q = s['breite'] / 2 + 0.3
+        q = s['breite'] / 2 + 2.2   # Fahrbahn samt Bande
         for i in range(len(P)):
             x, zz, y = P[i]
             if y > h - 3:
@@ -447,7 +447,7 @@ def baue_terrasse(z, m, t):
                 if gr['x0'] < px < gr['x1'] and gr['z0'] < pz < gr['z1']:
                     tief = {'x0': px - gr['x0'], 'x1': gr['x1'] - px, 'z0': pz - gr['z0'], 'z1': gr['z1'] - pz}
                     k = min(tief, key=tief.get)
-                    if tief[k] < 3.0:
+                    if tief[k] < 5.0:
                         gr[k] = px if k[0] == 'x' else pz
     cx, cz = (gr['x0'] + gr['x1']) / 2, (gr['z0'] + gr['z1']) / 2
     hb, ht = (gr['x1'] - gr['x0']) / 2, (gr['z1'] - gr['z0']) / 2
@@ -849,7 +849,7 @@ def baue_hochbeet(z, m, t):
     t.klotz(cx, cz, hb - d, ht - d, h - 3, h, 'Erde', r=0.3, n=1, unten=False)
     for sx in (-1, 1):
         for sz in (-1, 1):
-            t.klotz(cx + sx * (hb + 0.6), cz + sz * (ht + 0.6), 1.6, 1.6, 0, h - 0.6, 'LaercheDunkel', r=0.3, n=1)
+            t.klotz(cx + sx * (hb - 1.1), cz + sz * (ht - 1.1), 1.6, 1.6, 0, h - 0.6, 'LaercheDunkel', r=0.3, n=1)
     rnd = random.Random(12)
     z.salat = []
     # Pflanzreihen in Längsrichtung

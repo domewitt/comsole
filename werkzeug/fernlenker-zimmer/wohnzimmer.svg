@@ -46,20 +46,20 @@
 <text x="52.10526315789473" y="634.7368421052631" text-anchor="middle" fill="#333">Ficus</text><text x="52.10526315789473" y="646.7368421052631" text-anchor="middle" fill="#555" font-size="9">h 80</text>
 <rect x="615.7894736842105" y="236.84210526315786" width="213.15789473684208" height="118.42105263157893" rx="0" fill="rgb(120,112,100)" stroke="#666" stroke-dasharray="5 3"/>
 <text x="722.3684210526316" y="296.05263157894734" text-anchor="middle" fill="#333">Esstisch</text><text x="722.3684210526316" y="308.05263157894734" text-anchor="middle" fill="#555" font-size="9">h 37</text>
-<rect x="641.8421052631578" y="165.78947368421052" width="52.10526315789473" height="52.10526315789473" rx="0" fill="rgb(156,148,136)" stroke="#666" stroke-dasharray="5 3"/>
-<text x="667.8947368421052" y="191.8421052631579" text-anchor="middle" fill="#333">Stuhl</text><text x="667.8947368421052" y="203.8421052631579" text-anchor="middle" fill="#555" font-size="9">h 23</text>
+<rect x="658.4210526315788" y="168.15789473684208" width="52.10526315789473" height="52.10526315789473" rx="0" fill="rgb(156,148,136)" stroke="#666" stroke-dasharray="5 3"/>
+<text x="684.4736842105262" y="194.21052631578945" text-anchor="middle" fill="#333">Stuhl</text><text x="684.4736842105262" y="206.21052631578945" text-anchor="middle" fill="#555" font-size="9">h 23</text>
 <rect x="750.7894736842105" y="165.78947368421052" width="52.10526315789473" height="52.10526315789473" rx="0" fill="rgb(156,148,136)" stroke="#666" stroke-dasharray="5 3"/>
 <text x="776.8421052631578" y="191.8421052631579" text-anchor="middle" fill="#333">Stuhl</text><text x="776.8421052631578" y="203.8421052631579" text-anchor="middle" fill="#555" font-size="9">h 23</text>
-<rect x="641.8421052631578" y="374.2105263157894" width="52.10526315789473" height="52.10526315789473" rx="0" fill="rgb(156,148,136)" stroke="#666" stroke-dasharray="5 3"/>
-<text x="667.8947368421052" y="400.2631578947368" text-anchor="middle" fill="#333">Stuhl</text><text x="667.8947368421052" y="412.2631578947368" text-anchor="middle" fill="#555" font-size="9">h 23</text>
-<rect x="750.7894736842105" y="374.2105263157894" width="52.10526315789473" height="52.10526315789473" rx="0" fill="rgb(156,148,136)" stroke="#666" stroke-dasharray="5 3"/>
-<text x="776.8421052631578" y="400.2631578947368" text-anchor="middle" fill="#333">Stuhl</text><text x="776.8421052631578" y="412.2631578947368" text-anchor="middle" fill="#555" font-size="9">h 23</text>
-<rect x="547.1052631578947" y="270" width="52.10526315789473" height="52.10526315789473" rx="0" fill="rgb(156,148,136)" stroke="#666" stroke-dasharray="5 3"/>
-<text x="573.1578947368421" y="296.05263157894734" text-anchor="middle" fill="#333">Stuhl</text><text x="573.1578947368421" y="308.05263157894734" text-anchor="middle" fill="#555" font-size="9">h 23</text>
+<rect x="639.4736842105262" y="374.2105263157894" width="52.10526315789473" height="52.10526315789473" rx="0" fill="rgb(156,148,136)" stroke="#666" stroke-dasharray="5 3"/>
+<text x="665.5263157894736" y="400.2631578947368" text-anchor="middle" fill="#333">Stuhl</text><text x="665.5263157894736" y="412.2631578947368" text-anchor="middle" fill="#555" font-size="9">h 23</text>
+<rect x="724.7368421052631" y="352.89473684210526" width="52.10526315789473" height="52.10526315789473" rx="0" fill="rgb(156,148,136)" stroke="#666" stroke-dasharray="5 3"/>
+<text x="750.7894736842105" y="378.9473684210526" text-anchor="middle" fill="#333">Stuhl</text><text x="750.7894736842105" y="390.9473684210526" text-anchor="middle" fill="#555" font-size="9">h 23</text>
+<rect x="563.6842105263157" y="270" width="52.10526315789473" height="52.10526315789473" rx="0" fill="rgb(156,148,136)" stroke="#666" stroke-dasharray="5 3"/>
+<text x="589.7368421052631" y="296.05263157894734" text-anchor="middle" fill="#333">Stuhl</text><text x="589.7368421052631" y="308.05263157894734" text-anchor="middle" fill="#555" font-size="9">h 23</text>
 <rect x="857.3684210526316" y="449.99999999999994" width="42.63157894736842" height="213.15789473684208" rx="0" fill="rgb(120,112,100)" stroke="#666" />
 <text x="878.6842105263157" y="556.578947368421" text-anchor="middle" fill="#333">Bücherregal</text><text x="878.6842105263157" y="568.578947368421" text-anchor="middle" fill="#555" font-size="9">h 100</text>
-<rect x="544.7368421052631" y="627.6315789473683" width="236.84210526315786" height="56.84210526315789" rx="0" fill="rgb(120,112,100)" stroke="#666" />
-<text x="663.1578947368421" y="656.0526315789473" text-anchor="middle" fill="#333">Kommode</text><text x="663.1578947368421" y="668.0526315789473" text-anchor="middle" fill="#555" font-size="9">h 40</text>
+<rect x="544.7368421052631" y="632.3684210526316" width="236.84210526315786" height="52.10526315789473" rx="0" fill="rgb(120,112,100)" stroke="#666" />
+<text x="663.1578947368421" y="658.4210526315788" text-anchor="middle" fill="#333">Kommode</text><text x="663.1578947368421" y="670.4210526315788" text-anchor="middle" fill="#555" font-size="9">h 40</text>
 <rect x="556.578947368421" y="577.8947368421052" width="37.89473684210526" height="37.89473684210526" rx="0" fill="rgb(177,169,157)" stroke="#666" />
 <text x="575.5263157894736" y="596.8421052631578" text-anchor="middle" fill="#333">Zeitschriftenkorb</text><text x="575.5263157894736" y="608.8421052631578" text-anchor="middle" fill="#555" font-size="9">h 16</text>
 <rect x="753.1578947368421" y="540" width="28.421052631578945" height="28.421052631578945" rx="0" fill="rgb(120,112,100)" stroke="#666" />

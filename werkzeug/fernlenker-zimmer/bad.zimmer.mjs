@@ -7,7 +7,7 @@ export default {
     // x, z = Mitte; b = Breite (x), t = Tiefe (z), h = Höhe der Oberseite. Oben (z = 0) die Fensterwand mit Tür.
     { id: 'wanne', name: 'Badewanne', art: 'block', x: 73, z: 53, b: 130, t: 90, h: 27, details: 'große eingemauerte Wanne (2,6 × 1,8 m) mit breiter gefliester Umrandung auf 27, darauf läuft ringsum das Wannenrand-Oval; innen Wasser mit Schaumbergen und Quietscheente, Milchglasfenster darüber' },
     { id: 'klo', name: 'Klo', art: 'block', x: 165, z: 14, b: 19, t: 28, h: 20, details: 'Wand-WC an der Fensterwand, Deckel zu, Klopapierhalter mit Ersatzrollen' },
-    { id: 'korb', name: 'Wäschekorb', art: 'block', x: 268, z: 16, b: 24, t: 24, h: 30, details: 'geflochtene Weide mit Deckel, ein Handtuchzipfel hängt heraus; links daneben die Tür' },
+    { id: 'korb', name: 'Wäschekorb', art: 'block', x: 268, z: 13, b: 20, t: 20, h: 30, details: 'geflochtene Weide mit Deckel, ein Handtuchzipfel hängt heraus; links daneben die Tür' },
     { id: 'regal', name: 'Handtuchregal', art: 'block', x: 345, z: 14, b: 50, t: 20, h: 60, details: 'Holzregal, Fächer bei 15, 30 und 45 mit gerollten Handtüchern, oben Körbchen mit Badekugeln' },
     { id: 'waschtisch', name: 'Doppelwaschtisch', art: 'tisch', x: 364, z: 150, b: 28, t: 84, h: 43, details: 'wandhängend, Unterschrank von 15 bis 43, darunter frei; Marmorplatte mit zwei Becken, Zahnputzbechern und Seifenspender, großer Spiegel darüber' },
     { id: 'hocker', name: 'Hocker', art: 'block', x: 300, z: 110, b: 16, t: 16, h: 22, details: 'Holz, darauf ein gefaltetes Handtuch' },

@@ -1489,7 +1489,7 @@ def baue_insel(z, m, t):
     if re.search('obst', det, re.I):
         ziel.append(('obst', 5.6, 8))
     if re.search('brot', det, re.I):
-        ziel.append(('brot', 5.5, 9))
+        ziel.append(('brot', 6.6, 9))
     if re.search('rühr|schüssel', det, re.I):
         ziel.append(('ruehr', 5.0, 9))
     belegt = []
@@ -1630,8 +1630,8 @@ def baue_esstisch_kueche(z, m, t):
     if p4:
         x, zz = p4
         t.dreh(x, zz, [(0, h), (1.3, h), (1.3, h + 0.4), (0.6, h + 1.0), (0.6, h + 1.6), (1.4, h + 2.4), (1.6, h + 3.6),
-                       (1.4, h + 3.7), (0, h + 2.6)], 'Topf2', segs=14)
-        t.kugel((x, h + 4.0, zz), 1.25, 'Ei', segs=10, ringe=7, skala=(1, 1.3, 1))
+                       (1.4, h + 3.7), (0, h + 2.6)], 'Topf2', segs=24)
+        t.kugel((x, h + 4.0, zz), 1.25, 'Ei', segs=18, ringe=11, skala=(1, 1.3, 1))
 
 
 def fruehstueck(t, cx, cz, h, sz):
@@ -1994,7 +1994,8 @@ def kleinkram(z):
 def apfel(t, x, zz, y, s=1.0, mat='Apfel'):
     """Apfel mit Kuhle oben und unten, Stiel und Blatt."""
     prof = [(0, 0.25), (0.8, 0.02), (1.5, 0.3), (1.95, 1.1), (2.0, 1.9), (1.75, 2.8), (1.1, 3.4), (0.45, 3.3), (0, 3.0)]
-    t.dreh(x, zz, [(r * s, y + h * s) for r, h in prof], mat, segs=18)
+    vs = t.dreh(x, zz, [(r * s, y + h * s) for r, h in prof], mat, segs=28)
+    t.weich(vs)
     t.rohr([(x, y + 2.9 * s, zz), (x + 0.15 * s, y + 3.6 * s, zz), (x + 0.4 * s, y + 4.0 * s, zz + 0.1 * s)], 0.13 * s, 'Rinde', n=4)
     blatt_rund(t, V((x + 0.2 * s, y + 3.5 * s, zz)), V((0.8, 0.5, 0.5)), 1.5 * s, 'BlattHell')
 
@@ -2077,14 +2078,6 @@ def strecken_vorschau(z):
                     f.material_index = t.mi(sorten[k % len(sorten)])
                 elif c.y > P[bi][2] + 1.5 and any(a <= frac <= b for a, b in tunnel):
                     f.material_index = t.mi('Papier')
-        # Stützen der Vorschau: statt zwei Stangen ein Stapel Konservendosen (bzw. Kochbücher, wenn es niedrig ist)
-        if 'Stuetze' in t.mats:
-            si = t.mats.index('Stuetze')
-            weg = [f for f in t.bm.faces if f.material_index == si]
-            bmesh.ops.delete(t.bm, geom=weg, context='FACES')
-            lose = [v for v in t.bm.verts if not v.link_faces]
-            bmesh.ops.delete(t.bm, geom=lose, context='VERTS')
-        dosen_stuetzen(z, s, t)
 
 
 MAT.update({
@@ -2094,39 +2087,27 @@ MAT.update({
 })
 
 
-def dosen_stuetzen(z, s, t):
-    P = [V((p[0], p[2] + 0.35, p[1])) for p in s['pk']]
-    N = len(P)
-    rnd = random.Random(hash(s['id']) % 1000)
-    letzte = -99
-    for i in range(N):
-        if i - letzte < 11:
-            continue
-        p = P[i]
-        unten = z.boden_unter(p.x, p.z, p.y - 2)
-        hh = p.y - 1.6 - unten
-        if hh < 2.5:
-            continue
-        letzte = i
-        y = unten
-        if hh < 9:
-            # Kochbücher
-            while y < p.y - 1.6 - 0.2:
-                dk = min(rnd.uniform(1.6, 2.6), p.y - 1.6 - y)
-                t.klotz(p.x, p.z, 4.2, 5.4, y, y + dk, 'Buch%d' % rnd.randint(1, 8), r=0.3, fo=0.15, n=1, m=1, dreh=rnd.uniform(-0.3, 0.3))
-                y += dk
-            continue
-        dh = 5.6
-        n = max(1, round(hh / dh))
-        dh = hh / n
-        a0 = rnd.uniform(0, 1)
-        for k in range(n):
-            y0, y1 = y + k * dh, y + (k + 1) * dh
-            et = 'Etik%d' % rnd.randint(1, 5)
-            r = 2.3
-            t.dreh(p.x, p.z, [(0, y0), (r - 0.25, y0), (r, y0 + 0.3), (r, y0 + 0.8), (r - 0.08, y0 + 1.0), (r - 0.08, y1 - 1.0),
-                              (r, y1 - 0.8), (r, y1 - 0.3), (r - 0.25, y1), (0, y1)], 'Dose', segs=14,
-                   mats=['Dose', 'Dose', 'Dose', 'Dose', et, 'Dose', 'Dose', 'Dose', 'Dose'], phase=a0 + k)
+_stuetze_schlicht = stuetze_form
+
+
+def stuetze_form(t, z, s, k, st):
+    """Schlichte Stützen, nur jedes dritte Paar ist ein Stapel Konservendosen: sonst erschlagen die Dosen den Raum."""
+    x, zz, unten, oben, kx, kz = st
+    hh = oben - unten
+    if (k // 2) % 3 or hh < 9 or math.hypot(kx - x, kz - zz) > 0.1:
+        return _stuetze_schlicht(t, z, s, k, st)
+    rnd = random.Random('%s%d' % (s['id'], k))
+    n = max(1, round(hh / 3.8))
+    dh = hh / n
+    r = 1.4
+    vorher = 0
+    for i in range(n):
+        y0, y1 = unten + i * dh, unten + (i + 1) * dh
+        e = rnd.choice([q for q in range(1, 6) if q != vorher])
+        vorher = e
+        t.dreh(x, zz, [(0, y0), (r - 0.15, y0), (r, y0 + 0.2), (r, y0 + 0.45), (r - 0.06, y0 + 0.6), (r - 0.06, y1 - 0.6),
+                       (r, y1 - 0.45), (r, y1 - 0.2), (r - 0.15, y1), (0, y1)], 'Dose', segs=18,
+               mats=['Dose'] * 4 + ['Etik%d' % e] + ['Dose'] * 4, phase=i)
 
 
 # ================================================================== Licht: Morgensonne
