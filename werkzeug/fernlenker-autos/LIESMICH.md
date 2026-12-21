@@ -1,32 +1,45 @@
 # Fernlenker 3.0 – Fahrzeugmodelle
 
-Die fünf Autos sind komplett per Python in Blender gebaut, ohne Bildtexturen. Stil: zwischen
-liebenswertem Spielzeug und echter RC-Technik. Runde, glänzende Kunststoffformen, dazu Chassis,
-Querlenker, Dämpfer mit Federn, Felgen mit Schrauben, Antenne mit Kugel und Flügelhalter.
+Die fünf Autos sind komplett per Python in Blender gebaut, ohne Bildtexturen (Runde 2). Stil: zwischen
+liebenswertem Spielzeug-Animationslook und echter RC-Technik. Glatte, glänzende Kunststoffhüllen mit
+runden Fenstern und Aufkleberstreifen, dazu Chassis, Querlenker, Dämpfer mit Federn, Felgen mit Tiefe und
+Schrauben, Antenne mit Kugel und Flügelhalter. Keine Gesichter.
 
 | Datei | Auto | Dreiecke | GLB |
 |---|---|---|---|
-| `buggy.glb` | Stoppel (Buggy) | 6094 | 240 KB |
-| `pfeil.glb` | Pfeil (Flachmann / Formelwagen) | 5138 | 179 KB |
-| `kart.glb` | Wiesel (Kart mit Fahrer) | 4750 | 169 KB |
-| `schlitten.glb` | Schlitten (Drifter, Breitbau mit GT-Flügel) | 5366 | 183 KB |
-| `brummer.glb` | Brocken (Monstertruck) | 6122 | 240 KB |
+| `buggy.glb` | Stoppel (Buggy) | 8582 | 280 KB |
+| `pfeil.glb` | Pfeil (Flachmann / Formelwagen) | 8550 | 253 KB |
+| `kart.glb` | Wiesel (Kart mit Fahrer) | 7874 | 224 KB |
+| `schlitten.glb` | Schlitten (Drifter, Breitbau mit GT-Flügel) | 8414 | 230 KB |
+| `brummer.glb` | Brocken (Monstertruck) | 9510 | 297 KB |
 
-Dazu gibt es `<id>.png` (Einzelbild, 1200×800) und `aufstellung.png` (alle fünf in verschiedenen Lackfarben).
+Dazu gibt es `<id>.png` (Dreiviertel von vorn) und `<id>-hinten.png` (schräg von hinten), beide 1200×800,
+sowie `aufstellung.png` (alle fünf in ihren Lackfarben, 1800×700).
 
 ## Bauen
 
 ```
 BPY=/pfad/zum/python-mit-bpy     # Blender 5.x als Python-Modul
-$BPY autos.py                    # alles bauen, exportieren, rendern (ca. 6 Min. auf 4 CPU-Kernen)
+$BPY autos.py                    # alles bauen, exportieren, rendern (ca. 12 Min. auf 4 CPU-Kernen)
 $BPY autos.py kart pfeil         # nur einzelne Autos
-$BPY autos.py --probe buggy      # schnelle kleine Probe: probe_buggy.png
+$BPY autos.py --probe buggy      # schnelle kleine Proben: probe_buggy.png, probe_buggy-hinten.png
 $BPY autos.py --ohne-render      # nur die GLB-Dateien
 $BPY autos.py --aufstellung      # nur das Gruppenbild aus den vorhandenen GLB-Dateien
 ```
 
 Jedes Auto steht in einer eigenen Funktion `baue_<id>()`. Alle Maße darin sind Spielkoordinaten.
-Die Bausteine (`huelle`, `kiste`, `rohr`, `platte`, `rad`, `daempfer` …) sind oben im Skript kommentiert.
+Die Bausteine sind oben im Skript kommentiert. Die wichtigsten:
+
+- `Teil.huelle`: glatte Karosseriehülle aus Querschnitten, dazwischen Catmull-Rom-Zwischenschnitte.
+- `aufkleber()`: projiziert runde Fenster, Streifen und Nummernfelder per Strahl auf eine Hülle.
+  So gibt es saubere runde Formen ohne Bildtexturen.
+- `rad()`: Reifen mit runder Schulter, gewölbter Flanke und Stollen; Felge mit tiefer Schüssel und Schrauben.
+- `daempfer()`, `kiste()` (gerundete Kanten), `rohr()`, `platte()`.
+
+Alle Objekte bekommen beim Export einen Weighted-Normal-Modifikator (wird angewendet).
+Dadurch bleiben gerundete Kanten weich und flache Flächen sauber.
+Farben stehen als sRGB-Hex im Skript und werden korrekt nach linear umgerechnet.
+Gerendert wird mit Cycles, AgX „Punchy“, 72 Samples und Denoiser.
 
 ## Koordinaten und Maßstab
 
@@ -38,11 +51,11 @@ Die Bausteine (`huelle`, `kiste`, `rohr`, `platte`, `rad`, `daempfer` …) sind 
 
 | id | Radmitte x | Radmitte z | Radius | L × B × H |
 |---|---|---|---|---|
-| buggy | ±0.920 | ±0.940 | 0.530 | 2.94 × 2.33 × 1.93 |
-| pfeil | ±0.957 | ±1.075 | 0.444 | 3.54 × 2.37 × 1.37 |
-| kart | ±0.975 | ±0.792 | 0.423 | 2.97 × 2.39 × 1.38 |
-| schlitten | ±1.012 | ±1.018 | 0.487 | 3.49 × 2.48 × 1.98 |
-| brummer | ±1.104 | ±0.943 | 0.767 | 3.50 × 2.88 × 2.77 |
+| buggy | ±0.920 | ±0.940 | 0.530 | 3.05 × 2.33 × 1.95 |
+| pfeil | ±0.957 | ±1.075 | 0.444 | 3.56 × 2.41 × 1.38 |
+| kart | ±0.975 | ±0.792 | 0.423 | 2.97 × 2.42 × 1.40 |
+| schlitten | ±1.012 | ±1.018 | 0.487 | 3.45 × 2.57 × 1.94 |
+| brummer | ±1.104 | ±0.943 | 0.767 | 3.51 × 2.85 × 2.79 |
 
 ## Objektnamen
 
@@ -50,7 +63,9 @@ Die Bausteine (`huelle`, `kiste`, `rohr`, `platte`, `rad`, `daempfer` …) sind 
 <id>                Wurzel (leer)
 ├─ karosse          alles Gefederte: Hülle, Wanne/Rahmen, Getriebe, Motor, Flügel, Lichter, Fahrer
 │  ├─ antenne       Ursprung am Antennenfuß (zum Wackeln)
-│  └─ nummer        flaches Feld (1 Quad) mit UV 0..1 für die Startnummer
+│  ├─ nummer        flaches Feld (1 Quad) mit UV 0..1 für die Startnummer (oben, von hinten lesbar)
+│  ├─ nummer_seite_l  Startnummer links (+x), der Hülle angeschmiegt, UV 0..1, von der Seite lesbar
+│  └─ nummer_seite_r  Startnummer rechts (−x)
 ├─ chassis          Ungefedertes: Querlenker, Achsschenkel, Dämpfer, Achsen
 ├─ rad_vl rad_vr    Räder vorn links/rechts, Ursprung genau in der Radmitte, Drehachse = lokale x-Achse
 └─ rad_hl rad_hr    Räder hinten
@@ -58,7 +73,8 @@ Die Bausteine (`huelle`, `kiste`, `rohr`, `platte`, `rad`, `daempfer` …) sind 
 
 „links“ ist aus Fahrersicht gemeint, also +x. Das Nummernfeld liegt oben auf dem Flügel (Buggy, Pfeil,
 Schlitten), auf der Nase (Kart) oder auf der Motorhaube (Brocken). Mit einer Textur ist es von hinten lesbar:
-u läuft nach −x, v nach vorn (+z).
+u läuft nach −x, v nach vorn (+z). Bei den Seitennummern läuft u in Leserichtung (links: nach −z,
+rechts: nach +z) und v nach oben.
 
 ## Materialien
 
