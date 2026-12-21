@@ -24,12 +24,6 @@
   #hud .weg:active { background: #c0392b; }
   #hud .tafelchen .weg { right: auto; left: 100%; top: 50%; margin: 0 0.5em; transform: translateY(-50%); }
   #hud .tafelchen.ro .weg, #hud .tafelchen.ru .weg { left: auto; right: 100%; }
-  .garage { margin: 0.4em 0.9em 0.6em; padding: 0.6em 0.8em; border-radius: 12px; background: #ffffff0a; border: 1px solid #ffffff1a; font-size: clamp(12px, 2.2vmin, 16px); }
-  .garage .gkopf b { color: #ffd36a; font-size: 1.15em; font-style: italic; } .garage .gkopf span { opacity: 0.7; font-weight: 700; }
-  .garage .gtext { opacity: 0.8; margin: 0.15em 0 0.45em; }
-  .garage .gwert { display: grid; grid-template-columns: 5.5em 1fr; align-items: center; gap: 0.6em; margin: 0.18em 0; font-weight: 700; }
-  .garage .gwert i { height: 0.55em; border-radius: 1em; background: #ffffff18; overflow: hidden; }
-  .garage .gwert u { display: block; height: 100%; border-radius: 1em; background: linear-gradient(90deg, #ff8a1a, #ffd36a); }
   .stufe { letter-spacing: 0.02em; } .stufe.s0 { color: #7ee081; } .stufe.s1 { color: #c8e86a; } .stufe.s2 { color: #ffd36a; } .stufe.s3 { color: #ff9a3a; } .stufe.s4 { color: #ff4a5a; }
   .item.rollt { animation: wackeln 0.12s infinite alternate; }
   @keyframes wackeln { from { transform: rotate(-6deg) scale(1.04); } to { transform: rotate(6deg) scale(0.97); } }
@@ -63,52 +57,7 @@
   @media (max-aspect-ratio: 1/1) { .stand { display: none; } }
   #karte { position: absolute; opacity: 0.92; filter: drop-shadow(0 3px 6px #000a); }
 
-  #menue { display: grid; place-items: center; background: radial-gradient(ellipse at center, #0000 30%, #000a 100%); }
-  #menue.aus { display: none; }
-  /* Bastel-Look: Tafeln aus dunkler Pappe mit Wellpappen-Kante, oben zwei Streifen Kreppband */
-  .tafel { position: relative; overflow: auto; background:
-      repeating-linear-gradient(90deg, #ffffff05 0 3px, #0000 3px 9px),
-      linear-gradient(170deg, #2a2620f4, #17140ff4) !important;
-    border: 3px solid #8a6a40 !important; outline: 2px dashed #c9965a55; outline-offset: -9px; }
-  .tafel::before, .tafel::after { content: ''; position: absolute; top: 4px; left: -16px; width: 92px; height: 24px;
-    background: repeating-linear-gradient(90deg, #f1e3b8 0 6px, #e8d6a2 6px 8px); opacity: .9; transform: rotate(-8deg); box-shadow: 0 2px 4px #0006; z-index: 3; pointer-events: none; }
-  .tafel::after { left: auto; right: -16px; transform: rotate(9deg); }
-  .tafelchen { border-style: solid; border-width: 3px; border-radius: 12px 16px 11px 15px !important; background: repeating-linear-gradient(90deg, #ffffff05 0 3px, #0000 3px 9px), linear-gradient(160deg, #2a2620f2, #15120ddd) !important; }
-  /* Touch-Steuerung der CoMsole eingeblendet: hochkant liegt sie quer unten, quer nur in den Ecken links und rechts */
-  body.kreuz #menue { padding-bottom: 200px; }
-  body.kreuz .tafel { max-height: calc(100vh - 220px); }
-  @media (min-aspect-ratio: 6/5) {
-    body.kreuz #menue { padding: 0 200px 70px; }
-    body.kreuz .tafel { min-width: 0; max-width: calc(100vw - 400px); max-height: calc(100vh - 80px); }
-  }
-  /* Hochkant (Handy): In der Auswahl liegt die Tafel unten, oben bleibt die Strecke zu sehen */
-  @media (max-aspect-ratio: 9/10) {
-    #menue.auswahl { place-items: end center; background: linear-gradient(180deg, #0000 0%, #0000 34%, #0008 100%); }
-    #menue.auswahl .tafel { max-height: 60vh; border-radius: 22px 22px 0 0; margin-bottom: 0; }
-    body.kreuz #menue.auswahl .tafel { max-height: calc(66vh - 200px); border-radius: 22px; }
-    #menue.auswahl .info { font-size: 12px; }
-    #menue.auswahl .gwert { display: none; }
-  }
-  .tafel { pointer-events: auto; min-width: min(560px, 92vw); max-width: 94vw; max-height: 92vh; overflow: auto; background: linear-gradient(170deg, #1d2333f2, #0f121cf2); border: 2px solid #ffffff22; border-radius: 22px; padding: clamp(14px, 3vmin, 28px); box-shadow: 0 20px 60px #000c; }
-  .logo { font-weight: 900; font-style: italic; font-size: clamp(40px, 11vmin, 104px); line-height: 0.9; letter-spacing: -0.02em; text-align: center; background: linear-gradient(180deg, #fff6b0, #ffb020 45%, #ff5a1a); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 5px 0 #000) drop-shadow(0 0 20px #ff6a0055); }
-  .unterzeile { text-align: center; font-weight: 700; opacity: 0.8; margin: 0.4em 0 1.1em; font-size: clamp(13px, 2.6vmin, 20px); }
-  h2 { margin: 0 0 0.6em; font-style: italic; font-weight: 900; font-size: clamp(22px, 5vmin, 40px); color: #ffc23a; text-shadow: 0 3px 0 #000; }
-  .zeile { display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: 0.55em 0.9em; margin: 0.25em 0; border-radius: 12px; font-weight: 800; font-size: clamp(15px, 3vmin, 24px); background: #ffffff0c; border: 2px solid transparent; cursor: pointer; }
-  .zeile.an { background: linear-gradient(90deg, #ff8a0040, #ffb02018); border-color: #ffb020; box-shadow: 0 0 18px #ff9a0040; }
-  .zeile .wert { color: #ffd36a; white-space: nowrap; }
-  .zeile.gross { justify-content: center; font-size: clamp(20px, 4.2vmin, 34px); font-style: italic; }
-  .zeile.aus { opacity: 0.45; cursor: default; }
-  /* Der Knopf, der das Rennen startet: Zielflagge mit leuchtendem Schild in der Mitte. Bleibt unten in der Tafel sichtbar. */
-  .zeile.los { position: sticky; bottom: calc(-1 * clamp(14px, 3vmin, 28px)); z-index: 2; margin: 0.7em 0 0; min-height: 3.4em; padding: 0.55em; border: 3px solid #fff; border-radius: 16px; overflow: hidden;
-    background: repeating-conic-gradient(#f4f4f2 0 25%, #16181f 0 50%) 0 0 / 1.6em 1.6em; box-shadow: 0 0 0 3px #16181f, 0 10px 28px #000c, 0 0 34px #ff9a0066; animation: flagge 1.6s linear infinite; }
-  .zeile.los::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #0000 0%, #00000055 30%, #00000055 70%, #0000 100%), linear-gradient(180deg, #ffffff22, #0000 40%, #0004); pointer-events: none; }
-  .zeile.los > span { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.05em; padding: 0.22em 1.3em 0.28em; border-radius: 999px; background: linear-gradient(180deg, #fff6b0, #ffb020 45%, #ff5a1a); border: 3px solid #16181f; box-shadow: 0 4px 0 #16181f, 0 0 22px #ffb02099; color: #16181f; text-shadow: 0 1px 0 #fff8; }
-  .zeile.los b { font-size: 1.3em; font-weight: 900; font-style: italic; letter-spacing: 0.04em; line-height: 1; }
-  .zeile.los small { font-size: 0.42em; font-weight: 900; font-style: normal; letter-spacing: 0.12em; opacity: 0.75; }
-  .zeile.los.an { box-shadow: 0 0 0 3px #16181f, 0 10px 28px #000c, 0 0 46px #ffb020; }
-  .zeile.los.an > span { animation: pochen 0.9s ease-in-out infinite; }
-  .zeile.los.aus { animation: none; filter: grayscale(1); }
-  .zeile.los:active > span { transform: translateY(3px); box-shadow: 0 1px 0 #16181f; }
+  .tafelchen { border-style: solid; border-width: 3px; border-radius: 10px !important; background: #2b2019e8 !important; }
   /* Siegerfeier am Ende der Meisterschaft: Pokal aus Goldfolie auf einem Pappsockel, Konfetti aus Papierschnipseln */
   #feier { position: fixed; inset: 0; z-index: 30; pointer-events: none; display: grid; place-items: center; }
   #feier[hidden] { display: none; }
@@ -120,23 +69,6 @@
   @keyframes pokalRein { from { transform: translateY(60vh) scale(0.3) rotate(-25deg); opacity: 0; } to { transform: none; opacity: 1; } }
   @keyframes pokalWeg { to { transform: translateY(-40vh) scale(0.5); opacity: 0; } }
   @keyframes pokalWackeln { from { transform: rotate(-5deg); } to { transform: rotate(5deg) scale(1.05); } }
-  @keyframes flagge { to { background-position: 1.6em 0; } }
-  @keyframes pochen { 50% { transform: scale(1.06); } }
-  .info { opacity: 0.75; font-size: clamp(12px, 2.3vmin, 17px); margin: 0.2em 0.9em 0.6em; }
-  .fahrer { display: flex; flex-wrap: wrap; gap: 0.5em; margin: 0.7em 0; }
-  .fahrer span { padding: 0.35em 0.8em; border-radius: 999px; font-weight: 800; font-size: clamp(13px, 2.4vmin, 19px); box-shadow: inset 0 -3px 0 #0004; }
-  .fahrer .frei { background: #ffffff10; border: 2px dashed #ffffff40; opacity: 0.8; }
-  .hinweis { margin-top: 0.9em; opacity: 0.7; text-align: center; font-size: clamp(12px, 2.2vmin, 16px); }
-  table { width: 100%; border-collapse: collapse; font-weight: 800; font-size: clamp(13px, 2.6vmin, 20px); }
-  td { padding: 0.35em 0.5em; border-bottom: 1px solid #ffffff14; }
-  td.r { text-align: right; font-variant-numeric: tabular-nums; }
-  /* Bestenliste: Name und Auto klein unter der Zeit */
-  table.besten th { font-size: 0.62em; font-weight: 900; text-align: left; opacity: 0.6; letter-spacing: 0.06em; text-transform: uppercase; padding-bottom: 0.3em; }
-  table.besten th.r { text-align: right; }
-  table.besten td { padding: 0.3em 0.2em; vertical-align: top; border-top: 1px dashed #fff2; }
-  small.wer { display: block; font-size: 0.62em; font-weight: 700; opacity: 0.65; }
-  tr.ich td { background: #ffb02022; }
-  .punkt { display: inline-block; width: 0.8em; height: 0.8em; border-radius: 50%; margin-right: 0.5em; vertical-align: -0.05em; box-shadow: 0 0 0 2px #0006; }
   /* Dieses Gerät ist Controller für ein anderes: kein Spielbild, nur der Stand des eigenen Autos. Unten liegt die Touch-Steuerung. */
   #fern { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 0.5vmin; padding: max(2.5vmin, env(safe-area-inset-top)) 5vmin 0; text-align: center; background: radial-gradient(ellipse at 50% 0%, #2a3350, #0d0f16 75%); font-size: clamp(13px, 3.6vmin, 22px); }
   #fern[hidden] { display: none; }
@@ -166,9 +98,9 @@
   #fern button.gross { background: #ffb020; border-color: #fff; color: #1a1206; font-size: 1.05em; }
   #fern button { font: inherit; font-weight: 800; font-size: 0.85em; color: #fff; padding: 0.5em 1em; border-radius: 999px; background: #ffffff14; border: 2px solid #ffffff40; touch-action: manipulation; }
   @media (orientation: landscape) { #fern { padding-left: 26vw; padding-right: 26vw; } #fern .fstand { min-height: 24vmin; } }
-  #laden { display: grid; place-items: center; font-weight: 900; font-style: italic; font-size: 5vmin; background: #0d0f16; }
   .bild .logo { font-size: 13.5vmin; }
 </style>
+<link rel="stylesheet" href="menue.css">
 <script type="importmap">{ "imports": { "three": "./three.module.min.js", "three/addons/": "./addons/" } }</script>
 </head>
 <body>

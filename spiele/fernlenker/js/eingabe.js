@@ -105,6 +105,7 @@ export class Eingabe {
       return {
         hoch: t('ArrowUp', 'KeyW'), runter: t('ArrowDown', 'KeyS'), links: t('ArrowLeft', 'KeyA'), rechts: t('ArrowRight', 'KeyD'),
         a: t('Space', 'Enter', 'NumpadEnter'), b: t('Escape', 'Backspace', 'KeyX'), x: t('Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft'), y: t('KeyR'),
+        lb: t('KeyQ'), rb: t('KeyE'),
         weg: t('KeyQ') || (this.puls.get('weg') || 0) > performance.now(),
         start: t('Escape', 'KeyP'), lenkAchse: 0, gasAchse: 0, bremsAchse: 0,
       };
@@ -120,7 +121,7 @@ export class Eingabe {
     const ax = p.axes[0] || 0, ay = p.axes[1] || 0;
     return {
       hoch: k(12) || ay < -0.5, runter: k(13) || ay > 0.5, links: k(14) || ax < -0.5, rechts: k(15) || ax > 0.5,
-      a: k(0), b: k(1), x: k(2) || k(5), y: k(3), weg: k(4), start: k(9),
+      a: k(0), b: k(1), x: k(2) || k(5), y: k(3), weg: k(4), lb: k(4), rb: k(5), start: k(9),
       ...achsen(ax, ay, w(7), w(6)),
     };
   }

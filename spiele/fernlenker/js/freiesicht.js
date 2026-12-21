@@ -107,3 +107,5 @@ export class FreieSicht {
   fehlt(i) { const nr = this.stueck[i]; return nr > 0 && this.stuecke[nr - 1].aus; }
 }
 export const nahSetzen = (d) => { nahWeg.value = d; };
+// Für Aufnahmen außerhalb des Zimmers (Autobilder im Menü): kurz ohne jeden Schnitt zeichnen
+export function ohneSchnitt(zeichne) { const d = nahWeg.value, y = schnittY.value; nahWeg.value = 0; schnittY.value = new Array(6).fill(1e6); try { zeichne(); } finally { nahWeg.value = d; schnittY.value = y; } }
