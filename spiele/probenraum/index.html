@@ -2242,11 +2242,11 @@ $('#a-chordpro').onclick = () => { const s = Band.song; Blatt.teile_(new File([B
 $('#a-midi').onclick = () => { const s = Band.song; Blatt.teile_(new File([Blatt.midi(s)], (s.titel || 'song').replace(/[^\w\- ]+/g, '').trim() + '.mid', { type: 'audio/midi' })); };
 // Akkord je Achtel aus den Wahrscheinlichkeiten des Akkordmodells (170 Klassen je Frame):
 // 1. je Achtel mitteln, 2. gleiche Stellen wiederholter Teile gemeinsam abstimmen, 3. Wechsel kosten etwas (Viterbi)
-const AKK_WAHL = { wdh: 0.75, fenster: 4, gewicht: 1, wechsel: 1.2 };
+const AKK_WAHL = { wdh: 0.9, fenster: 4, gewicht: 1, wechsel: 0, teil: 8 };
 function akkordeAusWahrsch(A, z, zahl, o = AKK_WAHL) {
-  const NC = A.labels.length, T = A.wahrsch.length / NC, n8 = zahl * 8, P = new Float32Array(n8 * NC);
+  const NC = A.labels.length, T = A.wahrsch.length / NC, U = o.teil || 8, n8 = zahl * U, P = new Float32Array(n8 * NC);
   for (let j = 0; j < n8; j++) {
-    const a = zeitBei(z, j * 2) / A.frame, e = zeitBei(z, j * 2 + 2) / A.frame; let g = 0;
+    const a = zeitBei(z, j * 16 / U) / A.frame, e = zeitBei(z, (j + 1) * 16 / U) / A.frame; let g = 0;
     for (let f = Math.max(0, Math.floor(a)); f < Math.min(T, Math.ceil(e)); f++) {
       const w = Math.min(e, f + 1) - Math.max(a, f); if (w <= 0) continue; g += w;
       for (let c = 0; c < NC; c++) P[j * NC + c] += w * A.wahrsch[f * NC + c];
@@ -2258,13 +2258,13 @@ function akkordeAusWahrsch(A, z, zahl, o = AKK_WAHL) {
   let Q = P;
   if (o.wdh < 1 && zahl >= 2 * o.fenster) {
     const sig = Array.from({ length: n8 }, (_, j) => klasse[arg(P, j)]), F = o.fenster;
-    const aehnlich = (i, k) => { let g = 0; for (let x = 0; x < F * 8; x++) if (sig[i * 8 + x] === sig[k * 8 + x]) g++; return g / (F * 8); };
+    const aehnlich = (i, k) => { let g = 0; for (let x = 0; x < F * U; x++) if (sig[i * U + x] === sig[k * U + x]) g++; return g / (F * U); };
     const passt = Array.from({ length: zahl }, () => new Set());
     for (let i = 0; i + F <= zahl; i++) for (let k = i + 1; k + F <= zahl; k++) if (aehnlich(i, k) >= o.wdh) for (let x = 0; x < F; x++) { passt[i + x].add(k + x); passt[k + x].add(i + x); }
     Q = new Float32Array(P);
     for (let t = 0; t < zahl; t++) {
       const mit = [...passt[t]]; if (!mit.length) continue;
-      for (let q = 0; q < 8; q++) { const j = t * 8 + q; for (let c = 0; c < NC; c++) { let m = 0; for (const k of mit) m += P[(k * 8 + q) * NC + c]; Q[j * NC + c] = P[j * NC + c] + o.gewicht * m / mit.length; } }
+      for (let q = 0; q < U; q++) { const j = t * U + q; for (let c = 0; c < NC; c++) { let m = 0; for (const k of mit) m += P[(k * U + q) * NC + c]; Q[j * NC + c] = P[j * NC + c] + o.gewicht * m / mit.length; } }
     }
   }
   // Viterbi über die Achtel: log-Wahrscheinlichkeit, jeder Wechsel kostet o.wechsel
@@ -2309,7 +2309,8 @@ const Verfeinern = {
     const achtel = akkordeAusWahrsch(A, neu, zahl).map(ausHarte);
     const gleich = (x, y) => (x === null && y === null) || (x && y && x.r === y.r && x.m === y.m && x.q === y.q);
     const takte = [];
-    for (let t = 0; t < zahl; t++) { const c = [], p = []; for (let q = 0; q < 8; q++) if (!c.length || !gleich(achtel[8 * t + q], c[c.length - 1])) { c.push(achtel[8 * t + q]); p.push(q * 2); } takte.push({ c, p }); }
+    const U = AKK_WAHL.teil;
+    for (let t = 0; t < zahl; t++) { const c = [], p = []; for (let q = 0; q < U; q++) if (!c.length || !gleich(achtel[U * t + q], c[c.length - 1])) { c.push(achtel[U * t + q]); p.push(q * 16 / U); } takte.push({ c, p }); }
     // Tonart aus den Akkordtönen, nach Dauer gewichtet
     const chroma = new Array(12).fill(0); for (const a of achtel) if (a) for (const d of intervalle(a)) chroma[mod12(a.r + d)] += d === 0 ? 1.5 : 1;
     const tonart = findeTonart(chroma);
