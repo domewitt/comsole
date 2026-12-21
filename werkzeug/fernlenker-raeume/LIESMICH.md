@@ -339,4 +339,4 @@ Frühstückstisch (Teller, Becher) zeigen in der Nahaufnahme ihre Facetten; Glas
 - **Dichte Prüfung** (`pruefe_dicht`): Nach jedem Bau wird der ganze Fahrraum jeder Strecke samt Banden gegen das fertige Modell geschnitten, ebenso jede Stütze. Gemeldet wird der Abstand zur Fahrbahnkante, negativ heißt mitten auf der Fahrbahn. Einzelne Strahlen reichen nicht, sie übersehen Stuhlbeine.
 - **Flächengleiche Klötze** rendern schwarz und flimmern im Spiel. `klotz` macht deshalb jeden Klotz im Grundriss unmerklich größer als den vorigen.
 - **`NUR_STRECKE=<id>`** (Umgebungsvariable) zeigt in den Bildern nur diese eine Strecke.
-- **Straßenteppich:** Der Druck entsteht aus der Strecke mit `teppich: 'strassenteppich'`. Wird der Kurs geändert, wandern Straßen, Häuser, Hafen und Casino von selbst mit.
+- **Straßenteppich:** ein normaler Teppich mit Straßennetz (`strassen`, `kreisel` in den Zimmerdaten). Der Kurs mit `teppich: 'strassenteppich'` folgt den Straßen, `absperrung.mjs` stellt an jede abgehende Straße eine Sperre. Häuser, Hafen und Casino füllen die Blöcke von selbst.

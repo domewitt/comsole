@@ -9,7 +9,10 @@ export default {
     { id: 'schreibtisch', name: 'Schreibtisch', art: 'tisch', x: 90, z: 30, b: 66, t: 32, h: 37, details: 'Kinderschreibtisch 130 × 65 cm unter dem Fenster, Buche, Schreibtischlampe und Stiftebecher hinten links; Murmelbahn-Berg startet auf der Platte' },
     { id: 'murmelbahn', name: 'Murmelbahn', art: 'block', x: 192, z: 78, b: 13, t: 13, h: 44, details: 'Holz-Murmelturm 32 × 32 cm, 88 cm hoch, mit Zickzack-Rinnen und Glocke oben; die Bergstrecke schraubt sich als Karussell um ihn herum' },
     { id: 'regal', name: 'Spielzeugregal', art: 'block', x: 10, z: 100, b: 20, t: 72, h: 74, details: 'Würfelregal hochkant an der linken Wand, 2 × 4 Fächer mit Stoffkisten, Brettspielen und Kuscheltieren' },
-    { id: 'strassenteppich', name: 'Straßenteppich', art: 'flach', x: 103, z: 127, b: 158, t: 162, h: 0.3, details: 'Großer Spielteppich 3,2 × 3,2 m mit aufgedruckter Hafenstadt: Die Straßen sind genau der Straßenteppich-Kurs, dazwischen Häuser, Casino, Park, Hafenbecken und Schwimmbad' },
+    { id: 'strassenteppich', name: 'Straßenteppich', art: 'flach', x: 103, z: 127, b: 158, t: 162, h: 0.3, details: 'Normaler Spielteppich 3,2 × 3,2 m mit aufgedruckter Hafenstadt: Straßennetz mit Kreuzungen, Zebrastreifen und Kreisverkehr, Häuser, Casino, Park, Hafenbecken, Schwimmbad. Rot-weiße Absperrungen auf den Seitenstraßen machen daraus den Stadtkurs',
+      strassen: [[37, 46, 37, 208], [62, 46, 62, 208], [84, 46, 84, 132], [104, 108, 104, 208], [168, 46, 168, 208], // senkrecht im Plan
+        [24, 58, 182, 58], [24, 84, 182, 84], [24, 108, 182, 108], [24, 132, 182, 132], [62, 164, 182, 164], [24, 196, 182, 196]], // waagrecht
+      kreisel: [[104, 164, 12]] }, // Mitte und Radius der Fahrspur
     { id: 'spielplatte', name: 'Spielplatte', art: 'tisch', x: 85, z: 228, b: 128, t: 92, h: 27, details: 'Große Bauplatte 256 × 184 cm auf Holzböcken (55 cm), obendrauf das Bauklotz-Stadion; darunter liegt der Tunnel des Straßenteppich-Kurses' },
     { id: 'burg', name: 'Bauklotz-Burg', art: 'block', x: 85, z: 228, b: 40, t: 22, h: 47, details: 'Burg aus Holzbauklötzen mitten im Stadion, steht auf der Spielplatte (40 cm hoch über der Platte), Türme mit Fähnchen' },
     { id: 'truhe', name: 'Spielzeugtruhe', art: 'block', x: 211, z: 193, b: 28, t: 30, h: 27, details: 'Holztruhe 60 × 60 cm, Deckel zu, bemalt mit Sternen; der Hochbett-Express fährt über den Deckel' },
@@ -32,20 +35,21 @@ export default {
       start: { x: 82, z: 192, richtung: 0, hoehe: 27 },
       befehle: [['g', 30], ['K'], ['g', 6], ['k', 90, 20], ['g', 20], ['s', 18, 1.8], ['g', 6], ['k', 90, 20], ['g', 24], ['B'], ['g', 26], ['O', 1], ['g', 16], ['k', 90, 20], ['g', 20], ['k', 90, 20], ['g', 4], ['T'], ['g', 14], ['T'], ['g', 10]] },
 
-    // 2: Stadtkurs genau auf den gedruckten Straßen des Straßenteppichs. Der Teppich zeichnet seine Straßen aus dieser Strecke.
-    { id: 'teppichkart', name: 'Straßenteppich-Kurs', art: 'kart', text: 'Ein Stadtrennen auf den gedruckten Straßen: am Casino vorbei, durch die engste Haarnadel der Stadt, im Tunnel unter dem Stadion durch, Schikane, Hafen und Schwimmbad; Auslaufzonen aus Legosteinen', breite: 10, teppich: 'strassenteppich',
-      vorbild: 'Stadtkurs von Monaco: Sainte-Dévote, Casino, Mirabeau, Haarnadel, Portier, Tunnel, Hafenschikane, Tabac, Schwimmbad, Rascasse',
+    // 2: Stadtkurs wie am Rennwochenende: Der Teppich ist ein ganz normaler Straßenteppich, die Seitenstraßen sind abgesperrt.
+    //    Der Kurs folgt den Straßen in 'strassen' beim Möbel strassenteppich; die Sperren rechnet absperrung.mjs.
+    { id: 'teppichkart', name: 'Straßenteppich-Kurs', art: 'kart', text: 'Rennwochenende in der Teppichstadt: Absperrungen machen aus normalen Straßen einen Stadtkurs, am Casino vorbei, durch die enge Haarnadel, den Tunnel unter dem Stadion, um den Kreisverkehr und am Hafen zurück; Auslaufzonen aus Legosteinen', breite: 10, teppich: 'strassenteppich',
+      vorbild: 'Stadtkurs von Monaco: Sainte-Dévote, Casino, Mirabeau, Haarnadel, Portier, Tunnel, Tabac, Schwimmbad, Rascasse',
       start: { x: 37, z: 150, richtung: -90, hoehe: 0 },
-      befehle: [['g', 20], ['K'], ['g', 14], ['Z', 30], ['g', 20], ['k', 90, 12],     // Start und Ziel, Sainte-Dévote mit Lego-Auslauf
-        ['g', 2], ['k', -90, 10], ['g', 4], ['k', 90, 12],                            // hinauf zum Casino: links, rechts
-        ['g', 24], ['B'], ['g', 30], ['O', 1], ['g', 19], ['Z', 26], ['g', 10], ['k', 90, 12], ['g', 2], ['k', 90, 12], // Casino-Gerade, Mirabeau
+      befehle: [['g', 20], ['K'], ['g', 24], ['Z', 30], ['g', 10], ['k', 90, 12],     // Start und Ziel, erste Kreuzung rechts mit Lego-Auslauf
+        ['g', 3], ['k', -90, 10], ['g', 4], ['k', 90, 12],                            // links, rechts hinauf zum Casino
+        ['g', 24], ['B'], ['g', 30], ['O', 1], ['g', 18], ['Z', 26], ['g', 10], ['k', 90, 12], ['g', 2], ['k', 90, 12], // Casino-Gerade, zweimal rechts
         ['g', 30], ['K'], ['g', 30], ['k', -180, 12],                                 // die Haarnadel
-        ['g', 30], ['O', -1], ['g', 30], ['k', 90, 12], ['g', 64], ['k', 90, 12],     // Portier, am Meer entlang
+        ['g', 30], ['O', -1], ['g', 30], ['k', 90, 12], ['g', 64], ['k', 90, 12],     // Uferstraße
         ['g', 4], ['T'], ['g', 32], ['T'], ['g', 4], ['k', 90, 12],                   // Tunnel unter der Spielplatte
-        ['g', 4.57], ['k', -40, 12], ['k', 80, 12], ['k', -40, 12], ['g', 4.57], ['k', -90, 12], // Hafenschikane, Tabac
-        ['g', 8], ['K'], ['g', 9], ['k', -90, 12],
-        ['g', 4.57], ['k', 40, 12], ['k', -80, 12], ['k', 40, 12], ['g', 4.57], ['k', 90, 12], // Schwimmbad
-        ['g', 2], ['k', 90, 12], ['B'], ['g', 34]] },                                 // Rascasse, zurück auf die Zielgerade
+        ['g', 0.4], ['k', 62.96, 10], ['k', -125.93, 12], ['k', 62.97, 10], ['g', 0.4], ['k', -90, 12], // halb um den Kreisverkehr
+        ['g', 9], ['K'], ['g', 9], ['k', -90, 12],
+        ['g', 14], ['O', 1], ['g', 26], ['k', 90, 12],                                // am Schwimmbad und Hafen entlang
+        ['g', 1], ['k', 90, 12], ['B'], ['g', 34]] },                                 // letzte Spitzkehre, zurück auf die Zielgerade
 
     // 3: Grand Prix auf der Puzzlematte und unter dem Hochbett
     { id: 'puzzlegp', name: 'Puzzle-Grand-Prix', art: 'gp', text: 'La Source, die Eau Rouge hinauf, Haarnadel auf dem Spieltisch unterm Hochbett, Pouhon über die eigene Bahn und im Zickzack zurück; Kiesbetten aus Sandkastensand', breite: 10,

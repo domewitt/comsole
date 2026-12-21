@@ -2,6 +2,8 @@
 // Eine Stütze steht nie auf einer Fahrbahn, in einer Bande, im Kiesbett oder halb auf einer Möbelkante.
 // Liegt genau darunter eine Bahn, rückt die Stütze nach außen und trägt die Fahrbahn über einen Querbalken.
 // Geht auch das nicht, bleibt die Stelle frei (Brücke).
+import { absperrungen } from './absperrung.mjs';
+
 export const STUETZE = {
   r: 0.9,          // Radius am Fuß
   dicke: 1.6,      // Dicke der Fahrbahnplatte, darunter beginnt die Stütze
@@ -52,6 +54,9 @@ export function imWeg(z, ber, x, zz, unten, oben, eigen) {
 export function stuetzen(z, ber) {
   const [B, T] = z.groesse, aus = {};
   const alle = [];
+  // Absperrungen auf dem Straßenteppich samt den Pylonen davor freihalten
+  const sperren = Object.values(absperrungen(z, ber)).flat();
+  const anSperre = (x, zz) => sperren.some(([a, b, dx, dz, br]) => { const l = (x - a) * dx + (zz - b) * dz, q = Math.abs((zz - b) * dx - (x - a) * dz); return l > -2.2 && l < 5 && q < br / 2 + 1.6; });
   for (const e of ber) {
     const { s, r } = e, P = r.pk, N = P.length, halb = breite(e) / 2, liste = [];
     let letzte = -1e9, luecke = 0, offen = null, reserve = null;
@@ -74,7 +79,7 @@ export function stuetzen(z, ber) {
           const x = p[0] + R[0] * q * seite, zz = p[1] + R[1] * q * seite;
           if (x < 2 || zz < 2 || x > B - 2 || zz > T - 2) continue;
           const u = boden(z, x, zz, p[2]);
-          if (imMoebel(z, x, zz, p[2])) continue;
+          if (imMoebel(z, x, zz, p[2]) || (u < 1 && anSperre(x, zz))) continue;
           if ([[1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3]].some(([a, b]) => boden(z, x + a, zz + b, p[2]) !== u)) continue;
           if (oben - u < 0.5) { paar.push(null); break; } // Möbel trägt diese Seite
           if (alle.some((a) => Math.hypot(a[0] - x, a[1] - zz) < 2.4 && a[2] < oben && a[3] > u)) continue;

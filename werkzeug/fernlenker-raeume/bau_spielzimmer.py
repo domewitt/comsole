@@ -47,6 +47,7 @@ MAT.update({
     'TepGehweg':   dict(f='#ecdfc2', r=0.95, s=0.8),
     'TepPlatz':    dict(f='#e3c79a', r=0.95, s=0.8),
     'TepSchatten': dict(f='#83b265', r=0.95, s=0.8),
+    'SperreRot':   dict(f='#e23b30', r=0.4, k=0.3), 'SperreWeiss': dict(f='#fbf8f1', r=0.4, k=0.3),
     'TepLinie':    dict(f='#f6f2e6', r=0.95, s=0.8),
     'TepWasser':   dict(f='#6db6e3', r=0.9, s=0.8),
     'TepDachA':    dict(f='#d65a45', r=0.95), 'TepDachB': dict(f='#b5432f', r=0.95),
@@ -659,33 +660,31 @@ def strassen_linie(s):
     return P, R, D, bei
 
 
-def strassen_markierung(t, s, y):
-    """Gestrichelte Mittellinie, Zebrastreifen und Startaufstellung entlang der Strecke, auf Höhe y."""
-    P, R, D, bei = strassen_linie(s)
-    L = D[-1]
-    def stueck(w, q0, q1, lang, mat='TepLinie'):
-        c, f, r = bei(w)
-        flaeche(t, [c + r * qq + f * ll + V((0, y, 0)) for qq, ll in ((q0, 0), (q1, 0), (q1, lang), (q0, lang))], mat, (0, 1, 0))
-    zebra = [L * k for k in (0.2, 0.47, 0.72, 0.9)]
-    w = 14.0
-    while w < L - 24:
-        if all(abs(w + 1.3 - q - 1.5) > 5 for q in zebra):
-            stueck(w, -0.28, 0.28, 2.6)
-        w += 5.2
-    for q in zebra:
-        for k in range(6):
-            stueck(q, -4.4 + k * 1.6, -3.5 + k * 1.6, 3.2)
-    for k in range(6):          # Startplätze versetzt hinter der Linie
-        qm = -2.3 if k % 2 else 2.3
-        ww = -3.4 - k * 3.4
-        stueck(ww, qm - 1.4, qm + 1.4, 0.35)
-        for e in (-1.4, 1.15):
-            stueck(ww - 1.6, qm + e, qm + e + 0.25, 1.6)
+def absperrgitter(t, x, zz, dx, dz, breit, y=0.3):
+    """Rot-weiße Absperrschranke aus Holz quer über die Straße: zwei Bretter mit Feldern, zwei Füße, davor zwei Pylonen."""
+    d, q = V((dx, 0, dz)), V((-dz, 0, dx))
+    c = V((x, 0, zz))
+    dreh = math.atan2(q.z, q.x)
+    felder = 6
+    fb = (breit - 0.6) / felder
+    for k in range(felder):
+        p = c + q * ((k - (felder - 1) / 2) * fb)
+        for lage, (y0, y1) in enumerate(((1.5, 2.6), (0.55, 1.15))):
+            t.klotz(p.x, p.z, fb / 2, 0.28, y + y0, y + y1, 'SperreRot' if (k + lage) % 2 == 0 else 'SperreWeiss', n=0, dreh=dreh)
+    for sg in (-1, 1):
+        p = c + q * (sg * breit * 0.36)
+        t.klotz(p.x, p.z, 0.3, 1.25, y, y + 0.4, 'KlotzNatur', n=0, dreh=dreh)
+        t.klotz(p.x, p.z, 0.26, 0.36, y + 0.4, y + 2.9, 'KlotzNatur', n=0, dreh=dreh)
+        h = c + q * (sg * breit * 0.27) + d * 2.4
+        t.klotz(h.x, h.z, 0.75, 0.75, y, y + 0.2, 'SpOrange', n=0)
+        t.dreh(h.x, h.z, [(0.55, y + 0.2), (0.38, y + 0.85), (0.27, y + 1.25), (0.1, y + 1.9), (0, y + 1.92)], 'SpOrange', segs=8,
+               mats=['SpOrange', 'SperreWeiss', 'SpOrange', 'SpOrange'])
 
 
 def baue_strassenteppich(z, m, t):
-    """Spielteppich mit aufgedruckter Hafenstadt. Die Straßen sind genau der Rennkurs: Der Druck wird aus der Strecke
-    gezeichnet und bleibt deshalb auch nach Änderungen am Kurs deckungsgleich. Dünn (0,3), weil der Kurs auf y = 0 liegt."""
+    """Ganz normaler Spielteppich mit aufgedruckter Hafenstadt: Straßennetz mit Kreuzungen, Zebrastreifen und Kreisverkehr
+    (Felder 'strassen' und 'kreisel' in den Zimmerdaten). Die Rennstrecke entsteht erst durch die Absperrungen
+    ('sperren', gerechnet in absperrung.mjs). Dünn (0,3), weil der Kurs auf y = 0 liegt."""
     hh = flach_hoehe(m)
     hb, ht = m['b'] / 2, m['t'] / 2
     x0, x1, z0, z1 = m['x'] - hb, m['x'] + hb, m['z'] - ht, m['z'] + ht
@@ -707,9 +706,68 @@ def baue_strassenteppich(z, m, t):
             f.normal_update()
             if f.normal.y < 0:
                 f.normal_flip()
-    band(-halb - 3.0, halb + 3.0, y + 0.003, 'TepGehweg')
-    band(-halb - 1.2, halb + 1.2, y + 0.006, 'TepStrasse')
-    strassen_markierung(t, s, y + 0.009)
+    sb = m.get('strassenbreite', 10) / 2
+    netz, kreisel = m.get('strassen', []), m.get('kreisel', [])
+    def rect(cx, cz, w, d, mat, dy):
+        flaeche(t, [(cx - w, y + dy, cz - d), (cx + w, y + dy, cz - d), (cx + w, y + dy, cz + d), (cx - w, y + dy, cz + d)], mat, up)
+    def rund(cx, cz, r, mat, dy, n=14):
+        flaeche(t, [(cx + a, y + dy, cz + b) for a, b in kreis2(0, 0, r, n)], mat, up)
+    # Gehwege und Asphalt: jede Lage minimal höher als die vorige, damit an Kreuzungen nichts flimmert
+    band(-halb - 2.6, halb + 2.6, y + 0.003, 'TepGehweg')
+    for k, (xa, za, xb, zb) in enumerate(netz):
+        xa, xb, za, zb = max(xa, x0 + 1.2), min(xb, x1 - 1.2), max(za, z0 + 1.2), min(zb, z1 - 1.2)
+        w, d = max((xb - xa) / 2, sb), max((zb - za) / 2, sb)
+        lang_x = xb - xa > zb - za
+        rect((xa + xb) / 2, (za + zb) / 2, w + (0 if lang_x else 2), d + (2 if lang_x else 0), 'TepGehweg', 0.004 + k * 0.0004)
+        rect((xa + xb) / 2, (za + zb) / 2, w, d, 'TepStrasse', 0.012 + k * 0.0004)
+    for kx, kz, r in kreisel:
+        rund(kx, kz, r + sb + 2, 'TepGehweg', 0.0095, 40)
+        rund(kx, kz, r + sb, 'TepStrasse', 0.018, 40)
+        rund(kx, kz, r - sb, 'TepGehweg', 0.020, 30)
+        rund(kx, kz, r - sb - 0.9, 'TepPark', 0.022, 30)
+        rund(kx, kz, 2.6, 'TepPlatz', 0.024, 18)
+        rund(kx, kz, 1.9, 'TepWasser', 0.026, 18)
+        for g in range(6):
+            w = PI / 3 * g + 0.5
+            rund(kx + math.cos(w) * 4.3, kz + math.sin(w) * 4.3, 0.7, 'Blatt', 0.025, 8)
+        for g in range(24):      # gestrichelter Innenring
+            w = 2 * PI * g / 24
+            a, b = w - 0.05, w + 0.05
+            flaeche(t, [(kx + math.cos(ww) * rr, y + 0.021, kz + math.sin(ww) * rr) for ww, rr in ((a, r - 0.2), (b, r - 0.2), (b, r + 0.2), (a, r + 0.2))], 'TepLinie', up)
+    band(-halb, halb, y + 0.017, 'TepStrasse')     # ausgerundete Kreuzungsecken
+    # Mittellinien und Zebrastreifen: gehören zu den Straßen, nicht zum Rennen. An Kreuzungen unterbrochen
+    def kreuzt(x, zz, selbst, rand):
+        for k, (xa, za, xb, zb) in enumerate(netz):
+            if k != selbst and xa - sb - rand < x < xb + sb + rand and za - sb - rand < zz < zb + sb + rand:
+                return True
+        return any(math.hypot(x - kx, zz - kz) < r + sb + rand for kx, kz, r in kreisel)
+    for k, (xa, za, xb, zb) in enumerate(netz):
+        lang_x = xb - xa > zb - za
+        L_ = max(xb - xa, zb - za)
+        def leg(u, v, hu, hv, mat='TepLinie'):
+            cx, cz = (xa + u, za + v) if lang_x else (xa + v, za + u)
+            if x0 + 2 < cx < x1 - 2 and z0 + 2 < cz < z1 - 2:
+                rect(cx, cz, hu if lang_x else hv, hv if lang_x else hu, mat, 0.019)
+        def ort(u):
+            return (xa + u, za) if lang_x else (xa, za + u)
+        u, vorher = 1.0, True
+        while u < L_ - 1:
+            jetzt = kreuzt(*ort(u), k, 1.0)
+            if vorher and not jetzt and u > 4 and not kreuzt(*ort(u + 5), k, 1.0):     # Zebrastreifen hinter der Kreuzung
+                for q in range(6):
+                    leg(u + 1.5, -4.0 + q * 1.6, 1.4, 0.45)
+                u += 4.6
+                vorher = False
+                continue
+            if not jetzt and not kreuzt(*ort(u + 2.6), k, 1.0):
+                leg(u + 1.3, 0, 1.3, 0.25)
+                u += 4.8
+            else:
+                u += 0.5
+            vorher = jetzt
+    # Absperrungen fürs Rennwochenende
+    for x, zz, dx, dz, breit in m.get('sperren', []):
+        absperrgitter(t, x + dx * 0.3, zz + dz * 0.3, dx, dz, breit, hh)
 
     # ---- Stadt zwischen den Straßen: nur dort, wo kein Gehweg und kein Kiesbett liegt
     kies = []
@@ -724,14 +782,16 @@ def baue_strassenteppich(z, m, t):
         for bx, bz, bw, bd in belegt:
             if abs(cx - bx) < w + bw + rand and abs(cz - bz) < d + bd + rand:
                 return False
+        for xa, za, xb, zb in netz:
+            if xa - sb - 2 - rand < cx + w and cx - w < xb + sb + 2 + rand and za - sb - 2 - rand < cz + d and cz - d < zb + sb + 2 + rand:
+                return False
+        for kx, kz, r in kreisel:
+            if math.hypot(max(abs(kx - cx) - w, 0), max(abs(kz - cz) - d, 0)) < r + sb + 2 + rand:
+                return False
         for q in P:
-            if math.hypot(max(abs(q.x - cx) - w, 0), max(abs(q.z - cz) - d, 0)) < halb + 3.0 + rand:
+            if math.hypot(max(abs(q.x - cx) - w, 0), max(abs(q.z - cz) - d, 0)) < halb + 2.6 + rand:
                 return False
         return not any(math.hypot(max(abs(q.x - cx) - w, 0), max(abs(q.z - cz) - d, 0)) < 6 for q in kies)
-    def rect(cx, cz, w, d, mat, dy):
-        flaeche(t, [(cx - w, y + dy, cz - d), (cx + w, y + dy, cz - d), (cx + w, y + dy, cz + d), (cx - w, y + dy, cz + d)], mat, up)
-    def rund(cx, cz, r, mat, dy, n=14):
-        flaeche(t, [(cx + a, y + dy, cz + b) for a, b in kreis2(0, 0, r, n)], mat, up)
     def ecke(cx, cz, w, d, r, mat, dy):
         flaeche(t, [(a, y + dy, b) for a, b in rundrechteck(cx, cz, w, d, r, 3)], mat, up)
     def groesster(gx, gz, ux, uz, wmax, dmax, wmin, dmin):
@@ -752,7 +812,7 @@ def baue_strassenteppich(z, m, t):
         return best
     rnd = random.Random(4)
     # Hafenbecken mit Stegen und Booten: am Rand zwischen Schikane und Schwimmbad
-    ha = groesster(83, 182, 5, 10, 14, 24, 4, 8)
+    ha = groesster(83, 180, 4, 3, 16, 14, 6, 4)
     if ha:
         cx, cz, w, d = ha
         belegt.append(ha)
@@ -768,16 +828,16 @@ def baue_strassenteppich(z, m, t):
             flaeche(t, [(bx - sg * a, y + 0.010, zz + b) for a, b in pts], 'TepLinie', up)
             rect(bx + sg * bl_ * 0.35, zz, bl_ * 0.35, 0.6, ['SpRot', 'SpBlau', 'SpGelb'][k % 3], 0.013)
     # Schwimmbad gleich oberhalb
-    sb = groesster(83, 149, 5, 5, 12, 8, 3.5, 3)
-    if sb:
-        cx, cz, w, d = sb
-        belegt.append(sb)
+    bad = groesster(80, 148, 5, 3, 9, 7, 4, 3)
+    if bad:
+        cx, cz, w, d = bad
+        belegt.append(bad)
         ecke(cx, cz, w, d, 1.0, 'TepPlatz', 0.004)
         rect(cx, cz, w - 1.4, d - 1.4, 'TepWasser', 0.007)
         for k in range(1, 4):
             rect(cx, cz - (d - 1.4) + k * (2 * d - 2.8) / 4, w - 1.8, 0.12, 'TepLinie', 0.010)
     # Casino-Platz: großer Bau mit Kuppeln, davor ein Park mit Brunnen
-    ca = groesster(136, 131, 6, 4, 21, 10, 12, 6)
+    ca = groesster(142, 148, 6, 3, 21, 10, 10, 5)
     if ca:
         cx, cz, w, d = ca
         belegt.append(ca)
@@ -790,7 +850,7 @@ def baue_strassenteppich(z, m, t):
             rund(cx + sx * w * 0.6, cz, r, 'TepHausB', 0.016, 18)
             rund(cx + sx * w * 0.6, cz, r * 0.75, 'SpTuerkis', 0.019, 18)
             rund(cx + sx * w * 0.6 - 0.4, cz - 0.4, r * 0.28, 'TepLinie', 0.022, 10)
-    pa = groesster(136, 163, 6, 8, 21, 20, 10, 8)
+    pa = groesster(142, 180, 6, 3, 21, 20, 10, 6)
     if pa:
         cx, cz, w, d = pa
         belegt.append(pa)
@@ -2140,14 +2200,23 @@ def strecken_vorschau(z):
     kies_material('KiesSand', ['#ead6a0', '#e2cb90', '#efdcaa', '#dcc386'], 3.0, 'EUCLIDEAN', 0.2)
     kies_material('KiesKloetze', ['#e8c48d', '#dc5440', '#e8c48d', '#3a7fc9', '#f2c34a', '#d8b47c', '#4ea95e'], 0.35, 'CHEBYCHEV', 0.5)
     kies_material('KiesBaelle', ['#e5483c', '#f6c22f', '#2f7fd1', '#43ad5b', '#f38a2c', '#f283a8'], 0.42, 'EUCLIDEAN', 1.0)
-    # Der Stadtkurs ist die gedruckte Straße: Asphaltgrau, helle Gehwegkante, Mittellinie statt Rennbelag
+    # Der Stadtkurs fährt auf den gedruckten Straßen: kein eigener Belag, nur rot-weiße Banden
     for m in z.moebel:
-        if m['id'] == 'strassenteppich':
-            s = strecke_auf_teppich(z, m)
-            t = next((t for t in Teil.alle[vorher:] if s and t.name == 'strecke_' + s['id']), None)
-            if t:
-                t.mats = ['TepStrasse' if n == 'Fahrbahn' else 'TepGehweg' if n.startswith('Rand') else n for n in t.mats]
-                strassen_markierung(t, s, 0.35 + 0.02)
+        if not m.get('strassen'):
+            continue
+        s = strecke_auf_teppich(z, m)
+        t = next((t for t in Teil.alle[vorher:] if s and t.name == 'strecke_' + s['id']), None)
+        if not t:
+            continue
+        P, R, D, bei = strassen_linie(s)
+        weg = [f for f in t.bm.faces if t.mats[f.material_index] == 'Fahrbahn' or t.mats[f.material_index].startswith('Rand')]
+        bmesh.ops.delete(t.bm, geom=weg, context='FACES')
+        rot, weiss = t.mi('SperreRot'), t.mi('SperreWeiss')
+        for f in t.bm.faces:
+            if t.mats[f.material_index] == 'Bande':
+                c = f.calc_center_median()
+                i = min(range(len(P)), key=lambda k: (P[k].x - c.x) ** 2 + (P[k].z - c.z) ** 2)
+                f.material_index = rot if int(i / 2) % 2 else weiss
     for t in Teil.alle[vorher:]:
         if 'Kies' not in t.mats:
             continue

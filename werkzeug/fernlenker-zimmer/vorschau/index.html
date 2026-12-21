@@ -160,6 +160,18 @@ function baueZimmer(z) {
       const k = new THREE.Mesh(geo, mat(f, m.art === 'flach' ? { roughness: 1 } : vorn ? { transparent: true, opacity: 0.3, depthWrite: false } : {}));
       k.position.set(m.x, h / 2, m.z); k.castShadow = m.art !== 'flach'; k.receiveShadow = true; g.add(k);
     }
+    if (m.strassen) { // Straßenteppich: normales Straßennetz, Seitenstraßen mit rot-weißen Sperren
+      const sb = (m.strassenbreite || 10), platte = (x, zz, b, t, y, f) => { const e = new THREE.Mesh(new THREE.PlaneGeometry(b, t).rotateX(-Math.PI / 2), mat(f, { roughness: 1 })); e.position.set(x, y, zz); e.receiveShadow = true; g.add(e); };
+      for (const [y, breit, f] of [[0.24, sb + 4, '#ecdfc2'], [0.28, sb, '#6c7078']]) {
+        for (const [x0, z0, x1, z1] of m.strassen) platte((x0 + x1) / 2, (z0 + z1) / 2, Math.abs(x1 - x0) || breit, Math.abs(z1 - z0) || breit, y, f);
+        for (const [x, zz, r] of m.kreisel || []) { const e = new THREE.Mesh(new THREE.CircleGeometry(r + breit / 2, 40).rotateX(-Math.PI / 2), mat(f, { roughness: 1 })); e.position.set(x, y + 0.005, zz); g.add(e); }
+      }
+      for (const [x, zz, r] of m.kreisel || []) { const e = new THREE.Mesh(new THREE.CylinderGeometry(r - sb / 2 - 1.4, r - sb / 2 - 1.4, 0.8, 30), mat('#76b466')); e.position.set(x, 0.4, zz); g.add(e); }
+      for (const [x, zz, dx, dz, breit] of m.sperren || []) for (let k = 0; k < 5; k++) {
+        const q = (k - 2) * breit / 5, e = new THREE.Mesh(new THREE.BoxGeometry(breit / 5, 2.4, 1), mat(k % 2 ? '#ffffff' : '#e23b30'));
+        e.position.set(x - dz * q, 1.4, zz + dx * q); e.rotation.y = Math.atan2(dz, dx) * -1 + Math.PI / 2; e.castShadow = true; g.add(e);
+      }
+    }
     const s = schild(m.name || m.id); s.position.set(m.x, m.h + 6, m.z); schilder.add(s);
   }
   schilder.visible = $('#schrift').getAttribute('aria-pressed') === 'true';
