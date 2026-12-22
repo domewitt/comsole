@@ -1557,12 +1557,12 @@ async function start() {
     einst.grafik = 2; groesse();
     const bnr = +(PARAM.get('strecke') ?? 7), P = (n, v) => +(PARAM.get(n) ?? v); await zimmerHolen(STRECKEN[bnr].thema);
     vorschauStarten(bnr); await new Promise((r) => setTimeout(r, 300));
-    for (let k = 0; k < P('t', 8) * 30; k++) rennSchritt(1 / 30);
+    for (let k = 0; k < P('t', 7) * 30; k++) rennSchritt(1 / 30);
     document.getElementById('hud').innerHTML = '';
-    menueEl.className = PARAM.has('nackt') ? 'aus' : 'bild'; menueEl.innerHTML = PARAM.has('nackt') ? '' : '<div class="logo" style="position:absolute;left:0;right:0;bottom:5%">FERNLENKER</div>';
-    const a = [...spiel.autos].sort((x, y) => y.s - x.s)[2] || spiel.autos[0], w = a.winkel + P('w', 0.5);
-    const kam = new THREE.PerspectiveCamera(P('f', 42), innerWidth / innerHeight, 0.5, 2000);
-    kam.position.set(a.x - Math.sin(w) * P('d', 17), a.y + P('h', 9), a.z - Math.cos(w) * P('d', 17));
+    menueEl.className = PARAM.has('nackt') ? 'aus' : 'bild'; menueEl.innerHTML = PARAM.has('nackt') ? '' : '<div class="logo" style="position:absolute;left:50%;translate:-50% 0;width:max-content;margin:0;bottom:6%">FERNLENKER</div>';
+    const a = [...spiel.autos].sort((x, y) => y.s - x.s)[2] || spiel.autos[0], w = a.winkel + P('w', -0.5);
+    const kam = new THREE.PerspectiveCamera(P('f', 46), innerWidth / innerHeight, 0.5, 2000);
+    kam.position.set(a.x - Math.sin(w) * P('d', 17), a.y + P('h', 10), a.z - Math.cos(w) * P('d', 17));
     kam.lookAt(a.x + Math.sin(a.winkel) * 5, a.y + 1.5, a.z + Math.cos(a.winkel) * 5);
     if (PARAM.has('k')) { const k = PARAM.get('k').split(',').map(Number); kam.position.set(k[0], k[1], k[2]); kam.lookAt(k[3], k[4], k[5]); } // freie Kamera zum Prüfen: k=x,y,z,zielx,ziely,zielz
     const mal = () => { renderer.setViewport(0, 0, innerWidth, innerHeight); renderer.shadowMap.needsUpdate = true; kam.updateProjectionMatrix(); spiel.strecke.sicht?.([kam], true); blickSetzen(kam, []); bildwerk.zeichne(szene, kam); };
