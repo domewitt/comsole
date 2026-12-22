@@ -140,15 +140,20 @@ const Takt = (() => {
     const beat = new Float32Array(T).fill(-1000), eins = new Float32Array(T).fill(-1000);
     const ein = sitzung.inputNames[0];
     let gefuellt = 0; // keep_first: nur Rahmen ab hier schreiben
-    for (let i = 0; i < starts.length; i++) {
-      const st = starts[i], a = Math.max(st, 0), e = Math.min(st + STUECK, T);
+    // Mehrere Stücke zugleich, wenn die Sitzung das kann (viele); eingesetzt wird danach der Reihe nach
+    const ergs = [], laenge = []; let naechstes = 0, fertig = 0;
+    await Promise.all(Array.from({ length: Math.min(sitzung.viele || 1, starts.length) }, async () => { while (naechstes < starts.length) {
+      const i = naechstes++, st = starts[i], a = Math.max(st, 0), e = Math.min(st + STUECK, T);
       const links = Math.max(0, -st), rechts = Math.max(0, Math.min(RAND, st + STUECK - T));
       const n = links + (e - a) + rechts;
       const daten = new Float32Array(n * BAENDER);
       daten.set(spek.subarray(a * BAENDER, e * BAENDER), links * BAENDER);
-      if (melde) melde(`Takt ${i + 1}/${starts.length}`);
-      const erg = await sitzung.run({ [ein]: new ort.Tensor('float32', daten, [1, n, BAENDER]) });
-      const b = erg.beat.data, d = erg.downbeat.data;
+      if (melde) melde(`Takt ${fertig}/${starts.length}`);
+      laenge[i] = n; ergs[i] = await sitzung.run({ [ein]: new ort.Tensor('float32', daten, [1, n, BAENDER]) });
+      fertig++;
+    } }));
+    for (let i = 0; i < starts.length; i++) {
+      const st = starts[i], n = laenge[i], erg = ergs[i], b = erg.beat.data, d = erg.downbeat.data;
       const von = Math.max(st + RAND, gefuellt), bis = Math.min(st + n - RAND, T);
       for (let f = von; f < bis; f++) { beat[f] = b[f - st]; eins[f] = d[f - st]; }
       if (bis > gefuellt) gefuellt = bis;
