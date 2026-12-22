@@ -6,7 +6,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MUSTER, musterMaterial, zeit } from './muster.js';
 import { Leben } from './leben.js';
-import { mitLoch } from './guckloch.js';
+import { mitSchnitt, schnittSchatten } from './freiesicht.js';
 
 const KACHEL = 110; // Kantenlänge der Blöcke, in die Festes zusammengefasst wird (fürs Weglassen außerhalb des Bildes)
 const WAND = /^(wand_[nswo]|decke)$/;
@@ -42,7 +42,7 @@ export async function ladeZimmer(url, { grafik = 2 } = {}) {
   for (const m of [fest, beid]) { m.userData.spiegelt = true; m.envMapIntensity = 0.45; }
   const toepfe = new Map(), waende = {}, I = new THREE.Matrix4();
   const topf = (k, name) => { if (!toepfe.has(k)) toepfe.set(k, { name, geos: [], beid: k.endsWith('|2') }); return toepfe.get(k).geos; };
-  const klar = (m) => { if (!glas.has(m.name)) glas.set(m.name, mitLoch(new THREE.MeshStandardMaterial({ name: m.name, color: m.color, roughness: m.roughness, metalness: m.metalness, transparent: true, opacity: m.opacity, side: m.side, depthWrite: false, emissive: m.emissive, emissiveIntensity: m.emissiveIntensity, userData: { spiegelt: true } }))); return glas.get(m.name); };
+  const klar = (m) => { if (!glas.has(m.name)) glas.set(m.name, mitSchnitt(new THREE.MeshStandardMaterial({ name: m.name, color: m.color, roughness: m.roughness, metalness: m.metalness, transparent: true, opacity: m.opacity, side: m.side, depthWrite: false, emissive: m.emissive, emissiveIntensity: m.emissiveIntensity, userData: { spiegelt: true } }))); return glas.get(m.name); };
   const lebend = (o) => { for (let p = o; p; p = p.parent) if (p.userData.leben) return p; return null; };
   const kopien = new Map(); // lebendes Original → Kopie
   const kopie = (o) => {
@@ -68,7 +68,7 @@ export async function ladeZimmer(url, { grafik = 2 } = {}) {
   });
   for (const [k, { name, geos, beid: zwei }] of toepfe) {
     const g = geos.length > 1 ? mergeGeometries(geos) : geos[0], me = new THREE.Mesh(g, zwei ? beid : fest);
-    me.receiveShadow = true;
+    me.receiveShadow = true; me.customDepthMaterial = schnittSchatten;
     if (k[0] === 'L') { me.castShadow = grafik > 0; kopien.get(name).add(me); }
     else if (k[0] === 'W') { me.name = name; me.castShadow = false; (waende[name] ||= []).push(me); wurzel.add(me); }
     else { me.name = 'fest'; me.castShadow = grafik > 0; me.matrixAutoUpdate = false; wurzel.add(me); }

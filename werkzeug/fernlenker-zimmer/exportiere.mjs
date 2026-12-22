@@ -53,6 +53,7 @@ for (const z of zimmer) for (const s of z.strecken) s.kisten = kistenreihen(s);
 const r4 = (v) => Math.round(v * 1e4) / 1e4, tief = (a) => a.map((v) => (Array.isArray(v) ? tief(v) : r4(v)));
 const spiel = zimmer.map((z) => ({ id: z.id, name: z.name, groesse: z.groesse, decke: z.decke,
   platten: z.moebel.filter((m) => m.art !== 'flach' && m.h > 8).map((m) => [m.x, m.z, m.b, m.t, m.h]), // Möbel, die Autos verdecken können (Guckloch)
+  orte: z.moebel.map((m) => [m.id, m.x, m.z, m.b, m.t, m.h]), // worauf ein Streckenabschnitt liegt, entscheidet, woraus er gebaut ist (bahnbau.js)
   strecken: z.strecken.map((s) => ({
   id: s.id, name: s.name, text: s.text, vorbild: s.vorbild, art: s.art, breite: s.breite, ...(s.teppich ? { teppich: true } : {}),
   punkte: s.pk, tunnel: tief(s.tunnel || []), hindernisse: tief(s.hindernisse || []), kisten: tief(s.kisten || []), turbos: tief(s.turbos || []), kies: tief(s.kies || []), stuetzen: s.stuetzen,

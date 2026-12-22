@@ -88,6 +88,11 @@ export class Leben {
     if (d.L.some((x) => x.art === 'bahn')) l.folgt = s;
   }
   // Lichthöfe dicht vor der Kamera würden das ganze Bild überstrahlen: dort ausblenden
+  // Steht etwas Leuchtendes oder Dampfendes auf einem Tisch, der gerade aufgeschnitten ist, fehlt sein Schein mit
+  schneiden(frei) {
+    if (this.schnittVon === frei && this.schnittStand === frei.stand) return; this.schnittVon = frei; this.schnittStand = frei.stand;
+    for (const d of this.dinge) { const weg = frei.stand >= 0 && frei.geschnitten(d.welt.x, d.welt.y, d.welt.z); for (const l of d.L) for (const x of [l.sprite, l.mesh]) if (x) x.layers.set(weg ? 31 : 0); }
+  }
   blick(kamera) { for (const d of this.dinge) for (const l of d.L) if (l.sprite) l.nahe = Math.min(1, Math.max(0, (kamera.position.distanceTo(l.sprite.position) - (l.groesse || 20) * 1.2) / ((l.groesse || 20) * 2.5))); }
   // autos: Liste von {x, y, z} in Zimmerkoordinaten
   aktualisieren(dt, autos = []) {
