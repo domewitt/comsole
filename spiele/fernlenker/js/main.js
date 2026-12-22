@@ -450,6 +450,7 @@ function rennSchritt(dt) {
       if (ev.bande) { effekte.funken(a.x, a.y + 0.4, a.z, 6); if (a.mein) ton.bande(ev.bande, a); }
       if (ev.turbo) ton.turbo(a);
       if (ev.driftTurbo) { effekte.funken(a.x, a.y + 0.4, a.z, 10, ev.driftTurbo > 1.8 ? '#ff6af0' : ev.driftTurbo > 1.2 ? '#ffb020' : '#5fd7ff'); if (a.mein) { ton.driftTurbo(a); if (ev.driftTurbo > 1.2) meldung(a, ev.driftTurbo > 1.8 ? 'Super-Drift!' : 'Drift-Turbo!', 0.9, true); } }
+      if (ev.driftWeg) effekte.qualm(a.x - Math.sin(a.winkel) * 1.2, a.y + 0.3, a.z - Math.cos(a.winkel) * 1.2, '#8a8a8a', 0.5); // Bande berührt: Turbo verpufft
       if (ev.landung) { effekte.staub(a.x, a.y, a.z, staubFarbe(a), 6); ton.landung(a); }
     }
     stoesse();

@@ -96,7 +96,7 @@ export class Auto {
       x: 0, y: 0, z: 0, winkel: 0, vx: 0, vz: 0, vy: 0, boden: true, gier: 0, lenkSicht: 0,
       i: 0, s: 0, quer: 0, hoehe: 0, aufStrasse: true, laengs: 0,
       runde: 0, fertig: false, zielZeit: 0, rundenStart: 0, besteRunde: 0, letzteRunde: 0,
-      items: [], dreh: 0, drift: 0, driftZeit: 0, drehRichtung: 1, turbo: 0, schild: 0, stoer: 0, schutz: 0, wurf: 0,
+      items: [], dreh: 0, drift: 0, driftZeit: 0, driftHin: false, drehRichtung: 1, turbo: 0, schild: 0, stoer: 0, schutz: 0, wurf: 0,
       steckt: 0, zuletztS: 0, falsch: 0,
       // Sicht
       federNick: 0, federRoll: 0, nickV: 0, rollV: 0, hub: 0, hubV: 0, schmutz: 0, bremsLicht: 0, inLuft: false, fallV: 0, antX: 0, antZ: 0, antVX: 0, antVZ: 0, radDreh: 0, vorherV: 0,
@@ -115,7 +115,7 @@ export class Auto {
     this.x = p.x; this.y = p.y; this.z = p.z; this.winkel = p.winkel;
     this.vx = this.vz = this.vy = 0; this.boden = true; this.gier = 0;
     this.i = p.i; this.s = s; this.zuletztS = s; this.runde = 0; this.fertig = false; this.zielZeit = 0;
-    this.items = []; this.drift = 0; this.driftZeit = 0; this.dreh = this.turbo = this.schild = this.stoer = this.schutz = 0; this.klebe = this.klein = this.huepf = 0;
+    this.items = []; this.drift = 0; this.driftZeit = 0; this.driftHin = false; this.dreh = this.turbo = this.schild = this.stoer = this.schutz = 0; this.klebe = this.klein = this.huepf = 0;
     this.besteRunde = 0; this.letzteRunde = 0; this.rundenStart = 0; this.falsch = 0; this.steckt = 0;
     const info = finde(st, this.x, this.y, this.z, this.i); this.bodenVorher = info.hoehe;
   }
@@ -125,7 +125,7 @@ export class Auto {
     const sMod = ((this.s % st.L) + st.L) % st.L;
     const p = punktBei(st, sMod, 0);
     this.x = p.x; this.y = p.y + 0.3; this.z = p.z; this.winkel = p.winkel; this.i = p.i;
-    this.vx = this.vz = this.vy = 0; this.gier = 0; this.dreh = 0; this.stoer = 0; this.drift = 0; this.driftZeit = 0; this.klebe = this.klein = 0; this.schutz = 1.5;
+    this.vx = this.vz = this.vy = 0; this.gier = 0; this.dreh = 0; this.stoer = 0; this.drift = 0; this.driftZeit = 0; this.driftHin = false; this.klebe = this.klein = 0; this.schutz = 1.5;
     this.bodenVorher = p.y; this.steckt = 0; this.falsch = 0;
   }
 
@@ -200,7 +200,9 @@ export class Auto {
       this.drift += (willDrift - this.drift) * Math.min(1, dt * (willDrift > this.drift ? 6 : halten));
       if (neben || this.dreh > 0 || vf < 0) { this.drift = 0; this.driftZeit = 0; }
       // Drift-Turbo: wer lange genug quer war, bekommt beim Geradestellen einen Schub
-      if (this.drift > 0.5 && av > 8) this.driftZeit += dt;
+      // Wer dabei die Bande berührt (driftHin, siehe unten), hat schlecht gedriftet: Dieser Drift lädt nichts mehr, bis das Auto wieder gerade steht
+      if (this.drift < 0.3) this.driftHin = false;
+      if (this.drift > 0.5 && av > 8 && !this.driftHin) this.driftZeit += dt;
       else if (this.drift < 0.3 && this.driftZeit > 0) {
         if (this.driftZeit > 0.7) { this.turbo = Math.max(this.turbo, Math.min(1.4, 0.3 + this.driftZeit * 0.32) * ty.boost); ev.driftTurbo = this.driftZeit; }
         this.driftZeit = 0;
@@ -241,6 +243,10 @@ export class Auto {
     // Die Bande steht an Kiesbetten weiter außen. Vom Kies zurück auf die Bahn geht es über die Querwand am Ende weich hinein
     const weit = info.quer > 0 ? st.grenzeR[info.i] : st.grenzeL[info.i], grenze = weit - P.radius * 0.8;
     if (Math.abs(info.quer) > grenze - 0.12 && this.boden) { const f = 1 - BANDE_REIBUNG * dt; this.vx *= f; this.vz *= f; } // schrammt an der Bande
+    if (Math.abs(info.quer) > grenze - 0.12) { // berührt die Bande: Der Drift-Turbo ist weg
+      if (this.driftZeit > 0.4) ev.driftWeg = true;
+      this.driftZeit = 0; this.driftHin = true;
+    }
     if (Math.abs(info.quer) > grenze) {
       const s = Math.sign(info.quer), r = st.R[info.i];
       const zuviel = Math.abs(info.quer) - grenze;
