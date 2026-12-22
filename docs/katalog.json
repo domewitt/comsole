@@ -43,6 +43,12 @@
    "datum": "2026-12-20",
    "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/malzeit.spiel.png"
   },
+  "moewenschiss": {
+   "titel": "Möwenschiss",
+   "version": "0.3",
+   "datum": "2026-12-22",
+   "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/moewenschiss.spiel.png"
+  },
   "probenraum": {
    "titel": "Probenraum",
    "version": "0.16",
