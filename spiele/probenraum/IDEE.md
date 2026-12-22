@@ -1,6 +1,6 @@
 # Probenraum: Aufbau
 
-Stand 0.20, 22.12.2026.
+Stand 0.21, 22.12.2026.
 
 ## Die Idee
 
@@ -47,6 +47,17 @@ Er behält, woran man den Song erkennt: Melodie, Akkordfolge, Ablauf und Steiger
 **4/4 zu 3/4:** Jeder halbe 4/4-Takt wird ein Walzertakt, der erste Schlag doppelt so lang. Melodie, Akkorde und Bass wandern nach derselben Regel mit. Das Original würde dabei leiern, dort spielt die Band alles.
 
 **Original über neuer Band:** Die echte Stimme wird Schlag für Schlag auf das feste Tempo gezogen und auf eine feste Lautstärke gepegelt. Schwankt eine Aufnahme zu stark, folgt die Band der Aufnahme.
+
+## Die Bühne: eine Stelle zum Hinschauen
+
+Beim Mitspielen schaut man nur an einen Ort. Dort steht groß der Akkord von jetzt, links sein Griff, rechts der nächste mit Countdown. Darunter läuft die **Bahn**: Jeder Block ist ein Akkord, seine Breite ist seine Dauer, die Striche sind Schläge. Trifft eine Kante die rote Nadel, wird gewechselt. Die laufende Textzeile steht immer direkt darunter, Gesungenes graut aus. Außer der Bahn verschiebt sich nichts.
+
+## Zeit
+
+- **Wechsel auf der Eins:** Wer Tempo, Stil, Tonart oder Schleife ändert, hört die alte Fassung weiter, bis die neue fertig gerechnet ist. Sie übernimmt genau auf der nächsten Eins. Jeder Lauf (`Spieler.L`, `Spieler.alt`) hat eigene Uhr und eigenes Mischpult und rechnet nie mit den Werten der nächsten Fassung.
+- **Akkorde auf dem Schlag:** Das Akkordnetz hört Wechsel oft ein Achtel daneben. `Geruest.aufSchlag` legt sie so, wie Menschen sie notieren.
+- **Wörter:** Auch mitgehörter Text hat Wortzeiten, damit der Akkord über dem richtigen Wort steht.
+- **Hörzeit:** Die Anzeige folgt dem, was aus dem Lautsprecher kommt, geglättet.
 
 ## Grenzen
 

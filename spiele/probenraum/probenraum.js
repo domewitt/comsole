@@ -28,27 +28,34 @@ function audio() {
    Ein Song hat je Stil eine Fassung: { transpo, tempo, art, instr, quelle }. Was fehlt, kommt aus dem Stil.
    ===================================================================================== */
 const ZUEGE = [{ id: 'melodie', name: 'Gesang', stem: 3 }, { id: 'tasten', name: 'Begleitung', stem: 2 }, { id: 'bass', name: 'Bass', stem: 1 }, { id: 'drums', name: 'Schlagzeug', stem: 0 }];
-let songs = lade('songs', []), song = null, f = null;   // f = die arrangierte Fassung, die gerade gilt
+let songs = lade('songs', []), song = null, f = null;   // f = die arrangierte Fassung, die gerade klingt und angezeigt wird
 const speichere = () => { if (song && !song.demo) sichere('songs', songs); };
 const stilVon = (s) => (Arrangeur.STILE[s.stil] ? s.stil : 'original');
 const fassung = (s = song) => ((s.fass ||= {})[stilVon(s)] ||= { transpo: 0, tempo: 1 });
 const hatSpuren = () => !!Spuren_.da && Spuren_.id === song.id;
 const nurMix = () => !Spuren_.da && !!Spuren_.mix && Spuren_.id === song.id;   // noch nicht zerlegt: Das Original gibt es nur als Ganzes
-const geht = (spur) => (nurMix() && !f?.wechsel) || hatSpuren() && !f?.wechsel && Spuren_.klingt[ZUEGE.find((z) => z.id === spur).stem];
+const ziel = () => Spieler.kommt || (Spieler.laeuft ? Spieler.L.f : f);   // die gewünschte Fassung: Nach einem Wechsel klingt bis zur nächsten Eins noch die alte
+const geht = (spur, F = ziel()) => (nurMix() && !F?.wechsel) || hatSpuren() && !F?.wechsel && Spuren_.klingt[ZUEGE.find((z) => z.id === spur).stem];
 // Woher kommt eine Spur? Eigene Wahl zuerst. Sonst: Original spielt das Original, andere Stile lassen die echte Stimme über der neuen Band
-function quelleVon(spur) {
-  const w = fassung().quelle?.[spur]; if (w === 'aus') return 'aus'; if (w && w !== 'original') return w;
-  if ((w === 'original' || stilVon(song) === 'original' || spur === 'melodie') && geht(spur)) return 'original';
+function quelleVon(spur, F = ziel()) {
+  const w = F.w.quelle?.[spur]; if (w === 'aus') return 'aus'; if (w && w !== 'original') return w;
+  if ((w === 'original' || F.stil === 'original' || spur === 'melodie') && geht(spur, F)) return 'original';
   return 'band';
 }
-function arrangiere() { const w = fassung(); song.teile = Geruest.teile(song); f = Arrangeur.baue(song, { stil: stilVon(song), transpo: w.transpo, art: w.art || undefined, instr: w.instr }); f.u = Arrangeur.uhr(song, f, w.tempo); return f; }
-const bpmJetzt = () => f.bpm * fassung().tempo;
+// Eine Fassung merkt sich Tempo und Tonart, mit denen sie gebaut ist. So rechnet eine laufende nie mit den Werten der nächsten
+function baueFassung() {
+  const w = fassung(); song.teile = Geruest.teile(song); const F = Arrangeur.baue(song, { stil: stilVon(song), transpo: w.transpo, art: w.art || undefined, instr: w.instr }), z = song.zeiten;
+  Object.assign(F, { w, tempo: w.tempo, transpo: w.transpo, u: Arrangeur.uhr(song, F, w.tempo), seit: performance.now(), klang: false }); F.zeit = JSON.stringify([F.folgt, F.folgt ? 0 : F.bpm, F.mal, F.tempo, z.length, z[0], z[z.length >> 1], z[z.length - 1], song.takte.map(taktSchritte).join('')]);
+  Klaenge.bereite(F.instr, [Arrangeur.STILE[F.stil].flaeche].filter(Boolean)).catch((e) => console.warn('Klänge', e)).finally(() => { F.klang = true; }); return F;
+}
+function arrangiere() { Spieler.kommt = null; f = baueFassung(); Spuren_.putze(f); setTimeout((F) => F === f && Spieler.bereit(F), 250, f); return f; }
+const bpmJetzt = () => ziel().bpm * ziel().tempo;
 
 /* =====================================================================================
    Die vier Originalspuren, auf Tempo und Tonart der Fassung gezogen
    ===================================================================================== */
 const Spuren_ = {
-  id: null, da: null, klingt: [], puffer: {}, schluessel: '', arbeiter: {}, pegel: 1,
+  id: null, da: null, klingt: [], puffer: new Map(), pegel: 1,
   setze(id, stems) {   // stems: [[l, r] Schlagzeug, Bass, Rest, Gesang]
     this.leere(); this.id = id; this.da = stems;
     const kraft = stems.map(([l, r]) => { let q = 0, n = 0; for (let i = 0; i < l.length; i += 11) { q += (l[i] * l[i] + r[i] * r[i]) / 2; n++; } return Math.sqrt(q / n); }), summe = Math.hypot(...kraft);
@@ -57,22 +64,22 @@ const Spuren_ = {
     { const [l, r] = stems[3], w = []; for (let a = 0; a + 4410 <= l.length; a += 4410) { let q = 0; for (let i = a; i < a + 4410; i += 3) q += (l[i] * l[i] + r[i] * r[i]) / 2; w.push(Math.sqrt(q / 1470)); } w.sort((a, b) => b - a); const oben = w[Math.floor(w.length * 0.05)] || 0, an = w.filter((x) => x > 0.25 * oben), k = Math.sqrt(an.reduce((x, y) => x + y * y, 0) / (an.length || 1)); this.stimme = Math.max(0.8, Math.min(3.5, 0.19 / Math.max(1e-4, k * this.pegel))); }
   },
   setzeMix(id, l, r) { this.leere(); this.id = id; this.mix = [l, r]; let q = 0; for (let i = 0; i < l.length; i += 11) q += (l[i] * l[i] + r[i] * r[i]) / 2; this.pegel = Math.min(6, 0.16 / Math.max(1e-4, Math.sqrt(q / (l.length / 11)))); },
-  leere() { this.mix = null; for (const k in this.arbeiter) this.arbeiter[k].terminate(); this.arbeiter = {}; this.id = null; this.da = null; this.puffer = {}; this.schluessel = ''; this.klingt = []; },
-  key() { const w = fassung(); return JSON.stringify([f.folgt, f.folgt ? 0 : f.bpm, f.mal, w.tempo, w.transpo, song.zeiten.length, song.zeiten[0], song.zeiten[song.zeiten.length >> 1]]); },
-  // Puffer für eine Spur in der jetzigen Fassung, oder null (dann rechnet sie noch)
-  hole(q) {
-    const ton = this.da ? this.da[q] : this.mix; if (!ton || (!this.da && q !== 'mix')) return null; const k = this.key();
-    if (k !== this.schluessel) { this.schluessel = k; this.puffer = {}; for (const a in this.arbeiter) this.arbeiter[a].terminate(); this.arbeiter = {}; }
-    if (this.puffer[q]) return this.puffer[q];
-    const w = fassung(), ht = q === 0 ? 0 : w.transpo, a = audio(), lege = (l, r, ab) => { const b = a.createBuffer(2, l.length, Trenner.SR); b.copyToChannel(l, 0); b.copyToChannel(r, 1); this.puffer[q] = { b, ab }; return this.puffer[q]; };
-    const roh = f.folgt && w.tempo === 1; if (roh && ht === 0) return lege(...ton, 0);
-    if (this.arbeiter[q]) return null;
-    const karte = roh ? null : Arrangeur.karte(song, f, w.tempo), ab = karte ? Math.max(0, -karte[0][1]) : 0, d = this.arbeiter[q] = new Worker('dehnen.js'), [l, r] = ton;
-    d.onmessage = (e) => { d.terminate(); if (this.schluessel !== k) return; delete this.arbeiter[q]; lege(e.data.l, e.data.r, ab); Spieler.originalDazu(q); zeichnePult(); };
-    d.onerror = (e) => { console.warn('Dehnen', e.message); d.terminate(); };
+  leere() { this.mix = null; for (const x of this.puffer.values()) x.d?.terminate(); this.puffer.clear(); this.id = null; this.da = null; this.klingt = []; },
+  name: (q, F) => [q, F.folgt && F.tempo === 1 ? 'roh' : F.zeit, q === 0 ? 0 : F.transpo].join('|'),
+  // Puffer für eine Spur in einer Fassung, oder null (dann rechnet sie noch)
+  hole(q, F, starte = true) {
+    const ton = this.da ? this.da[q] : this.mix; if (!ton || (!this.da && q !== 'mix')) return null; const k = this.name(q, F), da = this.puffer.get(k); if (da) return da.b ? da : null;
+    const ht = q === 0 ? 0 : F.transpo, a = audio(), lege = (l, r, ab) => { const b = a.createBuffer(2, l.length, Trenner.SR); b.copyToChannel(l, 0); b.copyToChannel(r, 1); const x = { b, ab }; this.puffer.set(k, x); return x; };
+    const roh = F.folgt && F.tempo === 1; if (roh && ht === 0) return lege(...ton, 0); if (!starte) return null;
+    const karte = roh ? null : Arrangeur.karte(song, F, F.tempo), ab = karte ? Math.max(0, -karte[0][1]) : 0, d = new Worker('dehnen.js'), [l, r] = ton; this.puffer.set(k, { d });
+    d.onmessage = (e) => { d.terminate(); if (this.puffer.get(k)?.d !== d) return; lege(e.data.l, e.data.r, ab); Spieler.originalDazu(); zeichnePult(); };
+    d.onerror = (e) => { console.warn('Dehnen', e.message); d.terminate(); if (this.puffer.get(k)?.d === d) this.puffer.set(k, { fehler: true }); };
     d.postMessage({ id: q, l, r, halbtoene: ht, art: q === 0 ? 'wsola' : 'pv', karte: karte && karte.map(([x, y]) => [x, y + ab]) });
     return null;
   },
+  offen(q, F) { return !this.hole(q, F) && !this.puffer.get(this.name(q, F))?.fehler; },
+  // Nur behalten, was eine klingende oder kommende Fassung braucht (eine Spur sind schnell 60 MB)
+  putze(...Fs) { const gilt = new Set(Fs.filter(Boolean).flatMap((F) => [0, 1, 2, 3, 'mix'].map((q) => this.name(q, F)))); for (const [k, x] of this.puffer) if (!gilt.has(k)) { x.d?.terminate(); this.puffer.delete(k); } },
 };
 
 /* =====================================================================================
@@ -81,64 +88,95 @@ const Spuren_ = {
    ===================================================================================== */
 // Solange im Hintergrund gehört wird oder die Seite verdeckt ist, wird weiter vorausgeplant, damit nichts stolpert
 const voraus = () => (Hoeren.song || document.hidden ? 2 : 0.25);
+// Hörzeit: was gerade aus dem Lautsprecher kommt. Die Uhr des AudioContext geht in Stufen und die gemeldete Verzögerung schwankt, darum geglättet
+let bildzeit = 0;   // Zeitstempel des Bildes, das gerade gezeichnet wird: Damit läuft die Bahn gleichmäßig
+const Hoerzeit = { d: null, n: 0, jetzt() { const p = performance.now() / 1000, x = ac.currentTime - (ac.outputLatency || 0) - p; if (this.d === null || Math.abs(x - this.d) > 0.06) { this.d = x; this.n = 1; } else this.d += (x - this.d) * Math.max(0.012, 1 / ++this.n); return (bildzeit ? bildzeit / 1000 : p) + this.d; } };
+/* Ein Lauf ist eine Fassung, die klingt, mit eigenem Mischpult: { f, pult, orig, zug, runden, ab }.
+   Ändert sich etwas, wird die neue Fassung vorbereitet (kommt), während die alte weiterspielt. Ist alles gerechnet, übernimmt sie genau auf
+   der nächsten Eins. Bis dahin gehören Ton, Blatt und Anzeige zur alten Fassung. */
 const Spieler = {
-  laeuft: false, runden: [], pult: null, orig: null, schleife: null, start: 0, einzaehlen: lade('einzaehlen', true), klick: lade('klick', false), protokoll: null,
-  grenzen() { const s = this.schleife; return s ? [f.plan.qVon(s.von * 16), s.bis >= song.takte.length ? f.ende : f.plan.qVon(s.bis * 16)] : [0, f.ende]; },
-  los(p = this.start, vorzaehlen = this.einzaehlen) {
-    this.halt(false); const a = audio(), [qa, qe] = this.grenzen(); let q0 = f.plan.qVon(p); if (q0 < qa - 0.01 || q0 >= qe - 0.01) q0 = qa;
-    this.pult = Klaenge.pult(a, meister); this.pult.instr = f.instr; this.pult.pumpt = f.pumpt; this.orig = a.createGain(); this.orig.gain.value = Spuren_.pegel; this.orig.connect(meister); this.zug = {};
-    for (const z of ZUEGE) { const g = a.createGain(); g.connect(this.orig); this.zug[z.stem] = g; } { const g = a.createGain(); g.connect(this.orig); this.zug.mix = g; }
-    this.laeuft = true; this.schalte();
-    const s = f.u(q0 + 1) - f.u(q0), n = vorzaehlen ? f.art : 0; let t0 = a.currentTime + 0.08; if (!n) t0 += 0.02;
-    for (let i = 0; i < n; i++) this.pult.spiele({ s: 'klick', i: i ? 'zwei' : 'eins' }, t0 + i * s);
-    this.vor = t0; this.runde(t0 + n * s, q0, qe, true); this.plane();
+  laeuft: false, L: null, alt: null, kommt: null, schleife: null, start: 0, einzaehlen: lade('einzaehlen', true), klick: lade('klick', false),
+  get pult() { return this.L?.pult; }, get orig() { return this.L?.orig; }, get aktiv() { return this.L?.aktiv; },
+  grenzen(F = f) { const s = this.schleife; return s ? [F.plan.qVon(s.von * 16), s.bis >= song.takte.length ? F.ende : F.plan.qVon(s.bis * 16)] : [0, F.ende]; },
+  lauf(F) {
+    const a = audio(), L = { f: F, pult: Klaenge.pult(a, meister), orig: a.createGain(), zug: {}, runden: [], aktiv: {}, ab: 0 }; L.pult.instr = F.instr; L.pult.pumpt = F.pumpt; L.orig.gain.value = Spuren_.pegel; L.orig.connect(meister);
+    for (const q of [0, 1, 2, 3, 'mix']) { const g = a.createGain(); g.connect(L.orig); L.zug[q] = g; } return L;
   },
-  runde(t0, q0, q1, erste) {
-    let i = 0; while (i < f.ev.length && f.ev[i].q < q0 - 0.02) i++;
-    const r = { t0, q0, q1, i, s0: f.u(q0), quellen: {}, k: Math.ceil(q0 - 0.01), erste }; r.ende = t0 + f.u(q1) - r.s0; this.runden.push(r); if (this.runden.length > 3) this.runden.shift();
-    for (const z of ZUEGE) this.quelle(r, z.stem); this.quelle(r, 'mix'); return r;
+  // Ist alles da, was die Fassung zum Klingen braucht? Stößt das Rechnen an
+  bereit(F) {
+    if (nurMix()) { if (this.ganz(F) && Spuren_.offen('mix', F)) return false; } else if (hatSpuren()) { let da = true; for (const z of ZUEGE) if (quelleVon(z.id, F) === 'original' && Spuren_.offen(z.stem, F)) da = false; if (!da) return false; } return F.klang;
+  },
+  los(p = this.start, vorzaehlen = this.einzaehlen) {
+    const vorher = f, wunsch = this.kommt, F = wunsch && this.bereit(wunsch) ? wunsch : this.laeuft ? this.L.f : f; this.halt(false); f = F; this.kommt = F === wunsch ? null : wunsch;
+    const a = audio(), [qa, qe] = this.grenzen(); let q0 = f.plan.qVon(p); if (q0 < qa - 0.01 || q0 >= qe - 0.01) q0 = qa;
+    const L = this.L = this.lauf(f); this.laeuft = true; this.schalte();
+    const s = f.u(q0 + 1) - f.u(q0), n = vorzaehlen ? f.art : 0; let t0 = a.currentTime + 0.08; if (!n) t0 += 0.02;
+    for (let i = 0; i < n; i++) L.pult.spiele({ s: 'klick', i: i ? 'zwei' : 'eins' }, t0 + i * s);
+    L.ab = t0; this.runde(L, t0 + n * s, q0, qe, true); this.plane(); if (f !== vorher) uebernommen(vorher);
+  },
+  runde(L, t0, q0, q1, erste) {
+    const F = L.f; let i = 0; while (i < F.ev.length && F.ev[i].q < q0 - 0.02) i++;
+    const r = { t0, q0, q1, i, s0: F.u(q0), quellen: {}, k: Math.ceil(q0 - 0.01), erste }; r.ende = t0 + F.u(q1) - r.s0; L.runden.push(r); if (L.runden.length > 3) L.runden.shift();
+    for (const z of ZUEGE) this.quelle(L, r, z.stem); this.quelle(L, r, 'mix'); return r;
   },
   // Originalspur in eine Runde einsetzen; mitten im Lauf steigt sie an der richtigen Stelle ein
-  quelle(r, q) {
-    const z = ZUEGE.find((x) => x.stem === q); if (r.quellen[q] || (q === 'mix' ? !this.ganz() : !hatSpuren() || !geht(z.id) || quelleVon(z.id) !== 'original')) return; const x = Spuren_.hole(q); if (!x) return;
+  quelle(L, r, q) {
+    const z = ZUEGE.find((x) => x.stem === q), F = L.f; if (r.quellen[q] || (q === 'mix' ? !this.ganz(F) : !hatSpuren() || !geht(z.id, F) || quelleVon(z.id, F) !== 'original')) return; const x = Spuren_.hole(q, F); if (!x) return;
     const jetzt = ac.currentTime + 0.03; let t = r.t0, o = r.s0 + x.ab; if (r.erste && r.q0 < 0.01) { const vor = Math.min(o, Math.max(0, r.t0 - jetzt)); t -= vor; o -= vor; }   // Auftakt vor dem ersten Schlag
     { const v = Math.min(0.012, o, Math.max(0, t - jetzt)); t -= v; o -= v; }   // kurz vorher einblenden, damit der erste Schlag voll da ist
-    if (t < jetzt) { o += jetzt - t; t = jetzt; } const dauer = r.ende - t + (r.q1 >= f.ende - 0.01 ? 4 : 0); if (dauer < 0.02 || o >= x.b.duration || o < 0) return;
-    const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = x.b; src.connect(g).connect(this.zug[q]); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 0.008); g.gain.setValueAtTime(1, Math.max(t + 0.009, t + dauer - 0.012)); g.gain.linearRampToValueAtTime(0, Math.max(t + 0.01, t + dauer - 0.004));
-    src.start(t, o, dauer + 0.02); r.quellen[q] = { src, g };
+    if (t < jetzt) { o += jetzt - t; t = jetzt; } const dauer = r.ende - t + (r.q1 >= F.ende - 0.01 ? 4 : 0); if (dauer < 0.02 || o >= x.b.duration || o < 0) return;
+    const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = x.b; src.connect(g).connect(L.zug[q]); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 0.008); g.gain.setValueAtTime(1, Math.max(t + 0.009, t + dauer - 0.012)); g.gain.linearRampToValueAtTime(0, Math.max(t + 0.01, t + dauer - 0.004));
+    src.start(t, o, dauer + 0.02); r.quellen[q] = { src, g, t, o, x };
   },
-  originalDazu(q) { if (!this.laeuft) return; for (const r of this.runden) if (r.ende > ac.currentTime) this.quelle(r, q); this.schalte(); },
-  ganz: () => nurMix() && ZUEGE.every((z) => quelleVon(z.id) === 'original'),
+  originalDazu() { if (this.laeuft) this.schalte(); },
+  ganz: (F) => nurMix() && ZUEGE.every((z) => quelleVon(z.id, F) === 'original'),
   // Wer klingt? Eine Originalspur, die noch gerechnet wird, vertritt solange die Band
-  wer(spur) { const w = quelleVon(spur); if (nurMix()) return w !== 'original' ? w : this.ganz() && Spuren_.hole('mix') ? 'original' : 'band'; return w === 'original' && !Spuren_.hole(ZUEGE.find((z) => z.id === spur).stem) ? 'band' : w; },
-  schalte() { this.aktiv = {}; const wer = { tasten: this.wer('tasten'), drums: this.wer('drums') }; for (const z of ZUEGE) { const w = this.aktiv[z.id] = this.wer(z.id); if (!this.pult) continue; this.pult.an(z.id, w === 'band'); this.zug[z.stem].gain.setTargetAtTime(w === 'original' ? (z.stem === 3 && wer.tasten === 'band' && wer.drums === 'band' ? Spuren_.stimme : 1) : 0, ac.currentTime, 0.015); if (w === 'original') for (const r of this.runden) if (r.ende > ac.currentTime) this.quelle(r, z.stem); }
-    if (this.pult) { const g = this.ganz(); this.zug.mix.gain.setTargetAtTime(g ? 1 : 0, ac.currentTime, 0.015); if (g) for (const r of this.runden) if (r.ende > ac.currentTime) this.quelle(r, 'mix'); } },
+  wer(spur, F) { const w = quelleVon(spur, F); if (nurMix()) return w !== 'original' ? w : this.ganz(F) && Spuren_.hole('mix', F) ? 'original' : 'band'; return w === 'original' && !Spuren_.hole(ZUEGE.find((z) => z.id === spur).stem, F) ? 'band' : w; },
+  schalte() {
+    const L = this.L, F = L.f, um = (g, x) => g.gain.setTargetAtTime(x, ac.currentTime, 0.015), dazu = (q) => { for (const r of L.runden) if (r.ende > ac.currentTime) this.quelle(L, r, q); }, wer = { tasten: this.wer('tasten', F), drums: this.wer('drums', F) };
+    for (const z of ZUEGE) { const w = L.aktiv[z.id] = this.wer(z.id, F); L.pult.an(z.id, w === 'band'); um(L.zug[z.stem], w === 'original' ? (z.stem === 3 && wer.tasten === 'band' && wer.drums === 'band' ? Spuren_.stimme : 1) : 0); if (w === 'original') dazu(z.stem); }
+    const g = this.ganz(F); um(L.zug.mix, g ? 1 : 0); if (g) dazu('mix');
+  },
   plane() {
     if (!this.laeuft) return; const jetzt = ac.currentTime, VORAUS = voraus(), bis = jetzt + VORAUS;
-    for (let n = 0; n < this.runden.length; n++) {
-      const r = this.runden[n];
-      for (; r.i < f.ev.length; r.i++) { const e = f.ev[r.i]; if (e.q >= r.q1 - 0.01) break; const t = r.t0 + f.u(e.q) - r.s0; if (t > bis) break; if (this.aktiv[e.s] !== 'band' || t < jetzt - 0.05) continue; this.pult.spiele(e, Math.max(t, jetzt), f.u(Math.min(e.q + e.d, r.q1)) - f.u(e.q)); }
-      if (this.klick) for (; r.k < r.q1 - 0.01; r.k++) { const t = r.t0 + f.u(r.k) - r.s0; if (t > bis) break; if (t > jetzt) this.pult.spiele({ s: 'klick', i: f.takte.some((x) => Math.abs(x.q - r.k) < 0.01) ? 'eins' : 'zwei' }, t); }
+    if (this.alt && jetzt > this.L.ab + 0.4) { this.frei(this.alt); this.alt = null; Spuren_.putze(this.L.f, this.kommt); } if (this.kommt) this.wechsle(jetzt);
+    for (const L of [this.alt, this.L]) if (L) for (const r of L.runden) {
+      const F = L.f, schluss = L === this.alt ? this.L.ab - 0.005 : Infinity, zeit = (q) => r.t0 + F.u(q) - r.s0;
+      for (; r.i < F.ev.length; r.i++) { const e = F.ev[r.i]; if (e.q >= r.q1 - 0.01) break; const t = zeit(e.q); if (t > bis || t > schluss) break; if (L.aktiv[e.s] !== 'band' || t < jetzt - 0.05) continue; L.pult.spiele(e, Math.max(t, jetzt), F.u(Math.min(e.q + e.d, r.q1)) - F.u(e.q)); }
+      if (this.klick) for (; r.k < r.q1 - 0.01; r.k++) { const t = zeit(r.k); if (t > bis || t > schluss) break; if (t > jetzt) L.pult.spiele({ s: 'klick', i: F.takte.some((x) => Math.abs(x.q - r.k) < 0.01) ? 'eins' : 'zwei' }, t); }
     }
-    const l = this.runden[this.runden.length - 1];
-    if (this.schleife && l.ende < jetzt + VORAUS + 0.1) { const [a, b] = this.grenzen(); this.runde(l.ende, a, b); }
+    const L = this.L, l = L.runden[L.runden.length - 1];
+    if (this.schleife && l.ende < jetzt + VORAUS + 0.1) { const [a, b] = this.grenzen(L.f); this.runde(L, l.ende, a, b); }
     else if (!this.schleife && jetzt > l.ende + 1.6) { this.halt(); this.start = 0; zeigeStand(); }
   },
-  // Wo sind wir? { q, p, vor: noch beim Einzählen }
-  jetzt() {
-    if (!this.laeuft) return null; const t = ac.currentTime - (ac.outputLatency || 0); let r = this.runden[0]; for (const x of this.runden) if (x.t0 <= t) r = x;
-    if (t < r.t0) return { q: r.q0, p: f.plan.pVonQ(r.q0), vor: true };
-    const z = r.s0 + t - r.t0, tempo = fassung().tempo, q = Math.min(r.q1 - 0.001, f.folgt ? f.plan.qVon(Geruest.posBei(song.zeiten, z * tempo)) : z * f.bpm * tempo / 60); return { q, p: f.plan.pVonQ(q) };
+  // Die vorbereitete Fassung übernimmt auf der nächsten Eins (oder am Ende des Einzählens, am Anfang der Schleife)
+  wechsle(jetzt) {
+    const N = this.kommt; if (this.alt || performance.now() - N.seit < 200 || (!this.bereit(N) && performance.now() - N.seit < 20000)) return;
+    const L = this.L, F = L.f, fr = jetzt + 0.12; let r = L.runden[0]; for (const x of L.runden) if (x.t0 <= fr) r = x; let T, p;
+    if (fr < r.t0) { T = r.t0; p = F.plan.pVonQ(r.q0); } else { p = (Math.floor(F.plan.pVonQ(this.qBei(F, r, fr)) / 16 + 1e-6) + 1) * 16; const q = p >= song.takte.length * 16 ? F.ende : F.plan.qVon(p); if (q >= r.q1 - 0.01) { if (this.schleife) p = this.schleife.von * 16; else if (r.q1 >= F.ende - 0.01) return; T = r.ende; } else T = r.t0 + F.u(q) - r.s0; }
+    if (this.schleife && (p < this.schleife.von * 16 || p >= this.schleife.bis * 16)) p = this.schleife.von * 16;
+    const [, qe] = this.grenzen(N); this.kommt = null; this.alt = L; L.pult.summe.gain.setTargetAtTime(0, T, 0.012); L.orig.gain.setTargetAtTime(0, T - 0.004, 0.005);
+    const M = this.L = this.lauf(N); M.ab = T; this.schalte(); this.runde(M, T, N.plan.qVon(p), qe);
   },
+  frei(L) { L.pult.frei(); L.orig.disconnect(); for (const r of L.runden) for (const k in r.quellen) try { r.quellen[k].src.stop(); } catch { /* schon aus */ } },
+  qBei(F, r, t) { const z = r.s0 + t - r.t0; return Math.min(r.q1 - 0.001, F.folgt ? F.plan.qVon(Geruest.posBei(song.zeiten, z * F.tempo)) : z * F.bpm * F.tempo / 60); },
+  // Wo sind wir zur Zeit t? { F, q, p, vor: Viertel bis zum Ende des Einzählens }
+  bei(t) {
+    const L = this.alt && t < this.L.ab ? this.alt : this.L, F = L.f; let r = L.runden[0]; for (const x of L.runden) if (x.t0 <= t) r = x;
+    if (t < r.t0) return { F, q: r.q0, p: F.plan.pVonQ(r.q0), vor: (r.t0 - t) / (F.u(r.q0 + 1) - r.s0) };
+    const q = this.qBei(F, r, t); return { F, q, p: F.plan.pVonQ(q) };
+  },
+  jetzt() { return this.laeuft ? this.bei(Hoerzeit.jetzt()) : null; },
   halt(merke = true) {
-    if (!this.laeuft) return; if (merke) { const j = this.jetzt(); if (j) this.start = this.schleife ? this.schleife.von * 16 : Math.floor(j.p / 16) * 16; }
-    this.laeuft = false; const P = this.pult, O = this.orig, t = ac.currentTime; P.summe.gain.setTargetAtTime(0, t, 0.02); O.gain.setTargetAtTime(0, t, 0.02);
-    const alle = this.runden.flatMap((r) => Object.values(r.quellen)); setTimeout(() => { P.frei(); O.disconnect(); for (const x of alle) try { x.src.stop(); } catch { /* schon aus */ } }, 150); this.runden = []; this.pult = null;
+    if (!this.laeuft) return; if (merke) { const j = this.jetzt(); this.start = this.schleife ? this.schleife.von * 16 : Math.floor(j.p / 16) * 16; }
+    const alle = [this.alt, this.L].filter(Boolean), t = ac.currentTime, vorher = f; f = ziel(); this.laeuft = false; this.L = this.alt = this.kommt = null; for (const L of alle) for (const g of [L.pult.summe.gain, L.orig.gain]) { g.cancelScheduledValues(t); g.setTargetAtTime(0, t, 0.02); }
+    setTimeout(() => alle.forEach((L) => this.frei(L)), 150); if (merke && f !== vorher) uebernommen(vorher);
   },
-  // Nach einer Änderung an derselben Stelle weiter
-  neu() { const j = this.jetzt(); arrangiere(); if (this.schleife && this.schleife.bis > song.takte.length) this.schleife = null; bereiteKlaenge(); if (j) { const p = Math.floor(j.p); this.los(p, false); } },
+  // Nach einer Änderung: vorbereiten, die nächste Eins übernimmt
+  neu() { if (this.schleife && this.schleife.bis > song.takte.length) this.schleife = null; this.kommt = baueFassung(); Spuren_.putze(this.alt?.f, this.L.f, this.kommt); },
 };
-const bereiteKlaenge = () => Klaenge.bereite(f.instr, [Arrangeur.STILE[f.stil].flaeche].filter(Boolean)).catch((e) => console.warn('Klänge', e));
+// Eine neue Fassung klingt jetzt: Anzeige nachziehen
+function uebernommen(vorher) { if (!vorher || vorher.transpo !== f.transpo) zeichneBlatt(); zeichnePult(); }
 setInterval(() => Spieler.plane(), 40);
 
 /* =====================================================================================
@@ -192,7 +230,7 @@ const Hoeren = {
     if (T.beats.length < 12) throw new Error('keine Takte'); const R = Geruest.raster(T); if (R.laengen.length < 3) throw new Error('keine Takte');
     const z = R.zeiten, a = Geruest.akkorde(A, z, R.laengen);
     for (const k of ['bass', 'mel', 'drums', 'laut', 'anschlag', 'gesangSpur', 'melGenau']) delete s[k];
-    Object.assign(s, { takte: a.takte, tonart: a.tonart, zeiten: z, art: R.art, echt: true, offen: true, bpm: Math.round(600 * R.laengen.reduce((x, y) => x + y, 0) / (z[z.length - 1] - z[0])) / 10 }); speichereSong(s); return { A, laengen: R.laengen };
+    Object.assign(s, { aufSchlag: 1, takte: a.takte, tonart: a.tonart, zeiten: z, art: R.art, echt: true, offen: true, bpm: Math.round(600 * R.laengen.reduce((x, y) => x + y, 0) / (z[z.length - 1] - z[0])) / 10 }); speichereSong(s); return { A, laengen: R.laengen };
   },
   // Nach dem Trennen noch einmal nur Bass und Begleitung hören und beide Eindrücke mitteln
   async nachhoeren(s, { A, laengen }, stems) {
@@ -290,7 +328,7 @@ const Vorsingen = {
     const a = audio(); try { this.strom = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } }); } catch { return melde('Kein Mikrofon erlaubt.'); }
     const sr2 = a.sampleRate / 2, tauMax = Math.floor(sr2 / 70), tauMin = Math.floor(sr2 / 1100), ring = new Float32Array(1024 + tauMax + 2), gehoert = this.gehoert = []; let voll = 0;
     const ein = a.createMediaStreamSource(this.strom), proz = a.createScriptProcessor(1024, 1, 1), still = a.createGain(); still.gain.value = 0;
-    proz.onaudioprocess = (e) => { const x = e.inputBuffer.getChannelData(0), n = x.length / 2; for (let h = 0; h < n; h += 256) { ring.copyWithin(0, 256); for (let i = 0; i < 256; i++) { const k = 2 * (h + i); ring[ring.length - 256 + i] = (x[k] + x[k + 1]) / 2; } voll += 256; if (voll < ring.length) continue; let q = 0; for (const v of ring) q += v * v; const hz = Math.sqrt(q / ring.length) > 0.004 ? yin(ring, sr2, 1024, tauMin, tauMax) : null, j = Spieler.jetzt(); if (j && !j.vor) gehoert.push([j.p - 0.06 / ((f.u(j.q + 0.25) - f.u(j.q)) || 0.1), hz ? 69 + 12 * Math.log2(hz / 440) - fassung().transpo : null]); } };
+    proz.onaudioprocess = (e) => { const x = e.inputBuffer.getChannelData(0), n = x.length / 2; for (let h = 0; h < n; h += 256) { ring.copyWithin(0, 256); for (let i = 0; i < 256; i++) { const k = 2 * (h + i); ring[ring.length - 256 + i] = (x[k] + x[k + 1]) / 2; } voll += 256; if (voll < ring.length) continue; let q = 0; for (const v of ring) q += v * v; const hz = Math.sqrt(q / ring.length) > 0.004 ? yin(ring, sr2, 1024, tauMin, tauMax) : null, j = Spieler.jetzt(); if (j && !j.vor) gehoert.push([j.p - 0.06 / ((j.F.u(j.q + 0.25) - j.F.u(j.q)) || 0.1), hz ? 69 + 12 * Math.log2(hz / 440) - j.F.transpo : null]); } };
     ein.connect(proz).connect(still).connect(a.destination); this.knoten = { ein, proz }; this.an = true; this.war = fassung().quelle; fassung().quelle = { ...(this.war || {}), melodie: 'aus' };
     Spieler.halt(); Spieler.los(Spieler.start, true); zeigeStand(); melde('Sing oder spiel die Melodie mit. Stopp übernimmt sie.', 5000);
   },
@@ -321,16 +359,18 @@ function zeigeStart() {
 function zeigeNeu() { Mitschnitt.stopp(); $('#wege').hidden = false; $('#aufnahme').hidden = true; $('#yt-start').hidden = $('#video').hidden = !(yt && ytBereit); if (!kannTab) $('#l-hinweis').textContent = 'Auf diesem Gerät kann der Browser den Ton eines Videos nicht mitschneiden. Am Computer in Chrome geht es, oder nimm eine Audiodatei.'; zeige('s-neu'); }
 
 function oeffne(s) {
-  Spieler.halt(); Spieler.schleife = null; Spieler.start = 0; song = s; f = null; if (!s.zeiten?.length && s.takte?.length) s.zeiten = Array.from({ length: s.takte.length * 4 + 1 }, (_, i) => i * 60 / s.bpm); if (Spuren_.id !== s.id) Spuren_.leere();
-  $('#b-titel').textContent = s.titel; if (s.takte.length) { arrangiere(); bereiteKlaenge(); } $('#blatt').scrollTop = 0; zeige('s-song'); aufgefrischt();
+  Spieler.halt(); Spieler.schleife = null; Spieler.start = 0; song = s; f = null; if (s.echt && s.takte?.length && !s.aufSchlag) { Geruest.aufSchlag(s.takte); delete s.teile; s.aufSchlag = 1; speichereSong(s); } if (!s.zeiten?.length && s.takte?.length) s.zeiten = Array.from({ length: s.takte.length * 4 + 1 }, (_, i) => i * 60 / s.bpm); if (Spuren_.id !== s.id) Spuren_.leere();
+  $('#b-titel').textContent = s.titel; if (s.takte.length) arrangiere(); $('#blatt').scrollTop = 0; zeige('s-song'); aufgefrischt();
   if (s.mix && !s.demo && Hoeren.song !== s && !Spuren_.da) holeSpuren(s);
 }
 async function holeSpuren(s) {
   if (!Hoeren.song) Hoeren.zeige('holt die Spuren', null); const x = await Ablage.holeSpuren(s.id); if (song !== s) return; if (!Hoeren.song) Hoeren.zeige('', null);
-  if (x && s.takte.length) { Spuren_.setze(s.id, x); aufgefrischt(); if (!s.laut && !Hoeren.song) Hoeren.noten(s, x).then(() => { speichereSong(s); Hoeren.zeige('', null); if (song === s) aufgefrischt(); }).catch((e) => { console.warn(e); Hoeren.zeige('', null); }); }
+  if (x && s.takte.length) { Spuren_.setze(s.id, x); aufgefrischt(); if (!s.laut && !Hoeren.song) Hoeren.noten(s, x).then(() => { speichereSong(s); Hoeren.zeige('', null); if (song === s) aufgefrischt(); }).catch((e) => { console.warn(e); Hoeren.zeige('', null); });
+    // Texte aus älteren Fassungen kennen nur Zeilenzeiten: die Wörter einmal nachmessen, dann stehen die Akkorde über der richtigen Silbe
+    else if (!Hoeren.song && s.textAus === 'modell' && s.text?.length && !s.wortZeit && !s.text.some((z) => z.w)) { s.wortZeit = 1; Hoeren.song = s; Hoeren.text(s, x[3]).finally(() => { Hoeren.song = null; Hoeren.zeige('', null); }); } }
   else if (!Hoeren.song) Hoeren.lauf(s);
 }
-function aufgefrischt() { if (song.takte.length) { if (Spieler.laeuft) Spieler.neu(); else { arrangiere(); bereiteKlaenge(); } } zeichneArbeit(); zeichneStile(); zeichneBlatt(); zeichnePult(); }
+function aufgefrischt() { if (song.takte.length) { if (Spieler.laeuft) Spieler.neu(); else arrangiere(); } zeichneArbeit(); zeichneStile(); zeichneBlatt(); zeichnePult(); }
 
 function zeichneArbeit() {
   if (!song) return; const h = Hoeren, dran = h.status && (!h.song || h.song === song), x = !dran && !!h.fehler && h.fehler.id === song.id; $('#arbeit').hidden = !dran && !x; $('#ar-text').textContent = dran ? h.status + (h.anteil !== null && h.anteil !== undefined ? ` · ${Math.round(h.anteil * 100)} %` : ' …') : x ? h.fehler.text : ''; $('#ar-balken').style.width = dran ? Math.round((h.anteil || 0) * 100) + '%' : '0'; $('#ar-nochmal').hidden = !x || !song.mix;
@@ -339,8 +379,8 @@ function zeichneStile() {
   const l = $('#stile'); if (!l.children.length) for (const id in Arrangeur.STILE) { const b = el('button', '', Arrangeur.STILE[id].name); b.dataset.stil = id; b.onclick = () => waehleStil(id); l.append(b); }
   for (const b of l.children) { b.classList.toggle('an', b.dataset.stil === stilVon(song)); b.disabled = !song.takte.length; }
 }
-function waehleStil(id) { song.stil = id; speichere(); zeichneStile(); if (Spieler.laeuft) Spieler.neu(); else { arrangiere(); bereiteKlaenge(); } zeichnePult(); zeichneBlatt(); $(`#stile [data-stil=${id}]`)?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); }
-function aendere(w) { Object.assign(fassung(), w); speichere(); if (Spieler.laeuft) Spieler.neu(); else { arrangiere(); bereiteKlaenge(); } zeichnePult(); }
+function waehleStil(id) { song.stil = id; speichere(); zeichneStile(); if (Spieler.laeuft) Spieler.neu(); else arrangiere(); zeichnePult(); zeichneBlatt(); $(`#stile [data-stil=${id}]`)?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); }
+function aendere(w) { Object.assign(fassung(), w); speichere(); if (Spieler.laeuft) Spieler.neu(); else arrangiere(); zeichnePult(); }
 
 /* ---------- Pult ---------- */
 function bauePult() {
@@ -353,52 +393,82 @@ function bauePult() {
 const instrName = (spur, id) => (Klaenge.INSTRUMENTE[spur].find(([x]) => x === String(id)) || [0, id])[1];
 function zeichnePult() {
   const da = !!song.takte.length && f; for (const b of document.querySelectorAll('#pult button')) b.disabled = !da; if (!da) { $('#b-bpm').textContent = $('#b-tonart').textContent = '–'; $('#t-wert').textContent = $('#k-wert').textContent = '–'; $('#spielen').innerHTML = SYMBOL.spielen; for (const z of ZUEGE) z.el.i.textContent = '–'; return; }
-  const w = fassung();
+  const F = ziel(), wartet = Spieler.kommt && Spieler.kommt !== Spieler.L.f, neu = (k) => !!wartet && F[k] !== Spieler.L.f[k];
+  for (const b of $('#stile').children) b.classList.toggle('rechnet', neu('stil') && b.dataset.stil === F.stil); $('#t-wert').classList.toggle('rechnet', neu('tempo')); $('#k-wert').classList.toggle('rechnet', neu('transpo')); $('#taktart').classList.toggle('rechnet', neu('art') && !neu('stil'));
   for (const z of ZUEGE) {
-    const q = quelleVon(z.id), og = geht(z.id), rechnet = q === 'original' && (nurMix() ? !Spieler.ganz() || !Spuren_.hole('mix') : !Spuren_.hole(z.stem)); z.el.i.textContent = instrName(z.id, f.instr[z.id]); z.el.i.style.visibility = q === 'band' ? '' : 'hidden';
-    for (const b of z.el.w.children) { b.classList.toggle('an', b.dataset.q === q); if (b.dataset.q === 'original') { b.disabled = !og; b.classList.toggle('rechnet', rechnet); b.title = og ? '' : f.wechsel ? 'Im anderen Takt würde das Original leiern' : song.demo ? 'Das Übungslied hat keine Aufnahme' : hatSpuren() ? 'In dieser Aufnahme nicht zu hören' : 'Kommt, sobald die Spuren getrennt sind'; } }
+    const q = quelleVon(z.id, F), og = geht(z.id, F), rechnet = q === 'original' && (nurMix() ? !Spieler.ganz(F) || !Spuren_.hole('mix', F, false) : !Spuren_.hole(z.stem, F, false)); z.el.i.textContent = instrName(z.id, F.instr[z.id]); z.el.i.style.visibility = q === 'band' ? '' : 'hidden';
+    for (const b of z.el.w.children) { b.classList.toggle('an', b.dataset.q === q); if (b.dataset.q === 'original') { b.disabled = !og; b.classList.toggle('rechnet', rechnet); b.title = og ? '' : F.wechsel ? 'Im anderen Takt würde das Original leiern' : song.demo ? 'Das Übungslied hat keine Aufnahme' : hatSpuren() ? 'In dieser Aufnahme nicht zu hören' : 'Kommt, sobald die Spuren getrennt sind'; } }
   }
-  $('#t-wert').textContent = Math.round(bpmJetzt()) + ' BPM'; $('#k-wert').textContent = Blatt.tonartName(song.tonart, w.transpo).replace('-', ' ') || '–'; $('#b-bpm').textContent = Math.round(bpmJetzt()); $('#b-tonart').textContent = Blatt.tonartName(song.tonart, w.transpo); $('#b-takt').textContent = f.art + '/4';
-  $('#taktart').textContent = f.art + '/4'; $('#taktart').classList.toggle('an', f.wechsel); zeigeStand();
+  $('#t-wert').textContent = Math.round(bpmJetzt()) + ' BPM'; $('#k-wert').textContent = Blatt.tonartName(song.tonart, F.transpo).replace('-', ' ') || '–'; $('#b-bpm').textContent = Math.round(bpmJetzt()); $('#b-tonart').textContent = Blatt.tonartName(song.tonart, F.transpo); $('#b-takt').textContent = F.art + '/4';
+  $('#taktart').textContent = F.art + '/4'; $('#taktart').classList.toggle('an', F.wechsel); zeigeStand();
 }
 function zeigeStand() { const an = Spieler.laeuft; $('#spielen').innerHTML = an ? SYMBOL.stopp : SYMBOL.spielen; $('#spielen').setAttribute('aria-label', an ? 'Stopp' : 'Spielen'); $('#b-lampe').classList.toggle('an', an); $('#blatt').classList.toggle('laeuft', an); $('#schleife').classList.toggle('an', !!Spieler.schleife); for (const k of document.querySelectorAll('.teilkopf button')) k.classList.toggle('an', !!Spieler.schleife && +k.dataset.von === Spieler.schleife.von); if (!an) mitlaufen(true); }
 let wartet = false;
-async function spielen(p) { if (!f || wartet) return; if (Spieler.laeuft && p === undefined) { Spieler.halt(); if (Vorsingen.an) Vorsingen.fertig(); } else { if (p !== undefined) Spieler.start = p; audio(); if (!Spieler.laeuft) { wartet = true; $('#spielen').classList.add('wartet'); await Promise.race([bereiteKlaenge(), new Promise((ok) => setTimeout(ok, 4000))]); wartet = false; $('#spielen').classList.remove('wartet'); if (ansicht !== 's-song') return; } Spieler.los(Spieler.start, p === undefined || !Spieler.laeuft ? Spieler.einzaehlen : false); } zeigeStand(); }
-function schleife(t) { Spieler.schleife = Spieler.schleife && (!t || Spieler.schleife.von === t.von) ? null : { von: t.von, bis: t.bis }; if (Spieler.schleife) Spieler.start = t.von * 16; if (Spieler.laeuft) { const j = Spieler.jetzt(); Spieler.los(j ? Math.floor(j.p) : Spieler.start, false); } zeigeStand(); }
+async function spielen(p) { if (!f || wartet) return; if (Spieler.laeuft && p === undefined) { Spieler.halt(); if (Vorsingen.an) Vorsingen.fertig(); } else { if (p !== undefined) Spieler.start = p; audio(); if (!Spieler.laeuft) { wartet = true; $('#spielen').classList.add('wartet'); for (const t = performance.now(); !Spieler.bereit(f) && performance.now() - t < 8000;) await new Promise((ok) => setTimeout(ok, 40)); wartet = false; $('#spielen').classList.remove('wartet'); if (ansicht !== 's-song') return; } Spieler.los(Spieler.start, p === undefined || !Spieler.laeuft ? Spieler.einzaehlen : false); } zeigeStand(); }
+function schleife(t) { Spieler.schleife = Spieler.schleife && (!t || Spieler.schleife.von === t.von) ? null : { von: t.von, bis: t.bis }; if (Spieler.schleife) Spieler.start = t.von * 16; if (Spieler.laeuft) Spieler.kommt ||= Spieler.L.f; zeigeStand(); }
 const teilBei = (p) => song.teile.find((t) => p < t.bis * 16) || song.teile[song.teile.length - 1];
 
 /* ---------- Blatt ---------- */
-let zeilen = [], zJetzt = -1, stelle = '';
-function akkordKnopf(c) { const b = el('button', 'ak', Blatt.name(c.a, song.tonart, fassung().transpo)); b.dataset.p = c.p; b.onclick = (e) => { e.stopPropagation(); richte(c.p, b); }; return b; }
+let zeilen = [], zJetzt = -1, gerollt = -1, stelle = '';
+function akkordKnopf(c) { const b = el('button', 'ak', Blatt.name(c.a, song.tonart, f.transpo)); b.dataset.p = c.p; b.onclick = (e) => { e.stopPropagation(); richte(c.p, b); }; return b; }
 function zeichneBlatt() {
-  const box = $('#blatt'), oben = box.scrollTop; box.replaceChildren(); zeilen = []; zJetzt = -1; stelle = '';
+  const box = $('#blatt'), oben = box.scrollTop; box.replaceChildren(); zeilen = []; zJetzt = gerollt = -1; stelle = '';
   if (!song.takte.length) { box.append(el('p', 'leise', Hoeren.song === song ? 'Gleich steht hier das Akkordblatt.' : 'Hier gibt es noch nichts zu sehen.')); $('#jetzt').hidden = true; return; } $('#jetzt').hidden = false;
   for (const t of Blatt.aufbau(song)) {
     const d = el('div', 'teil'), k = el('div', 'teilkopf'), s = el('button', '', '↻ Schleife'); s.dataset.von = t.von; s.onclick = () => schleife(t); k.append(el('b', '', t.name), el('span', '', `Takt ${t.von + 1}–${t.bis}`), s); d.append(k);
     for (const z of t.zeilen) {
-      const b = el('div', 'bz'), akk = []; let felder = null; b.onclick = () => spielen(z.von >> 4 << 4);
+      const b = el('div', 'bz'), akk = [], worte = []; let felder = null; b.onclick = () => spielen(z.von >> 4 << 4);
       if (z.takte) { const r = el('div', 'reihe' + (z.takte.some((x) => x.w.length > 2) ? ' eng' : '')); felder = z.takte.map((x) => { const c = el('div'), u = el('u'); for (const w of x.w) { const a = akkordKnopf(w); akk.push({ e: a, p: w.p }); c.append(a); } c.append(u); c.onclick = (e) => { e.stopPropagation(); spielen(x.p); }; r.append(c); return { u, p: x.p, bis: x.bis }; }); b.append(r); }
-      else { const tz = el('div', 'tz'); let i = 0; const stueck = (c, txt) => { const x = el('span', 'sb'); if (c) { const a = akkordKnopf(c); akk.push({ e: a, p: c.p }); x.append(a); } else x.append(el('span', 'ak kein', '')); x.append(el('span', '', txt || ' ')); tz.append(x); }; if (!z.akk.length || z.akk[0].i > 0) stueck(null, z.x.slice(0, z.akk[0]?.i ?? z.x.length)); z.akk.forEach((c, n) => { i = z.akk[n + 1]?.i ?? z.x.length; stueck(c, z.x.slice(c.i, i)); }); b.append(tz); }
-      d.append(b); zeilen.push({ e: b, von: z.von, bis: z.gilt, akk, felder });
+      else { const tz = el('div', 'tz'), nw = z.x.split(/\s+/).filter(Boolean).length, zeiten = z.w && z.w.length === nw ? z.w : null; let i = 0; const stueck = (c, txt) => { const x = el('span', 'sb'); if (c) { const a = akkordKnopf(c); akk.push({ e: a, p: c.p }); x.append(a); } else x.append(el('span', 'ak kein', '')); const t = el('span', ''); if (zeiten) for (const m of (txt || ' ').match(/\s+|\S+\s*/g)) { const v = el('i', '', m); if (m.trim()) worte.push({ e: v, p: zeiten[worte.length] }); t.append(v); } else t.textContent = txt || ' '; x.append(t); tz.append(x); }; if (!z.akk.length || z.akk[0].i > 0) stueck(null, z.x.slice(0, z.akk[0]?.i ?? z.x.length)); z.akk.forEach((c, n) => { i = z.akk[n + 1]?.i ?? z.x.length; stueck(c, z.x.slice(c.i, i)); }); b.append(tz); }
+      d.append(b); zeilen.push({ e: b, von: z.von, bis: z.gilt, akk, felder, worte });
     }
     box.append(d);
   }
-  box.scrollTop = oben; zeigeStand();
+  box.append(el('div', 'ende')); box.scrollTop = oben; zeigeStand();
 }
-// Läuft mit: Zeile, Akkord, Takt-Balken und die große Anzeige
+/* ---------- Die Bühne: eine feste Stelle zum Hinschauen ----------
+   Oben groß der Akkord von jetzt, rechts der nächste mit Countdown. Darunter läuft die Bahn durch eine feste rote Nadel:
+   Ein Block ist ein Akkord, seine Breite ist seine Dauer, die Striche sind Schläge. Trifft eine Kante die Nadel, wird gewechselt. */
 let griffArt = lade('griffbild', 'gitarre');
+const akkordGross = (ziel_, a, tr) => { const t = Blatt.name(a, song.tonart, tr), m = /^([A-H][♯♭]?m?(?!aj))(.*)$/.exec(t) || [0, t, '']; if (ziel_.dataset.t === t) return; ziel_.dataset.t = t; ziel_.replaceChildren(m[1], el('small', '', m[2])); };
+// Lange Namen (A♯m7♭5) kleiner, damit nichts ineinanderläuft
+const passe = (e) => { const platz = e.parentElement.clientWidth; e.style.fontSize = ''; const b = e.getBoundingClientRect().width; if (platz && b > platz) e.style.fontSize = parseFloat(getComputedStyle(e).fontSize) * platz / b + 'px'; };
+const Bahn = {
+  key: null, bloecke: [], breite: 0, je: 60, lang: 0,
+  baue() {
+    const b = $('#bahn'), [qa, qe] = Spieler.grenzen(f), s = Spieler.schleife, kopien = s ? [-1, 0, 1] : [0], band = $('#band'), teile = []; this.lang = s ? qe - qa : 0; this.breite = b.clientWidth; this.je = Math.max(26, Math.min(76, this.breite / (this.breite > 700 ? 15 : 10))) / Math.max(1, f.mal); this.bloecke = [];
+    for (const k of kopien) {
+      const ab = k * this.lang, fern = (q) => s && k && (k < 0 ? q < qe - 12 * f.mal : q > qa + 12 * f.mal);
+      for (const h of f.harmonie) { const v = Math.max(h.q, qa), e = Math.min(h.bis, qe); if (e - v < 0.01 || fern(k < 0 ? e : v)) continue; const x = el('div', 'bl' + (h.a ? '' : ' still')); x.style.left = (v + ab) * this.je + 'px'; x.style.width = (e - v) * this.je - 3 + 'px'; x.append(el('b', '', Blatt.name(h.a, song.tonart, f.transpo))); this.bloecke.push({ e: x, q: v + ab, bis: e + ab, a: h.a }); teile.push(x); }
+      for (const t of f.takte) for (let i = 0; i < t.l - 0.01; i++) { const q = t.q + i; if (q < qa - 0.01 || q >= qe - 0.01 || fern(q)) continue; const x = el('i', i ? '' : 'eins'); x.style.left = (q + ab) * this.je - 2 + 'px'; teile.push(x); }
+    }
+    this.bloecke.sort((x, y) => x.q - y.q); band.replaceChildren(...teile); this.i = -1;
+  },
+  // q: Stelle in Vierteln der Fassung, beim Einzählen noch vor dem Anfang
+  zeige(q, hier, laeuft) {
+    const s = Spieler.schleife, key = [f.seit, s && s.von, s && s.bis, $('#bahn').clientWidth, Blatt.o.international].join(); if (key !== this.key) { this.key = key; this.baue(); }
+    $('#band').style.transform = `translate3d(${(-q * this.je).toFixed(2)}px,0,0)`; const B = this.bloecke; if (!B.length) return; let i = 0; while (i + 1 < B.length && B[i + 1].q <= hier + 0.02) i++;
+    if (i !== this.i) { B[this.i]?.e.classList.remove('an'); B[i].e.classList.add('an'); this.i = i; } const n = B[i + 1]; return { a: B[i].a, n, i, rest: n ? n.q - hier : 0 };
+  },
+};
+new ResizeObserver(() => { gerollt = -1; if (ansicht === 's-song') mitlaufen(true); }).observe($('#bahn'));
+// Läuft mit: Bühne, Zeile, Wörter, Takt-Balken
 function mitlaufen(still) {
   if (ansicht !== 's-song' || !f || !zeilen.length) return; const j = Spieler.jetzt(), p = j ? j.p : Spieler.start; let k = zeilen.findIndex((z) => p < z.bis); if (k < 0) k = zeilen.length - 1; const z = zeilen[k];
-  if (k !== zJetzt) { zeilen[zJetzt]?.e.classList.remove('jetzt'); for (const x of zeilen[zJetzt]?.felder || []) x.u.style.width = 0; for (const x of zeilen[zJetzt]?.akk || []) x.e.classList.remove('an'); z.e.classList.add('jetzt'); zJetzt = k; if (j) { const box = $('#blatt'); box.scrollTop = z.e.offsetTop - box.clientHeight * 0.3; } }
+  if (k !== zJetzt) { const v = zeilen[zJetzt]; v?.e.classList.remove('jetzt'); for (const x of v?.felder || []) x.u.style.width = 0; for (const x of v?.akk || []) x.e.classList.remove('an'); for (const x of v?.worte || []) x.e.classList.remove('war'); z.e.classList.add('jetzt'); zJetzt = k; }
+  if (!j) gerollt = -1; else if (gerollt !== k) { gerollt = k; rolle(z.e); }
   if (z.felder) for (const x of z.felder) x.u.style.width = (100 * Math.max(0, Math.min(1, (p - x.p) / (x.bis - x.p)))).toFixed(1) + '%';
+  for (const w of z.worte) w.e.classList.toggle('war', !!j && !j.vor && p >= w.p + 1);
   let an = null; for (const a of z.akk) if (a.p <= p + 0.3) an = a; for (const a of z.akk) a.e.classList.toggle('an', a === an);
-  // Große Anzeige: Akkord, was als Nächstes kommt, Schläge
-  const q = j ? j.q : f.plan.qVon(p); let h = 0; while (h + 1 < f.harmonie.length && f.harmonie[h + 1].q <= q + 0.02) h++; const a = f.harmonie[h], n = f.harmonie[h + 1], tr = fassung().transpo;
-  let t = 0; while (t + 1 < f.takte.length && f.takte[t + 1].q <= q + 0.01) t++; const schlag = j && !j.vor ? Math.floor(q - f.takte[t].q + 0.01) : -1, rest = n ? Math.ceil(n.q - q - 0.02) : 0, neu = [h, schlag, rest, tr, griffArt, f.art, f.stil, Blatt.o.international].join();
-  if (neu === stelle && !still) return; const akkNeu = !stelle || stelle.split(',')[0] !== String(h) || still; stelle = neu; $('#j-akkord').textContent = Blatt.name(a?.a, song.tonart, tr); $('#j-naechster').textContent = n ? `${rest <= 8 && j ? 'in ' + rest + ' ' : ''}→ ${Blatt.name(n.a, song.tonart, tr)}` : '';
+  const q = j ? j.q : f.plan.qVon(p), B = Bahn.zeige(q - (j?.vor || 0), q, !!j); if (!B) return; const tr = f.transpo;
+  let t = 0; while (t + 1 < f.takte.length && f.takte[t + 1].q <= q + 0.01) t++; const schlag = !j ? -1 : j.vor ? f.art - Math.ceil(j.vor - 0.01) : Math.floor(q - f.takte[t].q + 0.01), rest = B.n ? Math.max(1, Math.ceil(B.rest - 0.02)) : 0, neu = [B.i, schlag, rest, tr, griffArt, f.seit, Blatt.o.international, !!j?.vor].join();
+  if (neu === stelle && !still) return; const akkNeu = !stelle || stelle.split(',')[0] !== String(B.i) || still; stelle = neu;
+  akkordGross($('#j-akkord'), B.a, tr); $('#j-danach').style.visibility = B.n ? '' : 'hidden'; if (B.n) akkordGross($('#j-naechster'), B.n.a, tr); const bald = !!j && !j.vor && rest <= f.art * Math.max(1, f.mal); $('#j-in').textContent = !B.n ? '' : bald ? rest : ''; $('#j-danach').classList.toggle('bald', bald); $('#j-danach').classList.toggle('gleich', bald && rest <= Math.max(1, f.mal));
   const pk = $('#j-punkte'); if (pk.children.length !== f.art) pk.replaceChildren(...Array.from({ length: f.art }, (_, i) => el('i', i ? '' : 'eins'))); [...pk.children].forEach((x, i) => x.classList.toggle('an', i === schlag));
-  if (akkNeu) $('#j-griff').innerHTML = griffArt === 'aus' ? '<span class="etikett" style="align-self:center">Griffe</span>' : griffbild(a?.a, tr) + (n ? griffbild(n.a, tr) : '');
+  if (akkNeu) { passe($('#j-akkord')); passe($('#j-naechster')); $('#j-griff').innerHTML = griffArt === 'aus' ? '<span class="etikett">Griffe</span>' : griffbild(B.a, tr); $('#j-griff2').innerHTML = griffArt === 'aus' || !B.n ? '' : griffbild(B.n.a, tr); }
 }
+// Die laufende Zeile steht immer an derselben Stelle direkt unter der Bühne, auch am Anfang und am Ende des Songs
+function rolle(e) { const box = $('#blatt'), oben = parseFloat(getComputedStyle(box).fontSize) * 1.8; box.scrollTo({ top: e.offsetTop - oben, behavior: 'smooth' }); }
 function griffbild(a, tr) {
   if (!a) return '';
   if (griffArt === 'klavier') { const T = new Set(Blatt.klavier(a, tr).map((x) => (x >= 24 ? x - 12 : x))), w = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23], s = [[1, 0], [3, 1], [6, 3], [8, 4], [10, 5], [13, 7], [15, 8], [18, 10], [20, 11], [22, 12]]; return `<svg viewBox="0 0 142 62">${w.map((m, i) => `<rect x="${i * 10 + 1}" y="1" width="9.4" height="60" rx="1.5" fill="${T.has(m) ? '#ff3b30' : '#e9e9e6'}"/>`).join('')}${s.map(([m, i]) => `<rect x="${i * 10 + 7.6}" y="1" width="6.4" height="37" rx="1.2" fill="${T.has(m) ? '#ff3b30' : '#111'}"/>`).join('')}</svg>`; }
@@ -412,13 +482,13 @@ function oeffneLade(bau) { const i = $('#lade-innen'); i.replaceChildren(); bau(
 function schliesseLade() { if ($('#lade').hidden) return false; $('#lade').hidden = true; document.querySelectorAll('.ak.offen').forEach((x) => x.classList.remove('offen')); return true; }
 const ladeKopf = (i, titel) => { const k = el('div', 'kopf'), z = el('button', 'rund', '×'); z.setAttribute('aria-label', 'Schließen'); z.onclick = schliesseLade; k.append(el('h2', '', titel), z); i.append(k); };
 const gruppe = (i, name, klasse = 'auswahl') => { const g = el('div', 'gruppe'), a = el('div', klasse); if (name) g.append(el('span', 'etikett', name)); g.append(a); i.append(g); return a; };
-function waehleInstrument(z) { oeffneLade((i) => { ladeKopf(i, z.name + ' der Band'); const a = gruppe(i, ''); for (const [id, name] of Klaenge.INSTRUMENTE[z.id]) { const b = el('button', String(f.instr[z.id]) === id ? 'an' : '', name); b.onclick = () => { aendere({ instr: { ...(fassung().instr || {}), [z.id]: id } }); [...a.children].forEach((x) => x.classList.toggle('an', x === b)); }; a.append(b); } }); }
+function waehleInstrument(z) { oeffneLade((i) => { ladeKopf(i, z.name + ' der Band'); const a = gruppe(i, ''); for (const [id, name] of Klaenge.INSTRUMENTE[z.id]) { const b = el('button', String(ziel().instr[z.id]) === id ? 'an' : '', name); b.onclick = () => { aendere({ instr: { ...(fassung().instr || {}), [z.id]: id } }); [...a.children].forEach((x) => x.classList.toggle('an', x === b)); }; a.append(b); } }); }
 
 // Akkord richten: Vorschläge aus dem Gehör, sonst Grundton und Art. Wirkt hier, in allen gleichen Teilen oder überall, wo derselbe Akkord steht
 let umfang = 'hier';
 function richte(p, knopf) {
   const t = p >> 4, s = p & 15, tk = song.takte[t], i = Geruest.akkordIndex(tk, s), alt = tk.c[i], teil = teilBei(p), gleiche = song.teile.filter((x) => x.k === teil.k && x.name === teil.name); if (umfang === 'teil' && gleiche.length < 2) umfang = 'hier';
-  document.querySelectorAll('.ak.offen').forEach((x) => x.classList.remove('offen')); knopf?.classList.add('offen'); let jetzt = alt; const tr = fassung().transpo;
+  document.querySelectorAll('.ak.offen').forEach((x) => x.classList.remove('offen')); knopf?.classList.add('offen'); let jetzt = alt; const tr = f.transpo;
   let war = null;   // der falsche Akkord, den es vielleicht noch öfter gibt
   const setze = (a, von) => {
     const vorher = von || jetzt, alle = von || umfang === 'alle', stellen_ = []; song.gerichtet = true;
@@ -446,7 +516,7 @@ function mehr() {
     const a = gruppe(i, 'Üben'); knopf(a, 'Einzählen', () => { Spieler.einzaehlen = !Spieler.einzaehlen; sichere('einzaehlen', Spieler.einzaehlen); mehr(); }, Spieler.einzaehlen); knopf(a, 'Klick', () => { Spieler.klick = !Spieler.klick; sichere('klick', Spieler.klick); mehr(); }, Spieler.klick); for (const [id, n] of [['gitarre', 'Gitarrengriffe'], ['klavier', 'Klaviergriffe']]) knopf(a, n, () => { griffArt = griffArt === id ? 'aus' : id; sichere('griffbild', griffArt); mitlaufen(true); mehr(); }, griffArt === id);
     const t = gruppe(i, 'Songtext und Melodie'); knopf(t, 'Songtext', oeffneText); if (song.text) { knopf(t, 'Text früher', () => schiebeText(-2)); knopf(t, 'Text später', () => schiebeText(2)); } knopf(t, 'Melodie einsingen', () => { schliesseLade(); Vorsingen.start(); });
     const r = gruppe(i, 'Takt richten, wenn er falsch gehört wurde'); knopf(r, 'Eins einen Schlag später', um('eins', 'Die Eins liegt jetzt einen Schlag später.')); knopf(r, 'Doppelt so schnell zählen', um('doppelt', 'Zählt jetzt doppelt so schnell.')); knopf(r, 'Halb so schnell zählen', um('halb', 'Zählt jetzt halb so schnell.')); knopf(r, `Song ist im ${song.art === 3 ? 4 : 3}/4-Takt`, um('taktart', 'Takte neu eingeteilt.'));
-    const e = gruppe(i, 'Mitnehmen'); knopf(e, 'MIDI dieser Fassung', () => gibDatei(Blatt.midi(f, fassung().tempo), ` ${f.name}.mid`, 'audio/midi')); knopf(e, 'Akkordblatt (ChordPro)', () => gibDatei(Blatt.chordpro(song, fassung().transpo), '.cho', 'text/plain'));
+    const e = gruppe(i, 'Mitnehmen'); knopf(e, 'MIDI dieser Fassung', () => gibDatei(Blatt.midi(ziel(), ziel().tempo), ` ${ziel().name}.mid`, 'audio/midi')); knopf(e, 'Akkordblatt (ChordPro)', () => gibDatei(Blatt.chordpro(song, fassung().transpo), '.cho', 'text/plain'));
     const s = gruppe(i, 'Song'); knopf(s, 'Fassung zurücksetzen', () => { delete song.fass?.[stilVon(song)]; speichere(); schliesseLade(); aufgefrischt(); }); if (!song.demo) { knopf(s, 'Umbenennen', () => { const x = el('input'); x.type = 'text'; x.value = song.titel; const ok = () => { song.titel = x.value.trim() || song.titel; $('#b-titel').textContent = song.titel; speichere(); schliesseLade(); }; x.onkeydown = (k) => { if (k.key === 'Enter') ok(); }; const o = knopf(s, 'Übernehmen', ok); o.before(x); x.focus(); }); if (song.mix) knopf(s, 'Neu hören', () => { schliesseLade(); Spieler.halt(); if (Hoeren.song) return melde('Ein Song wird gerade noch gehört.'); song.takte = []; delete song.gerichtet; Spuren_.leere(); f = null; aufgefrischt(); Hoeren.lauf(song); }); }
   });
 }
@@ -472,7 +542,7 @@ for (const typ of ['dragover', 'dragleave', 'drop']) addEventListener(typ, (e) =
 $('#b-zurueck').onclick = zeigeStart; $('#spielen').onclick = () => spielen(); $('#ar-nochmal').onclick = () => { Hoeren.fehler = null; Hoeren.lauf(song); };
 const tempo = (d) => aendere({ tempo: Math.round(Math.max(0.5, Math.min(1.5, d ? fassung().tempo + d : 1)) * 100) / 100 }), tonart = (d) => { const t = d ? fassung().transpo + d : 0; aendere({ transpo: t > 6 ? t - 12 : t < -6 ? t + 12 : t }); zeichneBlatt(); };
 $('#t-runter').onclick = () => tempo(-0.05); $('#t-hoch').onclick = () => tempo(0.05); $('#t-wert').onclick = () => tempo(0); $('#k-runter').onclick = () => tonart(-1); $('#k-hoch').onclick = () => tonart(1); $('#k-wert').onclick = () => tonart(0);
-$('#taktart').onclick = () => { aendere({ art: f.art === 3 ? 4 : 3 }); melde(f.wechsel ? `Jetzt im ${f.art}/4-Takt, die Melodie wandert mit.` : 'Wieder im eigenen Takt.'); }; $('#schleife').onclick = () => schleife(teilBei(Spieler.jetzt()?.p ?? Spieler.start)); $('#mehr-knopf').onclick = mehr;
+$('#taktart').onclick = () => { aendere({ art: ziel().art === 3 ? 4 : 3 }); melde(ziel().wechsel ? `Jetzt im ${ziel().art}/4-Takt, die Melodie wandert mit.` : 'Wieder im eigenen Takt.'); }; $('#schleife').onclick = () => schleife(teilBei(Spieler.jetzt()?.p ?? Spieler.start)); $('#mehr-knopf').onclick = mehr;
 $('#j-griff').onclick = () => { griffArt = { gitarre: 'klavier', klavier: 'aus', aus: 'gitarre' }[griffArt]; sichere('griffbild', griffArt); mitlaufen(true); };
 $('#lade').addEventListener('click', (e) => { if (e.target.id === 'lade') schliesseLade(); });
 
@@ -507,9 +577,9 @@ function pads(dt) {
 }
 let letzte = performance.now();
 function bild(jetzt) {
-  const dt = Math.min(0.1, (jetzt - letzte) / 1000); letzte = jetzt; pads(dt); if (Spieler.laeuft) { Spieler.plane(); mitlaufen(); }
+  const dt = Math.min(0.1, (jetzt - letzte) / 1000); letzte = bildzeit = jetzt; pads(dt); if (Spieler.laeuft) { Spieler.plane(); const j = Spieler.jetzt(); if (j && j.F !== f) { const vorher = f; f = j.F; uebernommen(vorher); } mitlaufen(); }
   if (Mitschnitt.an) { const s = Math.floor(Mitschnitt.zeit()); $('#a-zeit').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; $('#pegel i').style.width = Math.min(100, Mitschnitt.spitze * 110) + '%'; $('#a-info').textContent = !Mitschnitt.laeuft ? 'wartet auf das Video' : Mitschnitt.spitze < 0.003 ? 'hört nichts' : 'schneidet mit'; }
-  requestAnimationFrame(bild);
+  bildzeit = 0; requestAnimationFrame(bild);
 }
 
 /* =====================================================================================

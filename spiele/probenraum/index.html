@@ -117,18 +117,42 @@ input::placeholder { color: var(--dunkelgrau); }
 .stile::-webkit-scrollbar { display: none; }
 .stile button { min-height: 2.3rem; padding: .3rem .95rem; flex: none; border-color: var(--linie); }
 .stile button.an { border-color: var(--weiss); }
-#jetzt { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 1.2rem; padding: .7rem 1.1rem; border: 1px solid var(--linie); border-radius: var(--rund); background: rgba(0,0,0,.4); flex: none; }
-#j-akkord { font: 800 clamp(2.2rem, 9vmin, 4rem)/1 var(--eng); letter-spacing: -.03em; min-width: 2.6ch; }
-.danach { display: flex; flex-direction: column; gap: .45rem; min-width: 0; }
-#j-naechster { font: 700 1.3rem/1 var(--eng); color: var(--grau); white-space: nowrap; }
-#j-punkte { display: flex; gap: .35rem; }
-#j-punkte i { width: .5rem; height: .5rem; border-radius: 50%; border: 1px solid var(--linie2); }
+/* Die Bühne: hier schaut man beim Spielen hin. Nichts darin verschiebt sich, nur die Bahn läuft unter der Nadel durch */
+#jetzt { position: relative; flex: none; border: 1px solid var(--linie); border-radius: calc(var(--rund) + 4px); background: radial-gradient(ellipse at 50% 0, rgba(255,255,255,.09), transparent 62%) #0b0b0b; overflow: hidden; }
+.jetzt-oben { display: grid; grid-template-columns: minmax(0, 1fr) 15rem minmax(0, 1fr); gap: 1.2rem; align-items: center; height: 8.8rem; padding: .6rem 1.4rem 0; }
+.jetzt-mitte { display: flex; flex-direction: column; align-items: center; gap: .7rem; min-width: 0; }
+#j-akkord { font: 800 6.4rem/.9 var(--eng); letter-spacing: -.045em; white-space: nowrap; }
+#j-akkord small { font-size: .42em; letter-spacing: -.02em; margin-left: .06em; vertical-align: .72em; }
+#j-punkte { display: flex; gap: .55rem; }
+#j-punkte i { width: .8rem; height: .8rem; border-radius: 50%; border: 2px solid var(--dunkelgrau); }
 #j-punkte i.an { background: var(--weiss); border-color: var(--weiss); }
-#j-punkte i.eins.an { background: var(--lampe); border-color: var(--lampe); }
-#j-griff { min-height: 3.6rem; padding: 0; border: 0; border-radius: 6px; display: flex; gap: .9rem; }
-#j-griff svg { height: 3.9rem; width: auto; vertical-align: top; fill: none; }
-#j-griff svg + svg { opacity: .4; }
-#blatt { flex: 1; min-height: 0; overflow: hidden auto; position: relative; padding: 2px .3rem 2px 2px; scroll-behavior: smooth; }
+#j-punkte i.eins.an { background: var(--lampe); border-color: var(--lampe); box-shadow: 0 0 12px var(--lampe); }
+#j-griff { justify-self: end; min-width: 0; max-width: 100%; min-height: 3rem; padding: 0; border: 0; border-radius: 6px; }
+#j-griff svg, #j-griff2 svg { display: block; height: 6.8rem; width: auto; max-width: 100%; fill: none; }
+#j-danach { display: flex; align-items: center; gap: 1.1rem; min-width: 0; color: var(--grau); }
+#j-danach > div:first-child { width: 8rem; flex: none; } #j-griff2 { min-width: 0; }
+#j-griff2 { opacity: .4; }
+#j-naechster { font: 800 2.9rem/1 var(--eng); letter-spacing: -.035em; white-space: nowrap; }
+#j-naechster small { font-size: .5em; vertical-align: .6em; margin-left: .06em; letter-spacing: 0; }
+#j-danach .etikett { display: flex; align-items: center; gap: .5rem; height: 1.4rem; margin-bottom: .25rem; }
+#j-in { font: 800 1.35rem/1 var(--eng); letter-spacing: 0; color: var(--weiss); }
+#j-danach.bald { color: var(--weiss); } #j-danach.bald #j-griff2 { opacity: .8; }
+#j-danach.gleich #j-in { color: var(--lampe); }
+#bahn { position: relative; height: 4.3rem; margin-top: .6rem; border-top: 1px solid var(--linie); overflow: hidden; background: #060606; }
+#band { position: absolute; left: 50%; top: 0; bottom: 0; width: 0; will-change: transform; }
+.bl { position: absolute; top: .55rem; bottom: .55rem; border-radius: 9px; background: #242424; color: #cfcfcb; overflow: hidden; }
+.bl b { position: absolute; left: .7rem; top: 50%; transform: translateY(-50%); font: 800 1.5rem/1 var(--eng); letter-spacing: -.02em; white-space: nowrap; }
+.bl.an { background: var(--weiss); color: var(--schwarz); }
+.bl.still { background: #151515; color: var(--dunkelgrau); }
+#band > i { position: absolute; bottom: .55rem; width: 1px; height: .7rem; background: rgba(128,128,128,.75); }
+#band > i.eins { width: 2px; height: 1.15rem; }
+/* Was links der Nadel liegt, ist vorbei */
+#bahn::before { content: ""; position: absolute; inset: 0 50% 0 0; z-index: 1; background: linear-gradient(90deg, #060606 0, rgba(6,6,6,.72) 60%, rgba(6,6,6,.6)); }
+#bahn::after { content: ""; position: absolute; inset: 0 0 0 auto; width: 5rem; z-index: 1; background: linear-gradient(270deg, #060606, transparent); }
+#nadel { position: absolute; left: calc(50% - 2px); top: 0; bottom: 0; width: 4px; z-index: 2; background: var(--lampe); box-shadow: 0 0 14px var(--lampe); border-radius: 2px; }
+#blatt { flex: 1; min-height: 0; overflow: hidden auto; position: relative; padding: 2px .3rem 2px 2px; }
+.laeuft { -webkit-mask-image: linear-gradient(transparent, #000 1.6rem, #000 calc(100% - 1.6rem), transparent); mask-image: linear-gradient(transparent, #000 1.6rem, #000 calc(100% - 1.6rem), transparent); }
+#blatt .ende { height: calc(100% - 7rem); }
 .teil { display: flex; flex-direction: column; gap: .35rem; padding-bottom: 1.1rem; }
 .teilkopf { display: flex; align-items: center; gap: .6rem; padding: .3rem .1rem; }
 .teilkopf b { display: inline-grid; place-items: center; min-width: 1.9rem; height: 1.9rem; padding: 0 .55rem; border: 1px solid var(--linie2); border-radius: 8px; font: 800 .95rem/1 var(--eng); }
@@ -139,8 +163,12 @@ input::placeholder { color: var(--dunkelgrau); }
 .bz.jetzt { background: var(--feld); border-left-color: var(--lampe); }
 .laeuft .bz:not(.jetzt) { opacity: .62; }
 .tz { display: flex; flex-wrap: wrap; align-items: flex-end; font-size: 1.15rem; line-height: 1.25; }
-.sb { display: inline-flex; flex-direction: column; white-space: pre; }
+.sb { display: inline-flex; flex-direction: column; white-space: pre-wrap; max-width: 100%; }
 .sb span { color: #d6d6d2; }
+.sb i { font-style: normal; transition: color .2s; }
+.jetzt .tz { font-size: 1.35rem; }
+.jetzt .sb span { color: var(--weiss); }
+.jetzt .sb i.war { color: #7d7d7a; }
 .ak { cursor: pointer; align-self: flex-start; min-height: 0; padding: .05em .3em; margin: 0 .25em .05em -.3em; border: 0; border-radius: 6px; font: 700 .95rem/1.3 var(--schrift); color: var(--weiss); background: none; }
 .ak:hover { background: rgba(255,255,255,.14); }
 .ak.an { background: var(--weiss); color: var(--schwarz); }
@@ -162,7 +190,7 @@ input::placeholder { color: var(--dunkelgrau); }
 .dreier button { border: 0; border-radius: 8px; min-height: 2.1rem; padding: 0 .2rem; font-size: .8rem; color: var(--grau); }
 .dreier button.an { color: var(--schwarz); }
 .dreier button.an[data-q=aus] { background: var(--dunkelgrau); color: var(--weiss); }
-.dreier button.rechnet { animation: puls 1.1s ease-in-out infinite; }
+button.rechnet { animation: puls 1.1s ease-in-out infinite; }
 @keyframes puls { 50% { opacity: .45; } }
 .transport { display: flex; align-items: center; gap: .9rem; flex-wrap: wrap; }
 #spielen { width: 3.6rem; height: 3.6rem; padding: 0; border-radius: 50%; display: grid; place-items: center; flex: none; }
@@ -194,11 +222,30 @@ textarea::placeholder { color: var(--dunkelgrau); }
   .transport .rechts { margin-left: 0; width: 100%; }
   .transport .rechts button:not(.rund) { flex: 1; padding: .4rem .4rem; }
   .regler .wert { min-width: 3.6em; }
-  #jetzt { gap: .8rem; padding: .5rem .8rem; }
-  #j-griff svg { height: 3.3rem; }
+  .jetzt-oben { grid-template-columns: minmax(0, 1fr) 8.4rem minmax(0, 1fr); gap: .6rem; height: 7.6rem; padding: .5rem .7rem 0; }
+  #j-akkord { font-size: 4.3rem; }
+  #j-griff { justify-self: start; }
+  #j-griff svg { height: 5rem; }
+  #j-griff2 { display: none; }
+  #j-danach { justify-self: end; text-align: right; width: 100%; } #j-danach > div:first-child { width: 100%; } #j-danach .etikett { justify-content: flex-end; }
+  #j-naechster { font-size: 2.2rem; }
+  #bahn { height: 3.7rem; } .bl b { font-size: 1.25rem; left: .5rem; }
   .kopf .werte { display: none; }
 }
-@media (max-height: 560px) { #jetzt { display: none; } .zug .oben { display: none; } #s-song { gap: .5rem; } #pult { padding: .5rem; gap: .5rem; } }
+/* Niedrig und breit (Handy quer): Bühne und Blatt links, Pult rechts */
+@media (max-height: 560px) {
+  #app { padding: calc(.6rem + env(safe-area-inset-top)) calc(.8rem + env(safe-area-inset-right)) calc(.6rem + env(safe-area-inset-bottom)) calc(.8rem + env(safe-area-inset-left)); max-width: none; }
+  #s-song { gap: .5rem; } #pult { padding: .5rem; gap: .5rem; }
+  .jetzt-oben { height: 6.4rem; padding-top: .3rem; } #j-akkord { font-size: 4rem; } #j-griff svg, #j-griff2 svg { height: 5rem; } #bahn { height: 3.2rem; margin-top: .3rem; } .jetzt-mitte { gap: .4rem; }
+}
+@media (max-height: 560px) and (min-width: 600px) {
+  #s-song { display: grid; grid-template: "kopf stile" auto "arbeit pult" auto "jetzt pult" auto "blatt pult" minmax(0, 1fr) / minmax(0, 1fr) 17.5rem; }
+  #s-song .kopf { grid-area: kopf; } #arbeit { grid-area: arbeit; } #jetzt { grid-area: jetzt; } #blatt { grid-area: blatt; } #pult { grid-area: pult; overflow: auto; box-shadow: none; } #s-song .kopf button, #s-song .kopf { min-height: 2.2rem; }
+  .stile { grid-area: stile; align-items: center; min-width: 0; } .stile button { min-height: 2rem; } .kopf .werte { display: none; }
+  .zuege { grid-template-columns: 1fr; gap: .35rem; } .zug { display: grid; grid-template-columns: 5.4rem 1fr; align-items: center; } .zug .oben { display: flex; } .zug .instr { display: none; } .dreier button { min-height: 1.8rem; }
+  .transport { gap: .4rem; } #spielen { width: 2.8rem; height: 2.8rem; } .regler .wert { min-width: 3.2em; font-size: .85rem; } .regler button { width: 1.7rem; min-height: 1.9rem; } .regler .etikett { display: none; } .transport .rechts { width: 100%; margin: 0; } .transport .rechts button { flex: 1; padding: .2rem; min-height: 2rem; }
+  .jetzt-oben { grid-template-columns: minmax(0, 1fr) 9rem minmax(0, 1fr); padding: .3rem .8rem 0; } #j-griff2 { display: none; } #j-danach { justify-self: center; } #j-griff { justify-self: center; } #j-naechster { font-size: 2.1rem; }
+}
 
 #meldung { position: fixed; left: 50%; top: calc(1.1rem + env(safe-area-inset-top)); transform: translate(-50%, -1rem); max-width: 88vw; background: var(--weiss); color: var(--schwarz); padding: .7rem 1.2rem; border-radius: 999px; font-weight: 600; font-size: .9rem; opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; z-index: 9; text-align: center; }
 #meldung.da { opacity: 1; transform: translate(-50%, 0); }
@@ -235,7 +282,14 @@ body.bild #app { display: none; }
     <div class="kopf"><button class="rund" id="b-zurueck" aria-label="Zurück">‹</button><h2 id="b-titel">Song</h2><span class="werte"><span class="lampe" id="b-lampe"></span>&nbsp; <b id="b-bpm">–</b> BPM · <b id="b-tonart">–</b> · <b id="b-takt">4/4</b></span><button class="rund" id="b-menue" aria-label="Menü">☰</button></div>
     <div id="arbeit" hidden><span id="ar-text"></span><span class="bahn"><i id="ar-balken"></i></span><button id="ar-nochmal" hidden>Nochmal</button></div>
     <div class="stile" id="stile"></div>
-    <div id="jetzt"><span id="j-akkord">–</span><div class="danach"><div id="j-punkte"></div><span id="j-naechster"></span></div><button id="j-griff" aria-label="Griffbild wechseln"></button></div>
+    <div id="jetzt">
+      <div class="jetzt-oben">
+        <button id="j-griff" aria-label="Griffbild wechseln"></button>
+        <div class="jetzt-mitte"><span id="j-akkord">–</span><div id="j-punkte"></div></div>
+        <div id="j-danach"><div><span class="etikett">Danach <span id="j-in"></span></span><span id="j-naechster"></span></div><div id="j-griff2"></div></div>
+      </div>
+      <div id="bahn"><div id="band"></div><i id="nadel"></i></div>
+    </div>
     <div id="blatt"></div>
     <div id="pult">
       <div class="zuege" id="zuege"></div>

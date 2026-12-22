@@ -209,7 +209,18 @@ function akkorde(A, z, laengen, wahl = AKK_WAHL) {
     });
     takte.push(tk);
   }
-  return { takte, tonart: findeTonart(chroma) };
+  return { takte: aufSchlag(takte), tonart: findeTonart(chroma) };
+}
+// Das Akkordnetz hört Wechsel gern ein Achtel vor oder nach dem Schlag (oft greift der Bass vor). Notiert und mitgespielt wird auf dem Schlag:
+// Achtel vor der Eins oder der Mitte wandern vor, Achtel danach zurück. Gegen die Akkorde von Menschen: 38 → 48 % der Wechsel genau
+function aufSchlag(takte) {
+  const neu = takte.map(() => new Map());
+  takte.forEach((t, i) => lagen(t).forEach((q, k) => {
+    const n = taktSchritte(t); if (q >= n) return; let z = i, p = q; if (q % 4 === 2) { p = q === 2 || (q === 10 && n > 12) ? q - 2 : q + 2; if (p >= n) { z++; p = 0; } }
+    if (neu[z]) { neu[z].delete(p); neu[z].set(p, { c: t.c[k], a: t.a?.[k] || [], w: t.w?.[k] || '' }); }
+  }));
+  takte.forEach((t, i) => { const l = [...neu[i]].sort((x, y) => x[0] - y[0]).filter(([p, x], k, L) => !k || !gleich(x.c, L[k - 1][1].c)); if (!l.length) return; t.p = l.map(([p]) => p); t.c = l.map(([, x]) => x.c); if (t.a) t.a = l.map(([, x]) => x.a); if (t.w) t.w = l.map(([, x]) => x.w); });
+  return takte;
 }
 const akkordBei = (s, p) => { const t = s.takte[Math.floor(p / 16)]; return t ? t.c[akkordIndex(t, p % 16)] ?? null : null; };
 
@@ -316,7 +327,7 @@ function teile(s, laut = s.laut) {
   });
   return t;
 }
-return { mod12, median, AKK_ART, intervalle, findeTonart, letzterSchlag, zeitBei, posBei, taktSchritte, aufSchritt, lagen, akkordIndex, wechselNach, taktRaster, ausHarte, leiterVon, AKK_WAHL, akkordeAusWahrsch,
+return { mod12, median, AKK_ART, intervalle, findeTonart, letzterSchlag, zeitBei, posBei, taktSchritte, aufSchritt, lagen, akkordIndex, aufSchlag, wechselNach, taktRaster, ausHarte, leiterVon, AKK_WAHL, akkordeAusWahrsch,
   glaette, eineEbene, raster, gleich, akkorde, akkordBei, lege, singbar, bassLinie, umlegen, teile, TEIL };
 
 })();
