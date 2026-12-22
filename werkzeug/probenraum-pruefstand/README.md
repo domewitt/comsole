@@ -1,18 +1,30 @@
 # Prüfstand für den Probenraum
 
-Messen, wie gut die Karte `spiele/probenraum` Melodien erkennt. Beide Skripte erzeugen Testmusik im Browser (Playwright mit Chromium), geben sie der Karte und vergleichen je Sechzehntel mit der Wahrheit.
+Misst die Karte `spiele/probenraum` in echtem Chrome (über Playwright). Die Tests laufen stumm. Songs liegen hier nicht: Ton, Noten und Texte fremder Songs gehören nicht ins Repo.
 
-| Skript | Was es prüft |
+| Skript | Was es prüft | Aufruf |
+|---|---|---|
+| `ganz.js` | Der ganze Weg: Audiodatei hinein, Blatt, Trennen, Noten, Text, Stil wechseln, neu laden. Schreibt den fertigen Song nach `ton/<name>.json` | `node ganz.js song.mp3` |
+| `bedien.js` | 26 Bedienwege: Akkorde und Takt richten, Export, Text, Menü, Tastatur, alte Songs, Löschen | `node bedien.js` (braucht `ton/robbie-williams_41.json` oder einen anderen Namen im Skript) |
+| `sync.js` | Liegen Original und Band übereinander? Klicks auf den Schlägen eines echten Songs, am Ausgang mitgeschnitten, mit Schleife und Sprung | `node sync.js <name>` |
+| `laut.js` | Wie laut ist die echte Stimme gegen die Band, übersteuert etwas? (braucht die vier Spuren als `ton/<name>/drums.wav` usw.) | `node laut.js <name>` |
+| `hoer.js` | Rendert jeden Stil und lässt Takt- und Akkordnetz zuhören: Hört man Schlag, Eins und Grundton heraus? | `ORDNER=… node hoer.js techno,walzer <namen> 28` |
+| `rein.js` | Reiben die gespielten Töne gegen Akkorde, die Menschen notiert haben? (`ref.json`, nicht im Repo) | `ORDNER=… node rein.js pop,techno` |
+| `blatt.js` | Griffbilder, Akkordblatt, MIDI und ChordPro ohne Browser (`geruest/` mit Song-JSONs) | `node blatt.js` |
+
+Voraussetzung: `playwright-core` und Chrome, für `hoer.js` dazu `onnxruntime-web`. Andere Orte über `PLAYWRIGHT=` und `ORT=`.
+
+## Stand 0.20 (22.12.2026)
+
+| Messung | Ergebnis |
 |---|---|
-| `melodie.js` | Zuhören: Song mit Gesang (Vibrato, Anschleifen, unpünktlich) in der Mitte, Klavier links/rechts im selben Tonbereich, Bass, Schlagzeug. Einmal Stereo (Ton des Tabs), einmal Mono (Mikrofon), mit 1× und 2× |
-| `vorsingen.js` | Vorsingen: synthetische Stimme singt die Demo-Melodie über den Zeitplan der Band, klar, eine Oktave tiefer und mit Rauschen |
+| Gespielte Akkordtöne reiben nicht gegen die Menschen-Akkorde (160 Songs) | 94 bis 95 % der Klangzeit, Bass 93 bis 96 % |
+| Schlag aus dem gerenderten Ton herausgehört (15 Fassungen, je 4 Songs) | im Mittel 98 % |
+| Grundton herausgehört | im Mittel 96 %, am schwächsten Reggae 90 % und Lo-Fi 92 % |
+| Eins herausgehört | die meisten Stile 90 bis 100 %, Funk 83, Techno 81, Swing 71, Reggae 69 % |
+| Original und Band höchstens 30 ms auseinander | 100 % der Klicks, meist unter 10 ms |
+| Melodie gegen ein Vergleichsverfahren (pYIN) | 79 % |
+| Spitzen am Ausgang | höchstens 0,69, keine Übersteuerung |
+| Song von 3 Minuten fertig (M-Mac, Chrome) | Blatt und Original nach 12 s, alles nach 76 s |
 
-```bash
-node werkzeug/probenraum-pruefstand/melodie.js
-node werkzeug/probenraum-pruefstand/vorsingen.js
-FAELLE='[[2,true,128,5]]' MELSET='{"still":0.6}' node werkzeug/probenraum-pruefstand/melodie.js   # Stellschrauben ausprobieren
-```
-
-Spalten: `recall` = gefundener Anteil der Melodie, `praez` = davon wirklich Melodie, `tonGenau` = richtige Tonhöhe, `tonOktavfrei` = richtiger Ton in irgendeiner Oktave, `gesamt` = Sechzehntel ganz richtig (Pause oder Ton).
-
-Stand 0.2 (gesamt): Stereo 1× 0,88–0,90, Stereo 2× 0,73–0,79, Mono 2× 0,09–0,65, Vorsingen 0,88–0,95. Vor 0.2 (Version 0.1): 0,08–0,20.
+Zahlen sagen nicht, ob es Spaß macht. Das entscheidet das Ohr.

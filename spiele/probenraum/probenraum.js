@@ -53,6 +53,8 @@ const Spuren_ = {
     this.leere(); this.id = id; this.da = stems;
     const kraft = stems.map(([l, r]) => { let q = 0, n = 0; for (let i = 0; i < l.length; i += 11) { q += (l[i] * l[i] + r[i] * r[i]) / 2; n++; } return Math.sqrt(q / n); }), summe = Math.hypot(...kraft);
     this.klingt = kraft.map((k) => k > 0.02 * summe); this.pegel = Math.min(6, 0.16 / Math.max(1e-4, summe));   // alle Songs gleich laut
+    // Wie laut ist die Stimme, wenn sie singt? Über der Band bekommt sie eine feste Lautstärke, sonst geht sie dort unter
+    { const [l, r] = stems[3], w = []; for (let a = 0; a + 4410 <= l.length; a += 4410) { let q = 0; for (let i = a; i < a + 4410; i += 3) q += (l[i] * l[i] + r[i] * r[i]) / 2; w.push(Math.sqrt(q / 1470)); } w.sort((a, b) => b - a); const oben = w[Math.floor(w.length * 0.05)] || 0, an = w.filter((x) => x > 0.25 * oben), k = Math.sqrt(an.reduce((x, y) => x + y * y, 0) / (an.length || 1)); this.stimme = Math.max(0.8, Math.min(3.5, 0.19 / Math.max(1e-4, k * this.pegel))); }
   },
   setzeMix(id, l, r) { this.leere(); this.id = id; this.mix = [l, r]; let q = 0; for (let i = 0; i < l.length; i += 11) q += (l[i] * l[i] + r[i] * r[i]) / 2; this.pegel = Math.min(6, 0.16 / Math.max(1e-4, Math.sqrt(q / (l.length / 11)))); },
   leere() { this.mix = null; for (const k in this.arbeiter) this.arbeiter[k].terminate(); this.arbeiter = {}; this.id = null; this.da = null; this.puffer = {}; this.schluessel = ''; this.klingt = []; },
@@ -109,7 +111,7 @@ const Spieler = {
   ganz: () => nurMix() && ZUEGE.every((z) => quelleVon(z.id) === 'original'),
   // Wer klingt? Eine Originalspur, die noch gerechnet wird, vertritt solange die Band
   wer(spur) { const w = quelleVon(spur); if (nurMix()) return w !== 'original' ? w : this.ganz() && Spuren_.hole('mix') ? 'original' : 'band'; return w === 'original' && !Spuren_.hole(ZUEGE.find((z) => z.id === spur).stem) ? 'band' : w; },
-  schalte() { this.aktiv = {}; for (const z of ZUEGE) { const w = this.aktiv[z.id] = this.wer(z.id); if (!this.pult) continue; this.pult.an(z.id, w === 'band'); this.zug[z.stem].gain.setTargetAtTime(w === 'original' ? 1 : 0, ac.currentTime, 0.015); if (w === 'original') for (const r of this.runden) if (r.ende > ac.currentTime) this.quelle(r, z.stem); }
+  schalte() { this.aktiv = {}; const wer = { tasten: this.wer('tasten'), drums: this.wer('drums') }; for (const z of ZUEGE) { const w = this.aktiv[z.id] = this.wer(z.id); if (!this.pult) continue; this.pult.an(z.id, w === 'band'); this.zug[z.stem].gain.setTargetAtTime(w === 'original' ? (z.stem === 3 && wer.tasten === 'band' && wer.drums === 'band' ? Spuren_.stimme : 1) : 0, ac.currentTime, 0.015); if (w === 'original') for (const r of this.runden) if (r.ende > ac.currentTime) this.quelle(r, z.stem); }
     if (this.pult) { const g = this.ganz(); this.zug.mix.gain.setTargetAtTime(g ? 1 : 0, ac.currentTime, 0.015); if (g) for (const r of this.runden) if (r.ende > ac.currentTime) this.quelle(r, 'mix'); } },
   plane() {
     if (!this.laeuft) return; const jetzt = ac.currentTime, VORAUS = voraus(), bis = jetzt + VORAUS;
@@ -179,7 +181,7 @@ const Hoeren = {
     } catch (e) {
       console.warn('Hören', e);
       this.fehler = { id: s.id, text: { 'kein Modell': 'Der Trenner ist nicht erreichbar.', offline: 'Zum Trennen braucht die Karte einmal Internet.', 'Modell kaputt': 'Der Trenner kam kaputt an.', 'kein Mitschnitt': 'Der Mitschnitt fehlt. Hör den Song neu an.', 'keine Takte': 'Da war kein klarer Takt zu hören.' }[e.message] || 'Das Zerlegen hat nicht geklappt.' };
-    } finally { this.song = null; this.zeige('', null); if (song === s) aufgefrischt(); }
+    } finally { this.song = null; Netze.schliesse(); this.modelle = null; this.zeige('', null); if (song === s) aufgefrischt(); }
   },
   async taktUndAkkorde(s, l, r) {
     this.zeige('lädt das Gehör', null); if (typeof Takt === 'undefined') await ladeSkript('takt.js'); if (typeof Akkord === 'undefined') await ladeSkript('akkord.js');
@@ -417,14 +419,17 @@ let umfang = 'hier';
 function richte(p, knopf) {
   const t = p >> 4, s = p & 15, tk = song.takte[t], i = Geruest.akkordIndex(tk, s), alt = tk.c[i], teil = teilBei(p), gleiche = song.teile.filter((x) => x.k === teil.k && x.name === teil.name); if (umfang === 'teil' && gleiche.length < 2) umfang = 'hier';
   document.querySelectorAll('.ak.offen').forEach((x) => x.classList.remove('offen')); knopf?.classList.add('offen'); let jetzt = alt; const tr = fassung().transpo;
-  const setze = (a) => {
-    const vorher = jetzt, stellen_ = []; song.gerichtet = true;
-    if (umfang === 'alle') song.takte.forEach((x, ti) => x.c.forEach((c, ci) => { if (Geruest.gleich(c, vorher)) stellen_.push([ti, ci]); })); else for (const x of umfang === 'teil' ? gleiche : [teil]) { const ti = x.von + t - teil.von, z = song.takte[ti]; if (z && ti < x.bis) stellen_.push([ti, Geruest.akkordIndex(z, s)]); }
-    for (const [ti, ci] of stellen_) { const z = song.takte[ti]; z.c[ci] = a && { ...a }; if (z.w) z.w[ci] = ''; } jetzt = a; delete song.teile; speichere(); if (Spieler.laeuft) Spieler.neu(); else arrangiere(); const oben = $('#blatt').scrollTop; zeichneBlatt(); $('#blatt').scrollTop = oben; $(`.ak[data-p="${p}"]`)?.classList.add('offen'); if (stellen_.length > 1) melde(`An ${stellen_.length} Stellen geändert.`); bau();
+  let war = null;   // der falsche Akkord, den es vielleicht noch öfter gibt
+  const setze = (a, von) => {
+    const vorher = von || jetzt, alle = von || umfang === 'alle', stellen_ = []; song.gerichtet = true;
+    if (alle) song.takte.forEach((x, ti) => x.c.forEach((c, ci) => { if (Geruest.gleich(c, vorher)) stellen_.push([ti, ci]); })); else for (const x of umfang === 'teil' ? gleiche : [teil]) { const ti = x.von + t - teil.von, z = song.takte[ti]; if (z && ti < x.bis) stellen_.push([ti, Geruest.akkordIndex(z, s)]); }
+    for (const [ti, ci] of stellen_) { const z = song.takte[ti]; z.c[ci] = a && { ...a }; if (z.w) z.w[ci] = ''; } war = alle || Geruest.gleich(vorher, a) ? null : war || vorher; jetzt = a; delete song.teile; speichere(); if (Spieler.laeuft) Spieler.neu(); else arrangiere(); const oben = $('#blatt').scrollTop; zeichneBlatt(); $('#blatt').scrollTop = oben; $(`.ak[data-p="${p}"]`)?.classList.add('offen'); if (stellen_.length > 1) melde(`An ${stellen_.length} Stellen geändert.`); bau();
   };
   const bau = () => oeffneLade((l) => {
     ladeKopf(l, `Takt ${t + 1}: ${Blatt.name(jetzt, song.tonart, tr)}`); const v = gruppe(l, 'Klingt auch möglich', 'auswahl vorschlag'), liste = [...((tk.a && tk.a[i]) || [])]; if (alt && !liste.some((x) => Geruest.gleich(x, alt))) liste.unshift(alt);
     for (const a of liste.slice(0, 4)) { const b = el('button', Geruest.gleich(a, jetzt) ? 'an' : '', Blatt.name(a, song.tonart, tr)); b.onclick = () => setze(a); v.append(b); }
+    const rest = war ? song.takte.reduce((n, x) => n + x.c.filter((c) => Geruest.gleich(c, war)).length, 0) : 0;
+    if (rest) { const b = el('button', 'haupt', `Auch die anderen ${rest} ${Blatt.name(war, song.tonart, tr)} ändern`); b.onclick = () => setze(jetzt, war); v.append(b); }
     const g = gruppe(l, 'Grundton'); for (let r = 0; r < 12; r++) { const b = el('button', jetzt && mod12(jetzt.r + tr) === r ? 'an' : '', Blatt.tonName(r, song.tonart && { ...song.tonart, r: mod12(song.tonart.r + tr) })); b.onclick = () => setze({ ...(jetzt || { m: 0 }), r: mod12(r - tr) }); g.append(b); }
     const q = gruppe(l, 'Art'); for (const [name, m, k] of [['Dur', 0], ['Moll', 1], ['7', 0, '7'], ['m7', 1, 'min7'], ['maj7', 0, 'maj7'], ['sus4', 0, 'sus4'], ['sus2', 0, 'sus2'], ['dim', 1, 'dim'], ['Pause', null]]) { const b = el('button', m === null ? (jetzt ? '' : 'an') : jetzt && !!jetzt.m === !!m && (jetzt.q || '') === (k || '') ? 'an' : '', name); b.onclick = () => setze(m === null ? null : { r: (jetzt || alt || { r: 0 }).r, m, ...(k ? { q: k } : {}) }); q.append(b); }
     const u = gruppe(l, 'Gilt für'); for (const [id, name] of [['hier', 'nur hier'], ...(gleiche.length > 1 ? [['teil', `alle ${gleiche.length} Teile ${teil.name}`]] : []), ['alle', `jedes ${Blatt.name(jetzt, song.tonart, tr)}`]]) { const b = el('button', umfang === id ? 'an' : '', name); b.onclick = () => { umfang = id; bau(); }; u.append(b); }
@@ -484,8 +489,9 @@ $('#m-start').onclick = (e) => { const b = e.currentTarget; if (Mitschnitt.an &&
 function fokussierbar() { const s = $('#lade').hidden ? document.getElementById(ansicht) : $('#lade'); return [...s.querySelectorAll('button, input, textarea')].filter((e) => !e.disabled && e.offsetParent !== null && getComputedStyle(e).visibility !== 'hidden'); }
 function springe(dx, dy) {
   const alle = fokussierbar(), hier = document.activeElement; if (!alle.includes(hier)) { alle[0]?.focus(); return; } const a = hier.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2; let best = null, wert = Infinity;
-  for (const e of alle) { if (e === hier) continue; const b = e.getBoundingClientRect(), bx = b.left + b.width / 2, by = b.top + b.height / 2, vor = dx ? (bx - ax) * dx : (by - ay) * dy, quer = dx ? Math.abs(by - ay) : Math.abs(bx - ax); if (vor <= 4) continue; const w = vor + quer * 2.5; if (w < wert) { wert = w; best = e; } }
-  if (best) { best.focus({ preventScroll: true }); best.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+  const blatt = $('#blatt'), imBlatt = blatt.contains(hier), F = blatt.getBoundingClientRect();   // aus dem Pult heraus zählen nur sichtbare Zeilen
+  for (const e of alle) { if (e === hier) continue; const b = e.getBoundingClientRect(); if (!imBlatt && blatt.contains(e) && (b.top < F.top - 2 || b.bottom > F.bottom + 2)) continue; const bx = b.left + b.width / 2, by = b.top + b.height / 2, vor = dx ? (bx - ax) * dx : (by - ay) * dy, quer = dx ? Math.abs(by - ay) : Math.abs(bx - ax); if (vor <= 4) continue; const w = vor + quer * 2.5; if (w < wert) { wert = w; best = e; } }
+  if (best) { best.focus({ preventScroll: true }); best.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } else if (imBlatt && dx) $('#spielen').focus({ preventScroll: true });   // vom Zeilenende zurück ans Pult
 }
 function zurueck() { if (schliesseLade()) return; if (ansicht === 's-menue') menueZu(); else if (ansicht === 's-text') zeige('s-song'); else menueAuf(); }
 function taste(n) { if (n === 'A') return document.activeElement?.click?.(); if (n === 'B') return zurueck(); if (n === 'START') return ansicht === 's-menue' ? menueZu() : menueAuf(); if (ansicht !== 's-song' || !f) return; ({ X: () => spielen(), Y: () => $('#schleife').click(), L: () => tempo(-0.05), R: () => tempo(0.05), LT: () => tonart(-1), RT: () => tonart(1) })[n]?.(); }

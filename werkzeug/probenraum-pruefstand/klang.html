@@ -1,0 +1,16 @@
+<!DOCTYPE html><meta charset="utf-8"><script>window.KLANG_PFAD='/spiele/probenraum/';</script><script src="/spiele/probenraum/geruest.js"></script><script src="/spiele/probenraum/arrangeur.js"></script><script src="/spiele/probenraum/klaenge.js"></script>
+<script>
+async function rendere(song, wunsch, von, sek, nur, einst) {
+  const f = Arrangeur.baue(song, wunsch), u = Arrangeur.uhr(song, f), sr = 44100, t0 = u(von * f.art), ctx = new OfflineAudioContext(1, sr * sek, sr);
+  if (einst) for (const k in einst.pegel || {}) Klaenge.MISCHUNG.pegel[k] = einst.pegel[k];
+  await Klaenge.bereite(f.instr, ['streicher']);
+  const P = Klaenge.pult(ctx, Klaenge.meister(ctx)); P.instr = f.instr; P.pumpt = f.pumpt;
+  if (nur) for (const s of Klaenge.SPUREN) if (!nur.includes(s)) P.zug[s].raus.gain.value = 0;
+  for (const e of f.ev) { const t = u(e.q) - t0 + 0.05, d = u(e.q + e.d) - u(e.q); if (t < 0 || t > sek - 0.05) continue; P.spiele(e, t, d); }
+  const b = (await ctx.startRendering()).getChannelData(0), beats = [], eins = [], akk = [];
+  for (const t of f.takte) for (let k = 0; k < t.l - 0.01; k++) { const z = u(t.q + k) - t0 + 0.05; if (z >= 0 && z < sek) { beats.push(z); if (!k && t.l > f.art - 0.01) eins.push(z); } }
+  for (const h of f.harmonie) akk.push([u(h.q) - t0 + 0.05, u(h.bis) - t0 + 0.05, h.a]);
+  let bin = ''; const u8 = new Uint8Array(b.buffer); for (let i = 0; i < u8.length; i += 32768) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 32768));
+  return { b64: btoa(bin), beats, eins, akk, bpm: f.bpm, art: f.art, name: f.name };
+}
+</script>
