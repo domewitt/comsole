@@ -2,8 +2,8 @@
 // 'tastatur', 'pad0', 'pad1', … Die Touch-Steuerung der CoMsole kommt als ganz normales Pad an.
 //
 // Im Rennen: Stick/Steuerkreuz lenkt, A oder Stick hoch = Gas, B oder Stick runter = Bremse/Rückwärts,
-// X oder RB = Gegenstand (mit runter: nach hinten), LB = Gegenstand wegwerfen, Y = zurück auf die Strecke, START = Pause.
-// Tastatur: Pfeile oder WASD, Leertaste = Gegenstand, Q = wegwerfen, R = zurück auf die Strecke, Esc/P = Pause.
+// X oder RB = Gegenstand (mit runter: nach hinten), LB = Gegenstand wegwerfen, Y = zurück auf die Strecke, START = Pause, SELECT = Kamera wechseln.
+// Tastatur: Pfeile oder WASD, Leertaste = Gegenstand, Q = wegwerfen, R = zurück auf die Strecke, Esc/P = Pause, C = Kamera.
 // Lenkung „Himmelsrichtung“: Stick/Pfeile zeigen die Fahrtrichtung im Bild, Gas kommt vom Stick, X (Tastatur) bremst.
 
 // In einer Runde kann ein anderes Gerät (ein Handy) Controller für dieses Gerät sein: Quelle 'fern<Platz>'.
@@ -105,8 +105,9 @@ export class Eingabe {
       return {
         hoch: t('ArrowUp', 'KeyW'), runter: t('ArrowDown', 'KeyS'), links: t('ArrowLeft', 'KeyA'), rechts: t('ArrowRight', 'KeyD'),
         a: t('Space', 'Enter', 'NumpadEnter'), b: t('Escape', 'Backspace', 'KeyX'), x: t('Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft'), y: t('KeyR'),
+        lb: t('KeyQ'), rb: t('KeyE'),
         weg: t('KeyQ') || (this.puls.get('weg') || 0) > performance.now(),
-        start: t('Escape', 'KeyP'), lenkAchse: 0, gasAchse: 0, bremsAchse: 0,
+        start: t('Escape', 'KeyP'), blick: t('KeyC'), lenkAchse: 0, gasAchse: 0, bremsAchse: 0,
       };
     }
     if (q.startsWith('fern')) { // schickt das Handy eine Sekunde nichts, steht alles still
@@ -120,7 +121,7 @@ export class Eingabe {
     const ax = p.axes[0] || 0, ay = p.axes[1] || 0;
     return {
       hoch: k(12) || ay < -0.5, runter: k(13) || ay > 0.5, links: k(14) || ax < -0.5, rechts: k(15) || ax > 0.5,
-      a: k(0), b: k(1), x: k(2) || k(5), y: k(3), weg: k(4), start: k(9),
+      a: k(0), b: k(1), x: k(2) || k(5), y: k(3), weg: k(4), lb: k(4), rb: k(5), start: k(9), blick: k(8),
       ...achsen(ax, ay, w(7), w(6)),
     };
   }

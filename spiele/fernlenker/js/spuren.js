@@ -1,5 +1,6 @@
 // Reifenspuren: Beim Driften, Bremsen und Anfahren bleiben dunkle Streifen auf der Fahrbahn liegen.
 // Ein Ringpuffer aus Vierecken in einem einzigen Mesh; alte Spuren werden überschrieben und blassen aus.
+import { spurVon } from './bahnbau.js';
 import * as THREE from 'three';
 
 const MAX = 2400;
@@ -25,9 +26,8 @@ export class Spuren {
     this.g = g; this.n = 0; this.letzte = new Map();
   }
 
-  thema(th) {
-    const f = { eis: ['#e8f4ff', 0.55], sand: ['#6a4a26', 0.45], erde: ['#3a2a1a', 0.5], nacht: ['#050506', 0.6], asphalt: ['#101010', 0.5], bretter: ['#3a2410', 0.4], krepp: ['#4a3a20', 0.35], backpapier: ['#5a4a30', 0.35], spielstrasse: ['#111', 0.5], mosaik: ['#3a5a66', 0.3] }[th.fahrbahn] || ['#111', 0.5];
-    this.mat.uniforms.farbe.value.set(f[0]); this.mat.uniforms.deckung.value = f[1];
+  thema(st) {
+    const [, farbe, deckung] = spurVon(st); this.mat.uniforms.farbe.value.set(farbe); this.mat.uniforms.deckung.value = deckung;
     this.leeren();
   }
 
@@ -62,7 +62,7 @@ export class Spuren {
         if (k > 1 && a.dreh <= 0 && rutsch < 5) { this.rad(a.id + k, 0, 0, 0, 0, 0); continue; }
         // Modell: +x links/rechts quer, +z vorne; Welt: rechts = (-cos, sin)
         const x = a.x + sw * rz + cw * rx, z = a.z + cw * rz - sw * rx;
-        this.rad(a.id + k, x, a.hoehe, z, a.winkel, stark);
+        this.rad(a.id + k, x, a.hoehe - Math.tan(a.modell.wurzel.rotation.x) * rz + 0.02, z, a.winkel, stark); // am Hang liegen die Räder verschieden hoch
       }
     }
   }

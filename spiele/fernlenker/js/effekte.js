@@ -95,7 +95,7 @@ export class Effekte {
     for (let k = this.ringe.length - 1; k >= 0; k--) {
       const r = this.ringe[k]; r.t += dt;
       const f = r.t / r.dauer;
-      r.mesh.scale.setScalar(1 + f * r.weit); r.mesh.material.opacity = (1 - f) * 0.8;
+      r.mesh.scale.setScalar(1 + f * r.weit); r.mesh.material.opacity = (1 - f) * r.kraft;
       if (f >= 1) { this.szene.remove(r.mesh); r.mesh.geometry.dispose(); r.mesh.material.dispose(); this.ringe.splice(k, 1); }
     }
   }
@@ -118,11 +118,25 @@ export class Effekte {
     this.funken(x, y + 0.5, z, 20);
   }
   blitze(x, y, z) { for (let k = 0; k < 6; k++) this.glut.neu(x + this.z(1), y + 1 + Math.random(), z + this.z(1), this.z(4), this.z(4), this.z(4), 0.15, 0.7, 0.1, this.c.set('#9fe8ff'), 1, 0, 1); }
-  ring(x, y, z, farbe = '#7fe3ff', weit = 30, dauer = 0.8) {
-    const geo = new THREE.RingGeometry(0.8, 1.3, 40); geo.rotateX(-Math.PI / 2);
-    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: farbe, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+  // Bunte Bröckchen, die auseinanderfliegen (leicht: Flusen und Federn, die langsam herabschweben)
+  splitter(x, y, z, farben, n = 14, leicht = false) {
+    for (let k = 0; k < n; k++) this.rauch.neu(x + this.z(0.3), y, z + this.z(0.3), this.z(leicht ? 4 : 7), 2 + Math.random() * (leicht ? 3 : 7), this.z(leicht ? 4 : 7), 0.5 + Math.random() * (leicht ? 1.1 : 0.45), leicht ? 0.9 : 0.75, leicht ? 1.1 : 0.4, this.c.set(farben[k % farben.length]), 1, leicht ? 3 : 20, leicht ? 2 : 0.8);
+  }
+  // Sternchen, die nach oben kreiseln
+  sterne(x, y, z, n = 10) { for (let k = 0; k < n; k++) { const w = (k / n) * Math.PI * 2; this.glut.neu(x, y, z, Math.cos(w) * 6, 2.5 + (k % 2) * 2, Math.sin(w) * 6, 0.55, 0.95, 0.2, this.c.set(k % 2 ? '#ffe04a' : '#ffffff'), 1, 5, 2.5); } }
+  // Seifenblasen: steigen langsam auf
+  blasen(x, y, z, n = 1) { for (let k = 0; k < n; k++) this.glut.neu(x + this.z(0.6), y + this.z(0.4), z + this.z(0.6), this.z(1.6), 0.8 + Math.random() * 1.8, this.z(1.6), 0.7 + Math.random() * 0.7, 0.35 + Math.random() * 0.4, 0.75, this.c.set(['#bfeaff', '#ffd6f2', '#e8fff4'][k % 3 | 0]), 0.55, -0.8, 1.4); }
+  wasser(x, y, z, vx, vy, vz) { this.rauch.neu(x + this.z(0.15), y, z + this.z(0.15), vx + this.z(1), vy + Math.random(), vz + this.z(1), 0.45, 0.5, 0.9, this.c.set(Math.random() < 0.5 ? '#bfe6ff' : '#7cc4f4'), 0.8, 14, 0.6); }
+  // Leuchtspur hinter Geschossen
+  spur(x, y, z, farbe) { this.glut.neu(x, y, z, this.z(0.4), this.z(0.4), this.z(0.4), 0.32, 0.8, 0.15, this.c.set(farbe), 0.55, 0, 1); }
+  // Bildstörung wie bei einer alten Videokassette: versetzte rote und türkise Streifen
+  flimmern(x, y, z) { for (let k = 0; k < 4; k++) { const h = Math.random() * 2; for (const [f, v] of [['#ff3a6a', 1], ['#3affe0', -1]]) this.glut.neu(x + v * 0.5 + this.z(1.2), y + h, z + this.z(1.2), v * 7, 0, 0, 0.1, 0.8, 0.5, this.c.set(f), 0.8, 0, 0); } }
+  strahl(x, y, z, x2, y2, z2, farbe) { for (let k = 0; k <= 16; k++) { const t = k / 16; this.glut.neu(x + (x2 - x) * t, y + (y2 - y) * t, z + (z2 - z) * t, 0, 0.4, 0, 0.25 + t * 0.2, 0.9, 0.2, this.c.set(farbe), 0.9, 0, 0); } }
+  ring(x, y, z, farbe = '#7fe3ff', weit = 30, dauer = 0.8, dick = 0.5, kraft = 0.8) {
+    const geo = new THREE.RingGeometry(1.3 - dick, 1.3, 48); geo.rotateX(-Math.PI / 2);
+    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: farbe, transparent: true, opacity: kraft, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
     mesh.position.set(x, y + 0.6, z);
     this.szene.add(mesh);
-    this.ringe.push({ mesh, t: 0, dauer, weit });
+    this.ringe.push({ mesh, t: 0, dauer, weit, kraft });
   }
 }

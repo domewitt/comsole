@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fernlenker 3.0: Gegenstände und wer sie bekommt</title>
+<meta name="claude:search" content="Konzept für die Gegenstände eines Spielzeugauto-Rennspiels: acht Wirkungen, je Zimmer verkleidet als Alltagsdinge, dazu ein Zimmer-Clou pro Raum. Erklärt, wie die Kiste anhand von Abstand, Lage und Rennphase entscheidet, wer was bekommt, und wie die Computergegner ihre Gegenstände klug einsetzen. Entwurf zum Absegnen, ähnlich einem Game-Design-Dokument.">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff8ee,#17140f);--ink:light-dark(#221c14,#f4ede2);--mut:light-dark(#6b604f,#b3a892);--pan:light-dark(#ffffff,#221d16);--line:light-dark(#0001,#fff1);--akz:#ff8a1a;--blau:#2d7fd0;--gruen:#2fa84f;--rot:#e8453c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1100px;margin:0 auto;padding:0 18px 60px}
+header{background:var(--akz);color:#221c14;padding:34px 18px 26px}
+header div{max-width:1100px;margin:0 auto}
+h1{font-size:clamp(30px,5vw,48px);line-height:1.05;margin:0 0 10px;font-weight:800}
+header p{margin:0;max-width:760px;font-size:17px}
+h2{font-size:28px;line-height:1.1;margin:44px 0 6px}
+h3{font-size:19px;margin:0 0 4px}
+p.vor{color:var(--mut);margin:0 0 16px;max-width:760px}
+.raster{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:12px}
+.karte{background:var(--pan);border-radius:14px;padding:14px 16px;border:1px solid var(--line)}
+.karte small{display:block;color:var(--mut);font-size:13px}
+.karte p{margin:6px 0 0;font-size:15px}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:9px;margin:6px 4px 0 0;background:color-mix(in srgb,var(--f,var(--akz)) 18%,transparent);color:light-dark(#3a2e1c,#ffe6c8)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;background:var(--pan);border-radius:12px;overflow:hidden;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:600}
+.balken{display:grid;grid-template-columns:150px minmax(0,1fr);gap:4px 10px;align-items:center;font-size:14px}
+.balken span{display:flex;height:22px;border-radius:6px;overflow:hidden}
+.balken i{display:block;height:100%}
+ol.schritte{padding-left:22px}ol.schritte li{margin:0 0 8px}
+.hinweis{border-left:4px solid var(--akz);padding:8px 14px;background:var(--pan);border-radius:0 10px 10px 0;margin:14px 0}
+.legende{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut);margin:8px 0}
+.legende b{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+@media(max-width:600px){.balken{grid-template-columns:110px minmax(0,1fr)}table{font-size:13px}}
+</style>
+</head>
+<body>
+<header><div>
+<h1>Die Kiste denkt mit</h1>
+<p>Fernlenker 3.0 bekommt acht Wirkungen statt sechs, dazu in jedem Zimmer einen eigenen Clou. Was in der Kiste steckt, hängt nicht mehr nur am Platz, sondern am echten Abstand, an der Lage um dich herum und an der Rennphase. Die Computergegner setzen ihre Sachen gezielt ein.</p>
+</div></header>
+<main>
+
+<h2>Die acht Wirkungen</h2>
+<p class="vor">Jede Wirkung gibt es in jedem Zimmer, verkleidet als Ding aus dem Zimmer. Neu sind Spitzenjäger und Abschleppseil, Falle und Schild kann man jetzt hinter sich herziehen.</p>
+<div class="raster" id="wirkungen"></div>
+
+<h2>Ein Clou pro Zimmer</h2>
+<p class="vor">Selten, nur in seinem Zimmer, und immer etwas, das es nur dort geben kann. Jeder Clou ist eine kleine Szene, über die man nach dem Rennen redet.</p>
+<div class="raster" id="clous"></div>
+
+<h2>Was steckt in welchem Zimmer</h2>
+<div class="scroll"><table id="zimmer"></table></div>
+
+<h2>Wer bekommt was</h2>
+<p class="vor">Beim Einsammeln schaut die Kiste in vier Schritten auf die Lage. Erst danach wird gelost, aber mit Gewichten, die zur Lage passen.</p>
+<ol class="schritte">
+  <li><b>Rückstand in Sekunden statt Platz.</b> Wer als Zweiter eine Wagenlänge hinter dem Ersten fährt, gilt als vorne. Wer als Zweiter 6 Sekunden zurückliegt, gilt als hinten. Der Rückstand wird aus dem Abstand auf der Strecke und dem aktuellen Tempo gerechnet.</li>
+  <li><b>Lage um dich herum.</b> Ist jemand in Reichweite vor dir (unter 2,5 s), werden Geschosse wahrscheinlicher. Drängelt jemand dicht hinter dir (unter 1,5 s), werden Falle und Schild wahrscheinlicher. Fährst du ganz allein, gibt es kaum Waffen, die ins Leere gehen, dafür Schub.</li>
+  <li><b>Rennphase.</b> In den ersten 8 Sekunden nach dem Start keine Geschosse, damit der Start nicht im Chaos endet. In der letzten Runde wird hinten mutiger verteilt (mehr Spitzenjäger und dreifacher Schub), und der Führende bekommt öfter einen Schild: Das Finale bleibt spannend, ohne dass der Beste bestraft wird.</li>
+  <li><b>Fair bleiben.</b> Dasselbe nie dreimal hintereinander. Wer in den letzten 20 Sekunden zweimal getroffen wurde, bekommt einen kleinen Pechbonus. Auf der Strecke liegt höchstens ein Spitzenjäger gleichzeitig, und nach einem Störer gibt es 12 Sekunden lang keinen zweiten.</li>
+</ol>
+
+<h3>Beispiele</h3>
+<p class="vor">So verschieben sich die Chancen (gerundet, Wohnzimmer, drei Runden, zweite Runde).</p>
+<div class="legende" id="legende"></div>
+<div class="balken" id="beispiele"></div>
+
+<div class="hinweis">Wie stark das Aufholen wirkt, bleibt einstellbar wie heute (Aufholhilfe). Für die Computergegner gilt dieselbe Kiste; ihre Schwierigkeitsstufe verschiebt nur, wie gut sie die Sachen einsetzen, nicht was sie ziehen.</div>
+
+<h2>So setzen die Computergegner ihre Sachen ein</h2>
+<div class="scroll"><table id="ki"></table></div>
+<p class="vor" style="margin-top:12px">Leichte Gegner zögern länger und zielen schlechter, schwere warten auf den richtigen Moment. Niemand hält einen Gegenstand ewig: Nach einer Weile wird er auch ohne perfekten Moment eingesetzt.</p>
+
+<h2>Was es dafür im Spiel braucht</h2>
+<ul>
+  <li>Abstand in Sekunden zu jedem Auto (aus Weg auf der Strecke und Tempo), auch über Brücken hinweg richtig.</li>
+  <li>Geschosse und Spitzenjäger folgen der Strecke über alle Ebenen, Fallen bleiben auf ihrer Ebene liegen.</li>
+  <li>Anzeige: Der Gegenstand erscheint im Kasten wie heute, gehaltene Sachen sieht man hinter dem Auto. Ein Warnzeichen am Rand, wenn ein Geschoss oder der Spitzenjäger auf dich zukommt.</li>
+  <li>Netz: Alles läuft wie heute, jedes Gerät entscheidet über Treffer an seinen eigenen Autos.</li>
+</ul>
+</main>
+
+<script>
+{
+const W = [
+  { n: 'Falle', f: '#c77a3a', t: 'Liegt hinter dir auf der Fahrbahn. Halten: Du ziehst sie hinter dir her und fängst damit einen Treffer von hinten ab. Loslassen: Sie bleibt liegen.', tags: ['Abwehr', 'halten'] },
+  { n: 'Lenkgeschoss', f: '#e8453c', t: 'Sucht das nächste Auto vor dir, folgt der Strecke über alle Ebenen. Nach hinten abgefeuert fliegt es geradeaus.', tags: ['Angriff'] },
+  { n: 'Abpraller', f: '#d84a8a', t: 'Rollt geradeaus und prallt von den Banden ab, gut in engen Kurven und Schikanen. Selten als Dreierpack.', tags: ['Angriff', 'Können'] },
+  { n: 'Schub', f: '#2fa84f', t: 'Kurzer Turbo. Weit hinten dreifach. Neu: Mitten im Drift gezündet gibt er einen extra starken Schub.', tags: ['Tempo', 'Drift'] },
+  { n: 'Schild', f: '#2d7fd0', t: 'Fängt einen Treffer ab. Neu: Man kann ihn auch halten und im richtigen Moment aufspannen, dann wirft er ein Geschoss zurück.', tags: ['Abwehr', 'halten'] },
+  { n: 'Schockwelle', f: '#9b4fd0', t: 'Statt Störer fürs ganze Feld: Alle Autos bis 3 Sekunden vor dir stottern kurz. Wer weit weg ist, bleibt verschont.', tags: ['Angriff', 'Nähe'] },
+  { n: 'Spitzenjäger', f: '#e8a317', t: 'Neu. Jagt über die Strecke zum Führenden und wirft ihn kurz aus der Bahn. Nur für die, die weit zurückliegen, nie zwei auf einmal.', tags: ['Aufholen', 'selten'] },
+  { n: 'Abschleppseil', f: '#3ac4c9', t: 'Neu. Hakt sich am Auto vor dir ein und zieht dich drei Sekunden lang heran, dann reißt es und du schießt im Windschatten vorbei.', tags: ['Aufholen', 'Tempo'] },
+];
+const C = [
+  { n: 'Garten: Rasensprenger', f: '#5aa83a', t: 'Bleibt acht Sekunden auf der Fahrbahn stehen und dreht sich. Sein Wasserstrahl schiebt Autos zur Seite und macht den Boden rutschig.' },
+  { n: 'Wohnzimmer: Fernbedienung', f: '#c77a3a', t: 'Rückspultaste: Das Auto direkt vor dir springt anderthalb Sekunden auf der Strecke zurück, mit flimmerndem Bild wie bei einer alten Videokassette.' },
+  { n: 'Küche: Bratpfanne', f: '#e0b23a', t: 'Ein Seitenhieb: Wer neben dir fährt, wird quer über die Fahrbahn geschoben. Stark im Pulk, nutzlos allein.' },
+  { n: 'Spielzimmer: Murmelsack', f: '#3a8ce0', t: 'Zwanzig Murmeln kullern die Strecke rückwärts hinunter auf die Verfolger zu, auf Bergstrecken besonders gemein.' },
+  { n: 'Bad: Seifenblase', f: '#3ac4c9', t: 'Fliegt zum Auto vor dir, hüllt es ein und hebt es kurz in die Luft. Es schwebt, dreht sich und landet sanft, aber du bist vorbei.' },
+];
+const Z = [
+  ['Garten', 'Gartenzwerg', 'Hummel', 'Schneckenhaus', 'Wasserschlauch', 'Sonnenschirm', 'Gießkanne', 'Maulwurf', 'Gartenschnur', 'Rasensprenger'],
+  ['Wohnzimmer', 'Reißzwecken', 'Dartpfeil', 'Wollknäuel', 'Batterie', 'Sofakissen', 'Lautsprecher', 'Katze', 'Ladekabel', 'Fernbedienung'],
+  ['Küche', 'Bananenschale', 'Sektkorken', 'Apfel', 'Espresso', 'Topfdeckel', 'Mixer', 'Kochlöffel', 'Spaghetti', 'Bratpfanne'],
+  ['Spielzimmer', 'Baustein', 'Spielzeugrakete', 'Flummi', 'Aufziehschlüssel', 'Teddy', 'Walkie-Talkie', 'Papierflieger', 'Springseil', 'Murmelsack'],
+  ['Bad', 'Seife', 'Quietscheente', 'Badekugel', 'Brausetablette', 'Schaumkrone', 'Föhn', 'Zahnbürste', 'Klopapier', 'Seifenblase'],
+];
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+document.getElementById('wirkungen').innerHTML = W.map((w) => `<div class="karte" style="--f:${w.f}"><h3>${esc(w.n)}</h3><p>${esc(w.t)}</p>${w.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>`).join('');
+document.getElementById('clous').innerHTML = C.map((c) => `<div class="karte" style="--f:${c.f}"><h3>${esc(c.n)}</h3><p>${esc(c.t)}</p><span class="tag">Zimmer-Clou</span></div>`).join('');
+document.getElementById('zimmer').innerHTML = `<thead><tr><th>Zimmer</th>${['Falle', 'Lenkgeschoss', 'Abpraller', 'Schub', 'Schild', 'Schockwelle', 'Spitzenjäger', 'Abschleppseil', 'Clou'].map((n) => `<th>${n}</th>`).join('')}</tr></thead><tbody>${Z.map((r) => `<tr>${r.map((x, i) => i ? `<td>${esc(x)}</td>` : `<td><b>${esc(x)}</b></td>`).join('')}</tr>`).join('')}</tbody>`;
+// Beispiele: Anteile in Prozent, Reihenfolge wie W, dazu Clou
+const FARBE = [...W.map((w) => w.f), '#7a5a3a'];
+const NAME = [...W.map((w) => w.n), 'Clou'];
+document.getElementById('legende').innerHTML = NAME.map((n, i) => `<span><b style="background:${FARBE[i]}"></b>${n}</span>`).join('');
+const B = [
+  ['Führt, 4 s Vorsprung', [14, 4, 8, 14, 40, 2, 0, 0, 18]],
+  ['Führt, einer klebt dran', [32, 4, 10, 8, 38, 4, 0, 0, 4]],
+  ['Mitte, Gegner 1 s vor dir', [8, 30, 22, 12, 8, 10, 0, 4, 6]],
+  ['Mitte, allein unterwegs', [6, 8, 8, 44, 14, 4, 0, 10, 6]],
+  ['Hinten, 7 s zurück', [2, 18, 8, 30, 4, 8, 12, 14, 4]],
+  ['Letzte Runde, 9 s zurück', [0, 14, 4, 30, 2, 6, 22, 18, 4]],
+];
+document.getElementById('beispiele').innerHTML = B.map(([t, a]) => `<b>${esc(t)}</b><span title="${a.map((x, i) => NAME[i] + ' ' + x + ' %').filter((s, i) => a[i]).join(', ')}">${a.map((x, i) => x ? `<i style="width:${x}%;background:${FARBE[i]}"></i>` : '').join('')}</span>`).join('');
+document.getElementById('ki').innerHTML = `<thead><tr><th>Gegenstand</th><th>Die KI setzt ihn ein, wenn …</th></tr></thead><tbody>${[
+  ['Falle', 'jemand unter 1,5 s hinter ihr fährt, bevorzugt vor einer Kurve, auf der Ideallinie. Sonst hält sie sie als Schutz hinter sich.'],
+  ['Lenkgeschoss', 'das Ziel in Reichweite ist und auf derselben Ebene fährt; nicht kurz bevor das Ziel einen Schild hat.'],
+  ['Abpraller', 'jemand geradeaus vor ihr fährt oder eine enge Schikane kommt, in der er sicher trifft.'],
+  ['Schub', 'eine Gerade oder ein Drift kommt, nie direkt vor einer Haarnadel oder einem Sprung über eine Kante.'],
+  ['Schild', 'ein Geschoss auf sie zukommt; sonst hält sie ihn.'],
+  ['Schockwelle', 'mindestens zwei Autos in den nächsten 3 Sekunden vor ihr sind.'],
+  ['Spitzenjäger', 'sofort, wenn der Führende weit weg ist; wartet aber, wenn der Führende gerade einen Schild hat.'],
+  ['Abschleppseil', 'das Auto vor ihr 1 bis 3 Sekunden entfernt ist und eine Gerade kommt.'],
+  ['Zimmer-Clou', 'die Lage passt (Pfanne nur mit Nachbarn, Murmeln nur bergab, Fernbedienung nur mit Vordermann).'],
+].map(([a, b]) => `<tr><td><b>${a}</b></td><td>${b}</td></tr>`).join('')}</tbody>`;
+}
+</script>
+</body>
+</html>
