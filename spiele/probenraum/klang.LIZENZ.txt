@@ -1,4 +1,5 @@
 klang.js – aufgenommene Einzeltöne
+(Die Instrumente in rechenklang.js sind selbst gerechnet und enthalten keine Aufnahmen.)
 
 Die Töne stammen aus dem Soundfont „Fluid (R3) General MIDI SoundFont“ (FluidR3_GM) von Frank Wen.
 Als MP3-Einzeltöne vorgerendert wurden sie im Projekt „MIDI.js Soundfonts“ von Benjamin Gleitzman

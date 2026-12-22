@@ -1,0 +1,8 @@
+const fs=require('fs'),K=__dirname+'/../../spiele/probenraum',B=require(K+'/blatt.js'),G=require(K+'/geruest.js'),D=require(K+'/demo.js'),A=require(K+'/arrangeur.js');
+// Griffbilder: Töne gehören zum Akkord, Grundton und Terz sind dabei, höchstens vier Bünde Spannweite
+let schlecht=0,n=0;for(let r=0;r<12;r++)for(const q of[null,'m',...Object.keys(G.AKK_ART)]){const a=q==='m'?{r,m:1}:{r,m:/^(min|dim|hdim)/.test(q||'')?1:0,...(q?{q}:{})},g=B.gitarre(a),iv=G.intervalle(a),t=g.map((f,i)=>f<0?null:G.mod12([4,9,2,7,11,4][i]+f)).filter(x=>x!==null),pc=iv.map(i=>G.mod12(r+i)),gr=g.filter(f=>f>0);n++;const ok=t.every(x=>pc.includes(x))&&t.includes(r)&&t.includes(pc[1])&&(!gr.length||Math.max(...gr)-Math.min(...gr)<=3)&&Math.max(...g)<=14&&g.every(f=>f>=-1);if(!ok){schlecht++;console.log('GRIFF',r,q,g.join(' '),t,pc)}}console.log('Griffe',n,'schlecht',schlecht);
+const zeig=s=>{for(const t of B.aufbau(s)){console.log('['+t.name+'] Takt',t.von+1,'-',t.bis,t.stark?'stark':'');for(const z of t.zeilen)console.log('  ',z.takte?'| '+z.takte.map(b=>b.w.map(w=>B.name(w.a,s.tonart)).join(' ')).join(' | '):(()=>{let o='',i=0;for(const c of z.akk){o+=z.x.slice(i,c.i)+'['+B.name(c.a,s.tonart)+']';i=c.i}return o+z.x.slice(i)})())}};
+zeig(D.liste[1]());zeig(D.liste[0]());
+for(const d of D.liste){const s=d();for(const st in A.STILE){const f=A.baue(s,{stil:st}),m=B.midi(f);if(m.length<500)console.log('MIDI?',st,m.length)}}
+console.log(B.chordpro(D.liste[1](),2).split('\n').slice(0,14).join('\n'));
+let l=0,zz=0;for(const f of fs.readdirSync(__dirname+'/geruest')){const s=JSON.parse(fs.readFileSync(__dirname+'/geruest/'+f)),t=B.aufbau(s),z=t.flatMap(x=>x.zeilen);let p=0;for(const x of z){if(x.von!==p)l++;p=x.gilt;zz++}}console.log('Zeilen',zz,'Lücken',l);

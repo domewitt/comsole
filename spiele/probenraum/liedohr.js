@@ -706,9 +706,10 @@ const Liedohr = (() => {
     const nichtLeer = zeilen.map((z, i) => [z.trim().split(/\s+/).filter(Boolean), i]).filter(([w]) => w.length);
     if (!nichtLeer.length) {
       info.sek = (Date.now() - t0) / 1000;
+      const zl = zeilenAusSegmenten(segs);
       return {
-        zeilen: segs.filter(s => s.words.length).map(s => ({ text: s.words.map(w => w.w).join('').trim(), t: r3(s.words[0].s), ende: r3(s.words[s.words.length - 1].e), sicher: r3(Math.max(0, Math.min(1, Math.exp(s.lp || 0)))) })),
-        woerter: hyp.map(w => ({ w: w.w.trim(), t: r3(w.s), ende: r3(w.e), zeile: -1 })), info,
+        zeilen: zl.map(({ ws, lp }) => ({ text: ws.map(w => w.w).join(' '), t: r3(ws[0].s), ende: r3(ws[ws.length - 1].e), sicher: r3(Math.max(0, Math.min(1, Math.exp(lp || 0)))) })),
+        woerter: zl.flatMap(({ ws }, zeile) => ws.map(w => ({ w: w.w, t: r3(w.s), ende: r3(w.e), zeile }))), info,
       };
     }
     const words = [], lidx = [], lnr = []; const zeileVon = [];
@@ -746,6 +747,24 @@ const Liedohr = (() => {
     info.sek = (Date.now() - t0) / 1000; info.profil = { ...ST };
     sag('fertig', 1);
     return { zeilen: out, woerter, info };
+  }
+  // Mitgehörter Text: Wortstücke zu Wörtern fügen, lange Abschnitte an der größten Atempause in singbare Zeilen teilen
+  function zeilenAusSegmenten(segs) {
+    const aus = [], laenge = ws => ws.reduce((n, w) => n + w.w.length + 1, -1);
+    const teile = (ws, lp) => {
+      let k = 0, best = -1;
+      if (laenge(ws) > 46) for (let i = 1; i < ws.length; i++) {
+        const l = laenge(ws.slice(0, i)) / laenge(ws); if (l < 0.25 || l > 0.75) continue;
+        const wert = Math.max(0, ws[i].s - ws[i - 1].e) + (/[,.!?;:]$/.test(ws[i - 1].w) ? 0.5 : 0) - 0.3 * Math.abs(l - 0.5); if (!k || wert > best) { best = wert; k = i; }
+      }
+      if (!k) return aus.push({ ws, lp }); teile(ws.slice(0, k), lp); teile(ws.slice(k), lp);
+    };
+    for (const s of segs) {
+      const ws = [];
+      for (const w of s.words) { const t = w.w.trim(); if (!t) continue; const v = ws[ws.length - 1]; if (v && !/^\s/.test(w.w)) { v.w += t; v.e = w.e; } else ws.push({ w: t, s: w.s, e: w.e }); }
+      if (ws.length) teile(ws, s.lp);
+    }
+    return aus;
   }
   function r3(x) { return Math.round(x * 1000) / 1000; }
   // Zeilen-Sicherheit 0..1: FA-Fenster gelungen, Token-Wahrscheinlichkeit im FA, Anteil erkannter Wörter, Abstand Stufe 1 ↔ FA
