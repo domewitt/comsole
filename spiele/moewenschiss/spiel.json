@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "id": "moewenschiss",
+  "titel": "Möwenschiss",
+  "version": "0.3",
+  "von": "Dominik",
+  "spieler": [1, 6],
+  "art": "Shooter",
+  "runde": true,
+  "controller": true,
+  "touch": true,
+  "farbe": "#17607a",
+  "abgeleitet_von": null,
+  "datum": "2026-12-22"
+}
