@@ -86,7 +86,7 @@ export function kiSteuer(auto, st, spiel, dt) {
   let kurve = 0;
   const weit = Math.min(30, 6 + Math.floor(tempo * 0.7));
   for (let j = 2; j < weit; j += 2) kurve = Math.max(kurve, Math.abs(st.kruemmung[(auto.i + j) % st.N]));
-  const grip = st.thema.grip;
+  const grip = st.thema.grip * (st.gripFeld ? st.gripFeld[auto.i] : 1);
   const ty = auto.typ;
   const kurvenTempo = Math.min(1.05, (1.08 - Math.max(0, kurve - 0.3) * (1.05 - grip * ty.grip * 0.35) * 1.15) * S.kurve);
   const vsoll = PHYSIK.vmax * (auto.klasse || 1) * ty.vmax * (auto.tempoFaktor || 1) * Math.max(0.42, kurvenTempo);
