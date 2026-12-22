@@ -10,13 +10,14 @@ import { sekunden } from './verteilung.js';
 // (Gummiband), reaktion: wie lange sie mit Gegenständen zögert, ausweichen: ob sie Fallen sieht,
 // zielt: wie genau und klug sie ihre Gegenstände einsetzt (0 bis 1). Was sie aus der Kiste zieht, hängt nicht von der Stufe ab.
 // tempo: Klasse für alle Autos, auch die der Menschen (wie die Hubraum-Klassen bei Kart-Rennen).
+// Mehr als 1.17 ist nicht mehr zu beherrschen (bis 3.3 waren es 1.38): Oben machen die Gegner den Unterschied, nicht das Tempo.
 // linie: wie weit die KI in Kurven innen fährt (Ideallinie, kürzerer Weg).
 export const STUFEN = [
   { name: 'Leicht', tempo: 0.85, koennen: 0.86, streu: 0.06, kurve: 0.94, vorne: 0.84, hinten: 1.04, reaktion: 1.8, ausweichen: false, zielt: 0.25, linie: 0 },
   { name: 'Normal', tempo: 1.0, koennen: 0.96, streu: 0.04, kurve: 1.0, vorne: 0.92, hinten: 1.08, reaktion: 1.1, ausweichen: true, zielt: 0.55, linie: 0.15 },
-  { name: 'Schwer', tempo: 1.12, koennen: 1.02, streu: 0.03, kurve: 1.12, vorne: 0.98, hinten: 1.12, reaktion: 0.7, ausweichen: true, zielt: 0.8, linie: 0.35 },
-  { name: 'Profi', tempo: 1.24, koennen: 1.08, streu: 0.02, kurve: 1.3, vorne: 1.02, hinten: 1.18, reaktion: 0.45, ausweichen: true, zielt: 0.92, linie: 0.5 },
-  { name: 'Wahnsinn', tempo: 1.38, koennen: 1.15, streu: 0.01, kurve: 1.55, vorne: 1.06, hinten: 1.28, reaktion: 0.25, ausweichen: true, zielt: 1, linie: 0.6 },
+  { name: 'Schwer', tempo: 1.06, koennen: 1.02, streu: 0.03, kurve: 1.12, vorne: 0.98, hinten: 1.12, reaktion: 0.7, ausweichen: true, zielt: 0.8, linie: 0.35 },
+  { name: 'Profi', tempo: 1.12, koennen: 1.08, streu: 0.02, kurve: 1.3, vorne: 1.02, hinten: 1.18, reaktion: 0.45, ausweichen: true, zielt: 0.92, linie: 0.5 },
+  { name: 'Wahnsinn', tempo: 1.17, koennen: 1.15, streu: 0.01, kurve: 1.55, vorne: 1.06, hinten: 1.28, reaktion: 0.25, ausweichen: true, zielt: 1, linie: 0.6 },
 ];
 let LINIE_SEITE = 1;
 export function linieSeite(v) { LINIE_SEITE = v; } // nur zum Prüfen
@@ -58,12 +59,6 @@ export function kiSteuer(auto, st, spiel, dt) {
       const d = voraus(g.s); if (d > 2 && d < 28) daneben(g.q, g.mech === 'sprenger' ? 4 : 3.4);
     }
     for (const a of spiel.autos) if (a !== auto && a.haelt === 'falle') { const d = voraus(((a.s % st.L) + st.L) % st.L); if (d > 3 && d < 14) daneben(a.quer, 2.6); } // zieht etwas hinter sich her
-  }
-  // Feste Hindernisse auf der Bahn: rechtzeitig auf die freie Seite
-  for (const h of st.hindernisse || []) {
-    if (h.s === undefined) continue;
-    let d = h.s - (((auto.s % st.L) + st.L) % st.L); if (d < -st.L / 2) d += st.L;
-    if (d > -2 && d < 18 + tempo * 0.9 && Math.abs(h.quer - ziel) < h.r + 2.6) ziel = h.quer > 0 ? h.quer - h.r - 2.8 : h.quer + h.r + 2.8;
   }
   // Vor einem langsameren Auto direkt voraus: daneben vorbei
   for (const a of spiel.autos) {

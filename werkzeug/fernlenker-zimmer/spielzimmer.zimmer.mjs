@@ -30,10 +30,10 @@ export default {
   ],
   strecken: [
     // 1: das Oval aus Fernlenker 2.0, unverändert, jetzt auf der Spielplatte
-    { id: 'stadion', name: 'Bauklotz-Stadion', art: 'oval', text: 'Das eckige Stadion aus Bauklötzen: Schanze, Würfel im Weg, Tunnel durch die Tribüne', breite: 11, mitte: 'stadion',
+    { id: 'stadion', name: 'Bauklotz-Stadion', art: 'oval', text: 'Das eckige Stadion aus Bauklötzen: Schanze und Tunnel durch die Tribüne', breite: 11, mitte: 'stadion',
       vorbild: 'Oval aus Fernlenker 2.0 (unverändert)',
       start: { x: 82, z: 192, richtung: 0, hoehe: 27 },
-      befehle: [['g', 30], ['K'], ['g', 6], ['k', 90, 20], ['g', 20], ['s', 18, 1.8], ['g', 6], ['k', 90, 20], ['g', 24], ['B'], ['g', 26], ['O', 1], ['g', 16], ['k', 90, 20], ['g', 20], ['k', 90, 20], ['g', 4], ['T'], ['g', 14], ['T'], ['g', 10]] },
+      befehle: [['g', 30], ['K'], ['g', 6], ['k', 90, 20], ['g', 4], ['s', 14, 1.4], ['g', 26], ['k', 90, 20], ['g', 24], ['B'], ['g', 26], ['O', 1], ['g', 16], ['k', 90, 20], ['g', 20], ['k', 90, 20], ['g', 4], ['T'], ['g', 14], ['T'], ['g', 10]] },
 
     // 2: Stadtkurs wie am Rennwochenende: Der Teppich ist ein ganz normaler Straßenteppich, die Seitenstraßen sind abgesperrt.
     //    Der Kurs folgt den Straßen in 'strassen' beim Möbel strassenteppich; die Sperren rechnet absperrung.mjs.
@@ -65,21 +65,20 @@ export default {
     { id: 'murmelberg', name: 'Murmelberg', art: 'berg', text: 'Vom Schreibtisch hinunter, im Zickzack durch den Adenauer Forst über der Kartbahn, im Karussell um die Murmelbahn hinauf und über die eigene Bahn; Auslauf in losen Bauklötzen', breite: 10,
       vorbild: 'Nürburgring-Nordschleife: Flugplatz, Fuchsröhre, Adenauer Forst, Karussell, Hohe Acht',
       start: { x: 122, z: 30, richtung: 180, hoehe: 37 },
-      befehle: [['g', 21.33], ['K'], ['g', 21.33], ['B'], ['g', 21.33], ['Z', 28], ['g', 6], ['k', -90, 12], ['s', 16, 4], ['g', 19.5],
+      befehle: [['g', 8], ['B'], ['g', 13.33], ['K'], ['g', 42.66], ['Z', 28], ['g', 6], ['k', -90, 12], ['s', 16, 2.4], ['g', 19.5],
         ['r', 72.5, -20], ['k', -90, 12], ['g', 4], ['g', 4], ['k', -90, 10], ['g', 1], ['g', 1], ['k', 90, 10],
         ['g', 3], ['O', 1], ['g', 3], ['k', 90, 10], ['g', 1], ['g', 1], ['k', -90, 10], ['k', -90, 10], ['g', 1], ['g', 1],
         ['k', 90, 10], ['g', 2], ['g', 2], ['k', 90, 10], ['g', 1], ['g', 1], ['k', -90, 10], ['g', 14],
-        ['w', -90, 12, -17], ['g', 1], ['p', 70, -1], ['Z', 26], ['g', 1], ['w', 90, 16, 3], ['w', 90, 16, 7], ['w', 90, 16, 11], ['g', 23], ['g', 23],
-        ['w', 90, 12, 15], ['s', 12, 4], ['g', 4], ['r', 24, 4], ['w', -90, 12, 0]] },
+        ['w', -90, 12, -17], ['g', 1], ['p', 70, -1], ['Z', 26], ['g', 1], ['w', 90, 16, 3], ['w', 90, 16, 7], ['w', 90, 16, 11], ['g', 46],
+        ['w', 90, 12, 12], ['r', 40, 4], ['w', -90, 12, 0]] },
 
     // 5: Sonderstrecke: übers Trampolin, die Truhe hinauf im Zickzack aufs Hochbett, die Rutsche hinunter und übers Bällebad
     { id: 'hochbettexpress', name: 'Hochbett-Express', art: 'sonder', text: 'Übers Trampolin, im Zickzack über die Truhe hinauf aufs Hochbett, die Rutsche hinunter und übers Bällebad; wer abfliegt, landet in Bällebad-Bällen', breite: 10, trampolin: true, baelle: true,
       vorbild: 'Mount Panorama Bathurst: Conrod Straight, Murray-Kurve, The Cutting, Skyline, The Esses, The Dipper',
       start: { x: 330, z: 276, richtung: 180, hoehe: 0 },
-      befehle: [['g', 4], ['K'], ['p', 48, 12], ['h', 16, 3], ['h', 16, 3], ['g', 18], ['w', 90, 16, 16], ['p', 45, 27], ['g', 37], ['w', 90, 12, 29],
+      befehle: [['g', 4], ['K'], ['p', 48, 12], ['h', 16, 1.6], ['h', 16, 1.6], ['g', 18], ['w', 90, 16, 16], ['p', 45, 27], ['B'], ['g', 37], ['w', 90, 12, 29],
         ['g', 4], ['g', 4], ['w', -90, 12, 31], ['g', 3], ['g', 3], ['w', 90, 12, 34], ['g', 4], ['g', 4], ['w', -90, 12, 37], ['g', 6],
-        ['g', 6], ['w', -90, 12, 40], ['g', 6], ['g', 6], ['w', 90, 12, 43], ['g', 17], ['g', 17], ['w', 90, 14, 48], ['h', 16, 3], ['Z', 26],
-        ['g', 3], ['w', 90, 12, 50], ['k', -90, 12], ['g', 16.5], ['K'], ['g', 16.5], ['k', 90, 14], ['g', 40], ['r', 75, 13.5],
-        ['g', 42], ['r', 26, 0], ['Z', 26], ['B'], ['g', 1], ['k', 90, 14]] },
+        ['g', 6], ['w', -90, 12, 40], ['g', 6], ['g', 6], ['w', 90, 12, 43], ['g', 17], ['g', 17], ['w', 90, 14, 48], ['g', 16], ['Z', 26], ['g', 3], ['w', 90, 12, 50], ['k', -90, 12], ['g', 16.5], ['K'], ['g', 16.5], ['k', 90, 14], ['g', 40], ['r', 75, 13.5],
+        ['g', 42], ['r', 26, 0], ['Z', 26], ['g', 1], ['k', 90, 14]] },
   ],
 };

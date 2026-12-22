@@ -79,7 +79,7 @@ export default {
 | `['h', L, H]` | Hügel: rauf und wieder runter |
 | `['p', L, H]` | Auf- oder Abfahrt auf die Höhe H (relativ zur Starthöhe), danach bleibt es dort |
 | `['w', grad, r, H]` | Schnecke: Kurve und dabei auf die Höhe H |
-| `['T']` | Tunnel an/aus · `['K']` Kistenreihe (Gegenstände) · `['B']` Turbo-Feld · `['O', ±1]` Hindernis links/rechts |
+| `['T']` | Tunnel an/aus · `['K']` Kistenreihe (Gegenstände) · `['B']` Turbo-Feld · `['O', ±1]` Hindernis links/rechts (seit 3.4 nicht mehr im Spiel: die Fahrbahn bleibt frei) |
 | `['Z', L, seite]` | Kiesbett statt Bande, ab hier L lang (direkt vor die Kurve setzen). `seite` +1 rechts, −1 links, weglassen = außen an der Kurve. Bremst, wer rausrutscht; 9 breit neben der Fahrbahn |
 
 Höhen in `p`, `w`, `s`, `h` zählen ab der Starthöhe (`start.hoehe`). Am Ende der Runde muss die Höhe wieder 0 sein.
@@ -95,6 +95,7 @@ Was am Ende nicht ganz zusammenpasst, verteilt das Spiel über die Geraden. Am E
 - Nicht durch Möbel fahren: entweder obendrauf (Fahrbahnhöhe = Möbelhöhe) oder bei Tischen mit Luft drunter durch.
 - Alles im Raum, nicht zu nah an Wand und Decke.
 - **Kurvig:** Jede Strecke außer dem Oval hat mindestens 10 **Driftkurven**: 90° oder mehr am Stück (aufeinanderfolgende Kurven in dieselbe Richtung zählen zusammen), Radius höchstens 25. Am besten driftbar sind Radien von 10 bis 22: 90°-Ecken, Links-rechts-Wechsel, Haarnadeln (180°), Kreisel (270°). Lange Geraden aufbrechen, aber ein bis zwei Geraden zum Überholen behalten.
+- **Nach einem Sprung kommt keine Kurve, davor kein Turbo-Feld:** Hinter Schanze oder Kuppe mindestens 20 Einheiten Gerade, Turbo-Felder mindestens 60 davor oder dahinter. `node werkzeug/fernlenker-zimmer/spruenge.mjs` fährt alle Strecken ab und meldet Flüge, die in einer Kurve enden (`ohne` rechnet ohne die Landehilfe aus `flug.js`).
 - Nie auf freier Strecke hinunter und gleich wieder hinauf. Ein Sprung hat immer Anlauf, Schanze und Landung.
 - Länge einer Runde 480–1200 (das Oval darf kürzer sein). Eine gute Rennstrecke hat 700–1000.
 

@@ -503,7 +503,7 @@ export class Waffen {
       s = 1; const h = this.halteOrt(a); this.zerplatzen(a.items[0].art, h.x, h.y, h.z); a.haelt = null; a.items.length = 0; sp.ton.abgewehrt(a); if (a.mein) sp.meldung(a, 'Abgefangen!', 1, true); a.schutz = Math.max(a.schutz, 0.25);
     } else if (a.schild > 0) { const parade = a.parade > 0 && FLIEGT[g.mech] && g.mech !== 'spitze'; s = parade ? 2 : 1; this.abfangen(a); a.schutz = Math.max(a.schutz, 0.25); if (parade) this.zurueckwerfen(a, g, hinten); }
     if (!s) this.wirke(a, g);
-    const schuetze = this.auto(g.von); if (!s && schuetze && schuetze.mein && schuetze !== a) sp.meldung(schuetze, 'Treffer!', 1, true);
+    const schuetze = this.auto(g.von); if (!s && schuetze && schuetze.mein && schuetze !== a) { sp.meldung(schuetze, 'Treffer!', 1, true); sp.ton.volltreffer(); }
     this.weg(g.id, g.mech !== 'blase' || s > 0); sp.netz.sende({ t: 'h', g: g.id, a: a.id, art: g.aus, s, von: g.von });
   }
   zurueckwerfen(a, g, hinten) {
@@ -518,12 +518,13 @@ export class Waffen {
     const drehen = (dauer, rest, hoch) => { a.drehen(dauer, wild); a.vx *= rest; a.vz *= rest; hops(hoch); };
     const glatt = g.aus === 'banane' || g.aus === 'seife';
     a.schutzNach = SPERRE[g.mech] ?? 0.4;
-    if (g.mech === 'falle') { drehen(glatt ? 0.65 : 0.5, glatt ? 0.82 : 0.68, glatt ? 0 : 6); sp.ton.dreher(a); }
+    if (g.mech === 'falle') { drehen(glatt ? 0.65 : 0.5, glatt ? 0.82 : 0.68, glatt ? 0 : 6); }
     else if (g.mech === 'lenk') drehen(0.8, 0.35, 8);
-    else if (g.mech === 'abpraller') { drehen(0.6, 0.5, 5); sp.ton.dreher(a); }
+    else if (g.mech === 'abpraller') { drehen(0.6, 0.5, 5); }
     else if (g.mech === 'spitze') { drehen(1.1, 0.22, 11); const r = sp.strecke.R[a.i]; a.vx += r.x * wild * 5; a.vz += r.z * wild * 5; sp.effekte.ring(a.x, a.y, a.z, '#ffd24a', 12, 0.6); }
-    else if (g.mech === 'murmeln') { drehen(0.4, 0.75, 0); sp.ton.dreher(a); }
-    else if (g.mech === 'blase') { a.blase = 2.0; a.blaseV = Math.min(5, a.tempo * 0.3 + 1); a.drehen(2.0, wild); sp.ton.blase(a); }
+    else if (g.mech === 'murmeln') { drehen(0.4, 0.75, 0); }
+    else if (g.mech === 'blase') { a.blase = 2.0; a.blaseV = Math.min(5, a.tempo * 0.3 + 1); a.drehen(2.0, wild); }
+    sp.ton.getroffen(a, g.aus, g.mech);
     this.erwischt(a, g.mech === 'blase' ? 'Abgehoben!' : g.mech === 'falle' && glatt ? 'Ausgerutscht!' : g.mech === 'murmeln' ? 'Murmeln!' : 'Getroffen!');
   }
 
@@ -537,7 +538,7 @@ export class Waffen {
   fremderTreffer(d) {
     const a = this.auto(d.a), blase = ITEMS[d.art] && mechVon(d.art) === 'blase'; this.weg(d.g, !blase || d.s > 0); if (!a) return;
     if (d.s) this.spiel.effekte.ring(a.x, a.y, a.z, '#7fe3ff', 6, 0.4);
-    else { if (blase) a.blaseSicht = 2.0; if (d.von) { const s = this.auto(d.von); if (s && s.mein) this.spiel.meldung(s, 'Treffer!', 1, true); } }
+    else { if (blase) a.blaseSicht = 2.0; if (d.von) { const s = this.auto(d.von); if (s && s.mein) { this.spiel.meldung(s, 'Treffer!', 1, true); this.spiel.ton.volltreffer(); } } if (ITEMS[d.art]) this.spiel.ton.getroffen(a, d.art, mechVon(d.art)); }
   }
 
   // ----- Ein Bild weiter -----
@@ -576,7 +577,6 @@ export class Waffen {
         if (vn > 0) { vx -= 2 * vn * r.x * s; vz -= 2 * vn * r.z * s; g.w = Math.atan2(vx, vz); sp.effekte.funken(g.x, g.y + 0.6, g.z, 6, ITEMS[g.aus].farbe); sp.ton.prall(g, g.aus); g.stauch = 1; }
         g.x -= r.x * s * zu; g.z -= r.z * s * zu;
       }
-      for (const h of st.hindernisse || []) { const dx = g.x - h.x, dz = g.z - h.z, d = Math.hypot(dx, dz); if (d < h.r + 0.5 && d > 1e-3 && Math.abs(g.y - h.y) < 2.5) { if (g.mech !== 'abpraller') { this.weg(g.id); return false; } const nx = dx / d, nz = dz / d, vn = Math.sin(g.w) * nx + Math.cos(g.w) * nz; if (vn < 0) g.w = Math.atan2(Math.sin(g.w) - 2 * vn * nx, Math.cos(g.w) - 2 * vn * nz); h.stoss = 1; } }
       g.i = n.i; g.s = n.s; g.q = n.quer; g.y += (n.hoehe - g.y) * Math.min(1, dt * 14); return true;
     }
     // Folgt der Strecke (Weg s, Versatz q): So stimmt die Ebene immer, auch über Brücken und Wendeln
@@ -584,7 +584,6 @@ export class Waffen {
     let z = g.ziel && this.auto(g.ziel); if (z && z.fertig) { if (g.mech === 'spitze') { z = this.spiel.autos.filter((a) => !a.fertig && a.id !== g.von).sort((a, b) => b.s - a.s)[0]; if (!z) { this.weg(g.id); return false; } g.ziel = z.id; } else { g.ziel = null; z = null; } }
     let weg = z ? umlauf(g.r * (z.s - g.s), L) : 1e9; if (weg > L - 12) weg = g.mech === 'spitze' ? 0 : 1e9; // knapp vorbei
     const nah = weg < (g.mech === 'spitze' ? 26 : 34); let q = z && nah ? z.quer : g.q * 0.98;
-    if (g.mech !== 'spitze') for (const h of st.hindernisse || []) { const d = umlauf(g.r * (h.s - g.s), L); if (d < 14 && Math.abs(h.quer - q) < h.r + 0.9) q = h.quer + (g.q >= h.quer ? 1 : -1) * (h.r + 1.2); }
     const mv = (g.mech === 'spitze' ? 16 : g.mech === 'blase' ? 7 : 8.5) * dt; g.q += klemme(q - g.q, -mv, mv);
     g.s = umlauf(g.s + g.r * Math.min(g.v * dt, g.mech === 'spitze' ? weg : 1e9), L);
     const p = punktBei(st, g.s, 0), gr = (g.q > 0 ? st.grenzeR : st.grenzeL)[p.i] - 0.7; g.q = klemme(g.q, -gr, gr);
@@ -634,7 +633,7 @@ export class Waffen {
       g.k.forEach((k, n) => { const p = punktBei(this.spiel.strecke, k.s, k.q); k.x = p.x; k.z = p.z; k.y = p.y; const an = k.da && t >= k.ab ? 1 : 0; if (an) { g.x += p.x; g.z += p.z; g.y = p.y; zahl++; } m4.compose(o.set(p.x, p.y + 0.36, p.z), q.setFromEuler(eu.set(-k.rolle, p.winkel, 0)), s.setScalar(an * ende + 1e-4)); m.setMatrixAt(n, m4); }); if (zahl) { g.x /= zahl; g.z /= zahl; } m.instanceMatrix.needsUpdate = true; return; }
     m.position.set(g.x, g.y, g.z); m.rotation.set(0, g.w, 0);
     if (g.mech === 'falle') { const a = klemme(t * 5, 0.2, 1), hops = t < 0.45 ? Math.sin((t / 0.45) * PI) * 0.9 : 0; m.scale.setScalar((0.6 + 0.4 * a) * 1.35 * Math.min(1, (45 - t) * 2)); m.position.y += hops; m.rotation.set(-this.steigung(g.s), g.w + (t < 0.45 ? t * 9 : 4), Math.sin(t * 3) * 0.03); return; }
-    if (g.mech === 'sprenger') { m.rotation.set(-g.neigung, g.w, 0); m.scale.setScalar(Math.min(1, t * 4) * klemme((8 - t) * 3, 0.01, 1) * 1.1); const k = kind('dreher3'); if (k) { k.rotation.y = (g.dreh || 0) - g.w; k.scale.set(0.88, 1, 0.88); } if (wach) { this.sprengZeit = (this.sprengZeit || 0) - dt; if (this.sprengZeit <= 0) { this.sprengZeit = 0.17; this.spiel.ton.sprengen(g); } } return; }
+    if (g.mech === 'sprenger') { m.rotation.set(-g.neigung, g.w, 0); m.scale.setScalar(Math.min(1, t * 4) * klemme((8 - t) * 3, 0.01, 1) * 1.1); const k = kind('dreher3'); if (k) { k.rotation.y = (g.dreh || 0) - g.w; k.scale.set(0.88, 1, 0.88); } return; }
     const hoch = g.mech === 'abpraller' ? 0.74 : g.mech === 'spitze' ? 0.75 : g.mech === 'blase' ? 1.2 : 0.95; m.position.y += hoch;
     const fw = (d) => [g.x - Math.sin(g.w) * d, g.y + hoch, g.z - Math.cos(g.w) * d], neig = g.frei ? 0 : -this.steigung(g.s) * g.r;
     if (g.mech === 'abpraller') { g.rolle = (g.rolle || 0) + (g.v * dt) / 0.74; m.rotation.x = g.rolle; g.stauch = Math.max(0, (g.stauch || 0) - dt * 5); m.scale.setScalar(1.5).multiplyScalar(1 - 0.18 * Math.sin((g.stauch || 0) * PI)); if (g.aus === 'flummi') m.position.y += Math.abs(Math.sin(t * 8)) * 1.1; if (wach && Math.random() < 0.5) e.spur(...fw(0.7), ITEMS[g.aus].farbe); return; }
