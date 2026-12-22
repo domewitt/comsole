@@ -2,14 +2,14 @@
   "format": 1,
   "id": "loopwerk",
   "titel": "Loopwerk",
-  "version": "0.5",
+  "version": "0.6",
   "von": "Dominik",
   "spieler": [1, 4],
   "art": "Musik",
   "controller": true,
   "touch": true,
   "runde": true,
-  "farbe": "#ff4f8b",
+  "farbe": "#ff6b5e",
   "abgeleitet_von": null,
-  "datum": "2026-12-19"
+  "datum": "2026-12-22"
 }
