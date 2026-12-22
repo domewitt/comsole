@@ -10,46 +10,56 @@
   #hud, #menue, #laden { position: fixed; inset: 0; pointer-events: none; }
   .sicht { position: absolute; overflow: hidden; }
   .sicht + .sicht { box-shadow: 0 0 0 2px #0d0f16; }
-  .platz { position: absolute; left: 3%; top: 3%; font-weight: 900; font-style: italic; font-size: clamp(30px, 9vmin, 92px); line-height: 0.9; text-shadow: 0 3px 0 #000a, 0 0 14px #0008; }
-  .platz small { font-size: 40%; opacity: 0.85; }
-  .runde { position: absolute; left: 3%; top: calc(3% + clamp(32px, 9.5vmin, 96px)); font-weight: 800; font-style: italic; font-size: clamp(13px, 3vmin, 26px); text-shadow: 0 2px 0 #000a; letter-spacing: 0.04em; }
-  .zeit { position: absolute; right: 3%; top: calc(3% + clamp(64px, 14vmin, 110px)); font: 700 clamp(12px, 2.6vmin, 22px) ui-monospace, Menlo, Consolas, monospace; text-shadow: 0 2px 0 #000a; text-align: right; }
-  .item { position: absolute; right: 3%; top: 3%; width: clamp(52px, 12vmin, 100px); height: clamp(52px, 12vmin, 100px); border-radius: 18%; background: linear-gradient(160deg, #ffffff30, #00000060); border: 3px solid #ffffffb0; display: grid; place-items: center; font-size: clamp(28px, 7vmin, 60px); box-shadow: 0 4px 12px #0008; }
-  .item b { position: absolute; right: 6%; bottom: 2%; font-size: 36%; font-style: italic; text-shadow: 0 2px 0 #000; }
-  .item .sym { width: 82%; height: 82%; filter: drop-shadow(0 2px 2px #0009); }
-  .item.leer { border-color: #ffffff40 !important; }
-  .item.leer > b, .item.leer > .sym { display: none; }
-  #hud .weg { position: absolute; right: calc(3% + clamp(52px, 12vmin, 100px) + 8px); top: 3%; width: clamp(34px, 6.5vmin, 48px); height: clamp(34px, 6.5vmin, 48px); padding: 0; border-radius: 50%; font: 900 clamp(15px, 3vmin, 22px) system-ui, sans-serif; color: #fff; background: #10131de0; border: 2px solid #ffffff90; box-shadow: 0 3px 8px #0008; pointer-events: auto; touch-action: manipulation; cursor: pointer; }
+  /* Platz und Gegenstand: groß auf der Tafel in der Ecke (.tafelchen) und klein direkt am Auto (.amauto) */
+  .platz { font-weight: 900; font-style: italic; line-height: 0.86; color: #fff; text-shadow: 0 0.05em 0 #000, 0 0 0.12em #000; transform-origin: 50% 60%; }
+  .platz.p1 { color: #ffd23f; } .platz.p2 { color: #e6edf5; } .platz.p3 { color: #ffa45c; }
+  .platz small { font-size: 0.5em; } .platz em { font-size: 0.8em; color: #fff; opacity: 0.75; margin-left: 0.1em; }
+  .platz.vor { animation: rangVor 0.7s ease-out; } .platz.rueck { animation: rangRueck 0.7s ease-out; }
+  @keyframes rangVor { 0% { transform: translateY(0.5em) scale(0.8); color: #6dff8a; } 35% { transform: scale(1.5); color: #6dff8a; } 100% { transform: none; } }
+  @keyframes rangRueck { 0% { transform: translateY(-0.4em) scale(1.3); color: #ff5a4a; } 40% { transform: scale(0.8); color: #ff5a4a; } 100% { transform: none; } }
+  .item { position: relative; border-radius: 22%; background: radial-gradient(circle at 50% 35%, #fff, #e9dcc4 75%); border: 0.16em solid #fff; display: grid; place-items: center; box-shadow: 0 0.12em 0.4em #000a; }
+  .item b { position: absolute; right: -0.1em; bottom: -0.15em; font-weight: 900; font-style: italic; color: #fff; text-shadow: 0 0.08em 0 #000, 0 0 0.2em #000, 0 0 0.2em #000; }
+  .item .sym { width: 88%; height: 88%; filter: drop-shadow(0 2px 1px #0006); }
+  .item.leer { background: #0004; border: 0.1em dashed #fff5 !important; box-shadow: none; }
+  .item.da { animation: itemDa 0.55s cubic-bezier(0.2, 1.6, 0.4, 1); }
+  @keyframes itemDa { 0% { transform: scale(0.6); } 40% { transform: scale(1.45) rotate(-8deg); } 100% { transform: none; } }
+  .neu { animation: rundeNeu 1.2s ease-out; } @keyframes rundeNeu { 0%, 50% { background: #ffd23f; color: #2b2019; transform: scale(1.3); } 100% { transform: none; } }
+  #hud .weg { position: absolute; left: 100%; top: 50%; margin-left: 10px; transform: translateY(-50%); width: clamp(34px, 6.5vmin, 48px); height: clamp(34px, 6.5vmin, 48px); padding: 0; border-radius: 50%; font: 900 clamp(15px, 3vmin, 22px) system-ui, sans-serif; color: #fff; background: #10131de0; border: 2px solid #ffffff90; box-shadow: 0 3px 8px #0008; pointer-events: auto; touch-action: manipulation; cursor: pointer; }
   #hud .weg[hidden] { display: none; }
   #hud .weg:active { background: #c0392b; }
-  #hud .tafelchen .weg { right: auto; left: 100%; top: 50%; margin: 0 0.5em; transform: translateY(-50%); }
-  #hud .tafelchen.ro .weg, #hud .tafelchen.ru .weg { left: auto; right: 100%; }
+  #hud .tafelchen.ro .weg, #hud .tafelchen.ru .weg { left: auto; right: 100%; margin: 0 10px 0 0; }
   .stufe { letter-spacing: 0.02em; } .stufe.s0 { color: #7ee081; } .stufe.s1 { color: #c8e86a; } .stufe.s2 { color: #ffd36a; } .stufe.s3 { color: #ff9a3a; } .stufe.s4 { color: #ff4a5a; }
   .item.rollt { animation: wackeln 0.12s infinite alternate; }
   @keyframes wackeln { from { transform: rotate(-6deg) scale(1.04); } to { transform: rotate(6deg) scale(0.97); } }
   .tempo { position: absolute; right: 3%; bottom: 3%; font-weight: 900; font-style: italic; font-size: clamp(18px, 5vmin, 44px); text-shadow: 0 2px 0 #000a; }
   .tempo small { font-size: 45%; opacity: 0.8; }
-  .meldung { position: absolute; left: 0; right: 0; top: 34%; text-align: center; font-weight: 900; font-style: italic; font-size: clamp(30px, 11vmin, 120px); text-shadow: 0 4px 0 #000b, 0 0 24px #000a; transition: transform 0.15s; }
+  .meldung { position: absolute; left: 0; right: 0; top: 16%; text-align: center; font-weight: 900; font-style: italic; font-size: clamp(30px, 11vmin, 120px); text-shadow: 0 4px 0 #000b, 0 0 24px #000a; transition: transform 0.15s; }
   .meldung.klein { font-size: clamp(18px, 5vmin, 54px); }
-  .name { position: absolute; left: 3%; bottom: 3%; font-weight: 800; font-size: clamp(12px, 2.6vmin, 22px); padding: 0.2em 0.6em; border-radius: 0.5em; text-shadow: 0 1px 0 #0008; }
-  /* Gesamtansicht: Tafeln in den Ecken, Marken über den Autos, Rangliste */
-  .tafelchen { position: absolute; display: grid; grid-template-columns: auto auto; grid-template-areas: "kopf item" "z2 item"; gap: 0.2em 0.7em; align-items: center; padding: 0.55em 0.75em; border-radius: 16px; background: linear-gradient(160deg, #10131df0, #0a0c14d8); border: 2px solid var(--f); box-shadow: 0 6px 20px #0009, inset 0 0 0 1px #ffffff14; font-size: clamp(12px, 2.2vmin, 20px); }
+  /* Tafel je Fahrer in der Ecke. Schriftgröße setzt sichtenAnordnen() nach der Bildgröße */
+  .tafelchen { position: absolute; display: grid; grid-template-columns: auto auto; gap: 0.35em 0.8em; align-items: center; justify-content: space-between; padding: 0.5em 0.7em 0.55em; border-radius: 0.6em; background: #2b2019e8; border: 0.16em solid var(--f); box-shadow: 0 6px 20px #0009; }
   .tafelchen.lo { left: 1.5%; top: 2%; } .tafelchen.ro { right: 1.5%; top: 2%; } .tafelchen.lu { left: 1.5%; bottom: 2%; } .tafelchen.ru { right: 1.5%; bottom: 2%; }
-  .tafelchen .kopf { grid-area: kopf; display: flex; align-items: baseline; gap: 0.6em; }
-  .tafelchen .kopf b { color: var(--f); font-weight: 900; font-size: 1.05em; text-shadow: 0 1px 0 #000; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .tafelchen .platz { position: static; font-size: 2.4em; line-height: 0.9; }
-  .tafelchen .zeile2 { grid-area: z2; display: flex; gap: 0.8em; font-weight: 800; font-style: italic; opacity: 0.9; }
-  .tafelchen .runde { position: static; font-size: 1em; }
-  .tafelchen .zeit { position: static; font-size: 0.95em; }
-  .tafelchen .item { grid-area: item; position: relative; right: auto; top: auto; width: 3.4em; height: 3.4em; font-size: 1.2em; }
-  .tafelchen .item b { font-size: 45%; }
-  .tafelchen .meldung { position: absolute; top: 100%; left: 0; right: auto; margin-top: 0.3em; white-space: nowrap; text-align: left; font-size: 1.7em; }
+  .tafelchen .platz { font-size: 4.6em; min-width: 1.55em; white-space: nowrap; }
+  .tafelchen .item { width: 4.1em; height: 4.1em; } .tafelchen .item b { font-size: 1.4em; }
+  .tafelchen .unten { grid-column: 1 / -1; display: flex; align-items: center; gap: 0.6em; white-space: nowrap; }
+  .tafelchen .runde { font-weight: 900; font-size: 1.35em; padding: 0.05em 0.4em; border-radius: 0.35em; background: #fff; color: #2b2019; } .tafelchen .runde small { font-size: 0.68em; font-weight: 800; } .tafelchen.letzte .runde { background: #ff4a3a; color: #fff; }
+  .tafelchen .zeit { font: 700 0.95em ui-monospace, Menlo, Consolas, monospace; opacity: 0.9; margin-left: auto; }
+  .tafelchen .wer { display: none; }
+  .tafelchen .meldung { position: absolute; top: 100%; left: 0; right: auto; margin-top: 0.3em; white-space: nowrap; text-align: left; font-size: 1.9em; } .tafelchen .meldung.klein { font-size: 1.5em; }
   .tafelchen.lu .meldung, .tafelchen.ru .meldung { top: auto; bottom: 100%; margin: 0 0 0.3em; }
   .tafelchen.ro .meldung, .tafelchen.ru .meldung { left: auto; right: 0; text-align: right; }
-  .tafelchen .meldung.klein { font-size: 1.15em; }
-  .marke { position: absolute; left: 0; top: 0; padding: 0.15em 0.5em; border-radius: 0.6em; background: var(--f); color: #fff; font-weight: 900; font-size: clamp(11px, 1.8vmin, 16px); text-shadow: 0 1px 0 #0009; box-shadow: 0 2px 8px #000a, 0 0 0 2px #fff; will-change: transform; }
-  .marke::after { content: ''; position: absolute; left: 50%; bottom: -7px; margin-left: -6px; border: 6px solid transparent; border-top-color: #fff; border-bottom: 0; }
-  .gross-meldung { position: absolute; left: 0; right: 0; top: 38%; text-align: center; font-weight: 900; font-style: italic; font-size: clamp(50px, 16vmin, 180px); color: #fff; text-shadow: 0 5px 0 #000b, 0 0 40px #ff8a00aa; }
+  /* Schild direkt am Auto: Gegenstand, Platz, Runde */
+  .amauto { position: absolute; left: 0; top: 0; z-index: 2; display: flex; align-items: center; gap: 0.35em; padding: 0.22em 0.55em 0.22em 0.3em; border-radius: 1.3em; background: #2b2019d9; box-shadow: 0 0 0 0.12em var(--f), 0 3px 10px #0009; will-change: transform; }
+  .amauto .item { width: 2.7em; height: 2.7em; border-radius: 50%; } .amauto .item.leer { display: none; } .amauto .item b { font-size: 1.1em; }
+  .amauto .werte { display: grid; justify-items: center; gap: 0.12em; padding-left: 0.2em; } .amauto .werte > div { display: flex; align-items: center; gap: 0.3em; }
+  .amauto .platz { font-size: 1.75em; } .amauto .nr { font-style: normal; font-weight: 900; font-size: 0.85em; padding: 0.05em 0.35em; border-radius: 0.4em; background: var(--f); text-shadow: 0 1px 0 #0009; }
+  .amauto .runde { font-weight: 900; font-size: 0.9em; line-height: 1.15; padding: 0 0.4em; border-radius: 0.4em; background: #fff; color: #2b2019; white-space: nowrap; } .amauto .runde small { font-size: 0.8em; margin-right: 0.2em; opacity: 0.7; } .amauto.letzte .runde { background: #ff4a3a; color: #fff; }
+  .amauto .was { position: absolute; left: 50%; top: 100%; translate: -50% 0; margin-top: 0.25em; font-weight: 900; font-size: 1.05em; white-space: nowrap; text-shadow: 0 0.08em 0 #000, 0 0 0.3em #000, 0 0 0.3em #000; opacity: 0; } .amauto .was.an { animation: wasDa 1.9s ease-out; }
+  @keyframes wasDa { 0% { opacity: 0; transform: translateY(-0.6em); } 12%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+  .amauto.ziel { display: none; } .amauto.viele .runde, .amauto.viele .was, .geteilt .was { display: none; } .amauto.viele .item { width: 2.2em; height: 2.2em; }
+  .sicht.geteilt > .tempo { display: none; } .sicht.geteilt > .meldung { top: 30%; }
+  .gross-meldung { position: absolute; left: 0; right: 0; top: 30%; text-align: center; font-weight: 900; font-style: italic; font-size: clamp(50px, 16vmin, 180px); color: #fff; text-shadow: 0 5px 0 #000b, 0 0 40px #ff8a00aa; }
+  .gross-meldung.klein { top: 15%; font-size: clamp(30px, 9vmin, 100px); text-shadow: 0 4px 0 #000b, 0 0 24px #000a; }
+  .gross-meldung.auf { animation: grossAuf 0.35s cubic-bezier(0.2, 1.6, 0.4, 1); } @keyframes grossAuf { from { transform: scale(0.4); } to { transform: none; } }
   .stand { position: absolute; left: 1.2%; top: 50%; transform: translateY(-50%); display: grid; gap: 2px; font-weight: 800; font-size: clamp(10px, 1.6vmin, 14px); opacity: 0.92; }
   .stand div { padding: 0.15em 0.6em 0.15em 0.3em; border-radius: 0.5em; background: #0a0c14b0; white-space: nowrap; }
   .stand div.ich { background: #ffb020d0; color: #111; }
@@ -57,7 +67,6 @@
   @media (max-aspect-ratio: 1/1) { .stand { display: none; } }
   #karte { position: absolute; opacity: 0.92; filter: drop-shadow(0 3px 6px #000a); }
 
-  .tafelchen { border-style: solid; border-width: 3px; border-radius: 10px !important; background: #2b2019e8 !important; }
   /* Siegerfeier am Ende der Meisterschaft: Pokal aus Goldfolie auf einem Pappsockel, Konfetti aus Papierschnipseln */
   #feier { position: fixed; inset: 0; z-index: 30; pointer-events: none; display: grid; place-items: center; }
   #feier[hidden] { display: none; }

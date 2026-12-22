@@ -65,9 +65,10 @@ const einst = Object.assign({ runden: 5, ki: 5, grafik: 1, ansicht: 0, lenkung: 
 if ((einst.stand || 0) < 2) { einst.stand = 2; einst.runden = Math.max(einst.runden, 5); delete einst.kamera; } // Version 1.1: mehr Runden, feste Kamera
 if (einst.stand < 3) { einst.stand = 3; einst.ansicht = 0; einst.lenkung = 0; } // Version 1.2: Kamera mit Zoom, Himmelsrichtungs-Lenkung
 if (einst.stand < 4) { einst.stand = 4; einst.stufe = 1; einst.autos = []; } // Version 1.7: Schwierigkeit und Autowahl
+if (einst.stand < 5) { einst.stand = 5; einst.ansicht = einst.ansicht > 1 ? 1 : 0; } // Version 3.3: nur noch zwei Ansichten
 const lokalesAuto = (k) => autoTyp(einst.autos[k]).id;
-// 0 und 1: feste Blickrichtung (näher dran oder die ganze Strecke), 2 und 3: hinter dem Auto mit geteiltem Bildschirm
-const ANSICHTEN = ['Von oben', 'Ganze Strecke', 'Hinter dem Auto', 'Folgen von oben'];
+// 0: Totale (feste Blickrichtung von schräg oben, alle auf einem Bild), 1: direkt hinter dem Auto (geteilter Bildschirm)
+const ANSICHTEN = ['Totale', 'Hinter dem Auto'];
 const LENKUNGEN = ['Himmelsrichtung', 'Wie im Auto'];
 const rekorde = laden('rekorde', {});
 
@@ -250,15 +251,24 @@ function rennenStarten(cfg) {
 function eigeneSichtAutos() { return spiel.autos.filter((a) => a.mein); }
 
 // ---------- Sichten ----------
-// „Ganze Strecke“: eine feste Kamera für alle Fahrer an diesem Gerät. Sonst: geteilter Bildschirm, jede Sicht folgt einem Auto.
-const festeAnsicht = () => einst.ansicht <= 1 || vorschau || !rennen;
+// „Totale“: eine feste Blickrichtung für alle Fahrer an diesem Gerät. „Hinter dem Auto“: geteilter Bildschirm, jede Sicht folgt einem Auto.
+const festeAnsicht = () => einst.ansicht === 0 || vorschau || !rennen;
+// Tafel eines Fahrers (Platz, Gegenstand, Runde, Zeit) und das Schild, das direkt am Auto mitfährt: Dort schaut man beim Fahren hin
+function tafelBauen(a, wohin, ecke, px, nr) {
+  const el = document.createElement('div'); el.className = `tafelchen ${ecke}`; el.style.setProperty('--f', a.farbe); el.style.fontSize = px.toFixed(1) + 'px';
+  el.innerHTML = `<div class="platz"></div><div class="item leer"></div><div class="unten"><b class="wer">${esc(a.name)}</b><span class="runde"></span><span class="zeit"></span></div><button class="weg" hidden aria-label="Gegenstand wegwerfen">✕</button><div class="meldung"></div>`;
+  const am = document.createElement('div'); am.className = 'amauto' + (nr ? ' viele' : ''); am.style.setProperty('--f', a.farbe); am.style.fontSize = (px * (einst.ansicht ? 1.25 : 1.1)).toFixed(1) + 'px';
+  am.innerHTML = `<div class="item leer"></div><div class="werte"><div>${nr ? `<i class="nr">${nr}</i>` : ''}<span class="platz"></span></div><span class="runde"></span></div><div class="was"></div>`;
+  wohin.append(el, am); const q = (e, k) => e.querySelector('.' + k); q(el, 'weg')._auto = a;
+  return { auto: a, el, am, platz: q(el, 'platz'), runde: q(el, 'runde'), zeit: q(el, 'zeit'), item: q(el, 'item'), weg: q(el, 'weg'), meldung: q(el, 'meldung'), amPlatz: q(am, 'platz'), amRunde: q(am, 'runde'), amItem: q(am, 'item'), was: q(am, 'was'), rang: 0, w: null };
+}
 function sichtenAnordnen() {
   const hud = document.getElementById('hud');
   hud.innerHTML = '';
   const B = innerWidth, H = innerHeight;
   const meine = vorschau || !rennen ? [] : eigeneSichtAutos();
   const imRennen = rennen && !vorschau && (modus === 'rennen' || modus === 'ergebnis' || modus === 'cup');
-  const alt = sichten;
+  const alt = sichten, schrift = (b, h, f = 1) => Math.max(12, Math.min(34, Math.min(b * 1.25, h) * 0.0275 * f)); // Schriftgröße der Tafeln nach Bildgröße
   if (festeAnsicht()) {
     const s = alt[0] && alt[0].festKamera ? alt[0] : { kamera: new THREE.PerspectiveCamera(38, 1, 2, 1500), festKamera: true, fest: null };
     Object.assign(s, { x: 0, y: 0, b: B, h: H, auto: null, autos: meine, festAn: true, teile: null, felder: [] });
@@ -267,20 +277,13 @@ function sichtenAnordnen() {
       // Je Fahrer eine Tafel in einer Ecke, dazu eine Marke über dem Auto
       const ecken = ['lo', 'ro', 'lu', 'ru'];
       meine.forEach((a, k) => {
-        const el = document.createElement('div'); el.className = `tafelchen ${ecken[k]}`; el.style.setProperty('--f', a.farbe);
-        el.innerHTML = `<div class="kopf"><b>${esc(a.name)}</b><span class="platz"></span></div><div class="zeile2"><span class="runde"></span><span class="zeit"></span></div><div class="item leer"></div><button class="weg" hidden aria-label="Gegenstand wegwerfen">✕</button><div class="meldung"></div>`;
-        hud.appendChild(el);
-        const marke = document.createElement('div'); marke.className = 'marke'; marke.style.setProperty('--f', a.farbe);
-        marke.textContent = meine.length > 1 ? `P${k + 1}` : '▼';
-        hud.appendChild(marke);
-        s.felder.push({ auto: a, el, marke, platz: el.querySelector('.platz'), runde: el.querySelector('.runde'), zeit: el.querySelector('.zeit'), item: el.querySelector('.item'), weg: el.querySelector('.weg'), meldung: el.querySelector('.meldung') });
-        el.querySelector('.weg')._auto = a;
+        s.felder.push(tafelBauen(a, hud, ecken[k], schrift(B, H, meine.length > 1 ? 0.7 : 1), meine.length > 1 ? 'P' + (k + 1) : ''));
       });
       const gross = document.createElement('div'); gross.className = 'gross-meldung'; hud.appendChild(gross);
       const stand = document.createElement('div'); stand.className = 'stand'; hud.appendChild(stand);
       s.gross = gross; s.stand = stand;
-      // Minikarte, wenn die Kamera näher dran ist („Von oben“). Sie wird erst gezeichnet, wenn die Blickrichtung feststeht.
-      if (einst.ansicht === 0) {
+      // Minikarte. Sie wird erst gezeichnet, wenn die Blickrichtung feststeht.
+      {
         const c = document.createElement('canvas'); c.id = 'karte';
         if (meine.length <= 1) { c.style.right = '1.5%'; c.style.top = '2%'; } else { c.style.left = '50%'; c.style.bottom = '2%'; c.style.transform = 'translateX(-50%)'; }
         hud.appendChild(c);
@@ -302,13 +305,12 @@ function sichtenAnordnen() {
     Object.assign(s, { x, y, b, h, auto: meine[k] || null, uebersicht: n === 3 && k === 3, festAn: false });
     if (s.auto !== alt[k]?.auto) s.pos = null;
     if (imRennen) {
-      const el = document.createElement('div'); el.className = 'sicht';
+      const el = document.createElement('div'); el.className = 'sicht' + (n > 1 ? ' geteilt' : '');
       Object.assign(el.style, { left: x + 'px', top: y + 'px', width: b + 'px', height: h + 'px' });
       if (s.auto) {
-        el.innerHTML = `<div class="platz"></div><div class="runde"></div><div class="item leer"></div><button class="weg" hidden aria-label="Gegenstand wegwerfen">✕</button><div class="zeit"></div><div class="tempo"></div><div class="meldung"></div>` +
-          (n > 1 ? `<div class="name" style="background:${s.auto.farbe}">${esc(s.auto.name)}</div>` : '');
-        el.querySelector('.weg')._auto = s.auto;
-        s.teile = { platz: el.querySelector('.platz'), runde: el.querySelector('.runde'), item: el.querySelector('.item'), weg: el.querySelector('.weg'), zeit: el.querySelector('.zeit'), tempo: el.querySelector('.tempo'), meldung: el.querySelector('.meldung') };
+        el.innerHTML = `<div class="tempo"></div><div class="meldung"></div>`;
+        s.teile = { tempo: el.querySelector('.tempo'), meldung: el.querySelector('.meldung') };
+        s.feld = tafelBauen(s.auto, el, n > 2 ? ['lo', 'ro', 'lu', 'ru'][k] : n === 2 && k && B >= H ? 'ro' : 'lo', schrift(b, h, n > 1 ? 0.95 : 1), '');
       }
       hud.appendChild(el); s.el = el;
     }
@@ -319,7 +321,7 @@ function sichtenAnordnen() {
     const c = document.createElement('canvas'); c.id = 'karte';
     const g = Math.round(Math.min(B, H) * (n === 1 ? 0.26 : 0.2));
     c.width = g * pixel; c.height = g * pixel; c.style.width = c.style.height = g + 'px';
-    if (n === 1) { c.style.left = '2%'; c.style.bottom = '2%'; } else if (n === 3) { c.style.left = (B * 0.75 - g / 2) + 'px'; c.style.top = (H * 0.75 - g / 2) + 'px'; } else { c.style.left = (B / 2 - g / 2) + 'px'; c.style.top = (H / 2 - g / 2) + 'px'; }
+    if (n === 1) { c.style.right = '1.5%'; c.style.top = '2%'; } else if (n === 3) { c.style.left = (B * 0.75 - g / 2) + 'px'; c.style.top = (H * 0.75 - g / 2) + 'px'; } else { c.style.left = (B / 2 - g / 2) + 'px'; c.style.top = (H / 2 - g / 2) + 'px'; }
     hud.appendChild(c);
     karteVorbereiten(c);
   } else karteDaten = null;
@@ -383,6 +385,7 @@ const zeitText = (z) => { if (!z) return '–'; const m = Math.floor(z / 60), s 
 // ---------- Ein Schritt im Rennen ----------
 function meldung(auto, text, dauer = 1.5, klein = false) {
   if (!rennen) return;
+  const alt = rennen.meldungen.get(auto.id); if (klein && alt && !alt.klein && alt.bis > rennen.zeit) return; // „Letzte Runde!“ bleibt stehen
   rennen.meldungen.set(auto.id, { text, bis: rennen.zeit + dauer, klein });
 }
 
@@ -473,7 +476,7 @@ function rennSchritt(dt) {
         if (a.mein) { ton.ziel(); meldung(a, 'Ziel!', 99); rekordMerken(a); }
         if (!r.ersterImZiel && !a.ki) r.ersterImZiel = zeit;
       } else if (a.mein && nr > 1) {
-        if (nr === r.runden) { meldung(a, 'Letzte Runde!', 2); ton.runde(true); } else { meldung(a, `Runde ${nr}`, 1.5, true); ton.runde(); }
+        if (nr === r.runden) { meldung(a, 'Letzte Runde!', 2); ton.runde(true); } else { meldung(a, `Runde ${nr} von ${r.runden}`, 1.8, true); ton.runde(); }
       }
     }
     if (a.mein && a.falsch > 1.2) meldung(a, 'Falsche Richtung!', 0.3, true);
@@ -718,17 +721,18 @@ function festeKamera(s, t, dt) {
   const ox = -f.richtung.x, oz = -f.richtung.z, ol = Math.hypot(ox, oz) || 1, oben = { x: ox / ol, z: oz / ol }, rechts = { x: -oben.z, z: oben.x };
   const neig = Math.asin(Math.min(1, f.richtung.y));
   const halbH0 = f.abstand * Math.tan((f.fov * Math.PI) / 360), halbB0 = halbH0 * aspect, halbT0 = halbH0 / Math.sin(neig);
-  // Näher dran („Von oben“): so weit hinein, dass alle eigenen Autos mit Rand ins Bild passen
+  // So weit hinein, dass alle eigenen Autos mit Rand ins Bild passen
   const autos = (s.autos || []).filter((a) => !a.fertig);
-  const nah = einst.ansicht === 0 && rennen && !vorschau && autos.length;
+  const nah = rennen && !vorschau && autos.length;
   let zoomZiel = 1, mx = f.ziel.x, mz = f.ziel.z, my = f.ziel.y;
   if (nah) {
     let r0 = 1e9, r1 = -1e9, o0 = 1e9, o1 = -1e9;
+    const seit = halbB0 * f.zoom * 0.5; // im schmalen Bild rückt der Blick seitlich nur so weit voraus, dass das Auto gut im Bild bleibt
     for (const a of autos) for (const v of vorausblick(a, dt)) {
-      const dx = a.x + v.x - f.ziel.x, dz = a.z + v.z - f.ziel.z, r = dx * rechts.x + dz * rechts.z, o = dx * oben.x + dz * oben.z;
+      const vr = v.x * rechts.x + v.z * rechts.z, ab = Math.max(-seit, Math.min(seit, vr)) - vr, dx = a.x + v.x + rechts.x * ab - f.ziel.x, dz = a.z + v.z + rechts.z * ab - f.ziel.z, r = dx * rechts.x + dz * rechts.z, o = dx * oben.x + dz * oben.z;
       r0 = Math.min(r0, r); r1 = Math.max(r1, r); o0 = Math.min(o0, o); o1 = Math.max(o1, o);
     }
-    const rand = 24, halb = (s.b < s.h ? 52 : 41) + 7 * Math.min(1, Math.max(...autos.map((a) => a.tempo)) / 34); // so viele Einheiten sieht man mindestens nach oben und unten, bei Tempo mehr
+    const rand = autos.length > 1 ? 19 : 14, halb = (s.b < s.h ? 33 : 24) + 4 * Math.min(1, Math.max(...autos.map((a) => a.tempo)) / 34); // so viele Einheiten sieht man mindestens nach oben und unten, bei Tempo mehr
     zoomZiel = Math.min(1, Math.max(halb / halbH0, ((r1 - r0) / 2 + rand) / halbB0, ((o1 - o0) / 2 + rand) / halbT0));
     // Mitte zu den Autos, aber nie über den Rand der Gesamtansicht hinaus
     const z = f.zoom, rm = Math.max(-halbB0 * (1 - z), Math.min(halbB0 * (1 - z), (r0 + r1) / 2)), om = Math.max(-halbT0 * (1 - z), Math.min(halbT0 * (1 - z), (o0 + o1) / 2));
@@ -753,10 +757,13 @@ function festeKamera(s, t, dt) {
 function kameraFuehren(s, dt, t = performance.now() / 1000) {
   if (s.festAn) { festeKamera(s, t, dt); return; }
   const cam = s.kamera, a = s.auto;
-  if (cam.view && cam.view.enabled) { cam.clearViewOffset(); if (s.fest) s.fest = null; }
-  cam.aspect = s.b / Math.max(1, s.h);
-  cam.fov = cam.aspect < 0.8 ? 70 : 55;
+  // Hochkant liegt unten die Touch-Steuerung der CoMsole: Das Bild endet darüber
+  const frei = document.body.classList.contains('kreuz') && s.b < s.h * 1.2 && sichten.length === 1 ? Math.max(0.3, (innerHeight - KREUZ_HOEHE) / innerHeight) : 1;
+  s.fest = null; s.frei = frei; s.schub = (s.schub || 0) + ((a && a.turbo > 0 ? 1 : 0) - (s.schub || 0)) * (1 - Math.exp(-dt * 5));
+  cam.aspect = s.b / Math.max(1, s.h * frei);
+  cam.fov = (cam.aspect < 0.8 ? 72 : 60) + s.schub * 7; // im Turbo reißt das Bild ein wenig auf
   cam.near = 0.5; cam.far = 900;
+  if (frei < 1) cam.setViewOffset(s.b, s.h * frei, 0, 0, s.b, s.h); else if (cam.view?.enabled) cam.clearViewOffset();
   cam.updateProjectionMatrix();
   if (s.uebersicht || !a) { // Blick von oben auf die ganze Strecke
     const gz = spiel.strecke.grenzen, w = Math.max(gz.maxX - gz.minX, gz.maxZ - gz.minZ);
@@ -765,13 +772,14 @@ function kameraFuehren(s, dt, t = performance.now() / 1000) {
   }
   if (s.pos === null) { s.w = a.winkel; s.pos = new THREE.Vector3(); }
   if (a.dreh <= 0) { let dw = a.winkel - s.w; while (dw > Math.PI) dw -= 2 * Math.PI; while (dw < -Math.PI) dw += 2 * Math.PI; s.w += dw * Math.min(1, dt * 3.2); }
-  const hoch = einst.ansicht === 3;
-  const abstand = hoch ? 13 : 12.5, hoehe = hoch ? 27 : 11.5, vor = hoch ? 10 : 8;
-  const ziel = new THREE.Vector3(a.x - Math.sin(s.w) * abstand, Math.max(a.y, a.hoehe) + hoehe, a.z - Math.cos(s.w) * abstand);
+  // Direkt dahinter und tief, wie im Kart. Hinter einer Kuppe liegt die Bahn höher als das Auto: Die Kamera bleibt immer darüber
+  const st = spiel.strecke, abstand = 9.2, hoehe = 5.1, vor = 9; let grund = Math.max(a.y, a.hoehe);
+  for (let k = 1; k <= 4; k++) { const p = st.P[(a.i - k + st.N) % st.N]; if (Math.abs(p.y - grund) < 6) grund = Math.max(grund, p.y - 1.6); }
+  const ziel = new THREE.Vector3(a.x - Math.sin(s.w) * abstand, grund + hoehe, a.z - Math.cos(s.w) * abstand);
   if (s.pos.lengthSq() === 0) s.pos.copy(ziel);
-  s.pos.lerp(ziel, 1 - Math.exp(-dt * 7));
+  const kw = 1 - Math.exp(-dt * 13); s.pos.x += (ziel.x - s.pos.x) * kw; s.pos.z += (ziel.z - s.pos.z) * kw; s.pos.y += (ziel.y - s.pos.y) * (1 - Math.exp(-dt * 7));
   cam.position.copy(s.pos);
-  cam.lookAt(a.x + Math.sin(s.w) * vor, a.y + 0.6, a.z + Math.cos(s.w) * vor);
+  cam.lookAt(a.x + Math.sin(s.w) * vor, a.y + 1.7, a.z + Math.cos(s.w) * vor);
 }
 
 // ---------- HUD ----------
@@ -801,7 +809,7 @@ function itemZeigen(el, a, knopf = false) {
     html = symbol(art) + (it.munition > 1 && !rollt ? `<b>×${it.munition}</b>` : a.haelt ? '<b>▼</b>' : ''); // ▼: hängt hinten dran
   }
   if (el._html !== html) { el.innerHTML = html; el._html = html; }
-  if (el.className !== klasse) el.className = klasse;
+  if (el._k !== klasse) { el._k = klasse; el.className = klasse; }
   el.style.borderColor = rand;
   if (knopf && knopf.hidden !== (!it || a.fertig)) knopf.hidden = !it || a.fertig;
 }
@@ -824,9 +832,10 @@ function warnungZeigen(halter, a, kamera, b, h, rand, tafel) {
   if (el._aus !== w.aus) { el._aus = w.aus; el.innerHTML = symbol(w.aus) + '<b style="position:absolute;right:-0.15em;top:-0.35em;font:900 clamp(20px,4.6vmin,42px) system-ui;color:#ffe04a;text-shadow:0 2px 0 #000,0 0 4px #000">!</b>'; el.firstChild.style.cssText = 'width:72%;height:72%;filter:drop-shadow(0 2px 2px #0009)'; }
   el.style.display = 'grid';
   let x = b / 2, y = h * 0.86;
-  if (!rand) {
+  if (rand) { v3.set(a.x, a.y + 1, a.z).project(kamera); x = Math.max(40, ((v3.x + 1) / 2) * b - Math.min(h, b) * 0.24); y = ((1 - v3.y) / 2) * h; }
+  else {
     v3.set(a.x, a.y + 1, a.z).project(kamera); const ax = ((v3.x + 1) / 2) * b, ay = ((1 - v3.y) / 2) * h;
-    v3.set(w.x, w.y + 1, w.z).project(kamera); let dx = ((v3.x + 1) / 2) * b - ax, dy = ((1 - v3.y) / 2) * h - ay; const l = Math.hypot(dx, dy) || 1, weit = Math.min(h, b) * 0.15;
+    v3.set(w.x, w.y + 1, w.z).project(kamera); let dx = ((v3.x + 1) / 2) * b - ax, dy = ((1 - v3.y) / 2) * h - ay; const l = Math.hypot(dx, dy) || 1, weit = Math.min(h, b) * 0.25;
     x = Math.max(50, Math.min(b - 50, ax + (dx / l) * weit)); y = Math.max(50, Math.min(h - 50, ay + (dy / l) * weit));
   }
   const eile = Math.max(0, 1 - w.sek / 3), puls = 1 + Math.abs(Math.sin(rennen.zeit * (5 + eile * 13))) * (0.12 + eile * 0.2);
@@ -841,29 +850,56 @@ function spulbildZeigen(halter, a) {
   const t = rennen.zeit; el.children[0].style.top = `${100 - ((t * 190) % 115)}%`; el.children[1].style.top = `${(t * 330) % 100}%`; el.children[2].style.opacity = Math.floor(t * 9) % 3 ? 1 : 0.35;
   el.style.transform = `translateX(${Math.sin(t * 97) * 5}px)`; el.style.opacity = Math.min(1, a.flimmer * 5);
 }
+const schreib = (el, t) => { if (el._t !== t) { el._t = t; el.innerHTML = t; } };
+const anstossen = (el, klasse) => { el.classList.remove(klasse); void el.offsetWidth; el.classList.add(klasse); }; // Animation neu starten
+// Tafel und Schild eines Fahrers. s: seine Sicht. Rangwechsel, neuer Gegenstand und neue Runde springen kurz auf
+function feldZeichnen(f, s, dt) {
+  const a = f.auto, letzte = a.runde >= rennen.runden && !a.fertig && rennen.runden > 1, ru = Math.max(1, Math.min(rennen.runden, a.runde)), it = a.items[0], fest = it && !(a.itemRoll > 0) ? it.art : '';
+  for (const [el, lang] of [[f.platz, 1], [f.amPlatz, 0]]) { schreib(el, `${a.rang}<small>.${lang ? `<em>/${spiel.autos.length}</em>` : ''}</small>`); const k = 'platz p' + Math.min(4, a.rang); if (el._k !== k) { el._k = k; el.className = k; } }
+  schreib(f.runde, a.fertig ? '<b>IM ZIEL</b>' : letzte ? `<small>Letzte</small> <b>${ru}/${rennen.runden}</b>` : `<small>Runde</small> <b>${ru}/${rennen.runden}</b>`);
+  schreib(f.amRunde, a.fertig ? 'Ziel' : `<small>Runde</small>${ru}/${rennen.runden}`);
+  f.el.classList.toggle('letzte', letzte); f.am.classList.toggle('letzte', letzte);
+  schreib(f.zeit, zeitText(a.fertig ? a.zielZeit : rennen.zeit));
+  itemZeigen(f.item, a, f.weg); itemZeigen(f.amItem, a);
+  if (f.rang && f.rang !== a.rang && rennen.zeit > 1.5) { const k = a.rang < f.rang ? 'vor' : 'rueck'; for (const el of [f.platz, f.amPlatz]) { el.classList.remove('vor', 'rueck'); anstossen(el, k); } }
+  if (f.ru && f.ru !== a.runde) { anstossen(f.runde, 'neu'); anstossen(f.amRunde, 'neu'); }
+  if (fest && f.fest !== fest) { anstossen(f.item, 'da'); anstossen(f.amItem, 'da'); schreib(f.was, esc(ITEMS[fest].name)); anstossen(f.was, 'an'); }
+  if (!it) f.was.classList.remove('an');
+  f.rang = a.rang; f.ru = a.runde; f.fest = fest;
+  // Das Schild hängt hinter dem Auto (in der Totale: gegen die Fahrtrichtung), so verdeckt es nie, was kommt
+  const sh = s.h * (s.frei || 1), bild = (x, y, z) => { v3.set(x, y, z).project(s.kamera); return [((v3.x + 1) / 2) * s.b, ((1 - v3.y) / 2) * s.h]; };
+  const [ax, ay] = bild(a.x, a.y + 0.8, a.z), [bx, by] = bild(a.x - Math.sin(a.winkel) * 3, a.y + 0.8, a.z - Math.cos(a.winkel) * 3), gr = Math.hypot(...bild(a.x + s.kamera.matrixWorld.elements[0] * 2.6, a.y + 0.8 + s.kamera.matrixWorld.elements[1] * 2.6, a.z + s.kamera.matrixWorld.elements[2] * 2.6).map((v, k) => v - (k ? ay : ax)));
+  const soll = s.festAn ? Math.atan2(by - ay, bx - ax) : Math.PI / 2; if (f.w === null) f.w = soll;
+  let d = soll - f.w; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; f.w += d * (1 - Math.exp(-dt * 3.5));
+  const hb = f.am.offsetWidth / 2, hh = f.am.offsetHeight / 2, c = Math.cos(f.w), n = Math.sin(f.w), weit = gr * (s.festAn ? 1.15 : 0.62) + Math.min(hb / Math.max(1e-3, Math.abs(c)), hh / Math.max(1e-3, Math.abs(n)));
+  const x = Math.max(hb + 6, Math.min(s.b - hb - 6, ax + c * weit)), y = Math.max(hh + 6, Math.min(sh - hh - 6, ay + n * weit));
+  f.x = x; f.y = y; f.hb = hb; f.hh = hh; if (!s.festAn) schildSetzen(f, 0, dt);
+  f.am.classList.toggle('ziel', !!a.fertig);
+}
+function schildSetzen(f, soll, dt) { f.ab = (f.ab || 0) + (soll - (f.ab || 0)) * (1 - Math.exp(-dt * 8)); f.am.style.transform = `translate(${f.x.toFixed(1)}px, ${(f.y + f.ab).toFixed(1)}px) translate(-50%, -50%)`; }
+// Fahren mehrere dicht beisammen, rücken ihre Schilder auseinander
+function schilderOrdnen(l, dt) {
+  const y = l.map((f) => f.y);
+  for (let r = 0; r < 6; r++) for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) { const a = l[i], b = l[j]; if (a.auto.fertig || b.auto.fertig || Math.abs(a.x - b.x) > a.hb + b.hb + 2) continue; const d = y[i] - y[j] - 0.01, eng = a.hh + b.hh + 5 - Math.abs(d); if (eng > 0) { const v = (Math.sign(d) * eng) / 2; y[i] += v; y[j] -= v; } }
+  l.forEach((f, k) => schildSetzen(f, y[k] - f.y, dt));
+}
+let hudUhr = 0;
 function hudZeichnen() {
   if (!rennen || vorschau) return;
-  const n = spiel.autos.length;
-  const start = startText();
+  const start = startText(), jetzt = performance.now(), dt = Math.min(0.1, (jetzt - hudUhr) / 1000); hudUhr = jetzt;
   for (const s of sichten) {
     if (s.festAn) {
       if (!s.gross) continue;
-      if (s.gross.textContent !== start) s.gross.textContent = start;
+      const allein = s.felder.length === 1; s.frei = s.fest ? Math.min(1, (s.b / s.h) / s.fest.aspect) : 1;
       for (const f of s.felder) {
-        const a = f.auto;
-        f.platz.innerHTML = `${a.rang}<small>/${n}</small>`;
-        f.runde.textContent = a.fertig ? 'IM ZIEL' : `Runde ${Math.max(1, Math.min(rennen.runden, a.runde))}/${rennen.runden}`;
-        f.zeit.textContent = zeitText(a.fertig ? a.zielZeit : rennen.zeit);
-        itemZeigen(f.item, a, f.weg);
-        const [text, klein] = meldungVon(a);
-        if (f.meldung.textContent !== text) f.meldung.textContent = text;
-        f.meldung.className = 'meldung' + (klein ? ' klein' : '');
-        // Marke über dem Auto
-        v3.set(a.x, a.y + 2.6 + (a.aufbau || 0), a.z).project(s.kamera); // aufbau: so hoch steht gerade etwas auf dem Dach
-        f.marke.style.transform = `translate(${((v3.x + 1) / 2) * s.b}px, ${((1 - v3.y) / 2) * s.h}px) translate(-50%, -100%)`;
+        const a = f.auto, [text, klein] = meldungVon(a); feldZeichnen(f, s, dt);
+        if (!allein) { if (f.meldung.textContent !== text) f.meldung.textContent = text; f.meldung.className = 'meldung' + (klein ? ' klein' : ''); }
+        else { const t = start || text; if (s.gross.textContent !== t) { s.gross.textContent = t; if (t) anstossen(s.gross, 'auf'); } s.gross.classList.toggle('klein', !start); }
         const halter = (f.zeichen ||= f.el.parentNode.appendChild(Object.assign(document.createElement('div'), { style: 'position:absolute;inset:0;pointer-events:none' })));
-        warnungZeigen(halter, a, s.kamera, s.b, s.h, false, f.el); if (s.felder.length === 1) spulbildZeigen(halter, a);
+        warnungZeigen(halter, a, s.kamera, s.b, s.h, false, f.el); if (allein) spulbildZeigen(halter, a);
       }
+      schilderOrdnen(s.felder, dt);
+      if (!allein && s.gross.textContent !== start) s.gross.textContent = start;
       // Rangliste am Rand
       const html = [...spiel.autos].sort((a, b) => a.rang - b.rang).map((a) => `<div class="${a.mein ? 'ich' : ''}"><i style="background:${a.farbe}"></i>${a.rang}. ${esc(a.name)}${a.fertig ? ' ✓' : ''}</div>`).join('');
       if (s.stand._html !== html) { s.stand.innerHTML = html; s.stand._html = html; }
@@ -871,13 +907,9 @@ function hudZeichnen() {
     }
     const a = s.auto, t = s.teile;
     if (!a || !t) continue;
-    t.platz.innerHTML = `${a.rang}<small>.</small><small>/${n}</small>`;
-    t.runde.textContent = a.fertig ? 'IM ZIEL' : `RUNDE ${Math.max(1, Math.min(rennen.runden, a.runde))}/${rennen.runden}`;
-    const rz = a.fertig ? a.zielZeit : rennen.zeit;
-    t.zeit.innerHTML = `${zeitText(rz)}${a.besteRunde ? `<br><small>Beste ${zeitText(a.besteRunde)}</small>` : ''}`;
-    t.tempo.innerHTML = `${Math.round(a.tempo * 1.6)}<small> km/h</small>`;
-    itemZeigen(t.item, a, t.weg);
-    warnungZeigen(s.el, a, s.kamera, s.b, s.h, true, null); spulbildZeigen(s.el, a);
+    feldZeichnen(s.feld, s, dt);
+    schreib(t.tempo, `${Math.round(a.tempo * 1.6)}<small> km/h</small>`);
+    warnungZeigen(s.el, a, s.kamera, s.b, s.h, true, s.feld.el); spulbildZeigen(s.el, a);
     let [text, klein] = meldungVon(a);
     if (start) { text = start; klein = false; }
     if (t.meldung.textContent !== text) t.meldung.textContent = text;
@@ -1038,13 +1070,13 @@ function seiteOptionen(punkt) {
   const zeile = (was, pad, tast) => `<tr><td>${was}</td><td>${pad}</td><td>${tast}</td></tr>`, P = M.taste, T = (t) => M.taste(t, false);
   return '<div class="blatt optionen">' + kopf(punkt, 'Optionen', () => { sichern('einst', einst); modus = 'titel'; zuFeld('optionen'); }) + '<div class="rolle zwei"><div class="spalte"><h3>Bild</h3>' +
     band('Grafik', ['Schnell', 'Schön', 'Ultra'], einst.grafik, (v) => { einst.grafik = v; groesse(); }, { id: 'grafik' }) +
-    band('Kamera', ['Nah oben', 'Ganze Strecke', 'Hinter dem Auto', 'Mitfahren'], einst.ansicht, (v) => { einst.ansicht = v; }) +
+    band('Kamera', ANSICHTEN, einst.ansicht, (v) => { einst.ansicht = v; }) +
     '<h3>Ton</h3>' + tonFelder(punkt) + '<h3>Fahren</h3>' +
-    band('Lenkung', LENKUNGEN, einst.ansicht <= 1 ? einst.lenkung : 1, (v) => { einst.lenkung = v; }, { aus: einst.ansicht > 1 }) +
+    band('Lenkung', LENKUNGEN, einst.ansicht === 0 ? einst.lenkung : 1, (v) => { einst.lenkung = v; }, { aus: einst.ansicht === 1 }) +
     band('Gas', ['Selbst', 'Automatisch'], einst.autoGas ? 1 : 0, (v) => { einst.autoGas = !!v; }) +
     band('Aufholhilfe', ['Aus', 'Normal', 'Stark'], Math.max(0, HILFEN.indexOf(einst.hilfe)), (v) => { einst.hilfe = HILFEN[v]; }) +
     `</div><div class="spalte"><h3>Steuerung</h3><table class="belegung"><tr><th></th><th>Controller</th><th>Tastatur</th></tr>` +
-    zeile('Lenken', kompass() ? 'Stick zeigt die Richtung' : 'Stick', `${T('←')}${T('→')}`) + zeile('Gas', kompass() ? `Stick, ${P('A')}` : P('A'), kompass() ? 'Pfeiltasten' : T('↑')) + zeile('Bremse', P('B'), kompass() ? T('X') : T('↓')) + zeile('Gegenstand', P('X'), T('Leer')) + zeile('Hinterherziehen', `${P('X')} halten`, `${T('Leer')} halten`) + zeile('Wegwerfen', P('LB'), T('Q')) + zeile('Zurück auf die Bahn', P('Y'), T('R')) + zeile('Pause', P('START'), T('Esc')) +
+    zeile('Lenken', kompass() ? 'Stick zeigt die Richtung' : 'Stick', `${T('←')}${T('→')}`) + zeile('Gas', kompass() ? `Stick, ${P('A')}` : P('A'), kompass() ? 'Pfeiltasten' : T('↑')) + zeile('Bremse', P('B'), kompass() ? T('X') : T('↓')) + zeile('Gegenstand', P('X'), T('Leer')) + zeile('Hinterherziehen', `${P('X')} halten`, `${T('Leer')} halten`) + zeile('Wegwerfen', P('LB'), T('Q')) + zeile('Zurück auf die Bahn', P('Y'), T('R')) + zeile('Kamera wechseln', P('SELECT'), T('C')) + zeile('Pause', P('START'), T('Esc')) +
     '</table><p class="still">Motorgeräusch: Akkuschrauber-Aufnahme „Drill 1“ von dklon (opengameart.org, CC-BY 3.0)</p></div></div>' + tippZeile([[['◀', '▶'], 'Umstellen'], ['B', 'Fertig']]) + '</div>';
 }
 
@@ -1081,11 +1113,12 @@ function autoWechseln(k, r) {
   meldSenden(); lobbySenden();
 }
 
+function ansichtWechseln(v = 1 - einst.ansicht) { einst.ansicht = v; sichern('einst', einst); sichtenAnordnen(); }
 function pauseMenue(folgen = false) {
   menuePunkte = []; const punkt = (inhalt, aktion, extra = {}) => { menuePunkte.push({ aktion, ...extra }); const k = menuePunkte.length - 1; return `<div class="feld ${extra.klasse || ''}${k === pauseWahl ? ' an' : ''}" data-k="${k}">${inhalt}</div>`; };
   let h = `<div class="blatt pause">${kopf(punkt, 'Pause', null)}<div class="rolle">` + punkt('<b>Weiterfahren</b>', () => { pause = false; sichern('einst', einst); menueAus(); }, { klasse: 'knopf stark' });
   if (chef() || !inRunde()) h += '<div class="paar">' + punkt('<b>Neu starten</b>', () => losFahren(true), { klasse: 'knopf' }) + punkt('<b>Rennen beenden</b>', () => { runde.sende({ t: 'abbruch' }); cup = null; zurAuswahl(false); }, { klasse: 'knopf' }) + '</div>';
-  h += tonFelder(punkt) + `</div>${alleHier() ? '' : '<p class="still">In der Runde fahren die anderen weiter.</p>'}${tippZeile([['A', 'Auswählen'], ['B', 'Weiterfahren']])}</div>`;
+  h += punkt(M.wahlband('Kamera', ANSICHTEN, einst.ansicht), (r, o) => ansichtWechseln(o ?? 1 - einst.ansicht), { werte: true, klasse: 'zeile mitband' }) + tonFelder(punkt) + `</div>${alleHier() ? '' : '<p class="still">In der Runde fahren die anderen weiter.</p>'}${tippZeile([['A', 'Auswählen'], ['B', 'Weiterfahren']])}</div>`;
   menueEl.className = 's-pause'; M.einsetzen(menueEl, h, 'pause', folgen);
 }
 
@@ -1158,6 +1191,7 @@ function menueEingabe(dt) {
   const quellen = ein.quellen();
   for (const q of quellen) if (Object.values(ein.jetzt.get(q) || {}).some((v) => v === true)) { const art = q === 'tastatur' ? 'taste' : 'pad'; if (art !== eingabeArt) { eingabeArt = art; if (modus !== 'rennen') zeigeMenue(); } }
   if (modus === 'rennen') {
+    if (!pause) for (const q of quellen) if (ein.gedrueckt(q, 'blick') && (q === 'tastatur' || lokale.some((l) => l.quelle === q))) { ton.klick(); ansichtWechseln(); break; }
     for (const q of quellen) {
       if (!ein.gedrueckt(q, 'start')) continue;
       if (!lokale.some((l) => l.quelle === q) && q !== 'tastatur') continue;
@@ -1519,19 +1553,28 @@ function freieSicht(dt) {
   for (const k of spiel.kisten) if (f.fehlt(k.i)) k.mesh.visible = false;
   for (const l of [st.turbos, st.hindernisse]) for (const x of l) x.mesh.visible = !f.fehlt(x.i);
 }
+// Hinter dem Auto: Wer sich zwischen Kamera und eigenes Auto schiebt, fehlt in diesem Bild, sonst sieht man das eigene Auto nicht mehr
+const vornV = new THREE.Vector3();
+function ohneVerdecker(s, zeichne) {
+  const a = s.auto; if (!a) { zeichne(); return; }
+  const c = s.kamera.position, weg = []; s.kamera.getWorldDirection(vornV);
+  const tiefe = (b) => (b.x - c.x) * vornV.x + (b.y + 0.8 - c.y) * vornV.y + (b.z - c.z) * vornV.z, t0 = tiefe(a), qx = Math.cos(s.w), qz = -Math.sin(s.w);
+  for (const b of spiel.autos) { if (b === a) continue; const t = tiefe(b); if (t > t0 - 2.4 || t < -4 || Math.abs((b.x - a.x) * qx + (b.z - a.z) * qz) > 4.2) continue; for (const o of [b.modell.wurzel, b.modell.fleck]) if (o.visible) { o.visible = false; weg.push(o); } }
+  try { zeichne(); } finally { for (const o of weg) o.visible = true; }
+}
 function zeichnen(t, dt) {
   if (!spiel.strecke) return;
   // Schatten im ganzen Zimmer sind teuer: je nach Grafikstufe nur jedes zweite Bild neu
   renderer.shadowMap.autoUpdate = einst.grafik > 1; if (einst.grafik === 1 && (schattenTakt = !schattenTakt)) renderer.shadowMap.needsUpdate = true;
   freieSicht(dt);
   const B = innerWidth, H = innerHeight; if (sichten[0]?.kamera) spiel.strecke.sicht?.(sichten.map((s) => s.kamera));
-  if (sichten.length === 1 && (sichten[0].festAn || vorschau || !rennen)) {
+  if (sichten.length === 1 && (sichten[0].festAn || sichten[0].auto || vorschau || !rennen)) {
     const s = sichten[0];
     if (s.festAn) festeKamera(s, t, dt); else kameraFuehren(s, dt, t);
     renderer.setViewport(0, 0, B, H);
     effekte.skala(s.h * pixel, s.kamera.fov);
     blickSetzen(s.kamera, vorschau ? [] : spiel.autos.filter((a) => a.mein));
-    bildwerk.zeichne(szene, s.kamera);
+    bildwerk.miniatur(s.festAn); if (s.festAn) bildwerk.zeichne(szene, s.kamera); else ohneVerdecker(s, () => bildwerk.zeichne(szene, s.kamera));
     return;
   }
   renderer.setScissorTest(true);
@@ -1541,7 +1584,7 @@ function zeichnen(t, dt) {
     renderer.setViewport(x, y, s.b, s.h); renderer.setScissor(x, y, s.b, s.h);
     effekte.skala(s.h * pixel, s.kamera.fov);
     blickSetzen(s.kamera, s.auto ? [s.auto] : []);
-    renderer.render(szene, s.kamera);
+    ohneVerdecker(s, () => renderer.render(szene, s.kamera));
   }
   renderer.setScissorTest(false);
   renderer.setViewport(0, 0, B, H);

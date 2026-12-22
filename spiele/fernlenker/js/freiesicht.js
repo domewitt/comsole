@@ -3,14 +3,15 @@
 //  2. Tische und Schränke, unter denen die eigene Bahn durchführt, sind wie ein Puppenhaus aufgeschnitten.
 //     Fährt man oben darauf, fehlt, was darüber hängt (Oberschränke, Abzugshaube, Lampe).
 //  3. Führt die eigene Bahn über sich selbst, fehlt oben genau das Stück, das gerade den Blick auf das eigene Auto verstellt.
+//  4. Fährt ein eigenes Auto in der Totale durch einen Tunnel, fehlt der Tunnel so lange.
 // Im Menü fliegt die Kamera durchs volle Zimmer: Dort ist nichts ausgeblendet.
 import * as THREE from 'three';
 
 // ---------- Schnitt: Was in diesen Kästen über der Schnitthöhe liegt, wird nicht gezeichnet ----------
 const LEER = () => new THREE.Vector4(0, 0, -1, -1);
-const schnitt = { value: Array.from({ length: 6 }, LEER) }, schnittY = { value: new Array(6).fill(1e6) }; // x0, z0, x1, z1 und Höhe
+const schnitt = { value: Array.from({ length: 7 }, LEER) }, schnittY = { value: new Array(7).fill(1e6) }; // x0, z0, x1, z1 und Höhe
 const nahWeg = { value: 0 }; // Was so dicht vor der Kamera steht (Lampenschirm, Stuhllehne), fehlt
-const KOPF = 'uniform vec4 schnitt[6]; uniform float schnittY[6]; uniform float nahWeg; varying vec3 vWelt;\nbool imSchnitt() { for (int i = 0; i < 6; i++) if (vWelt.y > schnittY[i] && vWelt.x > schnitt[i].x && vWelt.x < schnitt[i].z && vWelt.z > schnitt[i].y && vWelt.z < schnitt[i].w) return true; return false; }';
+const KOPF = 'uniform vec4 schnitt[7]; uniform float schnittY[7]; uniform float nahWeg; varying vec3 vWelt;\nbool imSchnitt() { for (int i = 0; i < 7; i++) if (vWelt.y > schnittY[i] && vWelt.x > schnitt[i].x && vWelt.x < schnitt[i].z && vWelt.z > schnitt[i].y && vWelt.z < schnitt[i].w) return true; return false; }';
 function einbauen(s, nah) {
   s.uniforms.schnitt = schnitt; s.uniforms.schnittY = schnittY; s.uniforms.nahWeg = nahWeg;
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWelt;').replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 w = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\n w = instanceMatrix * w;\n#endif\n vWelt = (modelMatrix * w).xyz; }');
@@ -58,6 +59,9 @@ function moebelDeckt(st, o, richtungen) {
   return y;
 }
 
+// Teile des Zimmers, unter denen eine Bahn durchführt und die kein Möbelkasten sind: [von, bis (Bahnpunkte), Rand ums Bahnstück, Höhe über der Bahn].
+// Sie fehlen in der Totale nur, solange ein eigenes Auto darunter fährt. Gemessen mit Strahlen von der Bahn zur Kamera
+const DECKEL = { 'bad/wannenrandoval': [[158, 192, 15, 3.4]], 'wohnzimmer/fernsehabend': [[128, 170, 24, 7], [215, 232, 16, 7]], 'garten/tischflug': [[134, 200, 24, 9]] };
 const STUECK = 6; // so viele Bahnpunkte (je knapp 3 Einheiten) bilden ein Stück der eigenen Hochbahn
 export class FreieSicht {
   constructor(st) {
@@ -68,7 +72,8 @@ export class FreieSicht {
     // Stücke der eigenen Bahn, die irgendwo über ihr selbst liegen. Nur sie werden einzeln gebaut
     this.stueck = new Uint8Array(st.N); this.stuecke = [];
     for (let j = 0; j < st.N; j++) { const q = st.P[j]; for (let i = 0; i < st.N; i++) { const p = st.P[i], dy = q.y - p.y; if (dy < 3 || Math.min((i - j + st.N) % st.N, (j - i + st.N) % st.N) < 9) continue; if (Math.hypot(q.x - p.x, q.z - p.z) < st.breite + 2 + dy * 0.75) { const k = Math.floor(j / STUECK); this.stueck.fill(1, k * STUECK, Math.min(st.N, (k + 1) * STUECK)); break; } } }
-    let nr = 0; for (let j = 0; j < st.N; j++) { if (!this.stueck[j]) continue; if (j % STUECK === 0 || !this.stueck[j - 1]) { nr++; this.stuecke.push({ nr, i: [], meshes: [], ruhe: 0, aus: false }); } this.stueck[j] = nr; this.stuecke[nr - 1].i.push(j); }
+    this.deckel = (DECKEL[st.raum.id + '/' + st.def.id] || []).map(([von, bis, rand, hoch]) => { const l = Array.from({ length: bis - von + 1 }, (_, k) => st.P[(von + k) % st.N]), X = l.map((p) => p.x), Z = l.map((p) => p.z); return { von, bis, y: Math.max(...l.map((p) => p.y)) + hoch, k: [Math.min(...X) - rand, Math.min(...Z) - rand, Math.max(...X) + rand, Math.max(...Z) + rand], ruhe: 0 }; }); this.deckelAn = null;
+    this.tunnels = []; let nr = 0; for (let j = 0; j < st.N; j++) { if (!this.stueck[j]) continue; if (j % STUECK === 0 || !this.stueck[j - 1]) { nr++; this.stuecke.push({ nr, i: [], meshes: [], ruhe: 0, aus: false }); } this.stueck[j] = nr; this.stuecke[nr - 1].i.push(j); }
   }
   // Zu welchem Stück gehört etwas an diesem Ort? 0: bleibt immer stehen
   teilVon(x, y, z, stuetze = false) {
@@ -76,12 +81,13 @@ export class FreieSicht {
     for (let i = 0; i < st.N; i++) { const p = st.P[i], dy = Math.abs(p.y - y); if (!stuetze && dy > 9) continue; const d = (p.x - x) ** 2 + (p.z - z) ** 2 + (stuetze ? 0 : dy * dy * 6); if (d < bd) { bd = d; best = i; } }
     return best < 0 ? 0 : this.stueck[best];
   }
+  tunnel(von, bis) { const t = { nr: 80 + this.tunnels.length, von, bis, meshes: [], ruhe: 0, aus: false }; this.tunnels.push(t); return t; }
   nachbar(n, teil) { this.nachbarn.push({ n, teil, deckt: this.richtungen.map((r) => bahnDeckt(this.st, n.P, this.st.breite / 2 + n.breite / 2 + 3, r)) }); }
 
   // Im Rennen (fest: Kamera von oben, sonst fährt sie mit) oder im Menü (rennen false)
   setze(rennen, fest) {
-    const art = rennen ? (fest ? 0 : 1) : -1; if (art === this.stand) return false; this.stand = art;
-    this.weg.clear(); for (const s of this.stuecke) { s.aus = false; for (const m of s.meshes) m.visible = true; }
+    const art = rennen ? (fest ? 0 : 1) : -1; if (art === this.stand) return false; this.stand = art; this.deckelAn = null; schnitt.value[6].copy(LEER()); schnittY.value[6] = 1e6;
+    this.weg.clear(); for (const s of [...this.stuecke, ...this.tunnels]) { s.aus = false; for (const m of s.meshes) m.visible = true; }
     for (const b of this.nachbarn) { const da = art < 0 || !b.deckt[art]; b.n.gruppe.visible = da; if (!da) this.weg.add(b.teil); }
     const l = art < 0 ? [] : moebel(this.st.raum).map((o) => { const auf = this.st.P.some((p) => Math.abs(p.y - o.h) < 1.5 && Math.abs(p.x - o.x) < o.b / 2 && Math.abs(p.z - o.z) < o.t / 2); if (auf) return [o, o.h + 20]; const y = o.hohl ? moebelDeckt(this.st, o, this.richtungen[art]) : null; return [o, y === null ? null : Math.min(o.h - 5, y + 11)]; }).filter(([, y]) => y !== null).sort((p, q) => q[0].b * q[0].t - p[0].b * p[0].t).slice(0, 6);
     for (let k = 0; k < 6; k++) { const [o, y] = l[k] || []; if (!o) { schnitt.value[k].copy(LEER()); schnittY.value[k] = 1e6; continue; } schnitt.value[k].set(o.x - o.b / 2 - 4, o.z - o.t / 2 - 4, o.x + o.b / 2 + 4, o.z + o.t / 2 + 4); schnittY.value[k] = y; }
@@ -91,7 +97,14 @@ export class FreieSicht {
 
   // Je Bild: Stücke der eigenen Hochbahn weglassen, die zwischen Kamera und der Strecke um ein eigenes Auto liegen. Gibt zurück, ob sich etwas geändert hat
   takt(blicke, dt) {
-    if (this.stand === null || this.stand < 0 || !this.stuecke.length) return false; const { st } = this, N = st.N, w2 = (st.breite + 4) ** 2; let neu = false;
+    if (this.stand === null || this.stand < 0) return false; const { st } = this, N = st.N, w2 = (st.breite + 4) ** 2; let neu = false;
+    const schalte = (s, aus) => { if (aus === s.aus) return; s.aus = aus; for (const m of s.meshes) m.visible = !aus; if (aus) this.weg.add(s.nr); else this.weg.delete(s.nr); neu = true; };
+    if (this.stand === 0 && this.deckel.length) {
+      for (const d of this.deckel) d.ruhe = blicke.some(({ auto }) => auto.i >= d.von - 3 && auto.i <= d.bis + 3) ? 0.3 : Math.max(0, d.ruhe - dt);
+      const an = this.deckel.reduce((m, d) => (d.ruhe > (m ? m.ruhe : 0) ? d : m), null);
+      if (an !== this.deckelAn) { this.deckelAn = an; if (an) { schnitt.value[6].set(...an.k); schnittY.value[6] = an.y; } else { schnitt.value[6].copy(LEER()); schnittY.value[6] = 1e6; } neu = true; }
+    }
+    if (this.stand === 0) for (const t of this.tunnels) { const drin = blicke.some(({ auto }) => (auto.i - (t.von - 4) + 2 * N) % N <= t.bis - t.von + 7); t.ruhe = drin ? 0.3 : Math.max(0, t.ruhe - dt); schalte(t, t.ruhe > 0); }
     for (const s of this.stuecke) {
       let deckt = false, meins = false; const mitte = s.i[s.i.length >> 1];
       for (const { auto } of blicke) if (Math.min((auto.i - mitte + N) % N, (mitte - auto.i + N) % N) <= STUECK + 3) meins = true;
@@ -99,7 +112,7 @@ export class FreieSicht {
         for (let v = -6; v <= 13 && !deckt; v++) { const p = st.P[(auto.i + v + N) % N], h = c.y - p.y; if (h < 4) continue;
           for (const j of s.i) { const q = st.P[j], t = (q.y - p.y) / h; if (t < 3 / h || t >= 1) continue; if ((p.x + (c.x - p.x) * t - q.x) ** 2 + (p.z + (c.z - p.z) * t - q.z) ** 2 < w2) { deckt = true; break; } } } }
       s.ruhe = deckt ? 0.35 : Math.max(0, s.ruhe - dt); const aus = !meins && s.ruhe > 0;
-      if (aus !== s.aus) { s.aus = aus; for (const m of s.meshes) m.visible = !aus; if (aus) this.weg.add(s.nr); else this.weg.delete(s.nr); neu = true; }
+      schalte(s, aus);
     }
     if (neu) this.neu = true; return neu;
   }
@@ -108,4 +121,4 @@ export class FreieSicht {
 }
 export const nahSetzen = (d) => { nahWeg.value = d; };
 // Für Aufnahmen außerhalb des Zimmers (Autobilder im Menü): kurz ohne jeden Schnitt zeichnen
-export function ohneSchnitt(zeichne) { const d = nahWeg.value, y = schnittY.value; nahWeg.value = 0; schnittY.value = new Array(6).fill(1e6); try { zeichne(); } finally { nahWeg.value = d; schnittY.value = y; } }
+export function ohneSchnitt(zeichne) { const d = nahWeg.value, y = schnittY.value; nahWeg.value = 0; schnittY.value = new Array(7).fill(1e6); try { zeichne(); } finally { nahWeg.value = d; schnittY.value = y; } }

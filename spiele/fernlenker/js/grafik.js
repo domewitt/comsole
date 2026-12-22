@@ -178,6 +178,9 @@ export class Bildwerk {
   // Schärfeband dorthin legen, wo die eigenen Autos sind (0 = unten, 1 = oben); ohne Autos in die Mitte
   fokus(y) { if (!this.composer) return; for (const p of [this.tiltH, this.tiltV]) { const m = p.uniforms.mitte; m.value += (Math.min(0.72, Math.max(0.28, y)) - m.value) * 0.12; } }
 
+  // Miniatur-Unschärfe oben und unten: nur für den Blick von oben. Direkt hinter dem Auto wäre die Bahn voraus unscharf
+  miniatur(an) { if (this.composer) this.tiltH.enabled = this.tiltV.enabled = an; }
+
   zeichne(szene, kamera) {
     if (!this.composer) { this.renderer.render(szene, kamera); return; }
     this.renderPass.scene = szene; this.renderPass.camera = this.verdeckung.blick = kamera;

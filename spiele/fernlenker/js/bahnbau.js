@@ -99,7 +99,7 @@ export class Bahnbauer {
   constructor(raum, grafik) { this.raum = raum; this.grafik = grafik; this.lager = new Map(); this.saeulen = new Map(); this.mat = musterMaterial({ side: THREE.DoubleSide }, grafik); this.mat.userData.spiegelt = true; this.mat.envMapIntensity = 0.55; this.linien = []; }
   // Alle Mittellinien des Zimmers, damit nichts auf einer Fahrbahn landet
   frei(x, y, z, mehr = 2.1) { for (const st of this.linien) { const w = (st.breite / 2 + mehr) ** 2; for (let i = 0; i < st.N; i += 2) { const p = st.P[i]; if (Math.abs(p.y - y) < 5 && (p.x - x) ** 2 + (p.z - z) ** 2 < w) return false; } } return true; }
-  legen(name, fein, x, y, z, w, o = {}) { const k = name + (fein ? '|1' : '|0'); if (!this.lager.has(k)) this.lager.set(k, []); this.lager.get(k).push([x, y, z, w, o.rx || 0, o.rz || 0, o.g || 1, o.h || 1, o.c || null, this.teilBei(x, y, z)]); }
+  legen(name, fein, x, y, z, w, o = {}) { const k = name + (fein ? '|1' : '|0'); if (!this.lager.has(k)) this.lager.set(k, []); this.lager.get(k).push([x, y, z, w, o.rx || 0, o.rz || 0, o.g || 1, o.h || 1, o.c || null, o.teil || this.teilBei(x, y, z)]); }
   // Teil: 0 bleibt immer stehen, 1–99 ein Stück der eigenen Hochbahn, ab 100 eine andere Bahn (siehe freiesicht.js)
   teilBei(x, y, z, stuetze) { return this.teil ? this.teil : this.frei1 ? this.frei1.teilVon(x, y, z, stuetze) : 0; }
 
@@ -362,14 +362,16 @@ const TUNNEL = {
 };
 function tunnel(bauer, st, art, fein, netz) {
   const T = TUNNEL[art]; if (!T) return; const g = (st.breite / 2 + WAND + 0.55) / 7, zz = zufallsquelle(5 + st.N), name = 'bogen_' + art, farben = (FERTIG[name + (fein ? '|1' : '|0')] ||= DINGE[name](+fein)).c;
+  const eigen = !bauer.teil && bauer.frei1 ? bauer.frei1 : null; // Tunnel der eigenen Bahn sind einzeln: Fährt man in der Totale hinein, fehlen sie (freiesicht.js)
   for (const [a, b] of st.def.tunnel || []) {
-    const von = Math.round(a * st.N), bis = Math.round(b * st.N) + (b < a ? st.N : 0), l = [], B = { st, netz, fein, bauer, zz };
+    const von = Math.round(a * st.N), bis = Math.round(b * st.N) + (b < a ? st.N : 0), l = [], extra = eigen ? new Netz() : netz, B = { st, netz: extra, fein, bauer, zz }, stueck = eigen ? eigen.tunnel(von, bis) : null;
     for (let k = von; k <= bis; k++) { const i = k % st.N, p = st.P[i], r = st.R[i], v = l.at(-1); l.push({ i, x: p.x, y: p.y, z: p.z, ax: r.x, az: r.z, s: v ? v.s + Math.hypot(p.x - v.x, p.z - v.z) : 0 }); }
     const lang = l.at(-1).s, n = Math.max(1, Math.round(lang / T.alle));
-    for (let k = 0; k <= n; k++) { const p = aufLinie(l, (lang * k) / n); bauer.legen(name, fein, p.x, p.y - 0.12, p.z, Math.atan2(-p.az, p.ax) + (T.dreh || 0) * (zz() - 0.5) * 2 + (k % 2 && !T.dach ? Math.PI : 0), { g, c: farben ? farben[k % farben.length] : null }); }
+    for (let k = 0; k <= n; k++) { const p = aufLinie(l, (lang * k) / n); bauer.legen(name, fein, p.x, p.y - 0.12, p.z, Math.atan2(-p.az, p.ax) + (T.dreh || 0) * (zz() - 0.5) * 2 + (k % 2 && !T.dach ? Math.PI : 0), { g, c: farben ? farben[k % farben.length] : null, teil: stueck?.nr }); }
     const d = fein ? dichter(l, 1) : l, schritt = lang / n;
     (T.stangen || []).forEach((w, j) => { const S = stil(...T.stil); strang(B, d, ring(Math.cos(w) * 7 * g, Math.sin(w) * 7 * g, T.dick, fein ? 6 : 4), S, { rund: true, laengs: true, dunkel: () => 1, welle: T.flecht ? (s) => { const o = Math.cos((s / schritt) * Math.PI) * T.flecht * (j % 2 ? 1 : -1); return [Math.cos(w) * o, Math.sin(w) * o, 1]; } : null }); });
     if (T.dach) for (const s of [-1, 1]) { const o = 8.25 * g; for (const [q, b2, h, f] of [[7.3, 1.1, 0.45, '#d9563f'], [5.1, 0.5, 0.3, '#efe3c8']]) strang(B, l, [[s * q * g - b2, o], [s * q * g - b2, o + h], [s * q * g + b2, o + h], [s * q * g + b2, o]], stil(f, { mu: 'putz', rauh: 0.85 }), { dunkel: () => 1 }); }
+    if (stueck && extra.i.length) for (const geo of extra.bloecke()) { const m = new THREE.Mesh(geo, bauer.mat); m.name = 'bahn'; m.receiveShadow = true; m.castShadow = bauer.grafik > 0; st.gruppe.add(m); stueck.meshes.push(m); }
   }
 }
 function stuetzen(bauer, st, art, fein, netz) {
