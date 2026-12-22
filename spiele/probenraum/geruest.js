@@ -148,8 +148,32 @@ function glaette(b, weit = 8) {
   return aus;
 }
 // Aus den Schlägen des Modells: Taktraster mit geglätteten Zeiten
+// Das Taktnetz zählt manche Stellen halb oder doppelt so schnell wie den Rest. Der ganze Song bekommt eine Zählebene:
+// die, in der die meiste Zeit gezählt wird. Zu weite Schläge werden geteilt, bei zu engen fällt jeder zweite (im 6/8: zwei von drei) weg.
+function eineEbene(T) {
+  const b = T.beats, n = b.length; if (n < 16) return T;
+  const d = b.slice(1).map((t, i) => t - b[i]), lokal = d.map((_, i) => median(d.slice(Math.max(0, i - 4), i + 5)));
+  let ref = 0, best = -1; for (const m of new Set(lokal.map((x) => Math.round(x * 50) / 50))) { let w = 0; for (let i = 0; i < d.length; i++) if (Math.abs(Math.log2(lokal[i] / m)) < 0.25) w += d[i]; if (m < 0.33) w *= 0.45; if (w > best) { best = w; ref = m; } }
+  // stufe: > 1 = so oft teilen, < -1 = nur jeden wievielten behalten, 1 = passt
+  let stufe = lokal.map((x) => { let g = 1, w = 0.2; for (const f of [1, 2, 3, 4]) for (const [q, wert] of [[f, f], [1 / f, -f]]) { const a = Math.abs(Math.log2(x / ref / q)); if (a < w) { w = a; g = f === 1 ? 1 : wert; } } return g; });
+  // Kurze Ausreißer (unter vier Schlägen) sind kein Ebenenwechsel
+  for (let i = 0; i < stufe.length;) { let e = i; while (e < stufe.length && stufe[e] === stufe[i]) e++; if (e - i < 4 && i) stufe.fill(stufe[i - 1], i, e); i = e; }
+  if (stufe.every((x) => x === 1)) return T;
+  const eins = new Set(T.downbeats.map((t) => { let k = 0; for (let i = 1; i < n; i++) if (Math.abs(b[i] - t) < Math.abs(b[k] - t)) k = i; return k; })), aus = [b[0]];
+  for (let i = 0; i < stufe.length;) {
+    let e = i; while (e < stufe.length && stufe[e] === stufe[i]) e++; const s = stufe[i];
+    if (s > 0) for (let j = i; j < e; j++) { const k = s; for (let q = 1; q <= k; q++) aus.push(b[j] + (b[j + 1] - b[j]) * q / k); }
+    else {   // jeden zweiten (dritten, vierten) behalten: die Lage, auf der die Einsen liegen und die an das Bisherige anschließt
+      const k = -s, letzter = aus[aus.length - 1]; let o = 1, w = -1e9; for (let x = 1; x <= k; x++) { let g = -4 * Math.abs((b[Math.min(e, i + x)] - letzter) / ref - 1); for (let j = i + x; j <= e; j += k) if (eins.has(j)) g += 1; if (g > w) { w = g; o = x; } }
+      for (let j = i + o; j <= e; j += k) aus.push(b[j]);
+    }
+    i = e;
+  }
+  const beats = aus.filter((t, i) => !i || t - aus[i - 1] > 0.05);
+  return { ...T, beats, downbeats: T.downbeats.filter((t) => beats.some((x) => Math.abs(x - t) < 0.03)) };
+}
 function raster(T) {
-  const R = taktRaster(T), z = R.zeiten, echt = [0]; for (let i = 1; i < z.length; i++) if (z[i] - z[i - 1] > 0.05) echt.push(i);
+  const R = taktRaster(eineEbene(T)), z = R.zeiten, echt = [0]; for (let i = 1; i < z.length; i++) if (z[i] - z[i - 1] > 0.05) echt.push(i);
   const g = glaette(echt.map((i) => z[i])); let k = 0; const neu = z.map((_, i) => { if (k + 1 < echt.length && echt[k + 1] <= i) k++; return Math.round(g[k] * 10000) / 10000; });
   // Schläge hinter dem Ende eines kurzen Takts tragen schon die Zeit der nächsten Eins
   for (let t = 0; t < R.laengen.length; t++) for (let j = R.laengen[t]; j < 4; j++) neu[t * 4 + j] = neu[t * 4 + 4];
@@ -233,6 +257,28 @@ function bassLinie(song) {
   return aus.sort((x, y) => x.p - y.p);
 }
 
+/* ---------- Raster von Hand richten ----------
+   Hat das Taktnetz die Eins verfehlt oder halb/doppelt gezählt, wird neu eingeteilt; alles Gehörte wandert über die Zeit mit. */
+function schlaege(s) { const l = []; s.takte.forEach((t, i) => { for (let j = 0; j < taktSchritte(t) / 4; j++) l.push(s.zeiten[i * 4 + j]); }); l.push(s.zeiten[s.takte.length * 4]); return l; }
+function umlegen(s, art) {
+  const b = schlaege(s), alt = s.takte.map((t) => taktSchritte(t) / 4), M = s.art === 3 ? 3 : 4; let nb = b, len;
+  if (art === 'eins') { nb = b.slice(1); len = alt.slice(); let g = len.reduce((x, y) => x + y, 0); while (g > nb.length - 1) g -= len.pop(); }
+  else if (art === 'doppelt') { nb = []; b.forEach((t, i) => { nb.push(t); if (i + 1 < b.length) nb.push((t + b[i + 1]) / 2); }); len = alt.flatMap((l) => [l, l]); }
+  else { const m = art === 'taktart' ? (M === 3 ? 4 : 3) : M; if (art === 'halb') nb = b.filter((_, i) => i % 2 === 0); len = new Array(Math.floor((nb.length - 1) / m)).fill(m); }
+  if (len.length < 2) return false;
+  const zeiten = []; let k = 0; for (const l of len) { for (let j = 0; j < 4; j++) zeiten.push(nb[Math.min(k + j, k + l)]); k += l; } zeiten.push(nb[k]);
+  const n = len.length, leer = len.map((l) => (l < 4 ? { c: [], n: l * 4 } : { c: [] })), t0 = (p) => zeitBei(s.zeiten, p), neu = (t) => aufSchritt(leer, posBei(zeiten, t)), n16 = n * 16;
+  const ein = []; s.takte.forEach((t, i) => lagen(t).forEach((q, j) => { if (q < taktSchritte(t)) ein.push({ t: t0(i * 16 + q), c: t.c[j], a: t.a && t.a[j], w: t.w && t.w[j] }); }));
+  const an = (t) => { let x = null; for (const y of ein) if (y.t <= t + 0.06) x = y; else break; return x; };
+  const takte = leer.map((l, i) => { const o = { c: [], p: [], a: [], w: [] }; if (l.n) o.n = l.n; let vor = null; for (let q = 0; q < (l.n || 16); q += 2) { const x = an(zeitBei(zeiten, i * 16 + q)); if (!x || (o.c.length && (x === vor || gleich(x.c, vor.c)))) continue; vor = x; o.c.push(x.c); o.p.push(q); o.a.push(x.a || []); o.w.push(x.w || ''); } if (!o.c.length) { o.c.push(null); o.p.push(0); o.a.push([]); o.w.push(''); } return o; });
+  const um = (noten) => noten && noten.map((x) => { const p = neu(t0(x.p + (x.o || 0))); return { ...x, p, d: Math.max(1, neu(t0(x.p + x.d)) - p) }; }).filter((x) => x.p >= 0 && x.p < n16);
+  const drums = s.drums && takte.map(() => [0, 0, 0]); if (drums) s.drums.forEach((d, i) => { for (let q = 0; q < taktSchritte(s.takte[i]); q++) for (let x = 0; x < 3; x++) if (d[x] >> q & 1) { const p = neu(t0(i * 16 + q)); if (p >= 0 && p < n16) drums[p >> 4][x] |= 1 << (p & 15); } });
+  const laut = s.laut && takte.map((_, i) => { const j = Math.floor(posBei(s.zeiten, zeitBei(zeiten, i * 16 + (len[i] * 2))) / 16); return s.laut[Math.max(0, Math.min(s.laut.length - 1, j))]; });
+  const text = s.text && s.text.map((z) => ({ ...z, p: Math.max(0, neu(t0(z.p))), ...(z.w ? { w: z.w.map((p) => Math.max(0, neu(t0(p)))) } : {}) })).filter((z) => z.p < n16);
+  Object.assign(s, { takte, zeiten, bass: um(s.bass), mel: um(s.mel), drums, laut, text, art: len.filter((l) => l === 3).length > n / 2 ? 3 : 4, bpm: Math.round(600 * len.reduce((x, y) => x + y, 0) / (zeiten[zeiten.length - 1] - zeiten[0])) / 10 });
+  delete s.teile; delete s.gesangSpur; delete s.anschlag; return true;
+}
+
 /* ---------- Songteile ----------
    laut = je Takt [Gesamt, Gesang] (0–1). Phrasen von vier Takten mit gleicher Akkordfolge gehören zusammen;
    Zusammengefasst wird nach Gesang, Lautstärke und Wiederholung. */
@@ -271,7 +317,7 @@ function teile(s, laut = s.laut) {
   return t;
 }
 return { mod12, median, AKK_ART, intervalle, findeTonart, letzterSchlag, zeitBei, posBei, taktSchritte, aufSchritt, lagen, akkordIndex, wechselNach, taktRaster, ausHarte, leiterVon, AKK_WAHL, akkordeAusWahrsch,
-  glaette, raster, gleich, akkorde, akkordBei, lege, singbar, bassLinie, teile, TEIL };
+  glaette, eineEbene, raster, gleich, akkorde, akkordBei, lege, singbar, bassLinie, umlegen, teile, TEIL };
 
 })();
 if (typeof module !== 'undefined') module.exports = Geruest;

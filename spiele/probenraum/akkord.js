@@ -136,14 +136,14 @@ const Akkord = (() => {
     const stuecke = laeufe.reduce((x, f) => x + Math.ceil((Math.ceil((T + (f ? SEQ : 0)) / SEQ)) / GRP), 0); let nr = 0;
     for (const fenster of laeufe) {
       const vor = Math.round(fenster * SEQ), nW = Math.ceil((T + vor) / SEQ), nG = Math.ceil(nW / GRP), L = new Float32Array(nW * SEQ * NC);
-      for (let g = 0; g < nG; g++) {
-        sag(`Modell ${++nr}/${stuecke}`);
+      let naechstes = 0; await Promise.all(Array.from({ length: Math.min(sitzung.viele || 1, nG) }, async () => { while (naechstes < nG) {
+        const g = naechstes++; sag(`Modell ${nr++}/${stuecke}`);
         const X = new Float32Array(GRP * WL), w0 = g * GRP, nw = Math.min(GRP, nW - w0);
         for (let i = 0; i < GRP * SEQ; i++) { const t = w0 * SEQ + i - vor; if (t < 0 || t >= T) { if (vor) X.fill(leise, i * NB, i * NB + NB); continue; }
           X.set(F.subarray(t * NB, t * NB + NB), i * NB); }
         const r = await sitzung.run({ [ein]: new ort.Tensor('float32', X, [GRP, SEQ, NB]) });
         L.set(r[aus].data.subarray(0, nw * SEQ * NC), w0 * SEQ * NC);
-      }
+      } }));
       for (let t = 0; t < Tm; t++) {
         const tv = t + vor, w = Math.floor(tv / SEQ), u = tv - w * SEQ, a = Math.max(0, u - 4), b = Math.min(SEQ - 1, u + 4), gew = 0.15 + Math.min(u, SEQ - 1 - u) / (SEQ / 2);
         s.fill(0); for (let v = a; v <= b; v++) { const q = (w * SEQ + v) * NC; for (let c = 0; c < NC; c++) s[c] += L[q + c]; }

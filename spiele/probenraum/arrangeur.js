@@ -266,10 +266,23 @@ function baue(song, wunsch = {}) {
   // Zusammen angeschlagene Töne sind ein Griff (mit = die übrigen Töne): Gitarren streichen ihn an, die Lautstärke stimmt
   const buendel = []; let griff_ = null; for (const e of ev) { if (e.s === 'tasten') { if (griff_ && griff_.q === e.q && griff_.d === e.d && griff_.k === e.k) { (griff_.mit ||= []).push(e.m); continue; } griff_ = e; } buendel.push(e); }
   ev.splice(0, ev.length, ...buendel);
-  return { stil: id, name: stil.name, art, bpm: Math.round(P.bpm * 10) / 10, mal: P.mal, wechsel: P.wechsel, folgt: !!stil.folgt && !P.wechsel, original: !P.wechsel, plan: P, harmonie: H, takte: P.takte, teile: P.teile.map((x, i) => ({ ...x, stufe: St[i], q: P.qVon(x.von * 16) })), ende: P.ende, ev, instr, pumpt: stil.pumpt || 0 };
+  // Schwankt die Aufnahme so stark, dass ein festes Tempo die Stimme verzerren würde, folgt die Band der Aufnahme
+  let folgt = !!stil.folgt && !P.wechsel;
+  if (!folgt && !P.wechsel && song.zeiten && song.echt) { const z = song.zeiten; let n = 0, weit = 0; for (let i = 1; i < z.length; i++) { const d = z[i] - z[i - 1]; if (d < 0.05) continue; n++; const v = d * P.bpm / 60 / P.mal; if (v < 0.72 || v > 1.4) weit++; } if (weit > 0.05 * n) { folgt = true; P.bpm = song.bpm * P.mal; } }
+  return { stil: id, name: stil.name, art, bpm: Math.round(P.bpm * 10) / 10, mal: P.mal, wechsel: P.wechsel, folgt, original: !P.wechsel, plan: P, harmonie: H, takte: P.takte, teile: P.teile.map((x, i) => ({ ...x, stufe: St[i], q: P.qVon(x.von * 16) })), ende: P.ende, ev, instr, pumpt: stil.pumpt || 0 };
 }
 // Uhr einer Fassung: Viertel → Sekunde ab Beginn. „folgt“ übernimmt das Schwanken der Aufnahme, sonst festes Tempo.
 function uhr(song, f, tempo = 1) { return f.folgt && song.zeiten ? (q) => G.zeitBei(song.zeiten, f.plan.pVonQ(q)) / tempo : (q) => q * 60 / f.bpm / tempo; }
-return { SICHER, STILE, uhr, plan, harmonie, griff, baue };
+// Zeitkarte für die Originalspuren: [[Sekunde in der Aufnahme, Sekunde in der Fassung], …], ein Anker je Schlag. Nur ohne Taktwechsel.
+function karte(song, f, tempo = 1) {
+  if (f.wechsel || !song.zeiten) return null; const u = uhr(song, f, tempo), z = song.zeiten, l = [];
+  for (let i = 0; i < z.length; i++) { if (i && z[i] - z[i - 1] < 0.05) continue; const b = u(f.plan.qVon(i * 4)); if (!l.length || b > l[l.length - 1][1] + 0.02) l.push([z[i], b]); }
+  // Vor dem ersten Schlag (Auftakt) und hinter dem letzten im Tempo der Nachbarn weiter
+  const [a, b] = l, r0 = (b[0] - a[0]) / (b[1] - a[1]), y = l[l.length - 1], x = l[l.length - 5] || a, r1 = (y[0] - x[0]) / (y[1] - x[1]), vor = Math.min(a[0], AUFTAKT * r0);
+  l.unshift([a[0] - vor, a[1] - vor / r0]); l.push([y[0] + 6, y[1] + 6 / r1]);
+  return l;
+}
+const AUFTAKT = 3;
+return { SICHER, STILE, uhr, karte, plan, harmonie, griff, baue };
 })();
 if (typeof module !== 'undefined') module.exports = Arrangeur;
