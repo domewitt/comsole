@@ -46,7 +46,7 @@ function quelleVon(spur, F = ziel()) {
 function baueFassung() {
   const w = fassung(); song.teile = Geruest.teile(song); const F = Arrangeur.baue(song, { stil: stilVon(song), transpo: w.transpo, art: w.art || undefined, instr: w.instr }), z = song.zeiten;
   Object.assign(F, { w, tempo: w.tempo, transpo: w.transpo, u: Arrangeur.uhr(song, F, w.tempo), seit: performance.now(), klang: false }); F.zeit = JSON.stringify([F.folgt, F.folgt ? 0 : F.bpm, F.mal, F.tempo, z.length, z[0], z[z.length >> 1], z[z.length - 1], song.takte.map(taktSchritte).join('')]);
-  Klaenge.bereite(F.instr, [Arrangeur.STILE[F.stil].flaeche].filter(Boolean)).catch((e) => console.warn('Klänge', e)).finally(() => { F.klang = true; }); return F;
+  Klaenge.bereite(F.instr, F.dazu).catch((e) => console.warn('Klänge', e)).finally(() => { F.klang = true; }); return F;
 }
 function arrangiere() { Spieler.kommt = null; f = baueFassung(); Spuren_.putze(f); setTimeout((F) => F === f && Spieler.bereit(F), 250, f); return f; }
 const bpmJetzt = () => ziel().bpm * ziel().tempo;
@@ -376,8 +376,18 @@ function zeichneArbeit() {
   if (!song) return; const h = Hoeren, dran = h.status && (!h.song || h.song === song), x = !dran && !!h.fehler && h.fehler.id === song.id; $('#arbeit').hidden = !dran && !x; $('#ar-text').textContent = dran ? h.status + (h.anteil !== null && h.anteil !== undefined ? ` · ${Math.round(h.anteil * 100)} %` : ' …') : x ? h.fehler.text : ''; $('#ar-balken').style.width = dran ? Math.round((h.anteil || 0) * 100) + '%' : '0'; $('#ar-nochmal').hidden = !x || !song.mix;
 }
 function zeichneStile() {
-  const l = $('#stile'); if (!l.children.length) for (const id in Arrangeur.STILE) { const b = el('button', '', Arrangeur.STILE[id].name); b.dataset.stil = id; b.onclick = () => waehleStil(id); l.append(b); }
-  for (const b of l.children) { b.classList.toggle('an', b.dataset.stil === stilVon(song)); b.disabled = !song.takte.length; }
+  // Die Reihe: das Original, dann alle Stile nach Fächern. Der Knopf davor zeigt sie als Übersicht.
+  const l = $('#stile'), knopf = (id) => { const b = el('button', '', Arrangeur.STILE[id].name); b.dataset.stil = id; b.onclick = () => waehleStil(id); return b; };
+  if (!l.children.length) { l.append(knopf('original')); for (const [g, name] of Arrangeur.GRUPPEN) { l.append(el('span', 'etikett', name)); for (const id in Arrangeur.STILE) if (id !== 'original' && Arrangeur.STILE[id].gruppe === g) l.append(knopf(id)); } $('#alle-stile').onclick = oeffneStile; }
+  for (const b of l.querySelectorAll('button')) { b.classList.toggle('an', b.dataset.stil === stilVon(song)); b.disabled = !song.takte.length; } $('#alle-stile').disabled = !song.takte.length;
+}
+// Alle Stile auf einen Blick. Die Lade bleibt offen, damit man sich durchhören kann.
+function oeffneStile() {
+  oeffneLade((i) => {
+    ladeKopf(i, 'Stil'); const alle = [], zeige = () => alle.forEach((b) => b.classList.toggle('an', b.dataset.wahl === stilVon(song))), knopf = (id) => { const b = el('button', '', Arrangeur.STILE[id].name); b.dataset.wahl = id; b.onclick = () => { waehleStil(id); zeige(); }; alle.push(b); return b; };
+    const oben = gruppe(i, ''), w = el('button', '', 'Überrasch mich'); w.onclick = () => { const l = Object.keys(Arrangeur.STILE).filter((x) => x !== 'original' && x !== stilVon(song)); waehleStil(l[Math.floor(Math.random() * l.length)]); zeige(); alle.find((b) => b.classList.contains('an'))?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }; oben.append(knopf('original'), w);
+    for (const [g, name] of Arrangeur.GRUPPEN) { const a = gruppe(i, name); for (const id in Arrangeur.STILE) if (id !== 'original' && Arrangeur.STILE[id].gruppe === g) a.append(knopf(id)); } zeige();
+  });
 }
 function waehleStil(id) { song.stil = id; speichere(); zeichneStile(); if (Spieler.laeuft) Spieler.neu(); else arrangiere(); zeichnePult(); zeichneBlatt(); $(`#stile [data-stil=${id}]`)?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); }
 function aendere(w) { Object.assign(fassung(), w); speichere(); if (Spieler.laeuft) Spieler.neu(); else arrangiere(); zeichnePult(); }
@@ -394,7 +404,7 @@ const instrName = (spur, id) => (Klaenge.INSTRUMENTE[spur].find(([x]) => x === S
 function zeichnePult() {
   const da = !!song.takte.length && f; for (const b of document.querySelectorAll('#pult button')) b.disabled = !da; if (!da) { $('#b-bpm').textContent = $('#b-tonart').textContent = '–'; $('#t-wert').textContent = $('#k-wert').textContent = '–'; $('#spielen').innerHTML = SYMBOL.spielen; for (const z of ZUEGE) z.el.i.textContent = '–'; return; }
   const F = ziel(), wartet = Spieler.kommt && Spieler.kommt !== Spieler.L.f, neu = (k) => !!wartet && F[k] !== Spieler.L.f[k];
-  for (const b of $('#stile').children) b.classList.toggle('rechnet', neu('stil') && b.dataset.stil === F.stil); $('#t-wert').classList.toggle('rechnet', neu('tempo')); $('#k-wert').classList.toggle('rechnet', neu('transpo')); $('#taktart').classList.toggle('rechnet', neu('art') && !neu('stil'));
+  for (const b of $('#stile').querySelectorAll('button')) b.classList.toggle('rechnet', neu('stil') && b.dataset.stil === F.stil); $('#t-wert').classList.toggle('rechnet', neu('tempo')); $('#k-wert').classList.toggle('rechnet', neu('transpo')); $('#taktart').classList.toggle('rechnet', neu('art') && !neu('stil'));
   for (const z of ZUEGE) {
     const q = quelleVon(z.id, F), og = geht(z.id, F), rechnet = q === 'original' && (nurMix() ? !Spieler.ganz(F) || !Spuren_.hole('mix', F, false) : !Spuren_.hole(z.stem, F, false)); z.el.i.textContent = instrName(z.id, F.instr[z.id]); z.el.i.style.visibility = q === 'band' ? '' : 'hidden';
     for (const b of z.el.w.children) { b.classList.toggle('an', b.dataset.q === q); if (b.dataset.q === 'original') { b.disabled = !og; b.classList.toggle('rechnet', rechnet); b.title = og ? '' : F.wechsel ? 'Im anderen Takt würde das Original leiern' : song.demo ? 'Das Übungslied hat keine Aufnahme' : hatSpuren() ? 'In dieser Aufnahme nicht zu hören' : 'Kommt, sobald die Spuren getrennt sind'; } }
@@ -482,7 +492,7 @@ function oeffneLade(bau) { const i = $('#lade-innen'); i.replaceChildren(); bau(
 function schliesseLade() { if ($('#lade').hidden) return false; $('#lade').hidden = true; document.querySelectorAll('.ak.offen').forEach((x) => x.classList.remove('offen')); return true; }
 const ladeKopf = (i, titel) => { const k = el('div', 'kopf'), z = el('button', 'rund', '×'); z.setAttribute('aria-label', 'Schließen'); z.onclick = schliesseLade; k.append(el('h2', '', titel), z); i.append(k); };
 const gruppe = (i, name, klasse = 'auswahl') => { const g = el('div', 'gruppe'), a = el('div', klasse); if (name) g.append(el('span', 'etikett', name)); g.append(a); i.append(g); return a; };
-function waehleInstrument(z) { oeffneLade((i) => { ladeKopf(i, z.name + ' der Band'); const a = gruppe(i, ''); for (const [id, name] of Klaenge.INSTRUMENTE[z.id]) { const b = el('button', String(ziel().instr[z.id]) === id ? 'an' : '', name); b.onclick = () => { aendere({ instr: { ...(fassung().instr || {}), [z.id]: id } }); [...a.children].forEach((x) => x.classList.toggle('an', x === b)); }; a.append(b); } }); }
+function waehleInstrument(z) { oeffneLade((i) => { ladeKopf(i, z.name + ' der Band'); const alle = []; for (const [fach, ids] of Klaenge.FAECHER[z.id]) { const a = gruppe(i, fach); for (const id of ids) { const b = el('button', String(ziel().instr[z.id]) === id ? 'an' : '', instrName(z.id, id)); b.onclick = () => { aendere({ instr: { ...(fassung().instr || {}), [z.id]: id } }); alle.forEach((x) => x.classList.toggle('an', x === b)); }; alle.push(b); a.append(b); } } }); }
 
 // Akkord richten: Vorschläge aus dem Gehör, sonst Grundton und Art. Wirkt hier, in allen gleichen Teilen oder überall, wo derselbe Akkord steht
 let umfang = 'hier';

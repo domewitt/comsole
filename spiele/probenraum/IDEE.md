@@ -1,6 +1,6 @@
 # Probenraum: Aufbau
 
-Stand 0.21, 22.12.2026.
+Stand 0.22, 22.12.2026.
 
 ## Die Idee
 
@@ -24,6 +24,7 @@ AUFNAHME            GERÜST                        FASSUNG
 |---|---|
 | `geruest.js` | Gehörtes zu Takten, Akkorden, Noten und Teilen ordnen; Raster von Hand richten |
 | `arrangeur.js` | Gerüst + Stil → Töne; Taktart umbauen; gemeinsame Uhr für Band und Original |
+| `rechenklang.js` | Instrumente, die aus der Physik gerechnet werden statt aufgenommen (Saiten, Stäbe, Pfeifen, Blech) |
 | `klaenge.js` | Töne → Klang, Mischung, Schlussstufe |
 | `dehnen.js` | Originalspuren Schlag für Schlag auf neues Tempo und neue Tonart ziehen (Worker) |
 | `blatt.js` | Akkordblatt, Griffbilder, ChordPro, MIDI |
@@ -47,6 +48,8 @@ Er behält, woran man den Song erkennt: Melodie, Akkordfolge, Ablauf und Steiger
 **4/4 zu 3/4:** Jeder halbe 4/4-Takt wird ein Walzertakt, der erste Schlag doppelt so lang. Melodie, Akkorde und Bass wandern nach derselben Regel mit. Das Original würde dabei leiern, dort spielt die Band alles.
 
 **Original über neuer Band:** Die echte Stimme wird Schlag für Schlag auf das feste Tempo gezogen und auf eine feste Lautstärke gepegelt. Schwankt eine Aufnahme zu stark, folgt die Band der Aufnahme.
+
+**Einen Stil dazubauen:** ein Eintrag in `STILE` (`arrangeur.js`) mit Fach, Tempobereich, Mustern für 4/4 und 3/4 und Instrumenten. `glanz` gibt eine zweite Stimme dazu, zum Beispiel Banjo-Rollen oder Bläser-Einwürfe. Danach mit `hoer.js` prüfen, ob man Schlag und Akkorde heraushört, und mit `laut.js`, ob die Stimme vorn bleibt.
 
 ## Die Bühne: eine Stelle zum Hinschauen
 

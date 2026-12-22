@@ -1,9 +1,9 @@
-<!DOCTYPE html><meta charset="utf-8"><script>window.KLANG_PFAD='/spiele/probenraum/';</script><script src="/spiele/probenraum/geruest.js"></script><script src="/spiele/probenraum/arrangeur.js"></script><script src="/spiele/probenraum/klaenge.js"></script>
+<!DOCTYPE html><meta charset="utf-8"><script>window.KLANG_PFAD='/spiele/probenraum/';</script><script src="/spiele/probenraum/geruest.js"></script><script src="/spiele/probenraum/arrangeur.js"></script><script src="/spiele/probenraum/rechenklang.js"></script><script src="/spiele/probenraum/klaenge.js"></script>
 <script>
 async function rendere(song, wunsch, von, sek, nur, einst) {
   const f = Arrangeur.baue(song, wunsch), u = Arrangeur.uhr(song, f), sr = 44100, t0 = u(von * f.art), ctx = new OfflineAudioContext(1, sr * sek, sr);
   if (einst) for (const k in einst.pegel || {}) Klaenge.MISCHUNG.pegel[k] = einst.pegel[k];
-  await Klaenge.bereite(f.instr, ['streicher']);
+  await Klaenge.bereite(f.instr, f.dazu);
   const P = Klaenge.pult(ctx, Klaenge.meister(ctx)); P.instr = f.instr; P.pumpt = f.pumpt;
   if (nur) for (const s of Klaenge.SPUREN) if (!nur.includes(s)) P.zug[s].raus.gain.value = 0;
   for (const e of f.ev) { const t = u(e.q) - t0 + 0.05, d = u(e.q + e.d) - u(e.q); if (t < 0 || t > sek - 0.05) continue; P.spiele(e, t, d); }

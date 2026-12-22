@@ -12,65 +12,173 @@ const { mod12, intervalle, taktSchritte, lagen, median } = G;
    Muster stehen in Sechzehnteln je Takt, einmal für 4/4 und einmal für 3/4 (drei).
    Trommeln: k Kick, s Snare/Clap, h Hi-Hat, o offene Hi-Hat, r Rand/Perkussion. Zahl = Schritt, [Schritt, Lautstärke] = leiser.
    bass: [Schritt, Länge, Ton]: r Basston, q Quinte, o Oktave, d Terz, z Durchgang zum nächsten Akkord.
-   griff: [Schritt, Länge, Lautstärke]. bpm: Tempobereich. folgt: Band bleibt im schwankenden Tempo der Aufnahme. */
+   griff: [Schritt, Länge, Lautstärke] oder { roll: Töne des Griffs der Reihe nach, schritt: Sechzehntel je Ton } für gebrochene Akkorde.
+   k2, h2, bass2 …: Muster für jeden zweiten Takt. glanz: zweite Stimme der Begleitung ab Stufe „ab“, gerollt (roll) oder als Einwurf am Ende von zwei Takten (stoss).
+   macht: Quintgriffe der E-Gitarre (blank = ohne Terz, die verzerrt schmutzig klingt). schlicht: keine Trommelwirbel. still: kein Schlagzeug. nurSchlag: Begleitung nur im Muster.
+   gruppe: Fach in der Stil-Auswahl. bpm: Tempobereich. folgt: Band bleibt im schwankenden Tempo der Aufnahme. */
 const v = (l, x) => l.map((s) => [s, x]), achtel = [0, 2, 4, 6, 8, 10, 12, 14], ach3 = [0, 2, 4, 6, 8, 10], sechz = [...Array(16).keys()], sech3 = [...Array(12).keys()];
 const hh = (l) => l.map((s) => [s, s % 4 === 0 ? 0.9 : s % 2 === 0 ? 0.6 : 0.35]);
 const STILE = {
-  original: { name: 'Original', folgt: true, original: true, bpm: [40, 260],
+  original: { gruppe: 'band', name: 'Original', folgt: true, original: true, bpm: [40, 260],
     vier: { k: [0, 8, 10], s: [4, 12], h: hh(achtel), bass: [[0, 6, 'r'], [6, 2, 'r'], [8, 6, 'r'], [14, 2, 'z']], griff: [[0, 6, 1], [6, 2, 0.7], [8, 6, 0.9], [14, 2, 0.7]] },
     drei: { k: [0], s: [[4, 0.6], [8, 0.6]], h: hh(ach3), bass: [[0, 8, 'r'], [8, 4, 'q']], griff: [[0, 4, 1], [4, 4, 0.7], [8, 4, 0.7]] },
     instr: { drums: 'akustik', bass: 'bassfinger', tasten: 'klavier', melodie: 'floete' } },
-  pop: { name: 'Pop', bpm: [76, 132], mitBass: true,
+  pop: { gruppe: 'band', name: 'Pop', bpm: [76, 132], mitBass: true,
     vier: { k: [0, 8, [10, 0.7]], s: [4, 12], h: hh(achtel), o: [[14, 0.5]], bass: [[0, 3, 'r'], [3, 3, 'r'], [6, 2, 'r'], [8, 3, 'r'], [11, 3, 'r'], [14, 2, 'z']], griff: [[0, 3, 1], [3, 3, 0.75], [6, 5, 0.85], [11, 3, 0.7], [14, 2, 0.7]] },
     drei: { k: [0, [6, 0.6]], s: [[8, 0.9]], h: hh(ach3), bass: [[0, 6, 'r'], [6, 2, 'r'], [8, 4, 'z']], griff: [[0, 4, 1], [4, 4, 0.75], [8, 4, 0.8]] },
     flaeche: 'streicher', instr: { drums: 'akustik', bass: 'bassfinger', tasten: 'klavier', melodie: 'floete' } },
-  rock: { name: 'Rock', bpm: [92, 176], mitBass: true,
+  rock: { gruppe: 'band', name: 'Rock', bpm: [92, 176], mitBass: true,
     vier: { k: [0, [6, 0.8], 8, [10, 0.7]], s: [4, 12], h: hh(achtel), bass: achtel.map((s) => [s, 1.8, s === 14 ? 'z' : 'r']), griff: [[0, 3.6, 1], [4, 1.8, 0.7], [6, 3.6, 0.9], [10, 1.8, 0.7], [12, 3.6, 0.85]] },
     drei: { k: [0, [6, 0.7]], s: [8], h: hh(ach3), bass: ach3.map((s) => [s, 1.8, s === 10 ? 'z' : 'r']), griff: [[0, 3.6, 1], [4, 3.6, 0.8], [8, 3.6, 0.9]] },
     macht: true, instr: { drums: 'rock', bass: 'bassplek', tasten: 'egitarre', melodie: 'lead' } },
-  ballade: { name: 'Ballade', bpm: [56, 92], leise: true, mensch: 1,
+  ballade: { gruppe: 'ruhig', name: 'Ballade', bpm: [56, 92], leise: true, mensch: 1,
     vier: { k: [0, [10, 0.5]], s: [[8, 0.6]], r: [[4, 0.35], [12, 0.35]], h: hh(achtel), bass: [[0, 8, 'r'], [8, 6, 'q'], [14, 2, 'z']], griff: 'arpeggio' },
     drei: { k: [0], s: [[8, 0.45]], h: hh(ach3), bass: [[0, 8, 'r'], [8, 4, 'z']], griff: 'arpeggio' },
     flaeche: 'streicher', instr: { drums: 'jazz', bass: 'fretless', tasten: 'klavier', melodie: 'geige' } },
-  techno: { name: 'Techno', bpm: [124, 138], elektro: true, pumpt: 0.75, aufbau: true,
+  techno: { gruppe: 'elektro', name: 'Techno', bpm: [124, 138], elektro: true, pumpt: 0.75, aufbau: true,
     vier: { k: [0, 4, 8, 12], s: [[4, 0.8], [12, 0.8]], h: [[2, 0.5], [6, 0.5], [10, 0.5], [14, 0.5], [1, 0.22], [3, 0.22], [5, 0.22], [7, 0.22], [9, 0.22], [11, 0.22], [13, 0.22], [15, 0.28]], o: [2, 6, 10, 14], r: [[3, 0.4], [6, 0.35], [11, 0.4]], bass: [[1, 0.9, 'r'], [2, 0.9, 'r'], [3, 0.9, 'r'], [5, 0.9, 'r'], [6, 0.9, 'r'], [7, 0.9, 'o'], [9, 0.9, 'r'], [10, 0.9, 'r'], [11, 0.9, 'r'], [13, 0.9, 'r'], [14, 0.9, 'r'], [15, 0.9, 'o']], griff: [[0, 1.5, 1], [3, 1.5, 0.8], [6, 1.5, 0.9], [10, 1.5, 0.8], [13, 1.5, 0.7]] },
     drei: { k: [0, 4, 8], s: [[8, 0.8]], h: [[2, 0.5], [6, 0.5], [10, 0.5]], o: [2, 6, 10], bass: [[1, 0.9, 'r'], [2, 0.9, 'r'], [3, 0.9, 'r'], [5, 0.9, 'r'], [6, 0.9, 'r'], [7, 0.9, 'o'], [9, 0.9, 'r'], [10, 0.9, 'r'], [11, 0.9, 'o']], griff: [[0, 1.5, 1], [3, 1.5, 0.8], [6, 1.5, 0.9], [9, 1.5, 0.7]] },
-    flaeche: 'pad', perle: 'lead', instr: { drums: '909', bass: 'analog', tasten: 'stab', melodie: 'lead' } },
-  house: { name: 'House', bpm: [116, 128], elektro: true, pumpt: 0.55, aufbau: true,
+    flaeche: 'pad', instr: { drums: '909', bass: 'analog', tasten: 'stab', melodie: 'lead' } },
+  house: { gruppe: 'elektro', name: 'House', bpm: [116, 128], elektro: true, pumpt: 0.55, aufbau: true,
     vier: { k: [0, 4, 8, 12], s: [4, 12], h: v([1, 3, 5, 7, 9, 11, 13, 15], 0.25), o: [2, 6, 10, 14], r: [[7, 0.35], [10, 0.3]], bass: [[0, 2.6, 'r'], [3, 1.5, 'r'], [6, 1.5, 'o'], [10, 1.5, 'r'], [14, 1.5, 'z']], griff: [[0, 2.6, 1], [3, 2, 0.75], [6, 2, 0.8], [10, 2, 0.75], [12, 3, 0.7]] },
     drei: { k: [0, 4, 8], s: [[4, 0.8]], h: v([1, 3, 5, 7, 9, 11], 0.25), o: [2, 6, 10], bass: [[0, 1.5, 'r'], [3, 1.5, 'r'], [6, 1.5, 'o'], [10, 1.5, 'z']], griff: [[0, 2, 1], [3, 2, 0.85], [6, 2, 0.95], [9, 2, 0.8]] },
     flaeche: 'streicher', instr: { drums: '909', bass: 'synthbass', tasten: 'klavier', melodie: 'chor' } },
-  disco: { name: 'Disco', bpm: [108, 126], pumpt: 0.2, aufbau: true,
+  disco: { gruppe: 'tanz', name: 'Disco', bpm: [108, 126], pumpt: 0.2, aufbau: true,
     vier: { k: [0, 4, 8, 12], s: [4, 12], h: hh([0, 1, 3, 4, 5, 7, 8, 9, 11, 12, 13, 15]), o: [2, 6, 10, 14], bass: achtel.map((s) => [s, 1.7, s % 4 ? 'o' : 'r']), griff: [[0, 1.6, 1], [2, 1.2, 0.7], [3, 1, 0.5], [6, 1.2, 0.8], [10, 1.2, 0.8], [11, 1, 0.5], [14, 1.2, 0.8]] },
     drei: { k: [0, 4, 8], s: [[4, 0.7], [8, 0.7]], h: hh([0, 4, 8]), o: [2, 6, 10], bass: ach3.map((s) => [s, 1.7, s % 4 ? 'o' : 'r']), griff: [[2, 1.2, 0.9], [6, 1.2, 0.9], [10, 1.2, 0.9]] },
     flaeche: 'streicher', instr: { drums: 'akustik', bass: 'bassfinger', tasten: 'egitarre', melodie: 'trompete' } },
-  funk: { name: 'Funk', bpm: [90, 116], schwung16: 0.1,
+  funk: { gruppe: 'band', name: 'Funk', bpm: [90, 116], schwung16: 0.1,
     vier: { k: [0, [3, 0.7], 10], s: [4, 12, [7, 0.25], [9, 0.25], [15, 0.25]], h: hh(sechz), bass: [[0, 1.5, 'r'], [3, 0.8, 'o'], [6, 1.5, 'r'], [8, 0.8, 'r'], [10, 1.5, 'q'], [13, 0.8, 'o'], [14, 1.5, 'z']], griff: [[0, 2, 1], [3, 0.8, 0.6], [6, 0.8, 0.8], [10, 0.8, 0.8], [11, 0.8, 0.5], [14, 0.8, 0.7]] },
     drei: { k: [0, [7, 0.7]], s: [[4, 0.9], [8, 0.9]], h: hh(sech3), bass: [[0, 1.5, 'r'], [3, 0.8, 'o'], [6, 1.5, 'q'], [10, 1.5, 'z']], griff: [[2, 0.8, 0.8], [6, 0.8, 0.9], [10, 0.8, 0.8]] },
     instr: { drums: 'rock', bass: 'slap', tasten: 'egitarre', melodie: 'trompete' } },
-  hiphop: { name: 'Hip-Hop', bpm: [80, 100], schwung16: 0.22,
+  hiphop: { gruppe: 'elektro', name: 'Hip-Hop', bpm: [80, 100], schwung16: 0.22,
     vier: { k: [0, [7, 0.75], 10], s: [4, 12], h: hh(achtel).concat([[15, 0.3]]), bass: [[0, 5, 'r'], [7, 2, 'r'], [10, 4, 'r'], [14, 2, 'z']], griff: [[0, 7, 1], [7, 3, 0.6], [10, 6, 0.8]] },
     drei: { k: [0, [6, 0.7]], s: [8], h: hh(ach3), bass: [[0, 5, 'r'], [6, 5, 'r']], griff: [[0, 6, 1], [6, 6, 0.7]] },
     instr: { drums: 'boombap', bass: 'bassfinger', tasten: 'epiano', melodie: 'sax' } },
-  lofi: { name: 'Lo-Fi', bpm: [68, 88], schwung16: 0.25, leise: true, mensch: 1.4,
+  lofi: { gruppe: 'ruhig', name: 'Lo-Fi', bpm: [68, 88], schwung16: 0.25, leise: true, mensch: 1.4,
     vier: { k: [0, [7, 0.6], [10, 0.9]], s: [4, 12], h: hh(achtel), bass: [[0, 6, 'r'], [7, 3, 'r'], [10, 6, 'q']], griff: [[0, 9, 1], [10, 6, 0.65]] },
     drei: { k: [0, [6, 0.6]], s: [8], h: hh(ach3), bass: [[0, 6, 'r'], [6, 6, 'q']], griff: [[0, 8, 1], [8, 4, 0.6]] },
     farbe: true, instr: { drums: 'lofi', bass: 'fretless', tasten: 'epiano', melodie: 'kalimba' } },
-  reggae: { name: 'Reggae', bpm: [66, 88], schwung: 0.16,
+  reggae: { gruppe: 'tanz', name: 'Reggae', bpm: [66, 88], schwung: 0.16,
     vier: { k: [8], s: [[8, 0.8]], h: hh(achtel), bass: [[0, 2.6, 'r'], [3, 1.6, 'r'], [6, 1.6, 'd'], [8, 3.4, 'q'], [14, 1.6, 'z']], griff: [[2, 1, 1], [6, 1, 0.9], [10, 1, 1], [14, 1, 0.9]] },
     drei: { k: [8], s: [[8, 0.8]], h: hh(ach3), bass: [[0, 2.6, 'r'], [4, 2.6, 'q'], [8, 3, 'r']], griff: [[2, 1, 1], [6, 1, 0.9], [10, 1, 0.9]] },
     instr: { drums: 'akustik', bass: 'bassfinger', tasten: 'orgel', melodie: 'mundharmonika' } },
-  bossa: { name: 'Bossa Nova', bpm: [108, 144], leise: true, mensch: 0.6,
+  bossa: { gruppe: 'ruhig', name: 'Bossa Nova', bpm: [108, 144], leise: true, mensch: 0.6,
     vier: { k: [0, [6, 0.6], 8, [14, 0.6]], r: [0, 3, 6, 10, 13], h: hh(achtel), bass: [[0, 5.5, 'r'], [6, 1.8, 'q'], [8, 5.5, 'q'], [14, 1.8, 'r']], griff: [[0, 2.5, 1], [3, 2.5, 0.8], [6, 3.5, 0.9], [10, 2.5, 0.8], [13, 2.5, 0.85]] },
     drei: { k: [0, [6, 0.6]], r: [0, 4, 7, 10], h: hh(ach3), bass: [[0, 5.5, 'r'], [6, 5.5, 'q']], griff: [[0, 3, 1], [4, 2.5, 0.8], [7, 2.5, 0.85], [10, 2, 0.8]] },
     farbe: true, instr: { drums: 'perkussion', bass: 'kontrabass', tasten: 'akustik', melodie: 'floete' } },
-  swing: { name: 'Swing', bpm: [112, 190], schwung: 1 / 3, leise: true, mensch: 0.8,
+  swing: { gruppe: 'tanz', name: 'Swing', bpm: [112, 190], schwung: 1 / 3, leise: true, mensch: 0.8,
     vier: { k: v([0, 4, 8, 12], 0.3), s: [[14, 0.25]], h: [[0, 0.8], [4, 1], [6, 0.6], [8, 0.8], [12, 1], [14, 0.6]], bass: 'gehend', griff: [[0, 2.4, 1], [6, 1.4, 0.75]] , griff2: [[0, 1.6, 0.9], [6, 1.4, 0.7], [10, 1.4, 0.6]] },
     drei: { k: [[0, 0.4]], s: [[6, 0.2]], h: [[0, 0.8], [4, 1], [6, 0.6], [8, 0.9]], bass: 'gehend', griff: [[4, 1.6, 0.8], [6, 1.4, 0.9]] },
     farbe: true, instr: { drums: 'jazz', bass: 'kontrabass', tasten: 'klavier', melodie: 'sax' } },
-  walzer: { name: 'Walzer', bpm: [96, 184], art: 3, mensch: 0.8,
+  walzer: { gruppe: 'tanz', name: 'Walzer', bpm: [96, 184], art: 3, mensch: 0.8,
     drei: { k: [0], s: [[4, 0.35], [8, 0.35]], h: [[4, 0.35], [8, 0.35]], bass: [[0, 3.6, 'r']], bass2: [[0, 3.6, 'q']], griff: [[4, 2.4, 0.8], [8, 2.4, 0.7]] },
     flaeche: 'streicher', instr: { drums: 'akustik', bass: 'kontrabass', tasten: 'akkordeon', melodie: 'geige' } },
+  /* --- Band --- */
+  soul: { gruppe: 'band', name: 'Soul', bpm: [88, 128],
+    vier: { k: [0, [6, 0.7], 8, [14, 0.5]], s: [4, 12], h: hh(achtel), r: v([0, 4, 8, 12], 0.4), bass: [[0, 2.6, 'r'], [3, 0.9, 'r'], [4, 1.8, 'q'], [6, 1.8, 'o'], [8, 2.6, 'r'], [11, 0.9, 'q'], [12, 1.8, 'o'], [14, 1.8, 'z']], griff: [[0, 3, 0.9], [4, 1.2, 0.8], [8, 3, 0.8], [12, 1.2, 0.8]] },
+    drei: { k: [0, [6, 0.6]], s: [8], h: hh(ach3), bass: [[0, 2.6, 'r'], [4, 1.8, 'q'], [6, 1.8, 'o'], [8, 3.4, 'z']], griff: [[0, 3.4, 0.9], [4, 1.2, 0.7], [8, 1.2, 0.8]] },
+    glanz: { k: 'blaeser', stoss: [[0, 1.2, 1], [6, 0.8, 0.8], [10, 2.4, 0.9]], stoss3: [[0, 1.2, 1], [6, 2, 0.8]], v: 0.42 }, instr: { drums: 'akustik', bass: 'bassfinger', tasten: 'orgel', melodie: 'sax' } },
+  blues: { gruppe: 'band', name: 'Blues', bpm: [72, 126], schwung: 1 / 3,
+    vier: { k: [0, 8, [14, 0.4]], s: [4, 12], h: hh(achtel), bass: [[0, 1.8, 'r'], [2, 1.6, 'r'], [4, 1.8, 'd'], [6, 1.6, 'd'], [8, 1.8, 'q'], [10, 1.6, 'q'], [12, 1.8, 'o'], [14, 1.6, 'q']], griff: [[0, 1.6, 0.9], [6, 1.4, 0.8], [8, 1.6, 0.7], [14, 1.4, 0.8]] },
+    drei: { k: [0], s: [[4, 0.6], [8, 0.8]], h: hh(ach3), bass: [[0, 1.8, 'r'], [2, 1.6, 'r'], [4, 1.8, 'd'], [6, 1.6, 'd'], [8, 1.8, 'q'], [10, 1.6, 'z']], griff: [[0, 1.6, 0.9], [6, 1.4, 0.8], [10, 1.4, 0.7]] },
+    instr: { drums: 'akustik', bass: 'bassfinger', tasten: 'honkytonk', melodie: 'mundharmonika' } },
+  country: { gruppe: 'band', name: 'Country', bpm: [92, 144],
+    vier: { k: [0, 8], s: [4, 12, [6, 0.25], [14, 0.25]], h: hh(achtel), bass: [[0, 3.4, 'r'], [8, 3.4, 'q'], [14, 1.8, 'z']], griff: [[0, 1.4, 0.7], [4, 2, 1], [6, 1.4, 0.55], [8, 1.4, 0.65], [12, 2, 1], [14, 1.4, 0.55]] },
+    drei: { k: [0], s: [[4, 0.6], [8, 0.6]], h: hh(ach3), bass: [[0, 3.6, 'r']], bass2: [[0, 3.6, 'q']], griff: [[4, 2, 0.9], [8, 2, 0.8], [10, 1.4, 0.5]] },
+    glanz: { k: 'banjo', roll: [0, 1, 2, 0, 1, 2, 0, 2], schritt: 2, okt: 0, v: 0.5, ab: 1.5 }, instr: { drums: 'akustik', bass: 'kontrabass', tasten: 'akustik', melodie: 'geige' } },
+  folk: { gruppe: 'band', name: 'Lagerfeuer', bpm: [76, 132], mensch: 0.8, schlicht: true,
+    vier: { k: [0, 8, [10, 0.6]], s: [[4, 0.8], [12, 0.8]], h: hh(achtel), bass: [[0, 6, 'r'], [8, 5, 'r'], [14, 1.8, 'z']], griff: [[0, 3.6, 1], [4, 1.8, 0.6], [6, 3.6, 0.75], [10, 1.8, 0.55], [12, 1.8, 0.8], [14, 1.8, 0.55]] },
+    drei: { k: [0], s: [[4, 0.5], [8, 0.6]], h: hh(ach3), bass: [[0, 8, 'r'], [8, 3.6, 'q']], griff: [[0, 3.6, 1], [4, 1.8, 0.7], [6, 1.8, 0.5], [8, 1.8, 0.75], [10, 1.8, 0.5]] },
+    instr: { drums: 'cajon', bass: 'kontrabass', tasten: 'akustik', melodie: 'mandoline' } },
+  punk: { gruppe: 'band', name: 'Punk', bpm: [150, 196], mitBass: true,
+    vier: { k: [0, [6, 0.8], 8, [10, 0.8]], s: [4, 12], h: hh(achtel), o: v([0, 4, 8, 12], 0.5), bass: achtel.map((s) => [s, 1.8, 'r']), griff: achtel.map((s) => [s, 1.7, s % 4 ? 0.8 : 1]) },
+    drei: { k: [0, [6, 0.7]], s: [[4, 0.8], 8], h: hh(ach3), bass: ach3.map((s) => [s, 1.8, 'r']), griff: ach3.map((s) => [s, 1.7, s % 4 ? 0.8 : 1]) },
+    macht: 'blank', instr: { drums: 'rock', bass: 'bassplek', tasten: 'zerre', melodie: 'zerre' } },
+  metal: { gruppe: 'band', name: 'Metal', bpm: [100, 168], macht: 'blank',
+    vier: { k: [0, [1, 0.8], 2, [4, 0.8], [6, 0.8], 8, [10, 0.8], [12, 0.8], [14, 0.7], [15, 0.7]], s: [4, 12], h: hh([0, 4, 8, 12]), o: v([0, 4, 8, 12], 0.7), bass: [[0, 0.9, 'r'], [1, 0.9, 'r'], [2, 1.8, 'r'], [4, 1.8, 'r'], [6, 1.8, 'r'], [8, 0.9, 'r'], [9, 0.9, 'r'], [10, 1.8, 'r'], [12, 1.8, 'r'], [14, 1.8, 'z']], griff: [[0, 0.8, 1], [1, 0.8, 0.8], [2, 1.6, 0.9], [4, 3.6, 1], [8, 1.6, 1], [10, 1.6, 0.85], [12, 3.6, 1]] },
+    drei: { k: [0, 1, 2, [4, 0.8], 6, [8, 0.8], 10], s: [8], h: hh([0, 4, 8]), o: v([0, 4, 8], 0.7), bass: ach3.map((s) => [s, 1.8, 'r']), griff: [[0, 0.8, 1], [1, 0.8, 0.8], [2, 1.6, 0.9], [4, 3.6, 1], [8, 3.6, 1]] },
+    instr: { drums: 'hart', bass: 'bassplek', tasten: 'zerre', melodie: 'zerre' } },
+  /* --- Elektro --- */
+  trance: { gruppe: 'elektro', name: 'Trance', bpm: [130, 142], elektro: true, pumpt: 0.7, aufbau: true,
+    vier: { k: [0, 4, 8, 12], s: [[4, 0.8], [12, 0.8]], h: v([1, 3, 5, 7, 9, 11, 13, 15], 0.25), o: [2, 6, 10, 14], bass: [2, 3, 6, 7, 10, 11, 14, 15].map((s) => [s, 0.9, 'r']), griff: [[0, 2.6, 1], [3, 2.6, 0.85], [6, 1.7, 0.9], [8, 2.6, 0.95], [11, 2.6, 0.85], [14, 1.7, 0.9]] },
+    drei: { k: [0, 4, 8], s: [[8, 0.8]], h: v([1, 3, 5, 7, 9, 11], 0.25), o: [2, 6, 10], bass: [2, 3, 6, 7, 10, 11].map((s) => [s, 0.9, 'r']), griff: [[0, 2.6, 1], [3, 2.6, 0.85], [6, 2.6, 0.9], [9, 2.6, 0.85]] },
+    flaeche: 'pad', glanz: { k: 'zupf', roll: [0, 1, 2, 3, 2, 1, 2, 3], schritt: 1, okt: 12, v: 0.42, ab: 0 }, instr: { drums: '909', bass: 'analog', tasten: 'supersaw', melodie: 'supersaw' } },
+  dnb: { gruppe: 'elektro', name: 'Drum & Bass', bpm: [160, 176], elektro: true, pumpt: 0.25, aufbau: true, flott: true,
+    vier: { k: [0, 10], s: [4, 12, [7, 0.25], [9, 0.3], [15, 0.2]], h: hh(achtel), o: [[14, 0.5]], bass: [[0, 6, 'r'], [6, 3.6, 'r'], [10, 5.6, 'r']], griff: [[0, 3, 0.9], [6, 3, 0.7], [11, 3, 0.75]] },
+    drei: { k: [0, 6], s: [4, 10, [9, 0.3]], h: hh(ach3), bass: [[0, 6, 'r'], [6, 5.6, 'r']], griff: [[0, 3, 0.9], [6, 3, 0.75]] },
+    flaeche: 'pad', instr: { drums: 'breaks', bass: 'reese', tasten: 'epiano', melodie: 'supersaw' } },
+  dubstep: { gruppe: 'elektro', name: 'Dubstep', bpm: [132, 146], elektro: true, pumpt: 0.45, aufbau: true,
+    vier: { k: [0, [3, 0.6], [10, 0.8]], s: [8], h: hh(achtel), r: v([5, 11, 14], 0.35), bass: [[0, 3.8, 'r'], [4, 2.8, 'r'], [8, 5.8, 'r'], [14, 1.8, 'o']], griff: [[0, 1.6, 1], [3, 1.6, 0.8], [6, 1.6, 0.9], [11, 1.6, 0.8]] },
+    drei: { k: [0, [3, 0.6]], s: [8], h: hh(ach3), bass: [[0, 3.8, 'r'], [4, 3.8, 'r'], [8, 3.8, 'r']], griff: [[0, 1.6, 1], [3, 1.6, 0.8], [6, 1.6, 0.9]] },
+    flaeche: 'pad', instr: { drums: 'trap', bass: 'wobbel', tasten: 'stab', melodie: 'lead' } },
+  trap: { gruppe: 'elektro', name: 'Trap', bpm: [126, 152], elektro: true, pumpt: 0.3,
+    vier: { k: [0, [6, 0.7], [10, 0.8]], s: [8], h: hh(achtel).concat([[13, 0.4], [14.67, 0.4], [15.33, 0.4]]), h2: hh(achtel).concat([[5, 0.4], [6.5, 0.35], [7, 0.45], [7.5, 0.35]]), r: [[3, 0.3], [11, 0.3]], bass: [[0, 5.6, 'r'], [6, 3.6, 'r'], [10, 5.6, 'r']], griff: [[0, 7.6, 1], [8, 7.6, 0.8]] },
+    drei: { k: [0, [6, 0.7]], s: [8], h: hh(ach3).concat([[9, 0.4], [10.67, 0.35], [11.33, 0.35]]), bass: [[0, 5.6, 'r'], [6, 5.6, 'r']], griff: [[0, 11, 1]] },
+    glanz: { k: 'glocken', roll: [0, 2, 1, 3, 2, 1, 0, 2], schritt: 2, okt: 12, v: 0.3, ab: 1 }, instr: { drums: 'trap', bass: '808', tasten: 'pad', melodie: 'panfloete' } },
+  synthwave: { gruppe: 'elektro', name: '80er-Synth', bpm: [88, 124], elektro: true, pumpt: 0.3, aufbau: true,
+    vier: { k: [0, 8], s: [4, 12], h: hh(achtel), o: [[14, 0.5]], bass: achtel.map((s) => [s, 1.7, s % 8 === 6 ? 'o' : 'r']), griff: [[0, 5.6, 1], [6, 1.6, 0.8], [8, 7, 0.85]] },
+    drei: { k: [0], s: [[4, 0.7], 8], h: hh(ach3), bass: ach3.map((s) => [s, 1.7, s === 10 ? 'o' : 'r']), griff: [[0, 7.6, 1], [8, 3.6, 0.8]] },
+    glanz: { k: 'zupf', roll: [0, 1, 2, 3], schritt: 1, okt: 12, v: 0.34, ab: 1.5 }, instr: { drums: 'achtziger', bass: 'fmbass', tasten: 'synthblech', melodie: 'supersaw' } },
+  chiptune: { gruppe: 'elektro', name: '8-Bit', bpm: [112, 160], elektro: true,
+    vier: { k: [0, 8, [10, 0.7]], s: [4, 12], h: hh(achtel), bass: achtel.map((s) => [s, 1.5, s % 4 ? 'o' : 'r']), griff: { roll: [0, 1, 2, 3], schritt: 1 } },
+    drei: { k: [0, [6, 0.7]], s: [[4, 0.7], 8], h: hh(ach3), bass: ach3.map((s) => [s, 1.5, s % 4 ? 'o' : 'r']), griff: { roll: [0, 1, 2, 3], schritt: 1 } },
+    instr: { drums: 'chip', bass: 'chip', tasten: 'chip', melodie: 'chip' } },
+  /* --- Tanz --- */
+  reggaeton: { gruppe: 'tanz', name: 'Reggaeton', bpm: [86, 104], pumpt: 0.25, schlicht: true,
+    vier: { k: [0, 4, 8, 12], s: [[3, 0.85], [6, 0.95], [11, 0.85], [14, 0.95]], h: v(achtel, 0.4), bass: [[0, 2.8, 'r'], [3, 2.8, 'r'], [6, 1.8, 'q'], [8, 2.8, 'r'], [11, 2.8, 'r'], [14, 1.8, 'z']], griff: [[0, 2.4, 1], [3, 2.4, 0.8], [6, 1.6, 0.85], [8, 2.4, 0.9], [11, 2.4, 0.8], [14, 1.6, 0.8]] },
+    drei: { k: [0, 4, 8], s: [[3, 0.85], [6, 0.9], [10, 0.9]], h: v(ach3, 0.4), bass: [[0, 2.8, 'r'], [3, 2.8, 'r'], [6, 3.6, 'q'], [10, 1.8, 'z']], griff: [[0, 2.4, 1], [3, 2.4, 0.8], [6, 2.4, 0.85], [10, 1.6, 0.8]] },
+    instr: { drums: '808', bass: 'sub', tasten: 'marimba', melodie: 'panfloete' } },
+  salsa: { gruppe: 'tanz', name: 'Salsa', bpm: [150, 200], schlicht: true, flott: true,
+    // Clave 2-3 über zwei Takte (perk), Tumbao im Bass: Er zieht den nächsten Akkord vor die Eins
+    vier: { k: [[14, 0.8], [12, 0.8]], s: [[4, 0.7]], o: v([0, 4, 8, 12], 0.7), h: hh(achtel), r: [4, 8], r2: [0, 6, 12], bass: [[0, 5, 'r'], [6, 5.6, 'q'], [12, 3.6, 'o']], griff: [[0, 1.8, 1], [4, 1.6, 0.8], [6, 1.6, 0.9], [10, 1.6, 0.9], [14, 1.6, 0.9]], griff2: [[2, 1.6, 0.9], [6, 1.6, 0.9], [10, 1.6, 0.9], [14, 1.6, 0.9]] },
+    drei: { k: [[8, 0.8], [10, 0.8]], s: [[4, 0.7]], o: v([0, 4, 8], 0.7), h: hh(ach3), r: [0, 6], bass: [[0, 5, 'r'], [6, 5.6, 'q']], griff: [[0, 1.8, 1], [4, 1.6, 0.8], [6, 1.6, 0.9], [10, 1.6, 0.9]] },
+    glanz: { k: 'blaeser', stoss: [[0, 1.4, 1], [6, 1.2, 0.8]], stoss3: [[0, 1.4, 1]], v: 0.38 }, instr: { drums: 'latin', bass: 'kontrabass', tasten: 'klavier', melodie: 'trompete' } },
+  samba: { gruppe: 'tanz', name: 'Samba', bpm: [92, 116], schlicht: true,
+    vier: { k: [0, [4, 0.8], [8, 0.85], [12, 0.8], [15, 0.4]], s: [[0, 0.8], [3, 0.35], [4, 0.75], [6, 0.4], [8, 0.8], [11, 0.35], [12, 0.75], [14, 0.4]], h: hh(sechz), r: [0, 3, 6, 8, 11, 14], bass: [[0, 2.8, 'r'], [3, 0.9, 'r'], [4, 2.8, 'q'], [8, 2.8, 'r'], [11, 0.9, 'r'], [12, 2.8, 'q']], griff: [[0, 1.6, 1], [3, 0.9, 0.55], [4, 1.6, 0.8], [7, 0.9, 0.55], [8, 1.6, 0.95], [11, 0.9, 0.55], [12, 1.6, 0.8], [14, 1.6, 0.65]] },
+    drei: { k: [[0, 0.6], 4, [8, 0.6]], s: [[3, 0.7], [6, 0.7], [10, 0.7]], h: hh(sech3), r: [0, 3, 5, 8, 10], bass: [[0, 2.8, 'r'], [3, 0.9, 'r'], [4, 2.8, 'q'], [8, 3.6, 'r']], griff: [[0, 1.6, 1], [3, 1.6, 0.8], [6, 1.6, 0.9], [9, 1.6, 0.8]] },
+    instr: { drums: 'samba', bass: 'bassfinger', tasten: 'nylon', melodie: 'floete' } },
+  ska: { gruppe: 'tanz', name: 'Ska', bpm: [116, 164],
+    vier: { k: [0, 8], s: [4, 12], h: hh(achtel), bass: 'gehend', griff: [[2, 1, 1], [6, 1, 0.95], [10, 1, 1], [14, 1, 0.95]] },
+    drei: { k: [0], s: [8], h: hh(ach3), bass: 'gehend', griff: [[2, 1, 1], [6, 1, 0.95], [10, 1, 0.95]] },
+    glanz: { k: 'blaeser', stoss: [[0, 1.6, 1], [3, 0.8, 0.7], [6, 2.4, 0.9]], stoss3: [[0, 1.6, 1], [6, 1.6, 0.8]], v: 0.42 }, nurSchlag: true, instr: { drums: 'akustik', bass: 'bassplek', tasten: 'egitarre', melodie: 'trompete' } },
+  afro: { gruppe: 'tanz', name: 'Afrobeats', bpm: [96, 116], schlicht: true, pumpt: 0.15,
+    vier: { k: [0, [7, 0.7], [10, 0.8]], s: [[4, 0.6], [12, 0.9]], h: hh(sechz), r: [3, 6, 10, 12], bass: [[0, 2.8, 'r'], [3, 2.8, 'r'], [7, 2.6, 'q'], [10, 3.6, 'r'], [14, 1.8, 'z']], griff: [[0, 1.6, 0.9], [3, 1.6, 0.8], [6, 1.6, 0.9], [10, 1.6, 0.8], [12, 1.6, 0.7]] },
+    drei: { k: [0, [6, 0.8]], s: [[8, 0.9]], h: hh(sech3), r: [3, 6, 10], bass: [[0, 2.8, 'r'], [3, 2.8, 'r'], [6, 3.6, 'q'], [10, 1.8, 'z']], griff: [[0, 1.6, 0.9], [3, 1.6, 0.8], [6, 1.6, 0.9], [9, 1.6, 0.8]] },
+    instr: { drums: 'cajon', bass: 'sub', tasten: 'nylon', melodie: 'marimba' } },
+  polka: { gruppe: 'tanz', name: 'Polka', bpm: [104, 136], schlicht: true, nurSchlag: true,
+    vier: { k: [0, 4, 8, 12], s: v([2, 6, 10, 14], 0.7), h: v([2, 6, 10, 14], 0.4), bass: [[0, 1.8, 'r'], [4, 1.8, 'q'], [8, 1.8, 'r'], [12, 1.8, 'q']], griff: [[2, 1.2, 1], [6, 1.2, 0.9], [10, 1.2, 1], [14, 1.2, 0.9]] },
+    drei: { k: [0], s: [[4, 0.6], [8, 0.6]], h: v([4, 8], 0.4), bass: [[0, 3.4, 'r']], bass2: [[0, 3.4, 'q']], griff: [[4, 1.8, 1], [8, 1.8, 0.9]] },
+    instr: { drums: 'akustik', bass: 'tuba', tasten: 'akkordeon', melodie: 'klarinette' } },
+  tango: { gruppe: 'tanz', name: 'Tango', bpm: [104, 134], schlicht: true, nurSchlag: true,
+    vier: { k: [0, [4, 0.7], [8, 0.9], [12, 0.7]], s: [[14, 0.3], [15, 0.4]], h: [], bass: [[0, 2.4, 'r'], [4, 2, 'r'], [8, 2.4, 'q'], [12, 2, 'r'], [14, 1.4, 'z']], griff: [[0, 1.4, 1], [4, 1.4, 0.7], [8, 1.4, 0.9], [12, 1.4, 0.7]], griff2: [[0, 1.4, 1], [2, 1.8, 0.7], [4, 1.4, 0.75], [8, 1.4, 0.95], [12, 1.4, 0.75]] },
+    drei: { k: [[0, 0.8], [4, 0.45], [8, 0.45]], s: [[10, 0.3], [11, 0.4]], h: [], bass: [[0, 2.4, 'r'], [4, 2, 'q'], [8, 2, 'r']], griff: [[0, 1.4, 1], [4, 1.4, 0.75], [8, 1.4, 0.75]] },
+    flaeche: 'streichquartett', instr: { drums: 'besen', bass: 'kontrabass', tasten: 'akkordeon', melodie: 'geige' } },
+  /* --- Ruhig --- */
+  jazzbar: { gruppe: 'ruhig', name: 'Jazzbar', bpm: [74, 112], schwung: 1 / 3, leise: true, mensch: 1.2, farbe: true,
+    vier: { k: [[0, 0.8], [4, 0.45], [8, 0.65], [12, 0.45]], s: v([4, 12], 0.9), h: [[0, 0.9], [4, 1], [6, 0.4], [8, 0.9], [12, 1], [14, 0.4]], bass: 'gehend', griff: [[0, 3.6, 1], [4, 3.6, 0.6], [8, 5.6, 0.8], [14, 1.6, 0.5]] },
+    drei: { k: [[0, 0.7]], s: v([4, 8], 0.6), h: [[0, 0.9], [4, 1], [6, 0.4], [8, 0.9]], bass: 'gehend', griff: [[0, 3.6, 1], [4, 7, 0.65]] },
+    instr: { drums: 'besen', bass: 'kontrabass', tasten: 'wurlitzer', melodie: 'sax' } },
+  klassik: { gruppe: 'ruhig', name: 'Klassik', bpm: [66, 126], mensch: 1, still: true,
+    vier: { bass: [[0, 7.6, 'r'], [8, 7.6, 'q']], griff: { roll: [0, 2, 1, 2], schritt: 2 } },
+    drei: { bass: [[0, 11.4, 'r']], griff: { roll: [0, 1, 2, 3, 2, 1], schritt: 2 } },
+    flaeche: 'streichquartett', immerFlaeche: true, instr: { drums: 'besen', bass: 'kontrabass', tasten: 'harfe', melodie: 'oboe' } },
+  barock: { gruppe: 'ruhig', name: 'Barock', bpm: [72, 116], still: true, mensch: 0.5,
+    vier: { bass: 'gehend', griff: [[0, 1.8, 1], [2, 1.6, 0.55], [4, 1.8, 0.85], [6, 1.6, 0.55], [8, 1.8, 0.95], [10, 1.6, 0.55], [12, 1.8, 0.85], [14, 1.6, 0.55]] },
+    drei: { bass: 'gehend', griff: [[0, 1.8, 1], [4, 1.8, 0.8], [6, 1.6, 0.55], [8, 1.8, 0.8], [10, 1.6, 0.55]] },
+    flaeche: 'streichquartett', immerFlaeche: true, instr: { drums: 'besen', bass: 'kontrabass', tasten: 'cembalo', melodie: 'geige' } },
+  spieluhr: { gruppe: 'ruhig', name: 'Schlaflied', bpm: [60, 92], leise: true, mensch: 0.6, still: true,
+    vier: { bass: [[0, 7.6, 'r'], [8, 7.6, 'q']], griff: { roll: [0, 1, 2, 3, 2, 1, 2, 1], schritt: 2 } },
+    drei: { bass: [[0, 11.4, 'r']], griff: { roll: [0, 1, 2, 3, 2, 1], schritt: 2 } },
+    flaeche: 'pad', immerFlaeche: true, instr: { drums: 'besen', bass: 'fretless', tasten: 'spieluhr', melodie: 'glocken' } },
+  kirche: { gruppe: 'ruhig', name: 'Kirche', bpm: [60, 104], still: true,
+    vier: { bass: 'gehend', griff: [[0, 3.7, 1], [4, 3.7, 0.85], [8, 3.7, 0.95], [12, 3.7, 0.85]] },
+    drei: { bass: 'gehend', griff: [[0, 3.7, 1], [4, 3.7, 0.85], [8, 3.7, 0.85]] },
+    instr: { drums: 'besen', bass: 'tuba', tasten: 'kirchenorgel', melodie: 'chor' } },
+  weihnacht: { gruppe: 'ruhig', name: 'Weihnachten', bpm: [88, 152], schwung: 0.12,
+    vier: { k: [0, 8, [10, 0.5]], s: [4, 12], h: hh(achtel), bass: [[0, 3.6, 'r'], [4, 3.4, 'q'], [8, 3.6, 'r'], [12, 1.8, 'q'], [14, 1.8, 'z']], griff: achtel.filter((s) => s % 4 === 0).map((s) => [s, 3, s ? 0.8 : 1]) },
+    drei: { k: [0], s: [[4, 0.5], [8, 0.5]], h: hh(ach3), bass: [[0, 7, 'r'], [8, 3.6, 'q']], griff: [[0, 3, 1], [4, 3, 0.75], [8, 3, 0.75]] },
+    flaeche: 'streicher', glanz: { k: 'glocken', roll: [3, 2, 1, 2, 3, 2, 1, 0], schritt: 2, okt: 12, v: 0.4, ab: 1.5 }, instr: { drums: 'schellen', bass: 'bassfinger', tasten: 'klavier', melodie: 'glocken' } },
 };
 
 /* ---------- Zeit: vom Song in die Fassung ----------
@@ -148,7 +256,7 @@ function stufen(P, song) {
 }
 
 // Rock: Grundton, Quinte, Oktave tief auf der Gitarre, dazu die Terz oben, wenn der Griff eine hat
-function machtgriff(h, g) { let r = 40 + mod12(h.a.r - 4); if (r > 47) r -= 0; const iv = intervalle(h.a), q = iv.find((i) => i >= 6 && i <= 8) ?? 7, t = g.map((m) => mod12(m - h.a.r)).find((i) => i === 3 || i === 4); return [r, r + q, r + 12, ...(t ? [r + 12 + t] : [])]; }
+function machtgriff(h, g, blank) { let r = 40 + mod12(h.a.r - 4); if (r > 47) r -= 0; const iv = intervalle(h.a), q = iv.find((i) => i >= 6 && i <= 8) ?? 7, t = g.map((m) => mod12(m - h.a.r)).find((i) => !blank && (i === 3 || i === 4)); return [r, r + q, r + 12, ...(t ? [r + 12 + t] : [])]; }
 
 function baue(song, wunsch = {}) {
   const id = STILE[wunsch.stil] ? wunsch.stil : 'original', stil = STILE[id], P = plan(song, stil, wunsch), art = P.art, H = harmonie(song, P), ev = [];
@@ -175,24 +283,24 @@ function baue(song, wunsch = {}) {
   const ds = (i, q, vv, x) => add('drums', schwing(q) + (mensch ? zufall() * mensch * 0.5 : 0), 0.25, { i, v: Math.max(0.05, Math.min(1, vv * (stil.leise ? 0.65 : 0.9) * (1 + (stil.elektro ? 0 : zufall() * 0.15)))), ...x });
   P.takte.forEach((tk, t) => {
     const n = Math.round(tk.l * 4), s = stufe[t], ganz = n === voll;
-    if (echtDrums) return;
-    const setze = (l, i, f = 1) => { for (const x of l || []) { const [st, w] = Array.isArray(x) ? x : [x, 1]; if (st < n) ds(i, tk.q + st / 4, w * f * (st === 0 ? 1.1 : i === 'kick' || i === 'hat' ? 0.86 : 1)); } };
+    if (echtDrums || stil.still) return;
+    const zw = t % 2 ? (k) => M[k + '2'] || M[k] : (k) => M[k], setze = (l, i, f = 1) => { for (const x of l || []) { const [st, w] = Array.isArray(x) ? x : [x, 1]; if (st < n) ds(i, tk.q + st / 4, w * f * (st === 0 ? 1.1 : i === 'kick' || i === 'hat' ? 0.86 : 1)); } };
     const anfang = P.takte.findIndex((_, i) => teilIdx[i] === teilIdx[t]), vierter = (t - anfang) % 4 === 3, achter = (t - anfang) % 8 === 0 && t > anfang;
-    const fuell = letzter[t] && ganz && t < P.takte.length - 1 && !steigt[t], aufbau = steigt[t], halb = fuell ? n - 4 : n;
+    const fuell = !stil.schlicht && letzter[t] && ganz && t < P.takte.length - 1 && !steigt[t], aufbau = steigt[t], halb = fuell ? n - 4 : n;
     if (aufbau) {   // Wirbel zum Refrain: erst Achtel, dann Sechzehntel, Kick setzt am Ende aus
       const zwei = letzter[t]; for (let st = 0; st < n; st += zwei ? 1 : 2) ds('snare', tk.q + st / 4, 0.25 + 0.55 * ((zwei ? n : 0) + st) / (2 * n));
-      if (!zwei) setze(M.k, 'kick'); if (zwei) ds('rausch', tk.q, 0.8, { d: tk.l }); return;
+      if (!zwei) setze(zw('k'), 'kick'); if (zwei) ds('rausch', tk.q, 0.8, { d: tk.l }); return;
     }
     const nur = (l) => (fuell && !stil.elektro ? (l || []).filter((x) => (Array.isArray(x) ? x[0] : x) < halb) : l);
-    if (s > 1 || !stil.elektro) setze(M.k, 'kick', s <= 1 && !stil.elektro ? 0.8 : 1); else setze(M.k, 'kick', 0.9);
-    if (s > 1) setze(nur(M.s), 'snare'); else if (!stil.elektro && M.s?.length) setze(nur(M.s), 'rand', 0.6);
-    setze(nur(M.h), 'hat', s <= 1 ? 0.7 : 1); if (s >= 2) setze(nur(M.o), 'offen', s >= 3 ? 0.9 : 0.55); if (s >= 1.5) setze(nur(M.r), 'perk');
+    if (s > 1 || !stil.elektro) setze(zw('k'), 'kick', s <= 1 && !stil.elektro ? 0.8 : 1); else setze(zw('k'), 'kick', 0.9);
+    if (s > 1) setze(nur(zw('s')), 'snare'); else if (!stil.elektro && M.s?.length) setze(nur(M.s), 'rand', 0.6);
+    setze(nur(zw('h')), 'hat', s <= 1 ? 0.7 : 1); if (s >= 2) setze(nur(zw('o')), 'offen', s >= 3 ? 0.9 : 0.55); if (s >= 1.5) setze(nur(zw('r')), 'perk');
     if (fuell && s > 1) {
       if (stil.elektro) { ds('snare', tk.q + (n - 2) / 4, 0.5); ds('snare', tk.q + (n - 1) / 4, 0.7); }
       else if (stil.leise) { ds('snare', tk.q + (n - 2) / 4, 0.4); }
       else for (const [st, i, w] of [[4, 'snare', 0.7], [3, 'snare', 0.5], [2, 'tomh', 0.8], [1, 'tomt', 0.85]]) ds(i, tk.q + (n - st) / 4, w);
     }
-    if (vierter && !fuell && ganz && s >= 1.5) {   // kleiner Übergang: Vorschläge auf der Snare, die Hi-Hat geht auf
+    if (vierter && !fuell && !stil.schlicht && ganz && s >= 1.5) {   // kleiner Übergang: Vorschläge auf der Snare, die Hi-Hat geht auf
       if (stil.elektro) { ds(id === 'house' ? 'snare' : 'perk', tk.q + (n - 1) / 4, 0.4); ds('kick', tk.q + (n - 1) / 4, 0.45); }
       else { ds('snare', tk.q + (n - 1) / 4, 0.35); if (!stil.leise && id !== 'reggae') { ds('snare', tk.q + (n - 3) / 4, 0.3); ds('offen', tk.q + (n - 2) / 4, 0.5); } }
     }
@@ -233,21 +341,26 @@ function baue(song, wunsch = {}) {
   /* Begleitung */
   let gv = null; const kl = (x) => (x ? { k: x } : {}), griffe = new Map(), gf = (h) => { if (!griffe.has(h)) { gv = griff(h.a, gv, stil.macht ? 57 : 60, stil.farbe, h.w, leiter); griffe.set(h, gv); } return griffe.get(h); };
   const muster = stil.original && song.anschlag && !P.wechsel ? song.anschlag.map(([st, l]) => [st, l, st === 0 ? 1 : st % 4 === 0 ? 0.85 : 0.7]) : null;
+  // Gebrochener Akkord nach Muster: 3 = der Griff hat nur drei Töne, dann der tiefste eine Oktave höher
+  const roll = (t, R, x, laut) => { const tk = P.takte[t], n = Math.round(tk.l * 4); for (let st = 0, i = 0; st < n; st += R.schritt, i++) { const q = tk.q + st / 4, h = akk(q); if (!h.a) continue; const g = gf(h), k = R.roll[i % R.roll.length], m = g[k % g.length] + 12 * Math.floor(k / g.length) + (R.okt || 0); add('tasten', schwing(q) + (mensch ? zufall() * mensch * 0.3 : 0), Math.min(R.schritt / 4 * (stil.elektro ? 0.9 : 1.6), Math.max(0.2, h.bis - q)), { m, v: laut * (st === 0 ? 1.15 : st % 4 === 0 ? 1 : 0.85) + zufall() * 0.04, ...x }); } };
   for (let t = 0; t < P.takte.length; t++) {
     const tk = P.takte[t], n = Math.round(tk.l * 4), s = stufe[t]; if (steigt[t] && letzter[t] && stil.elektro) continue;
     let mu = muster || (t % 2 && M.griff2 ? M.griff2 : M.griff);
-    if (mu === 'arpeggio') {   // gebrochener Akkord in Achteln, unten beginnend; der erste Ton trägt
+    if (mu?.roll) roll(t, mu, {}, (stil.leise ? 0.6 : 0.72) * (s <= 1 ? 0.8 : 1));
+    else if (mu === 'arpeggio') {   // gebrochener Akkord in Achteln, unten beginnend; der erste Ton trägt
       for (let st = 0; st < n; st += 2) { const q = tk.q + st / 4, h = akk(q); if (!h.a) continue; const g = gf(h), reihe = [0, 1, 2, 1, g.length > 3 ? 3 : 0, 2, 1, 2], seit = Math.round((q - Math.max(h.q, tk.q)) * 2), m = seit === 0 ? g[0] : g[reihe[seit % 8] % g.length] + (seit % 8 === 4 && g.length < 4 ? 12 : 0);
         add('tasten', q + (mensch ? zufall() * mensch * 0.4 : 0), Math.min(h.bis, tk.q + tk.l) - q, { m, v: (seit === 0 ? 0.8 : 0.5) + zufall() * 0.08 }); }
     } else {
       if (stil.elektro && s <= 1.5 && s > 0 && !stil.leise) mu = mu.filter((x, i) => i % 2 === 0);
-      const da = new Set(), setze = (st, l, w, h) => { const q = tk.q + st / 4, e = Math.min(q + l / 4, h.bis, tk.q + tk.l); if (e - q < 0.1) return; da.add(st); const g = gf(h), tief = stil.macht ? machtgriff(h, g) : g, neben = schwing(q) + (mensch ? zufall() * mensch * 0.3 : 0); for (const m of tief) add('tasten', neben, e - q, { m, v: w * (s <= 1 ? 0.75 : s >= 3 ? 1 : 0.88) * (stil.leise ? 0.75 : 0.9) }); };
+      const da = new Set(), setze = (st, l, w, h) => { const q = tk.q + st / 4, e = Math.min(q + l / 4, h.bis, tk.q + tk.l); if (e - q < 0.1) return; da.add(st); const g = gf(h), tief = stil.macht ? machtgriff(h, g, stil.macht === 'blank') : g, neben = schwing(q) + (mensch ? zufall() * mensch * 0.3 : 0); for (const m of tief) add('tasten', neben, e - q, { m, v: w * (s <= 1 ? 0.75 : s >= 3 ? 1 : 0.88) * (stil.leise ? 0.75 : 0.9) }); };
       for (const [st, l, w] of mu) if (st < n) { const h = akk(tk.q + st / 4); if (h.a) setze(st, l, w, h); }
-      if (!stil.elektro) for (const h of H) if (h.a && h.q >= tk.q - 0.01 && h.q < tk.q + tk.l - 0.3) { const st = Math.round((h.q - tk.q) * 4); if (!da.has(st) && !da.has(st + 1) && (st || !['reggae', 'walzer', 'swing', 'disco', 'funk'].includes(id))) setze(st, 3, 0.75, h); }
+      if (!stil.elektro) for (const h of H) if (h.a && h.q >= tk.q - 0.01 && h.q < tk.q + tk.l - 0.3) { const st = Math.round((h.q - tk.q) * 4); if (!da.has(st) && !da.has(st + 1) && (st || !(stil.nurSchlag || ['reggae', 'walzer', 'swing', 'disco', 'funk'].includes(id)))) setze(st, 3, 0.75, h); }
     }
   }
+  // Zweite Stimme der Begleitung: gerollte Akkorde oder kurze Einwürfe der Bläser, wo der Gesang meist Luft lässt
+  const Z = stil.glanz; if (Z && instr.tasten !== Z.k) for (let t = 0; t < P.takte.length; t++) { if (stufe[t] < (Z.ab ?? 2) || steigt[t]) continue; if (Z.roll) roll(t, Z, { k: Z.k }, Z.v); else if (t % 2 || letzter[t]) for (const [st, l, w] of (art === 3 ? Z.stoss3 : Z.stoss)) { const tk = P.takte[t], q = tk.q + st / 4, h = akk(q); if (st >= tk.l * 4 || !h.a) continue; const e = Math.min(q + l / 4, h.bis, tk.q + tk.l); if (e - q > 0.15) for (const m of gf(h)) add('tasten', schwing(q), e - q, { m, v: Z.v * w, k: Z.k }); } }
   // Fläche: lange Töne darunter, im Refrain und Zwischenspiel (im Elektro-Stil auch im Intro)
-  if (stil.flaeche && instr.tasten !== stil.flaeche) for (const h of H) { if (!h.a) continue; let a = h.q; while (a < h.bis - 0.01) { let t = 0; while (t + 1 < P.takte.length && P.takte[t + 1].q <= a + 0.01) t++; let e = Math.min(h.bis, P.ende), s = stufe[t]; const te = P.takte.findIndex((x, i) => i > t && teilIdx[i] !== teilIdx[t]); if (te > 0) e = Math.min(e, P.takte[te].q); if (s >= 2.5 || (stil.elektro && s <= 1)) for (const m of gf(h).slice(0, 3)) add('tasten', a, e - a - 0.02, { m: m + (stil.elektro ? 0 : 12), v: 0.42, k: stil.flaeche }); a = e; } }
+  if (stil.flaeche && instr.tasten !== stil.flaeche) for (const h of H) { if (!h.a) continue; let a = h.q; while (a < h.bis - 0.01) { let t = 0; while (t + 1 < P.takte.length && P.takte[t + 1].q <= a + 0.01) t++; let e = Math.min(h.bis, P.ende), s = stufe[t]; const te = P.takte.findIndex((x, i) => i > t && teilIdx[i] !== teilIdx[t]); if (te > 0) e = Math.min(e, P.takte[te].q); if (s >= 2.5 || stil.immerFlaeche || (stil.elektro && s <= 1)) for (const m of gf(h).slice(0, 3)) add('tasten', a, e - a - 0.02, { m: m + (stil.elektro || stil.immerFlaeche ? 0 : 12), v: 0.3, k: stil.flaeche }); a = e; } }
 
   /* Melodie */
   const mel = stil.original ? (song.melGenau ? song.mel : G.singbar(song)) : G.singbar(song), fein = P.wechsel ? 0.5 : 0.25, L = [];
@@ -269,7 +382,7 @@ function baue(song, wunsch = {}) {
   // Schwankt die Aufnahme so stark, dass ein festes Tempo die Stimme verzerren würde, folgt die Band der Aufnahme
   let folgt = !!stil.folgt && !P.wechsel;
   if (!folgt && !P.wechsel && song.zeiten && song.echt) { const z = song.zeiten; let n = 0, weit = 0; for (let i = 1; i < z.length; i++) { const d = z[i] - z[i - 1]; if (d < 0.05) continue; n++; const v = d * P.bpm / 60 / P.mal; if (v < 0.72 || v > 1.4) weit++; } if (weit > 0.05 * n) { folgt = true; P.bpm = song.bpm * P.mal; } }
-  return { stil: id, name: stil.name, art, bpm: Math.round(P.bpm * 10) / 10, mal: P.mal, wechsel: P.wechsel, folgt, original: !P.wechsel, plan: P, harmonie: H, takte: P.takte, teile: P.teile.map((x, i) => ({ ...x, stufe: St[i], q: P.qVon(x.von * 16) })), ende: P.ende, ev, instr, pumpt: stil.pumpt || 0 };
+  return { dazu: [stil.flaeche, stil.glanz?.k].filter(Boolean), stil: id, name: stil.name, art, bpm: Math.round(P.bpm * 10) / 10, mal: P.mal, wechsel: P.wechsel, folgt, original: !P.wechsel, plan: P, harmonie: H, takte: P.takte, teile: P.teile.map((x, i) => ({ ...x, stufe: St[i], q: P.qVon(x.von * 16) })), ende: P.ende, ev, instr, pumpt: stil.pumpt || 0 };
 }
 // Uhr einer Fassung: Viertel → Sekunde ab Beginn. „folgt“ übernimmt das Schwanken der Aufnahme, sonst festes Tempo.
 function uhr(song, f, tempo = 1) { return f.folgt && song.zeiten ? (q) => G.zeitBei(song.zeiten, f.plan.pVonQ(q)) / tempo : (q) => q * 60 / f.bpm / tempo; }
@@ -283,6 +396,7 @@ function karte(song, f, tempo = 1) {
   return l;
 }
 const AUFTAKT = 3;
-return { SICHER, STILE, uhr, karte, plan, harmonie, griff, baue };
+const GRUPPEN = [['band', 'Band'], ['elektro', 'Elektro'], ['tanz', 'Tanz'], ['ruhig', 'Ruhig']];
+return { SICHER, STILE, GRUPPEN, uhr, karte, plan, harmonie, griff, baue };
 })();
 if (typeof module !== 'undefined') module.exports = Arrangeur;

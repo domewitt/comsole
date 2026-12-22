@@ -113,6 +113,7 @@ input::placeholder { color: var(--dunkelgrau); }
 #arbeit .bahn { flex: 1; height: 4px; border-radius: 2px; background: var(--feld); overflow: hidden; }
 #arbeit .bahn i { display: block; height: 100%; width: 0; background: var(--lampe); transition: width .4s; }
 #arbeit button { min-height: 2rem; padding: .2rem .8rem; }
+.stilreihe { display: flex; gap: .5rem; align-items: center; flex: none; min-width: 0; } .stilreihe .rund { flex: none; width: 2.3rem; height: 2.3rem; min-height: 0; } .stilreihe .stile { flex: 1; min-width: 0; align-items: center; margin-left: 0; } .stile .etikett { flex: none; margin: 0 .1rem 0 .6rem; }
 .stile { display: flex; gap: .4rem; overflow-x: auto; scrollbar-width: none; padding: 3px; margin: -3px; flex: none; }
 .stile::-webkit-scrollbar { display: none; }
 .stile button { min-height: 2.3rem; padding: .3rem .95rem; flex: none; border-color: var(--linie); }
@@ -241,7 +242,7 @@ textarea::placeholder { color: var(--dunkelgrau); }
 @media (max-height: 560px) and (min-width: 600px) {
   #s-song { display: grid; grid-template: "kopf stile" auto "arbeit pult" auto "jetzt pult" auto "blatt pult" minmax(0, 1fr) / minmax(0, 1fr) 17.5rem; }
   #s-song .kopf { grid-area: kopf; } #arbeit { grid-area: arbeit; } #jetzt { grid-area: jetzt; } #blatt { grid-area: blatt; } #pult { grid-area: pult; overflow: auto; box-shadow: none; } #s-song .kopf button, #s-song .kopf { min-height: 2.2rem; }
-  .stile { grid-area: stile; align-items: center; min-width: 0; } .stile button { min-height: 2rem; } .kopf .werte { display: none; }
+  .stilreihe { grid-area: stile; } .stile button { min-height: 2rem; } .kopf .werte { display: none; }
   .zuege { grid-template-columns: 1fr; gap: .35rem; } .zug { display: grid; grid-template-columns: 5.4rem 1fr; align-items: center; } .zug .oben { display: flex; } .zug .instr { display: none; } .dreier button { min-height: 1.8rem; }
   .transport { gap: .4rem; } #spielen { width: 2.8rem; height: 2.8rem; } .regler .wert { min-width: 3.2em; font-size: .85rem; } .regler button { width: 1.7rem; min-height: 1.9rem; } .regler .etikett { display: none; } .transport .rechts { width: 100%; margin: 0; } .transport .rechts button { flex: 1; padding: .2rem; min-height: 2rem; }
   .jetzt-oben { grid-template-columns: minmax(0, 1fr) 9rem minmax(0, 1fr); padding: .3rem .8rem 0; } #j-griff2 { display: none; } #j-danach { justify-self: center; } #j-griff { justify-self: center; } #j-naechster { font-size: 2.1rem; }
@@ -281,7 +282,7 @@ body.bild #app { display: none; }
   <section id="s-song" hidden>
     <div class="kopf"><button class="rund" id="b-zurueck" aria-label="Zurück">‹</button><h2 id="b-titel">Song</h2><span class="werte"><span class="lampe" id="b-lampe"></span>&nbsp; <b id="b-bpm">–</b> BPM · <b id="b-tonart">–</b> · <b id="b-takt">4/4</b></span><button class="rund" id="b-menue" aria-label="Menü">☰</button></div>
     <div id="arbeit" hidden><span id="ar-text"></span><span class="bahn"><i id="ar-balken"></i></span><button id="ar-nochmal" hidden>Nochmal</button></div>
-    <div class="stile" id="stile"></div>
+    <div class="stilreihe"><button id="alle-stile" class="rund" aria-label="Alle Stile zeigen"><svg viewBox="0 0 20 20" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="2" y="2" width="7" height="7" rx="1.5"/><rect x="11" y="2" width="7" height="7" rx="1.5"/><rect x="2" y="11" width="7" height="7" rx="1.5"/><rect x="11" y="11" width="7" height="7" rx="1.5"/></svg></button><div class="stile" id="stile"></div></div>
     <div id="jetzt">
       <div class="jetzt-oben">
         <button id="j-griff" aria-label="Griffbild wechseln"></button>
@@ -318,7 +319,7 @@ body.bild #app { display: none; }
 <div id="bild"><canvas id="bild-leinwand"></canvas></div>
 <div id="meldung"></div>
 
-<script src="geruest.js"></script><script src="arrangeur.js"></script><script src="klaenge.js"></script><script src="blatt.js"></script><script src="liedtext.js"></script><script src="demo.js"></script>
+<script src="geruest.js"></script><script src="arrangeur.js"></script><script src="rechenklang.js"></script><script src="klaenge.js"></script><script src="blatt.js"></script><script src="liedtext.js"></script><script src="demo.js"></script>
 <script>const ADRESSE = new URLSearchParams(location.search), STUMM = ADRESSE.has('stumm');</script>
 <script src="trenner.js"></script>
 <script src="probenraum.js"></script>

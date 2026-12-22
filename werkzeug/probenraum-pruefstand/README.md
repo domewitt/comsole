@@ -30,6 +30,30 @@ Voraussetzung: `playwright-core` und Chrome, für `hoer.js` dazu `onnxruntime-we
 | Spitzen am Ausgang | höchstens 0,69, keine Übersteuerung |
 | Song von 3 Minuten fertig (M-Mac, Chrome) | Blatt und Original nach 12 s, alles nach 76 s |
 
+## Neu in 0.22: 25 Stile und 23 gerechnete Instrumente
+
+`rechen.js` prüft Stimmung und Schleifen der gerechneten Instrumente, `pegel.js <spur> <lied,lied>` ihre Lautstärke, `last.js <lied>` die Rechenlast. `STILE=…` wählt bei `laut.js` die Stile.
+
+Je 3 bis 4 Songs, 25 bis 30 s, von den Netzen angehört. Schlag/Eins/Grundton in %:
+
+| Stil | Schlag | Eins | Grundton | Stil | Schlag | Eins | Grundton |
+|---|---|---|---|---|---|---|---|
+| Soul | 100 | 100 | 99 | Reggaeton | 100 | 93 | 98 |
+| Blues | 97 | 88 | 96 | Salsa | 92 | 88 | 99 |
+| Country | 100 | 99 | 98 | Samba | 92 | 85 | 99 |
+| Lagerfeuer | 100 | 96 | 99 | Ska | 100 | 99 | 94 |
+| Punk | 89 | 87 | 99 | Afrobeats | 99 | 100 | 99 |
+| Metal | 100 | 81 | 100 | Polka | 99 | 82 | 95 |
+| Trance | 100 | 97 | 97 | Tango | 97 | 89 | 98 |
+| Drum & Bass | 99 | 92 | 98 | Jazzbar | 100 | 92 | 93 |
+| Dubstep | 100 | 98 | 99 | Klassik | 99 | 74 | 99 |
+| Trap | 71 (halb gezählt 96) | 88 | 96 | Barock | 93 | 77 | 99 |
+| 80er-Synth | 100 | 100 | 97 | Schlaflied | 89 | 68 | 79 |
+| 8-Bit | 100 | 96 | 98 | Kirche | 87 | 55 | 94 |
+| Weihnachten | 100 | 99 | 99 | | | | |
+
+Rechenlast: höchstens 2 s für 20 s Musik (Trance), Klänge laden höchstens 0,5 s.
+
 ## Neu in 0.21
 
 | Messung | 0.20 | 0.21 |
