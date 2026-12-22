@@ -1,0 +1,11 @@
+// Lautstärke je Instrument, allein gerendert und wie das Ohr gewichtet. Zeigt, womit LAUT malgenommen werden muss, damit alle so laut sind wie das erste der Spur.
+const http=require('http'),fs=require('fs'),path=require('path'),{chromium}=require(process.env.PLAYWRIGHT||'playwright-core');
+(async()=>{const spur=process.argv[2],srv=http.createServer((q,r)=>fs.readFile(path.join(__dirname,'../..',q.url.split('?')[0]),(e,d)=>{if(e){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':q.url.includes('.html')?'text/html':'text/javascript'});r.end(d)})).listen(0);
+const br=await chromium.launch({channel:'chrome',headless:true}),pg=await br.newPage();pg.on('pageerror',e=>console.log('FEHLER',e.message));await pg.goto(`http://localhost:${srv.address().port}/werkzeug/probenraum-pruefstand/klang.html`);
+await pg.evaluate(()=>{window.lautheit=async(b64)=>{const u=Uint8Array.from(atob(b64),c=>c.charCodeAt(0)),x=new Float32Array(u.buffer),c=new OfflineAudioContext(1,x.length,44100),b=c.createBuffer(1,x.length,44100);b.copyToChannel(x,0);const s=c.createBufferSource(),h=c.createBiquadFilter(),k=c.createBiquadFilter();s.buffer=b;h.type='highpass';h.frequency.value=38;k.type='highshelf';k.frequency.value=1500;k.gain.value=4;s.connect(h).connect(k).connect(c.destination);s.start();const y=(await c.startRendering()).getChannelData(0);let e=0,sp=0;for(const v of y)e+=v*v;for(const v of x)sp=Math.max(sp,Math.abs(v));return[Math.sqrt(e/y.length),sp]};
+ // ohne Schlussstufe messen, die sonst Unterschiede verdeckt
+ Klaenge.meister=c=>c.destination});
+const lied=(process.argv[3]||'eins,zwei').split(',').map(f=>JSON.parse(fs.readFileSync(`${process.env.ORDNER||'geruest'}/${f}.json`)));
+const ids=await pg.evaluate(s=>Klaenge.INSTRUMENTE[s].map(x=>x[0]),spur),E={};
+for(const id of ids){let r=0;for(const s of lied)r+=await pg.evaluate(async([s,spur,id])=>{const f=await rendere(s,{stil:'pop',instr:{[spur]:id}},8,14,[spur]);return 20*Math.log10((await lautheit(f.b64))[0]+1e-9)},[s,spur,id])/2;E[id]=r}
+const soll=E[ids[0]];console.log(spur,JSON.stringify(Object.fromEntries(ids.map(i=>[i,+(10**((soll-E[i])/20)).toFixed(2)]))));await br.close();srv.close()})().catch(e=>{console.error(e.message);process.exit(1)});
