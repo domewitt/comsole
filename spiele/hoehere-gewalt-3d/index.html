@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Höhere Gewalt</title>
+<!-- Mulm im Funkloch, in 3D. Jeder darf seinen eigenen Bildschirm haben, jedes Handy ist eine Drohne aus Mulms Rucksack.
+     js/orte.js  Landschaft und Orte · js/welt.js  Regeln und Aufgaben · js/gegner.js  Störer · js/packen.js  Welt als Paket · js/bild.js  3D und Anzeigen
+     js/ton.js  Klang · js/sender.js  Handy · js/netz.js  Rollen in der Runde · js/messbuch.js  Gesetze und Messwerte · js/main.js  Eingabe, Menüs -->
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0d1720;color:#f4ead2;font-family:"Avenir Next","Segoe UI",system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+  canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  #hud{z-index:2}
+  [hidden]{display:none!important}
+  .deck{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top)) 18px max(16px,env(safe-area-inset-bottom));background:linear-gradient(90deg,#0b141cf2 0,#0b141cd0 45%,#0b141c70);z-index:5}
+  .tafel{width:min(520px,100%);max-height:100%;overflow:auto;touch-action:pan-y}
+  h1{font-size:clamp(38px,8vmin,68px);line-height:.95;margin:0 0 6px;font-weight:800;letter-spacing:-.02em}
+  h2{font-size:30px;margin:0 0 14px}
+  .tafel p{font-size:17px;line-height:1.45;margin:0 0 12px;color:#d9cfb8}
+  .tafel dl{display:grid;grid-template-columns:auto 1fr;gap:5px 16px;margin:14px 0 20px;font-size:16px}
+  .tafel dt{font-weight:700;color:#ffc45c}.tafel dd{margin:0;color:#e9dfc8}
+  button{font:inherit;font-weight:700;font-size:18px;color:#10202b;background:#ffc45c;border:0;border-radius:12px;padding:13px 22px;margin:0 8px 10px 0;box-shadow:0 5px 0 #a86f1d;cursor:pointer}
+  button:active{transform:translateY(4px);box-shadow:0 1px 0 #a86f1d}
+  button.leise{background:#28414e;color:#f4ead2;box-shadow:0 5px 0 #13242d}
+  button.leise:active{box-shadow:0 1px 0 #13242d}
+  button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+  .eck{position:absolute;z-index:4;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));margin:0;padding:8px 14px;background:#0b141cb0;color:#f4ead2;box-shadow:none;font-size:20px}
+ #stab{right:calc(max(12px,env(safe-area-inset-right)) + 62px);font-size:16px;line-height:24px}
+  #meldung{position:absolute;z-index:4;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);max-width:min(560px,62vw);padding:9px 18px;border-radius:12px;background:#0b141cd8;color:#f4ead2;font-weight:600;font-size:17px;text-align:center;pointer-events:none}
+  .blatt{font-size:14px!important;color:#8fe3d8!important;font-weight:600;margin:0 0 6px!important}
+  .skizze{position:static;width:100%;height:auto;aspect-ratio:88/27;background:#13262f;border-radius:10px;margin:0 0 10px;touch-action:pan-y}
+  .formel{font-size:22px!important;font-weight:800;color:#ffc45c!important;text-align:center}
+  .tafel b{color:#ffc45c}
+  #leute{color:#8fe3d8;font-weight:600}
+  #funk{position:absolute;z-index:4;left:50%;bottom:max(62px,calc(env(safe-area-inset-bottom) + 62px));transform:translateX(-50%);width:max-content;max-width:min(640px,76vw);padding:11px 18px;border-radius:14px;background:#0b141ce0;color:#f4ead2;font-weight:600;font-size:clamp(15px,2.3vmin,19px);line-height:1.35;pointer-events:none;border-left:5px solid #9be564}
+  #ort{position:absolute;z-index:4;left:0;right:0;top:20%;text-align:center;font-size:clamp(28px,7vmin,60px);font-weight:800;letter-spacing:.01em;pointer-events:none;text-shadow:0 3px 18px #000a;animation:auf 3s both}
+  @keyframes auf{0%{opacity:0;transform:translateY(14px)}14%,72%{opacity:1;transform:none}100%{opacity:0}}
+  .wahl{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+  .wahl button{margin:0;text-align:left;background:#1d3440;color:#f4ead2;box-shadow:0 5px 0 #0e1d25;padding:16px;font-weight:500;font-size:16px;line-height:1.35}
+  .wahl b{display:block;font-size:20px;margin-bottom:5px}
+  #tasten{position:absolute;inset:0;z-index:3;pointer-events:none}
+  #tasten>*,#rechts>*{pointer-events:auto;touch-action:none}
+  #stick{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:max(22px,env(safe-area-inset-bottom));width:124px;height:124px;border-radius:50%;background:#0b141c80;box-shadow:inset 0 0 0 2px #f4ead244}
+  #stick i{position:absolute;left:35px;top:35px;width:54px;height:54px;border-radius:50%;background:#f4ead2b0}
+  #rechts{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));width:210px;height:200px;pointer-events:none}
+  #rechts button{position:absolute;margin:0;padding:0;width:62px;height:62px;border-radius:50%;background:#0b141ca0;color:#f4ead2;box-shadow:inset 0 0 0 2px #f4ead255;font-size:22px}
+  #ts{right:0;bottom:66px;width:84px!important;height:84px!important;font-size:16px!important;background:#ffc45cd0!important;color:#10202b!important}
+  #th{right:92px;bottom:0}#td{right:10px;bottom:0;width:54px!important;height:54px!important}#tb{right:98px;bottom:72px}
+  #stimmen{position:absolute;right:0;bottom:160px;width:150px;height:62px}
+  #stimmen button{position:absolute;top:0;pointer-events:auto;touch-action:none;background:#2f7f78e0!important}#tief{left:0}#hoch{right:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas><canvas id="hud"></canvas>
+<button class="eck" id="menueKnopf" aria-label="Spielmenü" hidden>☰</button>
+<button class="eck" id="stab" hidden>Mulm steuern (T)</button>
+<div id="meldung" role="status" hidden></div>
+<div id="funk" role="status" hidden></div>
+<div id="ort" hidden></div>
+<div id="tasten" hidden><div id="stick"><i></i></div><div id="rechts"><div id="stimmen" hidden><button id="tief" aria-label="Ton tiefer">◀</button><button id="hoch" aria-label="Ton höher">▶</button></div><button id="tb" aria-label="Bass">◎</button><button id="td" aria-label="Sprint">»</button><button id="th" aria-label="springen">▲</button><button id="ts" aria-label="senden">Senden</button></div></div>
+<div class="deck" id="deck"><div class="tafel" id="tafel"></div></div>
+<script type="importmap">{ "imports": { "three": "./three.module.min.js", "three/addons/": "./addons/" } }</script>
+<script src="js/ton.js"></script>
+<script src="js/orte.js"></script>
+<script src="js/welt.js"></script>
+<script src="js/gegner.js"></script>
+<script src="js/packen.js"></script>
+<script src="js/sender.js"></script>
+<script src="js/netz.js"></script>
+<script src="js/messbuch.js"></script>
+<script type="module" src="js/bild.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
