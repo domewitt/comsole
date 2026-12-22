@@ -146,7 +146,9 @@ export class Grafik {
       c.addPass(new RenderPass(szene, kamera));
       try {
         // Maße in Metern: die Bots sind klein, also kurzer Radius – Fugen, Radkästen und der Spalt zum Boden dunkeln ab
-        this.ao = new Verdeckung(szene, kamera, 1, 1, undefined, { radius: 0.22, distanceExponent: 1, thickness: 2, scale: 3.2, samples: 8, distanceFallOff: 1, screenSpaceRadius: false }, { lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 8 });
+        // thickness klein halten: Sie sagt, wie weit ein Körper nach hinten verdeckt. Bei großen Werten zog jede Stange
+        // der Bande und jeder Kopf im Publikum einen schmutzigen Schleier über alles, was dahinter liegt.
+        this.ao = new Verdeckung(szene, kamera, 1, 1, undefined, { radius: 0.14, distanceExponent: 1.4, thickness: 0.09, scale: 1.7, samples: 12, distanceFallOff: 1, screenSpaceRadius: false }, { lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 8 });
         this.ao.blendIntensity = 1;
         c.addPass(this.ao);
       } catch (e) {

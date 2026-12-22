@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Bots im Raster</title>
+<!-- Entwicklerseite: zeigt viele Kombinationen nebeneinander, so gebaut wie in der Arena.
+     ?reihe=waffen (Standard) | formen | chassis | heck | gegner   &stil=organisch   &von=1&bis=24   &dreh=0.6   &neig=0.9 (von oben) -->
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/","@dimforge/rapier3d-compat":"https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.12.0/rapier.es.js"}}</script>
+<style>body{margin:0;background:#16263a;color:#dce8f6;font:12px system-ui}#r{display:grid;grid-template-columns:repeat(var(--n,4),1fr);gap:4px;padding:4px}figure{margin:0;background:#20344d}figcaption{padding:2px 6px}img{width:100%;display:block}</style>
+<div id="r"></div>
+<script type="module">
+  import { generiereBot, KAT, STANDARD_KONFIG, formenFuer } from '../src/module.js';
+  import { echtBild } from '../src/modell.js';
+  import { gegnerFuerStufe as gegnerFuer } from '../src/leiter.js';
+  const q = new URLSearchParams(location.search), r = document.getElementById('r');
+  const stil = q.get('stil') || 'eckig', reihe = q.get('reihe') || 'waffen', dreh = +(q.get('dreh') || 0.6);
+  r.style.setProperty('--n', q.get('n') || 4);
+  const W = ['keine', 'vspinner2', 'hspinner2', 'trommel2', 'flipper2', 'crusher2', 'hammer2', 'saege2'];
+  const farben = ['#e63946', '#2f7fd6', '#f2a516', '#2aa876', '#8a4fd0', '#e8662a', '#d9dde2', '#3a4048'];
+  const liste = [];
+  const k = (o) => ({ ...structuredClone(STANDARD_KONFIG), stil, panzer: { front: 1, links: 1, rechts: 1, heck: 1, deckel: 1, waffe: 1, akku: 0, steuerung: 0 }, ...o });
+  if (reihe === 'waffen') for (const antrieb of (q.get('antrieb') || 'standard,kraft1').split(',')) W.forEach((w, i) => liste.push([`${w} · ${antrieb}`, k({ waffe: w, antrieb, front: q.get('front') || 'keil', radschutz: q.get('schutz') || 'keine', chassis: q.get('chassis') || 'standard' }), farben[i]]));
+  if (reihe === 'chassis') for (const chassis of ['standard', 'breit', 'flach', 'invertierbar']) ['hspinner2', 'vspinner2', 'flipper2', 'hammer2'].forEach((w, i) => liste.push([`${w} · ${chassis}`, k({ waffe: w, chassis, radschutz: q.get('schutz') || 'keine', front: q.get('front') || 'keil' }), farben[i]]));
+  if (reihe === 'formen') for (const [i, w] of W.entries()) for (const f of formenFuer({ waffe: w })) liste.push([`${w} · ${f}`, k({ waffe: w, form: { rumpf: f }, radschutz: q.get('schutz') || 'keine', antrieb: q.get('antrieb') || 'standard', front: q.get('front') || 'keil', chassis: q.get('chassis') || 'standard' }), farben[i]]);
+  if (reihe === 'heck') W.slice(1).forEach((w, i) => liste.push([`${w} + Heck ${W[1 + (i + 1) % 7]}`, k({ waffe: w, heckwaffe: W[1 + (i + 1) % 7], antrieb: 'kraft1', front: 'keil' }), farben[i]]));
+  if (reihe === 'gegner') for (let n = +(q.get('von') || 1); n <= +(q.get('bis') || 16); n++) { const g = gegnerFuer(n); liste.push([`${n} ${g.name}`, g.konfig, g.aussehen?.farbe, g]); }
+  const t0 = performance.now(), zeiten = [];
+  for (const [name, konfig, farbe, g] of liste) {
+    const t = performance.now(), fig = document.createElement('figure');
+    try {
+      const bp = g?.bp || g?.bauplan || generiereBot(konfig, g?.aussehen || { farbe, akzent: '#ffb703' });
+      fig.append(echtBild(bp, KAT, { drehung: dreh, neigung: +(q.get('neig') || 0), breite: 340, hoehe: 250 }));
+      zeiten.push(Math.round(performance.now() - t));
+      const c = document.createElement('figcaption'); c.textContent = `${name}${bp.bauart ? ` – ${bp.bauart.name}` : ''} · ${zeiten.at(-1)} ms`; fig.append(c);
+    } catch (e) { fig.textContent = `${name}: ${e.stack}`; }
+    r.append(fig);
+  }
+  window.zeiten = zeiten; document.title = `fertig ${Math.round(performance.now() - t0)} ms`;
+</script>

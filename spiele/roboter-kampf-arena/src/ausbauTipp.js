@@ -122,7 +122,7 @@ export function ausbauInhalt(app, slot, id, { frei = true, knoten = null } = {})
       // Nur innerhalb derselben Waffe vergleichbar – der Faktor sitzt auf einem je Waffe eigenen Grundschaden
       if (Math.abs(mal - 1) > 0.005 && SLOTS.waffe.optionen[k.waffe]?.typ === o.typ) zeilen.unshift(el('div', { class: `at-diff ${mal > 1 ? 'plus' : 'minus'}` }, icon('angriff', 13), el('span', {}, 'Schaden'), el('b', {}, `×${fmt(mal, 2)}`)));
     }
-    if (dE) zeilen.push(el('div', { class: `at-diff ${dE < 0 ? 'plus' : 'minus'}` }, icon('energie', 13), el('span', {}, 'Energie'), el('b', {}, zeichen(dE))));
+    if (dE) zeilen.push(el('div', { class: `at-diff ${dE < 0 ? 'plus' : 'minus'}` }, icon('energie', 13), el('span', {}, 'Verbrauch'), el('b', {}, zeichen(dE))));
     teile.push(el('h6', {}, vergleich), zeilen.length ? el('div', { class: 'at-diffs' }, ...zeilen) : el('p', { class: 'at-leise' }, 'Ändert an den Kennwerten nichts.'));
   } else {
     teile.push(el('p', { class: 'at-leise' }, 'Ist gerade verbaut.'));

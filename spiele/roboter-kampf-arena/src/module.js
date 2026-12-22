@@ -7,6 +7,7 @@ import { FORMAT } from './blueprints.js';
 import { ZONEN_IDS, STANDARD_PANZER, panzerEnergie, PANZER_MAX, WAFFEN_PROFIL, RESIST } from './zonen.js';
 import { balance, stufenFaktor, synergieFaktor, radTempo } from './balance.js';
 import { verlaufAus, grundFarbe, stilAus } from './verlauf.js';
+import { bauartFuer, karosserieAnlegen, FORM_ZUR_WAFFE } from './karosserie.js';
 
 export const KAT = buildKatalog();
 
@@ -299,6 +300,30 @@ export const KEIL_WIRKUNG = [
   { unter: 0.7, schutz: 0.7, eigen: 'Hohe Platte: fängt Treffer auf die Front ab, kommt aber deutlich schlechter unter den Gegner.' },
 ];
 export const keilForm = (k) => Math.max(0, Math.min(KEIL_FORMEN.length - 1, Math.round(+k?.form?.front || 0)));
+// Botform (konfig.form.rumpf): der Körper des Bots – Grundriss, Dachlinie und Anbauten (karosserie.js) und dazu ein Tausch von
+// Stärken und Schwächen. waffen: Hauptwaffen, neben denen die Form Platz hat. Ohne Wahl gilt die Form, die zur Waffe gehört.
+//   tempo, wende, motorMal, grip, stoss, hub, radSchaden: Faktoren wie bei den Reifen   abprall: Schwelle für abprallende Treffer ×
+//   ramm: Rückstoß des Gegners beim Aufprall auf die Front ×   schutz: Schaden auf die Front ×
+export const BOT_FORMEN = {
+  pfeil: { name: 'Pfeil', satz: 'Spitze Nase, breites Heck', waffen: ['hspinner', 'vspinner', 'saege'], tempo: 1.06, wende: 1.04, stoss: 1.12 },
+  nashorn: { name: 'Nashorn', satz: 'Schmaler Kopf, hoher Rückenkamm', waffen: ['vspinner', 'saege', 'trommel'], ramm: 1.2, schutz: 0.92, wende: 0.94 },
+  bulldogge: { name: 'Bulldogge', satz: 'Breite Brust, schmale Hüfte', waffen: ['trommel', 'flipper', 'hammer', 'crusher'], grip: 1.08, schutz: 0.93, tempo: 0.95 },
+  rampe: { name: 'Rampe', satz: 'Vorn flach, hinten hoch', waffen: ['flipper'], hub: 0.85, motorMal: 1.06, schutz: 1.08 },
+  kaefer: { name: 'Käfer', satz: 'Gewölbter Schuppenpanzer', waffen: ['crusher', 'hspinner', 'trommel', 'hammer', 'flipper'], abprall: 1.25, stoss: 0.95, tempo: 0.95 },
+  amboss: { name: 'Amboss', satz: 'Schwere Enden, schmale Taille', waffen: ['hammer', 'crusher', 'vspinner', 'trommel'], stoss: 0.86, hub: 0.92, wende: 0.92 },
+  rennboot: { name: 'Rennboot', satz: 'Schlanker Tropfen mit Kiel', waffen: ['saege', 'hspinner'], wende: 1.08, tempo: 1.03, abprall: 0.8 },
+  eisbrecher: { name: 'Eisbrecher', satz: 'Spitzer Bug, gerade Bordwand', waffen: ['keine', 'hammer', 'vspinner', 'hspinner'], ramm: 1.3, radSchaden: 0.9, wende: 0.95 },
+};
+// Ohne klassische Waffe (nur Panzer, Ramme, Flammenwerfer, Kanone) geht jede Form
+export const formenFuer = (k) => { const t = waffenTyp(k); return Object.keys(BOT_FORMEN).filter((id) => !FORM_ZUR_WAFFE[t] || BOT_FORMEN[id].waffen.includes(t)); };
+export const passendeForm = (k) => FORM_ZUR_WAFFE[waffenTyp(k)] || 'eisbrecher';
+export const botForm = (k) => (formenFuer(k).includes(k.form?.rumpf) ? k.form.rumpf : passendeForm(k));
+// Wirkung einer Botform als kurze Liste [{ text, gut }]
+const FORM_WORTE = { tempo: ['Tempo'], wende: ['Drehen'], motorMal: ['Anzug'], grip: ['Schub'], abprall: ['Abprall'], ramm: ['Rammstoß'], stoss: ['Rückstoß', 1], hub: ['Aushebeln', 1], radSchaden: ['Radschaden', 1], schutz: ['Frontschaden', 1] };
+export const formEigenschaften = (id) => Object.entries(FORM_WORTE).filter(([s]) => BOT_FORMEN[id][s] && BOT_FORMEN[id][s] !== 1).map(([s, [wort, kleiner]]) => {
+  const w = BOT_FORMEN[id][s], p = Math.round((w - 1) * 100);
+  return { text: `${p > 0 ? '+' : '−'}${Math.abs(p)} % ${wort}`, gut: (w > 1) !== !!kleiner };
+}).sort((a, b) => b.gut - a.gut);
 // Bauformen der Reifen (konfig.form.rad). Durchmesser, Breite und Energie bleiben gleich; seit 2026-12-11 hat jede Form
 // einen kleinen Nebeneffekt – ein Tausch, keine Verbesserung (Faktoren auf grip, tempo, wende, motorMal, radSchaden, stoss, kippen)
 export const RAD_FORMEN = ['Profil', 'Stollen', 'Slick', 'Vollgummi', 'Speiche', 'Walzenrad'];
@@ -467,8 +492,6 @@ export function tattooZiele(teil, parts, form = null) {
 }
 
 export const STANDARD_KONFIG = { deko: [], uebersetzung: 0, akku: 'klein', steuerung: 'basis', chassis: 'standard', antrieb: 'standard', material: 'alu', front: 'keil', waffe: 'vspinner1', heckwaffe: 'keine', aufrichter: 'keine', radschutz: 'keine', magnet: 'keine', fahrwerk: 'serie', assistent: 'keine', extras: [], panzer: { ...STANDARD_PANZER } };
-// Teile, die im organischen Stil zu einer Hülle verschmelzen
-const ORGANISCH = /^(grund|wand-|deckel|heckplatte|stirn|radschutz-|keil|gabeltraeger|traeger|kufe)/;
 // Grundstil der Formen – gilt für Rumpf, Panzerung und jede Bauform der Waffen
 export const STILE = { eckig: 'Eckig', organisch: 'Organisch' };
 export const EINZEL_SLOTS = ['chassis', 'antrieb', 'akku', 'steuerung', 'material', 'front', 'radschutz', 'magnet', 'fahrwerk', 'assistent', 'waffe', 'heckwaffe', 'aufrichter'];
@@ -648,17 +671,11 @@ export function generiereBot(k0, aussehen = {}) {
       for (const [n, vz] of [['v', -1], ['h', 1]]) teil(`radschutz-${n}-r`, { laenge: innen, hoehe: kappe, breite: blech }, [xInnen, unter + kappe / 2, vz * (L / 2 - blech / 2)]);
     } else {
       const schuerze = R + 6;                                   // Höhe der Schürzen ab Dach
-      // Organisch (geschweißt) zeichnet meshes.js die Kästen als gebogene Kotflügel um das Rad: Jedes Blech übernimmt einen
-      // Winkelbereich des Bogens (Dach oben, Schürzen vorn und hinten bis zur Unterkante ihres Quaders). Die Physik bleibt beim Quader.
-      const bogenR = R + 6, radMitte = boden + R, grad = (y) => Math.asin(Math.max(-1, Math.min(1, (y - radMitte) / bogenR))) * 180 / Math.PI;
+      // Gezeichnet werden die Kästen als Kotflügel der Karosserie (karosserie.js) – die Physik bleibt beim Quader
       radZ.forEach((z, i) => {
-        // Bogenstück relativ zur Teilmitte: Radachse (cy, cz), Radius, Winkelbereich (0° = hinten auf Achshöhe, 90° = oben, 180° = vorn)
-        const bogen = (pos, a0, a1) => (k.stil === 'organisch' ? { kotfluegel: { cy: radMitte - pos[1], cz: z - pos[2], r: bogenR, a0, a1, dicke: blech } } : {});
-        const unten = grad(dachY - schuerze), oben = mitDach ? 60 : grad(dachY);
-        if (mitDach) { const pos = [xMitte, dachY, z]; teil(`radschutz-${i}d-r`, { laenge: tiefe, hoehe: blech, breite: 2 * R + 12 }, pos, bogen(pos, 60, 120)); }
+        if (mitDach) teil(`radschutz-${i}d-r`, { laenge: tiefe, hoehe: blech, breite: 2 * R + 12 }, [xMitte, dachY, z]);
         for (const [n, vz] of [['v', -1], ['h', 1]]) {
-          const pos = [xMitte, dachY - schuerze / 2, z + vz * (R + 6 - blech / 2)];
-          teil(`radschutz-${i}${n}-r`, { laenge: tiefe, hoehe: schuerze, breite: blech }, pos, bogen(pos, ...(vz < 0 ? [180 - oben, 180 - unten] : [unten, oben])));
+          teil(`radschutz-${i}${n}-r`, { laenge: tiefe, hoehe: schuerze, breite: blech }, [xMitte, dachY - schuerze / 2, z + vz * (R + 6 - blech / 2)]);
         }
       });
     }
@@ -1112,29 +1129,19 @@ export function generiereBot(k0, aussehen = {}) {
       if (typeof p.lack === 'string') { p.lack = c; p.lackFest = true; }
     }
   }
-  // Organisch: Der Rumpf wird als eine gewachsene Hülle gezeichnet (organisch.js). Dafür kennt jedes Rumpfteil alle anderen.
-  if (k.stil === 'organisch') {
-    const masse = (p) => p.form === 'block' ? [p.dims.laenge, p.dims.hoehe, p.dims.breite]
-      : p.form === 'keil' || p.form === 'kufe' ? [p.dims.breite, p.dims.hoehe, p.dims.laenge] : [p.dims.laenge, p.dims.dicke, p.dims.breite];
-    // Keile mit eigener Bauform gehören nicht zur Hülle – sie werden als eigenes, gerundetes Teil gezeichnet
-    // Kotflügel (Radkästen) sind eigene, gebogene Bleche und gehören nicht zur Hülle
-    const rumpf = bp.parts.filter((p) => ORGANISCH.test(p.id) && !p.kotfluegel && ['block', 'lochplatte', 'keil', 'kufe'].includes(p.form) && !(p.rot || []).some((w) => w % 360) && !(p.form === 'keil' && p.design));
-    const huelle = rumpf.map((p) => ({ id: p.id, pos: p.pos.slice(), c: p.pos.slice(), e: masse(p), keil: p.form === 'keil' || undefined, anbau: /^(keil|traeger|gabeltraeger|kufe)/.test(p.id) || undefined }));
-    // Dreh- und Schwenkbereiche der Waffen: Dort darf die Optik keine Schrägplatte bauen
-    for (const b of umWaende) huelle.push({ frei: true, c: b.min.map((v, i) => (v + b.max[i]) / 2), e: b.min.map((v, i) => b.max[i] - v) });
-    // Räder: Die Fasen bleiben über ihnen
-    for (const p of bp.parts.filter((x) => x.art === 'antrieb')) { const r = KAT.get(p.radId); huelle.push({ rad: true, c: p.pos.slice(), r: r.specs.durchmesser / 2, b: r.specs.breite }); }
-    // Kotflügel sind an den Rumpf geschweißt: Unter jedem Bogenstück wächst innen eine Wange aus dem Rumpf, die oben genau dem
-    // Bogen folgt (organisch.js, Form „bogen“). Sie gehört zum Kotflügel und fliegt mit ihm ab.
-    const kotfluegel = bp.parts.filter((p) => p.kotfluegel);
-    for (const p of kotfluegel) {
-      const kf = p.kotfluegel, vz = Math.sign(p.pos[0]) || 1, innenX = Math.abs(p.pos[0]) - p.dims.laenge / 2;
-      const cy = p.pos[1] + kf.cy, cz = p.pos[2] + kf.cz, r = kf.r + kf.dicke / 2 - 0.3, y0 = cy - 4;
-      const x0 = innenX - 11, x1 = innenX - 0.5;
-      huelle.push({ id: p.id, pos: p.pos.slice(), anbau: true, c: [vz * (x0 + x1) / 2, (y0 + cy + r) / 2, cz], e: [x1 - x0, cy + r - y0, 2 * r], bogen: { cy, cz, r, y0, a0: kf.a0, a1: kf.a1 } });
-    }
-    for (const p of [...rumpf, ...kotfluegel]) p.huelle = huelle;
-  }
+  // Karosserie (karosserie.js): Rumpf, Panzerung, Radschutz, Waffenträger und flache Keile werden als eine Form gezeichnet, deren
+  // Linien zur Kombination passen. Der Horizontalbalken überstreicht einen Kreis, kein Quadrat – neben ihm darf die Form breit werden.
+  const balkenTeile = bp.parts.filter((p) => istRotor(p) && p.waffe?.achse === 'vertikal');
+  const istBalken = (b) => balkenTeile.some((p) => Math.abs((b.min[2] + b.max[2]) / 2 - p.pos[2]) < 1 && Math.abs((b.min[1] + b.max[1]) / 2 - p.pos[1]) < 1);
+  const radOben = boden + 2 * R, flach = k.chassis === 'invertierbar';
+  karosserieAnlegen(bp, k, {
+    L, B, unten, oben: hoch, bauart: bauartFuer(k, botForm(k), typ, heck ? heckTyp : null, vier), panzer: pz, akzent,
+    frei: umWaende.filter((b) => !istBalken(b)),
+    balken: balkenTeile.map((p) => ({ x: p.pos[0], y: p.pos[1], z: p.pos[2], r: p.dims.laenge / 2 + 4, h: p.dims.dicke / 2 + 4 })),
+    quader: (p) => teilQuader(p, KAT), radVon: (p) => KAT.get(p.radId), buegel,
+    voll: radschutz === 2 ? { tiefe: rad.specs.breite + 9, dach: flach ? radOben - 13.75 : radOben + 4.5, unter: boden + 6 } : null,
+    kasten: radschutz === 1 ? { tiefe: rad.specs.breite + 9, dach: flach ? radOben - 13.75 : radOben + 4.5, schuerze: R + 6 } : null,
+  });
   // Tattoos kleben auf einem Bauteil – auf dessen äußerster Fläche, also auch über Panzerlagen und Rippen
   for (const d of tattoos) {
     const t = { text: String(d.text ?? '').slice(0, 24), schrift: d.schrift || 'block', motiv: d.motiv || 'keins', kontur: d.kontur !== false, dreh: +d.dreh || 0,
@@ -1162,23 +1169,23 @@ export function generiereBot(k0, aussehen = {}) {
   const allrad = an.raeder === 4;
   const akkuStufe = { klein: 1, mittel: 2, gross: 3 }[k.akku] || 1;
   const fwStufe = SLOTS.fahrwerk.optionen[k.fahrwerk]?.stufe || 0;
-  const rw = RAD_WIRKUNG[radForm(k)] || {}, kw = k.front === 'keil' ? KEIL_WIRKUNG[keilForm(k)] || {} : {};
+  const rw = RAD_WIRKUNG[radForm(k)] || {}, kw = k.front === 'keil' ? KEIL_WIRKUNG[keilForm(k)] || {} : {}, bf = BOT_FORMEN[botForm(k)];
   bp.wirkung = {
     fahrwerk: fwStufe,
     assistent: SLOTS.assistent.optionen[k.assistent]?.stufe || 0,
-    motorMal: (T.fahrwerkMoment[fwStufe] ?? 1) * (rw.motorMal ?? 1),
+    motorMal: (T.fahrwerkMoment[fwStufe] ?? 1) * (rw.motorMal ?? 1) * (bf.motorMal ?? 1),
     lenkKraft: (T.fahrwerkLenk[fwStufe] ?? 1) * (T.steuerLenk[funke.stufe] ?? 1),
     lenkTempo: T.steuerWende[funke.stufe] ?? 1,
-    abprall: T.abprall.map((x) => x * (hart ? T.abprallStahl : 1)),
-    stoss: (k.material === 'uhmw' ? T.kunststoffStoss : 1) * T.magnetStoss[magnet] * (rw.stoss ?? 1) * (k.chassis === 'breit' ? T.breitStoss : 1),
-    hub: k.chassis === 'flach' ? T.flachHub : 1,
+    abprall: T.abprall.map((x) => x * (hart ? T.abprallStahl : 1) * (bf.abprall ?? 1)),
+    stoss: (k.material === 'uhmw' ? T.kunststoffStoss : 1) * T.magnetStoss[magnet] * (rw.stoss ?? 1) * (bf.stoss ?? 1) * (k.chassis === 'breit' ? T.breitStoss : 1),
+    hub: (k.chassis === 'flach' ? T.flachHub : 1) * (bf.hub ?? 1),
     kippen: (k.chassis === 'breit' ? T.breitKippen : 1) * (rw.kippen ?? 1),
-    wende: (k.chassis === 'breit' ? T.breitWende : 1) * (rw.wende ?? 1),
-    tempo: (k.material === 'stahl' ? T.stahlTempo : 1) * T.magnetTempo[magnet] * (rw.tempo ?? 1),
-    grip: T.magnetGrip[magnet] * (T.fahrwerkGrip[fwStufe] ?? 1) * (rw.grip ?? 1),
-    radSchaden: T.radSchaden[radschutz] / (k.chassis === 'invertierbar' ? T.invertRad : 1) * (rw.radSchaden ?? 1),
+    wende: (k.chassis === 'breit' ? T.breitWende : 1) * (rw.wende ?? 1) * (bf.wende ?? 1),
+    tempo: (k.material === 'stahl' ? T.stahlTempo : 1) * T.magnetTempo[magnet] * (rw.tempo ?? 1) * (bf.tempo ?? 1),
+    grip: T.magnetGrip[magnet] * (T.fahrwerkGrip[fwStufe] ?? 1) * (rw.grip ?? 1) * (bf.grip ?? 1),
+    radSchaden: T.radSchaden[radschutz] / (k.chassis === 'invertierbar' ? T.invertRad : 1) * (rw.radSchaden ?? 1) * (bf.radSchaden ?? 1),
     // Keilform (nur mit Keil vorne): Unterfahren, Anheben, Wegdrehen, Abprall und Frontschutz
-    unterMal: kw.unter ?? 1, unterHub: kw.hub ?? 1, unterDreh: kw.dreh ?? 0, rammMal: kw.ramm ?? 1, frontSchutz: kw.schutz ?? 1,
+    unterMal: kw.unter ?? 1, unterHub: kw.hub ?? 1, unterDreh: kw.dreh ?? 0, rammMal: (kw.ramm ?? 1) * (bf.ramm ?? 1), frontSchutz: (kw.schutz ?? 1) * (bf.schutz ?? 1),
     // Flachbau mit Horizontalspinner: Der Balken streicht dicht über dem Boden und erwischt öfter die Räder
     tiefSchlag: k.chassis === 'flach' && typ === 'hspinner' ? T.flachRad : 0,
     radKrit: T.radKrit[radschutz],

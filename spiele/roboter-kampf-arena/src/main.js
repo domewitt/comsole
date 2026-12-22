@@ -545,11 +545,12 @@ const app = {
         el('span', { class: 'chip-info', title: 'Bots im Hangar' }, icon('garage', 14), `${(s.hangar || []).length}`),
         info(['Das Spiel merkt sich den Stand von selbst in diesem Browser. Mit einer Datei sicherst du ihn zusätzlich, nimmst ihn auf einen anderen Rechner mit oder gibst ihn weiter.', 'Die Probefahrt mit einer Legende und den Rundgang durch Garage und Forschung kannst du jederzeit wiederholen. Der Spielstand bleibt dabei, wie er ist.'], { titel: 'Spielstand' })),
       this.karrierenListe(),
+      el('h3', {}, icon('speichern', 16), 'Sicherung'),
       el('div', { class: 'knopfreihe' },
         el('button', { class: 'primaer', onclick: () => { const name = this.standSpeichern(); meldung.classList.remove('fehler'); meldung.textContent = `Gespeichert als „${name}“ (im Download-Ordner des Browsers).`; } }, 'Als Datei speichern'),
         el('button', { onclick: () => eingabe.click() }, 'Aus Datei laden')),
       eingabe, meldung,
-      el('div', { class: 'knopfreihe' }, el('button', { class: 'ghost', onclick: () => { document.querySelector('.modal-wrap')?.remove(); this.tutorial.starten(); } }, 'Tutorial wiederholen'),
+      el('div', { class: 'knopfreihe stand-rest' }, el('button', { class: 'ghost', onclick: () => { document.querySelector('.modal-wrap')?.remove(); this.tutorial.starten(); } }, 'Tutorial wiederholen'),
         el('button', { class: 'ghost gefahr', title: 'Diese Karriere löschen und von vorne beginnen', onclick: () => { document.querySelector('.modal-wrap')?.remove(); this.neuStarten(); } }, 'Neu starten'))));
   },
 

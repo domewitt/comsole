@@ -2,7 +2,7 @@
   "format": 1,
   "id": "roboter-kampf-arena",
   "titel": "Roboter Kampf Arena",
-  "version": "2.2",
+  "version": "2.5",
   "von": "Dominik",
   "serie": "Werkstatt",
   "nummer": 1,
@@ -13,6 +13,6 @@
   "touch": true,
   "farbe": "#ff5a3c",
   "abgeleitet_von": null,
-  "datum": "2026-12-19",
+  "datum": "2026-12-22",
   "ton": "sehr leicht: Stimmen 8 kbit/s, Musik 12 kbit/s mono; Domes Namensausrufe fehlen"
 }

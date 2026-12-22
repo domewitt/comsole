@@ -88,10 +88,13 @@ export function modellUmgebung(szene, renderer) {
 }
 
 export function modellLicht(szene) {
-  szene.add(new THREE.HemisphereLight('#ffffff', '#555555', 1.6));
-  const l = new THREE.DirectionalLight('#ffffff', 1.4);
+  // Wenig Grundlicht, ein klarer Hauptstrahler von vorn, eine kühle Kante von hinten: satte Farben und lesbare Formen
+  szene.add(new THREE.HemisphereLight('#f2f6ff', '#3a3f4a', 0.85));
+  const l = new THREE.DirectionalLight('#fff4e2', 2.1);
   l.position.set(1, 2, 1.5);
-  szene.add(l);
+  const kante = new THREE.DirectionalLight('#8fc4ff', 1.6);
+  kante.position.set(-1.4, 1.1, -1.8);
+  szene.add(l, kante);
 }
 
 // Standbild für die Menüs: farbe(zone) liefert die Farbe je Sektion, sichtbar(teilId) blendet verlorene Teile aus
@@ -110,10 +113,10 @@ function buehne() {
 }
 
 // Standbild in den echten Farben und Materialien – so, wie der Bot in der Arena aussieht (Tutorial-Leihbot)
-export function echtBild(bp, kat, { groesse = 1.6, drehung = 0.6, breite = 200, hoehe = 150, titel = '' } = {}) {
+export function echtBild(bp, kat, { groesse = 1.6, drehung = 0.6, neigung = 0, breite = 200, hoehe = 150, titel = '' } = {}) {
   buehne();
   const { gruppe } = echtGruppe(bp, kat, groesse);
-  gruppe.rotation.y = drehung;
+  gruppe.rotation.set(neigung, drehung, 0);
   const bild = new Image();
   bild.className = 'modell-bild';
   bild.alt = '';
@@ -209,10 +212,44 @@ export function modellBild(bp, kat, { farbe = null, sichtbar = () => true, geist
   return bild;
 }
 
+// Drehscheibe unter dem Bot: dunkler Teller mit leuchtendem Rand, darauf ein echter Schatten
+function drehscheibe(r, szene, dreh) {
+  r.shadowMap.enabled = true;
+  r.shadowMap.type = THREE.PCFSoftShadowMap;
+  dreh.traverse((o) => { if (o.isMesh && !o.userData.kontur && !o.material?.transparent) o.castShadow = o.receiveShadow = true; });
+  const unten = new THREE.Box3().setFromObject(dreh).min.y;
+  const teller = new THREE.Mesh(new THREE.CylinderGeometry(1.14, 1.2, 0.09, 72), new THREE.MeshStandardMaterial({ color: '#26486b', metalness: 0.35, roughness: 0.6, envMapIntensity: 0.5 }));
+  teller.position.y = unten - 0.046;
+  teller.receiveShadow = true;
+  const rand = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.011, 8, 96), new THREE.MeshBasicMaterial({ color: '#ffb81c' }));
+  rand.rotation.x = Math.PI / 2;
+  rand.position.y = unten;
+  const linie = new THREE.Mesh(new THREE.RingGeometry(0.985, 0.995, 96), new THREE.MeshBasicMaterial({ color: '#8fb0cf', transparent: true, opacity: 0.6 }));
+  linie.rotation.x = -Math.PI / 2;
+  linie.position.y = unten + 0.002;
+  dreh.add(teller, rand, linie);
+  // Teilstriche wie an einem Messteller: Daran sieht man, dass er sich dreht
+  const strichGeo = new THREE.PlaneGeometry(0.008, 0.06), strichMat = new THREE.MeshBasicMaterial({ color: '#dbe8f5', transparent: true, opacity: 0.7 });
+  for (let i = 0; i < 36; i++) {
+    const w = i * Math.PI / 18, s = new THREE.Mesh(strichGeo, strichMat);
+    s.rotation.set(-Math.PI / 2, 0, -w);
+    s.position.set(Math.sin(w) * 1.05, unten + 0.002, Math.cos(w) * 1.05);
+    s.scale.y = i % 9 ? 0.6 : 1.4;
+    dreh.add(s);
+  }
+  const l = szene.children.find((o) => o.isDirectionalLight);
+  l.castShadow = true;
+  l.shadow.mapSize.set(1024, 1024);
+  l.shadow.radius = 4;
+  l.shadow.normalBias = 0.01;
+  Object.assign(l.shadow.camera, { left: -1.4, right: 1.4, top: 1.4, bottom: -1.4, near: 0.5, far: 6 });
+}
+
 // Drehbare 3D-Ansicht für die Aufstellung: ziehen dreht, das Mausrad zoomt. Der Bot zeigt sich in seinen echten Farben und
 // Verläufen, so wie er in der Arena aussieht. Dreht sich langsam von selbst, bis man sie anfasst. Gibt ihren Grafikspeicher
 // frei, sobald sie aus der Seite verschwindet.
-export function modellAnsicht(bp, kat, { drehung = 0.6, hoehe = 230 } = {}) {
+// buehne: für den Startbildschirm – der Bot steht mit Schatten auf einer Drehscheibe und die Ansicht füllt ihren Kasten.
+export function modellAnsicht(bp, kat, { drehung = 0.6, hoehe = 230, buehne = false } = {}) {
   const box = document.createElement('div');
   box.className = 'modell-ansicht';
   box.title = 'Ziehen: drehen · Mausrad: zoomen';
@@ -225,13 +262,16 @@ export function modellAnsicht(bp, kat, { drehung = 0.6, hoehe = 230 } = {}) {
   const dreh = new THREE.Group();
   dreh.add(echtGruppe(bp, kat, 1.6).gruppe);
   szene.add(dreh);
-  let yaw = drehung, pitch = 0.55, zoom = 1, angefasst = false, zieht = null, breite = 0;
+  if (buehne) drehscheibe(r, szene, dreh);
+  let yaw = drehung, pitch = buehne ? 0.36 : 0.55, zoom = 1, angefasst = false, zieht = null, breite = 0, hoch = 0;
   const zeichne = () => {
     const w = box.clientWidth || 300;
-    if (w !== breite) { breite = w; r.setSize(w, hoehe, false); kamera.aspect = w / hoehe; kamera.updateProjectionMatrix(); }
-    const d = 3.3 / zoom;
+    if (buehne) hoehe = box.clientHeight || 300;
+    if (w !== breite || hoehe !== hoch) { breite = w; hoch = hoehe; r.setSize(w, hoehe, false); kamera.aspect = w / hoehe; kamera.updateProjectionMatrix(); }
+    // Bühne: Im schmalen Kasten rückt die Kamera zurück, damit die Scheibe seitlich nicht abgeschnitten wird
+    const d = (buehne ? 4.1 * Math.max(1, 1.3 / kamera.aspect) : 3.3) / zoom;
     kamera.position.set(0, Math.sin(pitch) * d, Math.cos(pitch) * d);
-    kamera.lookAt(0, 0, 0);
+    kamera.lookAt(0, buehne ? -0.08 : 0, 0);
     dreh.rotation.y = yaw;
     r.render(szene, kamera);
   };
@@ -247,7 +287,7 @@ export function modellAnsicht(bp, kat, { drehung = 0.6, hoehe = 230 } = {}) {
   c.addEventListener('pointerup', los);
   c.addEventListener('pointercancel', los);
   c.addEventListener('wheel', (e) => { e.preventDefault(); angefasst = true; zoom = Math.max(0.6, Math.min(2.6, zoom * (e.deltaY < 0 ? 1.1 : 0.9))); }, { passive: false });
-  c.style.height = `${hoehe}px`;
+  c.style.height = buehne ? '100%' : `${hoehe}px`;
   box.append(c);
   let war = false, zuletzt = performance.now();
   const lauf = (jetzt) => {

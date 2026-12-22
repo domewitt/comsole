@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MATERIALIEN, DEKO, armRuhe } from './data.js';
 import { rotQuat, waffenGeometrie, armGeometrie, aktorQuader } from './model.js';
 import { TATTOO_SCHRIFTEN, TATTOO_MOTIVE } from './module.js';
-import { organischeGeometrie, organischeHuelleGanz } from './organisch.js';
+import { karosserieTeil, karosserieGanz } from './karosserie.js';
 import { chromTon, GOLD } from './verlauf.js';
 
 const MM = 0.001;
@@ -197,7 +197,8 @@ export function material(farbe, finish = 'matt', transparent = false, loecher = 
       roughness: rau,
       metalness: met,
       side: THREE.DoubleSide,
-      envMapIntensity: finish === 'gummi' ? 0.25 : 0.95,
+      // Lack spiegelt die Halle nur schwach: Mit voller Umgebung überstrahlt er und die Tonwertkurve bleicht Rot zu Rosa aus
+      envMapIntensity: { gummi: 0.2, metall: 0.8, eisen: 0.75 }[finish] ?? 0.34,
       transparent,
       opacity: transparent ? 0.55 : 1,
       map: finish === 'holz' ? holzmaserung() : loecher ? (STRUKTUR[loecher] || nietenblech)() : null,
@@ -234,7 +235,7 @@ function kontur(m) {
 // Stil „organisch“ (part.rund): alle Kanten weich, Platten mit großen runden Ecken, Profile mit abgerundeten Spitzen.
 // Wird zu Beginn von buildPartObject/buildArmMeshes für das jeweilige Teil gesetzt; mesh() und die Profil-Helfer lesen es.
 let RUND = false;
-// Schweißraupe: ein flacher Tropfen, je Fugenstück viele davon (organisch.js liefert die Lagen)
+// Schweißraupe: ein flacher Tropfen, je Fugenstück viele davon (karosserie.js liefert die Lagen)
 const NAHT_GEO = new THREE.SphereGeometry(1, 7, 5);
 
 // Texturkoordinaten aus der Lage: je Fläche die beiden Achsen quer zur Normale, eine Kachel = 40 mm (wie lochQuader)
@@ -1731,7 +1732,7 @@ function huellenDecal(huelle, halter, bild, breite, hoehe, tex) {
   const pos = new THREE.Vector3(), quat = new THREE.Quaternion();
   lage.decompose(pos, quat, new THREE.Vector3());
   // Ganze Hülle (über Teilgrenzen hinweg), in die Koordinaten des Teils verschoben; sonst nur das eigene Teil
-  const ganz = organischeHuelleGanz(huelle.part);
+  const ganz = karosserieGanz(huelle.part);
   const projektor = new THREE.Mesh(ganz ? ganz.geo : huelle.geo);
   if (ganz) projektor.position.set(...ganz.versatz);
   projektor.updateMatrixWorld(true);
@@ -1917,6 +1918,39 @@ function anbauFormen(ziel, part, art, extra = {}) {
 }
 
 
+// Anbauten der Bauart (karosserie.js): Finnen, Flügel, Lamellen, Lichter, Bolzen. Koordinaten im Bot, gezeichnet relativ zum Teil.
+const KANTEN_MAT = new THREE.LineBasicMaterial({ color: '#05070a', transparent: true, opacity: 0.55 });
+const LICHT_MAT = {};
+const lichtMat = (farbe, stark) => (LICHT_MAT[farbe] ||= new THREE.MeshStandardMaterial({ color: farbe, emissive: farbe, emissiveIntensity: stark, roughness: 0.3 }));
+const BOLZEN_GEO = new THREE.CylinderGeometry(1, 1.12, 1, 6);
+function karosserieAnbauten(inner, part, liste, lackMat) {
+  if (!liste.length) return;
+  const [px, py, pz] = part.pos;
+  const ton = (t) => ({
+    lack: lackMat, akzent: material(part.akzent || '#ffb703', 'glanz'), dunkel: material('#23272e', 'matt'), schwarz: material('#0b0d10', 'matt'),
+    metall: material('#b9c0c8', 'metall'), eisen: material(EISEN, 'eisen'),
+  }[t] || (t === 'lichtv' ? lichtMat('#fff1cf', 1.5) : lichtMat('#ff2a1a', 1.7)));
+  const hoch = new THREE.Vector3(0, 1, 0), n = new THREE.Vector3(), p = new THREE.Vector3(), q = new THREE.Vector3();
+  const setzen = (m, c) => { m.position.set((c[0] - px) * MM, (c[1] - py) * MM, (c[2] - pz) * MM); inner.add(m); return m; };
+  for (const a of liste) {
+    if (a.art === 'prisma') setzen(mesh(prismaGeometrie(a.profil.map(([z, y]) => [z * MM, y * MM]), a.breite * MM), ton(a.ton)), [a.x, 0, 0]);
+    else if (a.art === 'box') setzen(mesh(new THREE.BoxGeometry(...a.e.map((v) => v * MM)), ton(a.ton)), a.c).quaternion.setFromUnitVectors(hoch, n.set(...a.n));
+    else if (a.art === 'flach') setzen(mesh(new THREE.BoxGeometry(...a.e.map((v) => v * MM)), ton(a.ton)), a.c).quaternion.setFromUnitVectors(n.set(0, 0, Math.sign(a.n[2]) || 1), p.set(...a.n));
+    else if (a.art === 'kegel') {
+      n.set(...a.n).normalize();
+      setzen(mesh(new THREE.ConeGeometry(a.r * MM, a.l * MM, 10), ton(a.ton)), a.c.map((v, i) => v + n.getComponent(i) * (a.l / 2 - 2))).quaternion.setFromUnitVectors(hoch, n);
+    } else if (a.art === 'rohr') {
+      p.set(...a.von); q.set(...a.bis); n.subVectors(q, p);
+      const l = n.length(); if (l < 1) continue;
+      setzen(mesh(new THREE.CylinderGeometry(a.r * MM, a.r * MM, l * MM, 10), ton(a.ton)), p.add(q).multiplyScalar(0.5).toArray()).quaternion.setFromUnitVectors(hoch, n.normalize());
+    } else if (a.art === 'bolzen') {
+      const im = new THREE.InstancedMesh(BOLZEN_GEO, material(NIETE, 'metall'), a.punkte.length), m4 = new THREE.Matrix4(), dreh = new THREE.Quaternion(), mass = new THREE.Vector3(a.r * MM, 1.4 * MM, a.r * MM);
+      a.punkte.forEach(([x, y, z, nx, ny, nz], i) => im.setMatrixAt(i, m4.compose(p.set((x - px) * MM, (y - py) * MM, (z - pz) * MM), dreh.setFromUnitVectors(hoch, n.set(nx, ny, nz)), mass)));
+      inner.add(im);
+    }
+  }
+}
+
 // Gibt eine Gruppe am Einbauort zurück. Rotoren: userData.spinner; Gelenkwaffen: userData.arm.
 export function buildPartObject(part, kat) {
   RUND = !!part.rund;
@@ -1963,38 +1997,24 @@ export function buildPartObject(part, kat) {
         inner.add(r);
       }
     };
-    // Organischer Stil: Radkasten als gebogener Kotflügel – ein Bogenstück um die Radachse (module.js: kotfluegel), mit
-    // umgebördelten Rändern. Dach und Schürzen sind je ein Stück des Bogens, zusammen ein durchgehender Kotflügel.
-    if (part.kotfluegel && RUND) {
-      const k = part.kotfluegel, n = 18, aussen = [], innen = [];
-      for (let i = 0; i <= n; i++) {
-        const w = (k.a0 + (k.a1 - k.a0) * i / n) * Math.PI / 180, cz = Math.cos(w), cy = Math.sin(w);
-        aussen.push([(k.cz + cz * (k.r + k.dicke / 2)) * MM, (k.cy + cy * (k.r + k.dicke / 2)) * MM]);
-        innen.push([(k.cz + cz * (k.r - k.dicke / 2)) * MM, (k.cy + cy * (k.r - k.dicke / 2)) * MM]);
-      }
-      const lack = part.lack ? lackFarbe(part.lack, part.material) : null;
-      const m = lack ? material(lack, 'glanz') : mat;
-      RUND = false;                                   // Das Profil ist schon rund – nicht noch einmal abrunden
-      inner.add(mesh(prismaGeometrie([...aussen, ...innen.reverse()], d.laenge * MM), m));
-      // Bördelkante an beiden Seiten: ein dünner Wulst entlang des Bogens
-      const bogen = Math.abs(k.a1 - k.a0) * Math.PI / 180;
-      for (const vx of [-1, 1]) {
-        // Torus liegt in der x-y-Ebene ab Winkel 0: erst auf den Startwinkel drehen, dann in die z-y-Ebene kippen (x → z)
-        const geo = new THREE.TorusGeometry(k.r * MM, 1.3 * MM, 6, 18, bogen);
-        geo.rotateZ(Math.min(k.a0, k.a1) * Math.PI / 180);
-        geo.rotateY(-Math.PI / 2);
-        const wulst = mesh(geo, m);
-        wulst.position.set(vx * (d.laenge / 2 - 1) * MM, k.cy * MM, k.cz * MM);
-        inner.add(wulst);
-      }
-      RUND = true;
-      // Angeschweißt: die Wange, die aus dem Rumpf unter den Bogen wächst (organisch.js), samt Schweißraupen an den Fugen
-      const wange = part.huelle ? organischeGeometrie(part) : null;
-      if (wange) {
-        const w = new THREE.Mesh(wange, m);
-        w.castShadow = w.receiveShadow = true;
-        inner.add(w);
-        const naht = wange.userData.naht;
+    // Karosserie: Rumpfteile sind Ausschnitte einer gemeinsamen Form (karosserie.js), dazu die Anbauten der Bauart
+    if (part.karosserie) {
+      const { geo, naht, kanten, anbauten } = karosserieTeil(part);
+      const st = /^(wand-|deckel|heckplatte|stirn|traeger)/.test(part.id) ? part.stufe || 0 : 1;
+      // Stufe 0 bleibt blankes Metall – außer die Farbe ist ausdrücklich gewählt; Hauben sind immer lackiert
+      const lack = part.lack && (st > 0 || part.lackFest || part.haube) ? lackFarbe(part.lack, part.material) : null;
+      const m = lack ? material(lack, part.material === 'uhmw' ? 'matt' : 'glanz') : mat;
+      if (geo) {
+        const rumpf = new THREE.Mesh(geo, m);
+        rumpf.castShadow = rumpf.receiveShadow = true;
+        inner.add(rumpf);
+        if (kanten) {
+          const g2 = new THREE.BufferGeometry();
+          g2.setAttribute('position', new THREE.BufferAttribute(kanten, 3));
+          const linien = new THREE.LineSegments(g2, KANTEN_MAT);
+          linien.raycast = () => {};
+          inner.add(linien);
+        }
         if (naht?.length) {
           const raupen = new THREE.InstancedMesh(NAHT_GEO, m, naht.length / 16);
           raupen.instanceMatrix.array.set(naht);
@@ -2003,29 +2023,8 @@ export function buildPartObject(part, kat) {
           inner.add(raupen);
         }
       }
-      if (part.tattoos?.length) dekoMarkieren(inner, () => tattoosAnbringen(inner, part));
-      return g;
-    }
-    // Organischer Stil: Rumpfteile sind Ausschnitte einer gemeinsamen, gewachsenen Hülle (organisch.js)
-    const gewachsen = part.huelle ? organischeGeometrie(part) : null;
-    if (gewachsen) {
-      const panzer = /^(wand-|deckel|heckplatte|stirn|traeger)/.test(part.id);
-      const st = panzer ? part.stufe || 0 : 1;
-      const lack = part.lack && (st > 0 || part.lackFest || part.haube) ? lackFarbe(part.lack, part.material) : null;
-      const m = new THREE.Mesh(gewachsen, lack ? material(lack, part.material === 'uhmw' ? 'matt' : 'glanz') : mat);
-      m.castShadow = true;
-      m.receiveShadow = true;
-      inner.add(m);
-      // Schweißnähte entlang der Fugen zu den Nachbarteilen – mitlackiert, also im selben Material wie das Teil
-      const naht = gewachsen.userData.naht;
-      if (naht?.length) {
-        const raupen = new THREE.InstancedMesh(NAHT_GEO, m.material, naht.length / 16);
-        raupen.instanceMatrix.array.set(naht);
-        raupen.instanceMatrix.needsUpdate = true;
-        raupen.castShadow = true;
-        inner.add(raupen);
-      }
-      if (part.tattoos?.length) dekoMarkieren(inner, () => tattoosAnbringen(inner, part, { geo: gewachsen, part }));
+      karosserieAnbauten(inner, part, anbauten, m);
+      if (geo && part.tattoos?.length) dekoMarkieren(inner, () => tattoosAnbringen(inner, part, { geo, part }));
       return g;
     }
     // Sonderformen der Waffen: Flammenwerfer-Düse, Kanonenrohr, Lafette
@@ -2225,6 +2224,7 @@ export function buildPartObject(part, kat) {
     const m = zylinderX(motor.mass[1] / 2 * MM, ml, 12, material(TEIL_FARBEN.antriebsmotor, 'metall'));
     m.position.x = -seite * (w / 2 + ml / 2);
     g.add(m);
+    if (part.karosserie) karosserieAnbauten(g, part, karosserieTeil(part).anbauten, null); // Achsstummel
     return g;
   }
 
@@ -2233,6 +2233,8 @@ export function buildPartObject(part, kat) {
     const [x, y, z] = (k?.mass || [20, 20, 20]).map((v) => v * MM);
     const farbe = part.farbe || TEIL_FARBEN[k?.kat] || '#777777';
     const inner = new THREE.Group();
+    // Kleine Elektronik rückt in schmalen Botformen optisch nach innen (karosserie.js)
+    if (part.optik) { inner.position.x = part.optik.dx * MM; inner.scale.x = part.optik.sx; }
     const eisen = material(EISEN, 'eisen');
     if (k?.kat === 'waffenmotor') {
       // Brushless-Außenläufer: dunkle Glocke mit Signalring und Welle
