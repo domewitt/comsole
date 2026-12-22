@@ -1,6 +1,6 @@
 # Probenraum: Aufbau
 
-Stand 0.24, 22.12.2026.
+Stand 0.25, 23.12.2026.
 
 ## Die Idee
 
@@ -25,6 +25,7 @@ AUFNAHME            GERÜST                        FASSUNG
 | `geruest.js` | Gehörtes zu Takten, Akkorden, Noten und Teilen ordnen; Raster von Hand richten |
 | `arrangeur.js` | Gerüst + Stil → Töne; Taktart umbauen; gemeinsame Uhr für Band und Original |
 | `rechenklang.js` | Instrumente, die aus der Physik gerechnet werden statt aufgenommen (Saiten, Stäbe, Pfeifen, Blech) |
+| `klang.js`, `klang2.js` | Aufgenommene Einzeltöne. `klang2.js` hat je Taste leise, mittlere und laute Aufnahmen und wechselnde Varianten, gebaut mit `werkzeug/probenraum-klang.js` |
 | `klaenge.js` | Töne → Klang, Mischung, Schlussstufe |
 | `dehnen.js` | Originalspuren Schlag für Schlag auf neues Tempo und neue Tonart ziehen (Worker) |
 | `blatt.js` | Akkordblatt, Griffe (Gitarre, Ukulele, Klavier) mit mehreren Lagen, Akkordtöne als Buchstaben, Variationen, ChordPro, MIDI |
