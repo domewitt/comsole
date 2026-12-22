@@ -1,11 +1,13 @@
 // Hauptmenü: der Startbildschirm. Hier wählt man einen der drei Spielmodi – Story, Turnier oder Arena. Jede Karte zeigt
-// eine technische Zeichnung, einen Satz und den eigenen Stand; die ausführliche Erklärung klappt erst der „i“-Knopf auf. Erst danach ist man „im“ Modus: Die Kopfzeile zeigt
+// eine technische Zeichnung, einen Satz und den eigenen Stand; die ausführliche Erklärung klappt erst der „i“-Knopf auf.
+// Daneben steht der eigene Bot auf einer Drehscheibe. Erst danach ist man „im“ Modus: Die Kopfzeile zeigt
 // dann nur noch die Reiter dieses Modus, zurück geht es über den Knopf „Menü“.
 import { el } from './ui.js';
 import { icon } from './icons.js';
 import { modusBild } from './bildsprache.js';
 import { kapitelFuer, STORY_ENDE } from './story.js';
 import { GRADE } from './turnier.js';
+import { modellAnsicht } from './modell.js';
 
 export const MODI = {
   story: {
@@ -54,36 +56,52 @@ export class Hauptmenue {
     return 'Alles frei';
   }
 
+  // Rechts die Bühne: der eigene Bot auf der Drehscheibe, darunter Name und der kurze Weg in die Garage
+  buehne() {
+    const a = this.app, m = a.spiel.modus || 'story';
+    return el('div', { class: 'hm-buehne' },
+      modellAnsicht(a.bp, a.kat, { drehung: 0.7, buehne: true }),
+      el('div', { class: 'hm-schild' },
+        el('div', {}, el('small', {}, `Dein Bot · ${MODI[m].name}`), el('b', {}, a.bp.name || a.spiel.aussehen.name)),
+        el('button', { class: 'ghost', title: 'Bot umbauen', onclick: () => { a.modusBetreten(m); a.zeigeTab('garage'); } }, icon('garage', 16), 'Garage')));
+  }
+
   zeigen() {
     const s = this.app.spiel;
     const zuletzt = s.modusGespielt;
+    const vorn = zuletzt || 'story';
     const karten = Object.entries(MODI).map(([id, M]) => {
-      // Vorderseite: die Zeichnung. Der „i“-Knopf blättert an derselben Stelle zur Erklärung um – die Karte bleibt gleich groß.
+      // Der „i“-Knopf klappt die Erklärung unter der Zeile auf
       const mehr = el('button', { class: 'info-knopf hm-info', type: 'button', title: 'Was erwartet mich hier?', 'aria-label': `Mehr über ${M.name}`, 'aria-expanded': 'false',
-        onclick: () => { const an = karte.classList.toggle('offen'); mehr.setAttribute('aria-expanded', String(an)); mehr.textContent = an ? '×' : 'i'; } }, 'i');
-      const karte = el('article', { class: `hm-karte hm-${id} ${zuletzt === id ? 'zuletzt' : ''}` },
+        onclick: () => {
+          const an = karte.classList.toggle('offen');
+          if (an) for (const k of this.box.querySelectorAll('.hm-karte.offen')) if (k !== karte) k.querySelector('.hm-info').click(); // nur eine offen
+          mehr.setAttribute('aria-expanded', String(an)); mehr.textContent = an ? '×' : 'i';
+        } }, 'i');
+      const karte = el('article', { class: `hm-karte hm-${id} ${vorn === id ? 'vorn' : ''}` },
+        el('div', { class: 'hm-bild', 'aria-hidden': 'true' }, modusBild(id)),
+        el('span', { class: 'hm-symbol' }, icon(M.icon, 26)),
         el('div', { class: 'hm-kopf' },
-          el('span', { class: 'hm-symbol' }, icon(M.icon, 26)),
-          el('div', {}, el('h2', {}, M.name), el('p', { class: 'hm-satz' }, M.satz),
-            el('span', { class: `hm-fp ${M.fp.aus ? 'aus' : ''}`, title: M.fp.titel }, icon('fp', 13), M.fp.text)),
-          mehr),
-        el('div', { class: 'hm-blatt' },
-          el('div', { class: 'hm-bild' }, modusBild(id)),
-          el('div', { class: 'hm-mehr' },
-            el('p', { class: 'hm-text' }, M.text),
-            el('ul', { class: 'hm-punkte' }, ...M.punkte.map((p) => el('li', {}, p))))),
-        el('div', { class: 'hm-fuss' },
-          el('span', { class: 'hm-stand' }, zuletzt === id ? el('b', {}, 'Zuletzt gespielt · ') : null, this.stand(id)),
-          el('button', { class: 'primaer', onclick: () => this.app.modusBetreten(id) }, icon('start', 16), zuletzt === id ? 'Weiter spielen' : M.knopf)));
+          el('h2', {}, M.name),
+          el('p', { class: 'hm-satz' }, M.satz),
+          el('span', { class: 'hm-stand' }, this.stand(id)),
+          el('span', { class: `hm-fp ${M.fp.aus ? 'aus' : ''}`, title: M.fp.titel }, icon('fp', 13), M.fp.text)),
+        mehr,
+        el('button', { class: 'primaer', onclick: () => this.app.modusBetreten(id) }, icon('start', 16), el('span', {}, zuletzt === id ? 'Weiter spielen' : M.knopf)),
+        el('div', { class: 'hm-mehr' },
+          el('p', { class: 'hm-text' }, M.text),
+          el('ul', { class: 'hm-punkte' }, ...M.punkte.map((p) => el('li', {}, p)))));
       return karte;
     });
-    this.box.replaceChildren(el('div', { class: `hm ${zuletzt ? 'mit-zuletzt' : ''}` },
-      el('div', { class: 'hm-titel' },
-        el('img', { src: 'bilder/logo-rka.svg', alt: 'Roboter Kampf Arena' })),
-      el('div', { class: 'hm-karten' }, ...karten),
-      el('div', { class: 'knopfreihe hm-unten' },
-        el('button', { class: 'ghost', onclick: () => this.app.standFenster() }, icon('speichern', 16), 'Spielstand'),
-        el('button', { class: 'ghost', title: 'Probefahrt mit einer Legende und Rundgang durch Garage und Forschung', onclick: () => this.app.tutorial.starten() }, icon('controller', 16), 'Tutorial'))));
-    this.box.querySelector(`.hm-${zuletzt || 'story'} button.primaer`)?.focus({ preventScroll: true });
+    this.box.replaceChildren(el('div', { class: 'hm' },
+      el('div', { class: 'hm-links' },
+        el('div', { class: 'hm-titel' },
+          el('img', { src: 'bilder/logo-rka.svg', alt: 'Roboter Kampf Arena' })),
+        el('div', { class: 'hm-karten' }, ...karten),
+        el('div', { class: 'knopfreihe hm-unten' },
+          el('button', { class: 'ghost', onclick: () => this.app.standFenster() }, icon('speichern', 16), 'Spielstand'),
+          el('button', { class: 'ghost', title: 'Probefahrt mit einer Legende und Rundgang durch Garage und Forschung', onclick: () => this.app.tutorial.starten() }, icon('controller', 16), 'Tutorial'))),
+      this.buehne()));
+    this.box.querySelector(`.hm-${vorn} button.primaer`)?.focus({ preventScroll: true });
   }
 }

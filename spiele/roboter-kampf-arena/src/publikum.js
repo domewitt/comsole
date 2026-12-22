@@ -42,9 +42,11 @@ const hell = (hex) => new THREE.Color(hex).getHSL({}).l > 0.62;
 // aTeil: 0 Shirt, 1 Hose, 2 Haut, 3 Mütze, 4 Augen. aArm ±1 markiert Arm und Hand; sie drehen sich um die Schulter.
 // Maße in Figur-Einheiten (1 ≈ Körpergröße eines Erwachsenen), skaliert mit M aus src/ligen.js.
 const SCHULTER = [0.25, 1.0];
-function figurGeo(M) {
-  const teile = [];
+// grob: weniger Flächen für große Hallen – ab ein paar Metern sieht man den Unterschied nicht
+function figurGeo(M, grob = false, schemen = false) {
+  const teile = [], K = (r, l, a, b) => new THREE.CapsuleGeometry(r, l, grob ? 1 : a, grob ? Math.ceil(b * 0.6) + 1 : b), B = (r, a, b, ...rest) => new THREE.SphereGeometry(r, grob ? Math.ceil(a * 0.62) : a, grob ? Math.max(3, Math.ceil(b * 0.6)) : b, ...rest);
   const teil = (geo, t, arm = 0) => {
+    if (schemen && (t === 1 || t > 2.5 || (t === 2 && arm))) return; // im Dunkeln sieht man nur Kopf, Rumpf und Arme
     const g = geo.toNonIndexed(), n = g.attributes.position.count;
     g.setAttribute('aTeil', new THREE.BufferAttribute(new Float32Array(n).fill(t), 1));
     g.setAttribute('aArm', new THREE.BufferAttribute(new Float32Array(n).fill(arm), 1));
@@ -52,14 +54,14 @@ function figurGeo(M) {
     teile.push(g);
   };
   for (const sx of [-1, 1]) {
-    teil(new THREE.CapsuleGeometry(0.1, 0.3, 2, 7).translate(sx * 0.12, 0.25, 0), 1);
-    teil(new THREE.CapsuleGeometry(0.075, 0.3, 2, 6).rotateZ(sx * 0.35).translate(sx * 0.33, 0.8, 0), 0, sx);
-    teil(new THREE.SphereGeometry(0.085, 7, 5).translate(sx * 0.4, 0.6, 0.02), 2, sx);
-    teil(new THREE.SphereGeometry(0.035, 6, 4).translate(sx * 0.085, 1.31, 0.23), 4);
+    teil(K(0.1, 0.3, 2, 7).translate(sx * 0.12, 0.25, 0), 1);
+    teil(K(0.075, 0.3, 2, 6).rotateZ(sx * 0.35).translate(sx * 0.33, 0.8, 0), 0, sx);
+    teil(B(0.085, 7, 5).translate(sx * 0.4, 0.6, 0.02), 2, sx);
+    teil(B(0.035, 6, 4).translate(sx * 0.085, 1.31, 0.23), 4);
   }
-  teil(new THREE.CapsuleGeometry(0.25, 0.3, 3, 10).scale(1.05, 1, 0.8).translate(0, 0.78, 0), 0);
-  teil(new THREE.SphereGeometry(0.26, 12, 9).translate(0, 1.28, 0), 2);
-  teil(new THREE.SphereGeometry(0.272, 12, 5, 0, TAU, 0, Math.PI * 0.42).translate(0, 1.31, -0.02), 3);
+  teil(K(0.25, 0.3, 3, 10).scale(1.05, 1, 0.8).translate(0, 0.78, 0), 0);
+  teil(B(0.26, 12, 9).translate(0, 1.28, 0), 2);
+  teil(B(0.272, 12, 5, 0, TAU, 0, Math.PI * 0.42).translate(0, 1.31, -0.02), 3);
   return mergeGeometries(teile).scale(M, M, M);
 }
 
@@ -194,6 +196,7 @@ const kurz = (name) => (name.length > 12 ? name.split(/\s+/).pop() : name);
 export function baueMenge(plaetze, uni, upd, { M, dunkel = null, choreo = false, umriss = true, ligaFarben = [] }) {
   const n = plaetze.length;
   if (!n) return null;
+  plaetze.sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)); // vorn zuerst: Nur die vorderen Reihen bekommen eine Tuschelinie
   Object.assign(uni, { uKarten: { value: 0 }, uFan: { value: new Array(MAX_TEAMS).fill(0) } });
   const zufall = zufallAus(n * 7 + 3);
   const wahl = (l) => l[Math.floor(zufall() * l.length)];
@@ -212,7 +215,7 @@ export function baueMenge(plaetze, uni, upd, { M, dunkel = null, choreo = false,
   const haelt = new Uint8Array(n); halter.forEach((h) => { haelt[h.i] = 1; });
 
   // Figuren
-  const geo = figurGeo(M);
+  const geo = figurGeo(M, n > 700, !!dunkel);
   const matrix = new THREE.Matrix4(), o = new THREE.Object3D(), farbe = new THREE.Color();
   const fan = new Float32Array(n * 4), hose = new Float32Array(n * 3), haut = new Float32Array(n * 3), muetze = new Float32Array(n * 3);
   const mat = dunkel ? figurShader(toon(), uni, M, { farben: false, dunkel }) : figurShader(toon({ vertexColors: true }), uni, M);
@@ -242,6 +245,7 @@ export function baueMenge(plaetze, uni, upd, { M, dunkel = null, choreo = false,
   if (umriss && !dunkel) {
     const u = new THREE.InstancedMesh(geo, figurShader(new THREE.MeshBasicMaterial({ color: '#16120f', side: THREE.BackSide }), uni, M, { farben: false, umriss: 0.022 * M / 0.42 }), n);
     u.instanceMatrix = menge.instanceMatrix;
+    u.count = Math.min(n, 1300);
     u.frustumCulled = false;
     g.add(u);
   }

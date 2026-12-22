@@ -4,7 +4,7 @@ import { PIXEL_MAX } from './touch.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { SLOTS, STANDARD_KONFIG, finisherName, FINISHER, WERT_NAMEN, PRIMAER, ebenen, kennzahlen, energieKosten, waffenProfil, OHNE_HECKWAFFE, UEBERSETZUNG_NAMEN, fahrwerk, ZIER, DEKO_ORTE, TATTOO_SCHRIFTEN, TATTOO_MOTIVE, TATTOO_TEILE, tattooTeil, tattooZiele, GRUNDFORMEN, GRUNDFORM_ORTE, ANBAU_ORTE, ANBAU_WAFFE, GRUNDFORM_FINISH, FORM_SEITEN, neueFormId, dekoOrt, WAFFEN_FORMEN, formWirkung, waffenForm, STILE, KEIL_FORMEN, keilForm, RAD_FORMEN, radForm, FELGEN_FORMEN, felgeForm, TEIL_LACK, teilLackFarbe, bereinige, wasWeicht, tauschText, nurErlaubteDeko, hatHeckwaffe, generiereBot, RAD_WIRKUNG, KEIL_WIRKUNG } from './module.js';
+import { BOT_FORMEN, botForm, formenFuer, passendeForm, formEigenschaften, SLOTS, STANDARD_KONFIG, finisherName, FINISHER, WERT_NAMEN, PRIMAER, ebenen, kennzahlen, energieKosten, waffenProfil, OHNE_HECKWAFFE, UEBERSETZUNG_NAMEN, fahrwerk, ZIER, DEKO_ORTE, TATTOO_SCHRIFTEN, TATTOO_MOTIVE, TATTOO_TEILE, tattooTeil, tattooZiele, GRUNDFORMEN, GRUNDFORM_ORTE, ANBAU_ORTE, ANBAU_WAFFE, GRUNDFORM_FINISH, FORM_SEITEN, neueFormId, dekoOrt, WAFFEN_FORMEN, formWirkung, waffenForm, STILE, KEIL_FORMEN, keilForm, RAD_FORMEN, radForm, FELGEN_FORMEN, felgeForm, TEIL_LACK, teilLackFarbe, bereinige, wasWeicht, tauschText, nurErlaubteDeko, hatHeckwaffe, generiereBot, RAD_WIRKUNG, KEIL_WIRKUNG } from './module.js';
 import { verfuegbar, energieBudget, knotenById, TUNING, panzerGrenze, dev, KNOTEN, erforschbar, allesFrei, energieUnbegrenzt, turnierBau } from './forschung.js';
 import { ZONEN, ZONEN_IDS, ARTEN, panzerEnergie, zonenBild, materialText } from './zonen.js';
 import { gegnerFuerStufe, istBoss } from './leiter.js';
@@ -14,6 +14,7 @@ import { GRADE, RUNDEN_NAME } from './turnier.js';
 import { storyKampf } from './story.js';
 import { botDaten, botDateiName, botAusText, BOT_ENDUNG } from './botDatei.js';
 import { preisFrei, oberflaechenFrei } from './turnierPreise.js';
+import { echtBild } from './modell.js';
 import { buildPartObject, buildArmMeshes, tattooTextur, tattooSchriftenLaden, verlaeufeMalen, GRUNDFORM_ACHSEN } from './meshes.js';
 import { el, fmt, speicherLesen, speicherSchreiben, einblendung } from './ui.js';
 import { balance, synergieTeile, SYN_NAMEN } from './balance.js';
@@ -58,6 +59,27 @@ export function wertBalken(werte, vergleich = null) {
       el('div', { class: `wert-fuellung ${k}`, style: `width:${p(werte[k])}` }),
       skala > 102 ? el('i', { class: 'wert-hundert', style: `left:${p(100)}`, title: '100 = gut ausgebauter Bot' }) : null),
     el('b', { class: werte[k] > 100 ? 'ueber' : '' }, werte[k]))));
+}
+
+// Kleine Körperzeichnung je Grundform: Vorder-, Ober- und Seitenfläche in drei Tönen (h, m, d), wie auf einem Bauteilblatt
+const FORM_BILDER = {
+  'form-quader': '<path class="m" d="M4 16 20 21V35L4 30Z"/><path class="d" d="M20 21 36 16V30L20 35Z"/><path class="h" d="M4 16 20 11 36 16 20 21Z"/>',
+  'form-zylinder': '<path class="m" d="M7 11V30A13 5 0 0 0 33 30V11Z"/><ellipse class="h" cx="20" cy="11" rx="13" ry="5"/>',
+  'form-kugel': '<circle class="m" cx="20" cy="20" r="15"/><ellipse class="l" cx="20" cy="20" rx="15" ry="5"/><circle class="h" cx="14" cy="13" r="3.5"/>',
+  'form-halbkugel': '<path class="m" d="M4 27A16 17 0 0 1 36 27Z"/><path class="d" d="M4 27A16 5 0 0 0 36 27Z"/>',
+  'form-keil': '<path class="d" d="M20 35 36 29V12Z"/><path class="h" d="M4 29 20 35 36 12 20 7Z"/>',
+  'form-kegel': '<path class="m" d="M20 4 7 31A13 5 0 0 0 33 31Z"/><path class="d" d="M20 4 22 36A13 5 0 0 0 33 31Z"/>',
+  'form-pyramide': '<path class="m" d="M20 5 4 28 20 35Z"/><path class="d" d="M20 5 36 28 20 35Z"/>',
+  'form-prisma': '<path class="m" d="M4 30 12 12 20 35Z"/><path class="h" d="M12 12 28 8 36 29 20 35Z"/>',
+  'form-halbzylinder': '<path class="h" d="M4 26A9 11 0 0 1 14 14L30 9A9 11 0 0 1 36 24L22 32Z"/><path class="m" d="M4 27A9 11 0 0 1 22 32Z"/>',
+  'form-ring': '<path class="m" fill-rule="evenodd" d="M4 20A16 10 0 0 1 36 20A16 10 0 0 1 4 20ZM12 19A8 4 0 0 0 28 19A8 4 0 0 0 12 19Z"/>',
+};
+function formBild(typ) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 40 40');
+  svg.setAttribute('class', 'form-bild');
+  svg.innerHTML = FORM_BILDER[typ] || '';
+  return svg;
 }
 
 // Ebene 3: Abzeichen für Eigenschaften, die der Bot hat, und Warnungen für verschenkte Energie
@@ -260,14 +282,21 @@ export class Garage {
     this.drehen(!this.angehalten);
     // Tattoo-Schriften kommen aus dem Netz – sobald sie da sind, Bot neu zeichnen
     tattooSchriftenLaden().then(() => { if (this.app.bp && this.app.kennzahlen) this.zeigeBot(this.app.bp, this.app.kennzahlen.stats); });
-    s.add(new THREE.HemisphereLight('#ffe6c0', '#2a1d12', 0.35));
-    const sonne = new THREE.DirectionalLight('#ffe0b0', 2.4);
+    s.add(new THREE.HemisphereLight('#f2f6ff', '#3a3f4a', 0.5));
+    const sonne = new THREE.DirectionalLight('#fff4e2', 2.4);
     sonne.position.set(0.5, 1, 0.4);
     sonne.castShadow = true;
     Object.assign(sonne.shadow.camera, { left: -0.4, right: 0.4, top: 0.4, bottom: -0.4 });
     s.add(sonne);
-    const teller = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.01, 48), new THREE.MeshStandardMaterial({ color: '#232425', roughness: 0.8, metalness: 0.3 }));
+    const teller = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.01, 48), new THREE.MeshStandardMaterial({ color: '#26486b', roughness: 0.6, metalness: 0.35, envMapIntensity: 0.5 }));
     teller.receiveShadow = true;
+    // Derselbe Messteller wie auf dem Startbildschirm: gelber Rand, feine Kreislinie (Kinder des Tellers, wandern also mit)
+    const rand = new THREE.Mesh(new THREE.TorusGeometry(0.281, 0.0026, 8, 96), new THREE.MeshBasicMaterial({ color: '#ffb81c' }));
+    const linie = new THREE.Mesh(new THREE.RingGeometry(0.243, 0.245, 96), new THREE.MeshBasicMaterial({ color: '#8fb0cf', transparent: true, opacity: 0.6 }));
+    rand.rotation.x = linie.rotation.x = -Math.PI / 2;
+    rand.position.y = 0.005;
+    linie.position.y = 0.0055;
+    teller.add(rand, linie);
     this.teller = teller;
     s.add(teller);
     this.botGruppe = new THREE.Group();
@@ -556,7 +585,7 @@ export class Garage {
     this.formBilder ||= new Map();
     if (this.formBilder.has(schluessel)) return this.formBilder.get(schluessel);
     this.bildZeug();
-    const p = { ...part, design, lack: null, pos: [0, 0, 0], hinten: false };
+    const p = { ...part, design, lack: null, pos: [0, 0, 0], hinten: false, karosserie: null };
     const keil = part.form === 'keil';
     const arm = !part.waffe && !keil && !rad;
     // Gelenkwaffen nur als Arm (ohne Antrieb), von der Seite; bei der Axt zählt nur der Kopf. Räder ohne Motor und Deko
@@ -943,7 +972,7 @@ export class Garage {
           : el('div', { class: 'bau-ziel frei' }, icon('arena', 16), el('b', {}, gs ? `Arena-Bot · Spieler ${gs.nr + 1}` : 'Arena-Bot'),
             // Mehrere Menschen im Mehrspieler: Wer baut gerade? Ein Klick holt den Arena-Bot eines anderen Spielers in die Garage
             ...(gs ? gs.eigene.map((i) => el('button', { class: `chip-knopf klein ${gs.nr === i ? 'gewaehlt' : ''}`, title: `Arena-Bot von Spieler ${i + 1} bauen`, onclick: () => app.arena.garageFuer(i) }, `S${i + 1}`)) : []),
-            el('small', {}, 'Alles frei. Energie:'),
+            el('small', {}, 'Energie:'),
             ...[null, 100, 150, 200, 250, 300].map((e) => el('button', { class: `chip-knopf klein ${(sp.frei?.energie ?? null) === e ? 'gewaehlt' : ''}`, title: e ? `Höchstens ${e} Energie` : 'Ohne Energiegrenze', onclick: () => { sp.frei.energie = e; app.bauModus(); this.aufbauen(); } }, e ? `${e}` : '∞')));
     const zelle = (titel, inhalt, klasse = '', extra = {}) => el('div', { class: `sf-zelle ${klasse}`, ...extra }, el('small', {}, titel), inhalt);
     const schriftfeld = el('div', { class: 'g-schriftfeld' },
@@ -986,7 +1015,7 @@ export class Garage {
     const werkbank = ['panzer', 'deko', 'hangar'].includes(this.offen) ? this.offen : null;
     const blatt = werkbank
       ? el('div', { class: 'g-rechts g-lager werkbank' },
-        el('button', { class: 'ghost werkbank-zurueck', 'aria-label': 'Zurück zum Lager', onclick: () => { this.offen = null; this.aufbauen(); } }, icon('planschrank', 16), 'Zurück zum Lager'),
+        this.werkbankLeiste(werkbank),
         this.schublade(werkbank), werkbank === 'deko' ? this.dekoPanel : null)
       : this.lager(verbrauch);
     const mitte = el('div', { class: 'g-mitte' },
@@ -1037,7 +1066,8 @@ export class Garage {
       return { onpointerenter: an, onfocus: an, onpointerleave: aus, onblur: aus };
     };
     const nimm = (slot, id, z) => () => {
-      if (!z.frei) return;
+      // Gesperrt: direkt zum passenden Feld der Forschung (im freien Bau und in der Runde gibt es keine)
+      if (!z.frei) { if (z.knoten && (sp.modus === 'story' || turnierBau.forschung)) app.forschung.zeigeKnoten(z.knoten.id); return; }
       this.zuletzt = slot;
       const leer = leerId(slot);
       if (z.gewaehlt && slot !== 'extras') { if (leer !== undefined && leer !== id) this.waehle(slot, leer); return; }
@@ -1097,7 +1127,7 @@ export class Garage {
         el('small', { class: 'fach-name' }, icon(stufig ? 'waffe' : slot === 'material' ? 'panzer' : slot, 13), el('span', {}, titel), belegt ? null : el('i', {}, 'leer')),
         el('div', { class: 'fach-teile' }, ...teile),
         // Bauform, Übersetzung und Reifen stehen direkt im Fach – immer sichtbar, egal was man zuletzt angefasst hat
-        ['waffe', 'heckwaffe', 'front', 'antrieb'].includes(slot) ? this.slotZusatz(slot) : null);
+        ['waffe', 'heckwaffe', 'front', 'chassis', 'antrieb'].includes(slot) ? this.slotZusatz(slot) : null);
     };
     const energieVon = (id, g) => verbrauch.filter((v) => g.slots.includes(v.slot) || (id === 'schutz' && v.slot === 'panzer')).reduce((a, v) => a + v.energie, 0);
     const bretter = Object.entries(GRUPPEN).map(([id, g]) => {
@@ -1142,12 +1172,24 @@ export class Garage {
     return wurzel;
   }
 
+  // Dieselbe Reiterleiste wie im Lager auch über den Werkbänken (Panzerung, Aussehen, Hangar): So bleibt man, wo man ist,
+  // statt über einen Zurück-Knopf zu gehen. Ein Klick auf ein Regal öffnet das Lager gleich an dieser Stelle.
+  werkbankLeiste(werkbank) {
+    const zu = (id) => { this.offen = null; this.aufbauen(); requestAnimationFrame(() => this.box.querySelector(`[data-sprung="${id}"]`)?.click()); };
+    const knopf = (an, symbol, name, fn) => el('button', { class: `ghost ${an ? 'aktiv' : ''}`, type: 'button', 'aria-current': an ? 'true' : null, onclick: fn }, icon(symbol, 15), el('span', {}, name));
+    return el('nav', { class: 'regal-sprung', 'aria-label': 'Regalbretter' },
+      ...Object.entries(GRUPPEN).map(([id, g]) => knopf(id === 'schutz' && werkbank === 'panzer', g.symbol, g.name, () => zu(id))),
+      knopf(werkbank === 'deko', 'deko', 'Aussehen', () => this.oeffne('deko')),
+      knopf(werkbank === 'hangar', 'garage', 'Hangar', () => this.oeffne('hangar')));
+  }
+
   // Was ein Bereich außer der Auswahl noch einstellen lässt: Bauform von Waffe und Keil, Übersetzung des Antriebs
   slotZusatz(slot) {
     const k = this.app.spiel.konfig, aktuell = SLOTS[slot]?.optionen[k[slot] ?? 'keine'];
     const stufig = slot === 'waffe' || slot === 'heckwaffe';
     const teile = [];
     if (stufig && WAFFEN_FORMEN[aktuell?.typ]) teile.push(this.formWahl(slot, aktuell.typ));
+    if (slot === 'chassis') teile.push(this.botFormWahl());
     if (slot === 'front' && k.front === 'keil') teile.push(this.keilFormWahl());
     if (slot === 'antrieb') {
       const u = k.uebersetzung || 0, fw = fahrwerk(u);
@@ -1252,6 +1294,39 @@ export class Garage {
           onclick: () => { k.form = { ...k.form, [slot]: i }; this.app.botNeu(); this.aufbauen(); },
         }, teil ? el('img', { src: this.formBild(teil, i), alt: '' }) : null, el('span', {}, name), formBalken(fw));
       }));
+  }
+
+  // Botform: der ganze Körper – nur Formen, neben denen die Waffe Platz hat. Jede zeigt den eigenen Bot und ihren Tausch an Werten
+  botFormWahl() {
+    const app = this.app, k = app.spiel.konfig, jetzt = botForm(k), passt = passendeForm(k), formen = formenFuer(k);
+    const rest = Object.keys(BOT_FORMEN).length - formen.length;
+    return el('div', { class: 'formen bot-formen' },
+      el('small', { class: 'formen-titel', title: 'Der Körper des Bots. Gewicht und Energie bleiben gleich.' }, 'Botform'),
+      this.stilWahl(),
+      ...formen.map((id) => {
+        const F = BOT_FORMEN[id], platz = el('span', { class: 'bot-form-bild' });
+        this.botFormBild(id).then((src) => platz.replaceChildren(el('img', { src, alt: '' })));
+        return el('button', {
+          class: `form-wahl bot-form ${id === jetzt ? 'gewaehlt' : ''}`, type: 'button', 'aria-pressed': String(id === jetzt), title: F.satz,
+          onclick: () => { k.form = { ...k.form, rumpf: id }; app.botNeu(); app.speichern(); this.aufbauen(); },
+        }, platz, el('b', {}, F.name, id === passt ? el('i', { class: 'form-passt', title: 'Die Form, die zu deiner Waffe gehört' }, 'passt') : null),
+        el('span', { class: 'form-werte' }, ...formEigenschaften(id).map((w) => el('em', { class: w.gut ? 'gut' : 'schlecht' }, w.text))));
+      }),
+      rest ? el('small', { class: 'bot-formen-rest' }, `${rest === 1 ? 'Eine weitere Form passt' : `${rest} weitere Formen passen`} nicht zu dieser Waffe.`) : null);
+  }
+
+  // Bild des eigenen Bots in einer anderen Form. Nacheinander gezeichnet, damit die Garage dabei nicht hakt.
+  botFormBild(id) {
+    const sp = this.app.spiel, k = { ...sp.konfig, form: { ...sp.konfig.form, rumpf: id } };
+    const schluessel = JSON.stringify([k, sp.aussehen]);
+    this.botFormBilder ||= new Map();
+    if (!this.botFormBilder.has(schluessel)) {
+      if (this.botFormBilder.size > 40) this.botFormBilder.clear();
+      const bild = (this.formSchlange || Promise.resolve()).then(() => new Promise((r) => setTimeout(r, 0))).then(() => echtBild(generiereBot(k, sp.aussehen), this.app.kat, { drehung: 0.55, neigung: 0.72, groesse: 1.32, breite: 240, hoehe: 170 }).src);
+      this.formSchlange = bild.catch(() => null);
+      this.botFormBilder.set(schluessel, bild);
+    }
+    return this.botFormBilder.get(schluessel);
   }
 
   // Bauform des Keils: fünf Formen vom flachen Auffahrkeil bis zum Schild – jede mit kleinem Nebeneffekt
@@ -1498,9 +1573,9 @@ export class Garage {
     }));
 
     // Katalog: Karten mit Farbmuster, Name und einer Zeile Charakter; Tattoos starten aus Vorlagen
-    const karte = (titel, info, farbe, onclick, extraKlasse = '', stil = '') => el('button', {
+    const karte = (titel, info, farbe, onclick, extraKlasse = '', stil = '', form = null) => el('button', {
       class: `deko-karte ${extraKlasse}`, title: `${titel} hinzufügen`, onclick,
-    }, el('i', { class: 'deko-muster', style: `--muster:${farbe}` }), el('b', { style: stil }, titel), el('small', {}, info));
+    }, form ? formBild(form) : el('i', { class: 'deko-muster', style: `--muster:${farbe}` }), el('b', { style: stil }, titel), el('small', {}, info));
     let katalog;
     if (ort === 'farben') {
       return el('div', { class: 'schublade deko-werkstatt' },
@@ -1523,7 +1598,7 @@ export class Garage {
       // Überall sonst nur Grundformen zum exakten Nachbauen – an Waffe und Rädern drehen sie mit
       const formen = GRUNDFORM_ORTE.includes(ort) || ANBAU_ORTE.includes(ort);
       katalog = formen ? Object.entries(ZIER).filter(([, z]) => z.grundform)
-        .map(([typ, z]) => karte(z.name, z.info, z.farbe, () => hinzu(grund(typ)), 'grundform-karte')) : [];
+        .map(([typ, z]) => karte(z.name, z.info, z.farbe, () => hinzu(grund(typ)), 'grundform-karte', '', typ)) : [];
     }
 
     // Was an diesem Ort schon sitzt

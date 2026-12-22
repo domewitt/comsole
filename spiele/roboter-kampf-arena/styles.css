@@ -1384,7 +1384,7 @@ button.sf-start, .g-schriftfeld button.primaer.sf-start { width: auto; color: #1
 #view-forschung .abzweig::before { content: ''; position: absolute; left: 6px; top: 0; bottom: 0; border-left: 1px dashed var(--strich); }
 #view-forschung .abzweig:last-child::before { display: none; }
 #view-forschung .abzweig::after { content: ''; position: absolute; left: 6px; top: 0; width: 16px; height: 18px; border-left: 1px dashed var(--strich); border-bottom: 1px dashed var(--strich); }
-#view-forschung .abzweig.fertig::after { border-color: var(--tinte); border-style: solid; }
+#view-forschung .abzweig.fertig::after { border-color: var(--tinte); border-style: none none solid solid; }
 #view-forschung .rohr-stueck.einzeln { margin-top: 10px; }
 #view-forschung .rohr-stueck.einzeln::before { display: none; }
 .f-auch { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; margin: 4px 0 2px 12px; font-size: 11px; color: var(--tinte-2, var(--text-2)); }
@@ -2252,7 +2252,7 @@ nav button[data-tab] .icon { flex: none; }
      Sie läuft schmal, deshalb darf sie größer sein: font-size-adjust hebt alle Größen um rund 15 %, ohne dass
      eine der vielen festen Pixelangaben angefasst werden muss – nichts unter 11 Pixel bleibt winzig.
    – Ecken: technische Blätter haben scharfe Ecken, also überall 2 Pixel.
-   – Farbe: Gelb gehört allein dem Knopf, der einen Kampf startet. Alles andere ist Tinte auf Papier.        */
+   – Farbe: Gelb gehört allein der einen Hauptsache auf dem Bildschirm (Kampf starten, weiter). Der Rest ist Tinte auf Papier. */
 :root { --schrift: 'Barlow Condensed', 'DIN Condensed', 'Arial Narrow', system-ui, sans-serif; --zahlen: 'SF Mono', Menlo, Consolas, monospace;
   font-family: var(--schrift); font-size: 14px; font-size-adjust: 0.58; }
 body, button, input, select, textarea, h1, h2, h3, h4, h5 { font-family: var(--schrift); }
@@ -3613,3 +3613,448 @@ body[data-runde] #menue-knopf, body[data-runde] #fp-anzeige { display: none; }
    Die Pause gehört dem Gastgeber – beim Gast bleibt vom Pausenmenü nur „Weiter“. */
 .pause-menue.gast .pause-haupt > :not(:first-child), .pause-menue.gast .pause-haupt > :first-child > :not(.primaer) { display: none; }
 .mit-warten { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%); z-index: 6; padding: 8px 16px; border-radius: 3px; background: #071a2ef0; border: 1px solid #5f89b3; color: #eef5fc; font-weight: 600; letter-spacing: 0.04em; white-space: nowrap; }
+
+/* ==================== Politur 2.3: kräftige Knöpfe, Startbildschirm, Kampfanzeige ====================
+   Das Zeichenbüro bleibt, bekommt aber Druck: Knöpfe haben eine Kante und gehen beim Drücken hinein, das Signalgelb
+   ist satt statt blass, und im Kampf gehört das ganze Fenster der Arena.
+   Gelb = die eine Hauptsache auf dem Bildschirm: Kampf starten, im Startbildschirm der zuletzt gespielte Modus. */
+:root { --signal: #ffb81c; --signal-hell: #ffcb52; --signal-kante: #a86800; --tinte-kante: #081c30; --stahl: #0a2238; }
+
+/* --- Knöpfe mit Hub --- */
+button.primaer:not(:disabled), .setup button.primaer:not(:disabled), .g-rechts button.primaer:not(:disabled) { box-shadow: 0 3px 0 var(--tinte-kante); }
+button.primaer:not(:disabled):hover { filter: brightness(1.12); }
+button.primaer:not(:disabled):active, .setup button.primaer:not(:disabled):active, .g-rechts button.primaer:not(:disabled):active { transform: translateY(3px); box-shadow: 0 0 0 var(--tinte-kante); }
+.setup button.primaer.gross:not(:disabled), button.sf-start:not(:disabled), .g-schriftfeld button.primaer.sf-start:not(:disabled), .hm-karte.vorn button.primaer, .pause-menue button.primaer, .bericht .b-aktionen button.primaer {
+  background: linear-gradient(var(--signal-hell), var(--signal) 55%); color: #14283f; border-color: var(--signal-kante); box-shadow: 0 4px 0 var(--signal-kante), 0 8px 18px #0005; font-weight: 700; }
+.setup button.primaer.gross:not(:disabled):hover, button.sf-start:not(:disabled):hover, .g-schriftfeld button.primaer.sf-start:not(:disabled):hover, .hm-karte.vorn button.primaer:hover, .pause-menue button.primaer:hover { background: linear-gradient(#ffdc8a, var(--signal-hell) 60%); border-color: var(--signal-kante); filter: none; }
+.setup button.primaer.gross:not(:disabled):active, .hm-karte.vorn button.primaer:active, .pause-menue button.primaer:active { transform: translateY(4px); box-shadow: 0 0 0 var(--signal-kante); }
+.setup button.primaer.gross:not(:disabled) { font-size: 20px; letter-spacing: 0.24em; }
+
+/* --- Kopfzeile: enger gesetzt, damit die Reiter auch auf dem Laptop ihre Namen behalten --- */
+body > header .modus-block { padding: 0 12px; gap: 10px; }
+#menue-knopf { padding: 7px 11px; letter-spacing: 0.12em; }
+body > header .modus-name { letter-spacing: 0.1em; }
+#fp-anzeige { margin-left: 10px; padding: 5px 11px; }
+#fp-anzeige b { font-size: 21px; }
+body > header nav button[data-tab] { padding: 0 12px; letter-spacing: 0.08em; }
+body > header nav button[data-tab].aktiv { box-shadow: inset 0 3px 0 var(--signal), 0 3px 0 #f6f4ee; }
+body > header nav button[data-tab].aktiv:hover:not(:disabled) { box-shadow: inset 0 3px 0 var(--signal), 0 3px 0 #f6f4ee; }
+
+/* --- Fenster: nie höher als der Bildschirm; der Inhalt rollt, die Knöpfe bleiben stehen --- */
+.modal { max-height: calc(100vh - 32px); overflow-y: auto; border-top: 4px solid var(--signal); box-shadow: 0 24px 60px #000a; }
+.modal > .modal-aktionen { position: sticky; bottom: -16px; margin: 12px -20px -16px; padding: 12px 20px 16px; background: linear-gradient(transparent, var(--panel) 22%); }
+html.handy .modal { max-height: calc((100vh - 32px) / var(--handy-zoom, 1)); }
+.tut-willkommen .modell-bild { max-height: 30vh; object-fit: contain; }
+.modal h3 img { max-height: 24vh; }
+
+/* --- Startbildschirm: links die drei Modi als Schilder, rechts der eigene Bot auf der Drehscheibe --- */
+#view-menue { align-items: stretch; background: radial-gradient(ellipse 60% 70% at 74% 46%, #2f74ad99, transparent 70%), linear-gradient(100deg, #071a2dc4 0 34%, #071a2d00 66%); }
+.hm { width: min(1500px, 100%); min-height: 100%; margin: 0 auto; padding: 26px 34px; display: grid; grid-template-columns: minmax(440px, 1fr) minmax(0, 1.12fr); gap: 30px; align-items: stretch; }
+.hm-links { display: flex; flex-direction: column; justify-content: center; gap: 18px; min-width: 0; }
+.hm-titel { align-items: flex-start; }
+.hm-titel img { height: clamp(84px, 19vh, 176px); max-width: 100%; filter: drop-shadow(0 10px 22px #0007); }
+.hm-karten { display: flex; flex-direction: column; gap: 12px; }
+.hm-karte { --text: #eef5fc; --text-2: #a9c4de; --linie: #5f89b3; color: var(--text); overflow: hidden;
+  display: grid; grid-template-columns: 54px minmax(0, 1fr) auto auto; align-items: center; gap: 4px 16px; padding: 14px 18px 14px 20px;
+  background: linear-gradient(100deg, #123a5e, #0c2944); border: 1px solid #3f6a94; border-left: 5px solid #5f89b3; outline: 0; box-shadow: 0 8px 20px #0005; }
+.hm-karte:hover, .hm-karte:focus-within { transform: translateX(8px); border-left-color: var(--signal); box-shadow: 0 12px 28px #0007; }
+.hm-karte.vorn { padding-block: 22px; background: linear-gradient(100deg, #1d5383, #0e3152 75%); border-color: #8fb0cf; border-left: 8px solid var(--signal); }
+/* Ein Klick irgendwo aufs Schild startet den Modus; „i“ liegt darüber */
+.hm-karte button.primaer::after { content: ''; position: absolute; inset: 0; }
+.hm-karte .hm-info { position: relative; z-index: 2; color: var(--text-2); border-color: #5f89b3; background: transparent; }
+.hm-karte .hm-info:hover { background: #ffffff22; color: #fff; }
+.hm-karte .hm-mehr { z-index: 2; }
+.hm-kopf { display: grid; justify-items: start; gap: 1px; padding: 0; border: 0; position: relative; }
+.hm-kopf h2 { font-size: 21px; font-weight: 700; letter-spacing: 0.12em; line-height: 1.15; }
+.hm-karte.vorn .hm-kopf h2 { font-size: 30px; }
+.hm-satz { margin: 0; font-size: 14px; }
+.hm-stand { color: var(--signal-hell); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; }
+.hm-karte:not(.vorn) .hm-fp, .hm-karte:not(.vorn) .hm-satz { display: none; }
+.hm-karte .hm-fp { margin-top: 6px; }
+.hm-symbol { width: 50px; height: 50px; border-radius: 2px; border: 1px solid #8fb0cf; background: #ffffff12; position: relative; }
+.hm-karte.vorn .hm-symbol { background: var(--signal); border-color: var(--signal); }
+.hm-karte.vorn .hm-symbol .icon { color: #14283f; }
+.hm-bild { position: absolute; right: 186px; top: 50%; width: 150px; padding: 0; transform: translateY(-50%); opacity: 0.13; pointer-events: none; }
+.hm-karte.vorn .hm-bild { opacity: 0.2; right: 214px; }
+.hm-bild .zeichnung text { display: none; }
+.hm-karte.offen .hm-bild { opacity: 0.06; }
+.hm-karte button.primaer { width: auto; min-width: 148px; justify-content: center; display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; letter-spacing: 0.08em; background: transparent; color: var(--text); border: 1px solid #8fb0cf; box-shadow: none; position: static; }
+.hm-karte:not(.vorn) button.primaer:hover, .hm-karte:not(.vorn):hover button.primaer { background: #f6f4ee; color: #17365c; filter: none; }
+.hm-karte:not(.vorn):hover button.primaer .icon { color: #17365c; }
+.hm-karte button.primaer .icon { color: currentColor; }
+.hm-karte.vorn button.primaer { padding: 15px 20px; font-size: 16px; }
+/* Drücken bewegt nur den Knopf – mit transform würde die Klickfläche des ganzen Schilds auf ihn zusammenschrumpfen */
+.hm-karte button.primaer:not(:disabled):active { transform: none; translate: 0 3px; }
+.hm-karte .hm-mehr { display: none; grid-column: 1 / -1; opacity: 1; visibility: visible; padding-top: 12px; margin-top: 8px; border-top: 1px solid #5f89b366; }
+.hm-karte.offen .hm-mehr { display: flex; }
+.hm-unten { justify-content: flex-start; }
+.hm-buehne { position: relative; min-width: 0; min-height: 300px; display: flex; flex-direction: column; }
+.hm-buehne .modell-ansicht { flex: 1; min-height: 0; border: 0; background: none; overflow: hidden; }
+.hm-buehne .modell-ansicht canvas { position: absolute; inset: 0; height: 100%; }
+.hm-buehne .modell-ansicht::after { left: auto; right: 0; bottom: 10px; }
+.hm-schild { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 18px; background: linear-gradient(90deg, #0a2238f2, #0a2238b0); border-left: 5px solid var(--signal); color: #eef5fc; }
+.hm-schild small { display: block; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: #8fb0cf; }
+.hm-schild b { font-size: 28px; font-weight: 700; line-height: 1.1; letter-spacing: 0.06em; text-transform: uppercase; overflow-wrap: anywhere; }
+.hm-schild button { flex: none; background: transparent; color: #eef5fc; border: 1px solid #8fb0cf; padding: 9px 14px; }
+.hm-schild button .icon { color: #eef5fc; }
+.hm-schild button:hover { background: #f6f4ee; color: #17365c; }
+.hm-schild button:hover .icon { color: #17365c; }
+.view.eintritt .hm-buehne { animation: von-rechts 0.6s 0.1s var(--kurve) both; }
+@media (max-width: 1360px) { .hm-bild { display: none; } }
+@media (max-width: 1100px) { .hm { gap: 18px; padding: 20px; } .hm-karte button.primaer { min-width: 0; } }
+@media (max-width: 900px) and (min-height: 521px) {
+  .hm { grid-template-columns: minmax(0, 1fr); align-content: start; }
+  .hm-buehne { order: -1; height: 38vh; min-height: 230px; }
+  .hm-buehne .modell-ansicht canvas { touch-action: pan-y; }
+  .hm-titel { align-items: center; }
+  .hm-titel img { height: 84px; }
+}
+@media (max-width: 560px) {
+  .hm-karte { grid-template-columns: 44px minmax(0, 1fr) auto; padding: 14px; gap: 8px 12px; }
+  .hm-symbol { width: 44px; height: 44px; }
+  .hm-karte button.primaer { grid-column: 1 / -1; width: 100%; }
+  .hm-karte:hover { transform: none; }
+}
+@media (max-height: 520px) {
+  html.handy .hm { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); padding: 14px 18px; gap: 18px; }
+  html.handy .hm-karten { display: flex; gap: 8px; }
+  html.handy .hm-links { gap: 10px; }
+  html.handy .hm-titel img { height: 64px; }
+  html.handy .hm-karte { padding: 9px 14px; }
+}
+
+/* --- Aufstellung: Plakat etwas dichter, Herausforderung in einer Zeile --- */
+.story-tafel.ereignis { border-left-color: var(--signal); }
+.story-tafel h4 { font-size: 15px; }
+.pk-stufe { box-shadow: inset 0 4px 0 var(--signal); padding-top: 10px; }
+.pk-kopf .story-stufen .leiter-stufe.aktuell { background: var(--signal); color: #14283f; border-color: #fff; box-shadow: 0 0 0 3px #0d2c49, 0 0 0 4px var(--signal), 0 0 18px #ffb81c88; }
+.pk-kopf .story-stufen .leiter-stufe.aktuell * { color: #14283f; }
+.vs-emblem { background: var(--signal); }
+.vs-balken { height: 9px; }
+.vs-balken.links i { background: #3f9bff; }
+.vs-balken.rechts i { background: #ff5442; }
+.buehne .duell-seite .modell-ansicht { filter: drop-shadow(0 14px 14px #0006); }
+@media (max-height: 860px) {
+  .overlay { padding-block: 10px; }
+  .setup.plakat { gap: 9px; padding-top: 14px; }
+  .story-tafel { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 7px 12px; }
+  .story-tafel .tafel-kopf { flex: 0 1 auto; }
+  .story-tafel .lohn-chip { order: 9; }
+  .pk-kopf { padding: 11px 18px 10px; gap: 8px; }
+}
+
+/* --- Kampf im ganzen Fenster: Die Kopfzeile fährt weg und kommt in der Pause zurück --- */
+body:has(#view-arena.aktiv .hud:not(.versteckt)) > header { position: absolute; inset: 0 0 auto; transform: translateY(calc(-100% - 6px)); transition: transform var(--dauer) var(--kurve); }
+body:has(#view-arena.aktiv .hud:not(.versteckt) .pause-menue:not(.versteckt)) > header { transform: none; }
+
+/* --- Kampfanzeige: breite, schräge Lebensbalken wie im Prügelspiel --- */
+.hud-oben { padding: 16px 20px; gap: 20px; }
+.hud-bot { gap: 4px; }
+.hud-modell { width: 132px; height: 116px; margin: -6px 0 0; }
+.hud-werte, .hud-bot.gegner .hud-werte { max-width: 470px; padding: 0; gap: 6px; background: none; border: 0; }
+.hud-kopf { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 6px; }
+.hud-bot.gegner .hud-kopf { flex-direction: row-reverse; }
+.hud-bot .hud-kopf b { font-size: 21px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: #fff; text-shadow: 0 2px 0 #000a, 0 0 10px #000c; min-width: 0; }
+.hud-prozent { font-size: 26px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 2px 0 #000a, 0 0 10px #000c; }
+.hud-prozent::after { content: '%'; font-size: 0.55em; margin-left: 2px; opacity: 0.75; }
+.hud-bot .balken { background: #050d17d9; border: 0; }
+.hud-bot .balken.haupt { height: 24px; transform: skewX(-18deg); border: 2px solid #f6f4ee; box-shadow: 0 0 0 2px #050d17, 0 6px 16px #0008; }
+.hud-bot.gegner .balken.haupt { transform: skewX(18deg); }
+.hud-bot .balken.haupt .fuellung { background: linear-gradient(#7ff0a8, #27b865 55%, #1c9650); transition: width .12s; }
+.hud-bot.knapp .balken.haupt .fuellung { background: linear-gradient(#ffdc7a, #ffb01c 55%, #d98700); }
+.hud-bot.kritisch .balken.haupt .fuellung { background: linear-gradient(#ff9a80, #f23c2a 55%, #b81f12); animation: hud-puls 0.7s ease-in-out infinite alternate; }
+.hud-bot .balken.haupt .fuellung.nach, .hud-bot.knapp .balken.haupt .fuellung.nach, .hud-bot.kritisch .balken.haupt .fuellung.nach { background: #fff; animation: none; transition: width .55s .3s var(--kurve); }
+/* Zehnerstriche über dem Balken: So liest man den Stand auch ohne Zahl */
+.hud-bot .balken.haupt::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), #050d1799 calc(10% - 2px) 10%); }
+.hud-neben { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 0 8px; }
+.hud-mess { display: flex; align-items: center; gap: 6px; }
+.hud-mess .icon { flex: none; color: #fff; filter: drop-shadow(0 1px 2px #000); }
+.hud-mess .balken { flex: 1; }
+.hud-bot.gegner .hud-mess { flex-direction: row-reverse; }
+.hud-bot .balken.duenn { height: 7px; box-shadow: 0 0 0 1px #dbe8f566; }
+.hud-bot .fuellung.waffe { background: #4fb4ff; }
+.hud-bot .fuellung.dampf { background: #ffd24a; }
+.hud-waffe { padding: 0 8px; font-size: 12px; color: #dbe8f5; text-shadow: 0 1px 3px #000, 0 0 6px #000; }
+.hud-status { padding: 0 8px; }
+.status-chip { background: #8f1d12; border: 0; color: #fff; font-weight: 600; box-shadow: 0 2px 8px #0008; }
+.status-chip .icon { color: #fff; }
+.hud-bot.zuckt .hud-werte { animation: hud-zuck 0.26s linear; }
+@keyframes hud-zuck { 0%, 100% { transform: none; } 20% { transform: translate(-7px, 3px); } 45% { transform: translate(6px, -3px); } 70% { transform: translate(-3px, 1px); } }
+@keyframes hud-puls { from { filter: brightness(0.85); } to { filter: brightness(1.35); } }
+.hud-zeit { font-size: 40px; font-weight: 700; line-height: 1; padding: 6px 18px 8px; color: #fff; background: #050d17e0; border: 2px solid #f6f4ee; box-shadow: 0 0 0 2px #050d17, 0 6px 16px #0008; }
+.hud-pause { background: #050d17c0; border-color: #8fb0cf; }
+.hud-pause:hover { background: #f6f4ee; } .hud-pause:hover .icon { color: #17365c; }
+.hud-modus { background: #050d17c0; border: 0; border-left: 4px solid var(--signal); }
+.hud-mitte.zaehlt { top: 26%; font-size: clamp(90px, 25vh, 230px); font-weight: 700; font-style: italic; line-height: 1; letter-spacing: 0.02em; color: var(--signal); -webkit-text-stroke: 3px #14100a; paint-order: stroke fill; text-shadow: 0 8px 0 #0009, 0 0 60px #ffb81c66; }
+.pause-menue { border-top: 5px solid var(--signal); padding: 26px 34px; }
+.pause-menue h2 { font-size: 34px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; }
+.pause-menue button.ghost:hover { background: #f6f4ee; color: #17365c; }
+@media (max-width: 900px) { .hud-bot .hud-kopf b { font-size: 15px; } .hud-prozent { font-size: 18px; } .hud-modell { width: 92px; height: 82px; } .hud-oben { gap: 10px; padding: 10px; } .hud-zeit { font-size: 28px; padding: 4px 10px; } }
+@media (max-height: 520px), (max-width: 600px) {
+  html.handy .hud-modell { width: 56px; height: 48px; margin: 0; }
+  html.handy .hud-werte, html.handy .hud-bot.gegner .hud-werte { max-width: 210px; padding: 0; gap: 4px; }
+  html.handy .hud-kopf { padding: 0 3px; gap: 6px; }
+  html.handy .hud-bot .hud-kopf b { font-size: 12px; margin: 0; }
+  html.handy .hud-prozent { font-size: 15px; }
+  html.handy .hud-bot .balken.haupt { height: 13px; border-width: 1px; box-shadow: 0 0 0 1px #050d17; }
+  html.handy .hud-bot .balken.duenn { height: 4px; }
+  html.handy .hud-neben { gap: 6px; padding: 0 4px; }
+  html.handy .hud-mess .icon { width: 9px; height: 9px; }
+  html.handy .hud-zeit { font-size: 20px; padding: 3px 8px; border-width: 1px; }
+  html.handy .hud-mitte.zaehlt { font-size: 88px; top: 26%; }
+}
+@media (orientation: portrait) and (max-width: 600px) { html.handy .hud-modell { display: none; } html.handy .hud-werte, html.handy .hud-bot.gegner .hud-werte { max-width: none; } }
+/* In der Pause liegt die Kopfzeile oben: Die Kampfanzeige macht ihr Platz, statt halb verdeckt zu sein */
+.hud:has(.pause-menue:not(.versteckt)) .hud-oben { visibility: hidden; }
+.pause-menue button.primaer .icon, .hm-karte.vorn button.primaer .icon { color: #14283f; }
+/* „KAMPF!“ ist ein Wort, keine Ziffer: nach Breite begrenzt, damit es auch hochkant ins Bild passt */
+.hud-mitte.zaehlt { font-size: min(clamp(90px, 22vh, 200px), 23vw); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) {
+  .hud-bot.zuckt .hud-werte, .hud-bot.kritisch .balken.haupt .fuellung, .view.eintritt .hm-buehne { animation: none; }
+  .hm-karte:hover, .hm-karte:focus-within { transform: none; }
+}
+/* Auch die Schlussszene gehört dem Sieger allein: Die Kopfzeile kommt erst mit dem Ergebnis zurück */
+body:has(#view-arena.aktiv .sieger-banner) > header { position: absolute; inset: 0 0 auto; transform: translateY(calc(-100% - 6px)); }
+/* Im Prüfbericht ist „Weiter“ die Hauptsache */
+.bericht .b-aktionen button.primaer .icon { color: #14283f; }
+.bericht .b-aktionen button.primaer:hover { background: linear-gradient(#ffdc8a, var(--signal-hell) 60%); border-color: var(--signal-kante); filter: none; }
+/* Garage: Energieklassen in einer Zeile */
+.bau-ziel { gap: 6px; }
+.bau-ziel button { padding-inline: 5px; margin: 0; }
+@media (max-height: 520px) { html.handy .pause-menue { top: 50%; padding: 12px 24px; gap: 9px; } html.handy .pause-menue h2 { font-size: 22px; } }
+/* Willkommen: Logo klein (es steht schon dahinter), Bot mittig, und das Fenster bleibt unter der Kopfzeile */
+html:not(.handy) .modal { max-height: calc(100vh - 136px); }
+.modal .tut-logo { display: block; width: auto; max-width: 100%; height: min(96px, 16vh); margin-inline: auto; }
+.tut-willkommen .modell-bild { display: block; margin-inline: auto; }
+.modal:has(.tut-willkommen) .modal-aktionen button.primaer { background: linear-gradient(var(--signal-hell), var(--signal) 55%); color: #14283f; border-color: var(--signal-kante); box-shadow: 0 4px 0 var(--signal-kante); }
+
+/* ==================== Menüs 2.4: Forschung, Aufträge, Garage, Dialoge ==================== */
+/* Forschung. Rangfolge der Felder: Bezahlbares leuchtet gelb, Erledigtes tritt zurück, Gesperrtes ist blass.
+   Vorher war es umgekehrt: Die erledigten Felder waren die hellsten Flächen auf dem Blatt. */
+#view-forschung .forschung-kopf { display: flex; align-items: center; gap: 20px; border-bottom: 1px solid var(--strich); padding-bottom: 14px; margin: 0 0 20px; }
+#view-forschung .forschung-kopf h2 { margin: 0 auto 0 0; display: flex; align-items: center; gap: 10px; border: 0; padding: 0; }
+#view-forschung .q-summe .lockt { border-color: var(--signal); }
+#view-forschung .q-summe .lockt b { color: var(--signal-hell); }
+#view-forschung .explosion { gap: 22px 58px; align-items: stretch; grid-template-columns: minmax(0, 1fr) minmax(330px, 31%) minmax(0, 1fr); }
+#view-forschung .explosion .blatt { background: #0c2843; padding: 16px 18px 14px; }
+#view-forschung .explosion-mitte { justify-content: flex-start; }
+#view-forschung .explosion .blatt h4 { font-size: 14px; }
+/* ein Feld: Stufe oben, Preis darunter, beides mittig und ganz zu sehen */
+#view-forschung .feld, #view-forschung .kette-felder .feld { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 42px; min-height: 0; padding: 0; line-height: 1; cursor: pointer; position: relative; overflow: visible; }
+#view-forschung .feld b { font-size: 14px; font-weight: 700; line-height: 1; }
+#view-forschung .feld small { font-size: 11px; line-height: 1; opacity: 1; font-weight: 600; letter-spacing: 0; }
+#view-forschung .waffen-zeile { grid-template-columns: 22px minmax(0, 1fr) repeat(5, 42px); gap: 5px; font-size: 13px; }
+#view-forschung .kette-kopf { font-size: 13px; }
+#view-forschung .f-knoten { min-height: 42px; padding: 6px 12px; cursor: pointer; }
+#view-forschung .rohr-stueck .f-knoten, #view-forschung .rohr-stueck.fertig .f-knoten, #view-forschung .rohr-stueck.gesperrt .f-knoten { padding: 6px 12px; }
+#view-forschung .f-knoten b { font-size: 13px; font-weight: 600; letter-spacing: 0.02em; text-transform: none; }
+#view-forschung .fertig.feld, #view-forschung .f-knoten.fertig { background: #dbe8f51c; border: 1px solid #dbe8f540; }
+#view-forschung .f-knoten.fertig, #view-forschung .f-knoten.fertig *, #view-forschung .feld.fertig, #view-forschung .feld.fertig * { color: #b9cde2; }
+#view-forschung .f-knoten.fertig .icon { color: #7fd0a0; }
+#view-forschung .feld.fertig::after { content: ''; position: absolute; left: 50%; bottom: 7px; width: 14px; height: 3px; margin-left: -7px; background: #7fd0a0; }
+#view-forschung .feld.fertig { padding-bottom: 8px; }
+#view-forschung .leistbar.feld, #view-forschung .f-knoten.leistbar { background: #ffb81c1f; border: 1.5px solid var(--signal); }
+#view-forschung .blatt .leistbar, #view-forschung .blatt .leistbar b, #view-forschung .blatt .leistbar small, #view-forschung .blatt .leistbar .g-text { color: #fff; border-color: var(--signal); }
+#view-forschung .blatt .feld.leistbar small, #view-forschung .blatt .f-knoten.leistbar .icon, #view-forschung .blatt .f-knoten.leistbar .kosten { color: var(--signal-hell); }
+#view-forschung .leistbar.feld:hover, #view-forschung .f-knoten.leistbar:hover { background: #ffb81c40; }
+#view-forschung .gesperrt.feld, #view-forschung .f-knoten.gesperrt { opacity: 0.62; }
+#view-forschung .f-knoten .kosten { border: 0; background: none; padding: 0; font-size: 15px; font-weight: 700; letter-spacing: 0; }
+#view-forschung .rohr-stueck.leistbar::after { border-color: var(--signal); animation: none; background: var(--signal); }
+#view-forschung .rohr-stueck::after { top: 17px; }
+#view-forschung .rohr-stueck::before { left: 6px; }
+/* das Feld, das gerade im Datenblatt steht */
+#view-forschung [data-anwahl].gezeigt { outline: 2px solid #fff; outline-offset: 2px; z-index: 1; }
+#view-forschung [data-anwahl].frisch { animation: feld-frisch 0.7s ease-out; }
+@keyframes feld-frisch { from { background: var(--signal); box-shadow: 0 0 0 0 var(--signal); } to { box-shadow: 0 0 0 16px transparent; } }
+#view-forschung .leiste-balken { height: 16px; }
+#view-forschung .leiste-balken .seg.fertig { background: #7fd0a0; border-color: #7fd0a0; }
+#view-forschung .leiste-balken .seg.naechst { border-color: var(--signal); background: #ffb81c40; }
+/* Datenblatt: ein Blatt Papier auf der Blaupause. Es bleibt beim Rollen stehen, damit es neben jeder Zeile zu sehen ist. */
+.f-datenblatt { position: sticky; top: 14px; width: 100%; box-sizing: border-box; display: flex; flex-direction: column; background: #f6f4ee; color: #17365c; border-top: 5px solid #8fb0cf; box-shadow: 0 14px 34px #0007; --text: #17365c; --text-2: #4d6480; }
+.f-datenblatt.leistbar { border-top-color: var(--signal); }
+.f-datenblatt.fertig { border-top-color: #2e6b45; }
+.fd-kopf { display: flex; align-items: center; gap: 14px; padding: 14px 16px 10px; }
+.fd-kopf > div { min-width: 0; }
+.fd-kopf small { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #4d6480; }
+.fd-kopf h3 { margin: 2px 0 0; font-size: 21px; line-height: 1.1; font-weight: 700; color: #17365c; letter-spacing: 0.01em; overflow-wrap: anywhere; }
+.fd-bild { flex: none; width: 104px; height: 76px; display: grid; place-items: center; background: #17365c; color: #dbe8f5; overflow: hidden; }
+.fd-bild img { width: 100%; height: 100%; object-fit: contain; }
+.fd-bild .icon { color: #dbe8f5; }
+.fd-inhalt { padding: 0 16px 14px; font-size: 13px; min-height: 96px; }
+.fd-inhalt h6 { margin: 10px 0 4px; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: #4d6480; }
+.fd-inhalt .at-info { font-size: 14px; line-height: 1.35; }
+.fd-inhalt .at-diffs { gap: 4px 18px; }
+.fd-wert { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 15px; }
+.fd-wert span { flex: 1; } .fd-wert i { font-style: normal; color: #4d6480; } .fd-wert b.neu { color: #2e6b45; font-size: 19px; }
+.fd-stand { display: flex; align-items: center; gap: 8px; padding: 13px 16px; background: #17365c12; font-size: 14px; }
+.fd-stand .icon { flex: none; color: #17365c; }
+.fd-stand.fertig { color: #2e6b45; font-weight: 700; } .fd-stand.fertig .icon { color: #2e6b45; }
+#view-forschung .fd-kauf { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 0; min-height: 52px; font-size: 18px; font-weight: 700; letter-spacing: 0.08em; color: #14283f; background: linear-gradient(var(--signal-hell), var(--signal) 55%); border: 0; border-bottom: 4px solid var(--signal-kante); border-radius: 0; cursor: pointer; }
+#view-forschung .fd-kauf span { display: inline-flex; align-items: center; gap: 4px; } #view-forschung .fd-kauf .icon { color: #14283f; }
+#view-forschung .fd-kauf:hover { background: linear-gradient(#ffdc8a, var(--signal-hell) 60%); }
+#view-forschung .fd-kauf:active { transform: translateY(2px); border-bottom-width: 2px; margin-bottom: 2px; }
+/* Feinschliff: eine Reihe über die ganze Breite statt eines Stapels unter dem Bot */
+#view-forschung .explosion > .feinschliff { grid-column: 1 / -1; margin: 0; position: relative; z-index: 1; }
+#view-forschung .feinschliff-karten { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+#view-forschung .f-knoten.gross { min-height: 54px; }
+#view-forschung .f-knoten.gross .g-text { flex: 1; min-width: 0; }
+#view-forschung .f-knoten.gross b { font-size: 14px; white-space: normal; }
+#view-forschung .explosion-linien .linie { opacity: 0.7; }
+@media (max-width: 1100px) {
+  #view-forschung .feinschliff-karten { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* Handy hochkant (eine Spalte): Das Datenblatt klebt als Lasche unten am Schirm – der Finger ist oben beim Feld */
+@media (max-width: 760px) {
+  #view-forschung .explosion, html.handy #view-forschung .explosion { grid-template-columns: minmax(0, 1fr); }
+  html.handy .explosion-mitte { order: -1; }
+  .f-datenblatt { position: fixed; inset: auto 0 0; top: auto; z-index: 20; }
+  .fd-kopf { padding: 8px 12px 6px; } .fd-bild { width: 60px; height: 44px; } .fd-kopf h3 { font-size: 17px; }
+  .fd-inhalt { min-height: 0; max-height: 92px; overflow-y: auto; padding: 0 12px 8px; } .fd-inhalt .at-kurve, .fd-inhalt .at-profil { display: none; }
+  .fd-stand { padding: 9px 12px; } #view-forschung .fd-kauf { min-height: 44px; }
+  #view-forschung { padding-bottom: 230px; }
+  #view-forschung .explosion-bot { max-width: 300px; margin-inline: auto; } #view-forschung .explosion-linien { display: none; }
+  #view-forschung .forschung-kopf { flex-wrap: wrap; gap: 10px; }
+  #view-forschung .schriftfeld { display: none; }
+}
+/* Handy quer: Das Datenblatt muss neben die Zeilen passen, also ohne Bild und Kurve */
+@media (max-height: 520px) and (min-width: 761px) {
+  html.handy #view-forschung .explosion { gap: 14px 30px; }
+  html.handy .explosion-bot { display: none; } html.handy .explosion-linien { display: none; }
+  html.handy .f-datenblatt { top: 6px; } html.handy .fd-bild { width: 62px; height: 46px; } html.handy .fd-kopf { padding: 8px 10px; gap: 8px; } html.handy .fd-kopf h3 { font-size: 16px; }
+  html.handy .fd-inhalt { min-height: 0; padding: 0 10px 8px; max-height: 104px; overflow-y: auto; font-size: 12px; } html.handy .fd-inhalt .at-kurve, html.handy .fd-inhalt .at-profil { display: none; }
+  html.handy #view-forschung .fd-kauf { min-height: 42px; font-size: 15px; } html.handy .fd-stand { padding: 8px 10px; font-size: 12px; }
+  html.handy #view-forschung .waffen-zeile { grid-template-columns: 18px minmax(0, 1fr) repeat(5, 32px); gap: 3px; font-size: 11px; }
+}
+
+/* Aufträge */
+.q-raster { align-items: start; }
+.q-raster > div { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.q-naechste { display: grid; gap: 8px; }
+.q-naechste h4 { margin: 0; font-size: 13px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--signal-hell); }
+.q-naechste > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.q-naechst { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 10px 16px 10px 12px; background: #0c2843; border: 1px solid #5f89b3; border-left: 5px solid var(--signal); color: #f6f4ee; }
+.q-naechst > div { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.q-naechst b { font-size: 16px; } .q-naechst small { font-size: 12px; line-height: 1.3; color: #b9cde2; }
+.q-naechst .q-lohn { border: 0; padding: 0; font-size: 18px; color: var(--signal-hell); } .q-naechst .q-lohn .icon { color: inherit; }
+.q-naechst .q-bahn { stroke: #ffffff26; fill: none; } .q-naechst .q-bogen { stroke: var(--signal); } .q-naechst .q-ring text { fill: #fff; }
+.q-kacheln { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+.q-kachel { border: 1px solid #17365c2e; background: #fffdf8; }
+.q-kachel { padding-inline: 3px; }
+.q-kachel b { font-size: 12px; letter-spacing: 0; hyphens: manual; overflow-wrap: break-word; }
+.q-kachel .q-lohn { font-size: 13px; }
+.q-kachel.fertig { background: #2e6b4512; border-color: #2e6b4540; }
+@media (max-width: 900px) { .q-naechste > div { grid-template-columns: 1fr; } }
+
+/* Garage */
+.fach-teile { align-items: stretch; }
+.lager-stapel > .lager-teil { flex: 1 0 auto; }
+.lager-teil { width: 114px; justify-content: flex-start; }
+.lager-teil b { max-width: 100%; box-sizing: border-box; padding-inline: 2px; letter-spacing: -0.01em; }
+.lager-teil.gesperrt b { opacity: 0.8; } .lager-teil.gesperrt .opt-bild { opacity: 0.6; }
+.lager-teil.gesperrt, .stufen-feld.gesperrt { cursor: pointer; }
+.lager-teil.gesperrt:hover, .stufen-feld.gesperrt:hover { border-color: #17365c; border-style: solid; opacity: 1; }
+.lager-teil.gesperrt .kosten.fp { border-color: #17365c66; color: #17365c; opacity: 1; }
+.fach > .slot-zusatz .form-wahl { width: 96px; border-style: solid; border-color: #17365c40; }
+.fach > .slot-zusatz .form-wahl img { width: 86px; }
+.fach > .slot-zusatz .form-wahl.gewaehlt { border-color: #17365c; }
+/* Takt und Wucht standen weiß auf Papier: Mehr ist grün, weniger rot – auf der gewählten (dunklen) Karte hell */
+.form-balken i.mehr em.an { background: #2e6b45; border-color: #2e6b45; } .form-balken i.weniger em.an { background: #b3372b; border-color: #b3372b; opacity: 0.8; }
+.form-wahl.gewaehlt .form-balken b { color: #dbe8f5; } .form-wahl.gewaehlt .form-balken em { border-color: #dbe8f5; } .form-wahl.gewaehlt .form-balken em.an { background: #dbe8f5; }
+.masse { left: 10px; bottom: 10px; gap: 10px; padding: 5px 8px 9px; background: #0d2c49cc; }
+/* Eigenschaften ohne weitere Werte: Marken direkt auf dem Plan statt in einem leeren weißen Kasten */
+#view-garage .werte-ebenen:not(:has(.ebene2)) { background: none; border: 0; padding: 0; }
+#view-garage .werte-ebenen:not(:has(.ebene2)) .abz { background: #0c2843; border-color: #5f89b3; color: #f6f4ee; padding: 4px 9px 4px 7px; font-size: 12px; }
+#view-garage .werte-ebenen:not(:has(.ebene2)) .abz .icon { color: #f6f4ee; }
+#view-garage .werte-ebenen:not(:has(.ebene2)) .abz.warn { background: #8f1d12; border-color: #f08a7c; }
+/* Die Forschungspunkte stehen schon in der Kopfzeile; hier fehlten sie dem Namen und dem Gegner als Platz */
+#view-garage .g-schriftfeld .sf-punkte { display: none; }
+#view-garage .g-schriftfeld .sf-zelle:nth-last-child(2) { flex: 0 1 auto; border-right: 0; }
+.sf-zelle > small { font-size: 10px; letter-spacing: 0.12em; }
+/* Reiter über den Werkbänken und im Aussehen: Der gewählte war weiß auf weiß */
+.g-lager.werkbank { gap: 16px; }
+.g-lager.werkbank > .regal-sprung { flex: none; }
+#view-garage .deko-ort.gewaehlt, #view-garage .deko-ort.gewaehlt:hover { background: #17365c; color: #f6f4ee; }
+#view-garage .deko-ort { font-size: 12px; padding: 9px 10px; }
+.deko-katalog:has(.grundform-karte) { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; max-height: none; }
+.deko-karte.grundform-karte { grid-template-columns: 44px 1fr; padding: 9px 10px; }
+.deko-karte.grundform-karte b { font-size: 14px; align-self: end; } .deko-karte.grundform-karte small { font-size: 11px; align-self: start; }
+.form-bild { grid-row: 1 / 3; width: 44px; height: 44px; stroke: #17365c; stroke-width: 1.1; stroke-linejoin: round; }
+.form-bild .h { fill: #e6eef7; } .form-bild .m { fill: #a9c1da; } .form-bild .d { fill: #6d8db0; } .form-bild .l { fill: none; }
+
+/* Gelb gehört auch über der Zeichnung dem einen Hauptknopf */
+.ps-overlay .ps-knoepfe button.primaer { background: linear-gradient(var(--signal-hell), var(--signal) 55%); color: #14283f; border-color: var(--signal-kante); box-shadow: 0 3px 0 var(--signal-kante); font-weight: 700; }
+.ps-overlay .ps-knoepfe button.primaer .icon { color: #14283f; }
+/* Spielstand: Karrieren, Sicherung, Rest – drei Blöcke mit Überschrift */
+.stand-fenster h3 { display: flex; align-items: center; gap: 8px; margin: 18px 0 8px; font-size: 15px; }
+.stand-fenster .stand-rest { margin-top: 18px; padding-top: 14px; border-top: 1px solid #17365c30; }
+.stand-fenster .stand-rest .gefahr { margin-left: auto; }
+/* Symbole im Datenblatt in Tinte: Auf der Blaupause sind sie sonst weiß */
+#view-forschung .fd-inhalt .icon { color: #17365c; }
+#view-forschung .info-knopf { border: 1.5px solid currentColor; border-radius: 50%; color: var(--tinte); }
+.turnier-grad button.primaer { background: linear-gradient(var(--signal-hell), var(--signal) 55%); color: #14283f; border-color: var(--signal-kante); box-shadow: 0 3px 0 var(--signal-kante); }
+.turnier-grad button.primaer .icon { color: #14283f; }
+/* Handy hochkant: Das Datenblatt muss über den Kästen liegen; die Einblendung würde es am Kasten statt am Schirm festmachen */
+@media (max-width: 760px) {
+  #view-forschung .explosion { animation: none; transform: none; }
+  #view-forschung .explosion-mitte { z-index: 6; }
+}
+/* Die Kopfzeile war breiter als der Schirm und hat damit die ganze Seite verbreitert */
+@media (max-width: 480px) {
+  body > header .logo, body > header #pad-knopf { display: none; }
+  body > header nav button[data-tab] { padding: 0 9px; }
+  /* Mit beschrifteten Nebenknöpfen blieb dem Kampf kein Platz: Er bekommt die Zeile für sich */
+  .plakat > .knopfreihe { flex-wrap: wrap; }
+  .plakat > .knopfreihe .gross { flex: 1 0 100%; }
+  .plakat > .knopfreihe button.ghost { flex: 1 1 40%; justify-content: center; }
+}
+/* Kleiner Laptop: Waffennamen und Wertnamen wurden abgeschnitten, der gelbe Knopf stand unter dem Bildschirmrand */
+@media (min-width: 761px) and (max-width: 1400px) and (min-height: 521px) {
+  #view-forschung .explosion { column-gap: 44px; }
+  #view-forschung .waffen-zeile { grid-template-columns: 18px minmax(0, 1fr) repeat(5, 34px); gap: 4px; font-size: 12px; }
+}
+@media (min-width: 761px) and (max-width: 1500px) {
+  .werte-ebenen .e2-wert { grid-template-columns: minmax(0, 1fr) auto; }
+  .werte-ebenen .e2-wert .icon { display: none; }
+}
+@media (min-width: 761px) and (min-height: 521px) and (max-height: 840px) {
+  #view-forschung .explosion-bot { max-width: 270px; margin-inline: auto; }
+  .fd-kopf { padding-block: 8px 6px; } .fd-bild { width: 76px; height: 54px; }
+  .fd-inhalt { min-height: 0; }
+}
+/* Schmale Garage: Der Gegner lag über den Farbknöpfen; passt er nicht daneben, bekommt er eine eigene Zeile */
+#view-garage .g-schriftfeld .sf-zelle.breit { flex: 1 0 282px; min-width: 0; border-right: 0; }
+#view-garage .g-schriftfeld .sf-zelle:nth-last-child(2) { flex: 1 0 auto; border-left: 1px solid #17365c; margin-left: -1px; }
+#view-garage .g-schriftfeld .sf-gegner b { max-width: 130px; }
+/* Schmales Fenster: dreispaltig bleiben – einspaltig scrollte das Datenblatt weg, und ein Klick hätte blind gekauft */
+@media (min-width: 761px) and (max-width: 1100px) {
+  #view-forschung .explosion { grid-template-columns: minmax(0, 1fr) minmax(240px, 31%) minmax(0, 1fr); column-gap: 28px; }
+  #view-forschung .explosion-linien { display: none; }
+  #view-forschung .waffen-zeile { grid-template-columns: 18px minmax(0, 1fr) repeat(5, 32px); gap: 3px; font-size: 11px; }
+  .regal-sprung button small { display: none; } .regal-sprung button { letter-spacing: 0.06em; }
+  #view-forschung .explosion-mitte { order: 0; }
+  #view-forschung .waffen-zeile > .icon { display: none; } #view-forschung .waffen-zeile, html.handy #view-forschung .waffen-zeile { grid-template-columns: minmax(0, 1fr) repeat(5, 30px); letter-spacing: 0; }
+}
+/* Botform (Chassis-Fach): große Karten mit dem eigenen Bot in jeder Form und dem Tausch an Werten darunter */
+.fach > .slot-zusatz .form-wahl.bot-form, .bot-form { width: 148px; padding: 4px 6px 7px; gap: 3px; justify-content: flex-start; }
+.bot-form-bild { display: block; width: 132px; height: 94px; background: linear-gradient(#dfe6ee, #c5d1de); border-radius: 2px; overflow: hidden; }
+.fach > .slot-zusatz .bot-form-bild img, .bot-form-bild img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bot-form > b { display: flex; align-items: center; gap: 6px; font-size: 14px; line-height: 1.15; }
+.form-passt { font: 700 9px/1 var(--mono, monospace); letter-spacing: 0.08em; text-transform: uppercase; padding: 3px 4px 2px; border: 1px solid currentColor; border-radius: 2px; opacity: 0.75; }
+.form-wahl .form-werte { display: grid; gap: 1px; max-width: none; text-align: center; font-size: 11px; line-height: 1.25; }
+.form-werte em { font-style: normal; } .form-werte .gut { color: #2e6b45; } .form-werte .schlecht { color: #b3372b; }
+.form-wahl.gewaehlt .form-werte .gut { color: #a8e6bd; } .form-wahl.gewaehlt .form-werte .schlecht { color: #ffc0b4; }
+.bot-formen-rest { flex: 1 1 100%; color: var(--text-2); }
+@media (max-width: 560px) { .fach > .slot-zusatz .form-wahl.bot-form { width: calc(50% - 3px); } .bot-form-bild { width: 100%; } }
+
+/* Handy hochkant: Kopfzeile nur mit Zeichen – mit vierstelligen Forschungspunkten war sie sonst breiter als der Bildschirm */
+@media (max-width: 560px) {
+  body > header .logo, body > header #ton-knopf, body > header nav .tab-name { display: none; }
+  body > header .modus-block { padding: 0 6px; }
+  /* Beschriftung abschneiden statt Schriftgröße 0: Browser mit Mindestschriftgröße zeigen sie sonst trotzdem */
+  body > header #menue-knopf, body > header #musik-pult-knopf { width: 36px; padding-inline: 10px 0; overflow: hidden; justify-content: flex-start; text-align: left; white-space: nowrap; }
+  body > header #menue-knopf > .icon, body > header #musik-icon { margin-right: 24px; flex: none; }
+  body > header #fp-anzeige { padding-inline: 8px; }
+  body > header #fp-anzeige b { font-size: 16px; }
+  body > header nav button[data-tab] { padding: 0 10px; font-size: 11px; letter-spacing: 0; }
+  body > header #musik { margin: 0; padding-left: 2px; }
+}

@@ -1,17 +1,19 @@
 // Forschung als technische Zeichnung: Waffen als Tabelle (Art × Ausbaustufe), die übrigen Zweige als Leitungen.
-// Ein Klick auf ein bezahlbares Feld erforscht es; Einzelheiten stehen im Tooltip.
+// Was ein Feld bringt, steht im Datenblatt unter der Zeichnung: Überfahren (oder antippen) zeigt es, ein Klick auf das
+// schon gezeigte Feld oder der gelbe Knopf erforscht es.
 import { KNOTEN as ALLE_KNOTEN, ZWEIGE, knotenById, erforschbar, schaltetFrei, energieBudget, TUNING, tuningKosten, turnierBau } from './forschung.js';
 
 // In der Turnierforschung gibt die Klasse die Energie vor – die Energie-Stufen bringen dort nichts und fehlen deshalb
 const knoten = () => ALLE_KNOTEN.filter((k) => !(turnierBau.forschung && k.energie));
-import { WAFFEN, WAFFEN_STUFEN } from './module.js';
+import { WAFFEN, WAFFEN_STUFEN, SLOTS } from './module.js';
+import { ausbauInhalt } from './ausbauTipp.js';
 import { el, info } from './ui.js';
 import { icon } from './icons.js';
 import { explosionsZeichnung } from './explosion.js';
 
 // Wo am Bot setzt die Hinweislinie eines Zweigs an, und auf welcher Seite der Zeichnung steht er?
-// Die Reihenfolge hier ist die Nummerierung der Ballons: links von oben nach unten, dann rechts, zuletzt unten
-const ZWEIG_ANKER = { waffen: ['waffe', 'links'], panzerung: ['deckel', 'links'], chassis: ['front', 'links'], antrieb: ['rechts', 'rechts'], energie: ['akku', 'rechts'], feinschliff: ['steuerung', 'unten'] };
+// Die Reihenfolge hier ist die Nummerierung der Ballons: links von oben nach unten, dann rechts
+const ZWEIG_ANKER = { waffen: ['waffe', 'links'], panzerung: ['deckel', 'links'], chassis: ['front', 'links'], antrieb: ['rechts', 'rechts'], energie: ['akku', 'rechts'] };
 
 const ZWEIG_ICON = { waffen: 'waffe', panzerung: 'material', antrieb: 'antrieb', chassis: 'chassis', energie: 'energie' };
 const ZWEIG_KURZ = { chassis: 'Chassis', energie: 'Energie' };
@@ -78,6 +80,106 @@ export class ForschungsAnsicht {
     return aus;
   }
 
+  // ---------- Datenblatt ----------
+  // Ereignisse eines Felds. Mit der Maus zeigt schon das Überfahren, was es bringt – ein Klick erforscht dann sofort.
+  // Auf dem Handy gibt es kein Überfahren: Der erste Tipp zeigt, erst der zweite (oder der gelbe Knopf) gibt Punkte aus.
+  anwahl(id) {
+    return {
+      type: 'button', 'data-anwahl': id,
+      onpointerenter: (e) => { if (e.pointerType === 'mouse') this.zeigeDatenblatt(id); },
+      onpointerdown: () => { this.schonGezeigt = this.gezeigt === id; },
+      onfocus: () => this.zeigeDatenblatt(id),
+      onclick: (e) => {
+        // Tastatur und Controller klicken ohne Zeiger: Dort zählt, ob das Feld schon im Datenblatt steht
+        const bereit = e.detail === 0 ? this.gezeigt === id : this.schonGezeigt;
+        this.zeigeDatenblatt(id);
+        if (bereit) this.kaufe(id);
+      },
+    };
+  }
+
+  kaufe(id) {
+    if (id.startsWith('tuning:')) return this.verfeinere(id.slice(7));
+    const k = knotenById.get(id);
+    if (k) this.erforsche(k);
+  }
+
+  // Was zuerst im Datenblatt steht: das zuletzt gezeigte Feld, sonst das billigste, das man bezahlen kann (sonst das nächste Ziel)
+  startAnwahl() {
+    if (this.gezeigt && this.box.querySelector(`[data-anwahl="${this.gezeigt}"]`)) return this.gezeigt;
+    const offen = knoten().filter((k) => this.rang(k) === 1).sort((a, b) => a.kosten - b.kosten);
+    return offen[0]?.id || 'tuning:panzer';
+  }
+
+  // Aus der Garage: Klick auf ein gesperrtes Teil springt hierher und zeigt es
+  zeigeKnoten(id) {
+    this.gezeigt = id;
+    this.app.zeigeTab('forschung');
+    const feld = this.box.querySelector(`[data-anwahl="${id}"]`);
+    if (feld?.closest('details')) feld.closest('details').open = true;
+    feld?.scrollIntoView({ block: 'center' });
+  }
+
+  zeigeDatenblatt(id) {
+    const box = this.datenblatt, sp = this.app.spiel;
+    if (!box) return;
+    this.gezeigt = id;
+    for (const b of this.box.querySelectorAll('[data-anwahl]')) b.classList.toggle('gezeigt', b.dataset.anwahl === id);
+    const wert = (symbol, name, vorher, nachher) => el('div', { class: 'fd-wert' }, icon(symbol, 16), el('span', {}, name), el('b', {}, vorher), el('i', {}, '→'), el('b', { class: 'neu' }, nachher));
+    let titel, zweig, bildEl, inhalt = [], kosten = 0, zustand = 1, fehlt = [];
+    if (id.startsWith('tuning:')) {
+      const art = id.slice(7), t = TUNING[art], stufe = sp.tuning[art] || 0;
+      titel = t.name; zweig = `Feinschliff · Stufe ${stufe + 1}`; kosten = tuningKosten(stufe);
+      bildEl = icon(TUNING_ICON[art], 44);
+      inhalt = [el('p', { class: 'at-info' }, `${t.info}.`), wert(TUNING_ICON[art], t.name.replace('Feinschliff ', ''), `+${Math.round(t.pro * stufe * 100)} %`, `+${Math.round(t.pro * (stufe + 1) * 100)} %`)];
+    } else {
+      const start = id.startsWith('start:') ? id.slice(6) : null, k = start ? null : knotenById.get(id);
+      if (!start && !k) return;
+      titel = start ? `${WAFFEN[start].name} I` : k.name;
+      zweig = start ? ZWEIGE.waffen : ZWEIGE[k.zweig];
+      zustand = start ? 0 : this.rang(k); kosten = k?.kosten || 0;
+      fehlt = (k?.braucht || []).filter((b) => !sp.erforscht.has(b)).map((b) => knotenById.get(b)?.name || b);
+      // Zu welchem Teil gehört der Knoten? Dann kommen Bild und Wirkung aus der Garage – gerechnet am eigenen Bot
+      let teil = null;
+      for (const [slot, def] of Object.entries(SLOTS)) {
+        if (teil || slot === 'heckwaffe') continue;
+        const oid = Object.keys(def.optionen).find((o) => (start ? slot === 'waffe' && o === `${start}1` : def.optionen[o].frei === id));
+        if (oid) teil = [slot, oid];
+      }
+      if (teil) {
+        const [slot, oid] = teil;
+        bildEl = this.app.garage.optBildEl(slot, oid, slot === 'waffe' ? SLOTS.waffe.optionen[oid].typ : slot);
+        // Kopf und Schloss stehen schon im Datenblatt, die langen Synergien bleiben der Garage
+        inhalt = ausbauInhalt(this.app, slot, oid).slice(1);
+        // (die Stufenkurve auch: Sie zeigt nur den Faktor auf den Grundschaden und fällt, obwohl die Waffe stärker wird)
+        for (const art of ['at-kurve', 'at-syn']) {
+          const i = inhalt.findIndex((e) => e.classList.contains(art));
+          if (i > 0) inhalt.splice(i - 1, 2);
+        }
+      } else if (k?.energie) {
+        const jetzt = energieBudget(sp.erforscht);
+        bildEl = icon('energie', 44);
+        inhalt = [el('p', { class: 'at-info' }, 'Mehr Energie heißt: mehr und bessere Teile am selben Bot.'), zustand === 0 ? null : wert('energie', 'Energie-Budget', `${jetzt}`, `${jetzt + k.energie}`)];
+      } else {
+        bildEl = icon(ZWEIG_ICON[k?.zweig] || 'forschung', 44);
+        inhalt = schaltetFrei(id).map((t) => el('p', { class: 'at-info' }, t));
+      }
+    }
+    const reicht = sp.fp >= kosten;
+    const fuss = zustand === 0
+      ? el('div', { class: 'fd-stand fertig' }, icon('haken', 16), id.startsWith('start:') ? 'Von Anfang an dabei' : 'Erforscht')
+      : zustand === 2
+        ? el('div', { class: 'fd-stand' }, icon('schloss', 16), el('span', {}, 'Braucht zuerst: ', el('b', {}, fehlt.join(', '))))
+        : reicht
+          ? el('button', { class: 'fd-kauf', type: 'button', onclick: () => this.kaufe(id) }, 'Erforschen', el('span', {}, icon('fp', 16), `${kosten}`))
+          : el('div', { class: 'fd-stand' }, icon('fp', 16), el('span', {}, `Kostet ${kosten} – dir fehlen noch `, el('b', {}, `${kosten - sp.fp} FP`)));
+    box.className = `f-datenblatt ${['fertig', reicht ? 'leistbar' : 'zu-teuer', 'gesperrt'][zustand]}`;
+    box.replaceChildren(
+      el('div', { class: 'fd-kopf' }, el('span', { class: 'fd-bild' }, bildEl), el('div', {}, el('small', {}, zweig), el('h3', {}, titel))),
+      el('div', { class: 'fd-inhalt' }, ...inhalt.filter(Boolean)), fuss);
+  }
+
+  // Kurzfassung für die Striche der Energieleiste
   tipp(k) {
     const sp = this.app.spiel, r = this.rang(k);
     const fehlt = k.braucht.filter((b) => !sp.erforscht.has(b)).map((b) => knotenById.get(b)?.name || b);
@@ -101,7 +203,7 @@ export class ForschungsAnsicht {
     };
     const knopf = (k, symbol) => {
       const r = this.rang(k);
-      return el('button', { class: `f-knoten ${klasse(k)}`, disabled: !(r === 1 && sp.fp >= k.kosten), title: this.tipp(k), onclick: () => this.erforsche(k) },
+      return el('button', { class: `f-knoten ${klasse(k)}`, ...this.anwahl(k.id) },
         icon(r === 0 ? 'haken' : r === 2 ? 'schloss' : symbol, 18), el('b', {}, k.name), r === 0 ? null : el('span', { class: 'kosten fp' }, `${k.kosten}`));
     };
 
@@ -109,8 +211,8 @@ export class ForschungsAnsicht {
     const waffenZeilen = Object.entries(WAFFEN).filter(([typ]) => typ !== 'keine').map(([typ, w]) => {
       const felder = Array.from({ length: WAFFEN_STUFEN }, (_, i) => {
         const st = i + 1, k = knotenById.get(`${typ}${st}`);
-        if (!k) return el('button', { class: 'feld fertig', disabled: true, title: `${w.name} I\nVon Anfang an dabei` }, ROEMISCH[st]);
-        return el('button', { class: `feld ${klasse(k)}`, disabled: !(this.rang(k) === 1 && sp.fp >= k.kosten), title: this.tipp(k), onclick: () => this.erforsche(k) },
+        if (!k) return el('button', { class: 'feld fertig', ...this.anwahl(`start:${typ}`) }, el('b', {}, ROEMISCH[st]));
+        return el('button', { class: `feld ${klasse(k)}`, ...this.anwahl(k.id) },
           el('b', {}, ROEMISCH[st]), this.rang(k) === 0 ? null : el('small', {}, k.kosten));
       });
       return el('div', { class: 'waffen-zeile' }, icon(typ, 20), el('span', {}, w.name), ...felder);
@@ -162,13 +264,13 @@ export class ForschungsAnsicht {
             return el('div', { class: 'kette leiste' }, kopf,
               el('div', { class: 'leiste-balken' }, ...teile.map((t, i) => el('span', { class: `seg ${['fertig', 'offen', 'gesperrt'][t.rang]} ${i === n ? 'naechst' : ''}`, title: this.tipp(t.k) }))),
               naechst
-                ? el('button', { class: `f-knoten leiste-knopf ${klasse(naechst.k)}`, disabled: !(naechst.rang === 1 && sp.fp >= naechst.k.kosten), title: this.tipp(naechst.k), onclick: () => this.erforsche(naechst.k) },
+                ? el('button', { class: `f-knoten leiste-knopf ${klasse(naechst.k)}`, ...this.anwahl(naechst.k.id) },
                   icon(naechst.rang === 2 ? 'schloss' : ZWEIG_ICON[zweig], 18), el('b', {}, naechst.k.name), el('small', {}, `Stufe ${n + 1}`), el('span', { class: 'kosten fp' }, `${naechst.k.kosten}`))
                 : el('div', { class: 'leiste-voll' }, icon('haken', 14), plus ? `voll ausgebaut · +${plus}` : 'voll ausgebaut'));
           }
           return el('div', { class: `kette ${teile.length > 6 ? 'lang' : ''}` }, kopf,
             el('div', { class: 'kette-felder' }, ...teile.map((t, i) => el('button', {
-              class: `feld ${klasse(t.k)}`, disabled: !(t.rang === 1 && sp.fp >= t.k.kosten), title: this.tipp(t.k), onclick: () => this.erforsche(t.k),
+              class: `feld ${klasse(t.k)}`, ...this.anwahl(t.k.id),
             }, el('b', {}, kurz(t.k.name, i)), t.rang === 0 ? null : el('small', {}, t.k.kosten)))));
         }
         return el('div', { class: 'strang' }, ...this.falten(teile, `${zweig}:${start.id}`, zeichneNeu));
@@ -184,7 +286,7 @@ export class ForschungsAnsicht {
         const stufe = sp.tuning[art] || 0;
         const kosten = tuningKosten(stufe);
         const leistbar = sp.fp >= kosten;
-        return el('button', { class: `f-knoten gross offen ${leistbar ? 'leistbar' : ''}`, disabled: !leistbar, title: `${t.info}\nNächste Stufe: +${Math.round(t.pro * (stufe + 1) * 100)} %${leistbar ? '' : `\nNoch ${kosten - sp.fp} FP`}`, onclick: () => this.verfeinere(art) },
+        return el('button', { class: `f-knoten gross offen ${leistbar ? 'leistbar' : ''}`, ...this.anwahl(`tuning:${art}`) },
           icon(TUNING_ICON[art], 22),
           el('span', { class: 'g-text' }, el('small', {}, `Stufe ${stufe}`), el('b', {}, `${t.name.replace('Feinschliff ', '')} +${Math.round(t.pro * stufe * 100)} %`)),
           el('span', { class: 'kosten fp' }, `${kosten}`));
@@ -194,20 +296,23 @@ export class ForschungsAnsicht {
     const drin = knoten().filter((k) => this.rang(k) === 1 && sp.fp >= k.kosten).length;
     const linien = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     linien.setAttribute('class', 'explosion-linien');
+    this.datenblatt = el('aside', { class: 'f-datenblatt', 'aria-live': 'polite' });
     const mitte = el('div', { class: 'explosion-mitte' },
-      el('div', { class: 'fp-gross', title: 'Forschungspunkte – gibt es für jeden Kampf, für Siege mehr, für Bosse dreifach' },
-        icon('fp', 30), el('b', {}, `${sp.fp}`), el('span', {}, el('small', {}, 'Forschungspunkte'), drin ? el('small', { class: 'drin' }, `${drin} erforschbar`) : null)),
-      el('div', { class: 'explosion-bot' }, bild, el('small', {}, 'Kampfroboter · Zusammenbau')),
-      el('div', { class: 'fp fp-energie', title: 'Energie-Budget für die Garage' }, icon('energie', 18), el('b', {}, `${energieBudget(erforscht)}`), el('small', {}, 'Energie')),
-      feinschliff);
+      el('div', { class: 'explosion-bot' }, bild),
+      this.datenblatt);
     const plan = el('div', { class: 'explosion' },
       // Panzerung steht links unter den Waffen: so sind beide Spalten etwa gleich lang
       el('div', { class: 'explosion-spalte' }, waffen, zweig.panzerung, zweig.chassis),
       mitte,
       el('div', { class: 'explosion-spalte' }, zweig.antrieb, zweig.energie),
+      feinschliff,
       linien);
     this.box.append(
-      el('div', { class: 'forschung-kopf' }, el('h2', {}, turnierBau.forschung ? `Turnierforschung · ${sp.aussehen.name}` : 'Forschung', turnierBau.forschung ? info(['Im Turnier mit Forschung hat jeder Spieler seine eigene Forschung. Die Punkte gibt es für die Kämpfe im Turnier – für Siege mehr. Die Energie gibt die Klasse vor.', 'Die Story-Forschung bleibt davon unberührt.'], { titel: 'Turnierforschung' }) : info(['Explosionszeichnung: Jeder Zweig entwickelt eine Sektion deines Bots weiter. Forschungspunkte gibt es für jeden Kampf, für Siege mehr, für Bosse dreifach.', 'Lange Ketten sind eingeklappt – ein Klick auf „weitere“ zeigt sie ganz. Was ein Knoten freischaltet, steht im Tooltip.'], { titel: 'Forschung' }))),
+      el('div', { class: 'forschung-kopf' }, el('h2', {}, turnierBau.forschung ? `Turnierforschung · ${sp.aussehen.name}` : 'Forschung', turnierBau.forschung ? info(['Im Turnier mit Forschung hat jeder Spieler seine eigene Forschung. Die Punkte gibt es für die Kämpfe im Turnier – für Siege mehr. Die Energie gibt die Klasse vor.', 'Die Story-Forschung bleibt davon unberührt.'], { titel: 'Turnierforschung' }) : info(['Explosionszeichnung: Jeder Zweig entwickelt eine Sektion deines Bots weiter. Forschungspunkte gibt es für jeden Kampf, für Siege mehr, für Bosse dreifach.', 'Gelb umrandet: Das kannst du jetzt bezahlen. Was es bringt, steht im Datenblatt unter der Zeichnung.', 'Lange Ketten sind eingeklappt – ein Klick auf „weitere“ zeigt sie ganz.'], { titel: 'Forschung' })),
+        el('div', { class: 'q-summe' },
+          el('span', {}, el('b', {}, `${knoten().filter((k) => erforscht.has(k.id)).length}/${knoten().length}`), el('small', {}, 'erforscht')),
+          el('span', { title: 'Energie-Budget für die Garage' }, el('b', {}, `${energieBudget(erforscht)}`), el('small', {}, 'Energie')),
+          el('span', { class: drin ? 'lockt' : '', title: 'So viel kannst du mit deinen Punkten sofort erforschen' }, el('b', {}, `${drin}`), el('small', {}, 'jetzt möglich')))),
       plan,
       el('div', { class: 'schriftfeld' }, el('span', {}, 'ROBOTER KAMPF ARENA'), el('span', {}, 'Blatt 1 / 1'), el('span', {}, 'Explosionszeichnung'), el('span', {}, `Stand: Stufe ${sp.stufe}`)));
     // Hinweislinien zeichnen, sobald alles seinen Platz hat – und neu, wenn sich die Größe ändert
@@ -226,16 +331,19 @@ export class ForschungsAnsicht {
         nr++;
         const Z = ziel.getBoundingClientRect();
         const x0 = B.left - R.left + a[0] * B.width, y0 = B.top - R.top + a[1] * B.height;
-        const x1 = seite === 'links' ? Z.right - R.left : seite === 'rechts' ? Z.left - R.left : Z.left - R.left + Z.width / 2;
-        const y1 = seite === 'unten' ? Z.top - R.top : Z.top - R.top + 24;
-        // Knick wie bei einer Hinweislinie: erst schräg vom Teil weg, dann waagerecht (bzw. senkrecht) zum Blatt
-        const knick = seite === 'unten' ? [x1, y0 + (y1 - y0) * 0.5] : [x1 + (seite === 'links' ? 26 : -26), y1];
-        neu('polyline', { points: `${x0},${y0} ${knick[0]},${knick[1]} ${x1},${y1}`, class: 'linie' });
+        const x1 = seite === 'links' ? Z.right - R.left : Z.left - R.left;
+        const y1 = Z.top - R.top + 24;
+        // Knick wie bei einer Hinweislinie: erst schräg vom Teil in den Steg neben der Spalte, dann senkrecht im Steg zum Blatt.
+        // So läuft auch die Linie zu einem Blatt weit unten nie quer über das Datenblatt. Je Linie ein eigener Abstand.
+        const spur = 14 + (nr % 3) * 9, kx = x1 + (seite === 'links' ? spur : -spur);
+        const ky = Math.min(y1, y0 + Math.abs(kx - x0) * 0.45), knick = [kx, y1];
+        neu('polyline', { points: `${x0},${y0} ${kx},${ky} ${kx},${y1} ${x1},${y1}`, class: 'linie' });
         neu('circle', { cx: x0, cy: y0, r: 3.5, class: 'punkt' });
         neu('circle', { cx: knick[0], cy: knick[1], r: 10, class: 'ballon' });
         neu('text', { x: knick[0], y: knick[1] + 3.5, class: 'nummer' }).textContent = nr;
       }
     };
+    this.zeigeDatenblatt(this.startAnwahl());
     bild.addEventListener('load', zeichne);
     requestAnimationFrame(zeichne);
     this.beobachter?.disconnect();
@@ -260,6 +368,9 @@ export class ForschungsAnsicht {
     sp.erforscht.add(k.id);
     this.app.speichern();
     this.app.questMelden(this.app.questsPruefen());
+    // Gleich die nächste Stufe derselben Familie vorschlagen – meistens will man weiter
+    this.gezeigt = knoten().find((n) => n.braucht.includes(k.id) && familie(n.id) === familie(k.id))?.id || k.id;
     this.zeigen();
+    this.box.querySelector(`[data-anwahl="${k.id}"]`)?.classList.add('frisch');
   }
 }

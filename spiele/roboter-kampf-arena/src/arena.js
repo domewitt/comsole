@@ -160,7 +160,7 @@ export class Arena {
     licht.shadow.bias = -0.0004;
     licht.shadow.normalBias = 0.002;
     for (const [x, z, farbe] of [[-2.6, -2.8, '#cfe0ff'], [2.8, -2.4, '#ffe2c2']]) {
-      const sp = new THREE.SpotLight(farbe, 7, 9, 0.5, 0.7, 1.4);
+      const sp = new THREE.SpotLight(farbe, 7, 9, 0.5, 1, 1.4);
       sp.position.set(x, 3.1, z);
       sp.target.position.set(-x * 0.15, 0, -z * 0.15);
       s.add(sp, sp.target);
@@ -184,8 +184,9 @@ export class Arena {
     this.grubenLicht = new THREE.PointLight('#ffd9a0', 0, 1.6, 1.2);
     s.add(this.grubenLicht);
     // Farbige Ringe am Boden: man findet den eigenen Bot auch im Getümmel sofort
+    const ringTex = this.ringTextur();
     this.ringe = TEAM_FARBEN.map((farbe) => {
-      const m = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48), new THREE.MeshBasicMaterial({ color: farbe, transparent: true, opacity: 0.55, depthWrite: false }));
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 2.8), new THREE.MeshBasicMaterial({ map: ringTex, color: farbe, transparent: true, opacity: 0.55, depthWrite: false }));
       m.rotation.x = -Math.PI / 2;
       m.visible = false;
       s.add(m);
@@ -460,22 +461,29 @@ export class Arena {
     const scheibeMat = gitter
       ? new THREE.MeshStandardMaterial({ map: gitter, transparent: true, alphaTest: 0.3, metalness: 0.6, roughness: 0.5, side: THREE.DoubleSide })
       : new THREE.MeshStandardMaterial({ color: '#cfe1f2', transparent: true, opacity: 0.08, roughness: 0.04, metalness: 0, envMapIntensity: 0.9, depthWrite: false });
+    this.baendeSicht = [];
     for (const [x, z, w, d] of [[0, -A - 0.025, A * 2 + 0.1, 0.05], [0, A + 0.025, A * 2 + 0.1, 0.05], [-A - 0.025, 0, 0.05, A * 2], [A + 0.025, 0, 0.05, A * 2]]) {
       const sockel = new THREE.Mesh(new THREE.BoxGeometry(w, 0.1, d), sockelMat);
       sockel.position.set(x, 0.05, z);
       sockel.castShadow = sockel.receiveShadow = true;
-      const scheibe = new THREE.Mesh(new THREE.BoxGeometry(w > d ? w : w * 0.16, 0.6, w > d ? d * 0.16 : d), scheibeMat);
+      const scheibe = new THREE.Mesh(new THREE.BoxGeometry(w > d ? w : w * 0.16, 0.6, w > d ? d * 0.16 : d), scheibeMat.clone());
       scheibe.position.set(x, 0.4, z);
       scheibe.renderOrder = 2;
-      const holm = new THREE.Mesh(new THREE.BoxGeometry(w > d ? w : 0.03, 0.03, w > d ? 0.03 : d), rahmenMat);
+      // Eigenes Material je Seite: Die Bande, über die die Kamera gerade schaut, wird bis auf den Sockel ausgeblendet (freieSicht)
+      const seitenMat = rahmenMat.clone(), rahmen = new THREE.Group();
+      seitenMat.transparent = true;
+      this.baendeSicht.push({ mat: seitenMat, rahmen, scheibe, deck: scheibeMat.opacity, achse: w > d ? 'z' : 'x', vorz: Math.sign(w > d ? z : x) });
+      s.add(rahmen);
+      const holm = new THREE.Mesh(new THREE.BoxGeometry(w > d ? w : 0.03, 0.03, w > d ? 0.03 : d), seitenMat);
       holm.position.set(x, 0.715, z);
-      s.add(sockel, scheibe, holm);
+      s.add(sockel, scheibe);
+      rahmen.add(holm);
       const lang = Math.max(w, d), felder = 6;
       for (let i = 1; i < felder; i++) {
         const t = -lang / 2 + lang * i / felder;
-        const strebe = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.6, 0.025), rahmenMat);
+        const strebe = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.6, 0.025), seitenMat);
         strebe.position.set(w > d ? x + t : x, 0.4, w > d ? z : z + t);
-        s.add(strebe);
+        rahmen.add(strebe);
       }
     }
     // Die Halle drumherum (src/ligen.js): je Liga eine eigene – vom Hinterhof bis zum Stadion. Zwischengespeichert,
@@ -513,6 +521,7 @@ export class Arena {
       f.rotation.x = -Math.PI / 2;
       f.rotation.z = p.yaw;
       f.position.set(p.x, 0.001, p.z);
+      f.userData.deck = f.material.opacity;
       g.add(f);
     }
     this.arenaGruppe?.add(g);
@@ -525,9 +534,10 @@ export class Arena {
   // Licht, Nebel und Sichtweite der Liga
   ligaLicht(stil) {
     const L = stil.licht;
-    this.hemi.color.set(L.hemi[0]); this.hemi.groundColor.set(L.hemi[1]); this.hemi.intensity = L.hemi[2];
-    this.hauptLicht.color.set(L.haupt[0]); this.hauptLicht.intensity = L.haupt[1];
-    this.spots.forEach((sp, i) => { sp.color.set(L.spots[i % L.spots.length]); sp.intensity = L.spotStark; });
+    // Weniger Streulicht, mehr Strahler: Der Ring steht im Licht, die Halle tritt zurück und die Bots heben sich ab
+    this.hemi.color.set(L.hemi[0]); this.hemi.groundColor.set(L.hemi[1]); this.hemi.intensity = L.hemi[2] * 0.7;
+    this.hauptLicht.color.set(L.haupt[0]); this.hauptLicht.intensity = L.haupt[1] * 1.05;
+    this.spots.forEach((sp, i) => { sp.color.set(L.spots[i % L.spots.length]); sp.intensity = L.spotStark * 1.25; });
     this.grafik?.kegelUpdate();
     const [farbe, nah, fern] = stil.nebel;
     this.szene.fog.color.set(farbe); this.szene.fog.near = nah; this.szene.fog.far = fern;
@@ -579,6 +589,28 @@ export class Arena {
     x.fillStyle = g;
     x.fillRect(0, 0, 64, 64);
     return new THREE.CanvasTexture(c);
+  }
+
+  // Ring unter dem Bot: vier Bögen, dazu ein Pfeil in Fahrtrichtung – man sieht auf einen Blick, wo vorn ist
+  ringTextur() {
+    const N = 512, c = document.createElement('canvas');
+    c.width = c.height = N;
+    const x = c.getContext('2d'), r = N / 2.8;
+    x.translate(N / 2, N / 2);
+    const schein = x.createRadialGradient(0, 0, r * 0.55, 0, 0, r * 1.32);
+    schein.addColorStop(0, 'rgba(255,255,255,0)');
+    schein.addColorStop(0.55, 'rgba(255,255,255,0.3)');
+    schein.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = schein;
+    x.fillRect(-N / 2, -N / 2, N, N);
+    x.strokeStyle = x.fillStyle = '#fff';
+    x.lineWidth = r * 0.1;
+    for (let i = 0; i < 4; i++) { x.beginPath(); x.arc(0, 0, r * 0.95, i * Math.PI / 2 + 0.12 - Math.PI / 4, (i + 1) * Math.PI / 2 - 0.12 - Math.PI / 4); x.stroke(); }
+    x.beginPath(); x.moveTo(0, -r * 1.34); x.lineTo(r * 0.19, -r * 1.1); x.lineTo(0, -r * 1.16); x.lineTo(-r * 0.19, -r * 1.1); x.closePath(); x.fill();
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
   }
 
   streifenTextur() {
@@ -1359,7 +1391,7 @@ export class Arena {
     const zeichen = (symbol, titel, kurz = null) => el('span', { class: 'chip-info nur', title: titel, 'aria-label': titel }, icon(symbol, 14), kurz);
     const w = SLOTS.waffe.optionen[k.waffe], p = waffenProfil(k.waffe);
     return el('div', { class: `duell-seite ${seite}` },
-      modellAnsicht(bp, this.app.kat, { drehung: seite.startsWith('spieler') ? 0.6 : -0.6, hoehe: 200 }),
+      modellAnsicht(bp, this.app.kat, { drehung: seite.startsWith('spieler') ? 0.6 : -0.6, hoehe: window.innerHeight < 860 ? 176 : 230 }),
       el('div', { class: 'duell-text' },
         el('h3', {}, name),
         el('div', { class: 'chip-reihe' },
@@ -1585,6 +1617,13 @@ export class Arena {
       f.m.scale.set(1, 1, 1 + f.v.length() * 5);
       f.m.visible = f.leben > 0;
     }
+    // Startfelder gehören zum Countdown: Danach verblassen sie, damit nichts Farbiges mehr unter den Bots liegt
+    if (this.startGruppe) {
+      const ziel = this.laeuft && !this.intro && this.countdown <= 0 ? 0 : 1;
+      this.startSicht = nachfuehren(this.startSicht ?? 1, ziel, ziel ? 9 : 1.4, echt);
+      this.startGruppe.visible = this.startSicht > 0.01;
+      for (const f of this.startGruppe.children) f.material.opacity = f.userData.deck * this.startSicht;
+    }
     for (const w of this.wellen) {
       if (w.leben <= 0) continue;
       w.leben -= dt;
@@ -1609,7 +1648,9 @@ export class Arena {
       if (!ring.visible) return;
       const p = b.pose().pos;
       ring.position.set(p.x, 0.0025, p.z);
-      ring.material.opacity = p.y < -0.05 ? 0 : (b.raus ? 0.12 : 0.3 + 0.25 * Math.max(0, 1 - p.y * 4));
+      const vorn = TMP.set(0, 0, -1).applyQuaternion(b.pose().quat);
+      if (Math.hypot(vorn.x, vorn.z) > 0.3) ring.rotation.z = Math.atan2(-vorn.x, -vorn.z); // steht er senkrecht, bleibt der Pfeil, wo er war
+      ring.material.opacity = p.y < -0.05 ? 0 : (b.raus ? 0.12 : 0.5 + 0.35 * Math.max(0, 1 - p.y * 4));
     });
     for (const k of this.kleinteile) {
       if (k.leben <= 0) continue;
@@ -1969,7 +2010,7 @@ export class Arena {
   }
 
   schadenRender(echt) {
-    if (!this.laeuft || this.intro || !this.modelle.length || this.hud.classList.contains('versteckt')) return;
+    if (!this.laeuft || this.pause || this.intro || !this.modelle.length || this.hud.classList.contains('versteckt')) return; // in der Pause ist die Kampfanzeige ausgeblendet
     const r = this.renderer, cr = r.domElement.getBoundingClientRect();
     r.setRenderTarget(null);
     r.autoClear = false;
@@ -3260,7 +3301,13 @@ export class Arena {
       }
     }
     // Näher ran, wenn die Bots dicht beieinander sind
-    const zoomZiel = Math.max(this.zeitlupe > 0 ? 0.42 : 0.9, Math.min(3.1 * A / A0, 0.75 + abstand * 0.85), mindestZoom);
+    const zoomZiel = Math.max(this.zeitlupe > 0 ? 0.42 : 0.8, Math.min(3.1 * A / A0, 0.68 + abstand * 0.82), mindestZoom);
+    // An der vorderen Bande bleibt die Bildmitte zurück: Sonst füllt der dunkle Boden vor der Halle das halbe Bild. Der
+    // Bot rutscht dabei ins untere Drittel und bleibt sicher drin – der Abstand wächst mit dem Zoom.
+    if (this.bots?.length === 2 && !(this.zeitlupe > 0) && !mindestZoom) {
+      const vorn = this.kameraSeite || 1, grenze = A - zoomZiel * 0.36;
+      if (mitte.z * vorn > grenze) mitte.z = grenze * vorn;
+    }
     // Schnell herauszoomen, wenn die Bots auseinanderfliegen – langsam wieder heran, damit das Bild ruhig bleibt.
     // Mit mehreren Bots noch schneller, und sofort, wenn schon jemand aus dem Bild ist.
     const tempo = this.zeitlupe > 0 ? 4 : zoomZiel > (this.zoom ?? zoomZiel) ? (!imBild ? 16 : mindestZoom ? 10 : 6) : 2;
@@ -3282,6 +3329,14 @@ export class Arena {
   // verschwinden (src/sicht.js). Der Nebel wandert beim Herauszoomen mit – sonst wird bei vielen Bots in kleinen,
   // dunklen Hallen das ganze Bild Nebel. Bei der Einlauffahrt bleibt er, wie die Halle ihn vorsieht.
   freieSicht(dt) {
+    // Holm und Streben der Bande vor der Kamera lägen als dicke Balken quer über den Bots, die Scheibe als
+    // milchiger Schleier. Sockel und Eckpfosten bleiben: Daran sieht man weiterhin, wo die Arena aufhört.
+    for (const b of this.baendeSicht || []) {
+      const draussen = this.kamera.position[b.achse] * b.vorz > A + 0.05;
+      b.mat.opacity = clamp(b.mat.opacity + (draussen ? -dt : dt) * 4, 0, 1);
+      b.scheibe.material.opacity = b.deck * b.mat.opacity;
+      b.rahmen.visible = b.scheibe.visible = b.mat.opacity > 0.02;
+    }
     const ziele = this.sichtZiele ||= [];
     ziele.length = 0;
     for (const b of this.bots || []) {
@@ -3333,7 +3388,9 @@ export class Arena {
     this.hud = el('div', { class: 'hud versteckt' });
     this.hudSeiten = ['spieler', 'gegner'].map((team) => {
       const teile = {
-        name: el('b'), integ: el('div', { class: 'fuellung' }), integText: el('span'),
+        name: el('b'), integ: el('div', { class: 'fuellung' }), integText: el('span', { class: 'hud-prozent' }),
+        // Läuft dem Balken verzögert hinterher: Der helle Rest zeigt, was der letzte Treffer gekostet hat
+        integNach: el('div', { class: 'fuellung nach' }),
         waffe: el('div', { class: 'fuellung waffe' }), waffeText: el('small', { class: 'hud-waffe' }),
         akku: el('div', { class: 'fuellung dampf' }), status: el('div', { class: 'hud-status' }),
         // Platzhalter: hier zeichnet der Renderer das 3D-Schadensmodell direkt ins Bild
@@ -3344,10 +3401,11 @@ export class Arena {
       teile.box = el('div', { class: `hud-bot ${team}` },
         teile.modell,
         el('div', { class: 'hud-werte' },
-          teile.name,
-          el('div', { class: 'balken', title: 'Integrität' }, teile.integ, teile.integText),
-          el('div', { class: 'balken duenn', title: 'Waffe' }, teile.waffe),
-          el('div', { class: 'balken duenn', title: 'Akkuladung' }, teile.akku),
+          el('div', { class: 'hud-kopf' }, teile.name, teile.integText),
+          el('div', { class: 'balken haupt', title: 'Integrität' }, teile.integNach, teile.integ),
+          el('div', { class: 'hud-neben' },
+            el('div', { class: 'hud-mess', title: 'Waffe' }, icon('waffe', 13), el('div', { class: 'balken duenn' }, teile.waffe)),
+            el('div', { class: 'hud-mess', title: 'Akkuladung' }, icon('energie', 13), el('div', { class: 'balken duenn' }, teile.akku))),
           teile.waffeText, teile.status),
         teile.combo);
       return teile;
@@ -3442,7 +3500,16 @@ export class Arena {
       const h = this.hudSeiten[i];
       const integ = b.integritaet();
       h.integ.style.width = `${integ * 100}%`;
-      h.integText.textContent = `${Math.round(integ * 100)} %`;
+      h.integNach.style.width = `${integ * 100}%`;
+      h.integText.textContent = `${Math.round(integ * 100)}`;
+      h.box.classList.toggle('knapp', integ <= 0.5 && integ > 0.25);
+      h.box.classList.toggle('kritisch', integ <= 0.25);
+      // Spürbarer Treffer: Der Kasten zuckt kurz. bot merken – im Mehrspieler wechselt der angezeigte Gegner
+      if (h.bot === b && integ < h.integAlt - 0.012 && performance.now() - (h.zuckZeit || 0) > 260) {
+        h.zuckZeit = performance.now();
+        h.box.classList.remove('zuckt'); void h.box.offsetWidth; h.box.classList.add('zuckt');
+      }
+      h.bot = b; h.integAlt = integ;
       const texte = [];
       let anteil = 0;
       for (const W of b.waffen) {
@@ -3489,8 +3556,9 @@ export class Arena {
     this.zeitBox.textContent = `${Math.floor(rest / 60)}:${String(Math.floor(rest % 60)).padStart(2, '0')}`;
     let mitte = '';
     if (this.intro) mitte = '';
-    else if (this.countdown > 0) mitte = Math.ceil(this.countdown) || 'LOS!';
+    else if (this.countdown > 0) mitte = Math.ceil(this.countdown);
     else if (this.pause) mitte = '';
+    else if (this.zeit < 0.7) mitte = 'KAMPF!';
     else {
       const drin = this.bots.filter((b) => !b.raus);
       const still = drin.find((b) => b.immobil > 1);
@@ -3537,9 +3605,11 @@ export class Arena {
       else if (this.mitteWarCountdown) { ton.zaehlen(true); this.jubel = 1; }
       this.mitteWarCountdown = this.countdown > 0;
       this.mitteBox.textContent = mitte;
-      // Countdown-Zahlen springen kurz auf
+      // Countdown-Zahlen und „KAMPF!“ stehen groß im Bild und springen kurz auf
+      const gross = this.countdown > 0 || mitte === 'KAMPF!';
+      this.mitteBox.classList.toggle('zaehlt', gross && !!mitte);
       this.mitteBox.classList.remove('pop');
-      if (this.countdown > 0) { void this.mitteBox.offsetWidth; this.mitteBox.classList.add('pop'); }
+      if (gross && mitte) { void this.mitteBox.offsetWidth; this.mitteBox.classList.add('pop'); }
     }
     const pad = this.eingabe === 'pad';
     const auf = this.spieler.aufrichter.stufe ? ` · ${pad ? '○' : 'R'} aufrichten` : '';

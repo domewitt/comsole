@@ -46,13 +46,27 @@ export class QuestAnsicht {
         el('h4', {}, icon(GRUPPEN_ICON[gid], 18), titel, el('small', {}, `${liste.filter(([, f]) => f.fertig).length}/${liste.length}`)),
         el('div', { class: 'q-kacheln' }, ...liste.map(kachel)));
     };
-    this.box.replaceChildren(
+    const naechste = QUESTS.filter((x) => !st.fertig[x.id]).map((x) => [x, fortschritt(x, sp)]).filter(([x, f]) => !x.kleiner && f.anteil > 0)
+      .sort((a, b) => b[1].anteil - a[1].anteil)
+      // „Stufe 15“ und „Stufe 20“ sind dieselbe Arbeit: je Art nur der nächste Auftrag
+      .filter(([x], i, alle) => alle.findIndex(([y]) => y.name.replace(/\d+/g, '') === x.name.replace(/\d+/g, '')) === i).slice(0, 3);
+    const stapel = [[], []], hoehe = [0, 0];
+    for (const g of Object.entries(GRUPPEN)) {
+      const i = hoehe[0] <= hoehe[1] ? 0 : 1;
+      stapel[i].push(g); hoehe[i] += 1 + Math.ceil(QUESTS.filter((x) => x.gruppe === g[0]).length / 5);
+    }
+    this.box.replaceChildren(...[
       el('div', { class: 'forschung-kopf' },
         el('h2', {}, 'Aufträge', info(['Aufträge gibt es nur im Storymodus: Jeder zahlt einmal Forschungspunkte, sobald das Ziel in einem Story-Kampf erreicht ist. Damit sind die großen Sprünge bei Energie und Fahrwerk drin.', 'Klick auf einen Auftrag zeigt, was genau zu tun ist.'], { titel: 'Aufträge' })),
         el('div', { class: 'q-summe' },
           el('span', {}, el('b', {}, `${erledigt.length}/${QUESTS.length}`), el('small', {}, 'erledigt')),
           el('span', {}, el('b', {}, `${verdient}`), el('small', {}, 'FP verdient')),
           el('span', { class: 'lockt' }, el('b', {}, `${offen}`), el('small', {}, 'FP noch zu holen')))),
-      el('div', { class: 'q-raster' }, ...Object.entries(GRUPPEN).map(blatt)));
+      // Was am nächsten dran ist, steht ganz oben – aus fünfzig Kacheln sucht das sonst niemand heraus
+      naechste.length ? el('section', { class: 'q-naechste' }, el('h4', {}, 'Kurz vor dem Ziel'),
+        el('div', {}, ...naechste.map(([quest, f]) => el('div', { class: 'q-naechst' }, ring(quest, f),
+          el('div', {}, el('b', {}, quest.name), el('small', {}, quest.text)), el('span', { class: 'q-lohn' }, icon('fp', 14), `+${quest.fp}`))))) : null,
+      // Zwei Stapel statt Raster: Die Blätter sind verschieden lang, im Raster blieben große Löcher
+      el('div', { class: 'q-raster' }, el('div', {}, ...stapel[0].map(blatt)), el('div', {}, ...stapel[1].map(blatt)))].filter(Boolean));
   }
 }

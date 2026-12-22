@@ -132,10 +132,10 @@ export function storyMixin({ ARENEN }) {
           el('button', { class: 'primaer gross', disabled: !bereit, title: `Sieg +${lohnSieg} FP${wiederholung ? ' (Wiederholung, 60 %)' : ''} · Niederlage +${belohnung(n, false)} FP`, onclick: () => { this.kampfArt = 'leiter'; this.start(); } },
             icon('start', 16), 'Kampf', el('small', { class: 'knopf-zahl' }, icon('fp', 13), `Sieg +${lohnSieg}`)),
           el('button', { class: 'ghost', onclick: () => this.app.zeigeTab('garage') }, icon('garage', 16), 'Garage'),
-          // Nebenwege als Symbol-Knöpfe: der Name steht im Tooltip
-          el('button', { class: 'ghost nur-icon', title: 'Aufträge', 'aria-label': 'Aufträge', onclick: () => this.app.zeigeTab('quests') }, icon('haken', 18)),
-          hatBlatt(n) ? el('button', { class: 'ghost nur-icon', title: 'Geschichte anhören: Dome zeichnet und erzählt das Blatt dieser Stufe noch einmal', 'aria-label': 'Geschichte anhören', onclick: () => this.blattZeigen(n) }, icon('story', 18)) : null,
-          el('button', { class: 'ghost nur-icon', title: 'Planschrank: alle Blätter deiner Karriere, nach Kapiteln in Schubladen', 'aria-label': 'Planschrank', onclick: () => this.planschrank().schrank(sp, (i) => storyKampf(i, sp).g) }, icon('planschrank', 18))),
+          // Nebenwege mit Namen: Symbole allein hat niemand verstanden, und auf dem Handy gibt es keinen Tooltip
+          el('button', { class: 'ghost', onclick: () => this.app.zeigeTab('quests') }, icon('haken', 16), 'Aufträge'),
+          hatBlatt(n) ? el('button', { class: 'ghost', title: 'Geschichte anhören: Dome zeichnet und erzählt das Blatt dieser Stufe noch einmal', 'aria-label': 'Geschichte anhören', onclick: () => this.blattZeigen(n) }, icon('story', 16), 'Geschichte') : null,
+          el('button', { class: 'ghost', title: 'Planschrank: alle Blätter deiner Karriere, nach Kapiteln in Schubladen', 'aria-label': 'Planschrank', onclick: () => this.planschrank().schrank(sp, (i) => storyKampf(i, sp).g) }, icon('planschrank', 16), 'Planschrank')),
         el('details', { class: 'steuer-klappe' }, el('summary', {}, icon('angriff', 14), 'Alle Werte'),
           wertNetz(eigeneWerte, gegnerWerte),
           gegnerSchwaechen(g.konfig, g.bp, sk.konfig.waffe)),
