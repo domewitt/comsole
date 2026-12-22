@@ -8,6 +8,10 @@ Misst die Karte `spiele/probenraum` in echtem Chrome (über Playwright). Die Tes
 | `bedien.js` | 26 Bedienwege: Akkorde und Takt richten, Export, Text, Menü, Tastatur, alte Songs, Löschen | `node bedien.js` (braucht `ton/robbie-williams_41.json` oder einen anderen Namen im Skript) |
 | `sync.js` | Liegen Original und Band übereinander? Klicks auf den Schlägen eines echten Songs, am Ausgang mitgeschnitten, mit Schleife und Sprung | `node sync.js <name>` |
 | `gleich.js` | Liegen Ton und Anzeige übereinander, auch wenn mitten im Spielen Tempo, Stil, Tonart oder Schleife wechseln? Sucht Sprünge | `node gleich.js <name> [a\|b]` |
+| `takt.js` | Setzt die echte Stimme ohne Browser in die andere Taktart um (`silben`, zum Vergleich `stur` und `gleich`), schreibt `takt/<name>-<art>.wav` und wie stark gedehnt wird. Ordner `takt/` vorher anlegen | `node takt.js walzer 0 silben <namen>` (3/4-Songs: `pop 4 silben`) |
+| `taktschlag.js` | Kommen die Silben pünktlich an, bleiben Anschläge scharf, sitzt der Gesang im neuen Raster? Nach `takt.js` | `node taktschlag.js silben,stur <namen>` |
+| `taktwort.js` | Findet das Textgehör jedes Wort dort, wo es hingehört? Nach `takt.js` | `NUR=silben,stur node taktwort.js <namen>` |
+| `gleichtakt.js` | Wie `gleich.js`, aber mit Wechseln der Taktart mitten im Song | `node gleichtakt.js <name> [a\|b]` |
 | `fluss.js` | Läuft die Akkordbahn gleichmäßig, bleiben Bühne und Zeile an ihrem Platz? | `node fluss.js <name>` |
 | `lage.js` | Liegen die Akkordwechsel da, wo Menschen sie notieren? (`ref.json`, `geruest/`) | `node lage.js` |
 | `laut.js` | Wie laut ist die echte Stimme gegen die Band, übersteuert etwas? (braucht die vier Spuren als `ton/<name>/drums.wav` usw.) | `node laut.js <name>` |
@@ -29,6 +33,20 @@ Voraussetzung: `playwright-core` und Chrome, für `hoer.js` dazu `onnxruntime-we
 | Melodie gegen ein Vergleichsverfahren (pYIN) | 79 % |
 | Spitzen am Ausgang | höchstens 0,69, keine Übersteuerung |
 | Song von 3 Minuten fertig (M-Mac, Chrome) | Blatt und Original nach 12 s, alles nach 76 s |
+
+## Neu in 0.23: die echte Stimme in anderer Taktart
+
+13 Songs, je etwa 60 s (7 von 4/4 nach 3/4, 6 von 3/4 nach 4/4). „Stur“ dehnt jeden Schlag als Ganzes, „gleich“ rechnet die Stimme nur neu, ohne sie umzusetzen.
+
+| Messung | gleich | stur | Silben |
+|---|---|---|---|
+| Silbenanfänge in natürlicher Geschwindigkeit (0,75 bis 1,4) | 100 % | 25 bis 51 % | 88 bis 99 % |
+| Gesungenes in natürlicher Geschwindigkeit | 100 % | 27 bis 55 % | 62 bis 87 % |
+| Abstand der Silben zum nächsten Achtel (Original 0,16, Zufall 0,25) | 0,25 | 0,17 | 0,17 |
+| Wörter höchstens 150 ms neben ihrem Platz (9 Songs, Textgehör) | 75 % | 79 % | 76 % |
+| Ton gegen Anzeige nach Taktwechsel | | | 100 % unter 30 ms |
+
+Freies Mitschreiben mit Whisper tiny taugt hier nicht als Maß: Es versteht viele Songs schon im Original nicht. Ob das Silben-Dehnen schöner klingt als das sture, zeigen die Zahlen nur bei der Geschwindigkeit, bei den Wörtern sind beide gleichauf.
 
 ## Neu in 0.22: 25 Stile und 23 gerechnete Instrumente
 

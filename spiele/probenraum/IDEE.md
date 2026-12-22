@@ -1,6 +1,6 @@
 # Probenraum: Aufbau
 
-Stand 0.22, 22.12.2026.
+Stand 0.23, 22.12.2026.
 
 ## Die Idee
 
@@ -45,7 +45,9 @@ AUFNAHME            GERÜST                        FASSUNG
 
 Er behält, woran man den Song erkennt: Melodie, Akkordfolge, Ablauf und Steigerung. Er ersetzt Beat, Bassrhythmus, Anschlag und Instrumente. Unsichere Töne (das Netz ist sich nicht sicher, ob Dur oder Moll, ob mit Septime) lässt er weg. Das klingt offen statt falsch.
 
-**4/4 zu 3/4:** Jeder halbe 4/4-Takt wird ein Walzertakt, der erste Schlag doppelt so lang. Melodie, Akkorde und Bass wandern nach derselben Regel mit. Das Original würde dabei leiern, dort spielt die Band alles.
+**4/4 zu 3/4 und zurück:** Jeder halbe 4/4-Takt wird ein Walzertakt, einer der beiden Schläge doppelt so lang. Drei Schläge werden umgekehrt zwei oder vier. Welcher Schlag länger wird, wählt `umbau()` je Song danach, wo der Gesang am wenigsten gestaucht wird. Halbe Takte voller schneller Silben laufen gleichmäßig durch. Akkorde, Bass und Melodie wandern nach derselben Karte mit.
+
+**Die echte Stimme geht mit:** `silbenkarte()` in `dehnen.js` sucht die Silbenanfänge und setzt jeden an seinen neuen Platz. Dazwischen geben zuerst Pausen und gehaltene Vokale nach, Silbenanfänge und Zischlaute kaum. Das Tempo ist 7 % ruhiger als rechnerisch gleich lang, weil Dehnen natürlicher klingt als Stauchen. Begleitung, Bass und Schlagzeug aus der Aufnahme gehen nicht mit, dort spielt die Band.
 
 **Original über neuer Band:** Die echte Stimme wird Schlag für Schlag auf das feste Tempo gezogen und auf eine feste Lautstärke gepegelt. Schwankt eine Aufnahme zu stark, folgt die Band der Aufnahme.
 

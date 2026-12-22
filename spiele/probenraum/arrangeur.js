@@ -181,6 +181,22 @@ const STILE = {
     flaeche: 'streicher', glanz: { k: 'glocken', roll: [3, 2, 1, 2, 3, 2, 1, 0], schritt: 2, okt: 12, v: 0.4, ab: 1.5 }, instr: { drums: 'schellen', bass: 'bassfinger', tasten: 'klavier', melodie: 'glocken' } },
 };
 
+// Wohin wandern die Schläge bei anderer Taktart? Zwei Schläge werden ein Walzertakt (lang-kurz oder kurz-lang), drei Schläge werden zwei oder vier.
+// Gewählt wird je Song die Form, die den Gesang am wenigsten staucht. Halbe Takte voller schneller Silben laufen gleichmäßig durch.
+const RUHE = 0.93;   // etwas ruhiger als gleich lang: Vokale lassen sich leichter dehnen als stauchen
+const FORMEN = { 4: [[2, 1], [1, 2]], halb: [[2, 2, 1, 1], [1, 1, 2, 2]], 3: [[0.5, 0.5, 1], [1, 0.5, 0.5]] };
+function umbau(song, altArt, L, mal) {
+  const an = new Set((song.mel || []).map((n) => n.p)); for (const z of song.text || []) for (const p of z.w || []) an.add(Math.round(p));
+  const l = [...an].sort((x, y) => x - y), dicht = new Set(), wahl = FORMEN[altArt === 4 && mal === 0.5 ? 'halb' : altArt];
+  if (altArt === 4 && mal !== 0.5) song.takte.forEach((tk, t) => { if (L[t] === 4) for (const h of [0, 1]) { let n = 0, z = 0; for (let i = 0; i < 8; i++) if (an.has(t * 16 + h * 8 + i)) { n++; z += i & 1; } if ((n >= 6 || (n >= 5 && z >= 2)) && !lagen(tk).some((s) => s > h * 8 && s < h * 8 + 8)) dicht.add(t * 2 + h); } });
+  let best = wahl[0], wert = Infinity;
+  wahl.forEach((form, k) => {
+    const S = form.reduce((a, b) => a + b, 0), n = form.length, lage = (x) => { let a = 0; for (let i = 0; i < n; i++) { if (x <= i + 1) return a + (x - i) * form[i]; a += form[i]; } return S; }, wo = (p) => { const t = p >> 4, x = (p % 16) / 4, r = Math.floor(x / n); return (t * altArt / n + r) * S + lage(x - r * n); }; let w = 0, m = 0;
+    for (let i = 0; i + 1 < l.length; i++) { const alt = ((l[i + 1] >> 4) - (l[i] >> 4)) * altArt + (l[i + 1] % 16 - l[i] % 16) / 4; if (alt <= 0 || alt > altArt || dicht.has(l[i] >> 3)) continue; const r = (wo(l[i + 1]) - wo(l[i])) / alt * n / S / RUHE; w += Math.max(0, Math.log2(0.95 / r)) / Math.max(0.5, alt) + 0.4 * Math.max(0, Math.log2(r / 1.2)); m++; }
+    w = w / (m || 1) * (1 + 0.12 * k); if (w < wert) { wert = w; best = form; }
+  });
+  return [best, dicht];
+}
 /* ---------- Zeit: vom Song in die Fassung ----------
    Knoten [b, q]: b = Viertel im Song (nur gespielte), q = Viertel in der Fassung, dazwischen gerade Linien. */
 function plan(song, stil, wunsch = {}) {
@@ -188,7 +204,7 @@ function plan(song, stil, wunsch = {}) {
   const teile = song.teile || G.teile(song), grenze = new Set(teile.map((t) => t.von)), wechsel = art !== altArt, beginn = [0]; for (const l of L) beginn.push(beginn[beginn.length - 1] + l);
   // Tempo: der Song darf halb oder doppelt gezählt werden, damit er mit wenig Dehnen in den Bereich des Stils passt
   let mal = 1, bpm = song.bpm;
-  const roh = song.bpm * (wechsel ? (art === 3 ? 1.5 : 2 / 3) : 1), [tief, hoch] = stil.bpm;
+  const roh = song.bpm * (wechsel ? RUHE * (art === 3 ? 1.5 : 2 / 3) : 1), [tief, hoch] = stil.bpm;
   if (!stil.folgt || wechsel) {
     let best = Infinity;
     for (const m of [1, 2, 0.5]) { const x = roh * m, z = Math.min(hoch, Math.max(tief, x)), w = Math.abs(Math.log2(z / x)) + (m === 1 ? 0 : 0.12); if (w < best) { best = w; mal = m; bpm = z; } }
@@ -196,21 +212,21 @@ function plan(song, stil, wunsch = {}) {
   }
   if (wunsch.bpm) bpm = wunsch.bpm;
   // Je alter Takt eine Reihe von Stücken [Viertel alt, Viertel neu]
-  const stuecke = (l) => (!wechsel ? [[l, l * mal]] : art === 3
-    ? (l === 4 ? [[1, 2], [1, 1], [1, 2], [1, 1]] : l === 2 ? [[1, 2], [1, 1]] : l === 3 ? [[1, 1], [1, 1], [1, 1]] : [[l, 3]]).map(([a, b]) => [a, b * mal])
-    : (l === 3 ? [[2, 1], [1, 1]] : [[l, l > 2 ? l : 2]]).map(([a, b]) => [a, b * mal]));
+  const [form, dicht] = wechsel ? umbau(song, altArt, L, mal) : [], stuecke = (l, t) => (!wechsel ? [[l, l]] : art === 3
+    ? (l === 4 ? (mal === 0.5 ? form.map((x) => [1, x]) : [0, 1].flatMap((h) => (dicht.has(t * 2 + h) ? [[2, 3]] : form.map((x) => [1, x])))) : l === 2 ? form.slice(0, 2).map((x) => [1, x]) : l === 3 ? [[1, 1], [1, 1], [1, 1]] : [[l, 3]])
+    : (l === 3 ? form.map((x) => [1, x]) : [[l, l > 2 ? l : 2]])).map(([a, b]) => [a, b * mal]);
   const knoten = [[0, 0]], neu = []; let b = 0, q = 0, offen = null;
   const zu = () => { if (offen && offen.l > 0.01) neu.push(offen); offen = null; };
   L.forEach((l, t) => {
     if (grenze.has(t)) zu();
-    let len = 0; for (const [a, c] of stuecke(l)) { b += a; q += c; len += c; knoten.push([b, q]); }
+    let len = 0; for (const [a, c] of stuecke(l, t)) { b += a; q += c; len += c; knoten.push([b, q]); }
     let s = q - len, rest = len;
     while (rest > 0.01) { if (!offen) offen = { q: s, l: 0, alt: t }; const x = Math.min(rest, art - offen.l); offen.l += x; s += x; rest -= x; if (offen.l >= art - 0.01) zu(); }
   }); zu();
   const um = (x, i, j) => { let a = 0, e = knoten.length - 1; while (e - a > 1) { const m = (a + e) >> 1; if (knoten[m][i] <= x) a = m; else e = m; } const [k0, k1] = [knoten[a], knoten[e]]; return k0[j] + (x - k0[i]) * (k1[j] - k0[j]) / (k1[i] - k0[i] || 1); };
   const bVon = (p) => { const t = Math.floor(p / 16); return t >= takte.length ? beginn[takte.length] + (p / 16 - takte.length) * 4 : p < 0 ? p / 4 : beginn[t] + Math.min((p - t * 16) / 4, L[t]); };
   const pVon = (x) => { let a = 0, e = takte.length; while (e - a > 1) { const m = (a + e) >> 1; if (beginn[m] <= x) a = m; else e = m; } return a * 16 + Math.min(L[a], x - beginn[a]) * 4; };
-  return { art, altArt, wechsel, mal, bpm, teile, takte: neu, ende: q, qVon: (p) => um(bVon(p), 0, 1), pVonQ: (x) => pVon(um(x, 1, 0)), qAusB: (x) => um(x, 0, 1), beginn };
+  return { form, dicht, art, altArt, wechsel, mal, bpm, teile, takte: neu, ende: q, qVon: (p) => um(bVon(p), 0, 1), pVonQ: (x) => pVon(um(x, 1, 0)), qAusB: (x) => um(x, 0, 1), beginn };
 }
 
 /* ---------- Harmonie der Fassung ----------
@@ -386,10 +402,11 @@ function baue(song, wunsch = {}) {
 }
 // Uhr einer Fassung: Viertel → Sekunde ab Beginn. „folgt“ übernimmt das Schwanken der Aufnahme, sonst festes Tempo.
 function uhr(song, f, tempo = 1) { return f.folgt && song.zeiten ? (q) => G.zeitBei(song.zeiten, f.plan.pVonQ(q)) / tempo : (q) => q * 60 / f.bpm / tempo; }
-// Zeitkarte für die Originalspuren: [[Sekunde in der Aufnahme, Sekunde in der Fassung], …], ein Anker je Schlag. Nur ohne Taktwechsel.
+// Zeitkarte für die Originalspuren: [[Sekunde in der Aufnahme, Sekunde in der Fassung], …], ein Anker je Schlag. Bei anderer Taktart je Achtel, der Dehner macht daraus Silben.
 function karte(song, f, tempo = 1) {
-  if (f.wechsel || !song.zeiten) return null; const u = uhr(song, f, tempo), z = song.zeiten, l = [];
-  for (let i = 0; i < z.length; i++) { if (i && z[i] - z[i - 1] < 0.05) continue; const b = u(f.plan.qVon(i * 4)); if (!l.length || b > l[l.length - 1][1] + 0.02) l.push([z[i], b]); }
+  if (!song.zeiten) return null; const u = uhr(song, f, tempo), z = song.zeiten, l = [];
+  for (let i = 0; i < z.length; i++) { if (i && z[i] - z[i - 1] < 0.05) continue; const b = u(f.plan.qVon(i * 4)); if (!l.length || b > l[l.length - 1][1] + 0.02) l.push([z[i], b]);
+    if (f.wechsel && i + 1 < z.length && z[i + 1] - z[i] >= 0.05) { const h = u(f.plan.qVon(i * 4 + 2)); if (h > l[l.length - 1][1] + 0.02) l.push([(z[i] + z[i + 1]) / 2, h]); } }
   // Vor dem ersten Schlag (Auftakt) und hinter dem letzten im Tempo der Nachbarn weiter
   const [a, b] = l, r0 = (b[0] - a[0]) / (b[1] - a[1]), y = l[l.length - 1], x = l[l.length - 5] || a, r1 = (y[0] - x[0]) / (y[1] - x[1]), vor = Math.min(a[0], AUFTAKT * r0);
   l.unshift([a[0] - vor, a[1] - vor / r0]); l.push([y[0] + 6, y[1] + 6 / r1]);

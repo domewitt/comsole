@@ -26,6 +26,35 @@ function wegVon(faktor, karte, n, v = 1) {
   const K = karte.map(([a, b]) => [a * SR, b * SR * v]); let i = 0;
   return { laenge: Math.round(K[K.length - 1][1]), pos: (o) => { while (i > 0 && K[i][1] > o) i--; while (i < K.length - 2 && K[i + 1][1] <= o) i++; const [a0, b0] = K[i], [a1, b1] = K[i + 1]; return a0 + (o - b0) * (a1 - a0) / (b1 - b0 || 1); } };
 }
+/* Gesang in eine andere Taktart: Die Karte sagt nur, wo die Schläge hinwandern. Würde man stur danach dehnen, zöge es auch Konsonanten
+   und Anschläge in die Länge und mitten im Ton änderte sich die Geschwindigkeit. Darum: Jeder Silbenanfang kommt an seinen neuen Platz,
+   dazwischen geben zuerst Pausen und gehaltene Vokale nach, Silbenanfänge und Zischlaute kaum. */
+const HOP = 256;
+function silben(l, r, toene = []) {
+  const n = Math.floor(l.length / HOP), mitte = new Float32Array(n), hoch = new Float32Array(n), c = (f) => 1 - Math.exp(-2 * Math.PI * f / SR), c1 = c(300), c2 = c(3200), c3 = c(4500); let a = 0, b = 0, b2 = 0, d = 0, d2 = 0;
+  for (let i = 0; i < n; i++) { let m = 0, h = 0; for (let j = i * HOP; j < (i + 1) * HOP; j++) { const x = (l[j] + r[j]) / 2; a += (x - a) * c1; b += (x - a - b) * c2; b2 += (b - b2) * c2; d += (x - d) * c3; d2 += (x - d - d2) * c3; const y = x - d - d2; m += b2 * b2; h += y * y; } mitte[i] = m / HOP; hoch[i] = h / HOP; }
+  const glatt = (x) => x.map((_, i) => 10 * Math.log10(((x[i - 1] || 0) + 2 * x[i] + (x[i + 1] || 0)) / 4 + 1e-10)), M = glatt(mitte), H = glatt(hoch), laut = Float32Array.from(M).sort()[Math.floor(n * 0.95)] || -100, still = laut - 34;
+  const steigt = M.map((_, i) => Math.max(M[Math.min(n - 1, i + 4)], still) - Math.max(M[Math.max(0, i - 4)], still)), an = [];
+  for (let i = 4; i < n - 4; i++) { if (steigt[i] < 5 || M[Math.min(n - 1, i + 8)] < laut - 26) continue; let top = true; for (let k = i - 14; k <= i + 14 && top; k++) if (steigt[k] > steigt[i] || (steigt[k] === steigt[i] && k < i)) top = false; if (top) an.push(i); }
+  // Gebundene Töne haben keinen Anschlag, aber einen neuen Ton: dort zählt die gehörte Note
+  for (const t of toene) { const i = Math.round(t * SR / HOP); if (i > 4 && i < n - 4 && M[i] > still && !an.some((x) => Math.abs(x - i) < 22)) an.push(i); } an.sort((x, y) => x - y);
+  const weich = new Float32Array(n); for (let i = 0; i < n; i++) weich[i] = M[i] < still && H[i] < still ? 4 : H[i] > M[i] - 4 ? 0.3 : 1 / (1 + Math.abs(steigt[i]) / 5);
+  for (const i of an) for (let k = Math.max(0, i - 9); k < Math.min(n, i + 9); k++) weich[k] = Math.min(weich[k], 0.15);
+  return { an: an.map((i) => (i + 0.5) * HOP / SR), weich, steigt };
+}
+function silbenkarte(l, r, karte, toene) {
+  const { an, weich } = silben(l, r, toene), dt = HOP / SR; let k = 0;
+  const ziel = (t) => { while (k > 0 && karte[k][0] > t) k--; while (k < karte.length - 2 && karte[k + 1][0] <= t) k++; const [a0, b0] = karte[k], [a1, b1] = karte[k + 1]; return b0 + (t - a0) * (b1 - b0) / (a1 - a0 || 1); };
+  const A = [karte[0][0], ...an.filter((t) => t > karte[0][0] + 0.03 && t < karte[karte.length - 1][0] - 0.03), karte[karte.length - 1][0]], aus = [[A[0], ziel(A[0])]];
+  for (let j = 1; j < A.length; j++) {
+    const von = A[j - 1], bis = A[j], b0 = aus[aus.length - 1][1], soll = Math.max(0.01, ziel(bis) - b0), i0 = Math.floor(von / dt), i1 = Math.max(i0 + 1, Math.floor(bis / dt)), teil = (i) => Math.min(bis, (i + 1) * dt) - Math.max(von, i * dt);
+    const tempo = (i, x) => { const w = weich[i] ?? 4; return Math.max(w > 2 ? 0.1 : 0.5, Math.min(w > 2 ? 12 : 3.2, 1 + x * (x < 0 && w < 0.5 ? w + 0.25 : w))); }, summe = (x) => { let s = 0; for (let i = i0; i <= i1; i++) { const t = teil(i); if (t > 0) s += t * tempo(i, x); } return s; };
+    let u = -7, o = 40; for (let i = 0; i < 30; i++) { const m = (u + o) / 2; if (summe(m) < soll) u = m; else o = m; } const f = soll / summe(o); let s = b0, vor = null;
+    for (let i = i0; i <= i1; i++) { const t = teil(i); if (t <= 0) continue; const v = tempo(i, o) * f; s += t * v; const e = Math.max(von, i * dt) + t; if (vor !== null && Math.abs(v - vor) < 0.004) aus.pop(); aus.push([e, s]); vor = v; }
+    aus[aus.length - 1] = [bis, b0 + soll];
+  }
+  return aus;
+}
 // Phase-Vocoder: beide Kanäle in einer komplexen FFT (links real, rechts imaginär)
 function vocoder(l, r, weg) {
   const n = l.length, soll = weg.laenge, frames = Math.ceil(soll / HS) + 1, laenge = frames * HS + N; let posAlt = 0;
@@ -107,7 +136,8 @@ function umtasten(x, v) {
   return y;
 }
 
-function ziehe({ l, r, tempo = 1, halbtoene = 0, art, karte }) {
+function ziehe({ l, r, tempo = 1, halbtoene = 0, art, karte, toene }) {
+  if (toene) karte = silbenkarte(l, r, karte, toene);
   const v = art === 'wsola' ? 1 : 2 ** (halbtoene / 12);
   if (!karte && tempo === 1 && v === 1) return [l, r];
   const weg = () => wegVon(v / tempo, karte, l.length, v);
@@ -115,5 +145,5 @@ function ziehe({ l, r, tempo = 1, halbtoene = 0, art, karte }) {
   let [L, R] = vocoder(l, r, weg()); if (v !== 1) { L = umtasten(L, v); R = umtasten(R, v); }
   return [L, R];
 }
-if (typeof module !== 'undefined') module.exports = { ziehe };
+if (typeof module !== 'undefined') module.exports = { ziehe, silben, silbenkarte };
 else self.onmessage = (e) => { const [L, R] = ziehe(e.data); self.postMessage({ id: e.data.id, l: L, r: R }, [L.buffer, R.buffer]); };
