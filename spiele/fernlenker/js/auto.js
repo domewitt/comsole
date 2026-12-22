@@ -1,5 +1,6 @@
 // Ein ferngesteuerter Buggy: Modell (Karosse, Stollenreifen, Federung, Antenne) und Fahrphysik.
 // Gerechnet wird in Einheiten: Das Auto ist 2,4 lang. Vorne ist +z im Modell, der Winkel dreht um die Hochachse.
+import { fallkraft } from './flug.js';
 import * as THREE from 'three';
 import * as T from './textur.js';
 import { finde, punktBei } from './strecken.js';
@@ -141,6 +142,7 @@ export class Auto {
   // ein = { lenk -1..1 (rechts +), gas 0..1, bremse 0..1 }. Gibt Ereignisse zurück (Bande, Turbo, Landung)
   schritt(st, ein, dt, spielZeit) {
     const P = PHYSIK, ev = {}, ty = this.typ;
+    this.gas = ein.gas; this.schrammt = Math.max(0, (this.schrammt || 0) - dt * 9); // für den Ton (motor.js)
     // Klasse der Schwierigkeitsstufe (wie die Hubraum-Klassen bei Kart-Rennen): alles schneller, dafür lenkt
     // und greift das Auto etwas stärker, damit die Kurven noch zu schaffen sind, wenn man rechtzeitig bremst.
     const kl = this.klasse || 1, vBasis = P.vmax * kl;
@@ -242,7 +244,7 @@ export class Auto {
     // Bande
     // Die Bande steht an Kiesbetten weiter außen. Vom Kies zurück auf die Bahn geht es über die Querwand am Ende weich hinein
     const weit = info.quer > 0 ? st.grenzeR[info.i] : st.grenzeL[info.i], grenze = weit - P.radius * 0.8;
-    if (Math.abs(info.quer) > grenze - 0.12 && this.boden) { const f = 1 - BANDE_REIBUNG * dt; this.vx *= f; this.vz *= f; } // schrammt an der Bande
+    if (Math.abs(info.quer) > grenze - 0.12 && this.boden) { const f = 1 - BANDE_REIBUNG * dt; this.vx *= f; this.vz *= f; this.schrammt = 1; } // schrammt an der Bande
     if (Math.abs(info.quer) > grenze - 0.12) { // berührt die Bande: Der Drift-Turbo ist weg
       if (this.driftZeit > 0.4) ev.driftWeg = true;
       this.driftZeit = 0; this.driftHin = true;
@@ -276,7 +278,9 @@ export class Auto {
     // Höhe: Schwerkraft, Boden folgen, über Kuppen abheben
     const bodenV = (info.hoehe - (this.bodenVorher ?? info.hoehe)) / Math.max(dt, 1e-3);
     this.bodenVorher = info.hoehe;
-    this.vy -= P.schwere * dt;
+    // Vor Kurven rechtzeitig landen (flug.js). Wer von einer Waffe hochgeworfen wird, fällt normal
+    const fall = this.dreh > 0 || this.rutsch > 0 || this.blase > 0 || this.falsch > 0.3 ? P.schwere : fallkraft(P.schwere, st.gerade[info.i], Math.hypot(this.vx, this.vz), this.vy, (weg) => this.y - st.P[(info.i + Math.round(weg / st.L * st.N)) % st.N].y);
+    this.vy -= fall * dt;
     this.y += this.vy * dt;
     if (this.y <= info.hoehe) {
       if (!this.boden && this.vy < -12) ev.landung = -this.vy;
