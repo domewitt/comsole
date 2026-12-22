@@ -94,6 +94,12 @@ function ereignisse() {
     case 'helfer': Ton.effekt('helfer', a[0]); break;
     case 'flutvoll': an(a[0], { a: art }); if (a[0] === 'ich') Ton.effekt('flutvoll'); break;
     case 'super': Ton.effekt(a[1] === 'flut' ? 'flut' : 'superwaffe'); Bild.ruettle(.7); Bild.tafel(a[2].toUpperCase() + '!', '#d9f8ff'); break;
+    case 'kreuz': { const [ids, was, , , neu] = a, name = MISCHUNG[was].name; Ton.effekt('kreuz'); if (neu) { merke(); Bild.tafel(`Neue Mischung: ${name}! (${neu} von ${MISCH_ZAHL})`, MISCHUNG[was].farbe); } for (const id of ids) an(id, { a: art, t: name + '!' }); break; }
+    case 'dampf': for (let i = 0; i < 7; i++) Bild.dazu('rauch', a[0] + zufall(-1, 1) * a[2] * .7, a[1] + zufall(-.6, .6) * a[2], .75, { r: a[2] * .42, farbe: '#ffffff' }); Ton.effekt('dampf'); break;
+    case 'allevoll': Ton.effekt('allevoll'); Bild.tafel('Alle voll: Zusammen reißen!', '#d9b8ff'); for (const id of a[0]) an(id, { a: art }); melde(true); break;
+    case 'mitreissen': Bild.tafel(''); Ton.effekt('mitreissen'); for (const id of a[1]) an(id, { a: art }); for (const id of a[2]) an(id, { a: 'warte' }); break;
+    case 'gemeinsam': Ton.effekt('gemeinsam'); Bild.ruettle(1); Bild.blende(); Bild.tafel(a[2].toUpperCase() + '!', '#ffe27a'); for (const id of a[0]) an(id, { a: art, t: a[2] + '!' }); melde(true); break;
+    case 'aufprall': Bild.ruettle(1); Ton.effekt('aufprall'); for (const q of [-1, 0, 1]) Bild.dazu('rauch', a[0] + q * 170, a[1], .7, { r: 110, farbe: '#ead2a0' }); Bild.dazu('ring', a[0], a[1], .5, { r: 700, farbe: '#ffe27a' }); Bild.spritzer(a[0], a[1], 26, 2, '#f0c878'); break;
     case 'kiste': { const [id, was, x, y, text] = a; Bild.spritzer(x, y, 16, .9, '#ffe27a'); Bild.tafel(text, '#ffe27a'); Ton.effekt(was === 'disko' ? 'disko' : 'kiste'); an(id, { a: art, t: text }); break; }
     case 'wechsel': { const w = sp.k.waffe(a[1]); Ton.effekt('wechsel'); if (a[0] === 'ich') Bild.tafel(w.name); break; }
     case 'geschafft': Ton.effekt('geschafft'); Bild.tafel(perfekt(sp) ? 'Perfekt!' : 'Welle geschafft!', '#ffe27a'); break;
@@ -104,7 +110,7 @@ function ereignisse() {
     case 'klatsch': Bild.spritzer(a[0], a[1], 12, 1, '#f6f6ea'); Bild.ruettle(.4); Ton.effekt('klatsch'); break;
     case 'geklaut': Bild.tafel(a[0] > 1 ? a[0] + ' Brötchen geklaut!' : 'Brötchen geklaut!', '#ff9d86'); Ton.effekt('geklaut'); break;
     case 'schrei': Ton.effekt('schrei', a[1] * 1.6 - .8, a[0]); break;
-    case 'tuut': Ton.effekt('tuut'); Bild.ruettle(.4); Bild.tafel('TUUUT! Alles fallen gelassen'); break;
+    case 'tuut': Ton.effekt('tuut'); Bild.ruettle(.4); if (!a[0]) Bild.tafel('TUUUT! Alles fallen gelassen'); break;
     case 'gross': Ton.effekt('gross'); Bild.ruettle(.3); break;
     case 'ton': Ton.effekt(a[0]); break;
     default: Ton.effekt(art);
@@ -153,6 +159,7 @@ function lies(dt) {
 
 // ---------- Menüs ----------
 const HILFE_HANDY = '<dl><dt>Zielen</dt><dd>Oberkante des Handys zum Bildschirm</dd><dt>Halten</dt><dd>Dauerfeuer</dd><dt>‹ ›</dt><dd>Waffe wechseln</dd><dt>Nach hinten reißen</dt><dd>Superwaffe, sobald sie voll ist</dd></dl>';
+const HILFE_ZUSAMMEN = '<dl><dt>Kreuzfeuer</dt><dd>Zu zweit auf dieselbe Möwe: Eure Waffen verschmelzen</dd><dt>Alle voll?</dt><dd>Zusammen nach hinten reißen</dd></dl>';
 const HILFE_SCHIRM = () => (touch ? '<dl><dt>Halten</dt><dd>Dauerfeuer</dd><dt>Knöpfe unten</dt><dd>Superwaffe und Waffenwechsel</dd></dl>' : '<dl><dt>Maus halten</dt><dd>Dauerfeuer</dd><dt>Mausrad</dt><dd>Waffe wechseln</dd><dt>Rechtsklick</dt><dd>Superwaffe, sobald sie voll ist</dd></dl>');
 function knoepfe(liste) { for (const [t, f, art] of liste) { const b = document.createElement('button'); b.textContent = t; if (art) b.className = art; b.onclick = f; $('tafel').append(b); } $('tafel').querySelector('button')?.focus({ preventScroll: true }); }
 function tafelNeu() {
@@ -160,7 +167,7 @@ function tafelNeu() {
   if (!an) return;
   if (zustand === 'titel' && schirm) {
     const da = [...geraete.keys()], ohne = runde.spieler.filter((p) => p !== runde.ich && !geraete.has(p));
-    t.innerHTML = `<h1>Möwenschiss</h1><p>Die Möwen wollen die Fischbrötchen und rüsten auf. Du auch: selber schießen, bis die Welt untergeht, oder eine Festung bauen, die das für dich erledigt.</p>${da.length ? HILFE_HANDY : HILFE_SCHIRM()}<p id="leute">${da.length ? 'Am Abzug: ' + da.map((p) => sauber(nameVon(p)) + (geraete.get(p).kal ? ' (schießt sich ein)' : '')).join(', ') + '. Zielt auf den Knopf und drückt ab.' : ohne.length ? 'Verbunden: ' + ohne.map((p) => sauber(nameVon(p))).join(', ') + '. Auf dem Handy „Waffe einschalten“ tippen.' : 'Mit dem Handy zielen: über MULTIPLAYER verbinden, dann wird es zur Waffe.'}${bau.beste > 1 ? '<br>Höchste Welle: ' + bau.beste : ''}</p>`; const weiter = bau.beste > 1 || bau.federn > 0; knoepfe([[weiter ? 'Weiter: Welle ' + bau.welle : 'Los geht’s', () => los()], ...(weiter ? [['Neuer Aufstieg', () => sicher('Ganz von vorn? Waffen, Abwehr und Federn sind dann weg.', () => { bau = neuerBau(); merke(); los(); }), 'leise']] : [])]);
+    t.innerHTML = `<h1>Möwenschiss</h1><p>Die Möwen wollen die Fischbrötchen und rüsten auf. Du auch: selber schießen, bis die Welt untergeht, oder eine Festung bauen, die das für dich erledigt.</p>${da.length ? HILFE_HANDY : HILFE_SCHIRM()}${da.length > 1 ? HILFE_ZUSAMMEN : ''}<p id="leute">${da.length ? 'Am Abzug: ' + da.map((p) => sauber(nameVon(p)) + (geraete.get(p).kal ? ' (schießt sich ein)' : '')).join(', ') + '. Zielt auf den Knopf und drückt ab.' : ohne.length ? 'Verbunden: ' + ohne.map((p) => sauber(nameVon(p))).join(', ') + '. Auf dem Handy „Waffe einschalten“ tippen.' : 'Mit dem Handy zielen: über MULTIPLAYER verbinden, dann wird es zur Waffe.'}${bau.beste > 1 ? '<br>Höchste Welle: ' + bau.beste : ''}</p>`; const weiter = bau.beste > 1 || bau.federn > 0; knoepfe([[weiter ? 'Weiter: Welle ' + bau.welle : 'Los geht’s', () => los()], ...(weiter ? [['Neuer Aufstieg', () => sicher('Ganz von vorn? Waffen, Abwehr und Federn sind dann weg.', () => { bau = neuerBau(); merke(); los(); }), 'leise']] : [])]);
   } else if (zustand === 'titel') { t.innerHTML = `<h1>Dein Handy ist die Waffe</h1>${HILFE_HANDY}<p>Zuerst schießt du dich auf zwei Ecken des Bildschirms ein. Setz oder stell dich so hin, wie du spielen willst.</p>`; knoepfe([['Waffe einschalten', spritzeAn], ['Lieber Bildschirm sein', () => nimm(runde.ich, anspruch + 1), 'leise']]); }
   else if (zustand === 'pause') { t.innerHTML = '<h2>Pause</h2>' + (schirm ? (geraete.size ? HILFE_HANDY : HILFE_SCHIRM()) : HILFE_HANDY); knoepfe(schirm ? [['Weiterspielen', menueUm], ['Neu beginnen', () => sicher('Welle ' + bau.welle + ' von vorn?', () => los()), 'leise'], ['Zum Hauptmenü', zumTitel, 'leise']] : [['Weiterspielen', menueUm], ['Neu einschießen', () => { menueUm(); Spritze.neuEinschiessen(); }, 'leise'], ['Pause für alle', () => { runde.sende({ k: 'pause' }, schirmPlatz ?? undefined); menueUm(); }, 'leise'], ['Zum Hauptmenü', zumTitel, 'leise']]); }
   else if (zustand === 'laden') ladenNeu();
@@ -170,7 +177,7 @@ const BILDER = new Map(), bildFuer = (o) => { const id = o.geheim ? '?' : o.art 
 function ladenNeu(wieder = null) {
   const t = $('tafel'), w = letzteWelle, leute = [...sp.spieler.values()].sort((a, b) => b.punkte - a.punkte), k = sp.k;
   const hoehe = wieder && !wieder.startsWith('f-') ? t.querySelector('.regal')?.scrollTop || 0 : 0;
-  t.innerHTML = `<div class="kopf"><h2>${w.gut ? (w.perfekt ? 'Perfekt!' : 'Welle ' + w.welle + ' geschafft') : 'Alle Brötchen weg!'}</h2><b class="federn">${zahlKurz(bau.federn)}</b>${bau.eier || Object.keys(bau.l).length ? `<b class="federn eier">${bau.eier}</b>` : ''}</div><p>${w.gut ? (w.sprung ? `So gut, dass ${leute.length > 1 ? 'ihr' : 'du'} ${w.sprung === 1 ? 'eine Welle' : w.sprung + ' Wellen'} ${leute.length > 1 ? 'überspringt' : 'überspringst'}. ` : '') + 'Bonus: ' + zahlKurz(w.bonus) + ' Federn. ' : 'Die Federn bleiben. Rüste auf und versuch es nochmal. '}<span class="kraft">Du: ${zahlKurz(k.eigenDps())} Schaden/s · Abwehr: ${zahlKurz(k.abwehrDps())}/s</span>${leute.length > 1 ? '<br>' + leute.map((s) => sauber(nameVon(s.id)) + ' ' + zahlKurz(s.punkte)).join(' · ') : ''}</p><div class="faecher"></div><div class="regal"></div>`;
+  t.innerHTML = `<div class="kopf"><h2>${w.gut ? (w.perfekt ? 'Perfekt!' : 'Welle ' + w.welle + ' geschafft') : 'Alle Brötchen weg!'}</h2><b class="federn">${zahlKurz(bau.federn)}</b>${bau.eier || Object.keys(bau.l).length ? `<b class="federn eier">${bau.eier}</b>` : ''}</div><p>${w.gut ? (w.sprung ? `So gut, dass ${leute.length > 1 ? 'ihr' : 'du'} ${w.sprung === 1 ? 'eine Welle' : w.sprung + ' Wellen'} ${leute.length > 1 ? 'überspringt' : 'überspringst'}. ` : '') + 'Bonus: ' + zahlKurz(w.bonus) + ' Federn. ' : 'Die Federn bleiben. Rüste auf und versuch es nochmal. '}<span class="kraft">Du: ${zahlKurz(k.eigenDps())} Schaden/s · Abwehr: ${zahlKurz(k.abwehrDps())}/s</span>${leute.length > 1 ? '<br>' + leute.map((s) => sauber(nameVon(s.id)) + ' ' + zahlKurz(s.punkte)).join(' · ') + ` · Kreuzfeuer: ${Object.keys(bau.m).length} von ${MISCH_ZAHL} Mischungen entdeckt` : ''}</p><div class="faecher"></div><div class="regal"></div>`;
   for (const [id, name] of FAECHER) { const b = document.createElement('button'), n = kaufbar(bau, id); b.className = 'fach' + (id === fach ? ' offen' : ''); b.dataset.id = 'f-' + id; b.innerHTML = name + (n ? `<em>${n}</em>` : ''); b.onclick = () => { fach = id; ladenNeu('f-' + id); }; t.querySelector('.faecher').append(b); }
   for (const o of angebot(bau, fach)) {
     const b = document.createElement('button'), zuTeuer = o.geheim || (!o.da && o.preis > (o.eier ? bau.eier : bau.federn)); b.className = `ware ${o.art}${o.an ? ' an' : ''}${zuTeuer ? ' teuer' : ''}${o.geheim ? ' geheim' : ''}`; b.dataset.id = o.art + '-' + (o.geheim ? '?' : o.id);
@@ -209,11 +216,11 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && zu
 const rund = (v) => Math.round(v * 1e4) / 1e4; let gesendet = 0, uhr = 0, gemeldet = 0;
 function melde(sofort) { // Stand an die Handys
   if (!mehrere() || !binSchirm()) return; const s0 = superName().slice(0, -1);
-  for (const p of geraete.keys()) { const s = sp.spieler.get(p), w = sp.k.waffe(s ? s.waffe : bau.waffe), d = { k: 'st', z: zustand, p: s ? zahlKurz(s.punkte) : '0', f: s ? rund(s.flut) : 0, w: w.id, t: rund(w.takt * (sp.rausch.tempo > 0 ? 2 : 1)), n0: w.name, s0, v: besitzt(bau).length }; sofort ? runde.sende(d, p) : runde.funke(d, p); }
+  for (const p of geraete.keys()) { const s = sp.spieler.get(p), w = sp.k.waffe(s ? s.waffe : bau.waffe), d = { k: 'st', z: zustand, p: s ? zahlKurz(s.punkte) : '0', f: s ? rund(s.flut) : 0, w: w.id, t: rund(w.takt * (sp.rausch.tempo > 0 ? 2 : 1)), n0: w.name, s0, v: besitzt(bau).length, g: sp.allevoll ? 1 : 0 }; sofort ? runde.sende(d, p) : runde.funke(d, p); }
 }
 function kreuze() {
-  const l = [], jetzt = performance.now(), flut = (id) => (zustand === 'spiel' && sp.spieler.get(id)?.flut) || 0; for (const [p, g] of geraete) if (!g.kal) l.push({ id: p, x: g.x, y: g.y, haelt: zustand === 'spiel' && g.haelt && jetzt - g.zuletzt < 400, flut: flut(p), farbe: farbeVon(p), name: nameVon(p), tipp: superName() + ' Handy nach hinten reißen' });
-  if (zustand === 'spiel' && (eigen.maus || eigen.gezeigt > sp.zeit - 1) && (!geraete.size || eigen.gezeigt > sp.zeit - 2.5)) l.push({ id: 'ich', x: eigen.x, y: eigen.y, haelt: eigen.haelt, flut: flut('ich'), farbe: '#ffffff', name: '', tipp: touch ? '' : eigen.tipp, ruhig: !eigen.maus });
+  const l = [], jetzt = performance.now(), zus = sp.gemein ? 'Reiß mit!' : sp.allevoll ? 'Alle zusammen reißen!' : '', flut = (id) => (zustand === 'spiel' && sp.spieler.get(id)?.flut) || 0; for (const [p, g] of geraete) if (!g.kal) l.push({ id: p, x: g.x, y: g.y, haelt: zustand === 'spiel' && g.haelt && jetzt - g.zuletzt < 400, flut: flut(p), farbe: farbeVon(p), name: nameVon(p), tipp: zus || superName() + ' Handy nach hinten reißen' });
+  if (zustand === 'spiel' && (eigen.maus || eigen.gezeigt > sp.zeit - 1) && (!geraete.size || eigen.gezeigt > sp.zeit - 2.5)) l.push({ id: 'ich', x: eigen.x, y: eigen.y, haelt: eigen.haelt, flut: flut('ich'), farbe: '#ffffff', name: '', tipp: touch ? '' : zus || eigen.tipp, ruhig: !eigen.maus });
   return l;
 }
 function schritt(dt) {
@@ -223,7 +230,7 @@ function schritt(dt) {
   }
   const j = performance.now(); for (const g of geraete.values()) { const a = 1 - Math.exp(-dt / .028); g.x += (g.zx - g.x) * a; g.y += (g.zy - g.y) * a; }
   for (const s of sp.spieler.values()) s.von = reihe(s.id);
-  { const r = Bild.rahmen(); sp.vw = r.vw; sp.oben = r.oben; } dauerkauf(dt); if (zustand !== 'pause') { const l = kreuze().filter((k) => !k.ruhig); if (zustand === 'titel') { sp.zeit += dt; umher(dt, l); } else { spielSchritt(sp, dt, l); if (zustand === 'spiel' && sp.aus > 1.5) welleVorbei(); } ereignisse(); }
+  { const r = Bild.rahmen(); sp.vw = r.vw; sp.oben = r.oben; } dauerkauf(dt); if (zustand !== 'pause') { const l = kreuze().filter((k) => !k.ruhig); if (zustand === 'titel') { sp.zeit += dt; umher(dt, l); } else { spielSchritt(sp, dt, l); if (zustand === 'spiel' && sp.aus > 1.5 && !sp.supers.some((f) => f.leute)) welleVorbei(); } ereignisse(); }
   if (touch) { const s = zustand === 'spiel' && sp.spieler.get('ich'); $('flut').hidden = !(s && s.flut >= 1); $('waffe').hidden = !(s && besitzt(bau).length > 1); if (s) { const n = sp.k.waffe(s.waffe).name + ' ›', f = superName(); if ($('waffe').textContent !== n) $('waffe').textContent = n; if ($('flut').textContent !== f) $('flut').textContent = f; } }
   if (zustand !== 'spiel') { const treff = new Set(kreuze().map((k) => knopfBei(k.x, k.y))); for (const b of $('tafel').querySelectorAll('button')) b.classList.toggle('ziel', treff.has(b)); }
   if ((gemeldet += dt) > .4) { gemeldet = 0; melde(false); }
@@ -233,8 +240,8 @@ let umherUhr = 0; function umher(dt, l) { // Titelbild: ein paar Möwen fliegen 
 }
 function zeichne(dt) {
   if (!binSchirm()) { Bild.groesse(); Spritze.male(Bild.x, Bild.dpr, uhr, farbeVon(runde.ich), nameVon(runde.ich), schirmPlatz !== null); Bild.maleKreuze([], []); return; }
-  const k = kreuze(), leute = [...sp.spieler.values()].map((s) => ({ name: nameVon(s.id), punkte: s.punkte, farbe: farbeVon(s.id) }));
-  const ich = sp.spieler.get('ich'); Bild.male(sp, { dt: zustand === 'pause' ? 0 : dt, anzeige: zustand === 'titel' ? null : leute, waffe: ich && !touch && zustand === 'spiel' ? sp.k.waffe(ich.waffe).name : '' });
+  const k = kreuze(), leute = [...sp.spieler.values()].map((s) => ({ id: s.id, name: nameVon(s.id), punkte: s.punkte, farbe: farbeVon(s.id) }));
+  const ich = sp.spieler.get('ich'); Bild.male(sp, { farbe: farbeVon, dt: zustand === 'pause' ? 0 : dt, anzeige: zustand === 'titel' ? null : leute, waffe: ich && !touch && zustand === 'spiel' ? sp.k.waffe(ich.waffe).name : '' });
   const scheiben = []; for (const [p, g] of geraete) if (g.kal) { const [x, y] = Spritze.ECKEN[g.kal - 1]; scheiben.push({ x, y, farbe: farbeVon(p), name: nameVon(p) }); } Bild.maleKreuze(k, scheiben, k.length > 1);
 }
 let letzte = 0;

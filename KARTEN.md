@@ -19,7 +19,7 @@ Jedes Spiel, das als CoMsole-Karte gepresst wurde, mit dem neuesten Stand. Wer e
 | Teekesselchen | `teekesselchen` | 0.2 | CoMsole | Minispiele 12 | 3–8 (Runde) | Party | 0,7 MB (Light) | eigene | [spiele/karten/teekesselchen.spiel.png](spiele/karten/teekesselchen.spiel.png) (Entwurf) |
 | Handshake | `handshake` | 1.0 | Dominik | Werkstatt 2 | 1 | Musik (braucht Internet) | 0,9 MB (Light) | eigene | [spiele/karten/handshake.spiel.png](spiele/karten/handshake.spiel.png) |
 | Fernlenker | `fernlenker` | 3.3 | Dominik | Werkstatt 3 | 1–8 (Runde) | Rennen | 5,4 MB (Light) | Steuerkreuz | [spiele/karten/fernlenker.spiel.png](spiele/karten/fernlenker.spiel.png) (Quelltext: [spiele/fernlenker](spiele/fernlenker)) |
-| Möwenschiss | `moewenschiss` | 0.3 | Dominik | – | 1–6 (Runde: Laptop ist Bildschirm, Handys zielen) | Shooter | 1,1 MB (Light) | eigene | [spiele/karten/moewenschiss.spiel.png](spiele/karten/moewenschiss.spiel.png) (Entwurf, Quelltext: [spiele/moewenschiss](spiele/moewenschiss)) |
+| Möwenschiss | `moewenschiss` | 0.4 | Dominik | – | 1–6 (Runde: Laptop ist Bildschirm, Handys zielen) | Shooter | 1,1 MB (Light) | eigene | [spiele/karten/moewenschiss.spiel.png](spiele/karten/moewenschiss.spiel.png) (Entwurf, Quelltext: [spiele/moewenschiss](spiele/moewenschiss)) |
 
 Die Nummern der Minispiele folgen der Reihenfolge, in der die Spiele entstanden sind. Jede Nummer gibt es nur einmal.
 

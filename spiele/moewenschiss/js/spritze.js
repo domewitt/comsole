@@ -6,7 +6,7 @@
 const Spritze = (() => {
   const ECKEN = [[.1, .16], [.9, .84]], VORHIN = 65; // Beim Tippen ruckt das Handy: Es gilt, wohin es kurz davor gezeigt hat
   const z = { x: .5, y: .5, haelt: false, stufe: 'aus', sensor: false }; // stufe: aus | warte | ecke1 | ecke2 | an
-  let gier = null, nick = 0, roll = 0, eich = null, erste = null, verlauf = [], hinweis = '', meldung = null, druck = 0, treffer = 0, status = { p: 0, z: '', f: 0 }, wischer = new Map(), takt = 0, ruck = 0, beiSchuss = () => {}, beiStufe = () => {}, beiFlut = () => {}, beiWechsel = () => {};
+  let gier = null, nick = 0, roll = 0, eich = null, erste = null, verlauf = [], hinweis = '', meldung = null, druck = 0, treffer = 0, status = { p: 0, z: '', f: 0 }, wischer = new Map(), takt = 0, ruck = 0, los = 0, beiSchuss = () => {}, beiStufe = () => {}, beiFlut = () => {}, beiWechsel = () => {};
   const winkel = (a) => ((a % 360) + 540) % 360 - 180, rad = Math.PI / 180;
   // Ein-Euro-Filter: ruhig beim Stillhalten, flink beim Schwenken
   const filter = (ruhe, flink) => { let w = null, dw = 0, t0 = 0; const f = (v, t) => { if (w === null) { w = v; t0 = t; return v; } const dt = Math.max(.004, Math.min(.1, (t - t0) / 1000)), a = (g) => 1 / (1 + 1 / (6.283 * g * dt)); t0 = t; dw += ((v - w) / dt - dw) * a(1.2); w += (v - w) * a(ruhe + flink * Math.abs(dw)); return w; }; f.neu = () => (w = null); return f; };
@@ -28,7 +28,7 @@ const Spritze = (() => {
     if (d && d.alpha !== null && d.alpha !== undefined) k = Math.max(k, Math.max(Math.abs(d.alpha), Math.abs(d.beta)) / 480); if (k >= 1) flute();
   }
   const vollLaut = () => status.f >= 1 && status.z === 'spiel';
-  function flute() { if (z.stufe !== 'an' || !vollLaut() || performance.now() - ruck < 900) return; ruck = performance.now(); status.f = 0; treffer = 1; sage((status.s0 || 'Flutwelle') + '!', '#d9f8ff'); Ton.effekt(status.s0 === 'Flutwelle' ? 'flut' : 'superwaffe'); try { navigator.vibrate && navigator.vibrate([60, 40, 120]); } catch { /* egal */ } beiFlut(); }
+  function flute() { if (z.stufe !== 'an' || !vollLaut() || performance.now() - ruck < 900) return; ruck = performance.now(); status.f = 0; los = 0; treffer = 1; sage((status.s0 || 'Flutwelle') + '!', '#d9f8ff'); Ton.effekt(status.s0 === 'Flutwelle' ? 'flut' : 'superwaffe'); try { navigator.vibrate && navigator.vibrate([60, 40, 120]); } catch { /* egal */ } beiFlut(); }
   const vorhin = () => { const t = performance.now() - VORHIN; let l = verlauf[0]; for (const v of verlauf) if (v[0] <= t) l = v; return l; };
   const punkt = (g, n) => [klemm(.5 - (g - eich.g) / eich.breit, -.04, 1.04), klemm(.5 - (n - eich.n) / eich.hoch, -.04, 1.04)];
   function stufe(s) { z.stufe = s; beiStufe(s); }
@@ -67,12 +67,13 @@ const Spritze = (() => {
   function hoch(e) { if (z.hand === e.pointerId) { z.hand = null; z.haelt = false; } const w = wischer.get(e.pointerId); wischer.delete(e.pointerId); if (w && e.type === 'pointerup' && w.weg < 12 && e.timeStamp - w.t < 260 && !wischer.size) schiesse(z.x, z.y); }
   // ---------- Schritt ----------
   function schritt(dt) {
-    druck = Math.max(0, druck - dt * 6); treffer = Math.max(0, treffer - dt * 2.2); if (meldung && (meldung.t -= dt) <= 0) meldung = null;
+    los = Math.max(0, los - dt); druck = Math.max(0, druck - dt * 6); treffer = Math.max(0, treffer - dt * 2.2); if (meldung && (meldung.t -= dt) <= 0) meldung = null;
     if (z.stufe !== 'an') { z.haelt = false; return; } if (z.haelt && status.z === 'spiel' && (takt -= dt) <= 0) knall();
   }
   function sage(t, farbe = '#fff') { meldung = { text: t, farbe, t: 1.1 }; }
+  const brumm = (l) => { try { navigator.vibrate && navigator.vibrate(l); } catch { /* egal */ } };
   function rueck(d) { // Antwort des Bildschirms auf einen Schuss
-    if (d.a === 'treffer') { treffer = 1; sage('+' + d.p + (d.m > 1 ? '  (' + d.m + ' Möwen)' : ''), '#ffe27a'); Ton.effekt(d.s ? 'super' : 'ding'); } else if (d.a === 'flutvoll') { status.f = 1; Ton.effekt('flutvoll'); try { navigator.vibrate && navigator.vibrate([40, 60, 40]); } catch { /* egal */ } } else if (d.a === 'kiste') { sage(d.t, '#ffe27a'); Ton.effekt('kiste'); } else if (d.a === 'putz' && d.p) { sage('Sauber!', '#d9f8ff'); Ton.effekt('sauber'); }
+    if (d.a === 'treffer') { treffer = 1; sage('+' + d.p + (d.m > 1 ? '  (' + d.m + ' Möwen)' : ''), '#ffe27a'); Ton.effekt(d.s ? 'super' : 'ding'); } else if (d.a === 'flutvoll') { status.f = 1; Ton.effekt('flutvoll'); try { navigator.vibrate && navigator.vibrate([40, 60, 40]); } catch { /* egal */ } } else if (d.a === 'kiste') { sage(d.t, '#ffe27a'); Ton.effekt('kiste'); } else if (d.a === 'kreuz') { sage(d.t, '#ffe27a'); brumm([15, 25, 15, 25, 30]); } else if (d.a === 'allevoll') { status.g = 1; Ton.effekt('allevoll'); brumm([80, 60, 80]); } else if (d.a === 'mitreissen') { los = 1.7; Ton.effekt('mitreissen'); brumm([200, 60, 200, 60, 200]); } else if (d.a === 'warte') { los = 0; sage('Warte auf die anderen …', '#d9f8ff'); } else if (d.a === 'gemeinsam') { los = 0; status.g = 0; treffer = 1; sage(d.t, '#ffe27a'); brumm([300, 80, 300]); } else if (d.a === 'putz' && d.p) { sage('Sauber!', '#d9f8ff'); Ton.effekt('sauber'); }
   }
   // ---------- Bild ----------
   function male(k, dpr, zeit, farbe, name, verbunden) {
@@ -93,12 +94,13 @@ const Spritze = (() => {
     for (const [f, ph, hh] of [['#2f86a0', 0, 7], ['#5ad1e8', 1.7, 0]]) { k.fillStyle = f; k.beginPath(); for (let i = 0; i <= 16; i++) { const a = tx + tw * i / 16; k.lineTo(a, spiegel - hh + (a - m) * neig * Math.min(1, voll * 3) + Math.sin(zeit * (bereit ? 12 : 3) + i * .7 + ph) * (bereit ? 9 : 3.5)); } k.lineTo(tx + tw, ty + th + 5); k.lineTo(tx, ty + th + 5); k.fill(); }
     if (bereit) for (let i = 0; i < 12; i++) { const u = (zeit * 1.3 + i * .37) % 1; k.fillStyle = '#ffffffb0'; k.beginPath(); k.arc(tx + tw * ((i * .381) % 1), ty + th * (1 - u * voll), 4 + (i % 3) * 3, 0, 7); k.fill(); } k.restore();
     form(k, null, 7, form1); k.strokeStyle = '#ffffff40'; k.lineWidth = 8; k.lineCap = 'round'; k.beginPath(); k.moveTo(tx + 22, ty + 44); k.lineTo(tx + 22, ty + th * .6); k.stroke(); k.restore();
-    if (bereit) { const g = Math.min(34, b * .082); T((status.s0 || 'Flut') + '!', ty + th * .3, Math.min(g * 1.5, tw * 1.45 / (status.s0 || 'Flut').length), '#fffaf0', 800); T('Nach hinten reißen', ty + th * .52, g * .72, TINTE, 800); const u = zeit * 1.6 % 1; k.save(); k.globalAlpha = 1 - u; k.strokeStyle = '#fffaf0'; k.lineWidth = 9; k.lineJoin = 'round'; for (const q of [0, 26]) { k.beginPath(); k.moveTo(m - 30, ty + th * .82 + q * .6 - u * 18 + 14); k.lineTo(m, ty + th * .82 + q * .6 - u * 18 - 10); k.lineTo(m + 30, ty + th * .82 + q * .6 - u * 18 + 14); k.stroke(); } k.restore(); }
+    if (bereit) { const g = Math.min(34, b * .082); T((status.s0 || 'Flut') + '!', ty + th * .3, Math.min(g * 1.5, tw * 1.45 / (status.s0 || 'Flut').length), '#fffaf0', 800); T(status.g ? 'Alle zusammen!' : 'Nach hinten reißen', ty + th * .52, g * .72, TINTE, 800); const u = zeit * 1.6 % 1; k.save(); k.globalAlpha = 1 - u; k.strokeStyle = '#fffaf0'; k.lineWidth = 9; k.lineJoin = 'round'; for (const q of [0, 26]) { k.beginPath(); k.moveTo(m - 30, ty + th * .82 + q * .6 - u * 18 + 14); k.lineTo(m, ty + th * .82 + q * .6 - u * 18 - 10); k.lineTo(m + 30, ty + th * .82 + q * .6 - u * 18 + 14); k.stroke(); } k.restore(); }
     else { T(status.s0 || 'Flutwelle', ty + th * .4, Math.min(26, tw * 1.6 / (status.s0 || 'Flutwelle').length), '#fffaf0', 800); T(Math.round(flut * 100) + ' %', ty + th * .55, 40, '#fffaf0', 800); }
     // Abzug
     const ay = h * .775, R = Math.min(b * .33, h * .15); form(k, '#0b2233', 0, (c) => c.ellipse(m, ay + 12, R, R, 0, 0, 7)); form(k, farbe, 6, (c) => c.arc(m, ay + 10 * druck, R, 0, 7)); k.fillStyle = '#ffffff50'; k.beginPath(); k.ellipse(m - R * .3, ay - R * .45 + 10 * druck, R * .36, R * .18, -.5, 0, 7); k.fill(); T(status.z === 'laden' ? 'Kaufen' : 'Halten', ay + 10 * druck, R * .34, TINTE, 800);
     if (laeuft && status.v > 1) for (const q of [-1, 1]) { const a = m + q * b * .425, r = b * .06; form(k, '#fffaf0', 5, (c) => c.roundRect(a - r, ay - h * .06, r * 2, h * .12, 12)); k.strokeStyle = TINTE; k.lineWidth = 6; k.lineCap = k.lineJoin = 'round'; k.beginPath(); k.moveTo(a - q * r * .35, ay - r * .7); k.lineTo(a + q * r * .35, ay); k.lineTo(a - q * r * .35, ay + r * .7); k.stroke(); }
     if (meldung) { k.globalAlpha = Math.min(1, meldung.t * 3); T(meldung.text, h * .595, 30, meldung.farbe, 800); k.globalAlpha = 1; }
+    if (los > 0 && bereit) { k.fillStyle = zeit % .8 < .4 ? '#ffe27a' : '#ff5a3c'; k.fillRect(0, 0, b, h); T('JETZT', h * .4, 90, TINTE, 800); T('Reiß mit!', h * .54, 54, TINTE, 800); }
     T(!verbunden ? 'Suche den Bildschirm …' : status.z === 'pause' ? 'Pause' : status.z === 'laden' ? 'Draufzielen und tippen, halten kauft weiter' : !z.sensor ? (status.n0 ? status.n0 + ' · oben wischen zum Zielen' : 'Oben wischen: zielen · Knopf halten: schießen') : status.n0 || 'Tippen oder halten zum Schießen', h * .965, 15, '#fffaf0c0', 700);
   }
   return { z, ECKEN, an, aus() { z.stufe = 'aus'; z.haelt = false; wischer.clear(); z.hand = null; }, los() { wischer.clear(); z.hand = null; z.haelt = false; }, neuEinschiessen, runter, bewegt, hoch, schritt, rueck, flute, male, setzeStatus(s) { status = s; } };
