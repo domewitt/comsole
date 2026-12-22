@@ -112,8 +112,35 @@
     display: flex; flex-direction: column; line-height: 1.2; }
   #spinWahl button small { font-size: 11px; font-weight: 400; opacity: .8; }
   #spinWahl button.an { background: #ffd84f; color: #2b1a00; }
+  /* Sonderschlag: nur mit der Kraftleiste. Wer mit dem Handy schwingt, wählt ihn im Schwung-Fenster. */
+  #sonderKnopf {
+    --f: #fff; position: fixed; left: calc(env(safe-area-inset-left) + 8px); bottom: calc(env(safe-area-inset-bottom) + 134px); pointer-events: auto;
+    display: flex; align-items: center; gap: 7px; padding: 4px 12px 4px 4px; border-radius: 30px; text-align: left;
+    background: rgba(22, 18, 37, .86); border: 2px solid var(--f); box-shadow: 3px 3px 0 rgba(0,0,0,.5); font-style: italic; transition: opacity .15s;
+  }
+  #sonderKnopf:disabled { opacity: .45; }
+  #sonderStern { width: 42px; height: 42px; flex-shrink: 0; border-radius: 50%; background: var(--f); border: 2px solid #161225; color: #161225; font-size: 24px; font-style: normal; display: flex; align-items: center; justify-content: center; }
+  #sonderText { display: flex; flex-direction: column; line-height: 1.15; }
+  #sonderText b { font-size: 15px; font-weight: 900; }
+  #sonderText small { font-size: 11px; opacity: .85; }
+  #sonderWahl {
+    position: fixed; left: calc(env(safe-area-inset-left) + 8px); bottom: calc(env(safe-area-inset-bottom) + 194px);
+    display: flex; flex-direction: column; gap: 4px; background: rgba(22,18,37,.94); padding: 6px; border-radius: 14px;
+    border: 2px solid #fff; box-shadow: 4px 4px 0 rgba(0,0,0,.5); font-style: italic;
+  }
+  #sonderWahl button { --f: #fff; pointer-events: auto; text-align: left; padding: 7px 12px; border-radius: 10px; font-size: 15px; font-weight: 700; color: var(--f);
+    display: flex; flex-direction: column; line-height: 1.2; }
+  #sonderWahl button small { font-size: 11px; font-weight: 400; color: #fff; opacity: .8; }
+  #sonderWahl button.an { background: var(--f); color: #161225; }
+  #sonderWahl button.an small { color: #161225; }
+  #sonderKnopf:not([hidden]) ~ #hilfe { bottom: calc(env(safe-area-inset-bottom) + 194px); }
+  @media (max-height: 480px) {   /* Handy quer: Der Knopf rückt neben den Spin, die Liste daneben. So bleibt die Aura-Leiste frei. */
+    #sonderKnopf { left: calc(env(safe-area-inset-left) + 164px); bottom: calc(env(safe-area-inset-bottom) + 74px); }
+    #sonderKnopf:not([hidden]) ~ #hilfe { bottom: calc(env(safe-area-inset-bottom) + 138px); }
+    #sonderWahl { left: calc(env(safe-area-inset-left) + 348px); bottom: calc(env(safe-area-inset-bottom) + 74px); }
+  }
   /* Zweites Gerät als Bildschirm: nur zuschauen, nichts bedienen */
-  .fern #schlaegerMinus, .fern #schlaegerPlus, .fern #probe, .fern #schlag, .fern #seite, .fern #hilfe, .fern #spinWahl, .fern #spinKnopf,
+  .fern #schlaegerMinus, .fern #schlaegerPlus, .fern #probe, .fern #schlag, .fern #seite, .fern #hilfe, .fern #spinWahl, .fern #spinKnopf, .fern #sonderWahl, .fern #sonderKnopf,
   .fern #karteWeiter, .fern #karteTitelKnopf { display: none !important; }
   .fern #schlaeger { pointer-events: none; }
   #fernSchwung {
@@ -147,7 +174,7 @@
   /* Während einer Szene gehört das Bild der Szene: Die Anzeige tritt zurück */
   #oben, #unten, #seite, #abstand { transition: opacity .15s; }
   .gesicht #seite, .gesicht #hilfe { opacity: 0 !important; }
-  .kino #spinKnopf, .gesicht #spinKnopf { opacity: 0 !important; }
+  .kino #spinKnopf, .gesicht #spinKnopf, .kino #sonderKnopf, .gesicht #sonderKnopf { opacity: 0 !important; }
   .kino #oben, .kino #unten, .kino #seite, .kino #abstand, .kino #hilfe, .kino #schlagInfo, .kino #meldung { opacity: 0 !important; }
   #schlagInfo {
     position: fixed; left: calc(env(safe-area-inset-left) + 8px); top: calc(env(safe-area-inset-top) + 100px);
@@ -272,6 +299,7 @@
   </div>
   <div id="abstand">Fahne 0 m</div>
   <div id="schlagInfo" style="opacity:0"></div>
+  <button id="sonderKnopf" type="button" title="Sonderschlag wählen" hidden><span id="sonderStern">★</span><span id="sonderText"><b>Sonderschlag</b><small>ohne · tippen</small></span></button>
   <div id="hilfe">Ziehen zum Zielen · Tippen setzt das Ziel</div>
   <div id="meter" hidden><div id="meterFuell"></div><div id="meterVoll"></div><div id="meterMarke"></div></div>
   <div id="seite">
@@ -295,9 +323,11 @@
     <button type="button" data-spin="-1">Backspin<small>höher, bleibt eher liegen</small></button>
     <button type="button" data-spin="-2">Backspin +<small>zieht auf Grün und Fairway zurück</small></button>
   </div>
+  <div id="sonderWahl" hidden></div>
   <div id="meldung"><b></b><span></span></div>
   <canvas id="fernSchwung" hidden></canvas>
 </div>
+
 
 <div id="schwung" hidden>
   <div id="schwungArt">ECHTER SCHLAG</div>
@@ -391,6 +421,10 @@
   <button class="gross zwei" id="karteTitelKnopf" type="button" hidden>Zum Titel</button>
 </div>
 
+<script src="figuren.js"></script>
+<script src="tiere.js"></script>
+<script src="drama.js"></script>
+<script src="details.js"></script>
 <script>
 'use strict';
 // Sayaswing Golf (früher Schwunggolf, die Karten-id bleibt „schwunggolf“): Golf auf drei erfundenen Plätzen
@@ -879,10 +913,10 @@ function lochStarten(nr) {
   zeigeEbene('spiel');
   zustand = 'intro'; introZeit = TEST ? 0.3 : 2.8; ueberblick = false;
   const k = kameraUeberblick(); Object.assign(kam, k);
-  meldung(`Loch ${nr + 1}`, `Par ${loch.par} · ${Math.round(loch.total)} m`, 2.6);
-  if (animeAn && !BILD) reaktionZeigen('start', ehre[0]);
   speichereStand();
   aktualisiereAnzeige();
+  meldung(`Loch ${nr + 1}`, `Par ${loch.par} · ${Math.round(loch.total)} m`, 2.6);
+  if (animeAn && !BILD) reaktionZeigen('start', ehre[0]);
 }
 
 // Wer am weitesten von der Fahne weg ist, ist dran
@@ -907,7 +941,7 @@ function zugBeginnen(nameZeigen) {
   ziel.manuell = false; ziel.weite = 0; ziel.spin = 0; ziel.stil = '';
   ziel.h = standardZiel(sp);
   pk.neu = true;
-  $('#spinWahl').hidden = true;
+  $('#spinWahl').hidden = $('#sonderWahl').hidden = true;
   zustand = 'zielen';
   meter.an = false;
   musikStopp(0.5);
@@ -975,7 +1009,7 @@ function schlagen(kraft, kurve, spinNeu) {
   sp.schlaege++;
   ueberblick = false; freiKam = null;
   letzterPutt = !!s.putter;
-  $('#spinWahl').hidden = true;
+  $('#spinWahl').hidden = $('#sonderWahl').hidden = true;
   weg = [{ x: sp.ball.x, y: sp.ball.y }];
   spur = [];
   const h = ziel.h;
@@ -1052,7 +1086,7 @@ function flugPos(f, u) {
 }
 function flugSchritt(dt) {
   const sp = aktiverSp();
-  flug.t += dt * 1.25;
+  flug.t += dt * 1.25 * dramaTempo();
   const u = Math.min(1, flug.t / flug.T);
   const p = flugPos(flug, u);
   sp.ball.x = p.x; sp.ball.y = p.y; sp.ball.z = p.z;
@@ -1081,9 +1115,10 @@ function baumFaellen(i) {
   if (sendet()) runde.sende({ t: 'faell', i });
   ton('baum'); ton('stil_baum');
   effekt('wort', b.x, b.y, 3, wortAus(['KRACH!', 'ZACK!', 'BAUM FÄLLT!', 'HACK!'], fassungZiehen('lande')));
-  effekt('sand', b.x, b.y, 3);
+  effekt('sand', b.x, b.y, 3); funkenLos('holz', b.x, b.y);
   ruckeln = Math.max(ruckeln, 9);
 }
+let baumPech = false;
 function landen(p, baum) {
   const sp = aktiverSp();
   sp.ball.z = 0;
@@ -1105,10 +1140,10 @@ function landen(p, baum) {
   let auslauf, v0;
   if (baum) {
     auslauf = 1 + Math.random() * 3; dx = -dx; dy = -dy;
-    ton('baum'); meldung('Baum!', '', 1.2);
+    ton('baum'); funkenLos('holz', p.x, p.y); meldung('Baum!', '', 1.2);
     effekt('wort', p.x, p.y, 3, wortAus(['KLONK!', 'TOCK!', 'HOLZ!'], fassungZiehen('lande')));
     ruckeln = Math.max(ruckeln, 8);
-    reaktionZeigen('baum', aktiv);
+    baumPech = true;   // sobald der Ball liegt, meldet sich das Eichhörnchen
   } else {
     auslauf = f.carry * f.schlaeger.roll * AUFPRALL[u] * spinWerte(f.spin || 0).roll;
     if (auslauf < 0) {
@@ -1199,6 +1234,7 @@ function lochPruefen(b, v) {
 }
 function rollenSchritt(dt) {
   const sp = aktiverSp();
+  dt *= dramaTempo();   // Zeitlupe, wenn es am Loch knapp wird
   rollen.t += dt;
   const schritte = Math.ceil(dt * rollen.tempo * 240);
   const h = dt * rollen.tempo / Math.max(1, schritte);
@@ -1214,13 +1250,15 @@ const KNAPP_WEIT = 0.5;   // m: so nah am Loch gilt ein Putt als knapp daneben
 function ballRuht(erg) {
   const sp = aktiverSp();
   let pause = 1.5;
+  const pech = baumPech; baumPech = false;
+  const puttWeit = Math.hypot(sp.vorher.x - loch.fahne.x, sp.vorher.y - loch.fahne.y);
   flug = null; rollen = null;
   if (erg === 'drin') {
     sp.fertig = true; sp.karte[lochNr] = sp.schlaege;
     sp.ball.x = loch.fahne.x; sp.ball.y = loch.fahne.y;
     const name = ergebnisName(sp.schlaege, loch.par);
     // Mit Szenen läuft jetzt der Einloch-Film, er bringt Ton, Musik und das Ergebnis selbst mit
-    if (animeAn) { warten(filmStarten(aktiv, sp.schlaege, loch.par) + 0.1, naechster); return; }
+    if (animeAn) { warten(filmStarten(aktiv, sp.schlaege, loch.par, undefined, undefined, letzterPutt && puttWeit < 0.9) + 0.1, naechster); return; }
     ton('loch');
     if (sp.schlaege - loch.par < 0) { setTimeout(() => ton('jubel'), 350); summe([40, 60, 40]); }
     meldung(name, `${sp.name}: ${sp.schlaege} ${sp.schlaege === 1 ? 'Schlag' : 'Schläge'}`, 2.4);
@@ -1242,15 +1280,15 @@ function ballRuht(erg) {
       }
     }
     sp.ball.x = p.x; sp.ball.y = p.y;
-    ton('platsch');
+    ton('platsch'); { const w = weg[weg.length - 1]; if (w) effekt('wasser', w.x, w.y, 3); }
     meldung('Wasser!', '1 Strafschlag', 1.8);
-    reaktionZeigen('nass', aktiv);
+    if (animeAn) pause = patzerStarten('nass', aktiv) + 0.1; else reaktionZeigen('nass', aktiv);
   } else if (erg === 'aus') {
     sp.schlaege++;
     sp.ball.x = sp.vorher.x; sp.ball.y = sp.vorher.y;
     ton('aus');
     meldung('Aus!', '1 Strafschlag, noch mal von dort', 1.8);
-    reaktionZeigen('aus', aktiv);
+    if (animeAn) pause = patzerStarten('aus', aktiv) + 0.1; else reaktionZeigen('aus', aktiv);
   } else {
     const lage = untergrund(loch, sp.ball.x, sp.ball.y);
     const d = abstandFahne(sp);
@@ -1259,6 +1297,7 @@ function ballRuht(erg) {
     else {
       // Annäherung an die Fahne gelegt oder im Sand gelandet: Das Gesicht dazu
       if (!letzterPutt && lage === 'gruen' && d < 3) { reaktionZeigen('nah', aktiv); pause = 1.9; }
+      else if (animeAn && !letzterPutt && (pech || lage === 'bunker')) pause = patzerStarten(pech ? 'baum' : 'sand', aktiv) + 0.1;
       else if (!letzterPutt && lage === 'bunker') { reaktionZeigen('sand', aktiv); pause = 1.8; }
       meldung(LAGE_NAME[lage], d < 10 ? `noch ${d.toFixed(1).replace('.', ',')} m` : `noch ${Math.round(d)} m`, 1.3);
     }
@@ -1514,7 +1553,7 @@ const IOS_SENSOR = typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMoti
 // g = Beschleunigung mit Schwerkraft [x, y, z], wenn das Handy sie liefert.
 // ---------- Schlagstile ----------
 // Vier Stile, jeder schaltet ein Hindernis aus. Gewählt wird im Schwung-Fenster, dann macht man die Geste nach, die
-// das Handy vormacht. Es gilt immer nur einer.
+// das Handy vormacht. Mit der Kraftleiste wählt man sie über den Knopf „Sonderschlag“. Es gilt immer nur einer.
 const STILE = {
   wasser: { name: 'Wassertänzer', kurz: 'hüpft übers Wasser', geste: 'einmal im Kreis', farbe: '#5cc0ff' },
   baum: { name: 'Baumschläger', kurz: 'fällt Bäume im Weg', geste: 'zweimal hacken', farbe: '#ff8a4a' },
@@ -1860,7 +1899,7 @@ function audioStart() {
   tonSitzung();
   try {
     ac = new (window.AudioContext || window.webkitAudioContext)();
-    hauptLaut = ac.createGain(); hauptLaut.gain.value = 0.7; hauptLaut.connect(ac.destination);
+    hauptLaut = ac.createGain(); hauptLaut.gain.value = 0.7; { const d = ac.createDynamicsCompressor(); d.threshold.value = -8; d.ratio.value = 12; d.attack.value = 0.002; d.release.value = 0.15; hauptLaut.connect(d); d.connect(ac.destination); }   // Begrenzer: Große Momente übersteuern nicht
     rauschen = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
     const d = rauschen.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -2298,7 +2337,10 @@ let ruckeln = 0;         // das Bild wackelt um so viele Punkte
 const letzteFassung = {};
 function fassungZiehen(art) {
   let v;
-  do { v = Math.floor(Math.random() * 3000); } while (v % 3 === letzteFassung[art]);
+  // Beim Film soll auch der Gag wechseln: Er hängt an v / 3, in Listen mit 3, 4 oder 5 Einträgen
+  const q = letzteFassung[art + 'q'];
+  do { v = Math.floor(Math.random() * 3000); } while (v % 3 === letzteFassung[art] || (art === 'film' && q !== undefined && [3, 4, 5].some((n) => Math.floor(v / 3) % n === q % n)));
+  letzteFassung[art + 'q'] = Math.floor(v / 3);
   letzteFassung[art] = v % 3;
   return v;
 }
@@ -2353,12 +2395,14 @@ function szeneStarten(stufe, putt, weiter, fassung) {
 // Der Treffmoment: Ton, Musik, Wackeln
 function schlagTreffer(stufe, putt) {
   if (!fern.an) { ton(putt ? 'putt' : 'schlag'); if (!putt) summe(stufe >= 3 ? [40, 30, 80] : 25); }
+  klangTreffer(stufe, putt);
   musikTreffer(stufe, putt);
   if (!putt) ruckeln = Math.max(ruckeln, [4, 1, 6, 14, 24][stufe]);
 }
 function szeneSchritt(dt) {
   const z = szene;
   if (!z) return;
+  if (z.stufe >= 3 && z.t < z.plan.oben && z.t + dt >= z.plan.oben) tonExtra('schwert');
   z.t += dt;
   if (z.stufe === 4 && !z.getroffen && z.t > 0.4) ruckeln = Math.max(ruckeln, 3 * weich((z.t - 0.4) / 1.2));
   if (!z.getroffen && z.t >= z.plan.treffer) { z.getroffen = true; schlagTreffer(z.stufe, z.putt); }
@@ -2380,6 +2424,7 @@ function szeneUeberspringen() {
 }
 // Alles Laufende wegräumen: neues Loch, Titel, Menü
 function animeAufraeumen() {
+  funken = [];
   szene = null; reaktion = null; film = null; effekte = []; ruckeln = 0;
   leinwand.style.transform = '';
   document.body.classList.remove('kino', 'gesicht');
@@ -2393,43 +2438,53 @@ function animeAufraeumen() {
 // Einstellungen: ball (von der Seite), vogel (von oben), loch (hinter dem Ball her), gesicht, augen, rivale,
 // und als Schluss rand (Lochrand von oben) oder lippe (Lochrand von der Seite, im Schnitt durch den Boden).
 // Je Ergebnis gibt es drei Schnittfolgen, die Fassung wählt eine davon.
+// Weitere Einstellungen stehen in drama.js: lauf (Tag, Nacht, Winter), schnecke, alt, publikum und die albernen Auflösungen.
 const FILM_ABLAUF = {
   super: [
-    [['ball', 0.9], ['gesicht', 0.7], ['ball', 0.8], ['rivale', 0.7], ['augen', 0.55], ['loch', 0.9], ['gesicht', 0.5], ['rand', 1.2]],
-    [['vogel', 0.9], ['augen', 0.55], ['loch', 0.9], ['gesicht', 0.7], ['ball', 0.8], ['rivale', 0.7], ['vogel', 0.7], ['lippe', 1.3]],
-    [['loch', 0.8], ['gesicht', 0.6], ['ball', 0.8], ['augen', 0.5], ['vogel', 0.8], ['rivale', 0.7], ['ball', 0.7], ['gesicht', 0.45], ['lippe', 1.2]],
+    [['ball', 0.9], ['gesicht', 0.6], ['lauf', 2.8], ['publikum', 1.1], ['schnecke', 1.7], ['augen', 0.5], ['fliege', 2.6]],
+    [['vogel', 0.9], ['publikum', 1.0], ['lauf', 2.6], ['alt', 1.5], ['rivale', 0.7], ['augen', 0.5], ['hatschi', 2.7]],
+    [['loch', 0.8], ['schnecke', 1.7], ['gesicht', 0.5], ['lauf', 2.6], ['alt', 1.4], ['publikum', 0.9], ['pusten', 2.6]],
   ],
   jubel: [
-    [['ball', 0.9], ['gesicht', 0.7], ['loch', 0.9], ['augen', 0.5], ['rand', 1.05]],
-    [['vogel', 0.9], ['gesicht', 0.7], ['ball', 0.8], ['augen', 0.5], ['lippe', 1.1]],
-    [['loch', 0.8], ['augen', 0.5], ['vogel', 0.8], ['gesicht', 0.7], ['rand', 1.05]],
+    [['ball', 0.8], ['publikum', 1.0], ['lauf', 2.6], ['fliege', 2.4]],
+    [['vogel', 0.8], ['gesicht', 0.6], ['schnecke', 1.7], ['hatschi', 2.6]],
+    [['loch', 0.8], ['alt', 1.5], ['augen', 0.5], ['pusten', 2.5]],
+    [['lauf', 2.6], ['alt', 1.4], ['publikum', 0.9], ['lippe', 1.2]],
   ],
   ok: [
-    [['ball', 0.7], ['gesicht', 0.6], ['rand', 0.9]],
-    [['vogel', 0.7], ['gesicht', 0.6], ['lippe', 0.9]],
-    [['loch', 0.7], ['augen', 0.5], ['rand', 0.9]],
+    [['ball', 0.6], ['gesicht', 0.5], ['fliege', 2.2]],
+    [['schnecke', 1.6], ['hatschi', 2.4]],
+    [['vogel', 0.6], ['publikum', 0.9], ['pusten', 2.3]],
+    [['lauf', 2.4], ['rand', 0.9]],
+    [['alt', 1.4], ['lippe', 0.9]],
   ],
   gloom: [
-    [['ball', 0.6], ['gesicht', 0.55], ['rand', 0.7]],
-    [['vogel', 0.6], ['gesicht', 0.55], ['lippe', 0.8]],
-    [['gesicht', 0.55], ['loch', 0.6], ['rand', 0.7]],
+    [['gesicht', 0.55], ['lauf', 2.4], ['rand', 0.8]],
+    [['alt', 1.4], ['fliege', 2.1]],
+    [['schnecke', 1.6], ['lippe', 0.8]],
+    [['ball', 0.6], ['hatschi', 2.4]],
   ],
+  // Kurz vor dem Loch gelegen: nicht jedes Mal großes Kino
+  kurz: [[['augen', 0.5], ['rand', 0.8]], [['loch', 0.6], ['lippe', 0.8]], [['gesicht', 0.5], ['rand', 0.8]]],
 };
-// Knapp daneben: derselbe Aufbau, aber der Ball fällt nicht. Er dreht eine Runde um den Rand oder bleibt auf der Kante stehen.
+// Knapp daneben: derselbe Aufbau, aber der Ball fällt nicht. Meistens ist jemand schuld.
 FILM_ABLAUF.knapp = [
-  [['ball', 0.7], ['gesicht', 0.6], ['rand', 1.4]],
-  [['vogel', 0.7], ['augen', 0.5], ['lippe', 1.4]],
-  [['loch', 0.8], ['gesicht', 0.55], ['rand', 1.3]],
+  [['ball', 0.7], ['gesicht', 0.5], ['maulwurf', 2.7]],
+  [['vogel', 0.7], ['publikum', 0.9], ['ameisen', 2.8]],
+  [['loch', 0.8], ['augen', 0.5], ['kraehe', 2.8]],
+  [['lauf', 2.4], ['rand', 1.3], ['stein', 1.3]],
+  [['schnecke', 1.6], ['lippe', 1.4]],
 ];
-const FILM_ENDE = { super: 2.9, jubel: 2.4, ok: 1.9, gloom: 1.8, knapp: 1.8 };
+const FILM_ENDE = { super: 3.2, jubel: 2.7, ok: 2.2, gloom: 2.2, knapp: 2.1 };
 // knapp: Abstand zum Loch in Metern, wenn der Putt daneben liegen blieb (sonst undefined)
-function filmStarten(i, schlaege, par, fassung, knapp) {
+// kurz: Der Putt war kürzer als ein Meter, der Film auch
+function filmStarten(i, schlaege, par, fassung, knapp, kurz) {
   const v = fassung === undefined ? fassungZiehen('film') : fassung;
   const unter = schlaege - par, art = knapp !== undefined ? 'knapp' : schlaege === 1 || unter <= -2 ? 'super' : unter === -1 ? 'jubel' : unter === 0 ? 'ok' : 'gloom';
-  if (sendet()) runde.sende({ t: 'f', i, s: schlaege, p: par, v, k: knapp });
+  if (sendet()) runde.sende({ t: 'f', i, s: schlaege, p: par, v, k: knapp, n: kurz ? 1 : 0 });
   const schnitte = [];
   let t0 = 0;
-  for (const [bild, dauer] of FILM_ABLAUF[art][v % 3]) {
+  for (const [bild, dauer] of wahl(FILM_ABLAUF[kurz && art !== 'super' && art !== 'knapp' ? 'kurz' : art], v)) {
     if (bild === 'rivale' && spieler.length < 2) continue;
     schnitte.push({ bild, von: t0, bis: t0 + dauer, nr: schnitte.filter((x) => x.bild === bild).length });
     t0 += dauer;
@@ -2437,19 +2492,24 @@ function filmStarten(i, schlaege, par, fassung, knapp) {
   const wer = (spieler[i] && spieler[i].name) || figurVon(i).name;
   const name = art === 'knapp' ? wortAus(['Knapp vorbei!', 'So knapp!', 'Um Haaresbreite!', 'Ausgelippt!', 'Neeein!'], v) : ergebnisName(schlaege, par);
   const unterZeile = art === 'knapp' ? `${wer}: noch ${Math.max(0.1, knapp).toFixed(1).replace('.', ',')} m` : `${wer}: ${schlaege} ${schlaege === 1 ? 'Schlag' : 'Schläge'}`;
-  film = { t: 0, i, art, v, name, unter: unterZeile, schnitte, fall: t0, dauer: t0 + FILM_ENDE[art], gefallen: false };
+  film = { t: 0, i, art, v, name, unter: unterZeile, witz: wahl(WITZ[art], v), schnitte, fall: t0, dauer: t0 + FILM_ENDE[art], gefallen: false };
   document.body.classList.add('kino');
-  musikSpannung(t0, v);
+  if (t0 > 3.2) musikStopp(0.4);   // Langer Film: erst die Geräusche, die Spannungsmusik kommt zum Schluss
   return film.dauer;
 }
 function filmSchritt(dt) {
-  const f = film;
+  const f = film, vorher = f.t;
   f.t += dt;
+  if (f.t < 0) return;
+  document.body.classList.add('kino');
+  if (!f.gefallen) filmTon(f, vorher);
+  if (!f.spannung && !f.patzer && f.t >= f.fall - 3.2) { f.spannung = true; musikSpannung(Math.max(0.3, f.fall - f.t), f.v); }
   if (!f.gefallen && f.t >= f.fall) {
     f.gefallen = true;
     const froh = f.art === 'super' || f.art === 'jubel';
-    if (!fern.an && f.art !== 'knapp') { ton('loch'); if (froh) { setTimeout(() => ton('jubel'), 350); summe([40, 60, 40]); } }
-    musikErgebnis(f.art === 'knapp' ? 'aus' : f.art, f.v);
+    if (!fern.an && f.art !== 'knapp' && !f.patzer) { ton('loch'); if (froh) { setTimeout(() => ton('jubel'), 350); summe([40, 60, 40]); } }
+    musikErgebnis(f.art === 'knapp' ? 'aus' : f.art === 'baum' || f.art === 'sand' ? 'gloom' : f.art, f.v);
+    if (!f.patzer) publikumRuf(froh ? 'jubel' : f.art === 'ok' ? 'aah' : 'ohh');
     ruckeln = Math.max(ruckeln, f.art === 'super' ? 22 : f.art === 'jubel' ? 13 : 5);
   }
   if (f.t >= f.dauer) { film = null; if (!szene) document.body.classList.remove('kino'); }
@@ -2460,11 +2520,14 @@ function reaktionZeigen(art, i, fassung) {
   const v = fassung === undefined ? fassungZiehen('r' + art) : fassung;
   if (sendet()) runde.sende({ t: 'r', a: art, i, v });
   if (!REAKTION_STILL.includes(art)) musikErgebnis(art === 'nah' ? 'ok' : art === 'sand' || art === 'baum' ? 'gloom' : art, v);
+  if (art === 'nah') publikumRuf('jubel'); else if (['nass', 'aus', 'baum', 'sand'].includes(art)) publikumRuf('ohh');
   if (animeAn) reaktion = { art, t: 0, dauer: art === 'super' ? 2.6 : art === 'jubel' ? 2.4 : REAKTION_STILL.includes(art) ? 1.3 : 1.5, i: i | 0, v };
 }
 // text: nur bei art 'wort', die Lautmalerei am Landepunkt
 function effekt(art, x, y, stufe, text) {
   if (sendet()) runde.sende({ t: 'e', a: art, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, s: stufe, w: text });
+  funkenLos(art === 'wasser' ? 'wasser' : art === 'sand' ? 'sand' : art === 'welle' ? (stufe >= 3 ? 'stern' : 'gras') : '', x, y);
+  if (art === 'welle' && stufe >= 3) funkenLos('gras', x, y);
   effekte.push({ art, x, y, stufe, text: text || '', t: 0, dauer: 0.7 + stufe * 0.12 });
 }
 function animeSchritt(dt) {
@@ -2589,314 +2652,7 @@ function bandRand(cy, halb, schraeg) {
 }
 
 //FIGUR_ANFANG
-// --- Haare: Alles besteht aus Locken. Eine Locke ist [x0, y0, x1, y1, spitzeX, spitzeY, bogen]:
-// die Wurzel reicht von (x0, y0) bis (x1, y1), bogen wölbt beide Seiten in dieselbe Richtung.
-// Bei Glut richten sich alle Spitzen nach oben, deshalb braucht der Superschlag keine eigene Frisur.
-function lockeSpiegeln(l) { return [-l[2], l[3], -l[0], l[1], -l[4], l[5], -l[6]]; }
-function beideSeiten(liste) { return liste.concat(liste.map(lockeSpiegeln)); }
-const PONY = {
-  zacken: [[-0.97, -0.5, -0.6, -0.88, -0.8, 0.0, 0.1], [-0.72, -0.8, -0.3, -0.94, -0.44, -0.1, 0.12], [-0.42, -0.92, 0.06, -0.96, -0.1, 0.06, 0.1],
-    [-0.04, -0.96, 0.42, -0.92, 0.3, -0.14, -0.1], [0.3, -0.94, 0.72, -0.8, 0.6, -0.02, -0.12], [0.6, -0.88, 0.97, -0.5, 0.85, 0.04, -0.1]],
-  weich: [[-0.96, -0.55, -0.45, -0.92, -0.7, 0.0, 0.2], [-0.62, -0.86, -0.05, -0.98, -0.32, -0.12, 0.16], [-0.22, -0.97, 0.3, -0.97, 0.02, -0.06, 0.12],
-    [0.12, -0.98, 0.66, -0.86, 0.42, -0.12, -0.16], [0.5, -0.9, 0.96, -0.55, 0.72, 0.0, -0.2]],
-  seite: [[-0.97, -0.5, -0.55, -0.92, -0.62, -0.02, -0.16], [-0.68, -0.88, -0.1, -0.99, -0.06, -0.12, -0.2], [-0.22, -0.98, 0.42, -0.94, 0.42, -0.06, -0.2],
-    [0.3, -0.95, 0.8, -0.76, 0.8, 0.0, -0.18], [0.68, -0.84, 0.98, -0.5, 0.94, 0.14, -0.1]],
-};
-// Strähnen vor den Ohren
-const STRAEHNE = {
-  kurz: beideSeiten([[-1.0, -0.4, -0.78, -0.5, -0.9, 0.32, 0.1]]),
-  lang: beideSeiten([[-1.02, -0.4, -0.76, -0.5, -0.9, 0.98, 0.12]]),
-};
-// Haare hinter dem Kopf
-function stachelKranz(n, weite, lang) {
-  const liste = [];
-  for (let k = 0; k < n; k++) {
-    const u = k / (n - 1) * 2 - 1, w = u * weite, r = lang * (1 + 0.16 * ((k * 7) % 3 - 1)) * (1 - 0.12 * Math.abs(u));
-    const P = (wi, ra) => [Math.sin(wi) * ra, -Math.cos(wi) * ra - 0.08];
-    const a = P(w - weite / n * 1.3, 0.92), b = P(w + weite / n * 1.3, 0.92), c = P(w * 1.08, r);
-    liste.push([a[0], a[1], b[0], b[1], c[0], c[1], -u * 0.14]);
-  }
-  return liste;
-}
-// Vom Pony bleibt bei Glut jede zweite Locke in der Stirn (achter Wert: wie stark die Locke der Glut folgt)
-for (const k in PONY) PONY[k].forEach((l, i) => { l[7] = i % 2 ? 1 : 0.06; });
-const HINTEN = {
-  stachel: stachelKranz(9, 1.75, 1.5),
-  wild: stachelKranz(11, 2.25, 1.62),
-  kurz: stachelKranz(7, 1.6, 1.2),
-  zopf: beideSeiten([[-1.04, -0.5, -0.55, -0.2, -0.86, 0.62, -0.2]])
-    .concat([[0.05, -1.05, 0.9, -0.5, 1.85, 0.6, -0.4], [0.2, -1.08, 0.98, -0.62, 1.62, 1.15, -0.34], [0.3, -1.06, 0.9, -0.7, 1.36, 0.3, -0.28]]),
-  lang: beideSeiten([[-1.08, -0.5, -0.4, -0.3, -1.22, 2.25, 0.08], [-0.98, 0.0, -0.2, 0.3, -0.78, 2.62, 0.05]]).concat([[-0.55, 0.3, 0.55, 0.3, 0, 2.5, 0]]),
-  zwei: beideSeiten([[-1.04, -0.5, -0.6, -0.2, -0.88, 0.5, -0.2], [-1.12, -0.1, -0.7, -0.95, -2.05, 1.15, 0.34], [-1.12, -0.05, -0.74, -0.9, -1.7, 1.8, 0.3], [-1.06, -0.15, -0.8, -0.8, -1.32, 1.15, 0.24]]),
-};
-const GLUT_RAND = '#8a4700';   // goldene Haare bekommen einen warmen Rand statt Tinte
-function lockePfad(l, glut, t) {
-  const mx = (l[0] + l[2]) / 2, my = (l[1] + l[3]) / 2;
-  let tx = l[4], ty = l[5], bogen = l[6];
-  const lang = Math.hypot(tx - mx, ty - my);
-  tx += Math.sin(t * 2.3 + mx * 3 + my) * 0.03 * lang;          // die Haare leben
-  glut *= l[7] === undefined ? 1 : l[7];
-  if (glut > 0) {
-    const hoch = lang * 1.15 + 0.45;
-    const gx = mx * (1 + 0.5 * hoch) + Math.sin(t * 13 + mx * 6 + my * 4) * 0.07, gy = my - hoch;
-    tx = misch(tx, gx, glut); ty = misch(ty, gy, glut); bogen *= 1 - 0.7 * glut;
-  }
-  const dx = tx - mx, dy = ty - my, d = Math.hypot(dx, dy) || 1, nx = -dy / d * bogen * d, ny = dx / d * bogen * d;
-  g.beginPath(); g.moveTo(l[0], l[1]);
-  g.quadraticCurveTo((l[0] + tx) / 2 + nx, (l[1] + ty) / 2 + ny, tx, ty);
-  g.quadraticCurveTo((l[2] + tx) / 2 + nx * 0.3, (l[3] + ty) / 2 + ny * 0.3, l[2], l[3]);
-  g.closePath();
-}
-// Locken malen: erst alle Umrisse, dann alle Flächen (so bleiben keine Striche zwischen den Wurzeln), dann je eine Schattenhälfte
-function lockenMalen(liste, hell, dunkel, glut, t, strich) {
-  g.strokeStyle = glut > 0.5 ? GLUT_RAND : TINTE; g.lineWidth = strich * 2; g.lineJoin = 'round';
-  for (const l of liste) { lockePfad(l, glut, t); g.stroke(); }
-  for (const l of liste) {
-    lockePfad(l, glut, t); g.fillStyle = hell; g.fill();
-    // Schatten: die Hälfte der Locke, die von der Mitte des Kopfes wegzeigt
-    const mx = (l[0] + l[2]) / 2, my = (l[1] + l[3]) / 2, aussen = Math.abs(l[0]) > Math.abs(l[2]);
-    lockePfad(aussen ? [l[0], l[1], mx, my, l[4], l[5], l[6], l[7]] : [mx, my, l[2], l[3], l[4], l[5], l[6], l[7]], glut, t);
-    g.fillStyle = dunkel; g.fill();
-  }
-}
-function gesichtPfad() {
-  g.beginPath(); g.moveTo(-0.9, -0.25);
-  g.bezierCurveTo(-0.93, -1.06, 0.93, -1.06, 0.9, -0.25);
-  g.bezierCurveTo(0.9, 0.28, 0.8, 0.56, 0.5, 0.82);
-  g.bezierCurveTo(0.32, 0.97, 0.12, 1.07, 0, 1.07);
-  g.bezierCurveTo(-0.12, 1.07, -0.32, 0.97, -0.5, 0.82);
-  g.bezierCurveTo(-0.8, 0.56, -0.9, 0.28, -0.9, -0.25);
-  g.closePath();
-}
-// Haarkappe: der Schopf über der Stirn
-function kappePfad(ein) {
-  const e = ein || 0;
-  g.beginPath(); g.moveTo(-1.02 + e, -0.02);
-  g.bezierCurveTo(-1.1 + e, -1.24 + e, 1.1 - e, -1.24 + e, 1.02 - e, -0.02);
-  g.lineTo(0.86, -0.1 - e);
-  g.bezierCurveTo(0.8, -0.66, -0.8, -0.66, -0.86, -0.1 - e);
-  g.closePath();
-}
-// Ein Auge. Gezeichnet um seine Mitte, außen ist +x (das linke Auge wird gespiegelt).
-function zeichneAuge(fig, gesicht, glut, t, seite) {
-  const dunkel = '#1c1530';
-  if (gesicht === 'freude') {
-    // lachend geschlossen: ein dicker Bogen
-    g.beginPath(); g.moveTo(-0.24, 0.1); g.quadraticCurveTo(0.02, -0.3, 0.27, 0.08); g.lineTo(0.33, 0.02); g.lineTo(0.27, 0.13);
-    g.quadraticCurveTo(0.02, -0.14, -0.2, 0.13); g.closePath(); g.fillStyle = dunkel; g.fill();
-    return;
-  }
-  if (gesicht === 'schock') {
-    g.beginPath(); g.arc(0, 0, 0.25, 0, ZWEI_PI); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = dunkel; g.lineWidth = 0.05; g.stroke();
-    g.beginPath(); g.arc(0, 0, 0.04, 0, ZWEI_PI); g.fillStyle = dunkel; g.fill();
-    return;
-  }
-  const zwinkern = (gesicht === 'ernst' || gesicht === 'lachen') && ((t + 0.7) % 3.9) < 0.11;
-  let h = fig.augen === 'scharf' ? 0.74 : 1;
-  if (gesicht === 'naja') h *= 0.6;
-  if (gesicht === 'schrei') h *= 0.86;
-  if (gesicht === 'bang') h *= 1.1;
-  if (zwinkern) {
-    g.beginPath(); g.moveTo(-0.23, 0.04); g.quadraticCurveTo(0.02, 0.16, 0.27, 0.0); g.strokeStyle = dunkel; g.lineWidth = 0.06; g.lineCap = 'round'; g.stroke();
-    return;
-  }
-  const weiss = () => {
-    g.beginPath(); g.moveTo(-0.23, 0.03);
-    g.bezierCurveTo(-0.17, -0.27 * h, 0.12, -0.33 * h, 0.26, -0.12 * h);
-    g.quadraticCurveTo(0.29, 0.08 * h, 0.2, 0.22 * h);
-    g.bezierCurveTo(0.08, 0.29 * h, -0.13, 0.27 * h, -0.23, 0.03);
-    g.closePath();
-  };
-  const farbe = glut > 0.5 ? '#25d8c4' : fig.auge;
-  g.save();
-  weiss(); g.fillStyle = '#fff'; g.fill(); g.clip();
-  // Iris: oben dunkel, unten leuchtend
-  const klein = gesicht === 'bang' ? 0.7 : 1;      // vor Schreck wird die Iris klein
-  const ry = 0.27 * (0.55 + 0.45 * h) * (gesicht === 'schrei' ? 0.9 : 1) * klein, rx = (gesicht === 'schrei' ? 0.14 : 0.165) * klein;
-  const verlauf = g.createLinearGradient(0, -ry, 0, ry);
-  verlauf.addColorStop(0, farbMisch(farbe, '#0a0828', 0.7)); verlauf.addColorStop(0.5, farbe); verlauf.addColorStop(1, farbMisch(farbe, '#ffffff', 0.45));
-  g.beginPath(); g.ellipse(0.015, 0.0, rx, ry, 0, 0, ZWEI_PI); g.fillStyle = verlauf; g.fill();
-  g.strokeStyle = farbMisch(farbe, '#0a0828', 0.75); g.lineWidth = 0.03; g.stroke();
-  g.beginPath(); g.ellipse(0.015, 0.0, rx * 0.4, ry * 0.46, 0, 0, ZWEI_PI); g.fillStyle = '#0d0a22'; g.fill();
-  // heller Halbmond unten in der Iris
-  g.beginPath(); g.ellipse(0.015, ry * 0.58, rx * 0.62, ry * 0.26, 0, 0, ZWEI_PI); g.fillStyle = farbMisch(farbe, '#ffffff', 0.62); g.globalAlpha = 0.8; g.fill(); g.globalAlpha = 1;
-  // Schatten vom Lid
-  g.fillStyle = 'rgba(40,30,90,0.3)'; g.fillRect(-0.3, -0.4, 0.6, 0.4 - 0.13 * h);
-  // Lichtpunkte: fest im Bild (Licht von links oben), deshalb gegen die Spiegelung gesetzt
-  g.fillStyle = '#fff';
-  g.beginPath(); g.ellipse(-0.075 * seite + 0.015, -ry * 0.42, 0.062, 0.075, 0, 0, ZWEI_PI); g.fill();
-  g.beginPath(); g.arc(0.075 * seite + 0.015, ry * 0.3, 0.03, 0, ZWEI_PI); g.fill();
-  g.restore();
-  // Oberes Lid: dicke Wimper, die nach außen breiter wird und in einem Schwung endet
-  g.beginPath(); g.moveTo(-0.25, 0.05);
-  g.bezierCurveTo(-0.19, -0.3 * h, 0.12, -0.38 * h, 0.28, -0.15 * h);
-  g.lineTo(0.37, -0.24 * h); g.lineTo(0.32, -0.04 * h);
-  g.quadraticCurveTo(0.29, -0.06 * h, 0.26, -0.1 * h);
-  g.bezierCurveTo(0.12, -0.3 * h, -0.15, -0.23 * h, -0.22, 0.04);
-  g.closePath(); g.fillStyle = dunkel; g.fill();
-  if (fig.frau) { g.beginPath(); g.moveTo(0.24, -0.2 * h); g.lineTo(0.35, -0.36 * h); g.lineTo(0.3, -0.16 * h); g.closePath(); g.fill(); }
-  if (gesicht === 'naja') { g.beginPath(); g.moveTo(-0.24, -0.1); g.lineTo(0.3, -0.13); g.lineTo(0.3, -0.06); g.lineTo(-0.24, -0.04); g.closePath(); g.fill(); }
-  g.strokeStyle = dunkel; g.lineCap = 'round';
-  // Lidfalte und unterer Rand
-  g.lineWidth = 0.02; g.beginPath(); g.moveTo(-0.14, -0.36 * h - 0.02); g.quadraticCurveTo(0.06, -0.45 * h - 0.02, 0.24, -0.33 * h - 0.02); g.stroke();
-  g.lineWidth = 0.03; g.beginPath(); g.moveTo(0.22, 0.2 * h); g.quadraticCurveTo(0.12, 0.28 * h, 0.0, 0.28 * h); g.stroke();
-}
-// Der Kopf von vorn. Gezeichnet um den Nullpunkt mit Radius 1 (y nach unten).
-// gesicht: ernst | lachen | schrei | freude | schock | naja | bang (gebannt: große Augen, offener Mund). glut 0 bis 1: Die Haare stellen sich auf und werden golden.
-// teil: 'hinten' malt nur die Haare hinter dem Kopf (vor dem Körper zu rufen), 'vorn' den Rest, ohne Angabe beides.
-function zeichneKopf(fig, o) {
-  const glut = o.glut || 0, t = o.t || 0, gesicht = o.gesicht || 'ernst', strich = 0.042;
-  const haar = farbMisch(fig.haar, '#ffe65a', glut), tief = farbMisch(haar, glut > 0.5 ? '#ff9a1a' : '#1a1048', glut > 0.5 ? 0.5 : 0.26);
-  const hinten = farbMisch(haar, glut > 0.5 ? '#ffb02a' : '#1a1048', glut > 0.5 ? 0.3 : 0.14), hintenTief = farbMisch(haar, glut > 0.5 ? '#f07a10' : '#140c3a', glut > 0.5 ? 0.6 : 0.34);
-  const haarRand = glut > 0.5 ? GLUT_RAND : TINTE;
-  g.lineJoin = 'round'; g.lineCap = 'round';
-  if (o.teil !== 'vorn') {
-    if (glut > 0.3) { g.save(); g.shadowColor = '#fff2a0'; g.shadowBlur = 18 * glut; }
-    lockenMalen(HINTEN[fig.frisur], hinten, hintenTief, glut, t, strich);
-    if (glut > 0.3) g.restore();
-    if (o.teil === 'hinten') return;
-  }
-  // Ohren
-  for (const s of [-1, 1]) {
-    g.beginPath(); g.ellipse(s * 0.9, 0.14, 0.13, 0.21, s * 0.15, 0, ZWEI_PI);
-    g.fillStyle = fig.schatten; g.fill(); g.strokeStyle = TINTE; g.lineWidth = strich; g.stroke();
-  }
-  // Gesicht: Haut, Schatten am Rand und unter dem Pony, ein Hauch Rot auf den Wangen
-  gesichtPfad(); g.fillStyle = fig.schatten; g.fill();
-  g.save(); g.clip();
-  g.fillStyle = fig.haut; g.beginPath(); g.ellipse(0.1, -0.1, 0.93, 1.12, 0, 0, ZWEI_PI); g.fill();
-  g.save(); g.translate(0, 0.13); g.fillStyle = fig.schatten;
-  kappePfad(); g.fill();
-  for (const l of PONY[fig.pony]) { lockePfad(l, glut, t); g.fill(); }
-  g.restore();
-  const rot = gesicht === 'freude' ? 0.55 : gesicht === 'lachen' ? 0.36 : 0.2;
-  for (const s of [-1, 1]) {
-    const wange = g.createRadialGradient(s * 0.56, 0.5, 0, s * 0.56, 0.5, 0.26);
-    wange.addColorStop(0, `rgba(255,96,110,${rot})`); wange.addColorStop(1, 'rgba(255,96,110,0)');
-    g.fillStyle = wange; g.fillRect(s * 0.56 - 0.3, 0.2, 0.6, 0.6);
-  }
-  if (gesicht === 'freude') { g.strokeStyle = 'rgba(230,70,90,0.7)'; g.lineWidth = 0.028; for (const s of [-1, 1]) for (let k = -1; k <= 1; k++) { g.beginPath(); g.moveTo(s * 0.56 + k * 0.07 + 0.02, 0.44); g.lineTo(s * 0.56 + k * 0.07 - 0.02, 0.54); g.stroke(); } }
-  if (gesicht === 'schock') { g.strokeStyle = 'rgba(70,80,170,0.75)'; g.lineWidth = 0.04; for (let k = 0; k < 7; k++) { g.beginPath(); g.moveTo(-0.54 + k * 0.18, -0.95); g.lineTo(-0.54 + k * 0.18, -0.32 - (k % 2) * 0.1); g.stroke(); } }
-  g.restore();
-  gesichtPfad(); g.strokeStyle = TINTE; g.lineWidth = strich; g.stroke();
-  // Augen
-  for (const s of [-1, 1]) {
-    g.save(); g.translate(s * 0.43, 0.14); g.scale(s * 1.08, 1.08);
-    zeichneAuge(fig, gesicht, glut, t, s);
-    g.restore();
-  }
-  // Nase: ein kleiner Schatten
-  g.fillStyle = fig.schatten; g.beginPath(); g.moveTo(0.0, 0.4); g.lineTo(0.07, 0.5); g.lineTo(-0.02, 0.5); g.closePath(); g.fill();
-  g.strokeStyle = farbMisch(fig.schatten, TINTE, 0.35); g.lineWidth = 0.022; g.beginPath(); g.moveTo(-0.015, 0.505); g.lineTo(0.06, 0.505); g.stroke();
-  // Mund
-  g.strokeStyle = TINTE;
-  const mundOffen = (oben, breit, hoch) => {
-    g.beginPath(); g.moveTo(-breit, oben); g.quadraticCurveTo(0, oben - 0.05, breit, oben);
-    g.bezierCurveTo(breit * 1.05, oben + hoch * 0.8, breit * 0.5, oben + hoch, 0, oben + hoch);
-    g.bezierCurveTo(-breit * 0.5, oben + hoch, -breit * 1.05, oben + hoch * 0.8, -breit, oben);
-    g.closePath(); g.fillStyle = '#7a1f2b'; g.fill();
-    g.save(); g.clip();
-    g.fillStyle = '#fff'; g.fillRect(-breit, oben - 0.06, breit * 2, 0.06 + hoch * 0.24);
-    g.fillStyle = '#f07a8a'; g.beginPath(); g.ellipse(0, oben + hoch * 1.02, breit * 0.62, hoch * 0.36, 0, 0, ZWEI_PI); g.fill();
-    g.restore(); g.lineWidth = 0.045; g.stroke();
-  };
-  if (gesicht === 'schrei') mundOffen(0.6, 0.2, 0.36);
-  else if (gesicht === 'freude') mundOffen(0.6, 0.24, 0.28);
-  else if (gesicht === 'bang') mundOffen(0.64, 0.13, 0.27);
-  else if (gesicht === 'lachen') {
-    g.lineWidth = 0.05; g.beginPath(); g.moveTo(-0.17, 0.68); g.quadraticCurveTo(0, 0.82, 0.17, 0.68); g.stroke();
-    g.lineWidth = 0.03; g.beginPath(); g.moveTo(-0.2, 0.66); g.lineTo(-0.16, 0.69); g.moveTo(0.2, 0.66); g.lineTo(0.16, 0.69); g.stroke();
-  }
-  else if (gesicht === 'schock') {
-    g.lineWidth = 0.05; g.beginPath(); g.moveTo(-0.22, 0.74);
-    for (let k = 1; k <= 6; k++) g.lineTo(-0.22 + k * 0.073, 0.74 + (k % 2 ? -0.07 : 0.05));
-    g.stroke();
-  } else {
-    g.lineWidth = 0.045; g.beginPath();
-    if (gesicht === 'naja') { g.moveTo(-0.13, 0.72); g.quadraticCurveTo(0, 0.7, 0.14, 0.76); } else { g.moveTo(-0.12, 0.72); g.quadraticCurveTo(0.01, 0.76, 0.13, 0.7); }
-    g.stroke();
-    g.strokeStyle = fig.schatten; g.lineWidth = 0.03; g.beginPath(); g.moveTo(-0.05, 0.83); g.lineTo(0.06, 0.83); g.stroke();
-  }
-  // Haare vorn: Kappe, Strähnen, Pony. Die Kappe wird zuletzt noch einmal gefüllt, das löscht die Striche an den Wurzeln.
-  if (glut > 0.3) { g.save(); g.shadowColor = '#fff2a0'; g.shadowBlur = 14 * glut; }
-  kappePfad(); g.fillStyle = haar; g.fill(); g.strokeStyle = haarRand; g.lineWidth = strich; g.stroke();
-  const lang = fig.frisur === 'lang' || fig.frisur === 'zwei' || fig.frisur === 'zopf';
-  lockenMalen(STRAEHNE[lang ? 'lang' : 'kurz'], haar, tief, glut, t, strich);
-  lockenMalen(PONY[fig.pony], haar, tief, glut, t, strich);
-  if (glut > 0.3) g.restore();
-  kappePfad(0.035); g.fillStyle = haar; g.fill();
-  // Glanzband: ein heller Bogen quer über den Schopf, zweimal unterbrochen
-  g.save(); kappePfad(0.035); g.clip();
-  g.fillStyle = tief; g.globalAlpha = 0.7; g.beginPath(); g.ellipse(-0.98, -0.4, 0.3, 0.75, 0.2, 0, ZWEI_PI); g.fill(); g.globalAlpha = 1;
-  g.fillStyle = farbMisch(haar, '#ffffff', 0.55);
-  for (const st of [[-0.95, -0.42], [-0.32, 0.5], [0.6, 0.98]]) {
-    const n = 10;
-    g.beginPath();
-    for (let k = 0; k <= n; k++) { const w = misch(st[0], st[1], k / n); g.lineTo(Math.sin(w) * 0.9, -0.14 - Math.cos(w) * 0.84); }
-    for (let k = n; k >= 0; k--) { const w = misch(st[0], st[1], k / n), dick = 0.13 * Math.sin(Math.PI * k / n); g.lineTo(Math.sin(w) * (0.9 - dick), -0.14 - Math.cos(w) * (0.84 - dick)); }
-    g.closePath(); g.fill();
-  }
-  g.restore();
-  // Brauen: wie im Anime über den Haaren
-  g.fillStyle = farbMisch(haar, TINTE, 0.62);
-  const innen = gesicht === 'schrei' ? 0.24 : gesicht === 'ernst' ? 0.1 : gesicht === 'naja' ? -0.03 : -0.08;
-  const braueY = gesicht === 'schock' || gesicht === 'bang' ? -0.5 : gesicht === 'freude' ? -0.42 : -0.33;
-  for (const s of [-1, 1]) {
-    g.beginPath(); g.moveTo(s * 0.7, braueY - 0.03);
-    g.quadraticCurveTo(s * 0.46, braueY - 0.11, s * 0.2, braueY + innen - 0.035);
-    g.lineTo(s * 0.19, braueY + innen + 0.035);
-    g.quadraticCurveTo(s * 0.46, braueY - 0.04, s * 0.7, braueY - 0.03);
-    g.closePath(); g.fill();
-  }
-  zeichneExtra(fig, glut, t, strich);
-  // Schweißtropfen
-  if (gesicht === 'schock' || gesicht === 'naja' || gesicht === 'bang') {
-    const ty = -0.45 + ((t * 0.5) % 0.4);
-    g.beginPath(); g.moveTo(1.0, ty - 0.24); g.quadraticCurveTo(1.2, ty + 0.1, 1.0, ty + 0.12); g.quadraticCurveTo(0.8, ty + 0.1, 1.0, ty - 0.24); g.closePath();
-    g.fillStyle = '#a9e4ff'; g.fill(); g.strokeStyle = TINTE; g.lineWidth = 0.045; g.stroke();
-    g.fillStyle = '#fff'; g.beginPath(); g.ellipse(0.95, ty + 0.02, 0.03, 0.06, 0.3, 0, ZWEI_PI); g.fill();
-  }
-}
-// Das Extra jeder Figur: Schirmmütze, Spange, Stirnband, Schleifen oder Kappe. Bei Glut fliegt die Kopfbedeckung weg.
-function zeichneExtra(fig, glut, t, strich) {
-  g.strokeStyle = TINTE; g.lineWidth = strich;
-  const weg = glut > 0.35;
-  if (fig.extra === 'schirm' && !weg) {
-    g.beginPath(); g.moveTo(-1.03, -0.42); g.bezierCurveTo(-0.7, -0.78, 0.7, -0.78, 1.03, -0.42); g.lineTo(1.0, -0.24);
-    g.bezierCurveTo(0.7, -0.58, -0.7, -0.58, -1.0, -0.24); g.closePath(); g.fillStyle = '#fff'; g.fill(); g.stroke();
-    g.beginPath(); g.moveTo(-0.92, -0.3); g.bezierCurveTo(-0.66, -0.56, 0.66, -0.56, 0.92, -0.3);
-    g.bezierCurveTo(0.6, -0.36, -0.6, -0.36, -0.92, -0.3); g.closePath(); g.fillStyle = fig.hemd; g.fill(); g.stroke();
-  } else if (fig.extra === 'band') {
-    g.beginPath(); g.moveTo(-1.03, -0.46); g.bezierCurveTo(-0.7, -0.8, 0.7, -0.8, 1.03, -0.46); g.lineTo(1.01, -0.3);
-    g.bezierCurveTo(0.7, -0.64, -0.7, -0.64, -1.01, -0.3); g.closePath(); g.fillStyle = '#e8413a'; g.fill(); g.stroke();
-    // die Enden flattern
-    for (const k of [0, 1]) {
-      const f = Math.sin(t * 6 + k * 1.4) * 0.12;
-      g.beginPath(); g.moveTo(1.0, -0.4); g.quadraticCurveTo(1.35, -0.5 + k * 0.2 + f, 1.62, -0.2 + k * 0.32 + f * 1.6);
-      g.lineTo(1.5, -0.08 + k * 0.32 + f * 1.6); g.quadraticCurveTo(1.3, -0.3 + k * 0.2 + f, 1.0, -0.3); g.closePath(); g.fill(); g.stroke();
-    }
-  } else if (fig.extra === 'spange' && !weg) {
-    g.fillStyle = '#fff36b';
-    for (const k of [0, 1]) { g.save(); g.translate(0.66, -0.36 + k * 0.13); g.rotate(-0.5); g.beginPath(); g.rect(-0.16, -0.035, 0.32, 0.07); g.fill(); g.stroke(); g.restore(); }
-  } else if (fig.extra === 'schleife') {
-    for (const s of [-1, 1]) {
-      g.save(); g.translate(s * 1.0, -0.6); g.scale(s, 1); g.rotate(-0.5); g.fillStyle = fig.streif;
-      for (const d of [-1, 1]) { g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(d * 0.2, -0.3, d * 0.36, -0.14); g.quadraticCurveTo(d * 0.4, 0.14, d * 0.3, 0.2); g.closePath(); g.fill(); g.stroke(); }
-      g.beginPath(); g.arc(0, 0, 0.08, 0, ZWEI_PI); g.fillStyle = '#fff'; g.fill(); g.stroke();
-      g.restore();
-    }
-  } else if (fig.extra === 'kappe' && !weg) {
-    g.beginPath(); g.moveTo(-1.05, -0.36); g.bezierCurveTo(-1.1, -1.34, 1.1, -1.34, 1.05, -0.36);
-    g.bezierCurveTo(0.6, -0.56, -0.6, -0.56, -1.05, -0.36); g.closePath(); g.fillStyle = fig.hemd; g.fill();
-    g.save(); g.clip(); g.fillStyle = 'rgba(20,10,60,0.2)'; g.beginPath(); g.ellipse(-0.9, -0.7, 0.4, 0.7, 0.2, 0, ZWEI_PI); g.fill();
-    g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-0.34, -0.5); g.bezierCurveTo(-0.3, -1.1, 0.3, -1.1, 0.34, -0.5); g.closePath(); g.fill(); g.restore();
-    g.stroke();
-    sternPfad(0, -0.78, 0.16, 5, 0.45, -Math.PI / 2); g.fillStyle = fig.streif; g.fill(); g.lineWidth = strich * 0.7; g.stroke(); g.lineWidth = strich;
-    g.beginPath(); g.moveTo(-1.0, -0.38); g.bezierCurveTo(-0.6, -0.58, 0.6, -0.58, 1.0, -0.38);
-    g.bezierCurveTo(0.7, -0.2, -0.7, -0.2, -1.0, -0.38); g.closePath(); g.fillStyle = farbMisch(fig.hemd, '#0a0a30', 0.3); g.fill(); g.stroke();
-  }
-}
-
+// Köpfe, Frisuren und Brustbild stehen in figuren.js
 // --- Körper: Arme und Beine sind Ketten aus Gliedern, die sich verjüngen (statt gleich dicker Striche)
 function gliedPfad(a, b) {
   const w = Math.atan2(b[1] - a[1], b[0] - a[0]);
@@ -2905,17 +2661,15 @@ function gliedPfad(a, b) {
   g.arc(b[0], b[1], b[2], w - Math.PI / 2, w + Math.PI / 2);
   g.closePath();
 }
-// pkt: Liste von [x, y, radius]. farben: eine Farbe oder je Glied eine. Der Schatten liegt immer links.
+// pkt: Liste von [x, y, radius]. farben: eine Farbe oder je Glied eine. Der Schatten liegt immer rechts.
 function kette(pkt, farben, strich) {
-  g.strokeStyle = TINTE; g.lineWidth = strich * 2;
-  for (let k = 0; k + 1 < pkt.length; k++) { gliedPfad(pkt[k], pkt[k + 1]); g.stroke(); }
-  for (let k = 0; k + 1 < pkt.length; k++) {
-    gliedPfad(pkt[k], pkt[k + 1]); g.fillStyle = Array.isArray(farben) ? farben[k] : farben; g.fill();
-    g.save(); g.clip();
-    g.translate(-Math.max(pkt[k][2], pkt[k + 1][2]) * 1.15, 0);
-    gliedPfad(pkt[k], pkt[k + 1]); g.fillStyle = 'rgba(46,20,96,0.22)'; g.fill();
-    g.restore();
-  }
+  const farbe = (k) => (Array.isArray(farben) ? farben[k] : farben), n = pkt.length - 1;
+  g.lineWidth = strich * 2; g.lineJoin = 'round';
+  for (let k = 0; k < n; k++) { gliedPfad(pkt[k], pkt[k + 1]); g.strokeStyle = linieZu(farbe(k) === '#ffffff' ? '#a8a8c8' : farbe(k), 0.64); g.stroke(); }
+  // erst alles in Schattenfarbe, dann das Licht etwas schmaler und nach links versetzt: So bleibt kein Gelenk sichtbar
+  for (let k = 0; k < n; k++) { gliedPfad(pkt[k], pkt[k + 1]); g.fillStyle = farbMisch(farbe(k), '#5a2a70', 0.2); g.fill(); }
+  const hell = pkt.map(([x, y, r]) => [x - r * 0.2, y, r * 0.8]);
+  for (let k = 0; k < n; k++) { gliedPfad(hell[k], hell[k + 1]); g.fillStyle = farbe(k); g.fill(); }
 }
 // Gelenk zwischen zwei Punkten: wo liegt Ellbogen oder Knie? Reicht die Länge nicht, wird gestreckt.
 function gelenk(ax, ay, bx, by, l1, l2, tief) {
@@ -2943,7 +2697,7 @@ function schwungPose(t, p) {
 // Gibt zurück, wo der Schlägerkopf auf dem Bildschirm ist.
 function zeichneFigur(o) {
   const fig = o.fig || figurVon(o.i), frau = !!fig.frau;
-  const ende = o.ende || 0, hocke = o.hocke || 0, strich = 0.0075;
+  const ende = o.ende || 0, hocke = o.hocke || 0, strich = 0.0055, tinte = '#33203c', weiss = fig.hemd === '#ffffff';
   // Maße in Körperhöhen, y nach oben
   const Hx = 0.05 * ende, Hy = 0.48 - hocke;                 // Hüfte
   const Sx = Hx + Math.sin(o.a) * 0.035 + 0.03 * ende, Sy = Hy + 0.27;   // Schultermitte
@@ -2957,7 +2711,7 @@ function zeichneFigur(o) {
   g.save();
   g.translate(o.x, o.y); g.rotate(o.kipp || 0); g.scale(o.s, -o.s);
   g.lineJoin = 'round'; g.lineCap = 'round';
-  const kopf = (teil) => { g.save(); g.translate(kopfX, kopfY); g.scale(kopfR, -kopfR); zeichneKopf(fig, { glut: o.glut, gesicht: o.gesicht, t: o.t, teil }); g.restore(); g.lineJoin = 'round'; g.lineCap = 'round'; };
+  const kopf = (teil) => { g.save(); g.translate(kopfX, kopfY); g.scale(kopfR, -kopfR); zeichneKopf(fig, { glut: o.glut, gesicht: o.gesicht, t: o.t, teil, fein: 0.034 }); g.restore(); g.lineJoin = 'round'; g.lineCap = 'round'; };
   // Wischspur des Schlägerkopfs
   if (o.wisch > 0.02) {
     const phi = Math.atan2(kx - Sx, -(ky - Cy)), rho = Math.hypot(kx - Sx, ky - Cy), spanne = 1.9 * o.wisch, n = 16;
@@ -3001,18 +2755,6 @@ function zeichneFigur(o) {
     const fx = s * 0.15 + 0.03 * hinten, fy = 0.05 + 0.035 * hinten, hueftX = Hx + s * 0.058;
     const knie = gelenk(hueftX, Hy, fx, fy, 0.225, 0.225, false);
     knie[0] = misch(knie[0], misch(hueftX, fx, 0.5) + s * 0.02 + 0.06 * hinten, 0.7);
-    // Schuh
-    g.save(); g.translate(fx, fy - 0.05); g.scale(s, 1); g.rotate(hinten * 0.5);
-    g.beginPath(); g.moveTo(-0.045, 0.0); g.lineTo(0.1, 0.0); g.quadraticCurveTo(0.128, 0.004, 0.122, 0.03);
-    g.bezierCurveTo(0.11, 0.058, 0.06, 0.06, 0.035, 0.078); g.lineTo(-0.04, 0.078); g.quadraticCurveTo(-0.055, 0.04, -0.045, 0.0); g.closePath();
-    g.fillStyle = '#fff'; g.fill();
-    g.save(); g.clip();
-    g.fillStyle = fig.streif === '#ffffff' ? fig.hemd : fig.streif; g.beginPath(); g.moveTo(0.005, 0.09); g.lineTo(0.04, 0.09); g.lineTo(0.07, 0.0); g.lineTo(0.035, 0.0); g.closePath(); g.fill();
-    g.fillStyle = 'rgba(46,20,96,0.2)'; g.fillRect(-0.06, 0, 0.045, 0.1);
-    g.fillStyle = '#2a2f55'; g.fillRect(-0.06, -0.01, 0.2, 0.024);
-    g.restore();
-    g.strokeStyle = TINTE; g.lineWidth = strich; g.stroke();
-    g.restore();
     // Bein
     const hf = [hueftX, Hy, 0.058], kn = [knie[0], knie[1], 0.044], fu = [fx, fy + 0.012, 0.03];
     if (fig.bein === 'hose') kette([hf, kn, fu], fig.hose, strich);
@@ -3027,25 +2769,37 @@ function zeichneFigur(o) {
         kette([[hf[0], hf[1], 0.062], ab], fig.hose, strich);
       }
     }
+    // Schuh
+    g.save(); g.translate(fx, fy - 0.05); g.scale(s * 0.78, 1); g.rotate(hinten * 0.5);
+    const form = () => { g.beginPath(); g.moveTo(-0.045, 0.0); g.lineTo(0.1, 0.0); g.quadraticCurveTo(0.128, 0.004, 0.122, 0.03);
+    g.bezierCurveTo(0.11, 0.058, 0.06, 0.06, 0.035, 0.078); g.lineTo(-0.04, 0.078); g.quadraticCurveTo(-0.055, 0.04, -0.045, 0.0); g.closePath(); };
+    form(); g.fillStyle = '#fff'; g.fill();
+    g.save(); g.clip();
+    g.fillStyle = fig.streif === '#ffffff' ? fig.hemd : fig.streif; g.beginPath(); g.moveTo(0.005, 0.09); g.lineTo(0.04, 0.09); g.lineTo(0.07, 0.0); g.lineTo(0.035, 0.0); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(46,20,96,0.2)'; g.fillRect(-0.06, 0, 0.045, 0.1);
+    g.fillStyle = '#2a2f55'; g.fillRect(-0.06, -0.01, 0.2, 0.024);
+    g.restore();
+    form(); g.strokeStyle = tinte; g.lineWidth = strich; g.stroke();
+    g.restore();
   }
   // Becken oder Rock
   if (fig.bein === 'rock') {
     const oben = Hy + 0.045, unten = Hy - 0.115, br = 0.165, falten = 6;
-    g.beginPath(); g.moveTo(Hx - tw - 0.006, oben);
+    const rock = () => { g.beginPath(); g.moveTo(Hx - tw - 0.006, oben);
     g.lineTo(Hx + tw + 0.006, oben);
     g.quadraticCurveTo(Hx + br * 0.86, Hy, Hx + br, unten);
     for (let k = falten - 1; k >= 0; k--) { const x = Hx - br + (k + 0.5) / falten * 2 * br; g.lineTo(x + br / falten * 0.4, unten - 0.014); g.lineTo(Hx - br + k / falten * 2 * br, unten + (k ? 0.004 : 0)); }
-    g.quadraticCurveTo(Hx - br * 0.86, Hy, Hx - tw - 0.006, oben); g.closePath();
-    g.fillStyle = fig.hose; g.fill();
+    g.quadraticCurveTo(Hx - br * 0.86, Hy, Hx - tw - 0.006, oben); g.closePath(); };
+    rock(); g.fillStyle = fig.hose; g.fill();
     g.save(); g.clip();
     g.fillStyle = 'rgba(46,20,96,0.2)';
     for (let k = 0; k < falten; k++) { const x0 = Hx - br + k / falten * 2 * br; g.beginPath(); g.moveTo(misch(Hx, x0, 0.5), oben); g.lineTo(x0, unten - 0.02); g.lineTo(x0 + br / falten * 0.8, unten - 0.02); g.closePath(); g.fill(); }
     g.restore();
-    g.strokeStyle = TINTE; g.lineWidth = strich; g.stroke();
+    rock(); g.strokeStyle = tinte; g.lineWidth = strich; g.stroke();
   } else {
     g.beginPath(); g.moveTo(Hx - hw, Hy + 0.05); g.lineTo(Hx + hw, Hy + 0.05); g.lineTo(Hx + hw + 0.014, Hy - 0.03); g.quadraticCurveTo(Hx, Hy - 0.075, Hx - hw - 0.014, Hy - 0.03); g.closePath();
     g.fillStyle = fig.hose; g.fill();
-    g.save(); g.clip(); g.fillStyle = 'rgba(46,20,96,0.22)'; g.fillRect(Hx - 0.2, Hy - 0.1, 0.2 - hw * 0.45, 0.2); g.restore();
+    g.save(); g.clip(); g.fillStyle = 'rgba(46,20,96,0.2)'; g.fillRect(Hx + hw * 0.6, Hy - 0.1, 0.2, 0.2); g.restore();
   }
   // Rumpf: Polohemd mit farbiger Schulterpartie, Kragen und Knopfleiste, links im Schatten
   const schulterY = Sy - 0.012, halsY = Sy + 0.034;
@@ -3061,18 +2815,19 @@ function zeichneFigur(o) {
   };
   rumpf(); g.fillStyle = fig.hemd; g.fill();
   g.save(); g.clip();
-  g.fillStyle = fig.streif; g.fillRect(Sx - 0.25, Sy - 0.05, 0.5, 0.12);
-  g.fillStyle = fig.hemd; g.fillRect(Sx - 0.25, Sy - 0.062, 0.5, 0.012);
-  g.fillStyle = 'rgba(46,20,96,0.2)';
-  g.beginPath(); g.moveTo(Sx - 0.3, Sy + 0.1); g.lineTo(Sx - sw * 0.42, Sy + 0.1); g.quadraticCurveTo(Sx - sw * 0.2, Hy + 0.2, Hx - tw * 0.3, Hy); g.lineTo(Sx - 0.3, Hy); g.closePath(); g.fill();
-  if (frau) { g.beginPath(); g.ellipse(Sx + 0.005, Sy - 0.118, sw * 0.9, 0.022, 0, 0, Math.PI, true); g.fill(); }
+  if (weiss) for (const s of [-1, 1]) { g.beginPath(); g.moveTo(Sx + s * 0.045, Sy + 0.05); g.quadraticCurveTo(Sx + s * sw * 0.7, Sy - 0.03, Sx + s * sw * 0.84, Sy - 0.13); g.lineTo(Sx + s * 0.3, Sy - 0.13); g.lineTo(Sx + s * 0.3, Sy + 0.05); g.closePath(); g.fillStyle = fig.streif; g.fill(); }
+  else { g.fillStyle = fig.streif; g.fillRect(Sx - 0.25, Sy - 0.128, 0.5, 0.017); g.fillRect(Sx - 0.25, Sy - 0.142, 0.5, 0.006); }
+  g.fillStyle = 'rgba(58,24,110,0.2)';
+  g.beginPath(); g.moveTo(Sx + 0.3, Sy + 0.1); g.lineTo(Sx + sw * 0.62, Sy + 0.1); g.quadraticCurveTo(Sx + sw * 0.3, Hy + 0.16, Hx + tw * 0.5, Hy); g.lineTo(Sx + 0.3, Hy); g.closePath(); g.fill();
+  g.beginPath(); g.ellipse(kopfX + 0.01, Sy + 0.02, 0.085, 0.05, 0, 0, ZWEI_PI); g.fill();
+  g.fillStyle = 'rgba(58,24,110,0.4)'; federzug(Hx - tw * 0.9, Hy + 0.1, Hx - tw * 0.3, Hy + 0.085, Hx + tw * 0.1, Hy + 0.1, 0.004); federzug(Hx + tw * 0.95, Hy + 0.13, Hx + tw * 0.5, Hy + 0.1, Hx + tw * 0.2, Hy + 0.12, 0.004);
   // Gürtel mit Schnalle
   g.fillStyle = '#2a2f55'; g.fillRect(Hx - 0.2, Hy + 0.03, 0.4, 0.03);
   g.fillStyle = '#ffd84f'; g.fillRect(Hx - 0.016, Hy + 0.032, 0.032, 0.026);
   g.restore();
-  g.strokeStyle = TINTE; g.lineWidth = strich; rumpf(); g.stroke();
+  g.strokeStyle = tinte; g.lineWidth = strich; rumpf(); g.stroke();
   // Hals mit Schatten vom Kinn
-  g.beginPath(); g.moveTo(Sx - 0.03, halsY - 0.02); g.lineTo(kopfX - 0.03, kopfY - kopfR * 0.8); g.lineTo(kopfX + 0.03, kopfY - kopfR * 0.8); g.lineTo(Sx + 0.03, halsY - 0.02); g.closePath();
+  g.beginPath(); g.moveTo(Sx - 0.046, halsY - 0.006); g.quadraticCurveTo(kopfX - 0.028, halsY + 0.01, kopfX - 0.028, kopfY - kopfR * 0.8); g.lineTo(kopfX + 0.028, kopfY - kopfR * 0.8); g.quadraticCurveTo(kopfX + 0.028, halsY + 0.01, Sx + 0.046, halsY - 0.006); g.lineTo(Sx, Sy - 0.04); g.closePath();
   g.fillStyle = fig.schatten; g.fill(); g.stroke();
   // Kragen und Knopfleiste
   const kragen = fig.hemd === '#ffffff' ? '#ffffff' : farbMisch(fig.hemd, '#ffffff', 0.55);
@@ -3084,16 +2839,19 @@ function zeichneFigur(o) {
   const arme = () => {
     // Die Führhand trägt den Handschuh; beide Fäuste liegen am Griff übereinander
     for (const s of [1, -1]) {
-      const sx = Sx + s * (sw - 0.012), sy = schulterY - 0.022, zx = hx + cx * (s === 1 ? 0.0 : 0.034), zy = hy + cy * (s === 1 ? 0.0 : 0.034);
+      const sx = Sx + s * (sw - 0.012), sy = schulterY - 0.029, zx = hx + cx * (s === 1 ? 0.0 : 0.034), zy = hy + cy * (s === 1 ? 0.0 : 0.034);
       const e = gelenk(sx, sy, zx, zy, 0.17, 0.168, true);
-      kette([[sx, sy, 0.036], [e[0], e[1], 0.031], [zx, zy, 0.024]], fig.haut, strich);
+      kette([[sx, sy, 0.034], [e[0], e[1], 0.027], [misch(e[0], zx, 0.35), misch(e[1], zy, 0.35), 0.027], [zx, zy, 0.019]], fig.haut, strich);
       // Ärmel mit Bündchen
       const ax = misch(sx, e[0], 0.62), ay = misch(sy, e[1], 0.62);
-      kette([[sx, sy, 0.044], [ax, ay, 0.042]], fig.hemd === '#ffffff' && fig.streif !== '#ffffff' ? fig.streif : fig.hemd, strich);
+      const aermel = weiss ? fig.streif : fig.hemd;
+      kette([[sx, sy, 0.037], [ax, ay, 0.037]], aermel, strich);
+      // Schulter und Rumpf sind ein Stoff: die Naht oben wieder öffnen
+      if (hy <= Sy) { g.fillStyle = aermel; g.beginPath(); g.ellipse(sx - s * 0.02, sy + 0.012, 0.03, 0.024, 0, 0, ZWEI_PI); g.fill(); }
       const w = Math.atan2(e[1] - sy, e[0] - sx);
       g.beginPath(); g.moveTo(ax + Math.cos(w) * 0.03 - Math.sin(w) * 0.036, ay + Math.sin(w) * 0.03 + Math.cos(w) * 0.036); g.lineTo(ax + Math.cos(w) * 0.03 + Math.sin(w) * 0.036, ay + Math.sin(w) * 0.03 - Math.cos(w) * 0.036);
       g.strokeStyle = fig.streif === '#ffffff' && fig.hemd === '#ffffff' ? '#d0d4ea' : (fig.hemd === '#ffffff' ? '#ffffff' : fig.streif); g.lineWidth = 0.011; g.lineCap = 'butt'; g.stroke(); g.lineCap = 'round';
-      g.beginPath(); g.arc(zx, zy, 0.03, 0, ZWEI_PI); g.fillStyle = s === 1 ? '#fff' : fig.haut; g.fill(); g.strokeStyle = TINTE; g.lineWidth = strich; g.stroke();
+      g.beginPath(); g.ellipse(zx, zy, 0.027, 0.024, Math.atan2(cy, cx), 0, ZWEI_PI); g.fillStyle = s === 1 ? '#fff' : fig.haut; g.fill(); g.strokeStyle = tinte; g.lineWidth = strich; g.stroke();
       if (s === 1) { g.beginPath(); g.arc(zx, zy, 0.016, 0.4, 2.2); g.lineWidth = strich * 0.7; g.stroke(); g.lineWidth = strich; }
     }
   };
@@ -3112,47 +2870,9 @@ function figurBild(ziel, nr) {
   grund.addColorStop(0, farbMisch(fig.haar, '#ffffff', 0.35)); grund.addColorStop(1, farbMisch(fig.haar, '#1a1048', 0.45));
   g.fillStyle = grund; g.fillRect(0, 0, n, n);
   fokusLinien(n / 2, n * 0.5, n * 0.42, n, 22, 'rgba(255,255,255,0.28)', nr + 3);
-  g.translate(n / 2, n * 0.5); g.scale(n * 0.27, n * 0.27);
+  g.translate(n / 2, n * 0.43); g.scale(n * 0.29, n * 0.29);
   zeichneBueste(fig, { gesicht: 'lachen', t: 0.3 });
   g = alt;
-}
-// Brustbild für Gesichter und die Wahl im Titel: Kopf um den Nullpunkt (Radius 1, y nach unten), darunter Schultern.
-// o wie bei zeichneKopf, dazu jubel: Arme hoch
-function zeichneBueste(fig, o) {
-  const t = o.t || 0, strich = 0.05;
-  g.lineJoin = 'round'; g.lineCap = 'round';
-  zeichneKopf(fig, Object.assign({}, o, { teil: 'hinten' }));
-  const br = fig.frau ? 1.2 : 1.4;
-  const schultern = () => {
-    g.beginPath(); g.moveTo(-0.34, 1.3); g.lineTo(0.34, 1.3);
-    g.bezierCurveTo(br * 0.7, 1.34, br + 0.02, 1.5, br + 0.06, 2.0); g.quadraticCurveTo(br + 0.1, 3, br, 4);
-    g.lineTo(-br, 4); g.quadraticCurveTo(-br - 0.1, 3, -br - 0.06, 2.0); g.bezierCurveTo(-br - 0.02, 1.5, -br * 0.7, 1.34, -0.34, 1.3); g.closePath();
-  };
-  schultern(); g.fillStyle = fig.hemd; g.fill();
-  g.save(); g.clip();
-  g.fillStyle = fig.streif; g.fillRect(-3, 1, 6, 0.85);
-  g.fillStyle = fig.hemd; g.fillRect(-3, 1.85, 6, 0.08); g.fillStyle = fig.streif; g.fillRect(-3, 1.93, 6, 0.06);
-  g.fillStyle = 'rgba(46,20,96,0.2)'; g.beginPath(); g.moveTo(-3, 1); g.lineTo(-br * 0.5, 1); g.quadraticCurveTo(-br * 0.3, 2.5, -br * 0.5, 4); g.lineTo(-3, 4); g.closePath(); g.fill();
-  g.restore();
-  g.strokeStyle = TINTE; g.lineWidth = strich; schultern(); g.stroke();
-  // Ärmelnaht: trennt die Arme vom Rumpf
-  for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * (br - 0.3), 1.62); g.quadraticCurveTo(s * (br - 0.5), 2.4, s * (br - 0.36), 4); g.lineWidth = strich * 0.8; g.stroke(); }
-  g.lineWidth = strich;
-  g.beginPath(); g.moveTo(-0.3, 1.5); g.lineTo(-0.28, 0.7); g.lineTo(0.28, 0.7); g.lineTo(0.3, 1.5); g.quadraticCurveTo(0, 1.72, -0.3, 1.5); g.closePath();
-  g.fillStyle = fig.schatten; g.fill(); g.stroke();
-  const kragen = fig.hemd === '#ffffff' ? '#ffffff' : farbMisch(fig.hemd, '#ffffff', 0.55);
-  for (const s of [-1, 1]) {
-    g.beginPath(); g.moveTo(s * 0.36, 1.22); g.lineTo(s * 0.72, 1.6); g.lineTo(s * 0.04, 2.0); g.lineTo(s * 0.26, 1.48); g.closePath();
-    g.fillStyle = kragen; g.fill(); g.stroke();
-  }
-  if (o.jubel) {
-    for (const s of [-1, 1]) {
-      const ax = s * 2.05, ay = -0.95 + 0.16 * Math.sin(t * 9 + s);
-      kette([[s * (br - 0.12), 1.75, 0.3], [s * 2.15, 0.75, 0.25], [ax, ay, 0.2]], fig.haut, strich);
-      g.beginPath(); g.arc(ax, ay - 0.1, 0.27, 0, ZWEI_PI); g.fillStyle = s === 1 ? '#fff' : fig.haut; g.fill(); g.strokeStyle = TINTE; g.lineWidth = strich; g.stroke();
-    }
-  }
-  zeichneKopf(fig, Object.assign({}, o, { teil: 'vorn' }));
 }
 //FIGUR_ENDE
 // Aura: Flammenzungen um die Figur, dazu aufsteigende Funken. kraft 0 bis 1.
@@ -3462,6 +3182,7 @@ function zeichneSuperSzene(z) {
   }
   g.restore();    // Ende der Kamerafahrt: Schrift und Augenband stehen fest
   if (nach < 0) {
+    zeichneTechnik(z);
     // Der Schrei beim Aufladen
     if (t > 0.5 && t < 1.55) {
       g.globalAlpha *= Math.min(1, (t - 0.5) / 0.15, (1.55 - t) / 0.15);
@@ -3489,14 +3210,14 @@ function zeichneEffekte() {
     glueh.addColorStop(0, schlagRang === 4 ? 'rgba(255,240,150,0.9)' : 'rgba(255,170,80,0.8)'); glueh.addColorStop(1, 'rgba(255,140,30,0)');
     g.fillStyle = glueh; g.beginPath(); g.arc(bb.ball.x, bb.ball.y, r, 0, ZWEI_PI); g.fill();
     g.restore();
-    const u = Math.min(1, flug.t / flug.T);
+    const u = flugAnteil();
     // Ring aus Druckwellen um den Ball: zweimal pro Sekunde löst sich einer
     for (let k = 0; k < 2; k++) { const ph = (spielZeit * 2 + k * 0.5) % 1; g.strokeStyle = `rgba(255,255,255,${0.7 * (1 - ph)})`; g.lineWidth = 3 * (1 - ph) + 1; g.beginPath(); g.arc(bb.ball.x, bb.ball.y, bb.r * (2 + ph * (schlagRang === 4 ? 12 : 7)), 0, ZWEI_PI); g.stroke(); }
     fokusLinien(W / 2, H / 2, Math.min(W, H) * 0.46, Math.hypot(W, H), schlagRang === 4 ? 44 : 26, `rgba(255,255,255,${(schlagRang === 4 ? 0.4 : 0.22) * (1 - u * u)})`, Math.floor(spielZeit * 18) + 1);
   }
   if (zustand === 'flug' && flug && spieler[aktiv] && !perspAktiv() && animeAn) {
     // Das Geräusch des Balls steht als Wort neben ihm und wächst mit dem Flug
-    const bb = ballBild(spieler[aktiv].ball), u = Math.min(1, flug.t / flug.T);
+    const bb = ballBild(spieler[aktiv].ball), u = flugAnteil();
     const wort = wortAus([['eier … eier …', 'flatter …', 'trudel …'], ['fffft', 'sssst', 'hui'], ['ZISCH!', 'SSSSST!', 'FFFFT!'], ['WUUUSCH!', 'ZZZIIISCH!', 'FAUCH!'], ['WUUUUUSCH!!', 'DONNER!!', 'KOMET!!']][schlagRang], szeneFassung);
     if (u > 0.08 && u < 0.92) {
       const seite = bb.ball.x > W * 0.5 ? -1 : 1, gr = Math.min(W * 0.075, 16 + schlagRang * 5) * (0.8 + 0.4 * u);
@@ -3615,7 +3336,8 @@ function zeichneReaktion() {
   }
   // Brustbild der Figur
   g.save(); g.translate(kx, ky); g.scale(spiegel ? -kr : kr, kr);
-  zeichneBueste(fig, { glut: r.art === 'super' ? 1 : 0, gesicht: froh ? 'freude' : ['ok', 'dran', 'hehe', 'start'].includes(r.art) ? 'lachen' : r.art === 'gloom' || r.art === 'sand' ? 'naja' : 'schock', t, jubel: froh });
+  const fr = fratze(r.art, r.v, '');
+  zeichneBueste(maske(fig, fr), { glut: r.art === 'super' ? 1 : 0, gesicht: fr || (froh ? 'freude' : ['ok', 'dran', 'hehe', 'start'].includes(r.art) ? 'lachen' : r.art === 'gloom' || r.art === 'sand' ? 'naja' : 'schock'), t, jubel: froh });
   g.restore();
   const wort = r.art === 'dran' ? ((spieler[r.i] && spieler[r.i].name) || fig.name) + wortAus(['!', ' ist dran!', ', los!'], r.v) : wortAus(REAKTION_WORT[r.art], r.v);
   if (t > 0.1) comicText(wort, W * (spiegel ? 0.34 : 0.66), cy, Math.min(hB * 0.36, W * 0.12), {
@@ -3640,7 +3362,7 @@ function filmBall(x, y, r, roll, farbe) {
 }
 function zeichneFilm() {
   const f = film;
-  if (!f) return;
+  if (!f || f.t < 0) return;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   const fig = figurVon(f.i), t = f.t, F = PLATZ.farben, klein = Math.min(W, H);
   const ballFarbe = (spieler[f.i] && spieler[f.i].farbe) || '#ffffff';
@@ -3649,7 +3371,8 @@ function zeichneFilm() {
   if (t < f.fall) {
     const sch = f.schnitte.find((x) => t < x.bis) || f.schnitte[f.schnitte.length - 1];
     const u = klemme((t - sch.von) / (sch.bis - sch.von), 0, 1), fort = sch.von / f.fall;
-    if (sch.bild === 'ball') {
+    if (DRAMA_BILD[sch.bild]) DRAMA_BILD[sch.bild](f, u, t, fig, ballFarbe);
+    else if (sch.bild === 'ball') {
       // Der Ball von der Seite: Er rollt, der Rasen jagt vorbei. Mit jedem Schnitt wird er langsamer und größer.
       const boden = H * 0.62, tempo = 1.6 - fort * 1.1, r = klein * (0.15 + 0.05 * sch.nr), z = zittern(2);
       zeichneHimmel(PLATZ.himmel, boden, t * 400 * tempo, t);
@@ -3776,7 +3499,7 @@ function zeichneFilm() {
   }
   // Das Ergebnis: großer Schriftzug, die Figur jubelt, nickt oder lässt den Kopf hängen
   const tt = t - f.fall, froh = f.art === 'super' || f.art === 'jubel';
-  const farben = { super: ['#ff9d1f', '#ffe66b'], jubel: ['#ff5fa2', '#ffd36b'], ok: ['#2f8f5a', '#8fe08a'], gloom: ['#252a4a', '#4a4f78'], knapp: ['#3a2a55', '#7a5a9a'] }[f.art];
+  const farben = { super: ['#ff9d1f', '#ffe66b'], jubel: ['#ff5fa2', '#ffd36b'], ok: ['#2f8f5a', '#8fe08a'], gloom: ['#252a4a', '#4a4f78'], knapp: ['#3a2a55', '#7a5a9a'], nass: ['#1d4fb5', '#58c8ff'], aus: ['#3a2a55', '#6a5a8a'], baum: ['#3a4a2a', '#8aaa5a'], sand: ['#9a7a2a', '#f0dc9a'] }[f.art];
   const grund = g.createLinearGradient(0, 0, 0, H); grund.addColorStop(0, farben[0]); grund.addColorStop(1, farben[1]);
   g.fillStyle = grund; g.fillRect(0, 0, W, H);
   // Drei Fassungen: 0 Figur in der Mitte, 1 Figur groß und schräg von unten, Schrift unten, 2 gestreifter Fächer, Figur wippt
@@ -3799,17 +3522,19 @@ function zeichneFilm() {
       g.save(); g.translate(x + Math.sin(w) * 10, fall * H); g.rotate(w); g.fillStyle = ['#ffffff', '#fff36b', '#ff5fa2', '#5cc0ff', '#7dff8a'][k % 5]; g.fillRect(-5, -3, 10, 6 * Math.abs(Math.cos(w))); g.restore();
     }
     if (f.art === 'super') zeichneAura(kx, ky + kr * 3.2, kr * 6.5, 1, tt);
-  } else if (f.art === 'gloom' || f.art === 'knapp') {
+  } else if (f.art !== 'ok') {
     const zf = zufallsQuelle(13); g.fillStyle = 'rgba(20,16,60,0.5)';
     for (let k = 0; k < 26; k++) g.fillRect(zf() * W, 0, 2 + zf() * 4, H * (0.2 + zf() * 0.4));
   }
   g.save(); g.translate(kx, ky); g.rotate(efas === 1 ? -0.08 : efas === 2 && froh ? Math.sin(tt * 6) * 0.06 : 0); g.scale(kr, kr);
-  zeichneBueste(fig, { glut: f.art === 'super' ? 1 : 0, gesicht: froh ? 'freude' : f.art === 'ok' ? 'lachen' : f.art === 'knapp' ? 'schock' : 'naja', t: tt, jubel: froh });
+  const fr = fratze(f.art, f.v, 'lachen');
+  zeichneBueste(maske(fig, fr), { glut: f.art === 'super' ? 1 : 0, gesicht: fr, t: tt, jubel: froh });
   g.restore();
-  if (tt < 0.5 && f.art !== 'knapp') comicText(wortAus(['PLOPP!', 'KLONK!', 'DRIN!'], f.v), W * 0.78, H * (efas === 1 ? 0.66 : 0.4), Math.min(W * 0.08, 40), { dreh: 0.12, oben: '#ffffff', unten: '#bfe6ff', gross: 1 + 1.2 * Math.exp(-tt * 14) });
+  if (tt < 0.5 && f.art !== 'knapp' && !f.patzer) comicText(wortAus(['PLOPP!', 'KLONK!', 'DRIN!'], f.v), W * 0.78, H * (efas === 1 ? 0.66 : 0.4), Math.min(W * 0.08, 40), { dreh: 0.12, oben: '#ffffff', unten: '#bfe6ff', gross: 1 + 1.2 * Math.exp(-tt * 14) });
   comicText(f.name.toUpperCase(), W * 0.5, ty, Math.min(W * 0.17, H * 0.11), { dreh: efas === 1 ? 0.05 : -0.06, breit: W * 0.92, gross: 1 + 2 * Math.exp(-tt * 12),
     oben: froh ? '#fff36b' : '#ffffff', unten: froh ? '#ff5a1f' : f.art === 'ok' ? '#c8ffd0' : '#9fb4ff' });
-  if (tt > 0.25) comicText(f.unter, W * 0.5, ty + Math.min(W * 0.17, H * 0.11) * 0.95, Math.min(W * 0.06, 30), { dreh: efas === 1 ? 0.05 : -0.06, breit: W * 0.9, oben: '#ffffff', unten: '#ffffff' });
+  if (tt > 0.5) comicText(f.witz, W * 0.5, H * (efas === 1 ? 0.12 : 0.9), Math.min(W * 0.055, 28), { dreh: -0.02, breit: W * 0.94, oben: '#ffffff', unten: '#ffe9a8', gross: 1 + 0.5 * Math.exp(-(tt - 0.5) * 12) });
+  if (tt > 0.25 && f.unter) comicText(f.unter, W * 0.5, ty + Math.min(W * 0.17, H * 0.11) * 0.95, Math.min(W * 0.06, 30), { dreh: efas === 1 ? 0.05 : -0.06, breit: W * 0.9, oben: '#ffffff', unten: '#ffffff' });
   if (tt < 0.1) { g.fillStyle = `rgba(255,255,255,${1 - tt / 0.1})`; g.fillRect(0, 0, W, H); }
 }
 // Hintergrund des Titels: Abendhimmel, Strahlen, die erste Figur in voller Glut
@@ -4002,7 +3727,8 @@ function zeichneLoch(zeit) {
   linie(loch.P); g.strokeStyle = UMRISS; g.lineWidth = loch.korridor * 2 + rand * 2; g.stroke();
   g.strokeStyle = F.rough; g.lineWidth = loch.korridor * 2; g.stroke();
   if (musterLegen(gras, 0.07, 0)) { g.strokeStyle = gras; g.stroke(); }
-  // Fairway mit Mähstreifen
+  // Fairway mit Mähstreifen, unten mit dunkler Kante: Es liegt leicht erhöht
+  { const k = runterWelt(5); g.save(); g.translate(k.x, k.y); linie(loch.fwPts); g.strokeStyle = 'rgba(8,40,30,0.35)'; g.lineWidth = loch.fw + rand * 2; g.stroke(); g.restore(); }
   linie(loch.fwPts); g.strokeStyle = UMRISS; g.lineWidth = loch.fw + rand * 2; g.stroke();
   g.strokeStyle = F.fairway; g.lineWidth = loch.fw; g.stroke();
   if (musterLegen(streifen, 0.25, dreh)) { g.strokeStyle = streifen; g.stroke(); }
@@ -4024,6 +3750,7 @@ function zeichneLoch(zeit) {
     ellipsenPfad(loch.wasser, rand); g.fillStyle = '#123f6e'; g.fill();
     ellipsenPfad(loch.wasser, 0); g.fillStyle = '#2f9be0'; g.fill();
     ellipsenPfad(loch.wasser, -2); g.fillStyle = '#4db6f0'; g.fill();
+    wasserDetails(zeit);
     g.save(); ellipsenPfad(loch.wasser, -1); g.clip();
     g.strokeStyle = 'rgba(255,255,255,0.6)'; g.lineWidth = 0.5;
     for (const w of loch.wasser) {
@@ -4035,6 +3762,7 @@ function zeichneLoch(zeit) {
     g.restore();
   }
   // Vorgrün und Grün
+  kante(() => ellipsenPfad([loch.vorgruen], rand), 6, 'rgba(8,40,30,0.4)');
   ellipsenPfad([loch.vorgruen], rand); g.fillStyle = UMRISS; g.fill();
   ellipsenPfad([loch.vorgruen], 0); g.fillStyle = F.vorgruen; g.fill();
   ellipsenPfad([loch.gruen], rand * 0.6); g.fillStyle = UMRISS; g.fill();
@@ -4073,6 +3801,7 @@ function zeichneLoch(zeit) {
     ellipsenPfad(loch.bunker, 0); g.fillStyle = '#d9bf78'; g.fill();
     ellipsenPfad(loch.bunker, -0.6); g.fillStyle = '#fbeab0'; g.fill();
     if (musterLegen(sand, 0.05, 0)) { g.fillStyle = sand; g.fill(); }
+    bunkerDetails();
   }
   // Loch
   g.fillStyle = '#10200f'; g.beginPath(); g.arc(loch.fahne.x, loch.fahne.y, Math.max(0.054, px * 2), 0, ZWEI_PI); g.fill();
@@ -4081,11 +3810,16 @@ function zeichneLoch(zeit) {
   if (zustand === 'zielen' || zustand === 'laden' || zustand === 'schwung') zeichneZiel(px);
   // ab hier in Bildschirmpunkten
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  wasserBewohner(zeit);
+  zeichneZier();
   zeichneBaeume(true);
+  if (!BILD) zeichneTiere(zeit);
   zeichneSpur();
   zeichneBaelle();
   zeichneBaeume(false);
+  zeichnePublikum(zeit);
   zeichneFahne(zeit);
+  if (!BILD) zeichneSonnenbahnen(zeit);
 }
 function zeichneZiel(px) {
   const sp = aktiverSp();
@@ -4146,7 +3880,9 @@ function zeichneBaeume(schatten) {
       g.fillStyle = 'rgba(0,25,0,0.28)';
       g.beginPath(); g.ellipse(p.x + r * 0.35, p.y + r * 0.3, r * 1.05, r * 0.95, 0, 0, ZWEI_PI); g.fill();
     } else {
-      g.drawImage(baumBilder[platzNr][b.art], p.x - r, p.y - r, r * 2, r * 2);
+      // Die Krone wiegt sich im Wind, jede in ihrem eigenen Takt
+      const wiege = Math.sin(spielZeit * (1.1 + wind.kmh * 0.05) + b.x * 0.4 + b.y * 0.23) * r * (0.025 + wind.kmh * 0.0022), atmet = 1 + Math.sin(spielZeit * 1.7 + b.y) * 0.012;
+      g.drawImage(baumBilder[platzNr][b.art], p.x - r * atmet + wiege, p.y - r / atmet, r * 2 * atmet, r * 2 / atmet);
     }
   }
 }
@@ -4190,6 +3926,8 @@ function zeichneBaelle() {
 }
 function zeichneSpur() {
   if (spur.length < 2) return;
+  if (animeAn && schlagRang === 4 && zustand === 'flug') { zeichneDrache(); return; }
+  if (animeAn && schlagRang === 3 && zustand === 'flug') { zeichneFlammenSpur(); return; }
   g.lineCap = 'round';
   // Je besser der Schlag, desto kräftiger die Spur: grau, weiß, hellblau, Feuer, Gold
   const farbe = ['200,205,215', '255,255,255', '150,220,255', '255,140,50', '255,205,60'][schlagRang];
@@ -4406,6 +4144,7 @@ function zeichneFerne(hy, zeit) {
     g.fillStyle = 'rgba(255,255,255,0.8)';
     const zf = zufallsQuelle(5);
     for (let k = 0; k < 40; k++) { const x = ((zf() * 3000 - pk.h * pk.focal) % (W + 40) + W + 40) % (W + 40) - 20, y = hy - dick * (0.15 + zf() * 0.7); if (Math.sin(zeit * (2 + zf() * 3) + k) > 0.2) g.fillRect(x, y, 5 + zf() * 9, 1.5); }
+    zeichneWahrzeichen(hy - 1, zeit);
     zackenRand(0.012, 9, 23, '#e6d28a', '#6a5a25');
   } else if (art === 'berg') {
     // Berg mit Schneekappe, immer in derselben Himmelsrichtung
@@ -4422,9 +4161,11 @@ function zeichneFerne(hy, zeit) {
       g.restore();
     }
     zackenRand(0.03, 31, 77, '#f7a8cc', '#5a1f3f');
+    zeichneWahrzeichen(hy - pk.focal * 0.01, zeit);
     zackenRand(0.016, 43, 101, '#e07aa8', null);
   } else {
     zackenRand(0.034, 37, 91, '#2f8a4a', '#12301c');
+    zeichneWahrzeichen(hy - pk.focal * 0.012, zeit);
     zackenRand(0.018, 53, 119, '#1f6a38', null);
   }
 }
@@ -4541,6 +4282,10 @@ function zeichnePersp(zeit) {
     dinge.push({ t: c[2], art: 'baum', bm });
   }
   if (fp) dinge.push({ t: fp.t, art: 'fahne' });
+  const det = lochDetails(loch);
+  if (!zierBilder) zierBauen();
+  det.zier.forEach((zi) => { const c = kamPunkt(zi.x, zi.y, 0); if (c[2] > 0.8 && c[2] < 45 && Math.abs(c[0] / c[2]) < Math.tan(A) + 0.1) dinge.push({ t: c[2], art: 'zier', zi }); });
+  det.leute.forEach((le) => { const c = kamPunkt(le.x, le.y, 0); if (c[2] > 1.5 && c[2] < 70 && Math.abs(c[0] / c[2]) < Math.tan(A) + 0.1) dinge.push({ t: c[2], art: 'mensch', le }); });
   spieler.forEach((sp, i) => {
     if (sp.fertig && !(i === aktiv && zustand === 'warte')) return;
     const c = kamPunkt(sp.ball.x, sp.ball.y, hoeheBei(sp.ball.x, sp.ball.y));
@@ -4555,6 +4300,11 @@ function zeichnePersp(zeit) {
       g.fillStyle = '#7a4f2a'; g.strokeStyle = TINTE; g.lineWidth = Math.min(2.5, r * 0.04);
       g.beginPath(); g.rect(fuss.x - r * 0.09, krone.y, r * 0.18, fuss.y - krone.y); g.fill(); g.stroke();
       g.drawImage(baumBilder[platzNr][bm.art], krone.x - r, krone.y - r * 1.1, r * 2, r * 2.1);
+    } else if (d.art === 'zier') {
+      const q = zuSchirmP(d.zi.x, d.zi.y, 0); if (!q) continue;
+      const s = klemme(0.42 * d.zi.gr * pk.focal / d.t, 3, 90); g.drawImage(zierBilder[platzNr][d.zi.art], q.x - s / 2, q.y - s * 0.88, s, s);
+    } else if (d.art === 'mensch') {
+      const q = zuSchirmP(d.le.x, d.le.y, 0); if (q) zeichneZuschauer(d.le, q.x, q.y, 1.15 * pk.focal / d.t, zeit);
     } else if (d.art === 'fahne') {
       const oben = zuSchirmP(loch.fahne.x, loch.fahne.y, fz + 2.3);
       if (!oben) continue;
@@ -4635,6 +4385,14 @@ function aktualisiereAnzeige() {
   spinK.disabled = zustand !== 'zielen';
   if (s.putter || zustand !== 'zielen') $('#spinWahl').hidden = true;
   for (const b of document.querySelectorAll('[data-spin]')) b.classList.toggle('an', +b.dataset.spin === ziel.spin);
+  const sonderK = $('#sonderKnopf'), sonder = STILE[ziel.stil];
+  sonderK.hidden = steuerung !== 'tippen' || !!s.putter || zustand === 'laden';
+  sonderK.disabled = zustand !== 'zielen';
+  sonderK.style.setProperty('--f', sonder ? sonder.farbe : '#ffffff');
+  $('#sonderText b').textContent = sonder ? sonder.name : 'Sonderschlag';
+  $('#sonderText small').textContent = sonder ? sonder.kurz : 'ohne · tippen';
+  if (sonderK.hidden || sonderK.disabled) $('#sonderWahl').hidden = true;
+  for (const b of $('#sonderWahl').children) b.classList.toggle('an', b.dataset.sonder === ziel.stil);
   const sichtK = $('#sichtKnopf');
   sichtK.hidden = !s.putter;
   sichtK.classList.toggle('an', sicht === 'unten');
@@ -5068,7 +4826,22 @@ $('#schlaegerPlus').addEventListener('click', () => schlaegerWechseln(-1));
 $('#schlaeger').addEventListener('click', () => schlaegerWechseln(1));
 $('#ueberblickKnopf').addEventListener('click', () => { if (zustand === 'zielen') { if (freiKam) freiKam = null; else ueberblick = !ueberblick; ton('klick'); } });
 $('#karteKnopf').addEventListener('click', () => { ton('klick'); karteAnsehen(); });
-$('#spinKnopf').addEventListener('click', () => { if (zustand !== 'zielen') return; ton('klick'); $('#spinWahl').hidden = !$('#spinWahl').hidden; });
+$('#spinKnopf').addEventListener('click', () => { if (zustand !== 'zielen') return; ton('klick'); $('#sonderWahl').hidden = true; $('#spinWahl').hidden = !$('#spinWahl').hidden; });
+// Sonderschlag mit der Kraftleiste: ein Tipp genügt, es gibt keine Bewegung nachzumachen
+for (const st of [...Object.keys(STILE), '']) {
+  const b = document.createElement('button'), k = document.createElement('small');
+  b.type = 'button'; b.dataset.sonder = st;
+  b.append(st ? STILE[st].name : 'Ohne Sonderschlag');
+  if (st) { b.style.setProperty('--f', STILE[st].farbe); k.textContent = STILE[st].kurz; b.append(k); }
+  b.addEventListener('click', () => { sonderSetzen(st); $('#sonderWahl').hidden = true; });
+  $('#sonderWahl').append(b);
+}
+$('#sonderKnopf').addEventListener('click', () => { if (zustand !== 'zielen') return; ton('klick'); $('#spinWahl').hidden = true; $('#sonderWahl').hidden = !$('#sonderWahl').hidden; });
+function sonderSetzen(stil) {
+  if (zustand !== 'zielen' || SCHLAEGER[aktiverSp().schlaeger].putter) return;
+  stilSetzen(stil);
+}
+function sonderWeiter(d) { const l = ['', ...Object.keys(STILE)]; sonderSetzen(l[(l.indexOf(ziel.stil) + d + l.length) % l.length]); }   // Tastatur und Controller
 for (const b of document.querySelectorAll('[data-spin]')) b.addEventListener('click', () => { spinSetzen(+b.dataset.spin); $('#spinWahl').hidden = true; });
 function spinSetzen(v) {
   if (zustand !== 'zielen' || SCHLAEGER[aktiverSp().schlaeger].putter) return;
@@ -5215,6 +4988,8 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyP' && steuerung === 'schwingen') schwingenStarten('probe');
   if (e.code === 'KeyR') spinSetzen(ziel.spin + 1);
   if (e.code === 'KeyF') spinSetzen(ziel.spin - 1);
+  if (e.code === 'KeyE') sonderWeiter(1);
+  if (e.code === 'KeyQ') sonderWeiter(-1);
   if (e.code === 'KeyV' && zustand === 'zielen' && SCHLAEGER[aktiverSp().schlaeger].putter) sichtWechseln();
   if (e.code === 'Backspace' || e.code === 'KeyX') zurueck();
 });
@@ -5306,6 +5081,8 @@ function gamepadLesen(dt) {
   if (neu(3)) karteAnsehen();
   if (neu(4)) spinSetzen(ziel.spin - 1);   // LB: mehr Backspin
   if (neu(5)) spinSetzen(ziel.spin + 1);   // RB: mehr Topspin
+  if (neu(6)) sonderWeiter(-1);   // LT und RT: Sonderschlag
+  if (neu(7)) sonderWeiter(1);
   if (neu(8) && zustand === 'zielen' && SCHLAEGER[aktiverSp().schlaeger].putter) sichtWechseln();   // Select: Sicht beim Putten
   if (neu(9)) spielMenueZeigen();
   if (schritt && zustand === 'zielen') schlaegerWechseln(schritt);
@@ -5417,9 +5194,10 @@ runde.beiDaten = (d, von) => {
   else if (d.t === 'i') infoSetzen(String(d.h || ''), +d.ms || 5000);
   else if (d.t === 't' && FERN_TOENE.has(d.a)) ton(d.a);
   else if (d.t === 'r' && REAKTION_WORT[d.a]) reaktionZeigen(d.a, klemme(d.i | 0, 0, 3), klemme(d.v | 0, 0, 2999));
-  else if (d.t === 'f') filmStarten(klemme(d.i | 0, 0, 3), klemme(d.s | 0, 1, 99), klemme(d.p | 0, 3, 5), klemme(d.v | 0, 0, 2999), typeof d.k === 'number' ? klemme(d.k, 0, 1) : undefined);
+  else if (d.t === 'f') filmStarten(klemme(d.i | 0, 0, 3), klemme(d.s | 0, 1, 99), klemme(d.p | 0, 3, 5), klemme(d.v | 0, 0, 2999), typeof d.k === 'number' ? klemme(d.k, 0, 1) : undefined, !!d.n);
+  else if (d.t === 'pz' && Object.keys(PATZER).includes(d.a)) patzerStarten(d.a, klemme(d.i | 0, 0, 3), klemme(d.v | 0, 0, 2999));
   else if (d.t === 'faell') { const b = loch && loch.baeume[d.i | 0]; if (b) b.weg = true; }
-  else if (d.t === 'e') effekt(['sand', 'back', 'top', 'wort'].includes(d.a) ? d.a : 'welle', +d.x || 0, +d.y || 0, klemme(d.s | 0, 0, 4), String(d.w || '').slice(0, 16));
+  else if (d.t === 'e') effekt(['sand', 'back', 'top', 'wort', 'wasser'].includes(d.a) ? d.a : 'welle', +d.x || 0, +d.y || 0, klemme(d.s | 0, 0, 4), String(d.w || '').slice(0, 16));
 };
 
 // Auf dem Schläger: Stand und Live-Daten schicken
@@ -5429,7 +5207,7 @@ function schnappschuss() {
   const unterwegs = zustand === 'flug' || zustand === 'rollen';
   const r3 = (v) => Math.round(v * 1000) / 1000;
   return {
-    t: 's', ebene, karte: $('#karteWeiter').dataset.art || '', platz: platzNr, laenge: lochZahl, fig: figurWahl, lochNr, saat, zustand, aktiv, ueberblick, sicht, putt: letzterPutt, modus: schwungModus, rang: schlagRang, sv: szeneFassung,
+    t: 's', ebene, karte: $('#karteWeiter').dataset.art || '', platz: platzNr, laenge: lochZahl, fig: figurWahl, lochNr, saat, zustand, aktiv, ueberblick, sicht, putt: letzterPutt, modus: schwungModus, rang: schlagRang, sv: szeneFassung, heiss: drama.heiss ? 1 : 0,
     ziel: { h: r3(ziel.h), weite: r3(ziel.weite), spin: ziel.spin, stil: ziel.stil },
     meter: zustand === 'laden' ? Math.round(meter.wert * 100) / 100 : 0,
     flug: flug && zustand === 'flug' ? { x0: flug.x0, y0: flug.y0, h: flug.h, carry: flug.carry, apex: flug.apex, T: flug.T, k: flug.k, drift: flug.drift } : null,
@@ -5483,6 +5261,7 @@ function fernStand(st) {
   aktiv = klemme(st.aktiv | 0, 0, spieler.length - 1);
   zustand = ZUSTAENDE.includes(st.zustand) ? st.zustand : 'warte';
   if (st.ziel) { ziel.h = +st.ziel.h || 0; ziel.weite = +st.ziel.weite || 0; ziel.spin = klemme(st.ziel.spin | 0, -2, 2); ziel.stil = STILE[st.ziel.stil] ? st.ziel.stil : ''; ziel.manuell = true; }
+  drama.heiss = zustand === 'rollen' && !!st.heiss;
   ueberblick = !!st.ueberblick; sicht = st.sicht === 'unten' ? 'unten' : 'oben'; letzterPutt = !!st.putt;
   schwungModus = st.modus === 'probe' ? 'probe' : 'schlag';
   meter.wert = +st.meter || 0;
@@ -5615,7 +5394,8 @@ function schritt(dt) {
   if (fern.an) fernSchritt(dt); else spielSchritt(dt);
   if (loch) kameraNachfuehren(dt);
   if (perspAktiv()) perspKamera(dt); else pk.an = false;
-  if (!spielMenueOffen()) animeSchritt(dt);
+  if (!spielMenueOffen()) { animeSchritt(dt); if (loch) dramaSchritt(dt); }
+  detailSchritt(dt);
   const jetzt = performance.now();
   if (meldungBis && jetzt > meldungBis) { $('#meldung').style.opacity = 0; meldungBis = 0; }
   if (schlagInfoBis && jetzt > schlagInfoBis) { $('#schlagInfo').style.opacity = 0; schlagInfoBis = 0; }
@@ -5716,6 +5496,8 @@ function zeichne() {
   if (!loch) { zeichneTitelBild(spielZeit); return; }
   if (perspAktiv()) { zeichnePersp(spielZeit); zeichneStimmung(spielZeit, false); } else { zeichneLoch(spielZeit); zeichneStimmung(spielZeit, true); }
   zeichneEffekte();
+  zeichneFunken();
+  zeichneDramaLive();
   zeichneAuraLeiste(spielZeit);
   zeichneSzene();
   zeichneSpinWort();
@@ -5779,7 +5561,7 @@ if (BILD) {
   requestAnimationFrame(schleife);
 }
 // Für Tests von außen (Browser-Konsole): Einblick ins Spiel
-window.schwunggolf = { messen(an) { mess.will = !!an; runde.sende({ t: 'mess', an: !!an }); }, get zustand() { return zustand; }, get szene() { return szene; }, get rang() { return schlagRang; }, reaktionZeigen, ballRuht, get spieler() { return spieler; }, get loch() { return loch; }, get kam() { return kam; },
+window.schwunggolf = { messen(an) { mess.will = !!an; runde.sende({ t: 'mess', an: !!an }); }, get zustand() { return zustand; }, get szene() { return szene; }, get rang() { return schlagRang; }, reaktionZeigen, ballRuht, lochBeendet, filmStarten, patzerStarten, drama, get film() { return film; }, get flug() { return flug; }, get spieler() { return spieler; }, get loch() { return loch; }, get kam() { return kam; },
   vorspulen(sek) { for (let i = 0; i < sek * 60; i++) { schritt(1 / 60); } zeichne(); },
   set spin(v) { ziel.spin = v; }, get ziel() { return ziel; }, noetigeKraft: () => noetigeKraft(aktiverSp()),
   schlagen, schwungMessung, schwungBeginnen, schwingenStarten, get sensorErlaubt() { return sensorErlaubt; }, get schwung() { return schwung; }, lochStarten, naechster, zielAufPunkt, untergrund: (x, y) => untergrund(loch, x, y), get PLATZ() { return PLATZ; }, PLAETZE, platzSetzen, baueLoch };
