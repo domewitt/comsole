@@ -3,7 +3,7 @@
 'use strict';
 const Klaenge = (() => {
 const Gerechnet = typeof Rechenklang !== 'undefined' ? Rechenklang : {};
-let ac = null, wahl = {};   // gilt immer nur für den laufenden Aufruf
+let ac = null, wahl = {}, staerke = 0.8;   // gilt immer nur für den laufenden Aufruf
 const instr = (spur) => wahl[spur];
 const lf = (spur) => LAUT[spur][instr(spur)] ?? 1;
 let rauschen = null;
@@ -44,18 +44,25 @@ const Klang = {
         for (const m of G.tasten) P[m].g = 0.6 / spitze; P.tasten = G.tasten; this.puffer[instr] = P; return;
       }
       await this.lade(); const roh = this.roh?.[instr]; if (!roh) return;
-      await Promise.all(Object.keys(roh).map(async (m) => {
-        const bin = atob(roh[m]), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const lies = async (b64, ist) => {
+        const bin = atob(b64), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
         const buf = await a.decodeAudioData(bytes.buffer), x = buf.getChannelData(0), sr = buf.sampleRate;
         let spitze = 0; for (let i = 0; i < x.length; i++) { const v = Math.abs(x[i]); if (v > spitze) spitze = v; }
         // MP3 beginnt mit etwas Stille: den Anfang des Tons suchen, sonst käme jeder Schlag zu spät
         let i0 = 0; while (i0 < x.length && Math.abs(x[i0]) < spitze * 0.02) i0++;
         const p = { buf, ab: Math.max(0, i0 / sr - 0.002), spitze };
-        if (HALTEN.has(instr)) {   // Schleife im ruhigen Teil, an aufsteigenden Nulldurchgängen (sonst knackt es)
+        if (ist) {   // Schleife im ruhigen Teil, an aufsteigenden Nulldurchgängen (sonst knackt es)
           const null_ = (t) => { let i = Math.floor(t * sr); while (i < x.length - 1 && !(x[i] <= 0 && x[i + 1] > 0)) i++; return i / sr; };
           const von = null_(0.8), bis = null_(Math.min(2.2, buf.duration - 0.3)); if (bis - von > 0.3) p.schleife = [von, bis];
         }
-        P[m] = p;
+        return p;
+      };
+      // Eine Taste ist eine Aufnahme oder [leise … laut], jede Stufe eine Liste von Varianten. Jede Stufe hat dieselbe Spitze: Wie laut es wird,
+      // entscheidet allein der Anschlag, die Stufe bringt nur seine Klangfarbe mit
+      await Promise.all(Object.keys(roh).map(async (m) => {
+        if (typeof roh[m] === 'string') { P[m] = await lies(roh[m], HALTEN.has(instr)); return; }
+        const stufen = await Promise.all(roh[m].map((l) => Promise.all(l.map((x) => lies(x, false)))));
+        P[m] = { stufen, spitze: Math.max(...stufen.flat().map((x) => x.spitze)) }; for (const x of stufen.flat()) x.g = 0.6 / Math.max(1e-4, x.spitze);
       }));
       // Die Aufnahmen sind leise: auf gleiche Spitze bringen. Töne eines Instruments gemeinsam (das Verhältnis bleibt), Trommeln einzeln.
       const alle = Object.keys(roh), hoechste = Math.max(...alle.map((m) => P[m].spitze));
@@ -65,9 +72,14 @@ const Klang = {
     })().catch(() => { delete this.bereitet[instr]; }));
   },
   // Ton spielen: nächstgelegene Aufnahme, auf die Tonhöhe gezogen. aus: Ausklingzeit, anschlag: Einschwingzeit
+  // Bei mehreren Stufen wählt der Anschlag die Aufnahme, nie zweimal hintereinander dieselbe Variante
+  dran: {},
+  aufnahme(instr, k) {
+    const p = this.puffer[instr][k]; if (!p.stufen) return p; const n = p.stufen.length, s = p.stufen[Math.max(0, Math.min(n - 1, Math.floor((staerke - 0.3) / 0.65 * n)))], w = instr + k; this.dran[w] = ((this.dran[w] ?? -1) + 1) % 12; return s[this.dran[w] % s.length];
+  },
   ton(instr, ziel, t, midi, dauer, laut = 1, aus = 0.12, anschlag = 0, filter = 0) {
     const P = this.puffer[instr]; let k = P.tasten[0]; for (const m of P.tasten) if (Math.abs(m - midi) < Math.abs(k - midi)) k = m;
-    const q = ac.createBufferSource(), g = ac.createGain(), p = P[k];
+    const q = ac.createBufferSource(), g = ac.createGain(), p = this.aufnahme(instr, k);
     q.buffer = p.buf; q.playbackRate.value = 2 ** ((midi - k) / 12);
     laut *= p.g;
     if (anschlag) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(laut, t + anschlag); } else g.gain.setValueAtTime(laut, t);
@@ -396,7 +408,7 @@ function pult(ctx, ziel) {
     summe, zug, instr: { drums: 'akustik', bass: 'bassfinger', tasten: 'klavier', melodie: 'floete' }, pumpt: 0,
     an(spur, ja, t = ctx.currentTime) { const g = zug[spur].raus.gain; g.cancelScheduledValues(t); g.setTargetAtTime(ja ? MISCHUNG.pegel[spur] * (P.laut?.[spur] ?? 1) : 0, t, 0.015); },
     spiele(e, t, dauer) {
-      ac = ctx; wahl = P.instr; const v = e.v ?? 0.8;
+      ac = ctx; wahl = P.instr; const v = staerke = e.v ?? 0.8;
       if (e.s === 'klick') return INSTRUMENT.klick(zug.klick.ein, t, e.i === 'eins');
       if (e.s === 'drums') {
         const z = zug.drums.ein;
