@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Handshake</title>
 <style>
-/* Handshake: Hier baut man Mashups aus zwei Songs.
-   Zwei Dateien rein, beide werden in vier Spuren zerlegt, sofort klingt ein Vorschlag. Danach: Spuren tauschen, Teile verschieben, Stil wechseln.
-   Bausteine: hoeren.js (Datei → Song), mashup.js (zwei Songs → Plan), ton.js (Plan → Klang), handshake.js (diese Seite).
+/* Handshake: viele Songs aneinanderreihen. An einem Wort hört der eine auf und der nächste singt weiter.
+   Dateien rein, jede wird in vier Spuren zerlegt, sofort läuft die Kette mit vorgeschlagenen Übergaben. Danach: feilen, umsortieren, Musik mischen.
+   Bausteine: hoeren.js (Datei → Song), kette.js (Songs → Plan), ton.js (Plan → Klang), handshake.js (diese Seite), stimme.js und demo.js (Beispiel).
    Aus dem Probenraum übernommen: geruest, arrangeur, klaenge, dehnen, trenner und die Gehöre.
-   Farben: Song A ist gelb, Song B ist blau, die Band ist weiß. Überall. */
+   Farben: Jeder Song der Kette hat seine Farbe, die Band ist weiß. */
 :root {
   color-scheme: dark;
   --schwarz: #070707; --pult: #121212; --feld: #191919; --linie: rgba(255,255,255,.14); --linie2: rgba(255,255,255,.28);
-  --weiss: #f5f5f3; --a: #ffb13b; --b: #3cc8ff; --grau: #8b8b88; --dunkelgrau: #4a4a48; --lampe: #ff3b30;
+  --weiss: #f5f5f3; --f0: #ffb13b; --f1: #3cc8ff; --f2: #ff6fae; --f3: #6fdc7c; --f4: #ff7a4d; --f5: #b69cff; --grau: #8b8b88; --dunkelgrau: #4a4a48; --lampe: #ff3b30;
   --schrift: "Inter", "SF Pro Display", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --eng: "SF Pro Display", "Helvetica Neue", "Arial Narrow", system-ui, sans-serif;
   --rund: 14px;
@@ -62,7 +62,8 @@ button svg { width: 1.1em; height: 1.1em; vertical-align: -.15em; fill: currentC
 :focus { outline: none; }
 :focus-visible { outline: 2px solid var(--weiss) !important; outline-offset: 3px; }
 input[type=text] { min-width: 0; flex: 1; min-height: 2.6rem; padding: .5rem 1.1rem; border: 1px solid var(--linie2); border-radius: 999px; background: rgba(255,255,255,.04); user-select: text; -webkit-user-select: text; }
-input::placeholder { color: var(--dunkelgrau); }
+textarea { width: 100%; min-height: 9rem; padding: .8rem 1rem; border: 1px solid var(--linie2); border-radius: 14px; background: rgba(255,255,255,.04); color: inherit; font: inherit; resize: none; user-select: text; -webkit-user-select: text; }
+input::placeholder, textarea::placeholder { color: var(--dunkelgrau); }
 .zeile { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
 .zeile.fest { flex-wrap: nowrap; }
 .wahl { display: inline-flex; padding: 3px; border: 1px solid var(--linie); border-radius: 999px; }
@@ -72,24 +73,24 @@ input::placeholder { color: var(--dunkelgrau); }
 .lampe.an { background: var(--lampe); box-shadow: 0 0 10px var(--lampe), 0 0 2px var(--lampe); }
 
 
-.a { --f: var(--a); } .b { --f: var(--b); } .band { --f: var(--weiss); } .aus { --f: transparent; }
-button.an.a, button.an.b { background: var(--f); border-color: var(--f); color: var(--schwarz); }
+.f0 { --f: var(--f0); } .f1 { --f: var(--f1); } .f2 { --f: var(--f2); } .f3 { --f: var(--f3); } .f4 { --f: var(--f4); } .f5 { --f: var(--f5); }
 [hidden] { display: none !important; }
+.auswahl { display: flex; flex-wrap: wrap; gap: .5rem; } .auswahl button.an[class*=f] { background: var(--f, var(--weiss)); border-color: var(--f, var(--weiss)); }
+.auswahl button { white-space: normal; text-align: left; }
 
-/* Start: zwei Plätze */
+/* Start */
 #s-start { overflow: auto; gap: 1.4rem; margin: -6px; padding: 6px; scrollbar-width: none; }
 #s-start::before, #s-start::after { content: ""; margin: auto; }
 .marke { display: flex; flex-direction: column; gap: .6rem; }
 .marke h1 { margin: 0; font: 800 clamp(2.6rem, 11vmin, 5.4rem)/.85 var(--eng); letter-spacing: -.045em; text-transform: uppercase; }
 .marke p { color: var(--grau); }
-.plaetze { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem; flex: none; }
-.platz { position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: .5rem; min-height: 11rem; min-width: 0; padding: 1.1rem 1.2rem; border: 2px dashed color-mix(in srgb, var(--f) 55%, transparent); border-radius: 20px; text-align: left; white-space: normal; background: color-mix(in srgb, var(--f) 6%, transparent); overflow: hidden; }
-.platz:hover, .platz.abgelegt { border-color: var(--f); background: color-mix(in srgb, var(--f) 14%, transparent); }
-.platz.voll { border-style: solid; }
-.platz i { font: 800 2.6rem/.9 var(--eng); color: var(--f); font-style: normal; }
-.platz b { max-width: 100%; font-size: 1.1rem; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.platz .leise { min-height: 1.2em; }
-.platz u { position: absolute; left: 0; bottom: 0; height: 5px; width: 0; background: var(--f); transition: width .4s; }
+#einlegen { flex: none; min-height: 9rem; border: 2px dashed var(--linie2); border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5rem; white-space: normal; background: rgba(255,255,255,.03); }
+#einlegen b { font-size: 1.35rem; } #einlegen:hover, #einlegen.abgelegt { border-color: var(--f0); background: color-mix(in srgb, var(--f0) 10%, transparent); }
+#warte { display: flex; flex-direction: column; gap: .5rem; flex: none; }
+.wartet:not(button) { position: relative; overflow: hidden; display: flex; justify-content: space-between; gap: 1rem; padding: .8rem 1rem; border: 1px solid var(--linie); border-radius: var(--rund); }
+.wartet b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .wartet .leise { flex: none; }
+.wartet u, .glied u { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--f0); transition: width .4s; }
+.song .nr { flex: none; min-width: 1.7em; height: 1.7em; margin: -.25em 0; display: grid; place-items: center; border-radius: 50%; background: var(--f0); color: var(--schwarz) !important; font-weight: 800 !important; }
 .liste { display: flex; flex-direction: column; border-top: 1px solid var(--linie); }
 .song { display: flex; align-items: center; gap: .6rem; border-bottom: 1px solid var(--linie); }
 .song > button:first-child { flex: 1; min-width: 0; text-align: left; border: 0; border-radius: 0; padding: .8rem 0; display: flex; justify-content: space-between; gap: 1rem; }
@@ -99,43 +100,43 @@ button.an.a, button.an.b { background: var(--f); border-color: var(--f); color: 
 .listen { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1.4rem; flex: none; align-items: start; }
 .hinweis { flex: none; display: flex; flex-direction: column; gap: .7rem; padding: 1rem 1.2rem; border: 1px solid var(--linie2); border-radius: var(--rund); background: var(--pult); }
 
-/* Das Mashup */
-#s-mix { margin: -6px; padding: 6px; gap: .9rem; overflow: hidden auto; scrollbar-width: none; }
+/* Die Kette: Songs als Karten, dazwischen der Ring mit dem Wort. Nur der Zeiger bewegt sich */
+#s-mix { gap: .8rem; }
 #s-mix > * { flex: none; }
-#m-titel-a { color: var(--a); } #m-titel-b { color: var(--b); }
-.passung { display: flex; align-items: center; gap: .7rem; min-height: 2.6rem; font-size: .9rem; }
-.passung > span:nth-child(2) { flex: 1; min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.passung button { min-height: 2.3rem; padding: .2rem .9rem; font-size: .85rem; }
+#kette { position: relative; display: flex; align-items: stretch; height: 6.6rem; margin: -6px; padding: 6px; overflow: auto hidden; scrollbar-width: none; }
+#kette::-webkit-scrollbar { display: none; }
+.glied { position: relative; flex: 1 0 8.5rem; min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; gap: .3rem; padding: .7rem 1.5rem; border: 2px solid transparent; border-radius: 16px; background: color-mix(in srgb, var(--f, #888) 20%, var(--pult)); text-align: left; overflow: hidden; }
+.glied > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--f); } button.glied.an { border-color: var(--weiss); background: color-mix(in srgb, var(--f) 34%, var(--pult)); color: var(--weiss); }
+.glied.kommt { flex-grow: 0; border: 2px dashed var(--linie2); background: none; margin-left: .5rem; } .glied .leise { font-size: .78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spuren { display: flex; flex-direction: column; gap: 2px; } .spuren i { height: 4px; border-radius: 2px; background: var(--f); } .spuren i:first-child { height: 8px; } .spuren i.aus { background: rgba(255,255,255,.1); } .spuren i.band { background: var(--weiss); }
+.ring { z-index: 1; flex: none; align-self: center; max-width: 9rem; min-width: 3.4rem; height: 3.4rem; margin: 0 -1rem; padding: 0 .8rem; border: 3px solid; border-color: var(--f) var(--g) var(--g) var(--f); background: var(--schwarz); display: flex; align-items: center; justify-content: center; gap: .4rem; }
+.ring:hover { border-color: var(--f) var(--g) var(--g) var(--f); } .ring b { overflow: hidden; text-overflow: ellipsis; } .ring .lampe { flex: none; } button.ring.an { background: var(--weiss); border-color: var(--f) var(--g) var(--g) var(--f); color: var(--schwarz); }
+.plus { flex: none; width: 3.4rem; margin-left: .5rem; border-radius: 16px; border-style: dashed; font-size: 1.5rem; padding: 0; min-height: 0; }
+#zeiger { position: absolute; top: 2px; bottom: 2px; left: 0; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--lampe); box-shadow: 0 0 14px var(--lampe); pointer-events: none; z-index: 2; }
 .lampe.gut { background: #4fd37a; } .lampe.geht { background: #ffd23f; } .lampe.schwer { background: var(--lampe); }
-/* Übersicht: Spalten sind Teile, oben die Stimme, darunter die drei Musikspuren. Nur der Zeiger bewegt sich */
-#bahn { position: relative; display: flex; gap: 3px; height: 9.5rem; padding: 0; }
-#bahn button { flex: 1 1 0; min-width: 0; min-height: 0; padding: 5px; border: 2px solid transparent; border-radius: 12px; background: var(--pult); display: flex; flex-direction: column; gap: 4px; overflow: hidden; }
-#bahn button.an { border-color: var(--weiss); background: #262626; }
-#bahn .st { flex: 1; border-radius: 7px; background: var(--f); color: var(--schwarz); display: grid; place-items: center; font: 800 1.3rem/1 var(--eng); min-height: 0; }
-#bahn .st.aus { background: repeating-linear-gradient(135deg, rgba(255,255,255,.07) 0 3px, transparent 3px 8px); }
-#bahn .mu { height: .7rem; border-radius: 4px; background: var(--f); opacity: .82; }
-#bahn .mu.aus { background: rgba(255,255,255,.06); }
-#zeiger { position: absolute; top: -4px; bottom: -4px; left: 0; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--lampe); box-shadow: 0 0 14px var(--lampe); pointer-events: none; }
-.teilzeile { display: flex; align-items: center; gap: .6rem 1rem; flex-wrap: wrap; padding: .6rem .8rem; border: 1px solid var(--linie); border-radius: var(--rund); }
-.teilzeile > b { min-width: 4.2rem; }
-.stelle { display: flex; align-items: center; gap: .15rem; color: var(--f); font-weight: 700; }
-.stelle button { width: 2.4rem; min-height: 2.4rem; padding: 0; border-color: var(--linie); font-size: 1.1rem; }
-.stelle span { min-width: 4.6rem; text-align: center; }
-.teilzeile .etikett { margin-left: auto; }
-.griffe { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; }
-.griffe button { min-height: 3.4rem; font-size: 1.02rem; border-radius: var(--rund); padding: .4rem; }
-.stilreihe { display: flex; gap: .5rem; align-items: center; min-width: 0; } .stilreihe .rund { flex: none; width: 2.3rem; height: 2.3rem; min-height: 0; }
-.stile { display: flex; gap: .4rem; overflow-x: auto; scrollbar-width: none; padding: 3px; margin: -3px 0; flex: 1; min-width: 0; align-items: center; }
-.stile::-webkit-scrollbar, #s-start::-webkit-scrollbar, #s-mix::-webkit-scrollbar { display: none; }
+
+/* Das Feld: eine Übergabe oder ein Song */
+#feld { flex: 1 1 0 !important; min-height: 0; overflow: hidden auto; display: flex; flex-direction: column; gap: .8rem; padding: .9rem; border: 1px solid var(--linie); border-radius: calc(var(--rund) + 6px); background: linear-gradient(#151515, #0d0d0d); scrollbar-width: none; }
+#feld > * { flex: none; }
+.passung { display: flex; align-items: center; gap: .7rem; font-size: .9rem; } .passung h2 { flex: 1; color: var(--f); } .hin { color: var(--grau); font-size: .88rem; }
+.wellen { display: grid; gap: .8rem; }
+.welle { display: flex; flex-direction: column; gap: .35rem; min-width: 0; } .wkopf { display: flex; align-items: center; gap: .6rem; } .wkopf b { flex: 1; min-width: 0; color: var(--f); font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .wkopf button { min-height: 2.2rem; padding: .2rem .9rem; font-size: .85rem; }
+.welle canvas { width: 100%; height: clamp(4.8rem, 13vh, 9rem); flex: none; border-radius: 10px; background: #000; cursor: grab; touch-action: pan-y; display: block; } .welle canvas:active { cursor: grabbing; }
+.schritte { display: flex; gap: .35rem; align-items: center; justify-content: center; } .schritte button { min-width: 2.8rem; min-height: 2.4rem; padding: 0 .7rem; border-color: var(--linie); font-size: .9rem; } .schritte .zeit { min-width: 4.6rem; text-align: center; font-weight: 700; }
+.griffe { display: flex; flex-wrap: wrap; gap: .7rem 1.2rem; align-items: center; }
+canvas.ueber { width: 100%; height: 4.5rem; background: #000; border-radius: 10px; cursor: pointer; }
+.liedtext { max-height: 38vh; overflow: auto; display: flex; flex-direction: column; gap: .2rem; } .liedtext p { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .2rem; } .liedtext p .leise { width: 2.8rem; } .liedtext p button { border: 0; padding: .2rem .5rem; min-height: 2.2rem; font-weight: 500; } .liedtext p button:hover { background: rgba(255,255,255,.12); } .liedtext p button.an { color: var(--schwarz); }
+.treffer { text-align: left; border-radius: 10px; border-color: var(--linie); white-space: normal; } .treffer span { color: var(--grau); } .treffer b { color: var(--weiss); } .treffer .leise { margin-right: .8rem; } .treffer .etikett { margin-left: .8rem; }
+.stile { display: flex; gap: .4rem; overflow-x: auto; scrollbar-width: none; padding: 3px; margin: -3px 0; min-width: 0; align-items: center; }
+.stile::-webkit-scrollbar, #s-start::-webkit-scrollbar, #feld::-webkit-scrollbar { display: none; }
 .stile .etikett { flex: none; margin: 0 .1rem 0 .6rem; }
 .stile button { min-height: 2.3rem; padding: .3rem .95rem; flex: none; border-color: var(--linie); }
 .stile button.an { border-color: var(--weiss); }
-#pult { display: flex; flex-direction: column; gap: .8rem; padding: .8rem; border: 1px solid var(--linie); border-radius: calc(var(--rund) + 6px); background: linear-gradient(#151515, #0d0d0d); margin-top: auto; }
 .zuege { display: grid; grid-template-columns: repeat(4, 1fr); gap: .6rem; }
 .zug { display: flex; flex-direction: column; gap: .4rem; min-width: 0; } .zug > b { font-size: .8rem; }
-.vierer { display: grid; grid-template-columns: 1fr 1fr 1.5fr 1.2fr; padding: 2px; border: 1px solid var(--linie); border-radius: 10px; }
+.vierer { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 2px; border: 1px solid var(--linie); border-radius: 10px; }
 .vierer button { border: 0; border-radius: 8px; min-height: 2.4rem; padding: 0 .1rem; font-size: .82rem; color: var(--grau); }
-.vierer button.an { color: var(--schwarz); } .vierer button.an[data-q=aus] { background: var(--dunkelgrau); color: var(--weiss); }
+.vierer button.an { color: var(--schwarz); } 
 .transport { display: flex; align-items: center; gap: .9rem; flex-wrap: wrap; }
 #spielen { width: 3.6rem; height: 3.6rem; padding: 0; border-radius: 50%; display: grid; place-items: center; flex: none; }
 #spielen svg { width: 1.3rem; height: 1.3rem; }
@@ -143,8 +144,10 @@ button.an.a, button.an.b { background: var(--f); border-color: var(--f); color: 
 @keyframes puls { 50% { opacity: .45; } }
 .regler { display: flex; flex-direction: column; align-items: center; gap: .3rem; }
 .regler > div { display: flex; align-items: center; gap: .1rem; }
-.regler button { width: 2.3rem; min-height: 2.3rem; padding: 0; border-color: var(--linie); }
-.regler .wert { min-width: 4.4em; width: auto; border: 0; font-weight: 700; }
+.regler button { width: 2.4rem; min-height: 2.4rem; padding: 0; border-color: var(--linie); }
+.regler .wert { min-width: 3.8em; width: auto; text-align: center; border: 0; font-weight: 700; }
+.griffe .regler .wert { min-width: 7em; font-size: .9rem; }
+#weiter { padding: 0 1rem; } #uhr { min-width: 2.8em; color: var(--grau); font-weight: 600; }
 .transport .rechts { margin-left: auto; display: flex; gap: .5rem; }
 
 /* Lade, die von unten kommt: Akkord richten, Instrument wählen, Mehr */
@@ -156,22 +159,21 @@ button.an.a, button.an.b { background: var(--f); border-color: var(--f); color: 
 .menue { margin: auto; width: min(19rem, 100%); display: flex; flex-direction: column; gap: .9rem; text-align: center; }
 .menue h2 { margin-bottom: .8rem; white-space: normal; font-size: 1.6rem; }
 .menue button { min-height: 3rem; }
+@media (min-width: 1000px) { .wellen { grid-template-columns: 1fr 1fr; } .welle canvas { height: clamp(6rem, 21vh, 14rem); } }
 @media (max-width: 720px) {
-  .platz { min-height: 9.5rem; padding: .9rem; }
-  #bahn { height: 7.4rem; gap: 2px; } #bahn button { padding: 2px; border-radius: 8px; } #bahn .st { font-size: 1rem; border-radius: 5px; } #bahn .mu { height: .5rem; }
-  .teilzeile { justify-content: space-between; gap: .5rem; padding: .5rem .6rem; } .teilzeile > b { min-width: 3.4rem; } .stelle span { min-width: 3.1rem; } .stelle button { width: 2.2rem; }
-  .griffe button { min-height: 3rem; font-size: .88rem; white-space: normal; line-height: 1.1; }
-  .zuege { grid-template-columns: repeat(2, 1fr); }
-  .transport { gap: .5rem; justify-content: space-between; } .transport .rechts { margin-left: 0; width: 100%; } .transport .rechts button { flex: 1; padding: .4rem; } .regler .wert { min-width: 3.6em; }
-  .kopf .werte { display: none; } #s-mix { gap: .7rem; }
+  #app { padding-left: calc(.8rem + env(safe-area-inset-left)); padding-right: calc(.8rem + env(safe-area-inset-right)); padding-top: calc(.8rem + env(safe-area-inset-top)); padding-bottom: calc(.8rem + env(safe-area-inset-bottom)); }
+  #kette { height: 7.2rem; } .glied { flex-basis: 10.5rem; padding: .6rem 1.4rem; } .ring { max-width: 7.5rem; } #feld { padding: .7rem; gap: .7rem; }
+  .schritte { gap: .25rem; justify-content: space-between; } .schritte button { min-width: 2.5rem; padding: 0 .35rem; font-size: .82rem; } .schritte .zeit { min-width: 3.9rem; font-size: .9rem; }
+  .griffe { gap: .7rem; justify-content: space-between; } .griffe > .wahl { width: 100%; } .griffe > .wahl button { flex: 1; padding: .3rem; } .griffe .regler .wert { min-width: 6em; font-size: .82rem; } .griffe > button { width: 100%; }
+  .zuege { grid-template-columns: repeat(2, 1fr); } .vierer button { font-size: .74rem; }
+  .transport { gap: .5rem; justify-content: space-between; } .transport .rechts { margin-left: 0; width: 100%; } .transport .rechts button { flex: 1; padding: .4rem; } #uhr { display: none; }
 }
-/* Handy quer: links hören und bauen, rechts das Pult */
+/* Handy quer: oben schmal die Kette, unten schmal das Pult */
 @media (max-height: 560px) and (min-width: 600px) {
-  #app { padding: calc(.6rem + env(safe-area-inset-top)) calc(.8rem + env(safe-area-inset-right)) calc(.6rem + env(safe-area-inset-bottom)) calc(.8rem + env(safe-area-inset-left)); max-width: none; }
-  #s-mix { display: grid; grid-template: "kopf pult" auto "pass pult" auto "bahn pult" minmax(4.5rem, 1fr) "teil pult" auto "griffe pult" auto "stil pult" auto / minmax(0, 1fr) 17.5rem; gap: .4rem .8rem; }
-  #s-mix .kopf { grid-area: kopf; } .passung { grid-area: pass; height: 1.4rem; min-height: 0; } .passung > span:nth-child(2) { -webkit-line-clamp: 1; } .passung button { min-height: 1.4rem; padding: 0 .7rem; font-size: .75rem; } #bahn { grid-area: bahn; height: auto; } .teilzeile { grid-area: teil; padding: .3rem .6rem; } .griffe { grid-area: griffe; } .griffe button { min-height: 2.2rem; font-size: .85rem; } .stilreihe { grid-area: stil; }
-  #pult { grid-area: pult; margin: 0; overflow: auto; padding: .6rem; } .zuege { grid-template-columns: 1fr; gap: .3rem; } .zug { display: grid; grid-template-columns: 5.2rem 1fr; align-items: center; } .vierer button { min-height: 2rem; }
-  .transport { gap: .3rem; } #spielen { width: 2.8rem; height: 2.8rem; } .regler .etikett { display: none; } .regler button { width: 1.8rem; } .regler .wert { min-width: 3.2em; font-size: .85rem; } .transport .rechts { width: 100%; margin: 0; } .transport .rechts button { flex: 1; padding: .2rem; min-height: 2.1rem; }
+  #app { padding: calc(.5rem + env(safe-area-inset-top)) calc(.8rem + env(safe-area-inset-right)) calc(.5rem + env(safe-area-inset-bottom)) calc(.8rem + env(safe-area-inset-left)); max-width: none; }
+  #s-mix { gap: .45rem; } #s-mix .kopf { position: absolute; right: calc(.8rem + env(safe-area-inset-right)); z-index: 3; } #s-mix .kopf > :not(#menue-knopf) { display: none; } #kette { height: 4rem; margin-right: 3rem; } .glied { padding: .35rem 1.4rem; } .glied .leise { display: none; } .ring { height: 2.7rem; min-height: 0; } #feld { padding: .6rem; gap: .5rem; }
+  .wellen { grid-template-columns: 1fr 1fr; } .welle canvas { height: 3.6rem; } .schritte { gap: .15rem; } .schritte button { min-width: 2rem; padding: 0 .3rem; font-size: .78rem; min-height: 2.1rem; } .schritte .zeit { min-width: 3.6rem; font-size: .8rem; }
+  .transport { gap: .5rem; flex-wrap: nowrap; } #spielen { width: 2.8rem; height: 2.8rem; min-height: 0; } .transport .rechts { width: auto; margin-left: auto; } .transport .rechts button { padding: .2rem .7rem; } #uhr { display: none; } .griffe > .wahl { width: auto; } .griffe > button { width: auto; }
 }
 
 #meldung { position: fixed; left: 50%; top: calc(1.1rem + env(safe-area-inset-top)); transform: translate(-50%, -1rem); max-width: 88vw; background: var(--weiss); color: var(--schwarz); padding: .7rem 1.2rem; border-radius: 999px; font-weight: 600; font-size: .9rem; opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; z-index: 9; text-align: center; }
@@ -186,39 +188,34 @@ body.bild #bild { display: block; } body.bild #app { display: none; }
 <body>
 <div id="app">
   <section id="s-start">
-    <div class="marke"><h1>Handshake</h1><p>Zwei Songs rein, ein Mashup raus.</p></div>
+    <div class="marke"><h1>Handshake</h1><p>Songs aneinanderreihen. Am gleichen Wort geht es weiter.</p></div>
     <div class="hinweis" id="alt" hidden></div>
-    <div class="plaetze"><button class="platz a" id="platz-a" data-k="a"></button><button class="platz b" id="platz-b" data-k="b"></button></div>
-    <div class="zeile"><button class="haupt" id="bauen" hidden>Mashup bauen</button><button id="beispiel">Beispiel anhören</button></div>
-    <div class="listen"><div class="feld" id="f-mixe"><span class="etikett">Deine Mashups</span><div class="liste" id="mixe"></div></div><div class="feld" id="f-songs"><span class="etikett">Deine Songs</span><div class="liste" id="songs"></div></div></div>
+    <button id="einlegen"><b>Songs einlegen</b><span class="leise">Zwei oder mehr, MP3, M4A oder WAV. Die Reihenfolge änderst du später.</span></button>
+    <div id="warte" hidden></div>
+    <div class="zeile"><button class="haupt" id="bauen" hidden></button><button id="beispiel">Beispiel anhören</button></div>
+    <div class="listen"><div class="feld" id="f-mixe"><span class="etikett">Deine Mixe</span><div class="liste" id="mixe"></div></div><div class="feld" id="f-songs"><span class="etikett">Deine Songs, der Reihe nach antippen</span><div class="liste" id="songs"></div></div></div>
+    <p class="leise">Die Songs bleiben auf diesem Gerät. Nur Titel und Länge gehen an lrclib.net, um den Songtext zu finden.</p>
     <input type="file" id="datei" multiple accept="audio/*,video/mp4,.mp3,.m4a,.wav,.flac,.ogg,.json" hidden>
   </section>
 
   <section id="s-mix" hidden>
-    <div class="kopf"><button class="rund" id="zurueck" aria-label="Zurück">‹</button><h2><span id="m-titel-a"></span> × <span id="m-titel-b"></span></h2><span class="werte" id="werte"></span><button class="rund" id="menue-knopf" aria-label="Menü">☰</button></div>
-    <div class="passung"><span class="lampe" id="p-lampe"></span><span id="p-text"></span><button id="p-hilfe" hidden></button></div>
-    <div id="bahn"></div>
-    <div class="teilzeile" id="teilzeile"></div>
-    <div class="griffe"><button id="tauschen">⇄ Tauschen</button><button id="ueberrasch">✦ Überrasch mich</button><button id="wort">Gemeinsames Wort</button></div>
-    <div class="stilreihe"><button id="alle-stile" class="rund" aria-label="Alle Stile zeigen"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="2" width="7" height="7" rx="1.5"/><rect x="11" y="2" width="7" height="7" rx="1.5"/><rect x="2" y="11" width="7" height="7" rx="1.5"/><rect x="11" y="11" width="7" height="7" rx="1.5"/></svg></button><div class="stile" id="stile"></div></div>
-    <div id="pult">
-      <div class="zuege" id="zuege"></div>
-      <div class="transport">
-        <button class="haupt" id="spielen" aria-label="Spielen"></button>
-        <div class="regler"><div><button id="t-runter" aria-label="Langsamer">−</button><button class="wert" id="t-wert" aria-label="Tempo zurücksetzen"></button><button id="t-hoch" aria-label="Schneller">+</button></div><span class="etikett">Tempo</span></div>
-        <div class="regler"><div><button id="k-runter" aria-label="Tiefer">−</button><button class="wert" id="k-wert" aria-label="Tonart zurücksetzen"></button><button id="k-hoch" aria-label="Höher">+</button></div><span class="etikett">Tonart</span></div>
-        <div class="rechts"><button id="schleife">Schleife</button><button id="sichern">Speichern</button><button id="mehr">Mehr</button></div>
-      </div>
+    <div class="kopf"><button class="rund" id="zurueck" aria-label="Zurück">‹</button><h2 id="m-titel"></h2><span class="werte" id="werte"></span><button class="rund" id="menue-knopf" aria-label="Menü">☰</button></div>
+    <div id="kette"></div>
+    <div id="feld"></div>
+    <div class="transport">
+      <button class="haupt" id="spielen" aria-label="Spielen"></button><span id="uhr"></span>
+      <button id="weiter">Nächste Übergabe</button><button id="schleife">Schleife</button>
+      <div class="rechts"><button id="sichern">Speichern</button><button id="mehr">Mehr</button></div>
     </div>
   </section>
 
-  <section id="s-menue" hidden><div class="menue"><span class="etikett">Menü</span><h2 id="me-titel"></h2><button class="haupt" id="me-weiter">Weiter</button><button id="me-vorn">Von vorn anhören</button><button id="me-neu">Neu beginnen</button><button id="me-start">Zum Hauptmenü</button></div></section>
+  <section id="s-menue" hidden><div class="menue"><span class="etikett">Menü</span><h2 id="me-titel"></h2><button class="haupt" id="me-weiter">Weiter</button><button id="me-vorn">Von vorn anhören</button><button id="me-start">Zum Hauptmenü</button></div></section>
 </div>
 <div class="lade" id="lade" hidden><div id="lade-innen"></div></div>
 <div id="bild"><canvas id="bild-leinwand"></canvas></div>
 <div id="meldung"></div>
 
-<script src="geruest.js"></script><script src="arrangeur.js"></script><script src="rechenklang.js"></script><script src="klaenge.js"></script><script src="liedtext.js"></script><script src="mashup.js"></script><script src="demo.js"></script>
+<script src="geruest.js"></script><script src="arrangeur.js"></script><script src="rechenklang.js"></script><script src="klaenge.js"></script><script src="liedtext.js"></script><script src="kette.js"></script><script src="stimme.js"></script><script src="demo.js"></script>
 <script>const ADRESSE = new URLSearchParams(location.search), STUMM = ADRESSE.has('stumm');</script>
 <script src="trenner.js"></script><script src="ton.js"></script><script src="hoeren.js"></script>
 <script src="handshake.js"></script>

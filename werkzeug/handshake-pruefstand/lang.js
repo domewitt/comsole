@@ -1,0 +1,9 @@
+// Lange Kette: zwölf Glieder aus den Songs im Profil. Bleibt der Speicher klein, klingt jede Übergabe ohne Loch, rechnet der Export durch?
+//   PLAYWRIGHT=… node lang.js profilordner
+const seite = require('./seite.js'), { execFileSync } = require('child_process'), [profil] = process.argv.slice(2);
+(async () => {
+  const s = await seite({ profil }), p = s.pg, mb = () => Math.round(execFileSync('ps', ['-axo', 'rss=,command=']).toString().split('\n').filter((z) => z.includes(profil) && /Helper/.test(z)).reduce((x, z) => x + parseInt(z), 0) / 1024), vor = mb(); let spitze = 0, puffer = 0, loch = 0, langsam = 0;
+  console.log('Plan', await p.evaluate(async () => { audio(); const id = songs.map((x) => x.id), l = Array.from({ length: 12 }, (_, i) => id[i % id.length]); await baue(l); const t = performance.now(); rechne(); return `${m.glieder.length} Songs, ${zeit(F.dauer)}, Neuzeichnen und Rechnen ${Math.round(performance.now() - t)} ms, Wörter: ${m.ueber.map(wortVon).join(', ')}`; }));
+  for (let i = 0; i < 11; i++) { const t = Date.now(); await p.evaluate((i) => waehle('u', i), i); await p.waitForFunction(() => Spieler.laeuft && !Spieler.kommt); langsam = Math.max(langsam, Date.now() - t); await s.warte(5000); const x = await p.evaluate(() => { const j = Spieler.jetzt().s; return [Zieher.mb(), imFenster(Spieler.F, j, j + 1).filter((z) => !Zieher.hole(z)).length]; }); puffer = Math.max(puffer, x[0]); loch += x[1]; spitze = Math.max(spitze, mb()); }
+  console.log(`Speicher vorher ${vor} MB, Spitze beim Spielen ${spitze} MB, Klangpuffer höchstens ${puffer} MB, fehlende Stücke ${loch}, längstes Warten beim Springen ${langsam} ms`); console.log('Export', await p.evaluate(async () => { Spieler.halt(); const t = performance.now(), b = await rechneMix(F); return `${Math.round(b.duration)} s in ${((performance.now() - t) / 1000).toFixed(1)} s`; }), 'danach', mb(), 'MB'); await s.ende(); process.exit(loch || s.fehler.length ? 1 : 0);
+})();

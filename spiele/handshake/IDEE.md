@@ -1,55 +1,62 @@
 # Handshake: Aufbau
 
-Stand 2.0, 22.12.2026.
+Stand 2.1, 22.12.2026.
 
 ## Die Idee
 
-**Hier baut man Mashups aus zwei Songs.** Zwei Dateien rein, die Karte zerlegt beide in vier Spuren und spielt sofort einen Vorschlag: die Stimme des einen über der Musik des anderen, Eins auf Eins, Tempo und Tonart passend. Danach verändert man ihn mit wenigen großen Griffen.
+**Viele Songs aneinanderreihen, und an einem Wort gibt der eine dem nächsten die Hand.** Song A singt bis zu einem Wort, Song B singt ab demselben Wort weiter. Dateien rein, die Kette läuft mit vorgeschlagenen Übergaben, danach wird gefeilt.
 
-Song A ist gelb, Song B ist blau, die Band ist weiß. Überall.
+Musik teilen und Ineinanderlaufen gehören dazu, aber als Möglichkeit an einem Song oder einer Übergabe, nicht als Einstieg. Jeder Song hat seine Farbe, die Band ist weiß.
 
-## Die Griffe
+## Der Aufbau der Seite
 
-| Griff | Was er tut |
+Oben die Kette: Songs als Karten, dazwischen Ringe mit dem Wort. Darunter genau ein Feld, je nachdem, was gewählt ist.
+
+| Gewählt | Was das Feld zeigt |
 |---|---|
-| Tauschen | Stimme und Musik wechseln die Seiten |
-| Stil | Eine Band übernimmt die Musik, einer von 38 Stilen aus dem Probenraum. Die Stimmen bleiben echt |
-| Überrasch mich | würfelt Stil, Stimme und Besetzung, verwirft, was schlecht passt |
-| Gemeinsames Wort | A singt bis zu einem Wort, das in beiden Songs vorkommt, ab da singt B. Die Musik läuft durch |
-| Vier Spuren | jede einzeln: A, B, Band oder aus. Gesang auch „Beide“ im Wechsel |
-| Teil antippen | springt dorthin. Darunter: welche Stelle aus A und B dort liegt, wer singt, verdoppeln, verschieben, entfernen |
+| **Ring (Übergabe)** | vorgeschlagene Wörter, die beiden Stimmkurven zum Ziehen, Handschlag / Ineinander / Schnitt, wann die Musik wechselt, Einsatz um ganze Schläge rücken |
+| **Karte (Song)** | Musik unter dieser Stimme: eigene, die eines anderen Songs oder die Band in 38 Stilen, dazu jede Spur einzeln; verschieben, entfernen |
 
-Wechsel klingen genau ab der nächsten Eins. Auf dem Bildschirm bewegt sich nur der Zeiger.
+## Die Übergabe
 
-## Wie ein Mashup gespeichert ist
+- Gleiche Wörter schlägt die Karte vor, ähnlich klingende in einer zweiten Gruppe. Noch mal antippen nimmt die nächste Stelle mit demselben Paar.
+- **Jede Seite ist frei.** „Stelle suchen“ zeigt den ganzen Text zum Durchsuchen und den Verlauf der Stimme zum Antippen. Die Wörter müssen nicht gleich sein, und es geht auch ganz ohne Text. Keine Regel verhindert ein Paar.
+- **Feilen:** Kurve ziehen, Schritte von 20 ms, einer Zehntelsekunde oder einem Wort. Dabei läuft die Übergabe in der Schleife, jede Änderung ist sofort im Zusammenhang zu hören.
+- Beim Ziehen bleiben beide Songs im Takt liegen, nur der Schnitt wandert. Erst wenn die Stellen mehr als gut einen halben Schlag auseinander liegen, legt die Karte die Songs neu aufeinander.
+- Fehlt ein gutes gemeinsames Wort, steht das da, und die Songs laufen ineinander.
 
-Eine Reihe von Teilen `{ a, b, n, s }`: Takt in A, Takt in B, Länge, wer singt. Jeder Teil kennt also immer beide Songs. Darum lässt sich jede Spur jederzeit umschalten, ohne dass etwas aus dem Takt läuft.
+## Wie eine Kette gespeichert ist
+
+`glieder: [{ uid, id, spur, partner, stil }]` und dazwischen `ueber: [{ art, ta, tb, xa, xb, v, musik }]`: Sekunde in A und B, dazu die beiden Takte, die übereinander liegen. Jedes Glied ist eine Schicht mit einem einzigen festen Versatz im Mix. Alles, was ein Song spielt, hängt daran, darum bleibt auch beim Ineinanderlaufen jede Spur im Takt.
 
 | Datei | Aufgabe |
 |---|---|
-| `hoeren.js` | Datei → Song: Takt, Akkorde, zerlegen, Noten. Immer nur einer zugleich, sonst wird der Speicher knapp |
-| `mashup.js` | zwei Songs → Plan: Vorschlag, Tonart, Tempo, Wort, Urteil. Reine Rechnung, läuft auch in Node |
-| `ton.js` | Plan → Klang: Stücke holen, ziehen, mischen, exportieren |
+| `hoeren.js` | Datei → Song: Takt, Akkorde, zerlegen, Noten, Wörter. Immer nur einer zugleich |
+| `kette.js` | Songs → Plan: Wortpaare, Vorschlag, Tonarten, Tempo, Urteil. Reine Rechnung, läuft auch in Node |
+| `ton.js` | Plan → Klang. Im Speicher liegt nur, was in den nächsten 40 Sekunden klingt (Handy: 22), der Rest auf dem Gerät |
 | `handshake.js`, `index.html` | die Seite |
-| `demo.js` | das Beispiel: „Ode an die Freude“ (gemeinfrei) und eine eigene Nummer, beim Öffnen eingespielt |
+| `stimme.js`, `demo.js` | das Beispiel: „Ode an die Freude“ (gemeinfrei) und zwei eigene Nummern. Die Stimme ist gerechnet (Formantsynthese), damit eine Übergabe mit echten Wörtern zu hören ist, ohne fremde Aufnahme |
 | alle übrigen | aus dem Probenraum kopiert. Geändert sind nur `trenner.js` (eigene Ablage, gemeinsamer Modellspeicher) und `hintergrund.js` (16 Bit) |
 
 ## Wie der Vorschlag entsteht
 
-- Die gesungenen Teile der Stimme geben den Ablauf vor, in Stücken von acht Takten. Zu jedem sucht die Karte im anderen Song die Stelle, deren Akkorde, Lautstärke und Fortgang am besten passen.
-- Alle zwölf Abstände der Tonarten werden durchgerechnet. Bis drei Halbtöne trägt die Stimme allein, darüber kommt die Musik entgegen. Das Schlagzeug wird nie gestimmt.
-- Liegt die gehörte Melodie kaum in der eigenen Tonart (Rap, verhört), zählen nur die Akkorde.
-- Beide Richtungen werden probiert, die bessere klingt zuerst.
-- Passt es schlecht, steht das da, mit Grund. Der Ausweg ist „Band statt Aufnahme“: Die Band spielt die Akkorde der Stimme, das passt immer.
+- Alle Übergänge werden zusammen gewählt: Jedes Wort soll gut auf dem Schlag liegen, B möglichst nach einer Pause einsetzen, und jeder Song genug Zeit bekommen (kurz, mittel, lang).
+- Jeder Song darf bis zu drei Halbtöne rücken, wenn er dadurch zum Nachbarn passt. Das Schlagzeug wird nie gestimmt.
+- Jeder Song läuft in seinem eigenen Tempo, um die Übergabe herum gleitet es über acht Takte.
+- Selbst gewählte Übergänge bleiben, wenn die Kette umgebaut wird.
+
+## Woher die Wörter kommen
+
+Erst der Songtext von lrclib.net (nur Titel und Länge gehen dorthin), sonst hört das Textgehör mit. Man kann den Text auch einfügen. Das Gehör liegt oft ein bis zwei Zehntel daneben, darum rückt jedes Wort auf den Lautanfang in der abgetrennten Stimme (`anEinsatz`). Erfundene Wiederholungen („lotte, lotte, lotte“) werden verworfen.
 
 ## Was seit 1.1 weggefallen ist
 
-YouTube-Decks, Ketten aus mehr als zwei Songs, Jogwheels, Kurven, acht Effekte, Chops, Beats, TAP, BPM von Deezer, Wort von Hand im Text antippen, Teilen als Link. Der Ton aus YouTube-Videos lässt sich nicht zerlegen, und die Entwicklerregeln verbieten es.
+YouTube-Decks, Jogwheels, Kurven, acht Effekte, Chops, Beats, TAP, Teilen als Link. Der Ton aus YouTube-Videos lässt sich nicht zerlegen, und die Entwicklerregeln verbieten es.
 
-Alte Mixe (Speicher, JSON-Datei, `#mix=`-Link) werden erkannt: Titel und Wort bleiben, die Songs legt man als Datei dazu.
+Alte Mixe (Speicher, JSON-Datei, `#mix=`-Link) werden erkannt. Legt man dieselben Songs als Datei ein, baut die Karte sie mit alter Reihenfolge und alten Wörtern nach.
 
 ## Grenzen
 
-- Songs von 20 Sekunden bis 8 Minuten. Das erste Zerlegen braucht einmal Internet (90 MB Trenner), das Wort einmal 34 MB Textgehör. Wer den Probenraum hat, hat beides schon.
+- Songs von 20 Sekunden bis 8 Minuten. Das erste Zerlegen braucht einmal Internet (90 MB Trenner, 34 MB Textgehör). Wer den Probenraum hat, hat beides schon.
 - Zerlegte Songs liegen in der Browser-Datenbank `comsole-handshake`, nicht im gesicherten Spielstand.
 - In anderer Taktart kann nur die Stimme mitgehen, die Musik übernimmt dann die Band.
