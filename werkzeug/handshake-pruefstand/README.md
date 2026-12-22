@@ -8,7 +8,7 @@ Bedient die Karte in echtem Chrome und misst den Export. Braucht `PLAYWRIGHT=/pf
 | `testsongs.js ziel` | schreibt vier Testsongs mit bekannten Wortzeiten. Mit `SPRICH=1` spricht die Mac-Stimme ein Wort je Schlag (braucht ffmpeg) |
 | `laden.js profil a.wav b.wav …` | Dateien wählen, zerlegen, Kette hören. Misst Zeit und Speicher. Die Songs bleiben im Ordner `profil` |
 | `klang.js profil ziel` | Wortzeiten gegen die Wahrheit, dann im Export: Ende von A, Einsatz von B, Stimme, Schlagzeug, Übersteuern. `TEXT=1` misst auch mit bekanntem Text |
-| `mitschnitt.js a.wav b.wav` | Mitschnitt mit echter Tab-Freigabe, YouTube nachgebaut: Lage gegen die Datei, Nachladen, gesperrtes Video. Mit `VIDEO=<id>` ein echtes Video, 25 s |
+| `mitschnitt.js a.wav b.wav` | Mitschnitt mit echter Tab-Freigabe, YouTube nachgebaut: Lage gegen die Datei, Nachladen, gesperrtes Video. `WERBUNG=steht`, `uhr`, `still` oder `ende` stellt Werbung nach. Mit `VIDEO=<id>` ein echtes Video, 25 s |
 | `lang.js profil` | Kette aus zwölf Songs: Speicher, Lücken, Wartezeit, Export |
 
 Mehrere Läufe nebeneinander: das Profil vorher kopieren (`cp -Rc profil profil2`).

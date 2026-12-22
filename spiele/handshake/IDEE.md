@@ -1,6 +1,6 @@
 # Handshake: Aufbau
 
-Stand 2.2, 22.12.2026.
+Stand 2.3, 22.12.2026.
 
 ## Die Idee
 
@@ -56,6 +56,7 @@ Seit 2.2, von Dominik entschieden. Mehrere Links hinein, eine Freigabe für „D
 
 - Zerlegt wird erst danach, damit das Rechnen keine Aussetzer in die Aufnahme bringt.
 - Lädt ein Video nach, wird genau die Stille herausgeschnitten. Die Zeitangabe des Players wäre zu ungenau und würde den Takt verschieben.
+- Werbung läuft normal, landet aber nicht im Song (2.3). Der Player meldet sie nicht, aber die Songzeit rückt dabei nicht vor oder springt danach zurück. Geprüft mit nachgestellter Werbung, echte kam in den Tests nicht. Einen Werbeblocker kann die Karte nicht mitbringen: An das Innere des Players kommt eine Webseite nicht heran, und YouTube untersagt es.
 - Gesperrte, zu lange (über 8 Minuten) und stumme Videos werden mit Grund ausgelassen. Schon zerlegte Videos laufen nicht noch einmal.
 - Geht am Computer in Browsern mit Tab-Ton (Chrome, Edge). Auf dem Handy sagt die Karte das und verweist auf Dateien.
 - Die [Entwicklerregeln](https://developers.google.com/youtube/terms/developer-policies-guide) von YouTube untersagen Apps, den Ton zu trennen oder zu speichern. Die Datei bleibt darum der erste Weg auf der Startseite.
