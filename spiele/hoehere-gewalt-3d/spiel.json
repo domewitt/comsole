@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "id": "hoehere-gewalt",
+  "titel": "Höhere Gewalt",
+  "version": "0.7",
+  "von": "Dominik",
+  "spieler": [1, 4],
+  "art": "Koop",
+  "runde": true,
+  "controller": true,
+  "touch": true,
+  "farbe": "#1f7f86",
+  "abgeleitet_von": null,
+  "datum": "2026-12-22"
+}
