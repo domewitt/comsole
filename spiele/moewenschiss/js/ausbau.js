@@ -116,7 +116,7 @@ const LABOR = [
 ];
 const FAECHER = [['waffen', 'Waffen'], ['munition', 'Munition'], ['abwehr', 'Abwehr'], ['super', 'Super'], ['hafen', 'Hafen'], ['labor', 'Labor']];
 
-const neuerBau = () => ({ welle: 1, beste: 1, serie: 0, federn: 0, reich: 0, eier: 0, erlegt: 0, waffe: 'spritze', supr: 'flut', w: { spritze: 1 }, a: {}, t: {}, s: { flut: 1 }, l: {} });
+const neuerBau = () => ({ welle: 1, beste: 1, serie: 0, federn: 0, reich: 0, eier: 0, erlegt: 0, waffe: 'spritze', supr: 'flut', w: { spritze: 1 }, a: {}, t: {}, s: { flut: 1 }, l: {}, m: {}, gemein: 0 });
 const SILBEN = ['', ' Tsd.', ' Mio.', ' Mrd.', ' Bio.', ' Brd.', ' Trio.', ' Trd.', ' Quad.', ' Qrd.', ' Quin.', ' Qurd.', ' Sext.', ' Sxrd.', ' Sept.', ' Sprd.', ' Okt.', ' Okrd.', ' Non.', ' Nord.', ' Dez.'];
 function zahlKurz(n) {
   if (!(n < Infinity)) return '∞'; if (n < 10 && n % 1) return n.toFixed(1).replace('.', ','); if (n < 1e4) return String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, '.');

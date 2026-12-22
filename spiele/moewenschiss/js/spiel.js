@@ -11,7 +11,7 @@ function neuesSpiel(rahmen, bau = null, leute = 1) { // ohne bau: nur Kulisse f�
   return {
     titel: !bau, bau: b, k, leute, plan, planVoll: plan.length, wellenZeit: 0, entwischt: 0, ergebnis: '', beute: 0, vw: rahmen.vw, oben: rahmen.oben, zeit: 0, vor: bau ? 1.7 : 0, fertig: !bau, aus: 0, zeitlupe: 1,
     voegel: [], schiss: [], klekse: [], geschosse: [], zonen: [], kisten: [], geister: [], supers: [], ereignisse: [], spieler: new Map(), broetchen: k.broetchen, broetchenVoll: k.broetchen, kuppel: k.kuppel, tuten: 0, toete: 0,
-    rausch: { wut: 0, tempo: 0, frost: 0, gold: 0, schild: 0, klon: 0, disko: 0 }, rauschVoll: {}, anlagen: Object.fromEntries(ABWEHR.map((a, i) => [a.id, { t: .4 + (i % 5) * .3, dran: 0, zuck: 0, win: -1.2, stumm: 0 }])), laser: null, chaos: 8,
+    rausch: { wut: 0, tempo: 0, frost: 0, gold: 0, schild: 0, klon: 0, disko: 0 }, rauschVoll: {}, anlagen: Object.fromEntries(ABWEHR.map((a, i) => [a.id, { t: .4 + (i % 5) * .3, dran: 0, zuck: 0, win: -1.2, stumm: 0 }])), laser: null, chaos: 8, kreuz: [], gemein: null, allevoll: false, gemeinsamWar: false,
   };
 }
 function stand(sp, id) { let s = sp.spieler.get(id); if (!s) sp.spieler.set(id, s = { id, punkte: 0, erlegt: 0, flut: 0, kuehl: [0, 0, 0], letzter: -9, von: .36, win: -1.4, zuck: 0, dreh: 0, waffe: sp.bau.waffe }); return s; }
@@ -29,7 +29,7 @@ function spielSchritt(sp, dt, kreuze) {
   for (const s of sp.spieler.values()) { s.zuck = Math.max(0, s.zuck - dt * 9); s.feuert = Math.max(0, (s.feuert || 0) - dt); s.dreh += dt * (s.feuert > 0 ? 34 : 3); for (let i = 0; i < 3; i++) s.kuehl[i] = Math.max(-.05, s.kuehl[i] - dt); if (laeuft && sp.bau.l.perpetuum) lade(sp, s, .025 * dt * sp.k.lader); }
   for (const k of kreuze) { const s = sp.spieler.get(k.id); if (s && k.haelt) druecke(sp, s, k.wx, k.wy); }
   sichten(sp); if (laeuft) { abwehrSchritt(sp, dt); geisterSchritt(sp, dt); if (sp.bau.l.chaos && (sp.chaos -= dt) <= 0) { sp.chaos = 8; nimmKiste(sp, wahl(['wut', 'tempo', 'frost', 'gold', 'klon', 'federn', 'disko']), sp.vw / 2, 500, 'helfer'); } }
-  geschossSchritt(sp, dt); zonenSchritt(sp, dt); superSchritt(sp, dt);
+  if (!sp.titel) { kreuzfeuerSchritt(sp, dt, kreuze); gemeinsamSchritt(sp, dt); } geschossSchritt(sp, dt); zonenSchritt(sp, dt); superSchritt(sp, dt);
   for (const v of [...sp.voegel]) if (!v.weg) moeweSchritt(sp, v, dt, kreuze);
   for (const s of sp.schiss) { s.t += dt / .85; if (s.t >= 1) { s.weg = true; if (sp.klekse.length >= 5) sp.klekse.shift(); sp.klekse.push({ x: s.zx, y: s.zy, r: Math.min(185, sp.vw * .15), hp: 3, t: 0, form: s.form }); e.push(['klatsch', s.zx, s.zy]); } }
   for (const k of sp.klekse) { k.t += dt; if (k.t > 11 || k.hp <= 0) k.weg = true; } kistenSchritt(sp, dt, kreuze);
@@ -128,7 +128,7 @@ function landung(sp, g) {
   if (g.art === 'saege') { const dran = g.dran || new Set(), v = vorderste(sp, g.x, g.y, 40) || naechste(sp, g.x, g.y, dran, 120); if (v) { dran.add(v); tueWeh(sp, g.q, v, g.dmg); e.push(['bumm', 'klein', g.x, g.y, 60]); if (st) lade(sp, st, .005); } const z = g.spruenge > 0 && naechste(sp, g.x, g.y, dran, 700); if (z) sp.geschosse.push({ ...g, weg: false, x0: g.x, y0: g.y, ziel: z, x: z.x, y: mitteY(z), t: 0, dauer: .13, spruenge: g.spruenge - 1, dran }); return; }
   if (g.art === 'napalm') { e.push(['bumm', 'napalm', g.x, g.y, g.weite]); flaeche(sp, { ...g.q, heiss: .2 }, g.x, g.y, g.dmg * .5, g.weite); sp.zonen.push({ art: 'feuer', x: g.x, y: g.y, r: g.weite, t: 0, dauer: 3, dps: g.dmg * .5, q: { ...g.q, heiss: .2 }, tick: 0 }); return; }
   if (g.art === 'loch') { sp.zonen.push({ art: 'loch', x: g.x, y: g.y, r: g.weite, t: 0, dauer: 2.4, dps: g.dmg * .7, q: g.q, tick: 0 }); e.push(['ton', 'loch']); return; } if (g.art === 'atom') return atomschlag(sp, g.q, g.x, g.y, g.dmg, g.weite);
-  e.push(['bumm', g.was || g.art, g.x, g.y, g.weite]); let n = 0; if (g.art === 'eis') for (const v of sp.voegel) if (lebt(v) && Math.hypot(v.x - g.x, v.y - g.y) < g.weite) { v.frost = .65; v.frostT = 3; } if (eigen && g.ziel && lebt(g.ziel)) { n = 1; tueWeh(sp, g.q, g.ziel, g.dmg * .4); } n += flaeche(sp, g.q, g.x, g.y, g.dmg, g.weite); if (eigen && sp.k.kette && n) springe(sp, g.q, g.x, g.y, g.dmg * .4, sp.k.kette); if (st && n) lade(sp, st, .018 * sp.k.lader / Math.max(1, sp.k.waffe(st.waffe).takt * .4));
+  if (g.art === 'glut') g.q = { ...g.q, heiss: .3 }; e.push(['bumm', g.was || { glut: 'napalm', hagel: 'eis' }[g.art] || g.art, g.x, g.y, g.weite]); let n = 0; if (g.art === 'eis' || g.art === 'hagel') for (const v of sp.voegel) if (lebt(v) && Math.hypot(v.x - g.x, v.y - g.y) < g.weite) { v.frost = .65; v.frostT = 3; } if (eigen && g.ziel && lebt(g.ziel)) { n = 1; tueWeh(sp, g.q, g.ziel, g.dmg * .4); } n += flaeche(sp, g.q, g.x, g.y, g.dmg, g.weite); if (eigen && sp.k.kette && n) springe(sp, g.q, g.x, g.y, g.dmg * .4, sp.k.kette); if (st && n) lade(sp, st, .018 * sp.k.lader / Math.max(1, sp.k.waffe(st.waffe).takt * .4));
 }
 function atomschlag(sp, q, x, y, dmg, weite) { sp.ereignisse.push(['atom', x, y, weite]); const n = flaeche(sp, q, x, y, dmg, weite); if (q.eigen) { wische(sp, q.id, x, y, weite); if (n) lade(sp, stand(sp, q.id), .05 * sp.k.lader); } for (const s of sp.schiss) if (Math.hypot(s.x - x, s.y - y) < weite) s.weg = true; }
 function zonenSchritt(sp, dt) {
@@ -140,12 +140,15 @@ function zonenSchritt(sp, dt) {
 }
 
 // ---------- Superwaffen: Treffer laden sie auf, Handy nach hinten reißen löst sie aus ----------
-function flute(sp, id) { const st = stand(sp, id); if (st.flut < 1 || sp.fertig || sp.vor > 0) return false; st.flut = 0; const s = SUPER.find((q) => q.id === sp.bau.supr) || SUPER[0]; sp.supers.push({ id: s.id, q: { id, eigen: true, was: 'super' }, dmg: sp.k.superKraft * s.kraft, t: 0, dran: new Set(), n: 0, r: Math.random() < .5 ? 1 : -1, x: st.x ?? sp.vw / 2, y: st.y ?? 500 }); sp.ereignisse.push(['super', id, s.id, s.name]); return true; }
+function flute(sp, id) { const st = stand(sp, id); if (st.flut < 1 || sp.fertig || sp.vor > 0) return false; if (reisseMit(sp, id)) return true; st.flut = 0; eigeneSuper(sp, id); return true; }
+function eigeneSuper(sp, id) { const st = stand(sp, id), s = SUPER.find((q) => q.id === sp.bau.supr) || SUPER[0]; starteSuper(sp, s.id, { id, eigen: true, was: 'super' }, sp.k.superKraft * s.kraft, st.x ?? sp.vw / 2, st.y ?? 500); sp.ereignisse.push(['super', id, s.id, s.name]); }
+const starteSuper = (sp, id, q, dmg, x, y, t = 0) => sp.supers.push({ id, q, dmg, t, dran: new Set(), n: 0, r: Math.random() < .5 ? 1 : -1, x, y });
 const flutFront = (sp, f) => -260 + (sp.vw + 620) * f.t / 1.35;
 function superSchritt(sp, dt) {
   for (const f of sp.supers) {
-    f.t += dt; const jede = (abstand1, bis) => { let n = 0; while (f.n < bis && f.t > f.n * abstand1) { f.n++; n++; } return n; };
-    if (f.id === 'flut') { const x = flutFront(sp, f); for (const v of [...sp.voegel]) if (lebt(v) && !f.dran.has(v) && v.x < x) { f.dran.add(v); v.blase = 0; tueWeh(sp, f.q, v, f.dmg); } for (const k of sp.klekse) if (k.x < x) k.hp = 0; for (const s of sp.schiss) if (s.x < x) s.weg = true; if (f.t > 1.35) f.weg = true; }
+    f.t += dt; if (f.t < 0) continue; const jede = (abstand1, bis) => { let n = 0; while (f.n < bis && f.t > f.n * abstand1) { f.n++; n++; } return n; };
+    if (f.id === 'rolle') rolleSchritt(sp, f); else if (f.id === 'zug') zugSchritt(sp, f);
+    else if (f.id === 'flut') { const x = flutFront(sp, f); for (const v of [...sp.voegel]) if (lebt(v) && !f.dran.has(v) && v.x < x) { f.dran.add(v); v.blase = 0; tueWeh(sp, f.q, v, f.dmg); } for (const k of sp.klekse) if (k.x < x) k.hp = 0; for (const s of sp.schiss) if (s.x < x) s.weg = true; if (f.t > 1.35) f.weg = true; }
     else if (f.id === 'teppich') { for (let i = jede(.09, 18); i > 0; i--) { const u = (f.n - i + .5) / 18, x = (f.r > 0 ? u : 1 - u) * sp.vw; for (const y of [sp.oben + 330, 640]) sp.geschosse.push({ art: 'napalm', x0: x - f.r * 90, y0: sp.oben + 90, x: x + zufall(-50, 50), y: y + zufall(-90, 90), t: 0, dauer: .35, dmg: f.dmg, weite: 190, q: f.q }); } if (f.t > 2.4) f.weg = true; }
     else if (f.id === 'walregen') { for (let i = jede(.13, 14); i > 0; i--) { sichten(sp); const z = sp.sicht.length && Math.random() < .7 ? wahl(sp.sicht) : null, x = z ? z.x : zufall(.05, .95) * sp.vw, y = z ? z.y : zufall(sp.oben + 300, 760); sp.geschosse.push({ art: 'wal', x0: x - 120, y0: sp.oben - 300, x, y, t: 0, dauer: .5, dmg: f.dmg * .7, weite: 340, q: f.q }); } if (f.t > 2.4) f.weg = true; }
     else if (f.id === 'strahl') { sp.zonen.push({ art: 'todesstrahl', x: f.x, y: 500, r: 120, t: 0, dauer: 4, dps: f.dmg, q: f.q, tick: 0, folgt: f.q.id }); f.weg = true; }
@@ -165,8 +168,9 @@ function nimmKiste(sp, art, x, y, id, k) {
   if (k) k.weg = true; const [text, dauer] = KISTEN[art], w = wellenWert(sp.bau.welle); if (dauer) { sp.rausch[art] = Math.max(sp.rausch[art], dauer * sp.k.rausch); sp.rauschVoll[art] = sp.rausch[art]; }
   if (art === 'federn') { const p = Math.round(w * 14 * sp.k.federn); sp.bau.federn += p; sp.beute += p; } else if (art === 'brot') sp.broetchen = Math.min(sp.broetchenVoll, sp.broetchen + 1); else if (art === 'atom') { sp.ereignisse.push(['blende']); atomschlag(sp, HELFER, x, 480, Math.max(sp.k.superKraft * 12, wellenHp(sp.bau.welle) * 6), 4000); } else if (art === 'super') for (const s of sp.spieler.values()) lade(sp, s, 1); else if (art === 'ei') sp.bau.eier++; sp.ereignisse.push(['kiste', id, art, x, y, text]);
 }
+function allesFallen(sp) { for (const v of sp.voegel) if (lebt(v)) { v.schrei = 1; if (v.art === 'sitz' && v.stufe !== 'weg') auf(v); if (v.ladung) gibZurueck(sp, v); else if (v.art === 'dieb' && v.stufe !== 'weg') { v.stufe = 'weg'; v.t = 0; } } }
 function krams(sp, st, x, y) { // Schiffshorn: Alle erschrecken sich und lassen fallen, was sie haben
-  const k = KUTTER(sp); if (sp.tuten <= 0 && Math.hypot(x - k.x + 74, y - k.y + 104) < 46) { sp.tuten = 25; for (const v of sp.voegel) if (lebt(v)) { v.schrei = 1; if (v.art === 'sitz' && v.stufe !== 'weg') auf(v); if (v.ladung) { gibZurueck(sp, v); } else if (v.art === 'dieb' && v.stufe !== 'weg') { v.stufe = 'weg'; v.t = 0; } } sp.ereignisse.push(['tuut']); return true; } return false;
+  const k = KUTTER(sp); if (sp.tuten <= 0 && Math.hypot(x - k.x + 74, y - k.y + 104) < 46) { sp.tuten = 25; allesFallen(sp); sp.ereignisse.push(['tuut']); return true; } return false;
 }
 
 // ---------- Abwehr ----------
