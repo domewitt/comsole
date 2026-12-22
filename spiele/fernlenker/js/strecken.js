@@ -1,6 +1,7 @@
 // Strecken im Zimmer: Aus den Zimmerdaten (raeume.js) wird alles, was die Autos über den Boden wissen müssen, und die Bahn selbst.
 // Alle fünf Strecken eines Zimmers stehen gleichzeitig da. Die gefahrene bekommt Belag, Themen-Banden, Tunnel und Startbogen,
 // die anderen sind schlichter gebaut. Das Zimmer drumherum lädt zimmer.js aus Blender.
+import { geradeFeld } from './flug.js';
 import * as THREE from 'three';
 import * as T from './textur.js';
 import { herzstuecke } from './herzstuecke.js';
@@ -54,7 +55,7 @@ function linie(def) {
   for (let i = 0, k = 0; i < N; i++) { const s = (dist[i] / L) * lang[roh.length]; while (k < roh.length - 1 && lang[k + 1] < s) k++; const t = Math.min(1, Math.max(0, (s - lang[k]) / Math.max(1e-6, lang[k + 1] - lang[k]))); P[i].y = roh[k][2] + (roh[(k + 1) % roh.length][2] - roh[k][2]) * t + (def.teppich ? 0.33 : HOCH); }
   const kruemmung = new Float32Array(N);
   for (let i = 0; i < N; i++) { const a = F[i], b = F[(i + 12) % N]; kruemmung[i] = Math.atan2(a.x * b.z - a.z * b.x, a.x * b.x + a.z * b.z); }
-  return { N, P, F, R, dist, L, kruemmung };
+  return { N, P, F, R, dist, L, kruemmung, gerade: geradeFeld(F.map((f) => Math.atan2(f.x, f.z)), dist, N) };
 }
 
 const HELFER = (st) => {
@@ -96,7 +97,7 @@ const NEBENFARBE = ['#d8574c', '#4a8fd0', '#4aa85a', '#e0a63a', '#9a6cc8'];
 // ---------- Bau ----------
 export function baueStrecke(def, grafik = 1) {
   const raum = RAEUME.find((r) => r.id === def.thema), thema = { ...THEMEN[def.thema], ...LICHT[def.thema], ...STIMMUNG[def.thema + '/' + def.id], ...(def.grip ? { grip: def.grip } : {}) };
-  const gruppe = new THREE.Group(), st = { def, thema, raum, gruppe, breite: def.breite, ...linie(def), kisten: [], turbos: [], animiert: [], startlampen: [], lichter: [], hindernisse: [] };
+  const gruppe = new THREE.Group(), st = { def, thema, raum, gruppe, breite: def.breite, ...linie(def), kisten: [], turbos: [], animiert: [], startlampen: [], lichter: [] };
   const { N, P, F, R, dist } = st, halb = def.breite / 2, schatten = grafik > 0;
   st.kiesFeld = kiesFelder(st);
   st.grenzeL = new Float32Array(N); st.grenzeR = new Float32Array(N);
@@ -112,7 +113,6 @@ export function baueStrecke(def, grafik = 1) {
   }
   st.animiert.push((t) => { tm.emissiveIntensity = 0.8 + Math.sin(t * 6) * 0.5; });
   for (const anteil of def.kisten || []) { const i = Math.round(anteil * N) % N; for (const f of [-0.3, -0.1, 0.1, 0.3]) { const q = f * def.breite; st.kisten.push({ i, quer: q, x: P[i].x + R[i].x * q, y: P[i].y + 1, z: P[i].z + R[i].z * q }); } }
-  hindernisse(st, schatten);
   // Die anderen vier Strecken des Zimmers aus denselben Dingen, nur gröber geformt, je mit einem kleinen Auto, das seine Runden dreht
   const neben = andere.map((s) => nebenlinie(st, s)); bauer.linien.push(...neben);
   bauer.strecke(st, true); kiesbetten(st);
@@ -133,24 +133,6 @@ export function baueStrecke(def, grafik = 1) {
   for (const [x, y, z, farbe, staerke, weit, art] of thema.punkte || []) { const l = new THREE.PointLight(farbe, staerke, weit, 1.35); l.position.set(x, y, z); gruppe.add(l); if (art) st.animiert.push((t) => { l.intensity = staerke * (0.72 + 0.28 * Math.sin(Math.floor(t * 2.3) * 12.9) + 0.08 * Math.sin(t * 9)); }); }
   st.aktualisieren = (t, dt, autos) => { for (const f of st.animiert) f(t, dt); if (st.zimmer) st.zimmer.aktualisieren(dt, st.neben ? [...autos, ...st.neben] : autos); };
   return st;
-}
-
-// ---------- Hindernisse: Gegenstände des Zimmers, die im Weg stehen ----------
-function hindernisse(st, schatten) {
-  const M = (f, r = 0.5) => new THREE.MeshStandardMaterial({ color: f, roughness: r }), dreh = (p, n = 24) => new THREE.LatheGeometry(p.map(([x, y]) => new THREE.Vector2(x, y)), n);
-  const bau = { // je Zimmer ein bis zwei runde Dinge, Radius 1,5
-    garten: () => [[dreh([[0, 0], [1.0, 0], [1.4, 2.0], [1.6, 2.0], [1.6, 2.5], [1.35, 2.5], [1.3, 2.1], [0, 2.1]]), M('#c0683a', 0.85)], [new THREE.SphereGeometry(1.3, 14, 10).translate(0, 3, 0), M('#4e9a3c', 0.8)]],
-    wohnzimmer: () => [[new THREE.BoxGeometry(2.9, 0.7, 2.2).translate(0, 0.35, 0), M('#8a2f3a')], [new THREE.BoxGeometry(2.6, 0.6, 2.0).rotateY(0.3).translate(0, 1.0, 0), M('#2f5d8a')], [new THREE.BoxGeometry(2.4, 0.5, 1.8).rotateY(-0.2).translate(0, 1.55, 0), M('#d9a441')]],
-    kueche: () => [[dreh([[0, 0], [1.1, 0], [1.35, 0.4], [1.4, 2.2], [1.5, 2.3], [1.35, 2.3], [1.25, 0.5], [0, 0.4]]), M('#e9644a', 0.25)], [new THREE.CylinderGeometry(1.25, 1.25, 0.1, 24).translate(0, 1.9, 0), M('#4a2a18', 0.2)], [new THREE.TorusGeometry(0.6, 0.17, 10, 18).translate(1.85, 1.2, 0), M('#e9644a', 0.25)]],
-    spielzimmer: () => [[new THREE.BoxGeometry(2.4, 2.4, 2.4).translate(0, 1.2, 0), M('#3a8ce0', 0.35)], [new THREE.CylinderGeometry(0.01, 1.5, 1.6, 4, 1).rotateY(Math.PI / 4).translate(0, 3.2, 0), M('#e5483c', 0.35)]],
-    bad: () => [[dreh([[0, 0], [1.25, 0], [1.4, 0.3], [1.4, 2.8], [1.0, 3.3], [0.45, 3.4], [0.45, 4.0], [0, 4.0]]), M('#6cc5c0', 0.25)], [new THREE.CylinderGeometry(0.62, 0.62, 0.7, 18).translate(0, 4.2, 0), M('#fff3e0', 0.35)]],
-  }[st.def.thema]();
-  for (const [anteil, seite] of st.def.hindernisse || []) {
-    const i = Math.round(anteil * st.N) % st.N, q = seite * st.def.breite * 0.24, p = st.P[i], r = st.R[i], g = new THREE.Group(); g.position.set(p.x + r.x * q, p.y, p.z + r.z * q); g.rotation.y = i;
-    for (const [geo, mat] of bau) { const m = new THREE.Mesh(geo, mat); m.castShadow = schatten; m.receiveShadow = true; g.add(m); }
-    st.gruppe.add(g); const h = { i, x: g.position.x, y: p.y, z: g.position.z, r: 1.4, s: st.dist[i], quer: q, mesh: g, stoss: 0 }; st.hindernisse.push(h);
-    st.animiert.push((t, dt) => { if (h.stoss > 0.01) { h.stoss *= Math.exp(-3 * (dt || 0.016)); g.rotation.z = Math.sin(t * 24) * 0.16 * h.stoss; } }); // wackelt, wenn jemand dagegenfährt
-  }
 }
 
 // ---------- Start: Linie, Startplätze, Bogen mit Ampel ----------

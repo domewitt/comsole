@@ -56,7 +56,7 @@ const spiel = zimmer.map((z) => ({ id: z.id, name: z.name, groesse: z.groesse, d
   orte: z.moebel.map((m) => [m.id, m.x, m.z, m.b, m.t, m.h]), // worauf ein Streckenabschnitt liegt, entscheidet, woraus er gebaut ist (bahnbau.js)
   strecken: z.strecken.map((s) => ({
   id: s.id, name: s.name, text: s.text, vorbild: s.vorbild, art: s.art, breite: s.breite, ...(s.teppich ? { teppich: true } : {}),
-  punkte: s.pk, tunnel: tief(s.tunnel || []), hindernisse: tief(s.hindernisse || []), kisten: tief(s.kisten || []), turbos: tief(s.turbos || []), kies: tief(s.kies || []), stuetzen: s.stuetzen,
+  punkte: s.pk, tunnel: tief(s.tunnel || []), /* Hindernisse kommen seit 3.4 nicht mehr ins Spiel */ kisten: tief(s.kisten || []), turbos: tief(s.turbos || []), kies: tief(s.kies || []), stuetzen: s.stuetzen,
 })) }));
 ablegen(join(HIER, '../../spiele/fernlenker/js/raeume.js'), `// Erzeugt von werkzeug/fernlenker-zimmer/exportiere.mjs aus den Zimmerdateien. Nicht von Hand ändern.\nexport const RAEUME = ${JSON.stringify(spiel)};\n`);
 mkdirSync(join(HIER, 'vorschau'), { recursive: true });

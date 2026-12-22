@@ -87,6 +87,8 @@ export const BAHNEN = {
 // Was die Reifen aufwirbeln und welche Spur sie ziehen: [Staub, Spur, Deckung der Spur]
 const SPUR = { platten: ['#cfc6b0', '#3c3a34', 0.4], pfad: ['#9a7a55', '#3a2a1a', 0.5], bretter: ['#c8a070', '#3a2410', 0.4], mehl: ['#ffffff', '#8a6a48', 0.5], eis: ['#ffffff', '#ffffff', 0.55], schneespur: ['#ffffff', '#7fb4d6', 0.5], nass: ['#dff4fb', '#4a7482', 0.3], seifen: ['#ffffff', '#7a8aa0', 0.25], matten: ['#f3e6ee', '#5a4a66', 0.3], film: ['#5a5a70', '#050506', 0.6], decke: ['#fbf3e2', '#5a3a30', 0.35], puzzle: ['#e8e0f0', '#2a2440', 0.35], bauplatte: ['#c8ccd2', '#141416', 0.45] };
 export const spurVon = (st, i = -1) => { const b = st.bau && (i < 0 ? st.bau.auf : stilVon(st.bau, st.zone[i])); return st.def.teppich ? ['#8a8a94', '#0c0c0e', 0.5] : SPUR[b?.belag?.[0]] || ['#d9c4a0', '#2e2014', 0.4]; };
+// Name des Belags unter dem Auto (für das Reifengeräusch)
+export const belagVon = (st, i) => (st.bau && stilVon(st.bau, st.zone[i])?.belag?.[0]) || (st.def.teppich ? 'klebeband' : '');
 const stilVon = (b, zone) => b[zone] || b[zone.replace(/(links|rechts|\d+)$/, '')] || (zone === 'luft' ? b.luft : b.auf) || b.auf;
 
 // Kleinkram am Rand: liegt außerhalb der Bande

@@ -34,7 +34,7 @@ import { Ton } from './ton.js';
 import * as T from './textur.js';
 import { Bildwerk, uebersichtBerechnen, umgebungSetzen } from './grafik.js';
 import { Spuren } from './spuren.js';
-import { spurVon } from './bahnbau.js';
+import { belagVon, spurVon } from './bahnbau.js';
 import { ladeZimmer } from './zimmer.js';
 import { nahSetzen } from './freiesicht.js';
 import * as M from './menue.js';
@@ -411,11 +411,11 @@ function rennSchritt(dt) {
   const zeit = r.zeit;
 
   // Eingaben einmal pro Bild lesen (Knöpfe sollen nur einmal zählen)
-  const befehle = new Map();
+  const befehle = new Map(), vorgas = new Map(); // vorgas: Vor dem Start heult der Motor schon auf, gefahren wird noch nicht
   for (const a of spiel.autos) {
     if (a.mein && !a.fertig && !autopilot) {
       const e = pause ? { lenk: 0, gas: 0, bremse: 0 } : kompass() && !ein.lenkrad(a.quelle) ? kompassFahren(a) : ein.fahren(a.quelle, einst.autoGas);
-      befehle.set(a, laeuft ? e : { lenk: 0, gas: 0, bremse: 0 });
+      befehle.set(a, laeuft ? e : { lenk: 0, gas: 0, bremse: 0 }); if (!laeuft) vorgas.set(a, e.gas);
       if (!laeuft || pause) continue;
       if (e.feuer && kannFeuern(a)) spiel.waffen.druecke(a, e.rueck);
       else if (e.weg) wegwerfen(a);
@@ -454,11 +454,11 @@ function rennSchritt(dt) {
       if (ev.turbo) ton.turbo(a);
       if (ev.driftTurbo) { effekte.funken(a.x, a.y + 0.4, a.z, 10, ev.driftTurbo > 1.8 ? '#ff6af0' : ev.driftTurbo > 1.2 ? '#ffb020' : '#5fd7ff'); if (a.mein) { ton.driftTurbo(a); if (ev.driftTurbo > 1.2) meldung(a, ev.driftTurbo > 1.8 ? 'Super-Drift!' : 'Drift-Turbo!', 0.9, true); } }
       if (ev.driftWeg) effekte.qualm(a.x - Math.sin(a.winkel) * 1.2, a.y + 0.3, a.z - Math.cos(a.winkel) * 1.2, '#8a8a8a', 0.5); // Bande berührt: Turbo verpufft
-      if (ev.landung) { effekte.staub(a.x, a.y, a.z, staubFarbe(a), 6); ton.landung(a); }
+      if (ev.landung) { effekte.staub(a.x, a.y, a.z, staubFarbe(a), 6); ton.landung(a, ev.landung); }
     }
     stoesse();
   }
-  for (const a of spiel.autos) if (!befehle.has(a)) fremdNachfuehren(a, dt);
+  for (const a of spiel.autos) if (!befehle.has(a)) fremdNachfuehren(a, dt); else if (!laeuft) a.gas = vorgas.get(a) ?? (a.ki && Math.sin(r.zaehler * 5 + a.nummer * 2) > 0.45 ? 1 : 0);
 
   // Runden, Ziel
   for (const a of spiel.autos) {
@@ -501,16 +501,6 @@ function rennSchritt(dt) {
     }
   }
   for (const a of spiel.autos) if (a.itemRoll > 0) a.itemRoll -= dt;
-  // Rollende Bälle (Bällebad): wegschubsen und abprallen, jedes Gerät für seine eigenen Autos
-  for (const h of spiel.strecke.hindernisse || []) for (const a of spiel.autos) {
-    if (!spiel.gehoertMir(a) || a.fertig) continue;
-    const dx = a.x - h.x, dz = a.z - h.z, d = Math.hypot(dx, dz), r = h.r + 1.1;
-    if (d >= r || d < 1e-4 || Math.abs(a.y - h.y) > h.r + 1.5) continue;
-    const nx = dx / d, nz = dz / d, vn = a.vx * nx + a.vz * nz;
-    a.x += nx * (r - d); a.z += nz * (r - d);
-    if (vn < 0) { a.vx -= 1.6 * vn * nx; a.vz -= 1.6 * vn * nz; a.vx *= 0.8; a.vz *= 0.8; if (h.stoss !== undefined) h.stoss = Math.min(1.5, -vn / 14); if (a.mein && vn < -6) ton.bande(-vn * 2, a); }
-  }
-
   spiel.waffen.schritt(dt);
 
   // Teilchen
@@ -526,7 +516,6 @@ function rennSchritt(dt) {
       const fb = a.driftZeit > 1.8 ? '#ff6af0' : a.driftZeit > 1.2 ? '#ffb020' : '#5fd7ff';
       for (const s of [-0.75, 0.75]) effekte.funken(a.x - fx * 1.1 - fz * s, a.y + 0.15, a.z - fz * 1.1 + fx * s, 1, fb);
     }
-    if (a.mein) ton.quietschen(a, a.boden && a.tempo > 8 ? Math.min(1, Math.abs(a.seitlich || 0) / 9) : 0);
     if (a.turbo > 0 && !a.amSeil) for (const s of [-0.3, 0.3]) effekte.flamme(a.x - fx * 1.35 - fz * s, a.y + 0.55, a.z - fz * 1.35 + fx * s, -a.vx, -a.vz);
     if (a.stoer > 0 && Math.random() < 0.5) effekte.blitze(a.x, a.y + 0.6, a.z);
     if (a.dreh > 0 && Math.random() < 0.4) effekte.qualm(a.x, a.y + 0.5, a.z, '#777', 0.5);
@@ -543,7 +532,8 @@ function rennSchritt(dt) {
   platzierungen();
   ton.hoerer = spiel.autos.filter((a) => a.mein);
   if (sichten[0]) ton.blick(sichten[0].kamera);
-  for (const a of spiel.autos) { ton.motor(a, !vorschau && (laeuft || r.phase === 'zaehlen')); a.zeige(dt, st); }
+  for (const a of spiel.autos) { ton.motor(a, !vorschau && (laeuft || r.phase === 'zaehlen'), belagVon(st, a.i)); a.zeige(dt, st); }
+  ton.geschosse(spiel.waffen.liste);
 
   // Funk: meine Autos (Gastgeber: auch die KI)
   funkZeit -= dt;
@@ -588,7 +578,7 @@ function stoesse() {
       const imp = -rv * 0.9;
       if (am) { a.vx -= nx * imp * ta * 2 * (bm ? 0.5 : 1); a.vz -= nz * imp * ta * 2 * (bm ? 0.5 : 1); }
       if (bm) { b.vx += nx * imp * tb * 2 * (am ? 0.5 : 1); b.vz += nz * imp * tb * 2 * (am ? 0.5 : 1); }
-      if (imp > 6 && (a.mein || b.mein)) { ton.bande(imp, a); effekte.funken((a.x + b.x) / 2, a.y + 0.5, (a.z + b.z) / 2, 4); }
+      if (imp > 6 && (a.mein || b.mein)) { ton.rammen(imp, a, b); effekte.funken((a.x + b.x) / 2, a.y + 0.5, (a.z + b.z) / 2, 4); }
     }
   }
 }
@@ -1520,7 +1510,12 @@ const alleHier = () => !inRunde() || runde.spieler.every((p) => p === runde.ich 
 const steht = () => pause && alleHier();
 let schattenTakt = false;
 function pauseRuhe() {
-  ton.lage('pause'); for (const a of spiel.autos) { ton.motor(a, false); if (a.mein) ton.quietschen(a, 0); }
+  ton.lage('pause'); for (const a of spiel.autos) ton.motor(a, false); ton.geschosse([]);
+}
+// Titel und Optionen spielen das Titelthema, die Streckenauswahl das Stück des gewählten Zimmers
+function musikLage() {
+  if (modus === 'bestenliste') ton.lage('menue', WELTEN[einst.bl?.welt ?? 0].id); else if (['laden', 'titel', 'optionen'].includes(modus)) ton.lage('titel'); else if (modus !== 'rennen') ton.lage('menue');
+  else if (rennen?.phase === 'zaehlen') ton.lage('start'); else ton.lage(rennen.runden > 1 && ton.hoerer.some((a) => a.runde >= rennen.runden && !a.fertig) ? 'finale' : 'rennen');
 }
 function schleife(t) {
   requestAnimationFrame(schleife);
@@ -1532,7 +1527,7 @@ function schleife(t) {
   fernFunken(dt);
   // Pause hält das ganze Rennen an (Autos, KI, Uhr, Gegenstände). Nur in der Runde nicht: Dort fahren die anderen weiter.
   if (rennen && steht()) pauseRuhe(); else if (rennen) rennSchritt(dt);
-  if (!(rennen && steht())) ton.lage(modus !== 'rennen' ? 'menue' : ton.hoerer.some((a) => a.runde >= rennen.runden && !a.fertig) && rennen.runden > 1 ? 'finale' : 'rennen');
+  if (!(rennen && steht())) musikLage();
   ton.still = vorschau; // die Vorführfahrt hinter dem Menü bleibt stumm
   zeichnen(t / 1000, dt);
   hudZeichnen();
@@ -1551,7 +1546,7 @@ function freieSicht(dt) {
   if (neu) renderer.shadowMap.needsUpdate = true; st.zimmer?.leben.schneiden(f); if (!f.stuecke.length) return;
   for (const a of spiel.autos) { const weg = !a.mein && f.fehlt(a.i); a.modell.fleck.visible = !weg; if (weg) a.modell.wurzel.visible = false; }
   for (const k of spiel.kisten) if (f.fehlt(k.i)) k.mesh.visible = false;
-  for (const l of [st.turbos, st.hindernisse]) for (const x of l) x.mesh.visible = !f.fehlt(x.i);
+  for (const x of st.turbos) x.mesh.visible = !f.fehlt(x.i);
 }
 // Hinter dem Auto: Wer sich zwischen Kamera und eigenes Auto schiebt, fehlt in diesem Bild, sonst sieht man das eigene Auto nicht mehr
 const vornV = new THREE.Vector3();

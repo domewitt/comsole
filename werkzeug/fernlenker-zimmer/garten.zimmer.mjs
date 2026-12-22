@@ -38,7 +38,7 @@ export default {
   strecken: [
     // 1: das Oval, jetzt genau um den Teich herum (Innenbande = Teichrand)
     { id: 'teichoval', name: 'Teich-Oval', art: 'oval',
-      text: 'Gehwegplatten genau um den Teich: Holzsteg-Buckel, Blumentopf im Weg, Tunnel durch die Kehre, Kiesbett in der Ostkehre',
+      text: 'Gehwegplatten genau um den Teich: Holzsteg-Buckel, Tunnel durch die Kehre, Kiesbett in der Ostkehre',
       vorbild: 'Oval aus Fernlenker 2.0, der Teichform angepasst',
       breite: 11, mitte: 'teich',
       start: { x: 79, z: 206, richtung: 0, hoehe: 0 },
@@ -52,9 +52,9 @@ export default {
       breite: 10,
       start: { x: 34, z: 102, richtung: 0, hoehe: 8 },
       befehle: [['g', 6], ['k', -90, 10], ['g', 2], ['k', 90, 10], ['g', 7], ['k', 90, 10], ['g', 2], ['k', -90, 10],
-        ['B'], ['g', 30], ['h', 20, 1.5], ['g', 14], ['Z', 36], ['g', 16], ['k', -90, 14], ['g', 52], ['k', -90, 14],
+        ['g', 30], ['h', 20, 1.5], ['g', 14], ['Z', 36], ['g', 16], ['k', -90, 14], ['g', 52], ['k', -90, 14],
         ['g', 20], ['K'], ['k', -90, 10], ['g', 20], ['k', 90, 10], ['g', 24], ['k', 90, 10], ['g', 20], ['k', -90, 10],
-        ['g', 44], ['k', -90, 12], ['O', 1], ['g', 56], ['k', -90, 12]] },
+        ['g', 44], ['k', -90, 12], ['O', 1], ['B'], ['g', 56], ['k', -90, 12]] },
 
     // 3: großer Rasenkurs um den Teich, die Kemmel-Gerade ist ein Holzsteg quer über Teich und Oval
     { id: 'rasengp', name: 'Rasen-GP', art: 'gp',
@@ -84,9 +84,9 @@ export default {
         ['K'], ['w', 720, 18, 34],                                             // Kräuterspirale: zweimal herum, 34 hoch
         ['g', 8], ['w', -90, 12, 36],                                          // Mountain: aufs Hochbeet
         ['g', 26], ['k', -90, 10], ['k', 90, 10], ['g', 24], ['k', 90, 10], ['k', -90, 10], // The Esses: zwei Haken über das Beet
-        ['B'], ['g', 8], ['h', 16, 2], ['g', 6],                               // Skyline-Kuppe
+        ['g', 30],                                                             // Skyline (eben: gleich danach geht es in die Kurve)
         ['w', -90, 14, 30], ['r', 32, 17], ['w', -90, 14, 9],                 // The Dipper, Forrest's Elbow
-        ['p', 30, 0], ['s', 16, 3], ['g', 16]] },                           // Conrod mit Sprung
+        ['p', 30, 0], ['s', 14, 1.5], ['g', 18]] },                           // Conrod mit Sprung
 
     // 5: Sonderstrecke hoch über der Terrasse: auf dem Gartentisch, eine Acht mit Kreuzung über sich selbst
     { id: 'tischflug', name: 'Gartentisch-Flug', art: 'sonder',
@@ -94,7 +94,7 @@ export default {
       vorbild: 'Suzuka (Acht mit Überführung) und Macau (enge Melco-Haarnadel, Bergab-Passage)',
       breite: 10, auge: 'regentonne',
       start: { x: 130, z: 70, richtung: 180, hoehe: 45 },
-      befehle: [['g', 20], ['s', 16, 3], ['g', 6], ['K'], ['k', 90, 11], ['g', 2], ['k', 90, 11],    // Tisch: Sprung über die Fuge, Melco-Haarnadel in zwei Ecken
+      befehle: [['g', 4], ['s', 14, 1.5], ['g', 24], ['K'], ['k', 90, 11], ['g', 2], ['k', 90, 11],    // Tisch: Sprung über die Fuge, Melco-Haarnadel in zwei Ecken
         ['g', 61], ['p', 100, -32],                                             // Sturzflug über die Kartbahn
         ['k', 90, 10], ['k', -90, 10], ['g', 6],                              // Haken zur Regentonne
         ['B'], ['w', -360, 21, 0],                                             // Spirale um die Regentonne, unter sich selbst durch

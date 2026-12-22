@@ -28,11 +28,11 @@ export default {
   strecken: [
     {
       id: 'inseloval', name: 'Kücheninsel-Oval', art: 'oval',
-      text: 'Ein Ei rund um die Kücheninsel: Schneidebrett-Buckel und zwei Tassen im Weg',
+      text: 'Ein Ei rund um die Kücheninsel, mit Schneidebrett-Buckel',
       vorbild: 'Fernlenker 2.0',
       breite: 11, mitte: 'kuecheninsel',
       start: { x: 100, z: 62, richtung: 0, hoehe: 0 },
-      befehle: [['g', 24], ['O', 1], ['g', 24], ['K'], ['g', 6], ['k', 170, 22], ['g', 10], ['B'], ['h', 20, 1.4], ['g', 20], ['O', -1], ['g', 10], ['K'], ['g', 4], ['T'], ['k', 190, 32], ['T'], ['g', 16]],
+      befehle: [['g', 24], ['O', 1], ['B'], ['g', 24], ['K'], ['g', 6], ['k', 170, 22], ['g', 10], ['h', 20, 1.4], ['g', 20], ['O', -1], ['g', 10], ['K'], ['g', 4], ['T'], ['k', 190, 32], ['T'], ['g', 16]],
     },
     {
       id: 'arbeitsplatte', name: 'Arbeitsplatten-GP', art: 'gp',
@@ -41,14 +41,14 @@ export default {
       breite: 10,
       start: { x: 172, z: 19, richtung: 180, hoehe: 44 },
       befehle: [
-        ['g', 16], ['K'], ['g', 10], ['s', 22, 3], ['g', 12], ['O', 1], ['g', 79],   // Start und Spülbecken-Sprung
+        ['g', 16], ['K'], ['g', 10], ['s', 22, 2.2], ['g', 12], ['O', 1], ['g', 20], ['B'], ['g', 59],   // Start und Spülbecken-Sprung
         ['k', -90, 14],                                                                 // La Source
-        ['g', 20], ['O', -1], ['g', 30], ['T'], ['g', 30], ['T'], ['K'], ['g', 20], ['O', 1], ['g', 30], ['B'], ['g', 22], // am Herd vorbei, durch die Küchenrolle
+        ['g', 20], ['O', -1], ['g', 30], ['T'], ['g', 30], ['T'], ['K'], ['g', 20], ['O', 1], ['g', 52], // am Herd vorbei, durch die Küchenrolle
         ['p', 12, -4], ['w', -90, 14, -11], ['p', 48, 0],                                    // Eau Rouge und Raidillon
         ['B'], ['g', 10], ['K'], ['k', 90, 11], ['k', -90, 11], ['g', 10],               // Kemmel, Les Combes (rechts-links)
         ['k', -90, 11], ['k', 90, 11], ['g', 30],                                        // Malmedy (links-rechts)
         ['Z', 30], ['k', -90, 16],                                                             // Pouhon, außen Reis als Kiesbett
-        ['g', 30], ['h', 24, 4], ['g', 36], ['Z', 26], ['k', -90, 14],                              // Kuppe, Stavelot mit Zucker-Kiesbett
+        ['g', 30], ['h', 24, 1.6], ['g', 36], ['Z', 26], ['k', -90, 14],                              // Kuppe, Stavelot mit Zucker-Kiesbett
         ['g', 20], ['K'], ['g', 40], ['O', -1], ['g', 30], ['Z', 70], ['k', 180, 22],               // über die Insel, Kehre mit Mehl-Kiesbett
         ['g', 20], ['k', -15, 40], ['k', 15, 40], ['g', 10], ['K'],                      // Blanchimont
         ['k', 90, 11], ['k', -180, 11], ['k', 90, 11], ['g', 7],                         // Bus Stop
@@ -86,7 +86,7 @@ export default {
         ['k', 90, 12],                 // Griffins Bend
         ['g', 92],                     // über beide Stuhlsitze
         ['w', 180, 18, 37],            // The Cutting: Steilkurve hinauf auf den Tisch
-        ['g', 8], ['h', 18, 3], ['k', 90, 10], ['k', -90, 10], ['g', 4], ['k', -90, 10], ['k', 90, 10], ['g', 22], // Skyline: Kuppe und Haken über die Tischplatte
+        ['g', 26], ['k', 90, 10], ['k', -90, 10], ['g', 4], ['k', -90, 10], ['k', 90, 10], ['g', 22], // Skyline: Kuppe und Haken über die Tischplatte
         ['k', -30, 14], ['p', 16, 31], ['w', 30, 14, 29], ['w', -90, 12, 24], ['r', 32, 11], // The Esses, The Dipper: Gefälle durch die Kurven
         ['k', -90, 12],                // Forrest’s Elbow, über die Mountain Straight
         ['g', 24], ['p', 40, 0], ['k', -25, 16], ['k', 50, 16], ['k', -25, 16], ['g', 20], // Conrod, The Chase
@@ -100,7 +100,7 @@ export default {
       breite: 10, grip: 0.82, kalt: true,
       start: { x: 262, z: 100, richtung: 0, hoehe: 0 },
       befehle: [
-        ['g', 6], ['K'], ['s', 20, 3], ['g', 8], ['Z', 20],          // Flugplatz
+        ['g', 3], ['s', 14, 1.4], ['g', 13], ['K'], ['g', 4], ['Z', 20],          // Flugplatz
         ['k', -90, 10], ['k', 90, 10], ['g', 4], ['k', 90, 10], ['k', -90, 10], // Schwalbenschwanz: Haken links-rechts, rechts-links
         ['w', -540, 18, 33],                               // Karussell, eineinhalb Runden hinauf
         ['g', 16], ['B'], ['k', -90, 10], ['k', 90, 10], ['g', 8], ['k', 90, 10], ['k', -90, 10], ['g', 40], // Hochbahn mit Hatzenbach-Haken zum Kühlschrank

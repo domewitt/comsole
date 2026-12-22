@@ -16,7 +16,7 @@ export default {
     { id: 'dusche', name: 'Dusche', art: 'flach', x: 40, z: 258, b: 64, t: 68, h: 0.5, details: 'bodengleich, graue Steinfliesen mit Rinne, Glaswand zur Wand hin, Regenbrause; Boden nass und voller Schaum' },
   ],
   strecken: [
-    { id: 'wannenrandoval', name: 'Wannenrand-Oval', art: 'oval', text: 'Einmal rund um die Wanne auf dem gefliesten Rand: Buckel, Shampooflasche im Weg, Tunnel unter dem Handtuch', breite: 11, mitte: 'wanne',
+    { id: 'wannenrandoval', name: 'Wannenrand-Oval', art: 'oval', text: 'Einmal rund um die Wanne auf dem gefliesten Rand: Buckel und Tunnel unter dem Handtuch', breite: 11, mitte: 'wanne',
       vorbild: 'Waschbecken-Oval aus 2.0, der Wannenform angepasst', start: { x: 36, z: 22, richtung: 0, hoehe: 27 },
       befehle: [['g', 20], ['K'], ['g', 20], ['O', 1], ['g', 34], ['k', 90, 14], ['g', 14], ['B'], ['g', 20], ['k', 90, 14], ['g', 30], ['h', 20, 1.4], ['g', 24], ['K'], ['k', 90, 14], ['T'], ['g', 34], ['T'], ['k', 90, 14]] },
     { id: 'fliesenkart', name: 'Badfliesen-Kart', art: 'kart', text: 'Nasse Fliesen: Tunnel unter dem Waschtisch, eine Treppe aus Ecken und drei Haarnadeln, außen an zwei Kehren liegt Badesalz statt Bande', breite: 10, grip: 0.85,
@@ -26,7 +26,7 @@ export default {
         ['k', 90, 11], ['g', 40], ['Z', 32], ['k', -180, 11], ['O', 1], ['g', 90], ['k', 180, 10.5], ['g', 111.66], ['k', -180, 10.5], ['g', 5]] },
     { id: 'mattenring', name: 'Badematten-Ring', art: 'gp', text: 'Die Raidillon-Rampe am Heizkörper hoch, die Kemmel-Gerade hinunter und Ecke an Ecke über die Badematte; wer La Source oder Blanchimont verpasst, landet im Badesalz', breite: 10,
       vorbild: 'Spa-Francorchamps: Raidillon, Kemmel-Gerade, La Source, Bus-Stop, Blanchimont', start: { x: 40, z: 109, richtung: 0, hoehe: 10 },
-      befehle: [['g', 20], ['B'], ['p', 40, -10], ['g', 108.13], ['Z', 20], ['k', 90, 11], ['g', 8], ['k', 90, 11], ['g', 28], ['k', -90, 11], ['g', 4], ['k', -90, 11], ['g', 28],
+      befehle: [['g', 20], ['p', 40, -10], ['g', 20], ['B'], ['g', 88.13], ['Z', 20], ['k', 90, 11], ['g', 8], ['k', 90, 11], ['g', 28], ['k', -90, 11], ['g', 4], ['k', -90, 11], ['g', 28],
         ['k', 90, 10], ['g', 2], ['k', 90, 10], ['g', 30], ['s', 18, 2.5], ['g', 32], ['Z', 20], ['k', 90, 11], ['g', 18], ['k', -90, 11], ['g', 28], ['k', -90, 11], ['g', 18], ['k', 90, 11], ['g', 16],
         ['k', 90, 11], ['g', 3.15], ['p', 40, 0], ['g', 13], ['k', 90, 11]] },
     { id: 'waschtischberg', name: 'Waschtisch-Berg', art: 'berg', text: 'Die Spirale hoch auf den Doppelwaschtisch, über die Kuppe vorm Spiegel, Sprung in die Senke und auf Stelzen über die anderen Bahnen zurück; in den S-Kurven und an Forrest\'s Elbow fängt ein Schaumpolster auf', breite: 10,
@@ -36,6 +36,6 @@ export default {
     { id: 'duschacht', name: 'Dusch-Acht', art: 'sonder', text: 'Eine Acht durch die nasse Dusche: Schaum, Seifenschanze und eine Hochbahn auf Shampooflaschen über die Kartbahn, außen an der Ecke nach der oberen Geraden ein Schaumpolster', breite: 10, grip: 0.75, schaum: true, kreuz: 'shampoo',
       vorbild: 'Suzuka: Acht mit Kreuzungsbrücke, S-Kurven, Degner, Spoon', start: { x: 110, z: 250, richtung: -45, hoehe: 0 },
       befehle: [['g', 26], ['p', 48, 12], ['k', 45, 12], ['K'], ['g', 10], ['k', 90, 10], ['k', -90, 10], ['g', 40], ['Z', 20], ['k', 90, 12], ['g', 10], ['k', 90, 10], ['k', -90, 10], ['g', 10], ['k', 90, 12], ['B'], ['g', 60], ['k', 45, 12], ['g', 36], ['g', 42],
-        ['w', -45, 12, 10], ['r', 26, 0], ['k', -90, 10], ['k', 90, 10], ['g', 10], ['k', -90, 12], ['s', 14, 2.5], ['g', 1], ['k', -45, 12], ['k', -45, 12], ['g', 47.11], ['k', -45, 12], ['g', 30.84]] },
+        ['w', -45, 12, 10], ['r', 26, 0], ['k', -90, 10], ['k', 90, 10], ['g', 10], ['k', -90, 12], ['g', 15], ['k', -45, 12], ['k', -45, 12], ['g', 5], ['s', 14, 1.5], ['g', 28.11], ['k', -45, 12], ['g', 30.84]] },
   ],
 };

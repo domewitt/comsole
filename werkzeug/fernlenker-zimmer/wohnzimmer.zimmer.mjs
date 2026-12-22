@@ -39,7 +39,7 @@ export default {
   strecken: [
     // 1 Das Oval, jetzt genau um den Teppich herum (Innenbande = Teppichkante), auf dem Parkett
     { id: 'couchtischoval', name: 'Teppich-Oval', art: 'oval', breite: 11, mitte: 'teppich',
-      text: 'Einmal rund um den Teppich: Zeitschriften-Schanze, Bücherstapel im Weg, Kiesbett aus Popcorn in der Fensterkurve, Tunnel unter dem umgeschlagenen Teppichzipfel',
+      text: 'Einmal rund um den Teppich: Zeitschriften-Schanze, Kiesbett aus Popcorn in der Fensterkurve, Tunnel unter dem umgeschlagenen Teppichzipfel',
       vorbild: 'Oval aus Fernlenker 2.0, der Teppichform angepasst',
       start: { x: 55.3, z: 91.3, richtung: 0, hoehe: 0 },
       befehle: [['g', 20], ['K'], ['g', 10], ['s', 18, 1.6], ['g', 30], ['O', -1], ['g', 30], ['B'], ['g', 31.4], ['k', 90, 17], ['g', 83.4],
@@ -55,8 +55,8 @@ export default {
         ['g', 28], ['k', 90, 12], // Ecke unter dem Stirnstuhl
         ['g', 40], ['s', 16, 1.6], ['g', 58], ['Z', 18], ['k', 90, 12], // Gegengerade mit Kabelkante-Sprung, Kiesbett außen in der Fensterecke
         ['g', 18], ['k', 90, 9], ['g', 12], ['k', -180, 9], ['g', 12], ['k', 90, 9], ['g', 18], // obere Haarnadel
-        ['B'], ['k', 90, 12], ['g', 22], ['h', 18, 2], ['g', 4], ['k', 90, 12], // Kuppe am Fenster-Ende
-        ['g', 54], ['k', -180, 10], ['g', 26], ['K'], ['g', 28], // Kehre unter der Tischplatte
+        ['k', 90, 12], ['g', 44], ['k', 90, 12], // Gerade am Fenster-Ende
+        ['B'], ['g', 54], ['k', -180, 10], ['g', 26], ['K'], ['g', 28], // Kehre unter der Tischplatte
         ['Z', 18], ['k', 90, 12], ['g', 26], ['k', 90, 12], ['g', 0.5]] },
 
     // 3 Grand Prix übers Sofa, über das Oval und den Couchtisch, am Fernseher vorbei (eine Acht: die Brücke kreuzt die Startgerade)
@@ -103,10 +103,10 @@ export default {
       befehle: [
         ['g', 10], ['K'], ['g', 10], ['k', -20, 15], ['k', 40, 15], ['k', -20, 15], ['O', 1], // Schwimmbad-Schlenker
         ['p', 60, 14], ['g', 18], ['Z', 20], ['w', -90, 13, 16], ['g', 19.09], // Beau Rivage bergauf, Sainte Devote mit Kiesbett
-        ['k', -90, 12], ['g', 22], ['B'], ['g', 22], // Casino an der Stehlampe
+        ['k', -90, 12], ['g', 44], // Casino an der Stehlampe
         ['p', 24, 8], ['w', -90, 10, 4], ['g', 6], ['w', 180, 9, 0], ['g', 6], ['k', -90, 10], // Mirabeau und Loews-Haarnadel bergab
         ['T'], ['g', 4], ['k', -90, 9], ['k', 90, 9], ['g', 16], ['k', 90, 9], ['k', -90, 9], ['T'], // Tunnel-Schikane unter dem Sofa-Ring
         ['g', 6], ['k', -90, 12], ['g', 4], ['k', -90, 9], ['K'], ['k', 90, 9], // Hafenschikane
-        ['k', -90, 10], ['g', 28.69]] }, // Rascasse vor dem Fernseher
+        ['k', -90, 10], ['B'], ['g', 28.69]] }, // Rascasse vor dem Fernseher
   ],
 };
