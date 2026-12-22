@@ -63,8 +63,8 @@
   },
   "probenraum": {
    "titel": "Probenraum",
-   "version": "0.24",
-   "datum": "2026-12-22",
+   "version": "0.26",
+   "datum": "2026-12-23",
    "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/probenraum.spiel.png"
   },
   "roboter-kampf-arena": {

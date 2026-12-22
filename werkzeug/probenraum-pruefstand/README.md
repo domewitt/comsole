@@ -17,10 +17,12 @@ Misst die Karte `spiele/probenraum` in echtem Chrome (über Playwright). Die Tes
 | `laut.js` | Wie laut ist die echte Stimme gegen die Band, übersteuert etwas? (braucht die vier Spuren als `ton/<name>/drums.wav` usw.) | `node laut.js <name>` |
 | `hoer.js` | Rendert jeden Stil und lässt Takt- und Akkordnetz zuhören: Hört man Schlag, Eins und Grundton heraus? | `ORDNER=… node hoer.js techno,walzer <namen> 28` |
 | `rein.js` | Reiben die gespielten Töne gegen Akkorde, die Menschen notiert haben? (`ref.json`, nicht im Repo) | `ORDNER=… node rein.js pop,techno` |
+| `stufen.js` | Wählt der Abspieler je nach Anschlag die richtige Aufnahme? | `node stufen.js` |
+| `vergleich.js` | Zwei Fassungen der Karte: Lautheit je Instrument, oder fertige Mischungen als WAV zum Anhören | `node vergleich.js <alte Fassung> [Ausgabeordner stil,stil]` |
 | `griffe.js` | Griffe (Gitarre, Ukulele, Klavier), Tonbuchstaben, Lagen und Variationen in der Seite, auch auf Handygröße | `node griffe.js [Bilderordner]` |
 | `blatt.js` | Griffbilder und alle Lagen (nur Akkordtöne, greifbar), Tonbuchstaben, Akkordblatt, MIDI und ChordPro ohne Browser (`geruest/` mit Song-JSONs) | `node blatt.js` |
 
-Voraussetzung: `playwright-core` und Chrome, für `hoer.js` dazu `onnxruntime-web`. Andere Orte über `PLAYWRIGHT=` und `ORT=`.
+Voraussetzung: `playwright-core` und Chrome, für `hoer.js` dazu `onnxruntime-web`. Andere Orte über `PLAYWRIGHT=` und `ORT=`. Statt `onnxruntime-web` geht auch das Netz aus der Karte: `ort.webgpu.min.js` als `ort.min.js`, die `.mjs` und die entpackte `.wasm` in einen Ordner legen und `ORT=<Ordner>/` setzen.
 
 ## Stand 0.20 (22.12.2026)
 
@@ -48,6 +50,21 @@ Voraussetzung: `playwright-core` und Chrome, für `hoer.js` dazu `onnxruntime-we
 | Ton gegen Anzeige nach Taktwechsel | | | 100 % unter 30 ms |
 
 Freies Mitschreiben mit Whisper tiny taugt hier nicht als Maß: Es versteht viele Songs schon im Original nicht. Ob das Silben-Dehnen schöner klingt als das sture, zeigen die Zahlen nur bei der Geschwindigkeit, bei den Wörtern sind beide gleichauf.
+
+## Neu in 0.26: elf Stile
+
+Übungsnummer, „When the Saints“ und ein echter Song, je 24 s in 4/4 (3/4 nur die ersten beiden, 20 s). Schlag/Grundton in %, von den Netzen gehört:
+
+| Stil | 4/4 | 3/4 | Stil | 4/4 | 3/4 |
+|---|---|---|---|---|---|
+| Gospel | 100/100 | 93/97 (vor dem letzten Umbau) | Big Band | 66 (halb/doppelt 100)/99 | 99/96 |
+| Motown | 99/92 | 99/98 | Flamenco | 100/100 | 99/99 |
+| Surf-Rock | 100/98 | 99/99 | Cumbia | 100/94 | 100/96 |
+| Bluegrass | 72 (halb/doppelt 88)/99 | 99/98 | Schlager | 100/100 | 93/100 |
+| UK Garage | 100/96 | 100/98 | Neo-Soul | 100/96 | 83 (halb/doppelt 100)/90 |
+| Amapiano | 100/91 | 100/97 | | | |
+
+Bluegrass hat kein Schlagzeug, die Mandoline hackt zwischen die Schläge. Darum hört das Netz dort öfter daneben.
 
 ## Neu in 0.22: 25 Stile und 23 gerechnete Instrumente
 
