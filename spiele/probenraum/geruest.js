@@ -5,7 +5,9 @@ const Geruest = (() => {
 const mod12 = (x) => ((x % 12) + 12) % 12;
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 0; };
 const AKK_ART = { '7': [0, 4, 7, 10], maj7: [0, 4, 7, 11], min7: [0, 3, 7, 10], dim: [0, 3, 6], aug: [0, 4, 8], sus2: [0, 2, 7], sus4: [0, 5, 7], dim7: [0, 3, 6, 9], hdim7: [0, 3, 6, 10], min6: [0, 3, 7, 9], maj6: [0, 4, 7, 9], minmaj7: [0, 3, 7, 11] };
-const intervalle = (a) => (a.q && AKK_ART[a.q]) || [0, a.m ? 3 : 4, 7];
+// Farben, die nur von Hand gewählt werden. Das Gehör meldet sie nicht, darum stehen sie getrennt
+const AKK_FARBE = { add9: [0, 4, 7, 14], madd9: [0, 3, 7, 14], '9': [0, 4, 7, 10, 14], maj9: [0, 4, 7, 11, 14], min9: [0, 3, 7, 10, 14], '7sus4': [0, 5, 7, 10] };
+const intervalle = (a) => (a.q && (AKK_ART[a.q] || AKK_FARBE[a.q])) || [0, a.m ? 3 : 4, 7];
 const PROFIL_DUR = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88];
 const PROFIL_MOLL = [6.33, 2.68, 3.52, 5.38, 2.6, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
 function korrelation(a, b) {
@@ -327,7 +329,7 @@ function teile(s, laut = s.laut) {
   });
   return t;
 }
-return { mod12, median, AKK_ART, intervalle, findeTonart, letzterSchlag, zeitBei, posBei, taktSchritte, aufSchritt, lagen, akkordIndex, aufSchlag, wechselNach, taktRaster, ausHarte, leiterVon, AKK_WAHL, akkordeAusWahrsch,
+return { mod12, median, AKK_ART, AKK_FARBE, intervalle, findeTonart, letzterSchlag, zeitBei, posBei, taktSchritte, aufSchritt, lagen, akkordIndex, aufSchlag, wechselNach, taktRaster, ausHarte, leiterVon, AKK_WAHL, akkordeAusWahrsch,
   glaette, eineEbene, raster, gleich, akkorde, akkordBei, lege, singbar, bassLinie, umlegen, teile, TEIL };
 
 })();
