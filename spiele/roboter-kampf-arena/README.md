@@ -236,7 +236,8 @@ Jedes Bauteil hat eine eigene, im Balance-Tab einstellbare Wirkung (`balance.tei
 - **Radschutz (neu):** offene Räder nehmen 70 % mehr Schaden und werden öfter kritisch getroffen; Radkästen normal; Vollverkleidung 55 %.
 - **Vollverkleidung:** keine Kästen um die Räder, sondern eine durchgehende Außenwand über die ganze Länge mit Dach, Stirn- und Innenblende – die Räder liegen im Bot.
 - **Geschlossene Hülle** (`src/huelle.js`): Seitenwände, Deckel, Stirn- und Heckblech werden aus einem 5-mm-Raster zusammengesetzt. Zellen, in die ein Bauteil ragt oder durch die eine Waffe dreht bzw. schwenkt (Schwenkbereich der Arme wird abgetastet), bleiben frei; der Rest wird zu den größtmöglichen Rechtecken zusammengefasst. So bleibt neben einer Scheibe nur ihr Schlitz offen, unter einem Horizontalbalken wird die Wand niedriger und ein tieferer Deckel schließt die Oberseite. Gilt jeweils, wenn die Sektion Panzerung hat (Front ≥ 1: Stirnblech, Heck ≥ 1: Heckblech, Deckel ≥ 1: Deckel).
-- **Stil eckig / organisch** (`konfig.stil`, nur Aussehen): Organisch zeichnet den Rumpf als eine Hülle mit großen Fasen statt 90°-Kanten (`src/organisch.js`): Die Rumpfteile werden zu einem Distanzfeld vereinigt (45°-Fasen in den Innenecken) und mit ihrem Hüllquader verschnitten, der oben 30°- und an den senkrechten Ecken 45°-Fasen hat (bis etwa 20 mm). Wo eine Fase dünne Bleche anschneidet, schließt eine Schrägplatte – nie im Dreh-/Schwenkbereich einer Waffe; die Fasen bleiben immer über den Rädern. Anbauten (Keil, Träger) setzen mit 45°-Fase an. Vernetzt mit Dual Contouring (Punkte liegen exakt auf Ebenen und Kanten) und flach schattiert – scharfe Kanten, ebene Facetten; jedes Dreieck gehört zum nächstliegenden Bauteil – nahtlos, und im Kampf fliegt trotzdem jedes Teil einzeln ab. An jeder Fuge zwischen zwei Bauteilen sitzt eine mitlackierte Schweißraupe (geglättet, leicht unregelmäßig, fliegt mit dem Teil ab). Waffen und übrige Teile bekommen runde Kanten. Schalter in der Bauform-Leiste der Waffe und im Schriftfeld unter der Vorschau.
+- **Stil eckig / organisch** (`konfig.stil`, nur Aussehen): Der Rumpf ist eine gemeinsame Form (`src/karosserie.js`), als Distanzfeld gebaut und mit Dual Contouring vernetzt (`src/vernetzen.js`). Eckig zeichnet ebene Facetten mit dunklen Kanten, organisch dieselbe Form glatt gerundet. Jedes Dreieck gehört zum nächstliegenden Bauteil – im Kampf fliegt trotzdem jedes Teil einzeln ab. Radläufe und Schwenkbereiche der Waffen bleiben frei.
+- **Botform** (`konfig.form.rumpf`): acht Formen (Eisbrecher, Pfeil, Nashorn, Bulldogge, Rampe, Käfer, Amboss, Rennboot), jede mit eigenem Grundriss, eigener Dachlinie und Anbauten. Ohne Wahl gilt die Form, die zur Waffe passt. `BOT_FORMEN` in `src/module.js` legt fest, welche Waffen erlaubt sind und welche Werte die Form tauscht; die Kollisionskörper ändern sich nicht.
 - **Haftmagnete (neu):** Stufe I/II geben 30/60 % mehr Traktion und Schub und dämpfen das Wegschleudern auf 70/45 %, kosten 5/10 % Tempo.
 - **Chassis:** Flachbau wird nur halb so hoch geworfen; Breit kippt kaum und dreht 15 % langsamer; Invertierbar hat robustere Räder.
 - **Front:** feste Rangfolge beim Unterfahren – Gabel schlägt Keil, Keil schlägt Kufen und nackte Front. Der Unterfahrene verliert 1 s die Bodenhaftung, der Angreifer bekommt 2,5 s lang +25 Punkte Krit-Chance. Kufen: Bodensägen −70 %. Die Gabelzinken neben einer Waffe sind kürzer als die Waffe (vorher hielten sie den Gegner auf Abstand).
@@ -339,6 +340,26 @@ Die Energie-Forschung hat 15 weitere Stufen (Reaktor 11 bis 25, je +25 oder +30 
 - **Arena** (`src/arena.js`): Der Boden hat eigene Rauheits- und Höhenkarten (Fugen, Schrauben, blank gefahrene Stellen). Die Banden sind Polycarbonat-Scheiben in einem Rohrrahmen. Drumherum steht eine Halle mit Betonboden, Trapezblech-Wand und Traversen mit Strahlern statt schwarzer Leere.
 - **Licht:** warmer Hauptstrahler mit weicherem Schatten (4096er Karte), zwei Strahler von hinten für Kantenlicht, weicher Kontaktschatten unter jedem Bot, leichte Randabdunklung.
 - Lautwörter, Sprechblase, Stoßwellen und Funken sind unverändert.
+
+## Politur 2.3: Startbildschirm, Kampfanzeige, Licht
+
+- **Startbildschirm:** Links die drei Modi als Schilder (das zuletzt gespielte ist groß und gelb), rechts der eigene Bot auf dem Messteller. Bühne und Teller kommen aus `modellAnsicht(…, { buehne: true })` in `src/modell.js`.
+- **Kampf im ganzen Fenster:** Die Kopfzeile fährt weg und kommt mit der Pause zurück. Lebensbalken schräg und breit, mit nachlaufendem weißen Rest nach Treffern; unter 50 % gelb, unter 25 % rot. Die Klassen `knapp`, `kritisch` und `zuckt` setzt `hudUpdate()`.
+- **Arena:** Leuchtringe mit Richtungspfeil unter den Bots, Startfelder verschwinden nach dem Countdown, Licht sammelt sich in der Mitte. Die Bande vor der Kamera wird bis auf Sockel und Eckpfosten ausgeblendet, und die Kamera zeigt an der vorderen Bande weniger Boden außerhalb. Weniger Umgebungsspiegelung auf Lack (`src/meshes.js`), sonst wirken die Bots blass; engere Umgebungsverdeckung (`src/grafik.js`), sonst schmiert sie an Glas und Publikum.
+- **Farbregel:** Sattes Signalgelb gehört der einen Hauptsache auf dem Bildschirm. Alles dazu steht am Ende von `styles.css`.
+
+## Menüs 2.4: Forschung, Aufträge, Garage
+
+- **Forschung:** Unter der Explosionszeichnung steht ein Datenblatt mit Bild, Wirkung und Preis des angewählten Teils (`zeigeDatenblatt()` in `src/forschungView.js`). Mit der Maus zeigt Überfahren an und Klicken erforscht; mit dem Finger zeigt der erste Tipp an, der zweite oder der gelbe Knopf erforscht.
+- **Garage:** Gesperrte Teile führen zu ihrer Stelle in der Forschung. Die Reiter bleiben auch in Aussehen und Hangar stehen.
+- **Aufträge:** Oben stehen bis zu drei Aufträge, die am nächsten dran sind, je Art nur einer.
+- **Handy hochkant:** Das Datenblatt klebt unten am Schirm, die Kopfzeile passt in die Breite.
+
+## Hallen und Botformen 2.5
+
+- **Hallen:** Jede der elf Hallen hat eine eigene Bauweise (`baueUmgebung()` in `src/ligen.js`), zusammengesetzt aus `src/hallenbau.js`: Zuschauerkessel mit Rängen, Treppen und Einlauftoren, gemalte Wände, Gitterträger, Boxengasse, Lavarinne.
+- **Publikum:** In großen Hallen haben die Figuren weniger Flächen, nur die vorderen Reihen eine Tuschelinie. Das spart in den mittleren und großen Hallen den größten Teil der Dreiecke.
+- **Prüfen:** `vorschau/hallen.js` zeichnet alle Hallen auf ein Blatt (Aufruf im Dateikopf), `vorschau/bots.html` zeigt Waffen, Formen und Chassis im Raster.
 
 ## Balancing-Studie
 

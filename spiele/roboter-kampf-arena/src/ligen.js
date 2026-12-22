@@ -4,11 +4,11 @@
 // Flammen, Feuerwerk. Zum Kampfbeginn fährt die Kamera von außen in die Halle (Arena.introKamera).
 // Das Publikum ist ein InstancedMesh: Tausende Leute kosten fast nichts. Gewippt wird im Shader (gl_InstanceID).
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { kapitelFuer } from './story.js';
 import { istBoss } from './leiter.js';
 import { KLASSEN } from './klassen.js';
 import { baueMenge } from './publikum.js';
+import { sammler, belag, kessel, pfadBand, rechteckhalle, WAND, traeger, lichtrig, ecktuerme, jurytisch, boxengasse, absperrung, lavarinne, feuertonne, schein } from './hallenbau.js';
 
 const V = THREE.Vector3;
 const TAU = Math.PI * 2;
@@ -39,49 +39,49 @@ export const LIGA_STILE = [
     bande: { sockel: '#3a3e44', rahmen: '#23262b', pfosten: '#e63946' },
     nebel: ['#0f1114', 6.5, 17], licht: { hemi: ['#dfe8f5', '#23201c', 0.5], haupt: ['#fff3df', 2.1], spots: ['#cfe0ff', '#ffe2c2'], spotStark: 7 },
     publikum: { farben: ['#c83a3a', '#2f5fa8', '#e8e4da', '#2b2f36', '#3c6e47', '#d6a531', '#6a3d7a'] },
-    intro: { r: 8.5, h: 4.6, schwenk: 1.35, dauer: 4.8, blickH: 0.3 }, fern: 32,
+    intro: { r: 6.6, h: 4.4, schwenk: 1.35, dauer: 4.8, blickH: 0.3 }, fern: 32,
     ton: { laut: 0.72, klang: 'halle', hall: 0.4 } },
   { name: 'Sägewerk-Pokal', halle: 'saegewerk',
     boden: { art: 'holz', grund: [112, 84, 56], streu: 0.18, kratzer: 380, linie: 'rgba(30,18,8,0.55)', schrift: '#2a1606', brand: true, akzent: '#d9772b' },
     bande: { sockel: '#4a3320', rahmen: '#1c1d1f', pfosten: '#d9772b' },
     nebel: ['#120d09', 6, 16], licht: { hemi: ['#f4dcc0', '#2a1e14', 0.48], haupt: ['#ffd9a8', 2.0], spots: ['#ffcf98', '#ffe0b8'], spotStark: 6.5 },
     publikum: { farben: ['#7a4a2a', '#3c5a3a', '#c9b48a', '#2f3640', '#a53a2a', '#2a9d8f', '#d9772b'] },
-    intro: { r: 8, h: 4.2, schwenk: -1.45, dauer: 5, blickH: 0.3 }, fern: 32,
+    intro: { r: 6.4, h: 4.0, schwenk: -1.45, dauer: 5, blickH: 0.3 }, fern: 32,
     ton: { laut: 0.78, klang: 'halle', hall: 0.45 } },
   { name: 'Landesmeisterschaft', halle: 'tv',
     boden: { art: 'stahl', grund: [52, 57, 66], streu: 0.14, kratzer: 380, linie: 'rgba(120,170,255,0.55)', schrift: '#ffffff', akzent: '#3a86ff' },
     bande: { sockel: '#2c323b', rahmen: '#1a1d22', pfosten: '#3a86ff', led: true },
     nebel: ['#0b0e13', 7, 21], licht: { hemi: ['#dfe8f5', '#1d1f24', 0.5], haupt: ['#fff6ea', 2.2], spots: ['#bcd4ff', '#ffe6c8'], spotStark: 8 },
     publikum: { farben: ['#3a86ff', '#e63946', '#f1faee', '#1d3557', '#2b2f36', '#ffb703', '#6a994e'] },
-    intro: { r: 11, h: 6, schwenk: 1.5, dauer: 5.4, blickH: 0.3 }, fern: 45,
+    intro: { r: 7.4, h: 4.6, schwenk: 1.15, dauer: 5.4, blickH: 0.3 }, fern: 45,
     ton: { laut: 0.85, klang: 'arena', hall: 0.5 } },
   { name: 'Bundesliga', halle: 'arena',
     boden: { art: 'stahl', grund: [40, 43, 49], streu: 0.1, kratzer: 260, linie: 'rgba(255,255,255,0.6)', schrift: '#ffffff', akzent: '#e63946', glanz: true },
     bande: { sockel: '#22262c', rahmen: '#121418', pfosten: '#e63946', led: true },
     nebel: ['#0a0c10', 8, 27], licht: { hemi: ['#e6edf7', '#191b20', 0.5], haupt: ['#ffffff', 2.3], spots: ['#d4e2ff', '#ffe9d0'], spotStark: 9 },
     publikum: { farben: ['#e63946', '#f1faee', '#1d3557', '#457b9d', '#2b2f36', '#ffb703', '#e63946'] },
-    intro: { r: 14, h: 8, schwenk: -1.5, dauer: 5.8, blickH: 0.4 }, fern: 60, wuerfel: true,
+    intro: { r: 9.6, h: 7, schwenk: -1.5, dauer: 5.8, blickH: 0.4 }, fern: 60, wuerfel: true,
     ton: { laut: 0.92, klang: 'arena', hall: 0.55 } },
   { name: 'Hausbot-Hölle', halle: 'show',
     boden: { art: 'stahl', grund: [46, 30, 30], streu: 0.12, kratzer: 420, linie: 'rgba(255,90,40,0.55)', schrift: '#ff4b1f', akzent: '#ffb000', glut: true },
     bande: { sockel: '#1a1414', rahmen: '#0c0a0a', pfosten: '#ff4b1f', led: true },
     nebel: ['#150607', 7, 25], licht: { hemi: ['#ffd0c4', '#200808', 0.42], haupt: ['#ffe2d2', 2.0], spots: ['#ff5a3a', '#b04dff'], spotStark: 10 },
     publikum: { farben: ['#1b1b1f', '#8a1c1c', '#3a1a4a', '#2b2f36', '#ff4b1f', '#151515', '#5a2020'] },
-    intro: { r: 13, h: 7, schwenk: 1.7, dauer: 5.8, blickH: 0.4 }, fern: 60, wuerfel: true,
+    intro: { r: 8.8, h: 5.6, schwenk: 0.95, dauer: 5.8, blickH: 0.4 }, fern: 60, wuerfel: true,
     ton: { laut: 0.95, klang: 'arena', hall: 0.6 } },
   { name: 'Europatour', halle: 'europa',
     boden: { art: 'stahl', grund: [38, 44, 58], streu: 0.08, kratzer: 220, linie: 'rgba(255,214,90,0.6)', schrift: '#ffffff', akzent: '#ffd65a', sterne: true, glanz: true },
     bande: { sockel: '#1f2533', rahmen: '#10131a', pfosten: '#ffd65a', led: true },
     nebel: ['#0a0d14', 9, 33], licht: { hemi: ['#e6edfa', '#171a22', 0.5], haupt: ['#ffffff', 2.3], spots: ['#d0dcff', '#fff0d0'], spotStark: 10 },
     publikum: { farben: ['#1d3c8f', '#ffd65a', '#e63946', '#f1faee', '#2a9d8f', '#2b2f36', '#ff8c1a'] },
-    intro: { r: 18, h: 10, schwenk: -1.6, dauer: 6.2, blickH: 0.5 }, fern: 80, wuerfel: true,
+    intro: { r: 11.5, h: 9, schwenk: -1.6, dauer: 6.2, blickH: 0.5 }, fern: 80, wuerfel: true,
     ton: { laut: 1, klang: 'arena', hall: 0.6 } },
   { name: 'WM-Qualifikation', halle: 'wm',
     boden: { art: 'stahl', grund: [26, 32, 44], streu: 0.06, kratzer: 160, linie: 'rgba(60,220,255,0.65)', schrift: '#ffffff', akzent: '#3ce0ff', glanz: true },
     bande: { sockel: '#151b26', rahmen: '#0a0d12', pfosten: '#3ce0ff', led: true },
     nebel: ['#070a12', 10, 42], licht: { hemi: ['#e2ecfa', '#12151c', 0.5], haupt: ['#ffffff', 2.4], spots: ['#a8e8ff', '#ffffff'], spotStark: 11 },
     publikum: { farben: ['#3ce0ff', '#f1faee', '#1d3557', '#e63946', '#2b2f36', '#ffd65a', '#7b2cbf'] },
-    intro: { r: 22, h: 12, schwenk: 1.7, dauer: 6.5, blickH: 0.5 }, fern: 100, wuerfel: true,
+    intro: { r: 13, h: 11, schwenk: 1.7, dauer: 6.5, blickH: 0.5 }, fern: 100, wuerfel: true,
     ton: { laut: 1.08, klang: 'arena', hall: 0.65 } },
   { name: 'Weltfinale', halle: 'stadion',
     boden: { art: 'stahl', grund: [20, 22, 26], streu: 0.05, kratzer: 120, linie: 'rgba(255,200,80,0.75)', schrift: '#ffd36b', akzent: '#ffd36b', gold: true, glanz: true, globus: true },
@@ -292,6 +292,13 @@ export function bodenTextur(stil, titel, unter) {
   const grund = bodenGrund(stil), N = grund.width, B = stil.boden;
   return leinwand(N, N, (x) => {
     x.drawImage(grund, 0, 0);
+    // Lichtinsel: zur Bande hin dunkler – der Blick bleibt in der Mitte, wo gekämpft wird
+    const insel = x.createRadialGradient(N / 2, N / 2, N * 0.2, N / 2, N / 2, N * 0.72);
+    insel.addColorStop(0, 'rgba(0,0,0,0)');
+    insel.addColorStop(0.6, 'rgba(0,0,0,0.2)');
+    insel.addColorStop(1, 'rgba(0,0,0,0.62)');
+    x.fillStyle = insel;
+    x.fillRect(0, 0, N, N);
     const T = titel.toUpperCase(), U = (unter || '').toUpperCase();
     if (B.spray) {
       // Gesprüht: weiche Kanten, etwas schief, Farbnebel drumherum
@@ -381,32 +388,6 @@ export function gitterTextur() {
 // Die Leute selbst baut src/publikum.js (Comicfiguren, Fanblöcke in Botfarben, Requisiten, Choreo, Konfetti).
 // Hier entstehen nur die Plätze: Tribünen, Stadionschüssel und Stehpublikum.
 
-// Tribünen an geraden Seiten: n = hinten (−z, gegenüber der Kamera), s = vorn, w/o = links/rechts.
-// Gibt die Stufenblöcke und die Sitzplätze zurück. dichte < 1 lässt Lücken.
-function tribuenen(g, seiten, { ab, reihen, tiefe = TIEFE, steig = STEIG, dichte = 1, farbe = '#2a2d33', sAb = 0, rand = 0.8, saat = 1 }) {
-  const zufall = zufallAus(saat * 97 + reihen), plaetze = [];
-  const m = mat(farbe, { roughness: 0.9, metalness: 0.1 });
-  for (const s of seiten) {
-    const abS = ab + (s === 's' ? sAb : 0);
-    for (let r = 0; r < reihen; r++) {
-      const d = abS + r * tiefe + tiefe / 2, hoch = (r + 1) * steig, laenge = 2 * (d - rand);
-      const blk = new THREE.Mesh(new THREE.BoxGeometry(laenge, hoch, tiefe), m);
-      const quer = s === 'w' || s === 'o';
-      const vz = s === 'n' || s === 'w' ? -1 : 1;
-      if (quer) { blk.rotation.y = Math.PI / 2; blk.position.set(vz * d, hoch / 2, 0); } else blk.position.set(0, hoch / 2, vz * d);
-      blk.receiveShadow = false;
-      g.add(blk);
-      const zahl = Math.floor(laenge / SITZ);
-      for (let k = 0; k < zahl; k++) {
-        if (zufall() > dichte) continue;
-        const t = -laenge / 2 + (k + 0.5) * laenge / zahl + (zufall() - 0.5) * 0.05;
-        const tief = d + (zufall() - 0.5) * 0.06;
-        plaetze.push(quer ? { x: vz * tief, y: hoch - 0.5 * M, z: t, seite: s } : { x: t, y: hoch - 0.5 * M, z: vz * tief, seite: s });
-      }
-    }
-  }
-  return plaetze;
-}
 
 // Runde Schüssel fürs Stadion: Stufenprofil gedreht, Sitzplätze auf Kreisen
 function schuessel(g, { r0, reihen, tiefe = TIEFE, steig = STEIG, dichte = 0.95, farbe = '#1c1f26' }) {
@@ -459,32 +440,14 @@ function stehend(n, rMin, rMax, saat, frei = 0.75, wand = Infinity) {
 function wandTextur(art) {
   const t = leinwand(256, 256, (x, w, h) => {
     const g = x.createLinearGradient(0, 0, 0, h);
-    if (art === 'ziegel') {
-      x.fillStyle = '#3a2a22'; x.fillRect(0, 0, w, h);
-      const zufall = zufallAus(5);
-      for (let j = 0; j < 16; j++) for (let i = -1; i < 8; i++) {
-        const v = 0.7 + zufall() * 0.4;
-        x.fillStyle = `rgb(${Math.round(92 * v)},${Math.round(48 * v)},${Math.round(36 * v)})`;
-        x.fillRect(i * 32 + (j % 2) * 16 + 1, j * 16 + 1, 30, 14);
-      }
-      g.addColorStop(0, 'rgba(0,0,0,0.75)'); g.addColorStop(0.6, 'rgba(0,0,0,0.25)'); g.addColorStop(1, 'rgba(0,0,0,0.5)');
-    } else if (art === 'holz') {
-      x.fillStyle = '#3a2716'; x.fillRect(0, 0, w, h);
-      for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#43301d' : '#35241a'; x.fillRect(i * 32 + 1, 0, 30, h); }
-      g.addColorStop(0, 'rgba(0,0,0,0.8)'); g.addColorStop(0.6, 'rgba(0,0,0,0.3)'); g.addColorStop(1, 'rgba(0,0,0,0.5)');
-    } else if (art === 'turnhalle') {
-      x.fillStyle = '#7d8f86'; x.fillRect(0, 0, w, h);
-      x.fillStyle = '#9a7a52'; x.fillRect(0, h * 0.62, w, h * 0.38);
-      for (let i = 0; i < 16; i++) { x.fillStyle = 'rgba(0,0,0,0.12)'; x.fillRect(i * 16, h * 0.62, 1, h * 0.38); }
-      x.fillStyle = '#c9d8e6'; for (let i = 0; i < 4; i++) x.fillRect(i * 64 + 8, h * 0.08, 48, h * 0.18);
-      g.addColorStop(0, 'rgba(0,0,0,0.55)'); g.addColorStop(0.6, 'rgba(0,0,0,0.25)'); g.addColorStop(1, 'rgba(0,0,0,0.4)');
-    } else if (art === 'show') {
-      x.fillStyle = '#0a0607'; x.fillRect(0, 0, w, h);
-      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.8, 'rgba(120,10,0,0.25)'); g.addColorStop(1, 'rgba(255,60,10,0.45)');
+    if (art === 'show') {
+      x.fillStyle = '#1a0d0c'; x.fillRect(0, 0, w, h);
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { x.fillStyle = (i + j) % 2 ? '#241210' : '#1d100e'; x.fillRect(i * 64 + 2, j * 64 + 2, 60, 60); x.fillStyle = 'rgba(255,150,100,0.12)'; for (const [a, b] of [[8, 8], [54, 8], [8, 54], [54, 54]]) x.fillRect(i * 64 + a, j * 64 + b, 3, 3); }
+      g.addColorStop(0, 'rgba(0,0,0,0.5)'); g.addColorStop(0.6, 'rgba(120,20,0,0.2)'); g.addColorStop(1, 'rgba(255,70,10,0.5)');
     } else {
-      x.fillStyle = '#121519'; x.fillRect(0, 0, w, h);
-      for (let i = 0; i < 256; i += 32) { x.fillStyle = 'rgba(0,0,0,0.28)'; x.fillRect(i, 0, 12, h); x.fillStyle = 'rgba(255,255,255,0.03)'; x.fillRect(i + 12, 0, 4, h); }
-      g.addColorStop(0, 'rgba(0,0,0,0.5)'); g.addColorStop(0.7, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.3)');
+      x.fillStyle = '#1a2029'; x.fillRect(0, 0, w, h);
+      for (let i = 0; i < 256; i += 32) { x.fillStyle = 'rgba(0,0,0,0.3)'; x.fillRect(i, 0, 12, h); x.fillStyle = 'rgba(255,255,255,0.05)'; x.fillRect(i + 12, 0, 4, h); }
+      g.addColorStop(0, 'rgba(0,0,0,0.6)'); g.addColorStop(0.7, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.3)');
     }
     x.fillStyle = g; x.fillRect(0, 0, w, h);
   });
@@ -505,25 +468,6 @@ function hallenwand(g, r, h, art) {
   g.add(decke);
 }
 
-// Deckentechnik über dem Kampffeld (Traversen, Videowürfel) trägt userData.ueberKopf = Unterkante; baueUmgebung blendet sie aus,
-// sobald die Kampfkamera beim Herauszoomen in ihre Höhe kommt – sonst hängen Lampen und Stangen mitten im Bild.
-function traversen(g0, { zeilen, hoehe, breite, lampen, farbe = '#15171a' }) {
-  const g = new THREE.Group();
-  g.userData.ueberKopf = hoehe - 0.2;
-  g0.add(g);
-  const tm = mat(farbe, { metalness: 0.7, roughness: 0.5 }), glas = leucht(3.2, 2.9, 2.3);
-  for (const z of zeilen) {
-    g.add(box(breite, 0.07, 0.07, tm, 0, hoehe, z));
-    for (const x of lampen) {
-      const topf = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 0.16, 16, 1, true), tm);
-      topf.position.set(x, hoehe - 0.11, z);
-      const gl = new THREE.Mesh(new THREE.CircleGeometry(0.105, 16), glas);
-      gl.rotation.x = Math.PI / 2;
-      gl.position.set(x, hoehe - 0.18, z);
-      g.add(topf, gl);
-    }
-  }
-}
 
 // Laufschrift-Bande rund um die Arena (Sponsoren, Liganame) – die Textur wandert
 function ledBanden(g, a, texte, farbe, upd) {
@@ -652,7 +596,7 @@ function kran(g, pos, upd) {
 // Lichtkegel, die durch den Dunst schwenken: offene Kegel mit Verlauf, additiv
 let kegelAlpha = null;
 function lichtkegel(g, orte, farben, upd, { laenge = 9, breit = 0.9, staerke = 0.07, tempo = 0.4 } = {}) {
-  kegelAlpha ||= (() => { const t = leinwand(4, 128, (x, w, h) => { const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#000'); gr.addColorStop(1, '#fff'); x.fillStyle = gr; x.fillRect(0, 0, w, h); }); t.colorSpace = THREE.NoColorSpace; return t; })();
+  kegelAlpha ||= (() => { const t = leinwand(4, 128, (x, w, h) => { const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#fff'); gr.addColorStop(0.45, '#777'); gr.addColorStop(0.92, '#000'); x.fillStyle = gr; x.fillRect(0, 0, w, h); }); t.colorSpace = THREE.NoColorSpace; return t; })();
   const geo = new THREE.ConeGeometry(breit, laenge, 24, 1, true).translate(0, -laenge / 2, 0);
   orte.forEach((p, i) => {
     const kopf = new THREE.Group();
@@ -815,14 +759,6 @@ function fass(g, x, z, farbe) {
   g.add(f);
 }
 
-function holzstapel(g, x, z, ry) {
-  const s = new THREE.Group(), m = mat('#8a6440', { roughness: 0.95 });
-  for (let j = 0; j < 4; j++) for (let i = 0; i < 6 - j; i++) s.add(box(2.4, 0.18, 0.18, m, 0, 0.09 + j * 0.18, (i - (5 - j) / 2) * 0.2));
-  s.position.set(x, 0, z);
-  s.rotation.y = ry;
-  s.scale.setScalar(M * 1.5);
-  g.add(s);
-}
 
 function transparent(g, text, breite, hoehe, pos, farbe = '#e63946', textFarbe = '#fff') {
   const t = leinwand(512, Math.round(512 * hoehe / breite), (x, w, h) => {
@@ -846,10 +782,10 @@ export function baueUmgebung(stil, a, liga) {
   const akzent = stil.boden.akzent || '#ffc857';
   // Hallenboden rund um die Arena. Unter der Arena selbst bleibt er offen: Er lag sonst 5 cm unter der Arena quer über
   // dem Grubenloch, und wer in die Grube fiel, verschwand unter einer dunklen Platte.
-  const boden = (r, farbe) => {
+  const boden = (r, farbe, art = null, glanz = 0.95) => {
     const form = new THREE.Shape([new THREE.Vector2(-r, -r), new THREE.Vector2(r, -r), new THREE.Vector2(r, r), new THREE.Vector2(-r, r)]);
     form.holes.push(new THREE.Path([new THREE.Vector2(-a, -a), new THREE.Vector2(-a, a), new THREE.Vector2(a, a), new THREE.Vector2(a, -a)]));
-    const b = new THREE.Mesh(new THREE.ShapeGeometry(form), new THREE.MeshStandardMaterial({ color: farbe, roughness: 0.95, metalness: 0, envMapIntensity: 0.1 }));
+    const b = new THREE.Mesh(new THREE.ShapeGeometry(form), new THREE.MeshStandardMaterial({ color: farbe, map: art ? belag(art) : null, roughness: glanz, metalness: 0, envMapIntensity: glanz < 0.6 ? 0.5 : 0.1 }));
     b.rotation.x = -Math.PI / 2;
     b.position.y = -0.051;
     b.receiveShadow = true;
@@ -858,29 +794,59 @@ export function baueUmgebung(stil, a, liga) {
   const sponsoren = [titel.toUpperCase(), 'KOLBE SCHRAUBENWERK', 'BOTSCHMIEDE', 'HILDES WERKSTATT', 'VOLLGAS-ÖL', titel.toUpperCase(), 'ZAHNRAD & SÖHNE'];
   const s = LIGA_STILE.indexOf(stil);
 
+  const v3 = (x, y, z) => new V(x, y, z);
+  const ROT = [3.2, 0.5, 0.35], BLAU = [0.4, 1.3, 3.4]; // rote und blaue Ecke
+  const heiz = mat('#c9ced6', { metalness: 0.7, roughness: 0.35 }), schwarz = mat('#14161a', { metalness: 0.5, roughness: 0.5 });
+  // Kessel um den Ring: hinten und seitlich dicht dran, vorn bleibt Platz für die Kampfkamera
+  const ring = a + 1.15;
+  const rund = (o) => { const k = kessel(g, { hx: ring, z0: -ring, z1: a + 3.2, ...o }); leute.push(...k.plaetze); return k; };
+  const hell2 = (tex) => new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(1.3, 1.3, 1.3) });
+  // Laufband mit Text am Rang (wandert)
+  const rangband = (K, k, texte, farbe) => {
+    const t = leinwand(2048, 64, (x, w, h) => {
+      x.fillStyle = '#05070b'; x.fillRect(0, 0, w, h); x.textBaseline = 'middle'; x.font = '900 42px "Arial Black", Impact, sans-serif';
+      let px = 20, i = 0;
+      while (px < w - 80) { const q = texte[i++ % texte.length]; x.fillStyle = i % 2 ? '#ffffff' : farbe; const b = x.measureText(q).width; if (px + b > w) break; x.fillText(q, px, h / 2 + 2); px += b + 70; }
+      x.fillStyle = 'rgba(0,0,0,0.35)'; for (let q = 0; q < w; q += 4) x.fillRect(q, 0, 1, h);
+    });
+    t.wrapS = THREE.RepeatWrapping;
+    pfadBand(g, K.pfad, k.d - 0.02, k.y0 + 0.66, k.y1 - 0.05, hell2(t), 14);
+    upd.push((dt) => { t.offset.x = (t.offset.x + dt * 0.02) % 1; });
+  };
+
   switch (stil.halle) {
     case 'garage': {
-      // Hinterhof: Garage mit Ziegelwänden, vorn offen zur Kamera; Lichterkette, zwei Baustrahler, zwanzig Leute
-      boden(20, '#151311');
-      const ziegel = wandTextur('ziegel');
-      ziegel.wrapS = THREE.RepeatWrapping; ziegel.repeat.set(4, 1);
-      const wm = new THREE.MeshLambertMaterial({ map: ziegel });
+      // Hinterhof: offene Backsteingarage unter freiem Himmel, Feuertonnen, Werkbank, Lichterketten, zwanzig Leute
+      boden(20, '#ffffff', 'beton');
+      himmel(g, '#0a1024', '#2a2038');
       const W = 4.2, H = 2.3;
-      g.add(box(2 * W, H, 0.2, wm, 0, H / 2, -W));
-      for (const x of [-W, W]) g.add(box(0.2, H, 2 * W, wm, x, H / 2, 0));
+      const wand = (nr, l) => new THREE.MeshLambertMaterial({ map: leinwand(1024, Math.round(1024 * H / l), (x, w, h) => { x.scale(w / l, h / H); WAND.garage(x, l, H, nr); }) });
+      g.add(box(2 * W, H, 0.2, wand(0, 2 * W), 0, H / 2, -W));
+      g.add(box(0.2, H, 2 * W, wand(1, 2 * W), -W, H / 2, 0), box(0.2, H, 2 * W, wand(2, 2 * W), W, H / 2, 0));
       // Dach nur hinten, hinter der Arena: Die Spielkamera steht bei weitem Zoom bis gut 3 m hoch – ein Dach über der
       // ganzen Garage (2,3 m) lag dann zwischen Kamera und Bots, und zum Start sah man nur die Dachplatte
-      const dachVorn = -(a + 0.4), dachTief = W + dachVorn;
-      g.add(box(2 * W, 0.12, dachTief, mat('#1b1714'), 0, H, -W + dachTief / 2));
-      g.add(box(2 * W - 0.2, 0.12, 0.1, mat('#4a3a2a'), 0, H - 0.12, dachVorn + 0.05));
-      // Werkbank, Regal, Fässer, Reifenstapel – alles im Maßstab der Leute
-      const k = (w, h, d, m, x, y, z) => g.add(box(w * M, h * M, d * M, m, x, y * M, z));
-      k(2.4, 0.08, 0.7, mat('#6b4a2b'), -1.6, 0.9, -W + 0.4);
-      k(2.3, 0.86, 0.06, mat('#3a2a1c'), -1.6, 0.45, -W + 0.2);
-      for (let i = 0; i < 4; i++) k(1.6, 0.04, 0.45, mat('#5a5f66', { metalness: 0.5 }), 1.8, 0.5 + i * 0.55, -W + 0.3);
-      for (let i = 0; i < 9; i++) k(0.3 + (i % 3) * 0.1, 0.25, 0.3, mat(['#a33', '#3a6', '#c93', '#357'][i % 4]), 1.55 + (i % 3) * 0.22, 0.65 + Math.floor(i / 3) * 0.55, -W + 0.3);
-      fass(g, -3.6, -3.5, '#2a5a8a'); fass(g, -3.3, -3.75, '#8a2a2a'); fass(g, 3.7, -2.6, '#4a6a2a');
-      for (let i = 0; i < 4; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.3 * M, 0.11 * M, 8, 20), mat('#151515', { roughness: 0.95 })); r.rotation.x = Math.PI / 2; r.position.set(3.7, (0.11 + i * 0.22) * M, -1.3); g.add(r); }
+      const dachVorn = -(a + 0.4), dachTief = W + dachVorn, S = sammler(g);
+      const blech = mat('#3a3431', { metalness: 0.4, roughness: 0.8 }), holz = mat('#6b4a2b', { roughness: 0.9 }), stahl = mat('#5a5f66', { metalness: 0.5 });
+      S.box(2 * W + 0.3, 0.06, dachTief, blech, 0, H, -W + dachTief / 2);
+      for (let i = 0; i < 34; i++) S.box(0.05, 0.05, dachTief, blech, -W + i * 0.255, H + 0.04, -W + dachTief / 2);
+      for (let i = 0; i < 6; i++) S.box(0.1, 0.14, dachTief, holz, -W + 0.5 + i * 1.48, H - 0.1, -W + dachTief / 2);
+      S.box(2 * W, 0.16, 0.08, holz, 0, H - 0.1, dachVorn);
+      // Rolltor halb offen, Neonröhren, Werkzeugwand
+      for (let i = 0; i < 9; i++) S.box(1.5, 0.1, 0.03, i % 2 ? stahl : mat('#6d737b', { metalness: 0.5 }), 3.05, 1.75 - i * 0.105, -W + 0.13);
+      for (const x of [2.26, 3.84]) S.box(0.06, 1.9, 0.08, mat('#c9a227'), x, 0.95, -W + 0.14);
+      for (const x of [-1.9, 1.9]) { S.box(1.1, 0.04, 0.1, stahl, x, H - 0.2, -W + 0.9); S.zyl(0.018, 0.018, 1, leucht(2.8, 3, 2.6), x, H - 0.24, -W + 0.9, 0, Math.PI / 2, 8); }
+      const k = (w, h, d, m, x, y, z) => S.box(w * M, h * M, d * M, m, x, y * M, z);
+      k(3, 0.1, 0.7, holz, -2.6, 0.95, -W + 0.4); for (const x of [-3.15, -2.05]) k(0.1, 0.9, 0.6, holz, x, 0.45, -W + 0.4);
+      k(3, 1.1, 0.04, mat('#3f4a3c'), -2.6, 1.85, -W + 0.13);
+      for (let i = 0; i < 9; i++) k(0.05 + (i % 3) * 0.02, 0.3 + (i * 7 % 4) * 0.12, 0.04, i % 2 ? stahl : mat('#b8402a'), -3.12 + i * 0.13, 1.95, -W + 0.16);
+      k(0.5, 0.3, 0.35, mat('#b8322a'), -2.9, 1.15, -W + 0.4); k(0.35, 0.22, 0.3, stahl, -2.3, 1.12, -W + 0.4);
+      for (let i = 0; i < 4; i++) k(1.7, 0.05, 0.45, stahl, 1.4, 0.5 + i * 0.55, -W + 0.3);
+      for (let i = 0; i < 12; i++) k(0.28 + (i % 3) * 0.08, 0.28, 0.3, mat(['#a33', '#3a6', '#c93', '#357'][i % 4]), 1.12 + (i % 4) * 0.18, 0.67 + Math.floor(i / 4) * 0.55, -W + 0.3);
+      for (let i = 0; i < 4; i++) S.ring(0.3 * M, 0.11 * M, mat('#151515', { roughness: 0.95 }), 3.7, (0.11 + i * 0.22) * M, -1.3);
+      for (const [x, z, r] of [[-3.75, 0.9, 0.3], [-3.7, 1.35, 1.1]]) for (let i = 0; i < 3; i++) k(0.8, 0.12, 0.8, holz, x, 0.07 + i * 0.16, z + r * 0);
+      S.fertig(true);
+      fass(g, -3.7, -2.7, '#2a5a8a'); fass(g, -3.45, -2.95, '#8a2a2a'); fass(g, 3.7, -2.6, '#4a6a2a');
+      for (const [x, z] of [[-3.1, -(a + 1.15)], [3.05, -(a + 1.1)]]) { feuertonne(g, x, z, upd); schein(g, x, z, 1.3, '#ff7a24', 0.55); }
       // Lichterketten nur unterm Dach: Eine vorn vor der Arena hing der Kamera direkt vor der Linse und verdeckte den eigenen Bot
       lichterkette(g, new V(-W, H - 0.15, -W + 0.3), new V(W, H - 0.15, dachVorn + 0.1), 0.3, 40);
       lichterkette(g, new V(-W, H - 0.15, dachVorn + 0.1), new V(W, H - 0.15, -W + 0.3), 0.35, 40);
@@ -888,97 +854,223 @@ export function baueUmgebung(stil, a, liga) {
       baustrahler(g, new V(-2.9, 0.85, -2.9), new V(0, 0, 0));
       baustrahler(g, new V(2.9, 0.75, -3.0), new V(0, 0, 0));
       transparent(g, titel, 2.6, 0.5, new V(0, 1.55, -W + 0.12), '#7a1c1c', '#f2c230');
-      leute.push(...stehend(26, a + 0.4, a + 1.9, 11, 0.7, W - 0.25));
+      leute.push(...stehend(30, a + 0.4, a + 1.9, 11, 0.7, W - 0.25));
       // ein paar sitzen auf Kisten
-      for (const [x, z] of [[-(a + 0.9), -(a + 0.6)], [a + 0.8, -(a + 0.3)], [-(a + 1.1), 0.6]]) { k(0.5, 0.45, 0.5, mat('#7a5a3a'), x, 0.22, z); leute.push({ x, y: 0.2 * M, z }); }
+      for (const [x, z] of [[-(a + 0.9), -(a + 0.6)], [a + 0.8, -(a + 0.3)], [-(a + 1.1), 0.6]]) { g.add(box(0.5 * M, 0.45 * M, 0.5 * M, mat('#7a5a3a'), x, 0.22 * M, z)); leute.push({ x, y: 0.2 * M, z }); }
       break;
     }
     case 'turnhalle': {
-      boden(20, '#3a2c1c');
-      hallenwand(g, 7.5, 4.2, 'turnhalle');
-      for (const z of [-3.5, 0, 3.5]) for (const x of [-2.6, 0, 2.6]) g.add(box(1.2, 0.05, 0.1, leucht(3, 3.1, 3.2), x, 3.7, z));
-      // Basketballkorb an der Stirnseite
-      g.add(box(1.8 * M, 1.05 * M, 0.04, mat('#e8eef2'), 0, 3.4 * M, -7.2));
-      const korb = new THREE.Mesh(new THREE.TorusGeometry(0.23 * M, 0.015, 6, 24), mat('#e05a1a', { metalness: 0.5 }));
-      korb.rotation.x = Math.PI / 2; korb.position.set(0, 3.05 * M, -7.05); g.add(korb);
-      transparent(g, titel, 3, 0.55, new V(-3.6, 2.2, -6.4), '#2f5fa8');
-      transparent(g, 'Kolbe Schraubenwerk', 2.4, 0.4, new V(3.6, 2.2, -6.4), '#2a9d8f');
-      leute.push(...tribuenen(g, ['n', 'w', 'o'], { ab: a + 0.7, reihen: 4, dichte: 0.6, farbe: '#6d5233', saat: 2 }));
-      leute.push(...stehend(24, a + 2.3, a + 3.3, 5, 1.0));
+      // Kreisliga: Schulturnhalle mit Parkett, Spielfeldlinien, Sprossenwand, Fensterband und Sportgeräten
+      boden(9, '#ffffff', 'parkett', 0.45);
+      rechteckhalle(g, 6.4, 6.2, 4.4, WAND.turnhalle, '#4d5a55');
+      const S = sammler(g), weiss = mat('#e8eef2'), blau = mat('#2f5fa8', { roughness: 0.9 }), leder = mat('#8a4a24', { roughness: 0.8 }), holz = mat('#b98a52'), linie = (f) => new THREE.MeshBasicMaterial({ color: f });
+      // Linien auf dem Parkett
+      for (const [f, r] of [['#d8d2c4', 4.9], ['#b8402a', 4.2]]) for (const vz of [-1, 1]) { S.box(2 * r, 0.004, 0.045, linie(f), 0, -0.047, vz * r); S.box(0.045, 0.004, 2 * r, linie(f), vz * r, -0.047, 0); }
+      // Leimbinder und Leuchten unter der Decke
+      for (const z of [-4.8, -1.6, 1.6, 4.8]) S.box(12.8, 0.34, 0.16, holz, 0, 4.15, z);
+      for (const z of [-3.2, 0, 3.2]) for (const x of [-3, 0, 3]) { S.box(1.3, 0.05, 0.22, weiss, x, 3.95, z); S.box(1.2, 0.02, 0.14, leucht(2.8, 2.9, 2.8), x, 3.915, z); }
+      // Basketballkörbe, Taue, Matten, Kasten, Bälle
+      S.box(1.8 * M, 1.05 * M, 0.04, weiss, 0, 5.4 * M, -5.7); S.box(0.6 * M, 0.45 * M, 0.05, mat('#c8402a'), 0, 5.2 * M, -5.69); S.box(0.5 * M, 0.35 * M, 0.06, weiss, 0, 5.2 * M, -5.69);
+      S.box(0.06, 0.06, 0.5, schwarz, 0, 5.4 * M, -5.95); S.ring(0.23 * M, 0.013, mat('#e05a1a'), 0, 4.95 * M, -5.55);
+      for (let i = 0; i < 5; i++) S.zyl(0.018, 0.018, 3, mat('#c9b48a', { roughness: 1 }), -5.9 + i * 0.28, 2.6, -5.5);
+      for (let i = 0; i < 5; i++) S.box(1.2, 0.07, 0.75, blau, 5.3, 0.0 + i * 0.075, -5.3, 0.04 * (i % 3));
+      for (let i = 0; i < 4; i++) S.box(0.8 - i * 0.05, 0.13, 0.34, holz, -5.4, 0.03 + i * 0.135, 3.6); S.box(0.62, 0.08, 0.3, leder, -5.4, 0.55, 3.6);
+      for (let i = 0; i < 6; i++) S.kugel(0.052, mat(['#d9702a', '#e8e4da', '#d9702a'][i % 3]), 4.4 + (i % 3) * 0.13, 0.0, -5.7 + Math.floor(i / 3) * 0.13);
+      S.fertig(true);
+      transparent(g, titel, 2.6, 0.5, new V(-3, 2.55, -5.9), '#2f5fa8');
+      transparent(g, 'Kolbe Schraubenwerk', 2.6, 0.42, new V(3, 2.55, -5.9), '#2a9d8f');
+      rund({ raenge: [5], dichte: 0.82, farbe: '#a87e4e', stuhl: '#c49a62', offen: ['s', 'so', 'sw'], sockel: 0.2, saat: 2, kante: mat('#5e4226') });
+      boxengasse(g, a);
       break;
     }
     case 'sporthalle': {
-      boden(24, '#121417');
-      hallenwand(g, 11, 7, 'trapez');
-      traversen(g, { zeilen: [-2.7, 0, 2.7], hoehe: 3.6, breite: 9, lampen: [-3.2, -1.1, 1.1, 3.2] });
-      transparent(g, titel, 6, 0.9, new V(0, 3.6, -9.5), '#c83a3a');
-      transparent(g, 'Kolbe Schraubenwerk', 4, 0.6, new V(-7.5, 3.2, -6.5), '#2a9d8f');
-      transparent(g, 'Botschmiede', 4, 0.6, new V(7.5, 3.2, -6.5), '#264653', '#e9c46a');
-      leute.push(...tribuenen(g, ['n', 'w', 'o'], { ab: a + 0.9, reihen: 10, dichte: 0.8, farbe: '#2a2d33', saat: 3 }));
+      // Bezirksmeisterschaft: Mehrzweckhalle mit Trapezblech, Oberlichtband, Tribünenkessel und Anzeigetafel
+      boden(14, '#ffffff', 'gummi', 0.8);
+      rechteckhalle(g, 9.6, 9.6, 7.2, WAND.sporthalle, '#1a1f26');
+      const S = sammler(g), gelb = mat('#d6a531', { metalness: 0.4 });
+      for (const z of [-7, -3.5, 0, 3.5, 7]) { traeger(S, heiz, v3(-9.6, 6.5, z), v3(9.6, 6.5, z), 0.5); }
+      for (const x of [-6.4, 6.4]) S.zyl(0.28, 0.28, 19, mat('#8f98a3', { metalness: 0.7, roughness: 0.4 }), x, 5.8, 0, Math.PI / 2);
+      for (const z of [-5.2, -1.8, 1.8, 5.2]) for (const x of [-4.4, 4.4]) { S.zyl(0.09, 0.3, 0.26, gelb, x, 5.7, z); S.zyl(0.25, 0.25, 0.02, leucht(3, 3, 3.2), x, 5.56, z); }
+      S.fertig();
+      lichtrig(g, { breite: 2 * a + 1.6, tiefe: 2 * a + 1.2, hoehe: 3.7, lampen: 4 });
+      const K = rund({ raenge: [8], dichte: 0.86, farbe: '#3a4049', stuhl: '#c83a3a', kante: leucht(2.6, 0.5, 0.45), tore: [{ x: -1.15, farbe: ROT }, { x: 1.15, farbe: BLAU }], saat: 3 });
+      absperrung(g, K.pfad, -0.1, heiz, 0.36);
+      bildschirm(g, bildschirmTextur(titel, unter, akzent), 2.8, 1.575, v3(0, 4.3, -8.6));
+      transparent(g, 'Kolbe Schraubenwerk', 3.4, 0.6, new V(-5, 3.6, -9.1), '#2a9d8f');
+      transparent(g, 'Botschmiede', 3.4, 0.6, new V(5, 3.6, -9.1), '#264653', '#e9c46a');
+      boxengasse(g, a); jurytisch(g, a, bildschirmTextur(titel, unter, akzent), [2.6, 0.5, 0.45]);
       break;
     }
     case 'saegewerk': {
-      boden(24, '#1a120b');
-      hallenwand(g, 10.5, 7.5, 'holz');
-      const balken = mat('#3a2718', { roughness: 0.95 });
-      // Pfosten und Dachbinder aus Holz
-      for (const x of [-5.5, 5.5]) for (const z of [-6, -2, 2, 6]) g.add(box(0.3, 6, 0.3, balken, x, 3, z));
-      for (const z of [-6, -2, 2, 6]) {
-        g.add(box(11.3, 0.3, 0.3, balken, 0, 5.8, z));
-        for (const sx of [-1, 1]) { const st = box(6.2, 0.22, 0.22, balken, sx * 2.75, 6.6, z); st.rotation.z = -sx * 0.3; g.add(st); }
+      // Sägewerk-Pokal: Bretterhalle mit Fachwerk, Abendlicht durch die Fenster, Sägegatter, Stämme und Sägemehl
+      boden(14, '#ffffff', 'dielen');
+      rechteckhalle(g, 9.2, 8.8, 7.4, WAND.saegewerk, '#1c120a');
+      const S = sammler(g), balken = mat('#5a3a20', { roughness: 0.95 }), rinde = mat('#4a3020', { roughness: 1 }), schnitt = mat('#d8ac72', { roughness: 0.9 }), eisen = mat('#3a3d42', { metalness: 0.7, roughness: 0.5 }), rot = mat('#a8321f', { roughness: 0.6 });
+      for (const x of [-6.9, 6.9]) for (const z of [-6.6, -2.2, 2.2, 6.6]) { S.box(0.34, 5.6, 0.34, balken, x, 2.8, z); const vz = -Math.sign(x); S.stab(v3(x, 4.1, z), v3(x + vz * 1.5, 5.6, z), 0.22, balken); }
+      for (const z of [-6.6, -2.2, 2.2, 6.6]) {
+        S.box(17, 0.34, 0.32, balken, 0, 5.7, z); S.box(0.26, 1.5, 0.26, balken, 0, 6.5, z);
+        for (const vz of [-1, 1]) { S.stab(v3(vz * 8.6, 5.7, z), v3(0, 7.35, z), 0.26, balken); S.stab(v3(vz * 4.2, 5.8, z), v3(0, 6.3, z), 0.18, balken); }
       }
+      for (const x of [-4.4, 0, 4.4]) S.box(0.2, 0.2, 17.6, balken, x, 5.95, 0);
       // alte Emaillelampen
-      for (const z of [-4, 0, 4]) for (const x of [-2.5, 2.5]) {
-        const schirm = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.22, 16, 1, true), mat('#2f4a3a', { side: THREE.DoubleSide }));
-        schirm.position.set(x, 3.7, z);
-        const birne = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), leucht(4, 3, 1.6));
-        birne.position.set(x, 3.6, z);
-        g.add(schirm, birne, box(0.01, 2, 0.01, mat('#111'), x, 4.8, z));
-      }
-      // große alte Säge an der Wand
-      const blatt = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 0.05, 40), mat('#9aa0a6', { metalness: 0.8, roughness: 0.4 }));
-      blatt.rotation.x = Math.PI / 2; blatt.position.set(0, 3.8, -9.8); g.add(blatt);
-      upd.push((dt) => { blatt.rotation.y += dt * 0.2; });
-      holzstapel(g, -7.5, -3, 0.3); holzstapel(g, 7.2, -4, -0.4); holzstapel(g, -7.8, 3, -0.2);
-      transparent(g, 'Kolbe Schraubenwerk', 5, 0.8, new V(-4, 2.9, -8.8), '#2a9d8f');
-      transparent(g, titel, 5, 0.8, new V(4, 2.9, -8.8), '#d9772b', '#1a0f05');
-      leute.push(...tribuenen(g, ['n', 'w', 'o'], { ab: a + 0.9, reihen: 9, dichte: 0.88, farbe: '#5a3d24', saat: 4 }));
+      for (const z of [-4.4, 0, 4.4]) for (const x of [-3.6, 3.6]) { S.box(0.012, 1.4, 0.012, eisen, x, 5, z); S.zyl(0.05, 0.36, 0.24, mat('#2f5a46', { side: THREE.DoubleSide }), x, 4.3, z); S.kugel(0.09, leucht(4, 2.8, 1.3), x, 4.2, z); }
+      // Stammstapel und Schnittholz in den Ecken
+      for (const [cx, cz] of [[-7.6, -7], [7.6, -7]]) for (let j = 0; j < 4; j++) for (let i = 0; i < 4 - j; i++) { const x = cx + (i - (3 - j) / 2) * 0.62, y = 0.28 + j * 0.54; S.zyl(0.3, 0.3, 2.4, rinde, x, y, cz, Math.PI / 2); S.zyl(0.27, 0.27, 0.03, schnitt, x, y, cz + 1.21, Math.PI / 2); }
+      // Gattersäge über dem Eingang der Stirnseite
+      S.box(3.6, 0.3, 0.5, rot, 0, 5, -8.1); for (const x of [-1.75, 1.75]) S.box(0.22, 2.9, 0.5, rot, x, 3.6, -8.1);
+      S.fertig(true);
+      const zaehne = new THREE.Shape(); for (let i = 0; i <= 72; i++) { const w = i / 72 * TAU, r = i % 2 ? 1.12 : 1.3; zaehne[i ? 'lineTo' : 'moveTo'](Math.cos(w) * r, Math.sin(w) * r); }
+      zaehne.holes.push(new THREE.Path().absarc(0, 0, 0.16, 0, TAU, true));
+      const blatt = new THREE.Mesh(new THREE.ExtrudeGeometry(zaehne, { depth: 0.05, bevelEnabled: false }), mat('#c9ced4', { metalness: 0.75, roughness: 0.35 }));
+      const deckel = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.1, 24).rotateX(Math.PI / 2), rot); blatt.add(deckel);
+      blatt.position.set(0, 3.5, -8); g.add(blatt);
+      upd.push((dt, z, ctx) => { blatt.rotation.z -= dt * (0.5 + ctx.jubel * 9); });
+      transparent(g, 'Kolbe Schraubenwerk', 3.6, 0.66, new V(-4.4, 3.4, -8.1), '#2a9d8f');
+      transparent(g, titel, 3.6, 0.66, new V(4.4, 3.4, -8.1), '#d9772b', '#1a0f05');
+      rund({ raenge: [7], dichte: 0.9, farbe: '#7a5430', stuhl: '#a87a48', kante: mat('#d8ac72'), tore: [{ x: 0, farbe: [3.4, 1.6, 0.4] }], saat: 4, r: 0.5 });
+      boxengasse(g, a, '#b8452a', '#2a7d72');
       break;
     }
-    default: {
-      // Große Hallen: Landesmeisterschaft bis WM-Qualifikation – je Stufe mehr Reihen, mehr Technik
-      const grad = { tv: 0, arena: 1, show: 1, europa: 2, wm: 3 }[stil.halle] ?? 0;
-      const reihen = [12, 18, 24, 30][grad], tiefe = TIEFE;
-      const aussen = a + 1 + 2.2 + reihen * tiefe;
-      const r = Math.max(11, aussen * 1.45 + 1.5), hoch = 6 + reihen * STEIG + 2;
-      boden(r + 2, '#0c0d10');
-      hallenwand(g, r, hoch, stil.halle === 'show' ? 'show' : 'trapez');
-      leute.push(...tribuenen(g, ['n', 'w', 'o', 's'], { ab: a + 1, sAb: 2.2, reihen, tiefe, dichte: 0.93 - grad * 0.01, farbe: stil.halle === 'show' ? '#1a1214' : '#1d2026', saat: 6 + grad }));
-      // Leuchtkanten an den Tribünen
-      const kante = leucht(...(stil.halle === 'show' ? [3, 0.6, 0.2] : grad >= 3 ? [0.6, 2.6, 3.2] : [1.6, 1.6, 1.8]));
-      for (const [x, z, w, d] of [[0, -(a + 1), 2 * (a + 1), 0.04], [-(a + 1), 0, 0.04, 2 * (a + 1)], [a + 1, 0, 0.04, 2 * (a + 1)]]) g.add(box(w, 0.04, d, kante, x, 0.44, z));
-      traversen(g, { zeilen: [-2.7, 0, 2.7], hoehe: 3.6, breite: 9, lampen: [-3.2, -1.1, 1.1, 3.2] });
-      if (grad >= 1) traversen(g, { zeilen: [-6, 6], hoehe: 6.5, breite: 16, lampen: [-6, -3, 0, 3, 6] });
+    case 'tv': {
+      // Landesmeisterschaft: Fernsehstudio – hinten eine große LED-Bühne statt Tribüne, Kameras, Kräne, Leuchtboden
+      boden(16, '#ffffff', 'buehne', 0.35);
+      rechteckhalle(g, 9.8, 9.4, 7.6, (x, l, h) => {
+        const v = x.createLinearGradient(0, 0, 0, h); v.addColorStop(0, '#05070c'); v.addColorStop(1, '#12203a'); x.fillStyle = v; x.fillRect(0, 0, l, h);
+        for (let i = 0; i < l / 0.4; i++) { x.fillStyle = i % 2 ? 'rgba(90,130,210,0.06)' : 'rgba(0,0,0,0.25)'; x.fillRect(i * 0.4, 0, 0.2, h); }
+      }, '#05070a');
+      rund({ raenge: [9], dichte: 0.94, farbe: '#1c2433', kante: leucht(0.5, 1.4, 3.4), offen: ['n', 'no', 'nw'], saat: 6 });
+      // LED-Bühne: fünf Tafeln im Bogen, bewegtes Streifenlicht, Einlauftor in der Mitte
+      const tex = bildschirmTextur(titel, unter, akzent), wz = -(a + 2.5), S = sammler(g), licht = leucht(0.5, 1.5, 3.6), weiss = leucht(3, 3, 3.2);
+      const muster = leinwand(256, 512, (x, w, h) => { const v = x.createLinearGradient(0, 0, 0, h); v.addColorStop(0, '#071a44'); v.addColorStop(1, '#0a3f9c'); x.fillStyle = v; x.fillRect(0, 0, w, h); x.lineWidth = 22; for (let i = 0; i < 4; i++) { x.strokeStyle = i % 2 ? '#3a86ff' : '#0f5ce0'; x.beginPath(); x.moveTo(-20, i * 128 + 90); x.lineTo(w / 2, i * 128 + 20); x.lineTo(w + 20, i * 128 + 90); x.stroke(); } x.fillStyle = 'rgba(0,0,0,0.3)'; for (let q = 0; q < h; q += 4) x.fillRect(0, q, w, 1); });
+      muster.wrapT = THREE.RepeatWrapping;
+      upd.push((dt) => { muster.offset.y = (muster.offset.y - dt * 0.12 + 1) % 1; });
+      const tafel = (w, h, x, y, z, ry, t) => { const r = new THREE.Group(); r.add(box(w + 0.1, h + 0.1, 0.12, schwarz, 0, 0, -0.07)); r.add(new THREE.Mesh(new THREE.PlaneGeometry(w, h), hell2(t))); r.position.set(x, y, z); r.rotation.y = ry; g.add(r); };
+      tafel(4.4, 2.475, 0, 2.75, wz, 0, tex);
+      for (const vz of [-1, 1]) { tafel(1.2, 3.4, vz * 3.05, 1.9, wz + 0.22, -vz * 0.35, muster); tafel(1, 2.8, vz * 4.2, 1.6, wz + 0.8, -vz * 0.65, muster); }
+      S.box(7.6, 0.16, 1.5, schwarz, 0, 0.03, wz + 0.45); S.box(7.6, 0.03, 0.03, weiss, 0, 0.1, wz + 1.21);
+      for (let i = 0; i < 5; i++) S.box(1.7 - i * 0.02, 0.02, 0.04, licht, 0, 0.12, wz + 0.2 + i * 0.22);
+      for (const x of [-1.1, 1.1]) S.box(0.06, 1.4, 0.06, licht, x, 0.75, wz + 0.1);
+      S.box(2.2, 1.36, 0.04, new THREE.MeshBasicMaterial({ color: '#02040a' }), 0, 0.74, wz + 0.02);
+      for (const y of [6.6]) for (const z of [-6, -2, 2, 6]) traeger(S, schwarz, v3(-9.6, y, z), v3(9.6, y, z), 0.36);
+      S.fertig();
+      lichtrig(g, { breite: 2 * a + 2.2, tiefe: 2 * a + 1.8, hoehe: 3.9, lampen: 5 });
+      lichtkegel(g, [-3.4, -1.7, 1.7, 3.4].map((x) => v3(x, 5.6, wz + 0.6)), ['#3a86ff', '#bcd4ff'], upd, { laenge: 6, breit: 0.6, staerke: 0.09 });
       ledBanden(g, a, sponsoren, akzent, upd);
-      for (const [x, z] of [[-a - 1.1, -a - 0.6], [a + 1.1, -a - 0.6], [-a - 1.3, a + 0.8], [a + 1.3, a + 0.8]]) fernsehkamera(g, new V(x, 0, z));
+      for (const [x, z] of [[-a - 1.0, -a - 0.8], [a + 1.0, -a - 0.8], [-a - 0.9, a + 1.5], [a + 0.9, a + 1.5]]) fernsehkamera(g, new V(x, 0, z));
+      kran(g, new V(-a - 2.0, 0, -a - 1.6), upd); kran(g, new V(a + 2.0, 0, -a - 1.6), upd);
+      break;
+    }
+    case 'arena': {
+      // Bundesliga: zweirangige Arena, LED-Ring am Oberrang, Einlauftore in Rot und Blau, Videowürfel
+      boden(22, '#ffffff', 'buehne', 0.4);
+      const K = rund({ raenge: [8, 9], farbe: '#262b34', stuhl: '#c8323c', kante: leucht(3, 0.55, 0.6), tore: [{ x: -1.15, farbe: ROT }, { x: 1.15, farbe: BLAU }], saat: 7 });
+      hallenwand(g, 16, 12.5, 'trapez');
+      for (const k of K.kanten) rangband(K, k, [titel.toUpperCase(), '•', 'BOTSCHMIEDE', '•', 'VOLLGAS-ÖL', '•'], akzent);
+      const S = sammler(g);
+      // Dachtragwerk: Sternträger zum Mittelring
+      for (let i = 0; i < 12; i++) { const w = (i + 0.5) / 12 * TAU; traeger(S, mat('#3a4049', { metalness: 0.6 }), v3(Math.sin(w) * 3, 10.8, Math.cos(w) * 3), v3(Math.sin(w) * 16, 10, Math.cos(w) * 16), 0.55); }
+      S.fertig();
+      const reif = new THREE.Mesh(new THREE.TorusGeometry(3, 0.09, 8, 64), leucht(3, 0.6, 0.65)); reif.rotation.x = Math.PI / 2; reif.position.y = 10.6; g.add(reif);
+      lichtrig(g, { breite: 2 * a + 2.4, tiefe: 2 * a + 2, hoehe: 4.1, lampen: 6 });
+      videowuerfel(g, bildschirmTextur(titel, unter, akzent), 6.6, 2.6);
+      ledBanden(g, a, sponsoren, akzent, upd);
+      lichtkegel(g, [-6, -2, 2, 6].map((x) => v3(x, 9.4, -4)), ['#ffffff', akzent], upd, { laenge: 11, staerke: 0.06 });
+      boxengasse(g, a); jurytisch(g, a, bildschirmTextur(titel, unter, akzent), [3, 0.55, 0.6]);
+      for (const [x, z] of [[-a - 0.9, a + 0.9], [a + 0.9, a + 0.9]]) fernsehkamera(g, new V(x, 0, z));
+      break;
+    }
+    case 'show': {
+      // Hausbot-Hölle: Stahlkessel mit Lavarinne, glühender Riesenfratze, Ketten, Flammenwerfern
+      boden(20, '#ffffff', 'blech', 0.8);
+      hallenwand(g, 15, 12, 'show');
+      const K = rund({ raenge: [8, 7], farbe: '#2a1a18', kante: leucht(3.4, 0.9, 0.2), tore: [{ x: 0, farbe: [3.6, 0.9, 0.15] }], saat: 8, r: 1.4 });
+      for (const k of K.kanten) rangband(K, k, ['HAUSBOT-HÖLLE', '✖', 'KEIN ENTKOMMEN', '✖', 'SCHROTT ODER RUHM', '✖'], '#ff6a1f');
+      lavarinne(g, a, upd);
+      schein(g, 0, -(a + 0.4), 2.4, '#ff4a12', 0.35);
+      const S = sammler(g), rost = mat('#4a2a1e', { metalness: 0.65, roughness: 0.7 }), kette = mat('#6a6460', { metalness: 0.85, roughness: 0.4 }), glut = leucht(4, 1.1, 0.2);
+      // Fratze eines Hausbots über der Stirntribüne
+      const fz = -(a + 5.2), fy = 4.7, F = sammler(g);
+      F.box(3.6, 2.1, 0.7, rost, 0, fy, fz); F.box(2.9, 0.6, 0.8, mat('#33201a', { metalness: 0.7 }), 0, fy - 1.25, fz + 0.1);
+      F.box(3.9, 0.34, 0.9, mat('#33201a', { metalness: 0.7 }), 0, fy + 0.95, fz + 0.06);
+      for (const vz of [-1, 1]) { F.box(1.05, 0.42, 0.1, glut, vz * 0.88, fy + 0.3, fz + 0.36, 0, 0, vz * 0.32); F.stab(v3(vz * 1.6, fy + 0.8, fz), v3(vz * 2.7, fy + 1.6, fz + 0.2), 0.36, rost); F.stab(v3(vz * 2.65, fy + 1.5, fz + 0.2), v3(vz * 2.75, fy + 2.7, fz + 0.4), 0.22, kette); F.zyl(0.22, 0.22, 0.4, kette, vz * 1.95, fy - 0.3, fz, 0, Math.PI / 2); }
+      for (let i = 0; i < 9; i++) F.box(0.2, 0.5, 0.12, i % 2 ? kette : glut, -1.2 + i * 0.3, fy - 0.75, fz + 0.4);
+      F.fertig();
+      // Ketten, Stahlpfeiler mit Stacheln, Käfigbögen
+      for (const [x, z] of [[-6.5, -5], [6.5, -5]]) { S.box(0.5, 8, 0.5, rost, x, 4, z); for (let k = 0; k < 5; k++) S.box(0.62, 0.08, 0.62, kette, x, 1.6 + k * 1.4, z); }
+      for (const x of [-4.4, -3, 3, 4.4]) for (let k = 0; k < 26; k++) S.box(k % 2 ? 0.05 : 0.13, 0.17, k % 2 ? 0.13 : 0.05, kette, x, 10.5 - k * 0.15, -5 + Math.abs(x) * 0.3);
+      for (const z of [-6, 0, 6]) traeger(S, rost, v3(-13, 9.6, z), v3(13, 9.6, z), 0.6);
+      S.fertig();
+      ecktuerme(g, a + 0.3, [3.6, 0.9, 0.15], { hoch: 1.5, dunkel: '#241a18' });
+      flammen(g, [[-1, -1], [1, -1]].map(([x, z]) => v3(x * (a + 0.95), 0, z * (a + 0.5))).concat([[-1, 1], [1, 1]].map(([x, z]) => v3(x * (a + 0.95), 0, z * (a + 0.3)))), upd);
+      lichtrig(g, { breite: 2 * a + 2, tiefe: 2 * a + 1.8, hoehe: 4.2, lampen: 5, farbe: '#33211c', glas: leucht(3.6, 1.7, 0.9) });
+      lichtkegel(g, [-5, -2, 2, 5].map((x) => v3(x, 9, -4)), ['#ff3a1a', '#b04dff'], upd, { laenge: 11, staerke: 0.1 });
+      break;
+    }
+    case 'europa': {
+      // Europatour: blaue Konzerthalle mit goldenem Sternenkranz über dem Ring, Flaggen und Lichtvorhang
+      boden(24, '#c9d6ff', 'buehne', 0.35);
+      hallenwand(g, 18, 14, 'trapez');
+      const gold = leucht(3.4, 2.5, 0.7), K = rund({ raenge: [8, 8, 6], farbe: '#1c2947', stuhl: '#2a4db0', kante: gold, tore: [{ x: -1.15, farbe: [0.5, 1.2, 3.6] }, { x: 1.15, farbe: [3.4, 2.4, 0.6] }], saat: 9, r: 1.6 });
+      for (const k of K.kanten) rangband(K, k, ['EUROPATOUR', '★', 'BERLIN', '★', 'PARIS', '★', 'WIEN', '★', 'ROM', '★', 'MADRID', '★'], '#ffd65a');
+      // Zwölf Sterne im Kreis
+      const kranz = new THREE.Group(), form = new THREE.Shape(); for (let i = 0; i < 10; i++) { const w = i / 10 * TAU + Math.PI / 2, r = i % 2 ? 0.17 : 0.42; form[i ? 'lineTo' : 'moveTo'](Math.cos(w) * r, Math.sin(w) * r); }
+      const sg = new THREE.ExtrudeGeometry(form, { depth: 0.08, bevelEnabled: false }).translate(0, 0, -0.04);
+      for (let i = 0; i < 12; i++) { const w = i / 12 * TAU, st = new THREE.Mesh(sg, gold); st.position.set(Math.sin(w) * 4.6, 0, Math.cos(w) * 4.6); st.rotation.y = w; kranz.add(st); }
+      for (const r of [4.25, 4.95]) { const t = new THREE.Mesh(new THREE.TorusGeometry(r, 0.05, 6, 80), mat('#c9a64a', { metalness: 0.8, roughness: 0.3 })); t.rotation.x = Math.PI / 2; t.position.y = 0.55; kranz.add(t); }
+      kranz.position.y = 6.4; kranz.userData.ueberKopf = 5.9; g.add(kranz);
+      upd.push((dt) => { kranz.rotation.y += dt * 0.06; });
+      fahnen(g, 11.5, 10.6, 14, upd);
+      lichtrig(g, { breite: 2 * a + 2.6, tiefe: 2 * a + 2, hoehe: 4.2, lampen: 6 });
+      videowuerfel(g, bildschirmTextur(titel, unter, akzent), 9, 3);
+      ledBanden(g, a, sponsoren, akzent, upd);
+      ecktuerme(g, a + 0.32, [3.4, 2.5, 0.7], { hoch: 1.4, dunkel: '#1a2440' });
+      lichtkegel(g, Array.from({ length: 8 }, (_, i) => { const w = (i + 0.5) / 8 * TAU; return v3(Math.sin(w) * 8, 11.5, Math.cos(w) * 8); }), ['#4a78ff', '#ffd65a'], upd, { laenge: 13, staerke: 0.07 });
+      boxengasse(g, a, '#2a4db0', '#c9a227'); jurytisch(g, a, bildschirmTextur(titel, unter, akzent), [3.4, 2.5, 0.7]);
+      for (const [x, z] of [[-a - 0.9, a + 1], [a + 0.9, a + 1]]) fernsehkamera(g, new V(x, 0, z));
+      kran(g, new V(-a - 1.1, 0, a + 2.2), upd);
+      break;
+    }
+    case 'wm': {
+      // WM-Qualifikation: Hightech-Arena in Schwarz und Cyan – Sechseck-Lichtringe, Hologramm-Globus, Lichtlinien im Boden
+      boden(28, '#b8d4e8', 'buehne', 0.3);
+      hallenwand(g, 21, 17, 'trapez');
+      const cyan = leucht(0.5, 2.8, 3.6), weiss = leucht(2.6, 3, 3.2), K = rund({ raenge: [9, 9, 8], farbe: '#121a26', kante: cyan, tore: [{ x: -1.15, farbe: ROT }, { x: 1.15, farbe: BLAU }], saat: 10, r: 1.8 });
+      for (const k of K.kanten) rangband(K, k, ['WM-QUALIFIKATION', '///', 'NUR EINER FÄHRT HIN', '///', titel.toUpperCase(), '///'], '#3ce0ff');
+      // Lichtlinien laufen vom Ring nach außen
+      const S = sammler(g), glas = mat('#0c131c', { metalness: 0.8, roughness: 0.25 });
+      for (const vz of [-1, 1]) for (const u of [-0.7, -0.35, 0, 0.35, 0.7]) { S.box(0.02, 0.004, 0.5, cyan, u * a, -0.046, vz * (a + 0.86)); S.box(0.5, 0.004, 0.02, cyan, vz * (a + 0.86), -0.046, u * a); }
+      // Lichtsäulen an der Rückwand der Ränge
+      for (let i = 0; i < 20; i++) { const w = (i + 0.5) / 20 * TAU; S.box(0.7, 15, 0.7, glas, Math.sin(w) * 19.5, 7.5, Math.cos(w) * 19.5, w); S.box(0.1, 13, 0.1, i % 2 ? cyan : weiss, Math.sin(w) * 19, 7.5, Math.cos(w) * 19, w); }
+      S.fertig();
+      // Drei Sechsecke über dem Ring, gegeneinander drehend
+      [[3.2, 5.2, cyan], [4.6, 7, weiss], [6.2, 9, cyan]].forEach(([r, y, m], i) => {
+        const h = new THREE.Group(), H = sammler(h), e = Array.from({ length: 6 }, (_, k) => v3(Math.sin(k / 6 * TAU) * r, 0, Math.cos(k / 6 * TAU) * r));
+        e.forEach((p, k) => { const q = e[(k + 1) % 6]; H.stab(p.clone().setY(0.08), q.clone().setY(0.08), 0.2, glas); H.stab(p.clone().setY(-0.05), q.clone().setY(-0.05), 0.07, m); });
+        H.fertig(); h.position.y = y; h.userData.ueberKopf = y - 0.2; g.add(h);
+        upd.push((dt, z, ctx) => { h.rotation.y += dt * (i % 2 ? -0.1 : 0.12) * (1 + ctx.jubel); });
+      });
+      // Hologramm-Globus
+      const globus = new THREE.Group(); globus.userData.ueberKopf = 6.2;
+      globus.add(new THREE.Mesh(new THREE.SphereGeometry(1.35, 24, 14), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 1.8, 2.4), wireframe: true, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false })));
+      globus.add(new THREE.Mesh(new THREE.SphereGeometry(1.2, 24, 14), new THREE.MeshBasicMaterial({ color: '#0a3a52', transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })));
+      globus.position.y = 7.8; globus.rotation.z = 0.4; g.add(globus);
+      upd.push((dt) => { globus.rotation.y += dt * 0.3; });
+      lichtrig(g, { breite: 2 * a + 2.6, tiefe: 2 * a + 2.2, hoehe: 4.3, lampen: 6, glas: leucht(2.4, 3.2, 3.6) });
       const tex = bildschirmTextur(titel, unter, akzent);
-      if (stil.wuerfel) videowuerfel(g, tex, 6.2 + grad * 0.6, 2.2 + grad * 0.3);
-      else bildschirm(g, tex, 3.2, 1.8, new V(0, 4.6, -aussen + 0.5));
-      if (grad >= 3) { bildschirm(g, tex, 5.3, 3, new V(-aussen * 0.7, 6.5, -aussen * 0.7)); bildschirm(g, tex, 5.3, 3, new V(aussen * 0.7, 6.5, -aussen * 0.7)); }
-      if (stil.halle === 'show') {
-        flammen(g, [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => new V(x * (a + 0.5), 0, z * (a + 0.5))), upd);
-        lichtkegel(g, [-5, -2, 2, 5].map((x) => new V(x, 7.5, -3)), ['#ff3a1a', '#b04dff'], upd, { laenge: 10, staerke: 0.09 });
-        for (const x of [-4, -1.5, 1.5, 4]) for (let k = 0; k < 10; k++) g.add(box(0.06, 0.1, 0.04, mat('#3a3a3a', { metalness: 0.9 }), x, 9.5 - k * 0.12, -aussen + 1));
-      }
-      if (grad >= 2) { fahnen(g, r * 0.72, hoch - 3, 12, upd); kran(g, new V(-a - 2.6, 0, a + 1.4), upd); }
-      if (grad >= 1 && stil.halle !== 'show') lichtkegel(g, [-6, -2, 2, 6].map((x) => new V(x, hoch - 2, -4)), grad >= 3 ? ['#3ce0ff', '#ffffff'] : ['#ffffff', akzent], upd, { laenge: hoch, staerke: 0.05 + grad * 0.01 });
-      if (grad >= 3) lichtkegel(g, [-6, -2, 2, 6].map((x) => new V(x, hoch - 2, 5)), ['#ffffff', '#3ce0ff'], upd, { laenge: hoch, staerke: 0.06, tempo: 0.55 });
+      for (const vz of [-1, 1]) bildschirm(g, tex, 5.2, 2.925, v3(vz * 8.4, 8.6, -9.2));
+      ledBanden(g, a, sponsoren, akzent, upd);
+      ecktuerme(g, a + 0.32, [0.5, 2.8, 3.6], { hoch: 1.7 });
+      lichtkegel(g, Array.from({ length: 10 }, (_, i) => { const w = i / 10 * TAU; return v3(Math.sin(w) * 9, 13.5, Math.cos(w) * 9); }), ['#3ce0ff', '#ffffff'], upd, { laenge: 15, staerke: 0.07, tempo: 0.5 });
+      jurytisch(g, a, tex, [0.5, 2.8, 3.6]); boxengasse(g, a, '#c8323c', '#1f8fb0');
+      for (const [x, z] of [[-a - 0.9, a + 1], [a + 0.9, a + 1]]) fernsehkamera(g, new V(x, 0, z));
+      kran(g, new V(-a - 1.1, 0, a + 2.2), upd); kran(g, new V(a + 1.1, 0, a + 2.2), upd);
       break;
     }
     case 'stadion': {
       // Weltfinale: offenes Stadion unter dem Nachthimmel – Schüssel, Dachring, Flutlichtmasten, Riesenleinwände, Feuerwerk
       const gold = s === 10;
       boden(150, '#07080a');
+      const ton = gold ? [2.6, 1.3, 3.8] : [3.6, 2.5, 0.7];
       himmel(g, gold ? '#140a26' : '#050a1c', gold ? '#2a1640' : '#101a36');
       // Bühnenfläche um die Arena: dunkler Spiegelboden mit Lichtrand
       const buehnenForm = new THREE.Shape().absarc(0, 0, 9, 0, Math.PI * 2, false);
@@ -987,6 +1079,19 @@ export function baueUmgebung(stil, a, liga) {
       buehne.rotation.x = -Math.PI / 2; buehne.position.y = -0.045; g.add(buehne);
       const rand = new THREE.Mesh(new THREE.RingGeometry(8.9, 9.05, 96), leucht(...(gold ? [3.2, 1.6, 4] : [3.4, 2.6, 0.8])));
       rand.rotation.x = -Math.PI / 2; rand.position.y = -0.04; g.add(rand);
+      // Strahlen im Bühnenboden, Podeste, Siegerpokal vor der Stirnseite; in der Ruhmeshalle eine Säulenreihe mit goldenen Bots
+      const S = sammler(g), strahl = leucht(...ton), goldMat = mat('#f0b93a', { metalness: 0.95, roughness: 0.22 }), stein = mat(gold ? '#3a2f4c' : '#20242c', { metalness: 0.3, roughness: 0.5 });
+      for (let i = 0; i < 24; i++) { const w = (i + 0.5) / 24 * TAU; S.box(0.05, 0.006, 2.4, strahl, Math.sin(w) * 7.4, -0.038, Math.cos(w) * 7.4, w); }
+      const pokal = (x, y, z, k) => { S.zyl(0.34 * k, 0.4 * k, 0.16 * k, goldMat, x, y + 0.08 * k, z, 0, 0, 24); S.zyl(0.07 * k, 0.2 * k, 0.5 * k, goldMat, x, y + 0.4 * k, z, 0, 0, 20); S.zyl(0.46 * k, 0.14 * k, 0.7 * k, goldMat, x, y + 0.98 * k, z, 0, 0, 24); S.ring(0.46 * k, 0.03 * k, goldMat, x, y + 1.33 * k, z); for (const vz of [-1, 1]) S.ring(0.2 * k, 0.035 * k, goldMat, x + vz * 0.52 * k, y + 1.02 * k, z, 0); };
+      const heldenBot = (x, y, z, vz) => { S.box(0.6, 0.2, 0.7, goldMat, x, y + 0.2, z, vz); S.box(0.5, 0.12, 0.3, goldMat, x + Math.sin(vz) * 0.4, y + 0.14, z + Math.cos(vz) * 0.4, vz, 0.4); for (const q of [-1, 1]) for (const e of [-0.22, 0.22]) S.zyl(0.13, 0.13, 0.1, goldMat, x + Math.cos(vz) * q * 0.36 + Math.sin(vz) * e, y + 0.13, z - Math.sin(vz) * q * 0.36 + Math.cos(vz) * e, 0, Math.PI / 2); S.zyl(0.2, 0.2, 0.05, goldMat, x, y + 0.42, z, 0, 0, 16); };
+      const pz = -(a + 3.4);
+      for (let i = 0; i < 3; i++) { S.zyl(1.5 - i * 0.32, 1.6 - i * 0.32, 0.2, stein, 0, 0.06 + i * 0.2, pz, 0, 0, 48); S.ring(1.5 - i * 0.32, 0.016, strahl, 0, 0.17 + i * 0.2, pz); }
+      pokal(0, 0.56, pz, 1.15);
+      if (gold) for (let i = 0; i < 12; i++) { const w = (i + 0.5) / 12 * TAU; if (Math.cos(w) > 0.8 || Math.cos(w) < -0.94) continue; const x = Math.sin(w) * 7.2, z = Math.cos(w) * 7.2; S.zyl(0.42, 0.46, 0.14, stein, x, 0.03, z, 0, 0, 20); S.zyl(0.26, 0.3, 1.5, stein, x, 0.8, z, 0, 0, 14); S.zyl(0.44, 0.32, 0.16, goldMat, x, 1.62, z, 0, 0, 20); S.ring(0.33, 0.02, strahl, x, 0.14, z); heldenBot(x, 1.68, z, w + Math.PI); }
+      else for (const [vz, k] of [[-1, 0.3], [1, 0.3]]) for (let i = 0; i < 3; i++) { const x = vz * (2.2 + i * 1.1); S.box(0.16, 2.6 - i * 0.5, 0.16, stein, x, 1.3 - i * 0.25, pz + i * k); S.box(0.04, 2.4 - i * 0.5, 0.04, strahl, x, 1.3 - i * 0.25, pz + i * k + 0.09); }
+      S.fertig(true);
+      ecktuerme(g, a + 0.32, ton, { hoch: 1.7, dunkel: gold ? '#241c30' : '#16181d' });
+      jurytisch(g, a, bildschirmTextur(titel, unter, akzent), ton); boxengasse(g, a);
       const r0 = 9.5, reihen = 55, tiefe = TIEFE, steig = STEIG, aussen = r0 + reihen * tiefe;
       leute.push(...schuessel(g, { r0, reihen, tiefe, steig, farbe: '#1a1d24' }));
       // Dachring mit Lichtband
@@ -1006,6 +1111,10 @@ export function baueUmgebung(stil, a, liga) {
       const unten = new THREE.Mesh(new THREE.RingGeometry(aussen - 4, aussen + 6, 96), leucht(0.5, 0.5, 0.6));
       unten.rotation.x = Math.PI / 2; unten.position.y = (reihen + 1) * steig + 4.95; g.add(unten);
       for (let i = 0; i < 24; i++) { const w = i / 24 * TAU; g.add(box(0.4, (reihen + 1) * steig + 5, 0.4, mat('#202329'), Math.sin(w) * (aussen + 5), ((reihen + 1) * steig + 5) / 2, Math.cos(w) * (aussen + 5))); }
+      // Dachbinder: Stahlfächer vom Außenring zur Dachkante
+      const D = sammler(g), dachY = (reihen + 1) * steig + 5;
+      for (let i = 0; i < 36; i++) { const w = i / 36 * TAU, e = (r, y) => v3(Math.sin(w) * r, y, Math.cos(w) * r); D.stab(e(aussen + 6, dachY - 0.3), e(aussen - 4, dachY - 0.2), 0.35, heiz); D.stab(e(aussen + 6, dachY + 5), e(aussen - 3, dachY), 0.14, heiz); D.stab(e(aussen + 6, dachY - 1), e(aussen + 6, dachY + 5), 0.4, heiz); }
+      D.fertig();
       flutlicht(g, [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => ({ x: x * (aussen + 4), y: 32, z: z * (aussen + 4) })));
       const tex = bildschirmTextur(titel, unter, akzent);
       const schirmH = (reihen + 1) * steig + 3.5;
