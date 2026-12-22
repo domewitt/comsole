@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Möwenschiss</title>
+<!-- Moorhuhn-Prinzip am Nordseehafen: Der Bildschirm zeigt die Möwen, jedes Handy ist eine Waffe zum Draufzielen. Nach jeder Welle wird aufgerüstet, ohne Ende.
+     js/spiel.js  Regeln · js/moewen.js  Möwen, Bosse, Wellen · js/ausbau.js  Waffen, Abwehr, Preise, Balance · js/figuren.js  Möwen zeichnen · js/ruestung.js  Waffen und Anlagen zeichnen · js/kulisse.js  Hafen · js/bild.js  Bild, Effekte, Fadenkreuze
+     js/spritze.js  Handy: einschießen, zielen, Flut auslösen · js/ton.js  Klang · js/main.js  Eingabe, Runde, Menüs -->
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#17607a;color:#12324a;font-family:"Avenir Next","Segoe UI",system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+  canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  #o{z-index:6;pointer-events:none}
+  [hidden]{display:none!important}
+  .spielt{cursor:none}
+  .deck{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top)) 18px max(16px,env(safe-area-inset-bottom));z-index:5}
+  .tafel{width:min(560px,100%);max-height:100%;overflow:auto;touch-action:pan-y;background:#fffaf0;border:6px solid #12324a;border-radius:20px;padding:24px 28px 16px;box-shadow:0 10px 0 #12324a40}
+  h1{font:800 clamp(44px,9vmin,76px)/.9 "Avenir Next Condensed","Arial Narrow","Roboto Condensed",sans-serif;margin:0 0 10px;color:#e2492f;letter-spacing:-.01em}
+  h2{font:800 34px/1 "Avenir Next Condensed","Arial Narrow",sans-serif;margin:0 0 14px}
+  .tafel p{font-size:17px;line-height:1.42;margin:0 0 12px}
+  .tafel dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:12px 0 16px;font-size:16px}
+  .tafel dt{font-weight:700}.tafel dd{margin:0}
+  .tafel table{width:100%;border-collapse:collapse;margin:0 0 16px;font-size:17px}
+  .tafel td{padding:7px 6px;border-top:2px solid #12324a22;vertical-align:middle}
+  .tafel td:nth-child(2){font-weight:700}.tafel td small{display:block;font-weight:500;opacity:.75}
+  .tafel td:last-child{text-align:right;font:800 32px/1 "Avenir Next Condensed","Arial Narrow",sans-serif}
+  .punkt{display:inline-block;width:20px;height:20px;border-radius:50%;border:3px solid #12324a;vertical-align:middle}
+  button{font:inherit;font-weight:800;font-size:19px;color:#12324a;background:#ffc531;border:4px solid #12324a;border-radius:14px;padding:12px 22px;margin:0 8px 12px 0;box-shadow:0 5px 0 #12324a;cursor:pointer}
+  button.ziel,button:hover{background:#ffe08a}
+  button:active{transform:translateY(4px);box-shadow:0 1px 0 #12324a}
+  button.leise{background:#d6ebe6}button.leise.ziel,button.leise:hover{background:#f1fbf8}
+  button:focus-visible{outline:3px solid #e2492f;outline-offset:3px}
+  .warte button{pointer-events:none;opacity:.45}
+  .laden{width:min(1240px,100%);height:min(780px,100%);padding:16px 22px 12px;display:flex;flex-direction:column;overflow:hidden}
+  .kopf{display:flex;align-items:center;gap:12px}.kopf h2{margin:0;flex:1}
+  .federn{font:800 34px/1 "Avenir Next Condensed","Arial Narrow",sans-serif;background:#ffe27a;border:4px solid #12324a;border-radius:12px;padding:5px 14px;white-space:nowrap}
+  .federn::after,.ware i::after{content:" Federn";font-size:.55em}.federn.eier{background:#fff}.federn.eier::after,.ware i.ei::after{content:" goldene Eier"}.ware i.da::after{content:""}
+  .laden p{margin:7px 0 9px;font-size:16px}.kraft{font-weight:700;color:#1f7288;white-space:nowrap}
+  .faecher{display:flex;gap:8px;margin-bottom:11px}button.fach{flex:1;margin:0;padding:9px 4px;font-size:18px;background:#d6ebe6;box-shadow:none;border-width:3px;position:relative}button.fach.offen{background:#12324a;color:#fffaf0}button.fach.ziel:not(.offen){background:#f1fbf8}.fach em{position:absolute;top:-9px;right:-5px;min-width:25px;font:800 16px/25px "Avenir Next Condensed","Arial Narrow",sans-serif;background:#e2492f;color:#fffaf0;border-radius:13px;padding:0 6px}
+  .regal{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:minmax(104px,auto);gap:10px;flex:1;min-height:0;overflow:auto;touch-action:pan-y;align-content:start;padding:3px 3px 8px}
+  button.ware{margin:0;padding:8px 11px 7px;text-align:left;background:#fff;line-height:1.12;display:grid;grid-template-columns:84px 1fr;grid-template-rows:auto 1fr auto;column-gap:10px;box-shadow:0 4px 0 #12324a}
+  .ware canvas,.ware span{grid-row:1/4;width:84px;height:56px;align-self:center}.ware span{font:800 44px/56px "Avenir Next Condensed","Arial Narrow",sans-serif;text-align:center}
+  .ware b{font-size:16.5px;grid-column:2}.ware small{font-weight:600;font-size:13px;opacity:.8;padding:2px 0;grid-column:2}.ware i{font:800 22px/1 "Avenir Next Condensed","Arial Narrow",sans-serif;grid-column:2}
+  .ware{position:relative}.ware u{position:absolute;left:7px;top:5px;font:800 15px/20px "Avenir Next Condensed","Arial Narrow",sans-serif;text-decoration:none;background:#12324a;color:#fffaf0;border-radius:7px;padding:0 6px}
+  .ware.an{background:#d9f8ff}.ware.l{background:#fff6c8}.ware.teuer{opacity:.5;box-shadow:none}
+  button.ware.ziel,button.ware:hover{background:#ffe08a}
+  .weiter{align-self:flex-end;margin:9px 0 4px;background:#e2492f;color:#fffaf0;font-size:22px}button.weiter.ziel,button.weiter:hover{background:#f26a4a}
+  @media (max-width:1080px){.regal{grid-template-columns:repeat(3,1fr)}}
+  @media (max-width:760px){.deck:has(.laden){padding:8px}.laden{padding:11px 10px 8px;border-width:4px;height:100%}.kopf{gap:6px;padding-right:0}.kopf h2{font-size:21px}.federn{font-size:21px;padding:4px 8px;border-width:3px}.federn.eier::after{content:" Eier"}.laden p{font-size:13.5px;line-height:1.3;margin:5px 0 7px}.kraft{white-space:normal}.faecher{display:grid;grid-template-columns:repeat(3,1fr);gap:7px 6px;margin-bottom:8px}button.fach{font-size:15px;padding:6px 2px}.regal{grid-template-columns:1fr;grid-auto-rows:auto;gap:8px}button.ware{padding:6px 9px;border-width:3px}.weiter{align-self:stretch;font-size:19px;padding:9px}}
+  @media (max-height:640px) and (min-width:761px){.deck:has(.laden){padding:8px}.laden{padding:8px 14px 6px}.kopf h2{font-size:24px}.federn{font-size:23px;padding:3px 10px}.laden p{margin:3px 0 6px;font-size:13px}.faecher{margin-bottom:7px}button.fach{padding:4px;font-size:15px}.regal{gap:7px;grid-auto-rows:auto}button.ware{padding:4px 8px}.ware b{font-size:14.5px}.ware small{font-size:11.5px}.ware i{font-size:18px}.weiter{font-size:17px;padding:5px 16px;margin-top:5px}}
+  .eck{position:absolute;z-index:4;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));margin:0;padding:7px 13px;font-size:19px;background:#fffaf0}
+  #flut{background:#5ad1ff;position:absolute;z-index:4;left:max(16px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));margin:0}
+  #waffe{position:absolute;z-index:4;right:max(16px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));margin:0;background:#fffaf0;font-size:16px;padding:11px 14px;max-width:48vw}
+  #leute{font-weight:700;color:#1f7288}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<canvas id="o"></canvas>
+<button class="eck" id="menueKnopf" aria-label="Spielmenü" hidden>☰</button>
+<button id="flut" hidden>Flutwelle!</button>
+<button id="waffe" hidden></button>
+<div class="deck" id="deck"><div class="tafel" id="tafel"></div></div>
+<script src="js/spiel.js"></script>
+<script src="js/moewen.js"></script>
+<script src="js/ausbau.js"></script>
+<script src="js/ton.js"></script>
+<script src="js/figuren.js"></script>
+<script src="js/ruestung.js"></script>
+<script src="js/kulisse.js"></script>
+<script src="js/bild.js"></script>
+<script src="js/spritze.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
