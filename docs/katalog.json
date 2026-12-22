@@ -1,6 +1,12 @@
 {
  "format": 1,
  "karten": {
+  "burn-rate": {
+   "titel": "Burn Rate",
+   "version": "0.3",
+   "datum": "2026-12-16",
+   "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/burn-rate.spiel.png"
+  },
   "fernlenker": {
    "titel": "Fernlenker",
    "version": "3.3",
@@ -18,6 +24,12 @@
    "version": "1.0",
    "datum": "2026-12-12",
    "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/handshake.spiel.png"
+  },
+  "hoehere-gewalt": {
+   "titel": "Höhere Gewalt",
+   "version": "0.7",
+   "datum": "2026-12-22",
+   "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/hoehere-gewalt-3d.spiel.png"
   },
   "kraxelschlange": {
    "titel": "Kraxelschlange",
@@ -114,6 +126,12 @@
    "version": "0.4",
    "datum": "2026-12-20",
    "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/wortschwall.spiel.png"
+  },
+  "zookeeper": {
+   "titel": "Zookeeper",
+   "version": "0.1",
+   "datum": "2026-12-19",
+   "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/zookeeper.spiel.png"
   }
  }
 }
