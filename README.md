@@ -21,7 +21,7 @@ Spiele bauen kann jeder, zum Beispiel mit Claude oder einer anderen KI. Wie das 
 
 **Übers Internet, mit Freunden woanders:** Der Gastgeber drückt **MULTIPLAYER → Freunde einladen → Woanders** und schickt den Link per WhatsApp & Co. (oder nennt den sechsstelligen Internet-Code). Wer den Link öffnet, gibt seinen Namen ein und ist in der Runde. Danach läuft alles wie im WLAN, Karten werden genauso mitgeschickt. Das braucht ebenfalls den Vermittler.
 
-Nach dem ersten Öffnen läuft alles auch ohne Internet, außer Karten, die es ausdrücklich brauchen (`"internet": true`, z. B. Handshake). Karten bleiben im Gerät gespeichert, nichts wird hochgeladen.
+Nach dem ersten Öffnen läuft alles auch ohne Internet, außer Karten, die es ausdrücklich brauchen (`"internet": true`). Karten bleiben im Gerät gespeichert, nichts wird hochgeladen.
 
 ## Was in diesem Projekt liegt
 
