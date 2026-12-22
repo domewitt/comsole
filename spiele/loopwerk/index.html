@@ -2,314 +2,186 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#101014">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#070707">
 <title>Loopwerk</title>
 <style>
-/*
-IDEE: Eine Loop-Station für alle. Man fängt mit einem Loop an (tippen, singen, tippen) und legt
-Spur um Spur obendrauf. Die Zeitleiste zeigt jede Spur als Zeile, jedes Feld ist eine Wiederholung:
-antippen schaltet sie an oder aus (immer, abwechselnd, jede 4., einmal). Oben liegen die Abschnitte
-(Strophe, Refrain …) als farbige Bänder. Daneben Beat und Pads zum Reintrommeln.
-LAYOUT (Handy zuerst): oben eine ruhige Zeile (Tempo, Tonart, Menü), in der Mitte Zeitleiste
-oder Pads, ganz unten im Daumenbereich Play und Aufnahme.
-Alles Seltene (Teil ändern/löschen, Tempo fein, Aufnahme-Länge) steckt in Blättern, die von unten kommen.
-Breit: Spuren und Pads nebeneinander. Die Seite scrollt nie, höchstens eine Liste in sich.
-FARBE: dunkles Studio, jede Spur hat ihre Neonfarbe, Teile haben feste Farben.
-*/
-:root{color-scheme:dark;--bg:#101014;--p1:#1a1a21;--p2:#24242d;--rand:#33333f;--txt:#f3f2f7;--leise:#a3a0b0;--akz:#ff4f8b;--ok:#4dff9a;--rec:#ff3b3b;
- --intro:#5ad1ff;--strophe:#8cff6b;--refrain:#ff5ac8;--bridge:#ffb340;--ende:#b48cff;--knopf:48px}
-*{box-sizing:border-box;min-width:0}
-[hidden]{display:none!important}
-html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--txt);font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
-button{font:inherit;font-weight:700;color:inherit;background:var(--p2);border:1px solid var(--rand);border-radius:14px;min-height:var(--knopf);padding:0 16px;cursor:pointer;touch-action:manipulation;white-space:nowrap}
-button:active{transform:scale(.97)}
-button.an{background:#fff;color:#111;border-color:#fff}
-:focus{outline:none}
-:focus-visible{outline:3px solid #fff!important;outline-offset:2px}
-input[type=text],input[type=search]{font:inherit;color:var(--txt);background:#0b0b0f;border:1px solid var(--rand);border-radius:14px;min-height:var(--knopf);padding:0 14px;width:100%;-webkit-user-select:text;user-select:text}
-input[type=range]{width:100%;height:36px;accent-color:var(--akz)}
-small,.leise{color:var(--leise)}
+/* Loopwerk: Hier baut man Loops und daraus einen Song.
+   In der Mitte steht das Rad mit fester Nadel, jeder Ring ist ein Loop. Kacheln schalten Band und Loops im gewählten Teil,
+   darunter liegt der Song aus Teilen, ganz unten die drei Wege zu neuen Loops. Alles Seltene kommt als Lade von unten.
+   Bausteine: projekt.js (Stand, Speicher, alte Songs), ton.js (Fassung, Spieler, Export), aufnahme.js, schneiden.js, spielen.js, zusammen.js (Runde), buehne.js (Bild, Bedienung).
+   Aus dem Probenraum: geruest, arrangeur, klaenge, rechenklang, klang, spuren, dehnen, trenner, netz, takt, akkord, hintergrund.
+   Optik wie der Probenraum: Schwarz und Weiß. Farbe haben nur die Loops. */
+:root { color-scheme: dark; --schwarz: #070707; --feld: #161616; --linie: rgba(255,255,255,.14); --linie2: rgba(255,255,255,.28); --weiss: #f5f5f3; --grau: #9a9a96; --rot: #ff3b30;
+  font-size: clamp(14px, 1vmin + 9px, 21px); }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body { background: radial-gradient(ellipse at 50% -10%, #1a1a1a, transparent 60%) var(--schwarz); color: var(--weiss); font: 500 1rem/1.35 "Inter", "SF Pro Display", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-feature-settings: "tnum"; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+p { margin: 0; }
+h1, h2 { margin: 0; font-weight: 700; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+h1 { font-size: 1.15rem; } h2 { font-size: 1.25rem; }
+.leise { color: var(--grau); font-size: .85rem; }
+.etikett { color: var(--grau); font-size: .85rem; font-weight: 600; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; min-height: 44px; min-width: 44px; padding: .4rem 1rem; border: 1px solid var(--linie2); border-radius: 999px; background: transparent; font-weight: 600; touch-action: manipulation; white-space: nowrap; }
+@media (hover: hover) { button:hover { border-color: var(--weiss); } }
+button.haupt, button.an { background: var(--weiss); border-color: var(--weiss); color: var(--schwarz); }
+button.rot { background: var(--rot); border-color: var(--rot); color: #fff; }
+button.rotrand { border-color: var(--rot); color: #ff8a82; }
+button.still { border-color: transparent; color: var(--grau); }
+button:disabled { opacity: .3; cursor: default; }
+button svg { width: 1.2em; height: 1.2em; fill: currentColor; vertical-align: -.2em; }
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--weiss); outline-offset: 2px; }
+input[type=text] { min-width: 0; flex: 1 1 10rem; min-height: 44px; padding: .4rem 1rem; border: 1px solid var(--linie2); border-radius: 999px; background: rgba(255,255,255,.05); user-select: text; -webkit-user-select: text; }
+input[type=range] { width: 100%; height: 44px; accent-color: var(--weiss); }
 
-#app{height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;gap:10px;
- padding:calc(8px + env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+.seite { height: 100dvh; max-width: 78rem; margin: 0 auto; display: flex; flex-direction: column; gap: .7rem;
+  padding: calc(.7rem + env(safe-area-inset-top)) calc(1rem + env(safe-area-inset-right)) calc(.7rem + env(safe-area-inset-bottom)) calc(1rem + env(safe-area-inset-left)); }
+.kopf { display: flex; align-items: center; gap: .6rem; flex: none; }
+.kopf h1 { flex: 1; min-width: 0; }
+/* Mit Maus liegt oben links der Pausenknopf der CoMsole */
+@media (hover: hover) and (pointer: fine) { .kopf { padding-left: 3.2rem; } }
+#leute { display: flex; gap: .3rem; }
+#leute span { min-width: 1.8rem; height: 1.8rem; padding: 0 .5rem; border: 1px solid var(--linie2); border-radius: 1rem; display: inline-flex; align-items: center; gap: .3rem; font-size: .85rem; font-weight: 700; }
+#leute small { font-weight: 500; color: var(--grau); }
+@media (max-width: 34rem) { #leute small { display: none; } }
 
-/* Kopf: nur Name, Tempo, Tonart, Menü */
-.kopf{display:flex;align-items:center;gap:8px}
-.logo{font-weight:900;letter-spacing:.12em;font-size:17px;margin-right:auto;display:flex;align-items:center;gap:8px;white-space:nowrap}
-.logo i{width:22px;height:22px;flex:0 0 auto;border-radius:50%;border:4px solid var(--akz);border-right-color:transparent}
-.laeuft .logo i{animation:dreh 1s linear infinite}
-@keyframes dreh{to{transform:rotate(360deg)}}
-.pille{border-radius:24px;padding:0 14px;display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
-.pille small{font-size:12px;font-weight:700;letter-spacing:.06em}
-#spieler{display:flex;gap:4px}
-#spieler span{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:800;color:#111}
-
-/* Mitte */
-.haupt{display:grid;grid-template-columns:1.5fr 1fr;gap:10px;min-height:0}
-.flaeche{background:var(--p1);border:1px solid var(--rand);border-radius:18px;padding:10px;min-height:0;display:flex;flex-direction:column;gap:10px}
-.flaeche h2{margin:0;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--leise);display:flex;align-items:center;gap:8px;white-space:nowrap}
-.flaeche h2 span{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:600;overflow:hidden;text-overflow:ellipsis}
-
-/* Zeitleiste: links die Namen (bleiben stehen), oben die Abschnitte (bleiben stehen) */
-#zeit{flex:1;min-height:0;overflow:auto;position:relative;margin:-4px;padding:4px;scrollbar-width:thin;overscroll-behavior:contain}
-.zinnen{position:relative;min-height:100%}
-.zband{position:sticky;top:0;z-index:4;height:56px;background:var(--p1)}
-.zecke{position:sticky;left:0;z-index:5;width:var(--nw);height:56px;display:flex;align-items:center;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--leise);background:var(--p1);padding-left:4px}
-.zab{position:absolute;top:4px;height:48px;min-height:0;padding:2px 8px 2px 12px;border-radius:12px;text-align:left;background:var(--p2);border:2px solid var(--p2);overflow:hidden;line-height:1.1;display:flex;flex-direction:column;justify-content:center}
-.zab::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--c)}
-.zab b{font-size:15px;overflow:hidden;text-overflow:ellipsis}.zab small{font-size:12px;font-weight:600}
-.zab.wahl{border-color:var(--c);background:color-mix(in srgb,var(--c) 18%,var(--p2))}
-.zab.wahl small::after{content:" · ✎";color:var(--c)}
-.zab .lauf{position:absolute;left:0;bottom:0;height:4px;background:var(--c);width:0}
-.zab.neu{width:48px;padding:0;text-align:center;border:2px dashed var(--rand);background:transparent;font-size:22px;color:var(--leise);display:grid;place-items:center}
-.zab.neu::before{display:none}
-.zwahl{position:absolute;top:56px;bottom:0;background:rgba(255,255,255,.045);border-left:1px solid rgba(255,255,255,.15);border-right:1px solid rgba(255,255,255,.15);pointer-events:none}
-.zz{position:relative;display:flex;height:58px;margin-top:6px}
-.zn{position:sticky;left:0;z-index:3;flex:0 0 var(--nw);width:var(--nw);height:58px;min-height:0;padding:4px 30px 4px 10px;border-radius:12px;text-align:left;display:flex;flex-direction:column;justify-content:center;line-height:1.15;
- background:color-mix(in srgb,var(--c) 20%,#1c1c23);border:2px solid color-mix(in srgb,var(--c) 55%,transparent);overflow:hidden}
-.zn b{font-size:14px;overflow:hidden;text-overflow:ellipsis}.zn small{font-size:12px;font-weight:600;color:var(--leise)}
-.zn .wer{position:absolute;right:8px;bottom:8px;width:9px;height:9px;border-radius:50%}
-.zz .zahn{position:sticky;z-index:4;left:calc(var(--nw) - 32px);margin-left:-32px;align-self:flex-start;flex:0 0 32px;width:32px;height:34px;min-height:0;padding:0;border:0;background:transparent;font-size:17px;opacity:.85}
-.zb{position:relative;flex:0 0 auto;width:calc(100% - var(--nw));height:58px}
-.zf{position:absolute;top:0;height:58px;min-height:0;padding:0;border-radius:10px;border:2px solid color-mix(in srgb,var(--c) 45%,transparent);background-color:transparent;background-repeat:no-repeat;background-position:2px center;opacity:.55}
-.zf.an{background-color:var(--c);border-color:var(--c);opacity:1;box-shadow:0 0 14px color-mix(in srgb,var(--c) 40%,transparent)}
-.zz.stumm .zf.an{background-color:color-mix(in srgb,var(--c) 30%,#222);box-shadow:none}
-.zz.stumm .zn{opacity:.6}
-.zneu .zn{border:2px dashed var(--rand);background:transparent;color:var(--leise)}
-#kopfLinie{position:absolute;top:56px;bottom:0;left:0;width:2px;background:#fff;box-shadow:0 0 8px #fff;z-index:2;pointer-events:none;display:none}
-.zleer{display:flex;flex-direction:column;gap:14px;align-items:stretch;justify-content:center;min-height:100%;padding:8px;text-align:center}
-.zleer p{margin:0;color:var(--leise);font-size:15px}
-.riesig{min-height:96px;font-size:22px;border-radius:22px;box-shadow:0 0 30px rgba(255,59,59,.35)}
-.quellen.klein{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
-.quellen.klein button{min-height:70px}
-.tasten{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.tasten button{min-height:84px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:20px;touch-action:none}
-.tasten button small{font-size:11px;opacity:.5}
-.tasten button.hau{background:var(--akz);border-color:var(--akz);color:#fff}
-.rollwand{flex:0 0 auto;position:relative;overflow-x:auto;overflow-y:hidden;background:#0b0b0f;border-radius:12px;border:1px solid var(--rand)}
-.rolle{display:block;touch-action:none;cursor:crosshair}
-#rollLinie{position:absolute;left:0;top:0;bottom:0;width:2px;background:#fff;opacity:.8;pointer-events:none;display:none}
-.noteknopf b{min-width:54px;text-align:center}
-.noteknopf button{min-width:44px;padding:0 10px}
-
-.stile{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:3px;margin:-3px}
-.stile::-webkit-scrollbar{display:none}
-.stile button{flex:0 0 auto;border-radius:24px;min-height:44px}
-.stufe{display:flex;align-items:center;gap:6px}
-.stufe span{font-size:14px;color:var(--leise);margin-right:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.stufe button{min-height:40px;padding:0 12px;font-size:15px}
-#pads{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:minmax(48px,1fr);gap:8px;flex:1 0 auto}
-#fPads{overflow-y:auto}
-.pad{min-height:0;height:100%;padding:0 4px;border-radius:14px;font-size:15px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:#1f1f27;border:1px solid #35353f;transition:background .08s;white-space:normal}
-.pad small{font-size:11px;opacity:.5}
-.pad.dj{background:#221a2a;border-color:#40304d}
-.pad.hau{background:#fff;color:#111;transition:none}
-.padwerk{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.padwerk button{min-height:44px;padding:0 6px;font-size:14px}
-#padRec.an{background:var(--rec);border-color:var(--rec);color:#fff}
-
-/* Reiter (nur Handy hoch) und Transport ganz unten */
-.reiter{display:none;background:var(--p1);border-radius:16px;padding:4px;gap:4px}
-.reiter button{flex:1;border:0;background:transparent;min-height:44px}
-.reiter button.an{background:var(--p2);color:var(--txt);box-shadow:inset 0 0 0 2px #fff}
-.transport{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px}
-.modus{display:flex;background:var(--p1);border-radius:16px;padding:4px;gap:4px;justify-self:start}
-.modus button{border:0;background:transparent;min-height:44px;padding:0 14px}
-.modus button.an{background:#fff;color:#111}
-#play{width:72px;height:72px;border-radius:50%;font-size:28px;padding:0;background:var(--ok);color:#06130b;border:0;box-shadow:0 0 0 4px rgba(77,255,154,.18)}
-.laeuft #play{background:#fff;box-shadow:0 0 0 4px rgba(255,255,255,.15)}
-#rec{justify-self:end;height:60px;border-radius:30px;padding:0 18px 0 14px;display:flex;align-items:center;gap:8px;color:var(--txt)}
-#rec i{width:22px;height:22px;border-radius:50%;background:var(--rec);display:inline-block}
-#rec.an{background:var(--rec);border-color:var(--rec);animation:puls .8s ease-in-out infinite alternate}
-#rec.an i{background:#fff;border-radius:4px}
-@keyframes puls{to{box-shadow:0 0 22px var(--rec)}}
-
-/* Hinweis, Aufnahme-Band */
-#hinweis{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);background:#fff;color:#111;padding:12px 18px;border-radius:16px;font-weight:650;width:max-content;max-width:min(92vw,520px);text-align:center;z-index:50;box-shadow:0 8px 30px rgba(0,0,0,.6);opacity:0;transition:opacity .25s;pointer-events:none}
-#hinweis.da{opacity:1}
-#aufnahmeBand{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));padding:12px 22px;border-radius:28px;text-align:center;background:var(--rec);color:#fff;font-weight:800;font-size:17px;z-index:40;box-shadow:0 0 24px rgba(255,59,59,.6);cursor:pointer;width:max-content;max-width:94vw}
-#aufnahmeBand b{display:block;font-size:44px;line-height:1.05}
-
-/* Blätter (kommen von unten) */
-.blatt{position:fixed;inset:0;z-index:30;background:rgba(5,5,8,.72);display:grid;place-items:end center;padding-top:env(safe-area-inset-top)}
-.blatt>div{width:min(680px,100%);max-height:calc(100dvh - 12px - env(safe-area-inset-top));overflow-y:auto;background:var(--p1);border:1px solid var(--rand);border-bottom:0;border-radius:22px 22px 0 0;
- padding:16px max(16px,env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:14px}
-.blatt h3{margin:0;font-size:20px;display:flex;align-items:center;gap:8px}
-.blatt h3 button{margin-left:auto;width:var(--knopf);padding:0}
-.blatt h4{margin:2px 0 -4px;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--leise)}
-.blatt h4 small{text-transform:none;letter-spacing:0;font-weight:500}
-.reihe{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.wahlen{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:8px}
-.wahlen button{padding:4px 6px;font-size:15px;white-space:normal;line-height:1.1}
-.quellen{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-.quellen button{min-height:86px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left;gap:4px;padding:10px 14px;white-space:normal}
-.quellen button b{font-size:17px}.quellen button small{font-weight:500;font-size:13px}
-.spieler-box{position:relative;width:100%;aspect-ratio:16/9;max-height:36dvh;background:#000;border-radius:14px;overflow:hidden}
-.spieler-box iframe,.spieler-box>div{position:absolute;inset:0;width:100%;height:100%;border:0}
-.spieler-box.sc{aspect-ratio:auto;height:166px}
-#welle{width:100%;height:150px;background:#0b0b0f;border-radius:14px;touch-action:none;display:block}
-.treffer{display:flex;flex-direction:column;gap:8px}
-.treffer>div{display:flex;gap:8px;align-items:center;background:var(--p2);border-radius:14px;padding:6px 8px}
-.treffer>div>span{flex:1;line-height:1.25;white-space:normal}.treffer small{display:block;font-size:12px}
-.tonarten{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
-.tonarten button{padding:0}
-.chips{display:flex;gap:8px;flex-wrap:wrap}
-.chips button{border-radius:24px}
-.zeile{display:flex;align-items:center;gap:12px}.zeile>span{min-width:96px;color:var(--leise);font-size:15px}
-.gross{min-height:60px;font-size:18px;width:100%}
-.akz{background:var(--akz);border-color:var(--akz);color:#fff}
-.rot{background:var(--rec);border-color:var(--rec);color:#fff}
-.zahl{font-size:56px;font-weight:900;text-align:center;font-variant-numeric:tabular-nums;line-height:1}
-.zahl small{display:block;font-size:14px;font-weight:700;letter-spacing:.1em}
-.credits{font-size:15px;line-height:1.5;white-space:normal}.credits a{color:var(--intro)}
-
-/* Handy hoch: Reiter statt nebeneinander */
-@media (max-aspect-ratio:1/1){
- .haupt{grid-template-columns:1fr}
- .haupt>.flaeche{display:none}.haupt>.flaeche.sicht{display:flex}
- .reiter{display:flex}
+/* Bühne: schmal untereinander, breit Rad neben Kacheln */
+#s-buehne { display: grid; grid-template: auto minmax(11rem, 40dvh) auto minmax(0, 1fr) auto auto / minmax(0, 1fr); grid-template-areas: "kopf" "rad" "band" "kacheln" "song" "wege"; }
+#s-buehne .kopf { grid-area: kopf; }
+.radfeld { grid-area: rad; position: relative; min-height: 0; }
+#rad { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: manipulation; }
+#mitte { position: absolute; left: 50%; top: 50%; width: min(24%, 6.4rem); min-width: 3.6rem; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; border: 0; padding: 0; background: var(--weiss); color: var(--schwarz); display: grid; place-items: center; }
+.radfeld { container-type: size; }
+#mitte { width: clamp(3.4rem, 27cqmin, 8rem); }
+#mitte svg { width: 42%; height: 42%; margin: 0; display: block; }
+#mitte-bild { display: grid; place-items: center; width: 100%; height: 100%; }
+#zahl { position: absolute; font-size: 2.2rem; font-weight: 800; }
+#mitte.zaehlt #mitte-bild { visibility: hidden; }
+#stand, #tipp { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font-size: .9rem; font-weight: 600; pointer-events: none; text-shadow: 0 0 6px #000, 0 0 6px #000, 0 0 12px #000; }
+#tipp { color: var(--grau); }
+#stand:not(:empty) + #tipp { display: none; }
+.bandzeile { grid-area: band; display: flex; gap: .5rem; }
+.bandzeile #b-stil { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+#kacheln { grid-area: kacheln; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); grid-auto-rows: 4rem; gap: .5rem; align-content: start; padding: 3px; margin: -3px; overscroll-behavior: contain; }
+.kachel { --c: #fff; position: relative; display: flex; border: 1px solid var(--linie); border-radius: 14px; background: var(--feld); overflow: hidden; }
+.kachel button { border: 0; border-radius: 0; min-height: 0; }
+.kachel button:focus-visible { outline-offset: -3px; border-radius: 13px; }
+.haupt-k { flex: 1; min-width: 0; text-align: left; padding: .4rem 0 .4rem .85rem; display: flex; flex-direction: column; justify-content: center; }
+.haupt-k b, .haupt-k small { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.haupt-k b { font-size: .95rem; } .haupt-k small { color: var(--grau); font-size: .78rem; font-weight: 500; }
+.mehr-k { width: 44px; padding: 0; color: var(--grau); font-size: 1.2rem; }
+.kachel.an { background: var(--c); color: #0a0a0a; border-color: var(--c); }
+.kachel.an small, .kachel.an .mehr-k { color: rgba(0,0,0,.68); }
+.kachel:not(.an):not(.band)::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--c); }
+.kachel.stumm { opacity: .5; }
+.song { grid-area: song; display: flex; gap: .5rem; align-items: stretch; }
+#folge { flex: 1; display: flex; gap: .4rem; overflow-x: auto; scrollbar-width: none; padding: 3px; margin: -3px; }
+#folge::-webkit-scrollbar { display: none; }
+.teil { position: relative; flex: none; border-radius: 12px; padding: .3rem .8rem; text-align: left; overflow: hidden; line-height: 1.2; }
+.teil b, .teil small { display: block; font-size: .88rem; } .teil small { font-size: .75rem; font-weight: 500; opacity: .7; }
+.teil i { position: absolute; left: 0; bottom: 0; height: 4px; width: 0; background: var(--weiss); }
+.teil:not(.laeuft) i { display: none; }
+.teil.laeuft { border-color: var(--weiss); }
+.wege { grid-area: wege; display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: .5rem; }
+.wege button { min-height: 3.6rem; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.2; padding: .3rem .4rem; min-width: 0; }
+.wege small { font-size: .75rem; font-weight: 500; opacity: .7; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+#b-rec { flex-direction: row; gap: .5rem; background: var(--weiss); color: var(--schwarz); border-color: var(--weiss); }
+#b-rec i { width: .8rem; height: .8rem; border-radius: 50%; background: var(--rot); flex: none; }
+#b-rec.rot { background: var(--rot); border-color: var(--rot); color: #fff; } #b-rec.rot i { background: #fff; border-radius: 2px; }
+@media (min-aspect-ratio: 11/10) {
+  #s-buehne { grid-template: auto auto minmax(0, 1fr) auto auto / minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "kopf kopf" "rad band" "rad kacheln" "song song" "wege wege"; column-gap: 1.4rem; }
 }
-/* Schmal: Spuren in zwei Spalten, Kopf ohne Schriftzug */
-@media (max-width:440px){
- .logo span{display:none}
- .modus button{padding:0 10px}
- #rec span{display:none} #rec{padding:0 18px}
-}
-/* Flach (Handy quer): alles etwas niedriger, Transport neben die Reiter */
-@media (max-height:520px){
- :root{--knopf:42px}
- #app{gap:6px}
- #play{width:56px;height:56px;font-size:22px}
- #rec{height:50px}
- .zz,.zn,.zb,.zf{height:48px}.zz{margin-top:4px}
- .zband,.zecke{height:48px}.zab{height:40px}.zwahl,#kopfLinie{top:48px}
- .riesig{min-height:64px;font-size:19px}
- .tasten button{min-height:56px}
- #pads{grid-template-columns:repeat(8,1fr);grid-auto-rows:minmax(44px,1fr);gap:6px}
- .haupt{grid-template-columns:1.2fr 1fr}
- .pad{font-size:12px;line-height:1.1;padding:0 2px;overflow:hidden}.pad small{display:none}
- .stufe span{display:none}
- .stile button,.stufe button,.padwerk button{min-height:38px}
- .flaeche{padding:8px;gap:8px}
-}
-#bild{position:fixed;inset:0;width:100%;height:100%;display:block}
+@media (max-height: 460px) { .seite { gap: .4rem; padding-top: .4rem; padding-bottom: .4rem; } .wege button { min-height: 44px; } .wege small { display: none; } #kacheln { grid-auto-rows: 3.3rem; } }
 
-/* Bühne: dieses Gerät ist ein Instrument (ganzer Bildschirm) */
-#buehne{position:fixed;inset:0;z-index:25;background:var(--bg);display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px;
- padding:calc(8px + env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
-.bkopf{display:flex;align-items:center;gap:8px}
-.bkopf .bname{border-radius:24px}
-.bfrei{flex:1}
-.bspur{font-size:13px;color:var(--leise);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bkopf .bplay{width:64px;font-size:22px;background:var(--akz);border-color:var(--akz)}
-.bkopf .brec.rot,.rot{background:var(--rec);border-color:var(--rec);color:#fff}
-.brett{display:flex;flex-direction:column;gap:10px;min-height:0}
-.brett .chips{flex:0 0 auto}
-.bt-tipp{text-align:center}
-.brett [data-ton],.brett [data-n],#saiten,#teller,#cut{touch-action:none}
-.bt-tasten{flex:1;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:1fr 1fr;gap:8px}
-.bt-tasten button,.bt-bass button{height:100%;font-size:26px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
-.bt-tasten button.grund,.bt-bass button.grund{border-color:var(--akz)}
-.bt-tasten button.hau,.bt-bass button.hau,.bt-pads button.hau{background:var(--akz);border-color:var(--akz);color:#fff}
-.bt-akkorde{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
-.bt-akkorde button{padding:0;font-size:17px;min-height:56px}
-.bt-saiten{flex:1;display:flex;flex-direction:column;justify-content:space-around;border-radius:18px;background:linear-gradient(90deg,#3b2a1c,#5a3f28 40%,#3b2a1c);border:1px solid var(--rand);padding:0 6px}
-.bt-saiten i{display:block;height:var(--d);background:linear-gradient(#eee,#999);border-radius:2px;box-shadow:0 2px 3px rgba(0,0,0,.5)}
-.bt-saiten i.schwing{animation:schwing .35s}
-@keyframes schwing{20%{transform:translateY(2px)}40%{transform:translateY(-2px)}60%{transform:translateY(1px)}80%{transform:translateY(-1px)}}
-.bt-bass{flex:1;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:1fr 1fr;gap:8px}
-.bt-bass button{background:linear-gradient(#2a2a33,#1d1d24);border-width:2px}
-.bt-bass button small{font-size:13px}
-.bt-pads{flex:1;display:grid;grid-template-columns:repeat(2,1fr);grid-auto-rows:1fr;gap:10px}
-.bt-pads button{height:100%;font-size:20px;border-radius:18px;white-space:normal}
-.bt-pads.perk{grid-template-columns:repeat(3,1fr)}
-.bt-pads.perk button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:15px}
-.bt-pads.perk button span{font-size:30px}
-.bt-dj{flex:1;display:grid;grid-template-columns:1fr 84px;gap:10px;min-height:0}
-#teller{width:100%;height:100%;min-height:0}
-.bt-fader{display:flex;flex-direction:column;gap:10px}
-.bt-fader button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:26px;padding:0}
-.bt-fader button small{font-size:12px}
-#cut{flex:2}
-#cut.hau{background:var(--rec);border-color:var(--rec)}
-.bt-mikro{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.bt-riesig{height:100%;min-height:140px;font-size:28px;border-radius:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;flex:1}
-.bt-riesig small{font-size:14px;color:inherit;opacity:.8}
-.brett .wahlen{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-@media (orientation:landscape){
- .bt-tasten{grid-template-columns:repeat(8,1fr);grid-template-rows:1fr}
- .bt-bass{grid-template-columns:repeat(8,1fr);grid-template-rows:1fr}
- .bt-pads{grid-template-columns:repeat(4,1fr)}
- .bt-pads.perk{grid-template-columns:repeat(5,1fr)}
- .bt-dj{grid-template-columns:1fr 110px}
-}
-.rollen button b{font-size:17px}
-#spieler span{position:relative}
-#spieler span i{position:absolute;right:-6px;bottom:-6px;font-style:normal;font-size:13px}
-/* Griff zum Langziehen eines Loops */
-.zf .griff{position:absolute;right:-2px;top:0;bottom:0;width:22px;display:grid;place-items:center;font-style:normal;font-weight:900;color:#111;background:rgba(255,255,255,.35);border-radius:0 8px 8px 0;touch-action:none;cursor:ew-resize}
-/* Bildschirm-Gerät: nur die Zeitleiste, groß */
-body.bildschirm .reiter,body.bildschirm .transport,body.bildschirm #fPads,body.bildschirm #bpmKnopf,body.bildschirm #tonart{display:none!important}
-body.bildschirm #app{grid-template-rows:auto minmax(0,1fr)}
-body.bildschirm .haupt{grid-template-columns:1fr!important}
-body.bildschirm #fSpuren{display:block!important}
-body.auf-buehne #hinweis{top:auto;bottom:calc(16px + env(safe-area-inset-bottom))}
-#eckeBand{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));z-index:27;display:flex;align-items:center;gap:6px;padding:4px 4px 4px 14px;border-radius:26px;background:#2b2140;border:1px solid #6b4fd8;box-shadow:0 6px 20px rgba(0,0,0,.5);font-weight:750;font-size:14px;width:max-content;max-width:96vw}
-#eckeBand button{min-height:40px;border-radius:20px;padding:0 12px;font-size:14px}
-#eckeBand button[data-a="eckeTeilen"]{background:#6b4fd8;border-color:#6b4fd8}
-body.auf-buehne #eckeBand{display:none}
-#bsZurueck{display:none}
-body.bildschirm #bsZurueck{display:block;position:fixed;top:calc(8px + env(safe-area-inset-top));right:10px;z-index:20}
-body.bildschirm #menue{display:none}
+/* Spielen */
+#sp-arten, #sp-wahl, .reihe { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+#sp-brett { flex: 1; min-height: 0; display: grid; gap: .45rem; touch-action: none; }
+#sp-brett button { min-height: 0; height: 100%; border-radius: 14px; background: var(--feld); touch-action: none; padding: .2rem; overflow: hidden; text-overflow: ellipsis; }
+#sp-brett.b-tasten { grid-template: repeat(2, minmax(0, 1fr)) / repeat(8, minmax(0, 1fr)); }
+#sp-brett.b-bass { grid-template: repeat(2, minmax(0, 1fr)) / repeat(4, minmax(0, 1fr)); }
+#sp-brett.b-drums { grid-template-columns: repeat(auto-fit, minmax(5.4rem, 1fr)); grid-auto-rows: minmax(0, 1fr); }
+@media (max-width: 34rem) and (orientation: portrait) { #sp-brett.b-tasten { grid-template: repeat(4, minmax(0, 1fr)) / repeat(4, minmax(0, 1fr)); } }
+#sp-brett .grund { border-color: var(--weiss); }
+#sp-brett .passt { background: #3a3a38; }
+#sp-brett button.hau, #sp-brett button.an { background: var(--weiss); color: var(--schwarz); }
+#sp-brett.b-gitarre { grid-template: auto minmax(0, 1fr) 4rem / minmax(0, 1fr); }
+.akkordwahl { display: flex; gap: .4rem; flex-wrap: wrap; } #sp-brett .akkordwahl button { height: 44px; padding: 0 .9rem; border-radius: 999px; }
+.saiten { display: grid; grid-template-rows: repeat(6, 1fr); border: 1px solid var(--linie); border-radius: 14px; background: var(--feld); touch-action: none; }
+.saiten i { align-self: center; height: var(--d); background: #cfcfca; pointer-events: none; }
+.saiten .schwing { animation: schwing .35s linear; }
+@keyframes schwing { 0%, 40%, 80% { transform: translateY(-2px); } 20%, 60% { transform: translateY(2px); } 100% { transform: none; } }
+.fuss { display: flex; gap: .5rem; align-items: center; flex: none; } .fuss .leise { flex: 1; text-align: center; min-width: 0; }
+#sp-play { width: 3.4rem; } #sp-rec { min-width: 9rem; }
+
+/* Aus einem Song */
+#sn-wahl, #sn-lied, #sn-mit { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: .8rem; }
+#sn-wahl { overflow-y: auto; }
+.gross { min-height: 4.6rem; border-radius: 16px; }
+#sn-mit { align-items: center; justify-content: center; } #sn-zeit { font-size: 4rem; font-weight: 700; line-height: 1; }
+.zeile { display: flex; gap: .4rem; width: 100%; } .breit { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; }
+#sn-liste { display: flex; flex-direction: column; gap: .4rem; }
+#sn-arbeit { font-size: .9rem; padding: .55rem 1rem; border-radius: 12px; background: linear-gradient(90deg, #3a3a38 calc(var(--p, 0) * 100%), var(--feld) 0); }
+#sn-takte { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 3.5rem; gap: .35rem; align-content: start; padding: 3px; margin: -3px; }
+@media (min-width: 760px) { #sn-takte { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+#sn-takte button { position: relative; border-radius: 10px; border-color: var(--linie); min-width: 0; min-height: 0; padding: .3rem .5rem; text-align: left; overflow: hidden; isolation: isolate; }
+#sn-takte button::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; height: var(--h); background: rgba(255,255,255,.13); }
+#sn-takte small { display: block; font-size: .72rem; font-weight: 500; opacity: .65; } #sn-takte b { font-size: .95rem; }
+#sn-takte .an::before { background: rgba(0,0,0,.14); }
+#sn-takte .jetzt { outline: 3px solid var(--rot); outline-offset: -3px; }
+
+/* Lade und Meldung */
+#lade { position: fixed; inset: 0; z-index: 5; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center; }
+#lade-innen { width: 100%; max-width: 44rem; max-height: min(76dvh, 46rem); overflow-y: auto; overscroll-behavior: contain; background: #111; border: 1px solid var(--linie); border-bottom: 0; border-radius: 22px 22px 0 0; padding: 0 1.1rem calc(1.2rem + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 1.1rem; }
+#lade-innen > * { flex: none; }
+.lade-kopf { position: sticky; top: 0; z-index: 1; background: #111; display: flex; align-items: center; gap: 1rem; padding: .9rem 0 .5rem; } .lade-kopf h2 { flex: 1; }
+.gruppe { display: flex; flex-direction: column; gap: .5rem; }
+.regler { display: grid; grid-template-columns: 6.5rem 1fr 5rem; gap: .8rem; align-items: center; } .regler b { text-align: right; } .regler span { color: var(--grau); font-weight: 600; font-size: .85rem; }
+#meldung { position: fixed; z-index: 9; left: 50%; top: calc(.6rem + env(safe-area-inset-top)); transform: translate(-50%, -1rem); max-width: min(92vw, 34rem); padding: .7rem 1.2rem; border-radius: 14px; background: var(--weiss); color: var(--schwarz); font-weight: 600; font-size: .95rem; text-align: center; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; }
+#meldung.da { opacity: 1; transform: translate(-50%, 0); }
+#karte { display: none; } body.karte > * { display: none !important; } body.karte > #karte { display: block !important; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
-<canvas id="bild" hidden></canvas>
+<main class="seite" id="s-buehne">
+  <header class="kopf"><h1>Loopwerk</h1><div id="leute"></div><button id="b-werte" aria-label="Tempo und Tonart"><span id="b-tempo"></span> · <span id="b-tonart"></span></button><button id="b-menue" aria-label="Menü">☰</button></header>
+  <div class="radfeld"><canvas id="rad" aria-hidden="true"></canvas><button id="mitte" aria-label="Abspielen"><span id="mitte-bild"></span><span id="zahl"></span></button><p id="stand" role="status"></p><p id="tipp">Play startet die Band. Dann hol dir deinen ersten Loop.</p></div>
+  <div class="bandzeile"><button id="b-stil"></button><button id="b-wuerfel">Überrasch mich</button></div>
+  <div id="kacheln"></div>
+  <div class="song"><button id="b-song"></button><div id="folge"></div><button id="b-teil" aria-label="Neuer Teil">+ Teil</button></div>
+  <nav class="wege"><button id="b-rec"><i></i><span>Aufnehmen</span></button><button id="b-schneiden">Aus Song<small>schneiden</small></button><button id="b-spielen">Spielen<small>Instrumente</small></button></nav>
+</main>
 
-<div id="app">
- <header class="kopf">
-  <div class="logo"><i></i><span>LOOPWERK</span></div>
-  <div id="spieler"></div>
-  <button id="bpmKnopf" class="pille" aria-label="Tempo">100 <small>BPM</small></button>
-  <button id="tonart" class="pille">C-Dur</button>
-  <button id="menue" aria-label="Menü" style="width:var(--knopf);padding:0">☰</button>
- </header>
+<section class="seite" id="s-spielen" hidden>
+  <header class="kopf"><h1>Spielen</h1><button id="sp-zu">Zur Bühne</button></header>
+  <div id="sp-arten"></div><div id="sp-wahl"></div><div id="sp-brett"></div>
+  <div class="fuss"><button id="sp-play" aria-label="Abspielen oder stoppen"></button><span id="sp-stand" class="leise"></span><button id="sp-rec">Aufnehmen</button></div>
+</section>
 
- <main class="haupt">
-  <section class="flaeche sicht" id="fSpuren">
-   <div id="zeit" aria-label="Zeitleiste: Abschnitte und Spuren"></div>
-  </section>
-  <section class="flaeche" id="fPads">
-   <div class="stile" id="stile"></div>
-   <div class="stufe" id="stufe"><span id="stufeInfo">Beat</span><button data-s="0">Aus</button><button data-s="1">Leicht</button><button data-s="2">Voll</button></div>
-   <div id="pads"></div>
-   <div class="padwerk">
-    <button id="padRec">● Rec</button>
-    <button id="padRaster" class="an">Im Takt</button>
-    <button id="padZurueck">↶ Zurück</button>
-    <button id="padLeer">Leeren</button>
-   </div>
-  </section>
- </main>
+<section class="seite" id="s-schneiden" hidden>
+  <header class="kopf"><h1 id="sn-titel">Aus einem Song</h1><span id="sn-werte" class="leise"></span><button id="sn-zu">Zurück</button></header>
+  <p id="sn-arbeit" role="status" hidden></p>
+  <div id="sn-wahl">
+    <button id="sn-datei" class="gross haupt">Audiodatei öffnen</button>
+    <button id="sn-mikro" class="gross">Mit dem Mikrofon mitschneiden</button>
+    <button id="sn-tab" class="gross">Ton eines Browser-Tabs mitschneiden</button>
+    <p class="leise">Loopwerk hört Takt und Akkorde und trennt Gesang, Begleitung, Bass und Schlagzeug. Alles bleibt auf diesem Gerät. Eine kurze Datei unter 15 Sekunden wird gleich ein Loop.</p>
+    <div id="sn-zuletzt"><p class="etikett">Schon zerlegt</p><div id="sn-liste"></div></div>
+  </div>
+  <div id="sn-mit" hidden><p>Nimmt auf</p><p id="sn-zeit">0:00</p><button id="sn-fertig" class="haupt">Fertig</button></div>
+  <div id="sn-lied" hidden><div id="sn-spuren" class="reihe"></div><div id="sn-takte"></div><div id="sn-laengen" class="reihe"></div><div class="fuss"><button id="sn-hoeren" style="flex:1">Anhören</button><button id="sn-nimm" class="haupt" style="flex:1.4">Als Loop nehmen</button></div></div>
+</section>
 
- <nav class="reiter"><button id="rSpuren" class="an">Loops</button><button id="rPads">Beat &amp; Pads</button></nav>
-
- <footer class="transport">
-  <div class="modus"><button id="modusTeil" class="an">Teil</button><button id="modusSong">Song</button></div>
-  <button id="play" aria-label="Abspielen">▶</button>
-  <button id="rec" aria-label="Aufnehmen mit Mikrofon"><i></i><span>Aufnehmen</span></button>
- </footer>
-</div>
-
-<div id="aufnahmeBand" hidden></div>
-<div id="eckeBand" hidden></div>
-<div id="hinweis" role="status"></div>
-<div id="blaetter"></div>
-
-<script src="dsp.js"></script>
-<script src="klang.js"></script>
-<script src="app.js"></script>
-<script src="instrumente.js"></script>
+<div id="lade" hidden><div id="lade-innen" role="dialog" aria-modal="true"></div></div>
+<div id="meldung" role="status"></div>
+<input type="file" id="datei" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac" hidden>
+<canvas id="karte"></canvas>
+<script>const ADRESSE = new URLSearchParams(location.search), STUMM = ADRESSE.has('stumm');</script>
+<script src="geruest.js"></script><script src="arrangeur.js"></script><script src="rechenklang.js"></script><script src="klaenge.js"></script>
+<script src="dsp.js"></script><script src="schlagwerk.js"></script><script src="trenner.js"></script>
+<script src="projekt.js"></script><script src="ton.js"></script><script src="aufnahme.js"></script><script src="schneiden.js"></script><script src="spielen.js"></script><script src="zusammen.js"></script><script src="buehne.js"></script>
 </body>
 </html>
