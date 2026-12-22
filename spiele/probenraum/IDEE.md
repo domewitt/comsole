@@ -1,6 +1,6 @@
 # Probenraum: Aufbau
 
-Stand 0.25, 23.12.2026.
+Stand 0.26, 23.12.2026.
 
 ## Die Idee
 
