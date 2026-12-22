@@ -98,6 +98,10 @@ input::placeholder, textarea::placeholder { color: var(--dunkelgrau); }
 .song > button:first-child span:last-child { color: var(--grau); font-weight: 500; font-size: .85rem; }
 .song > button:last-child { border-color: transparent; color: var(--grau); }
 .listen { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1.4rem; flex: none; align-items: start; }
+#s-tab { overflow-y: auto; } #s-tab > * { flex: none; } #t-eingabe { display: flex; flex-direction: column; gap: .7rem; } #t-eingabe[hidden], #t-lauf[hidden], #t-los[hidden] { display: none; } #t-eingabe input { flex: 1; min-width: 0; }
+#t-liste { display: flex; flex-direction: column; gap: .5rem; } #t-liste .wartet { align-items: center; } #t-liste .wartet b { flex: 1; } #t-liste .dran { border-color: var(--f0); }
+#t-video { display: none; width: min(100%, calc(46vh * 16 / 9)); aspect-ratio: 16 / 9; } #t-video.an { display: block; } #t-video iframe { width: 100%; height: 100%; border: 0; border-radius: 14px; }
+#t-lauf { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; } #t-zeit { font-size: 1.35rem; font-variant-numeric: tabular-nums; } #t-pegel { flex: 1; min-width: 6rem; height: 8px; border-radius: 4px; background: var(--linie); overflow: hidden; } #t-pegel i { display: block; height: 100%; width: 0; background: var(--f0); }
 .hinweis { flex: none; display: flex; flex-direction: column; gap: .7rem; padding: 1rem 1.2rem; border: 1px solid var(--linie2); border-radius: var(--rund); background: var(--pult); }
 
 /* Die Kette: Songs als Karten, dazwischen der Ring mit dem Wort. Nur der Zeiger bewegt sich */
@@ -192,10 +196,20 @@ body.bild #bild { display: block; } body.bild #app { display: none; }
     <div class="hinweis" id="alt" hidden></div>
     <button id="einlegen"><b>Songs einlegen</b><span class="leise">Zwei oder mehr, MP3, M4A oder WAV. Die Reihenfolge änderst du später.</span></button>
     <div id="warte" hidden></div>
-    <div class="zeile"><button class="haupt" id="bauen" hidden></button><button id="beispiel">Beispiel anhören</button></div>
+    <div class="zeile"><button class="haupt" id="bauen" hidden></button><button id="youtube">Aus YouTube mitschneiden</button><button id="beispiel">Beispiel anhören</button></div>
     <div class="listen"><div class="feld" id="f-mixe"><span class="etikett">Deine Mixe</span><div class="liste" id="mixe"></div></div><div class="feld" id="f-songs"><span class="etikett">Deine Songs, der Reihe nach antippen</span><div class="liste" id="songs"></div></div></div>
     <p class="leise">Die Songs bleiben auf diesem Gerät. Nur Titel und Länge gehen an lrclib.net, um den Songtext zu finden.</p>
     <input type="file" id="datei" multiple accept="audio/*,video/mp4,.mp3,.m4a,.wav,.flac,.ogg,.json" hidden>
+  </section>
+
+  <section id="s-tab" hidden>
+    <div class="kopf"><button class="rund" id="t-zurueck" aria-label="Zurück">‹</button><h2>Aus YouTube mitschneiden</h2></div>
+    <div id="t-eingabe"><p class="leise">Jedes Video läuft einmal ganz durch, danach wird alles zerlegt. Beim Start „Diesen Tab“ wählen und den Ton anlassen.</p>
+      <form class="zeile fest" id="link-form"><input type="text" id="link" inputmode="url" placeholder="Link einfügen, gern mehrere" autocomplete="off"><button type="submit">Dazu</button></form></div>
+    <div id="t-liste"></div>
+    <div id="t-video"><div id="yt"></div></div>
+    <div id="t-lauf" hidden><b id="t-zeit">0:00</b><span id="t-pegel"><i></i></span><span class="leise" id="t-info"></span><button id="t-weiter">Song hier beenden</button><button id="t-aus">Aufhören</button></div>
+    <div class="zeile"><button class="haupt" id="t-los">Mitschneiden</button></div>
   </section>
 
   <section id="s-mix" hidden>
@@ -218,6 +232,6 @@ body.bild #bild { display: block; } body.bild #app { display: none; }
 <script src="geruest.js"></script><script src="arrangeur.js"></script><script src="rechenklang.js"></script><script src="klaenge.js"></script><script src="liedtext.js"></script><script src="kette.js"></script><script src="stimme.js"></script><script src="demo.js"></script>
 <script>const ADRESSE = new URLSearchParams(location.search), STUMM = ADRESSE.has('stumm');</script>
 <script src="trenner.js"></script><script src="ton.js"></script><script src="hoeren.js"></script>
-<script src="handshake.js"></script>
+<script src="mitschnitt.js"></script><script src="handshake.js"></script>
 </body>
 </html>

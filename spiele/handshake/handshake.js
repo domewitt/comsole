@@ -19,7 +19,7 @@ const vz = (n) => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n), komma = (x
    songs: kurze Liste { id, titel, bpm, tonart }, das Ganze liegt im Lager. mixe: gespeicherte Ketten. m: die offene Kette, L: ihre Songs, F: ihr Plan.
    wahl: { t: 'u' | 'g', i } = gewählter Übergang oder Song. warte: Dateien, die noch zerlegt werden. */
 let songs = lade('songs', []), mixe = lade('mixe', []).map((x) => (x.glieder ? x : { id: x.id, titel: x.titel, glieder: [x.a, x.b].map((id) => ({ uid: uid(), id })), ueber: [] })), m = null, L = {}, F = null, wahl = { t: 'u', i: 0 }, geaendert = false, ansicht = 's-start', warte = [], korb = [], auswahl = [];
-const kurz = (s) => ({ id: s.id, titel: s.titel, bpm: s.bpm, tonart: s.tonart, dauer: s.dauer, groesse: s.groesse }), S = (i) => L[m.glieder[i].id];
+const kurz = (s) => ({ id: s.id, titel: s.titel, bpm: s.bpm, tonart: s.tonart, dauer: s.dauer, groesse: s.groesse, video: s.video }), S = (i) => L[m.glieder[i].id];
 async function holeSong(id) {
   const s = await Ablage.hole(id).catch(() => null); if (s) return s; const d = Demo.liste.map((x) => x()).find((x) => x.id === id); if (!d) return null;
   Object.assign(d, await Lager.lege(id, await Demo.spiele(d)), { v: 0 }); delete d.silben; await Ablage.legeSicher(id, d); return d;
@@ -36,6 +36,7 @@ function zeigeStart() {
 function zeigeWarte() { const w = $('#warte'); w.hidden = !warte.length; w.replaceChildren(...warte.map((p) => { const z = el('div', 'wartet'), u = el('u'); u.style.width = p.anteil * 100 + '%'; z.append(el('b', '', p.titel), el('span', 'leise', p.text + (p.anteil > 0 ? ` · ${Math.round(p.anteil * 100)} %` : '')), u); return z; })); if (m && ansicht === 's-mix') zeichneKette(); }
 $('#einlegen').onclick = () => { audio(); $('#datei').click(); }; $('#datei').onchange = (e) => { const d = [...e.target.files]; e.target.value = ''; nimm(d); };
 addEventListener('dragover', (e) => { e.preventDefault(); $('#einlegen').classList.add('abgelegt'); }); addEventListener('dragleave', (e) => { if (!e.relatedTarget) $('#einlegen').classList.remove('abgelegt'); }); addEventListener('drop', (e) => { e.preventDefault(); $('#einlegen').classList.remove('abgelegt'); nimm([...e.dataTransfer.files]); });
+$('#youtube').onclick = () => zeigeTab();
 $('#bauen').onclick = () => { audio(); const x = auswahl; auswahl = []; baue(x); };
 $('#beispiel').onclick = async (e) => { const b = e.currentTarget; if (b.disabled) return; audio(); b.disabled = true; b.textContent = 'Die Band spielt ein …'; try { const d = Demo.liste.map((x) => x().id); for (const x of d) await holeSong(x); if (ansicht === 's-start') await baue(d, 'Beispiel'); } catch (f) { console.warn('Beispiel', f); melde('Das Beispiel ließ sich nicht laden.'); } finally { b.disabled = false; b.textContent = 'Beispiel anhören'; } };
 
@@ -54,12 +55,12 @@ async function haengeAn(id) { const s = await holeSong(id); if (!m || !s) return
 
 /* ---------- Mixe aus Handshake 1.1 ----------
    Sie liefen über YouTube-Videos, deren Ton sich nicht zerlegen lässt. Reihenfolge und Wörter bleiben, die Songs kommen als Datei dazu. */
-const alterMix = (d) => { if (!d || !Array.isArray(d.S) || !Array.isArray(d.T) || d.S.length < 2 || !d.S.every((s) => s?.title)) return null; return { titel: d.S.map((s) => String(s.title)), w: d.S.slice(1).map((_, i) => { const t = d.T[i] || {}, [a, b] = String(t.word || '').split(' → '); return { a: t.wA || a || '', b: t.wB || b || a || '', ta: +t.out || 0, tb: +t.in || 0 }; }) }; };
+const alterMix = (d) => { if (!d || !Array.isArray(d.S) || !Array.isArray(d.T) || d.S.length < 2 || !d.S.every((s) => s?.title)) return null; return { titel: d.S.map((s) => String(s.title)), video: d.S.map((s) => (/^[\w-]{11}$/.test(s.id) ? s.id : null)), w: d.S.slice(1).map((_, i) => { const t = d.T[i] || {}, [a, b] = String(t.word || '').split(' → '); return { a: t.wA || a || '', b: t.wB || b || a || '', ta: +t.out || 0, tb: +t.in || 0 }; }) }; };
 let alt = lade('alt-weg', false) ? null : alterMix(lade('hs5', null));
 function nimmAlt(d) { const p = d?.app === 'handshake' && alterMix(d); if (!p) return melde('Das ist keine Handshake-Datei.'); alt = p; localStorage.removeItem('alt-weg'); sichere('hs5', { S: d.S, T: d.T }); zeigeStart(); }
 function zeigeAlt() {
-  const x = $('#alt'); x.replaceChildren(); x.hidden = !alt; if (!alt) return; x.append(el('b', '', 'Dein Mix aus dem alten Handshake'), el('span', '', alt.titel.map((t, i) => (i ? `${alt.w[i - 1].a ? ` –„${alt.w[i - 1].a}“→ ` : ' → '}` : '') + t).join('')), el('span', 'leise', 'Er lief über YouTube-Videos, die sich nicht zerlegen lassen. Leg dieselben Songs als Datei ein, dann baut die Karte ihn mit deiner Reihenfolge und deinen Wörtern nach.'));
-  const z = el('div', 'zeile'); x.append(z); knopf(z, 'Songs dazu einlegen', () => $('#einlegen').click()); knopf(z, 'Ausblenden', () => { alt = null; sichere('alt-weg', true); zeigeStart(); });
+  const x = $('#alt'); x.replaceChildren(); x.hidden = !alt; if (!alt) return; x.append(el('b', '', 'Dein Mix aus dem alten Handshake'), el('span', '', alt.titel.map((t, i) => (i ? `${alt.w[i - 1].a ? ` –„${alt.w[i - 1].a}“→ ` : ' → '}` : '') + t).join('')), el('span', 'leise', 'Schneide die Videos einmal mit oder leg dieselben Songs als Datei ein. Dann baut die Karte ihn mit deiner Reihenfolge und deinen Wörtern nach.'));
+  const z = el('div', 'zeile'); x.append(z); if (kannTab && alt.video.every(Boolean)) knopf(z, 'Videos mitschneiden', () => zeigeTab(alt.titel.map((titel, i) => ({ id: alt.video[i], titel }))), 'haupt'); knopf(z, 'Songs als Datei einlegen', () => $('#einlegen').click()); knopf(z, 'Ausblenden', () => { alt = null; sichere('alt-weg', true); zeigeStart(); });
 }
 const worte = (t) => new Set(t.toLowerCase().replace(/\(.*?\)|official|video|music|remaster\w*|\d{4}/g, ' ').split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2)), aehnlichTitel = (a, b) => { const x = worte(a), y = worte(b); let n = 0; for (const w of x) if (y.has(w)) n++; return n / Math.max(1, Math.min(x.size, y.size)); };
 // Gehören die eingelegten Songs zum alten Mix, dann in dessen Reihenfolge und mit dessen Wörtern
@@ -94,7 +95,7 @@ function zeichneKette() {
 function insBild() { const k = $('#kette'), b = k.querySelector('.an'); if (b) k.scrollTo({ left: b.offsetLeft - k.clientWidth / 2 + b.offsetWidth / 2, behavior: 'smooth' }); }
 function waehle(t, i) { wahl = { t, i }; if (Spieler.schleife !== null && t === 'u') Spieler.schleife = i; zeichne(); insBild(); $('#feld').scrollTop = 0; springeZu(t === 'g' ? F.zeit(F.lagen[i].me) : vorUebergabe(i)); }
 const vorUebergabe = (i) => { const q = F.ueber[i].c - 2 * F.art, e = F.einsen.filter((x) => x <= Math.max(0, Math.min(q, F.lagen[i + 1].me - F.art))).pop() ?? 0; return F.zeit(e); };
-function dazuLade() { oeffneLade((i) => { ladeKopf(i, 'Songs dazu'); knopf(i, 'Dateien einlegen', () => { schliesseLade(); $('#datei').click(); }, 'haupt'); if (songs.length) { const g = gruppe(i, 'Schon zerlegt'); for (const s of songs) knopf(g, s.titel, () => { schliesseLade(); haengeAn(s.id); }); } }); }
+function dazuLade() { oeffneLade((i) => { ladeKopf(i, 'Songs dazu'); knopf(i, 'Dateien einlegen', () => { schliesseLade(); $('#datei').click(); }, 'haupt'); if (kannTab) knopf(i, 'Aus YouTube mitschneiden', () => zeigeTab()); if (songs.length) { const g = gruppe(i, 'Schon zerlegt'); for (const s of songs) knopf(g, s.titel, () => { schliesseLade(); haengeAn(s.id); }); } }); }
 
 /* ---------- Das Feld unter der Kette ---------- */
 function zeichneFeld() { const f = $('#feld'), t = f.contains(document.activeElement) ? document.activeElement.dataset.t : null, y = f.scrollTop, rx = f.querySelector('.stile')?.scrollLeft; f.replaceChildren(); (wahl.t === 'u' ? feldUebergang : feldSong)(f, wahl.i); f.scrollTop = y; if (rx && f.querySelector('.stile')) f.querySelector('.stile').scrollLeft = rx; if (t) f.querySelector(`[data-t="${CSS.escape(t)}"]`)?.focus({ preventScroll: true }); }
@@ -225,8 +226,8 @@ function springe(dx, dy) {
   for (const e of alle) { if (e === hier) continue; const b = e.getBoundingClientRect(), bx = b.left + b.width / 2, by = b.top + b.height / 2, vor = dx ? (bx - ax) * dx : (by - ay) * dy, quer = dx ? Math.abs(by - ay) : Math.max(0, b.left - ax, ax - b.right); if (vor <= 4) continue; const w = vor + quer * 2.5; if (w < wert) { wert = w; best = e; } }
   if (best) { best.focus({ preventScroll: true }); best.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 }
-function zurueck() { if (schliesseLade()) return; if (ansicht === 's-menue') menueZu(); else menueAuf(); }
-function taste(n) { if (n === 'A') return document.activeElement?.click?.(); if (n === 'B') return zurueck(); if (n === 'START') return ansicht === 's-menue' ? menueZu() : menueAuf(); if (ansicht !== 's-mix' || !$('#lade').hidden) return; const rueck = (d) => wahl.t === 'u' && schiebe(wahl.i, 'b', m.ueber[wahl.i].tb + d); ({ X: () => spielen(), Y: () => $('#schleife').click(), L: () => naechste(-1), R: () => naechste(1), LT: () => rueck(-0.02), RT: () => rueck(0.02) })[n]?.(); }
+function zurueck() { if (schliesseLade()) return; if (ansicht === 's-tab') return tabZurueck(); if (ansicht === 's-menue') menueZu(); else menueAuf(); }
+function taste(n) { if (n === 'A') return document.activeElement?.click?.(); if (n === 'B') return zurueck(); if (n === 'START') return ansicht === 's-tab' ? tabZurueck() : ansicht === 's-menue' ? menueZu() : menueAuf(); if (ansicht !== 's-mix' || !$('#lade').hidden) return; const rueck = (d) => wahl.t === 'u' && schiebe(wahl.i, 'b', m.ueber[wahl.i].tb + d); ({ X: () => spielen(), Y: () => $('#schleife').click(), L: () => naechste(-1), R: () => naechste(1), LT: () => rueck(-0.02), RT: () => rueck(0.02) })[n]?.(); }
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.target.tagName === 'TEXTAREA') { if (e.key === 'Escape') zurueck(); return; } if (e.target.tagName === 'INPUT') { if (e.key === 'Escape') zurueck(); else if (e.key !== 'ArrowDown') return; } const r = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (r) { e.preventDefault(); return springe(...r); }
   if (e.key === ' ' && ansicht === 's-mix' && $('#lade').hidden) { e.preventDefault(); return spielen(); } if (e.key === 'Escape' && !e.shiftKey) return $('#lade').hidden ? taste('START') : schliesseLade(); if (e.key === 'Backspace') zurueck(); if (e.key === 'l') taste('Y'); if (e.key === 'n') taste('R'); if (e.key === ',') taste('LT'); if (e.key === '.') taste('RT');
@@ -236,7 +237,7 @@ function pads(dt) {
   const pad = [...(navigator.getGamepads?.() || [])].find((p) => p && p.connected); if (!pad) return; const g = (i) => !!pad.buttons[i]?.pressed, K = { 0: 'A', 1: 'B', 2: 'X', 3: 'Y', 4: 'L', 5: 'R', 6: 'LT', 7: 'RT', 9: 'START' }; for (const i in K) { const x = g(+i); if (x && !vorher[i]) taste(K[i]); vorher[i] = x; }
   const sx = pad.axes[0] || 0, sy = pad.axes[1] || 0, dx = g(14) || sx < -0.5 ? -1 : g(15) || sx > 0.5 ? 1 : 0, dy = g(12) || sy < -0.5 ? -1 : g(13) || sy > 0.5 ? 1 : 0, r = `${dx},${dy}`; if (r === '0,0') { vorher.r = r; return; } if (r !== vorher.r) { wiederholung = 0.35; springe(dx, dx ? 0 : dy); } else if ((wiederholung -= dt) <= 0) { wiederholung = 0.12; springe(dx, dx ? 0 : dy); } vorher.r = r;
 }
-function bild(jetzt) { const dt = Math.min(0.1, (jetzt - letzte) / 1000); letzte = jetzt; pads(dt); if (Spieler.laeuft && ansicht === 's-mix') { Spieler.plane(); stelleZeiger(); } requestAnimationFrame(bild); }
+function bild(jetzt) { const dt = Math.min(0.1, (jetzt - letzte) / 1000); letzte = jetzt; pads(dt); zeigePegel(); if (Spieler.laeuft && ansicht === 's-mix') { Spieler.plane(); stelleZeiger(); } requestAnimationFrame(bild); }
 addEventListener('resize', () => { stelleZeiger(); for (const c of document.querySelectorAll('.welle canvas')) c.male?.(); });
 
 /* ---------- Kartenbild (?bild): Songs greifen ineinander wie Kettenglieder ---------- */
@@ -248,4 +249,4 @@ function kartenbild() {
   const n = 34, b = w / n, my = h * 0.53; for (let i = 0; i < n; i++) { const t = i / (n - 1), l = h * (0.06 + 0.2 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * 0.53 + 1))), f = [A, B, '#ff6fae'][t < 0.27 ? 0 : t < 0.41 ? i % 2 : t < 0.6 ? 1 : t < 0.74 ? 1 + i % 2 : 2]; g.fillStyle = f; g.beginPath(); g.roundRect(i * b + b * 0.18, my - l, b * 0.64, l * 2, b * 0.32); g.fill(); }
   g.font = `700 ${Math.round(w * 0.043)}px system-ui,sans-serif`; g.fillStyle = 'rgba(245,245,243,.85)'; g.fillText('Songs rein. Am gleichen Wort geht es weiter.', rand, h * 0.92);
 }
-if (ADRESSE.has('bild')) kartenbild(); else { zeigeStart(); requestAnimationFrame(bild); setTimeout(() => Klaenge.Klang.lade().catch(() => {}), 400); }
+if (ADRESSE.has('bild')) kartenbild(); else { tabKnoepfe(); zeigeStart(); requestAnimationFrame(bild); setTimeout(() => Klaenge.Klang.lade().catch(() => {}), 400); }
