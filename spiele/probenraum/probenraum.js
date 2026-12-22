@@ -421,6 +421,7 @@ const teilBei = (p) => song.teile.find((t) => p < t.bis * 16) || song.teile[song
 
 /* ---------- Blatt ---------- */
 let zeilen = [], zJetzt = -1, gerollt = -1, stelle = '';
+const buehne = { a: null, p: 0 };   // der Akkord, der gerade auf der Bühne steht
 function akkordKnopf(c) { const b = el('button', 'ak', Blatt.name(c.a, song.tonart, f.transpo)); b.dataset.p = c.p; b.onclick = (e) => { e.stopPropagation(); richte(c.p, b); }; return b; }
 function zeichneBlatt() {
   const box = $('#blatt'), oben = box.scrollTop; box.replaceChildren(); zeilen = []; zJetzt = gerollt = -1; stelle = '';
@@ -440,7 +441,13 @@ function zeichneBlatt() {
 /* ---------- Die Bühne: eine feste Stelle zum Hinschauen ----------
    Oben groß der Akkord von jetzt, rechts der nächste mit Countdown. Darunter läuft die Bahn durch eine feste rote Nadel:
    Ein Block ist ein Akkord, seine Breite ist seine Dauer, die Striche sind Schläge. Trifft eine Kante die Nadel, wird gewechselt. */
+const GRIFFARTEN = [['gitarre', 'Gitarre'], ['ukulele', 'Ukulele'], ['klavier', 'Klavier'], ['toene', 'Töne'], ['aus', 'Aus']];
 let griffArt = lade('griffbild', 'gitarre');
+// Welche Lage du für einen Akkord greifst, gemerkt je Instrument und klingendem Akkord. Gilt in allen Songs
+const griffWahl = lade('griffwahl', {});
+const griffSchluessel = (a, tr) => [griffArt === 'toene' ? 'klavier' : griffArt, mod12(a.r + tr), a.q || (a.m ? 'm' : '')].join('|');
+const lagen = (a, tr) => Blatt.lagenVon(griffArt, a, tr);
+const lageJetzt = (a, tr) => { const l = lagen(a, tr), w = griffWahl[griffSchluessel(a, tr)]; return l.find((g) => g.join() === w) || l[0]; };
 const akkordGross = (ziel_, a, tr) => { const t = Blatt.name(a, song.tonart, tr), m = /^([A-H][♯♭]?m?(?!aj))(.*)$/.exec(t) || [0, t, '']; if (ziel_.dataset.t === t) return; ziel_.dataset.t = t; ziel_.replaceChildren(m[1], el('small', '', m[2])); };
 // Lange Namen (A♯m7♭5) kleiner, damit nichts ineinanderläuft
 const passe = (e) => { const platz = e.parentElement.clientWidth; e.style.fontSize = ''; const b = e.getBoundingClientRect().width; if (platz && b > platz) e.style.fontSize = parseFloat(getComputedStyle(e).fontSize) * platz / b + 'px'; };
@@ -473,6 +480,7 @@ function mitlaufen(still) {
   let an = null; for (const a of z.akk) if (a.p <= p + 0.3) an = a; for (const a of z.akk) a.e.classList.toggle('an', a === an);
   const q = j ? j.q : f.plan.qVon(p), B = Bahn.zeige(q - (j?.vor || 0), q, !!j); if (!B) return; const tr = f.transpo;
   let t = 0; while (t + 1 < f.takte.length && f.takte[t + 1].q <= q + 0.01) t++; const schlag = !j ? -1 : j.vor ? f.art - Math.ceil(j.vor - 0.01) : Math.floor(q - f.takte[t].q + 0.01), rest = B.n ? Math.max(1, Math.ceil(B.rest - 0.02)) : 0, neu = [B.i, schlag, rest, tr, griffArt, f.seit, Blatt.o.international, !!j?.vor].join();
+  buehne.a = B.a; buehne.p = an ? an.p : p;
   if (neu === stelle && !still) return; const akkNeu = !stelle || stelle.split(',')[0] !== String(B.i) || still; stelle = neu;
   akkordGross($('#j-akkord'), B.a, tr); $('#j-danach').style.visibility = B.n ? '' : 'hidden'; if (B.n) akkordGross($('#j-naechster'), B.n.a, tr); const bald = !!j && !j.vor && rest <= f.art * Math.max(1, f.mal); $('#j-in').textContent = !B.n ? '' : bald ? rest : ''; $('#j-danach').classList.toggle('bald', bald); $('#j-danach').classList.toggle('gleich', bald && rest <= Math.max(1, f.mal));
   const pk = $('#j-punkte'); if (pk.children.length !== f.art) pk.replaceChildren(...Array.from({ length: f.art }, (_, i) => el('i', i ? '' : 'eins'))); [...pk.children].forEach((x, i) => x.classList.toggle('an', i === schlag));
@@ -480,12 +488,32 @@ function mitlaufen(still) {
 }
 // Die laufende Zeile steht immer an derselben Stelle direkt unter der Bühne, auch am Anfang und am Ende des Songs
 function rolle(e) { const box = $('#blatt'), oben = parseFloat(getComputedStyle(box).fontSize) * 1.8; box.scrollTo({ top: e.offsetTop - oben, behavior: 'smooth' }); }
-function griffbild(a, tr) {
-  if (!a) return '';
-  if (griffArt === 'klavier') { const T = new Set(Blatt.klavier(a, tr).map((x) => (x >= 24 ? x - 12 : x))), w = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23], s = [[1, 0], [3, 1], [6, 3], [8, 4], [10, 5], [13, 7], [15, 8], [18, 10], [20, 11], [22, 12]]; return `<svg viewBox="0 0 142 62">${w.map((m, i) => `<rect x="${i * 10 + 1}" y="1" width="9.4" height="60" rx="1.5" fill="${T.has(m) ? '#ff3b30' : '#e9e9e6'}"/>`).join('')}${s.map(([m, i]) => `<rect x="${i * 10 + 7.6}" y="1" width="6.4" height="37" rx="1.2" fill="${T.has(m) ? '#ff3b30' : '#111'}"/>`).join('')}</svg>`; }
-  const g = Blatt.gitarre(a, tr), hoch = Math.max(...g), ab = hoch <= 4 ? 1 : Math.min(...g.filter((x) => x > 0)); let x = `<svg viewBox="-4 0 64 74">`;
-  for (let i = 0; i < 6; i++) x += `<path d="M${9 + i * 9} 14V69" stroke="#8b8b88" stroke-width="1"/>`; for (let i = 0; i <= 5; i++) x += `<path d="M9 ${14 + i * 11}H54" stroke="#8b8b88" stroke-width="${i === 0 && ab === 1 ? 3 : 1}"/>`; if (ab > 1) x += `<text x="-3" y="23" font-size="9" fill="#f5f5f3" font-family="system-ui">${ab}</text>`;
-  g.forEach((b, i) => { x += b < 0 ? `<text x="${6.2 + i * 9}" y="9" font-size="9" fill="#8b8b88" font-family="system-ui">×</text>` : b === 0 ? `<circle cx="${9 + i * 9}" cy="7" r="2.6" stroke="#f5f5f3" fill="none"/>` : `<circle cx="${9 + i * 9}" cy="${14 + (b - ab + 0.5) * 11}" r="3.9" fill="#f5f5f3"/>`; }); return x + '</svg>';
+// Das Griffbild zu einem Akkord. Unter jeder Saite und auf jeder Taste steht ihr Ton, der Grundton ist weiß
+function griffbild(a, tr, g = a && lageJetzt(a, tr)) {
+  if (!a) return ''; const ton = (m) => Blatt.buchstabe(a, mod12(m), song.tonart, tr), grund = mod12(a.r + tr), text = (x, y, gr, farbe, t, mehr = '') => `<text x="${x}" y="${y}" font-size="${gr}" fill="${farbe}" text-anchor="middle" font-family="system-ui" ${mehr}>${t}</text>`;
+  if (griffArt === 'toene') return `<svg class="toene" viewBox="0 0 ${g.length * 31 + 1} 34">${g.map((m, i) => { const an = mod12(m) === grund, t = ton(m); return `<rect x="${i * 31 + 1}" y="2" width="29" height="30" rx="7" fill="${an ? '#f5f5f3' : '#191919'}" stroke="${an ? '#f5f5f3' : '#6a6a67'}"/>` + text(i * 31 + 15.5, 23.5, t.length > 1 ? 16 : 19, an ? '#070707' : '#f5f5f3', t, 'font-weight="800"'); }).join('')}</svg>`;
+  if (griffArt === 'klavier') {
+    const T = new Set(g), w = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23], s = [[1, 0], [3, 1], [6, 3], [8, 4], [10, 5], [13, 7], [15, 8], [18, 10], [20, 11], [22, 12]];
+    return `<svg viewBox="0 0 142 62">${w.map((m, i) => `<rect x="${i * 10 + 1}" y="1" width="9.4" height="60" rx="1.5" fill="${T.has(m) ? '#ff3b30' : '#e9e9e6'}"/>` + (T.has(m) ? text(i * 10 + 5.7, 56, ton(m).length > 1 ? 6.5 : 8.5, '#fff', ton(m), 'font-weight="800"') : '')).join('')}${s.map(([m, i]) => `<rect x="${i * 10 + 7.6}" y="1" width="6.4" height="37" rx="1.2" fill="${T.has(m) ? '#ff3b30' : '#111'}"/>` + (T.has(m) ? text(i * 10 + 10.8, 34, 5.2, '#fff', ton(m), 'font-weight="800"') : '')).join('')}</svg>`;
+  }
+  const leer = Blatt.LEER[griffArt], n = leer.length, je = n > 4 ? 9 : 11, x0 = 9, x1 = x0 + (n - 1) * je, hoch = Math.max(...g), ab = hoch <= 4 ? 1 : Math.min(...g.filter((x) => x > 0)); let x = `<svg viewBox="-8 0 ${x1 + 15} 79">`;
+  for (let i = 0; i < n; i++) x += `<path d="M${x0 + i * je} 12V67" stroke="#8b8b88" stroke-width="1"/>`; for (let i = 0; i <= 5; i++) x += `<path d="M${x0 - 0.5} ${12 + i * 11}H${x1 + 0.5}" stroke="#8b8b88" stroke-width="${i === 0 && ab === 1 ? 3 : 1}"/>`; if (ab > 1) x += text(ab > 9 ? -2.6 : -0.5, 20.8, ab > 9 ? 8.5 : 9, '#f5f5f3', ab);
+  g.forEach((b, i) => { const X = x0 + i * je; x += b < 0 ? text(X, 8, 9, '#8b8b88', '×') : (b === 0 ? `<circle cx="${X}" cy="5.6" r="2.6" stroke="#f5f5f3" fill="none"/>` : `<circle cx="${X}" cy="${12 + (b - ab + 0.5) * 11}" r="3.9" fill="#f5f5f3"/>`) + text(X, 77.2, ton(leer[i] + b).length > 1 ? (n > 4 ? 6.8 : 7.8) : 9, mod12(leer[i] + b) === grund ? '#f5f5f3' : '#a5a5a1', ton(leer[i] + b), `font-weight="${mod12(leer[i] + b) === grund ? 900 : 600}"`); }); return x + '</svg>';
+}
+// Alle Lagen eines Akkords zum Antippen, in der Lade
+function lagenReihe(i, a, tr, neu) {
+  if (!a || griffArt === 'aus') return; const g = gruppe(i, griffArt === 'toene' || griffArt === 'klavier' ? 'Umkehrungen' : 'Lagen', 'auswahl lagen'), da = lageJetzt(a, tr);
+  lagen(a, tr).forEach((l, n) => { const b = el('button', l === da ? 'an' : ''); b.setAttribute('aria-label', `Lage ${n + 1}: ${l.map((x) => (x < 0 ? 'x' : x)).join(' ')}`); b.innerHTML = griffbild(a, tr, l); b.onclick = () => { if (n) griffWahl[griffSchluessel(a, tr)] = l.join(); else delete griffWahl[griffSchluessel(a, tr)]; sichere('griffwahl', griffWahl); mitlaufen(true); vorspiel(a, tr, l); neu(); }; g.append(b); });
+}
+function setzeGriffArt(id) { griffArt = id; sichere('griffbild', id); mitlaufen(true); }
+const artReihe = (i, neu) => { const g = gruppe(i, 'Anzeige'); for (const [id, n] of GRIFFARTEN) { const b = el('button', griffArt === id ? 'an' : '', n); b.onclick = () => { setzeGriffArt(id); neu(); }; g.append(b); } };
+// Griffe zum Akkord, der gerade auf der Bühne steht
+function oeffneGriffe(a = buehne.a, p = buehne.p) { const tr = f.transpo, bau = () => oeffneLade((i) => { ladeKopf(i, a ? `${Blatt.name(a, song.tonart, tr)} · ${Blatt.toene(a, song.tonart, tr).join(' ')}` : 'Griffe'); artReihe(i, bau); lagenReihe(i, a, tr, bau); if (a) { const w = gruppe(i, ''), b = el('button', '', 'Akkord variieren'); b.onclick = () => richte(p, $(`.ak[data-p="${p}"]`)); w.append(b); } }); bau(); }
+// Einen Akkord kurz anschlagen, solange der Song steht. Läuft er, hört man ihn dort
+let vorspielPult = null;
+async function vorspiel(a, tr, l) {
+  if (!a || Spieler.laeuft) return; const c = audio(); await Klaenge.bereite(f.instr, f.dazu); if (Spieler.laeuft) return; vorspielPult?.frei(); const P = vorspielPult = Klaenge.pult(c, meister); P.instr = f.instr;
+  const m = Blatt.klang(griffArt, l || Blatt.umkehrungen(a, tr)[0], !l); P.spiele({ s: 'tasten', m: m[0], mit: m.slice(1), v: 0.75 }, c.currentTime + 0.03, 1.4); setTimeout(() => { if (vorspielPult === P) { P.frei(); vorspielPult = null; } }, 3500);
 }
 
 /* ---------- Laden von unten ---------- */
@@ -504,18 +532,19 @@ function richte(p, knopf) {
   const setze = (a, von) => {
     const vorher = von || jetzt, alle = von || umfang === 'alle', stellen_ = []; song.gerichtet = true;
     if (alle) song.takte.forEach((x, ti) => x.c.forEach((c, ci) => { if (Geruest.gleich(c, vorher)) stellen_.push([ti, ci]); })); else for (const x of umfang === 'teil' ? gleiche : [teil]) { const ti = x.von + t - teil.von, z = song.takte[ti]; if (z && ti < x.bis) stellen_.push([ti, Geruest.akkordIndex(z, s)]); }
-    for (const [ti, ci] of stellen_) { const z = song.takte[ti]; z.c[ci] = a && { ...a }; if (z.w) z.w[ci] = ''; } war = alle || Geruest.gleich(vorher, a) ? null : war || vorher; jetzt = a; delete song.teile; speichere(); if (Spieler.laeuft) Spieler.neu(); else arrangiere(); const oben = $('#blatt').scrollTop; zeichneBlatt(); $('#blatt').scrollTop = oben; $(`.ak[data-p="${p}"]`)?.classList.add('offen'); if (stellen_.length > 1) melde(`An ${stellen_.length} Stellen geändert.`); bau();
+    for (const [ti, ci] of stellen_) { const z = song.takte[ti]; z.c[ci] = a && { ...a }; if (z.w) z.w[ci] = ''; } war = alle || Geruest.gleich(vorher, a) ? null : war || vorher; jetzt = a; delete song.teile; speichere(); if (Spieler.laeuft) Spieler.neu(); else arrangiere(); const oben = $('#blatt').scrollTop; zeichneBlatt(); $('#blatt').scrollTop = oben; $(`.ak[data-p="${p}"]`)?.classList.add('offen'); if (stellen_.length > 1) melde(`An ${stellen_.length} Stellen geändert.`); vorspiel(a, tr); bau();
   };
-  const bau = () => oeffneLade((l) => {
+  const bau = () => { const variationen = Blatt.variationen(jetzt, song.tonart); oeffneLade((l) => {
     ladeKopf(l, `Takt ${t + 1}: ${Blatt.name(jetzt, song.tonart, tr)}`); const v = gruppe(l, 'Klingt auch möglich', 'auswahl vorschlag'), liste = [...((tk.a && tk.a[i]) || [])]; if (alt && !liste.some((x) => Geruest.gleich(x, alt))) liste.unshift(alt);
     for (const a of liste.slice(0, 4)) { const b = el('button', Geruest.gleich(a, jetzt) ? 'an' : '', Blatt.name(a, song.tonart, tr)); b.onclick = () => setze(a); v.append(b); }
     const rest = war ? song.takte.reduce((n, x) => n + x.c.filter((c) => Geruest.gleich(c, war)).length, 0) : 0;
     if (rest) { const b = el('button', 'haupt', `Auch die anderen ${rest} ${Blatt.name(war, song.tonart, tr)} ändern`); b.onclick = () => setze(jetzt, war); v.append(b); }
-    const g = gruppe(l, 'Grundton'); for (let r = 0; r < 12; r++) { const b = el('button', jetzt && mod12(jetzt.r + tr) === r ? 'an' : '', Blatt.tonName(r, song.tonart && { ...song.tonart, r: mod12(song.tonart.r + tr) })); b.onclick = () => setze({ ...(jetzt || { m: 0 }), r: mod12(r - tr) }); g.append(b); }
+    if (jetzt) { const w = gruppe(l, 'Variationen', 'auswahl variation'); for (const a of variationen) { const b = el('button', Geruest.gleich(a, jetzt) ? 'an' : ''); b.append(el('b', '', Blatt.name(a, song.tonart, tr)), el('span', '', Blatt.toene(a, song.tonart, tr).join(' '))); b.onclick = () => setze(a); w.append(b); } lagenReihe(l, jetzt, tr, bau); }
+    const g = gruppe(l, 'Grundton'); for (let r = 0; r < 12; r++) { const b = el('button', jetzt && mod12(jetzt.r + tr) === r ? 'an' : '', Blatt.grundName({ r: mod12(r - tr), m: 0 }, song.tonart, tr)); b.onclick = () => setze({ ...(jetzt || { m: 0 }), r: mod12(r - tr) }); g.append(b); }
     const q = gruppe(l, 'Art'); for (const [name, m, k] of [['Dur', 0], ['Moll', 1], ['7', 0, '7'], ['m7', 1, 'min7'], ['maj7', 0, 'maj7'], ['sus4', 0, 'sus4'], ['sus2', 0, 'sus2'], ['dim', 1, 'dim'], ['Pause', null]]) { const b = el('button', m === null ? (jetzt ? '' : 'an') : jetzt && !!jetzt.m === !!m && (jetzt.q || '') === (k || '') ? 'an' : '', name); b.onclick = () => setze(m === null ? null : { r: (jetzt || alt || { r: 0 }).r, m, ...(k ? { q: k } : {}) }); q.append(b); }
     const u = gruppe(l, 'Gilt für'); for (const [id, name] of [['hier', 'nur hier'], ...(gleiche.length > 1 ? [['teil', `alle ${gleiche.length} Teile ${teil.name}`]] : []), ['alle', `jedes ${Blatt.name(jetzt, song.tonart, tr)}`]]) { const b = el('button', umfang === id ? 'an' : '', name); b.onclick = () => { umfang = id; bau(); }; u.append(b); }
     const w = gruppe(l, ''); const h = el('button', '', '▶ Ab hier'); h.onclick = () => spielen(t * 16); w.append(h); if (s % 16 === 0 || true) { const n = el('button', '', 'Wechsel in der Taktmitte'); const mitte = song.art === 3 ? 8 : 8; n.hidden = Geruest.lagen(tk).includes(mitte); n.onclick = () => { const k = Geruest.akkordIndex(tk, mitte) + 1; tk.p = Geruest.lagen(tk).slice(); tk.c.splice(k, 0, tk.c[k - 1] && { ...tk.c[k - 1], m: tk.c[k - 1].m ? 0 : 1, q: undefined }); tk.p.splice(k, 0, mitte); tk.a?.splice(k, 0, [...(tk.a[k - 1] || [])]); tk.w?.splice(k, 0, ''); song.gerichtet = true; speichere(); arrangiere(); zeichneBlatt(); richte(t * 16 + mitte, $(`.ak[data-p="${t * 16 + mitte}"]`)); }; w.append(n); if (i > 0) { const x = el('button', '', 'Wechsel entfernen'); x.onclick = () => { tk.p = Geruest.lagen(tk).slice(); for (const k of ['c', 'p', 'a', 'w']) tk[k]?.splice(i, 1); song.gerichtet = true; speichere(); if (Spieler.laeuft) Spieler.neu(); else arrangiere(); zeichneBlatt(); schliesseLade(); }; w.append(x); } }
-  }); bau();
+  }); }; bau();
 }
 async function gibDatei(inhalt, endung, typ) {
   const d = new File([inhalt], (song.titel || 'song').replace(/[^\p{L}\p{N}\- ]+/gu, '').trim() + endung, { type: typ }); try { if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [d] })) return await navigator.share({ files: [d], title: d.name }); } catch (e) { if (e.name === 'AbortError') return; }
@@ -524,7 +553,7 @@ async function gibDatei(inhalt, endung, typ) {
 function mehr() {
   oeffneLade((i) => {
     ladeKopf(i, 'Mehr'); const knopf = (g, name, tu, an) => { const b = el('button', an ? 'an' : '', name); b.onclick = tu; g.append(b); return b; }, um = (art, text) => () => { if (Hoeren.song === song) return melde('Erst fertig hören lassen.'); Spieler.halt(); Spieler.schleife = null; Spieler.start = 0; if (!Geruest.umlegen(song, art)) return melde('Dafür ist der Song zu kurz.'); song.gerichtet = true; speichere(); Spuren_.schluessel = ''; aufgefrischt(); melde(text); };
-    const a = gruppe(i, 'Üben'); knopf(a, 'Einzählen', () => { Spieler.einzaehlen = !Spieler.einzaehlen; sichere('einzaehlen', Spieler.einzaehlen); mehr(); }, Spieler.einzaehlen); knopf(a, 'Klick', () => { Spieler.klick = !Spieler.klick; sichere('klick', Spieler.klick); mehr(); }, Spieler.klick); for (const [id, n] of [['gitarre', 'Gitarrengriffe'], ['klavier', 'Klaviergriffe']]) knopf(a, n, () => { griffArt = griffArt === id ? 'aus' : id; sichere('griffbild', griffArt); mitlaufen(true); mehr(); }, griffArt === id);
+    const a = gruppe(i, 'Üben'); knopf(a, 'Einzählen', () => { Spieler.einzaehlen = !Spieler.einzaehlen; sichere('einzaehlen', Spieler.einzaehlen); mehr(); }, Spieler.einzaehlen); knopf(a, 'Klick', () => { Spieler.klick = !Spieler.klick; sichere('klick', Spieler.klick); mehr(); }, Spieler.klick); artReihe(i, mehr);
     const t = gruppe(i, 'Songtext und Melodie'); knopf(t, 'Songtext', oeffneText); if (song.text) { knopf(t, 'Text früher', () => schiebeText(-2)); knopf(t, 'Text später', () => schiebeText(2)); } knopf(t, 'Melodie einsingen', () => { schliesseLade(); Vorsingen.start(); });
     const r = gruppe(i, 'Takt richten, wenn er falsch gehört wurde'); knopf(r, 'Eins einen Schlag später', um('eins', 'Die Eins liegt jetzt einen Schlag später.')); knopf(r, 'Doppelt so schnell zählen', um('doppelt', 'Zählt jetzt doppelt so schnell.')); knopf(r, 'Halb so schnell zählen', um('halb', 'Zählt jetzt halb so schnell.')); knopf(r, `Song ist im ${song.art === 3 ? 4 : 3}/4-Takt`, um('taktart', 'Takte neu eingeteilt.'));
     const e = gruppe(i, 'Mitnehmen'); knopf(e, 'MIDI dieser Fassung', () => gibDatei(Blatt.midi(ziel(), ziel().tempo), ` ${ziel().name}.mid`, 'audio/midi')); knopf(e, 'Akkordblatt (ChordPro)', () => gibDatei(Blatt.chordpro(song, fassung().transpo), '.cho', 'text/plain'));
@@ -554,7 +583,7 @@ $('#b-zurueck').onclick = zeigeStart; $('#spielen').onclick = () => spielen(); $
 const tempo = (d) => aendere({ tempo: Math.round(Math.max(0.5, Math.min(1.5, d ? fassung().tempo + d : 1)) * 100) / 100 }), tonart = (d) => { const t = d ? fassung().transpo + d : 0; aendere({ transpo: t > 6 ? t - 12 : t < -6 ? t + 12 : t }); zeichneBlatt(); };
 $('#t-runter').onclick = () => tempo(-0.05); $('#t-hoch').onclick = () => tempo(0.05); $('#t-wert').onclick = () => tempo(0); $('#k-runter').onclick = () => tonart(-1); $('#k-hoch').onclick = () => tonart(1); $('#k-wert').onclick = () => tonart(0);
 $('#taktart').onclick = () => { aendere({ art: ziel().art === 3 ? 4 : 3 }); melde(ziel().wechsel ? `Jetzt im ${ziel().art}/4-Takt, ${quelleVon('melodie') === 'original' ? 'die Stimme' : 'die Melodie'} wandert mit.` : 'Wieder im eigenen Takt.'); }; $('#schleife').onclick = () => schleife(teilBei(Spieler.jetzt()?.p ?? Spieler.start)); $('#mehr-knopf').onclick = mehr;
-$('#j-griff').onclick = () => { griffArt = { gitarre: 'klavier', klavier: 'aus', aus: 'gitarre' }[griffArt]; sichere('griffbild', griffArt); mitlaufen(true); };
+$('#j-griff').onclick = () => oeffneGriffe();
 $('#lade').addEventListener('click', (e) => { if (e.target.id === 'lade') schliesseLade(); });
 
 /* =====================================================================================
