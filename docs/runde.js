@@ -205,7 +205,7 @@ const Runde = (() => {
       await gesammelt(v.pc);
       v.code = alsCode(v.pc.localDescription.sdp, 'o');
       if (rolle !== 'gastgeber') { schliesse(v); throw new Error('Multiplayer beendet.'); }
-      offen = offen || v;
+      if (offen) schliesse(v); else offen = v; // zwei Aufrufe zugleich: die erste Einladung gilt
     }
     return offen.code;
   }
@@ -472,25 +472,40 @@ const Runde = (() => {
     if (!nummer || !offen || nummer.einladung !== offen.code) return null;
     const a = await frage('GET', '/runde/' + nummer.zahl + '/antwort', null, nummer.schluessel);
     if (a.status === 404) { nummer = null; return null; }
-    return a.status === 200 && a.inhalt && antwortPasst(a.inhalt.antwort) ? a.inhalt.antwort : null;
+    if (a.status !== 200 || !a.inhalt) return null;
+    if (antwortPasst(a.inhalt.antwort)) return a.inhalt.antwort;
+    // Ein Gast hat noch auf die vorige Einladung geantwortet. Liegen bleiben darf das nicht, sonst kommt niemand mehr
+    // herein: Beim nächsten Mal legt zahlcode() die Einladung neu ab, das räumt die alte Antwort weg.
+    if (nummer) nummer.einladung = null;
+    return null;
   }
   // Gast: mit der Zahl beitreten. Kommt gerade ein anderer Gast herein, kurz warten und es noch einmal versuchen.
+  // Der Gastgeber lässt sich beim anderen vielleicht Zeit (Tür: bis zu einer Minute), darum GEDULD Millisekunden lang,
+  // und wieder von vorn, sobald eine neue Einladung da ist.
+  const GEDULD = 120000;
   let zahlLauf = 0; // zählt hoch, wenn der Spieler abbricht: ein laufender Versuch hört dann auf
+  let ansteht = false; // beim Gast: ein anderer kommt gerade herein, ich bin danach dran
   async function tritBeiMitZahl(zahl) {
     if (!VERMITTLER) throw new Error('Kein Vermittler eingerichtet.');
-    let letzte = null;
+    let letzte = null, seit = 0; // letzte: die Einladung, auf die ich seit „seit“ schon geantwortet habe
     const lauf = ++zahlLauf, weiter = () => { if (lauf !== zahlLauf) throw new Error('abgebrochen'); };
-    for (let versuch = 0; versuch < 14; versuch++) {
+    ansteht = false;
+    for (let bis = Date.now() + 21000; Date.now() < bis;) {
       const a = await frage('GET', '/runde/' + encodeURIComponent(zahl)); weiter();
       if (a.status === 404) throw new Error('Diesen Multiplayer gibt es nicht. Zahl richtig?');
       if (a.status === 204) { await new Promise((ok) => setTimeout(ok, 1500)); weiter(); continue; } // die Einladung kommt gleich
       if (a.status !== 200 || !a.inhalt) throw new Error('Der Vermittler antwortet nicht richtig.');
-      if (a.inhalt.einladung !== letzte) {
-        letzte = a.inhalt.einladung;
+      if (a.inhalt.einladung !== letzte || Date.now() - seit > 20000) { // dieselbe nach einer Weile noch einmal: Vielleicht ist sie wieder frei
+        letzte = a.inhalt.einladung; seit = Date.now(); ansteht = false;
         const antwort = await tritBei(letzte, zahl); weiter();
+        // Das Sammeln der Adressen dauert ein paar Sekunden. Gilt inzwischen eine neue Einladung (ein anderer war
+        // schneller), passt meine Antwort nicht mehr: gleich auf die neue antworten.
+        const jetzt = await frage('GET', '/runde/' + encodeURIComponent(zahl)); weiter();
+        if (jetzt.status === 200 && jetzt.inhalt && jetzt.inhalt.einladung !== letzte) { bis = Date.now() + GEDULD; verlasse(); continue; }
         const b = await frage('POST', '/runde/' + encodeURIComponent(zahl) + '/antwort', { antwort }); weiter();
         if (b.status === 204) return;
         if (b.status !== 409) { verlasse(); throw new Error('Der Vermittler nimmt die Antwort nicht an.'); }
+        ansteht = true; bis = Date.now() + GEDULD;
         verlasse(); // da war jemand schneller: auf die nächste Einladung des Gastgebers warten
       }
       await new Promise((ok) => setTimeout(ok, 1500)); weiter();
@@ -591,6 +606,7 @@ const Runde = (() => {
     bei, eroeffne, einladung, nimmAntwort, tritBei, verlasse, starteFuerAlle, brichAb, da, pausiere, sende, setzeName, name,
     meinName: () => meinName, maleQr, scanne, antwortPasst,
     zahlcode, holeAntwort, tritBeiMitZahl, lassZahl: () => { zahlLauf++; }, mitZahl: () => !!VERMITTLER, zahl: () => (nummer ? nummer.zahl : null),
+    hatEinladung: () => !!offen, ansteht: () => ansteht,
     geht: () => typeof RTCPeerConnection === 'function', fern: () => fern,
     // Gast übers Internet: was bei einem Fehlschlag auf den Bildschirm kommt
     diagnose: () => (leitung ? (hatTurn() ? 'MIT' : 'OHNE') + ' TURN · ICH ' + wege(leitung.code) + ' · ' + (leitung.pc.iceConnectionState || '').toUpperCase() : ''),
