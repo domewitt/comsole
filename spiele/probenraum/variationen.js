@@ -18,7 +18,7 @@ const D = {
       vier: { k: '0 7*.6 8*.8', s: '4*.8 12*.8', h: 'A16*.6', o: '', bass: '0:6r 8:5q 14:1.8z', griff: '0:3.6 4:1.6*.7 6:1.6*.6 7:2.6*.85 10:1.6*.6 12:1.8*.8 14:1.8*.6' } },
     { name: 'Tanzbar', pegel: 1.14, mitBass: false, pumpt: 0.35, instr: { drums: '909', bass: 'synthbass', tasten: 'klavier' },
       vier: { k: 'V', s: '4 12', h: 'A16*.5', o: 'U*.7', bass: 'U:1.8r 15:.9o', griff: '0:1.5 3:1.5*.8 6:1.5*.9 8:1.5*.85 11:1.5*.8 14:1.5*.8' } },
-    { name: 'Weit', pegel: 1.54, mitBass: false, immerFlaeche: true, flaeche: 'pad', schlicht: true, instr: { drums: 'akustik', bass: 'fretless', tasten: 'epiano' },
+    { name: 'Weit', pegel: 1.32, mitBass: false, immerFlaeche: true, flaeche: 'pad', schlicht: true, instr: { drums: 'akustik', bass: 'fretless', tasten: 'epiano' },
       vier: { k: '0 10*.6', s: '8', h: 'V*.6', o: '', bass: '0:9.6r 10:5.6q', griff: '0:9.6 10:5.6*.7' }, drei: { k: '0', s: '8*.8', bass: '0:11.4r', griff: '0:11.4' } },
     { name: 'Funkig', pegel: 1.11, mitBass: false, flaeche: null, schwung16: 0.08, instr: { drums: 'rock', bass: 'slap', tasten: 'egitarre' },
       vier: { k: '0 3*.6 10', s: '4 12 15*.25', h: 'A16', o: '', bass: '0:1.5r 3:.8o 6:1.5r 8:.8r 11:1.5q 14:1.5z', griff: '2:.8*.8 3:.8*.6 6:.8 10:.8*.9 11:.8*.6 14:.8' } },
@@ -26,7 +26,7 @@ const D = {
   rock: [
     { name: 'Unplugged', pegel: 1.12, mitBass: false, macht: false, mensch: 0.8, schlicht: true, instr: { drums: 'cajon', bass: 'kontrabass', tasten: 'akustik' },
       vier: { k: '0 8 10*.6', s: '4 12', h: 'A8*.6', bass: '0:7r 8:5.6r 14:1.8z', griff: '0:3.6 4:1.8*.8 6:1.8*.6 8:1.8*.9 10:1.8*.6 12:1.8*.85 14:1.8*.65' } },
-    { name: 'Stampfend', mitBass: false, instr: { drums: 'rock' },
+    { name: 'Stampfend', pegel: 0.87, mitBass: false, instr: { drums: 'rock' },
       vier: { k: 'V', s: '4 12', h: 'V*.8', o: '', bass: 'V:3.6r', griff: '0:3 4:3*.8 8:3*.95 12:1.6*.8 14:1.6*.7' } },
     { name: 'Treibend', pegel: 1.25, mitBass: false, macht: 'blank', instr: { drums: 'hart', bass: 'bassplek', tasten: 'zerre' },
       vier: { k: '0 3*.8 6*.8 8 11*.8 14*.7', s: '4 12', h: '', o: 'V*.7', bass: 'A16:.9r', griff: 'A8:1.6' } },
@@ -120,9 +120,9 @@ const D = {
   ],
   /* --- Elektro --- */
   techno: [
-    { name: 'Minimal', pegel: 1.29, flaeche: null, instr: { bass: 'sub', tasten: 'zupf' }, vier: { k: 'V', s: '', h: 'U*.5', o: '', r: '3*.6 7*.4 10*.6 14*.5', bass: '3:.9r 6:.9r 11:.9r 14:.9o', griff: '6:1.2 14:1.2*.6' }, drei: { bass: '3:.9r 6:.9r 10:.9o', griff: '6:1.2' } },
+    { name: 'Minimal', pegel: 1.29, flaeche: 'pad', immerFlaeche: true, instr: { bass: 'sub', tasten: 'zupf' }, vier: { k: 'V', s: '', h: 'U*.5', o: '', r: '3*.6 7*.4 10*.6 14*.5', bass: '3:.9r 6:.9r 11:.9r 14:.9o', griff: '6:1.2 14:1.2*.6' }, drei: { bass: '3:.9r 6:.9r 10:.9o', griff: '6:1.2' } },
     { name: 'Hart', pumpt: 0.85, instr: { drums: '909', bass: 'reese', tasten: 'supersaw' }, vier: { k: 'V', s: 'V*.6', h: 'A16*.6', o: 'U', r: '', bass: 'U:1.8r', griff: '0:.9 2:.9*.7 3:.9*.9 6:.9 8:.9*.7 10:.9*.8 11:.9*.9 14:.9' } },
-    { name: 'Acid', flaeche: null, instr: { bass: 'acid', tasten: 'stab' }, vier: { k: 'V', s: '4*.8 12*.8', h: 'A16*.3', o: 'U*.8', r: '', bass: '0:.9r 1:.9r 2:.9o 3:.9r 5:.9q 6:.9r 7:.9o 8:.9r 10:.9r 11:.9o 12:.9r 13:.9q 15:.9o', griff: '3:1*.8 11:1*.6' }, drei: { bass: '0:.9r 1:.9r 2:.9o 3:.9r 5:.9q 6:.9r 7:.9o 9:.9r 10:.9r 11:.9o', griff: '3:1*.8' } },
+    { name: 'Acid', flaeche: 'pad', immerFlaeche: true, instr: { bass: 'acid', tasten: 'stab' }, vier: { k: 'V', s: '4*.8 12*.8', h: 'A16*.3', o: 'U*.8', r: '', bass: '0:.9r 1:.9r 2:.9o 3:.9r 5:.9r 6:.9r 7:.9o 8:.9r 10:.9r 11:.9o 12:.9r 13:.9q 15:.9o', griff: '3:1*.8 11:1*.6' }, drei: { bass: '0:.9r 1:.9r 2:.9o 3:.9r 5:.9r 6:.9r 7:.9o 9:.9r 10:.9r 11:.9o', griff: '3:1*.8' } },
     { name: 'Gebrochen', pegel: 1.24, pumpt: 0.4, instr: { drums: 'breaks', bass: 'analog', tasten: 'stab' }, vier: { k: '0 6*.8 10', s: '4 12 15*.4', h: 'A16*.8', o: '14*.6', r: '', bass: '0:2.6r 3:.9r 6:2.6r 10:1.8o 13:1.8r', griff: '0:1.5 6:1.5*.9 11:1.5*.8' } },
   ],
   house: [
@@ -139,13 +139,13 @@ const D = {
   ],
   trance: [
     { name: 'Verträumt', pegel: 0.87, pumpt: 0.45, immerFlaeche: true, glanz: { k: 'harfe', roll: [0, 1, 2, 3, 2, 3, 1, 2], schritt: 2, okt: 12, v: 0.5, ab: 0 }, instr: { bass: 'sub', tasten: 'klavier' }, vier: { k: 'V*.85', s: '', h: 'U*.5', o: '', bass: '0:7.4r 8:7.4r', griff: '0:7.6*.9 8:7.6*.75' } },
-    { name: 'Hypnotisch', glanz: null, flaeche: null, instr: { drums: 'elektro', bass: 'acid', tasten: 'zupf' }, vier: { k: 'V', s: '', h: 'U', o: '', r: '3*.4 11*.4', bass: '1:.8r 2:.8r 3:.8r 5:.8r 6:.8r 7:.8r 9:.8r 10:.8r 11:.8r 13:.8r 14:.8r 15:.8r', griff: { roll: [0, 0, 2, 0, 1, 0, 3, 0], schritt: 1 } } },
+    { name: 'Hypnotisch', glanz: null, flaeche: 'pad', immerFlaeche: true, instr: { drums: 'elektro', bass: 'acid', tasten: 'zupf' }, vier: { k: 'V', s: '', h: 'U', o: '', r: '3*.4 11*.4', bass: '1:.8r 2:.8r 3:.8r 5:.8r 6:.8r 7:.8r 9:.8r 10:.8r 11:.8r 13:.8r 14:.8r 15:.8r', griff: { roll: [0, 0, 2, 0, 1, 0, 3, 0], schritt: 1 } } },
     { name: 'Hymne', pegel: 0.89, glanz: null, flaeche: 'streicher', immerFlaeche: true, vier: { k: 'V', s: '4 12', h: 'A16*.25', o: 'U', bass: 'U:1.8r', griff: '0:5.6 6:5.6*.95 12:3.6*.95' } },
     { name: 'Gebrochen', pumpt: 0.35, instr: { drums: 'breaks', bass: 'reese' }, vier: { k: '0 7*.6 10', s: '4 12', h: 'A16*.8', o: '', bass: '0:5.6r 6:3.6r 10:5.6r', griff: '0:3.6 6:3.6*.8' } },
   ],
   dnb: [
     { name: 'Sanft', pegel: 0.83, farbe: true, instr: { bass: 'sub', tasten: 'klavier' }, vier: { k: '0 10', s: '4*.8 12*.8', h: 'A16*.6', o: '', bass: '0:9.6r 10:5.6q', griff: { roll: [0, 2, 3, 1], schritt: 2 } } },
-    { name: 'Dunkel', flaeche: null, instr: { tasten: 'stab' }, vier: { k: '0 6*.8 10', s: '4 12', h: 'A8', o: '', bass: '0:1.6r 3:1.6r 6:1.6r 8:1.6o 11:3.6r', griff: '0:1.4 11:1.4*.7' } },
+    { name: 'Dunkel', flaeche: 'pad', immerFlaeche: true, instr: { tasten: 'stab' }, vier: { k: '0 6*.8 10', s: '4 12', h: 'A8', o: '', bass: '0:1.6r 3:1.6r 6:1.6r 8:1.6o 11:3.6r', griff: '0:1.4 11:1.4*.7' } },
     { name: 'Zerhackt', schwung16: 0.12, instr: { bass: '808' }, vier: { k: '0 2*.8 10 11*.7', s: '4 7*.5 9*.5 12 14*.7', h: 'A16', o: '6*.4', k2: '0 3*.7 10', s2: '4 7*.5 9*.6 10*.5 14', bass: '0:5.6r 8:1.8r 10:3.6o', griff: '3:2.6*.8 11:2.6*.7' } },
     { name: 'Halbzeit', schlicht: true, instr: { drums: 'trap', tasten: 'pad' }, vier: { k: '0 3*.7', s: '8', h: 'A8 11*.4 15*.4', o: '', bass: '0:7.6r 8:7.6r', griff: '0:15' }, drei: { griff: '0:11.4' } },
   ],
@@ -157,7 +157,7 @@ const D = {
   ],
   trap: [
     { name: 'Dunkel', glanz: { k: 'klavier', roll: [0, 2, 0, 1], schritt: 4, okt: 0, v: 0.55, ab: 0 }, instr: { tasten: 'streichquartett' }, vier: { k: '0 3*.7 10', s: '8', h: 'A8', h2: 'A8 9*.4 11*.4 13*.4 15*.4', r: '', bass: '0:2.8r 3:6.6r 10:5.6r', griff: '0:15*.8' }, drei: { griff: '0:11.4*.8' } },
-    { name: 'Treibend', glanz: null, instr: { tasten: 'zupf' }, vier: { k: '0 4*.7 7*.8 10 14*.7', s: '8', h: 'A16', r: '3*.4 6*.4 11*.4', bass: '0:3.6r 4:2.6r 7:2.6r 10:3.6r 14:1.8o', griff: { roll: [0, 2, 1, 3, 2, 0, 1, 2], schritt: 1 } } },
+    { name: 'Treibend', glanz: null, flaeche: 'pad', immerFlaeche: true, instr: { tasten: 'zupf' }, vier: { k: '0 4*.7 7*.8 10 14*.7', s: '8', h: 'A16', r: '3*.4 6*.4 11*.4', bass: '0:3.6r 4:2.6r 7:2.6r 10:3.6r 14:1.8o', griff: { roll: [0, 2, 1, 3, 2, 0, 1, 2], schritt: 1 } } },
     { name: 'Gitarre', glanz: null, instr: { tasten: 'nylon' }, vier: { k: '0 6*.7', s: '8', h: 'A8*.8 13*.4 15*.4', r: '', bass: '0:7.6r 10:5.6r', griff: { roll: [0, 1, 2, 3, 2, 1, 3, 2], schritt: 2 } } },
     { name: 'Hymne', pumpt: 0.45, glanz: { k: 'glocken', roll: [3, 2, 1, 2], schritt: 2, okt: 12, v: 0.3, ab: 2 }, instr: { tasten: 'synthblech' }, vier: { k: '0 3*.8 6*.8 10', s: '8', h: 'A8 5*.4 7*.4', r: '', bass: '0:2.8r 3:2.8r 6:3.6r 10:5.6q', griff: '0:2.6 3:2.6*.9 6:5.6 12:3.6*.8' } },
   ],
@@ -165,25 +165,25 @@ const D = {
     { name: 'Nachtfahrt', pegel: 1.27, glanz: null, flaeche: null, instr: { tasten: 'pad' }, vier: { k: 'V*.9', s: '4 12', h: 'A8*.7', o: '', bass: 'A16:.9r', griff: '0:15' }, drei: { griff: '0:11.4' } },
     { name: 'Tanzbar', pumpt: 0.5, instr: { bass: 'synthbass' }, vier: { k: 'V', s: '4 12', h: 'A16*.4', o: 'U*.8', bass: 'V:.9r U:1.7o', griff: '0:1.4 3:1.4*.8 6:1.4*.9 8:1.4*.8 11:1.4*.8 14:1.4*.8' } },
     { name: 'Verträumt', immerFlaeche: true, flaeche: 'pad', glanz: { k: 'glocken', roll: [0, 2, 1, 3], schritt: 2, okt: 12, v: 0.32, ab: 0 }, instr: { bass: 'sub', tasten: 'epiano' }, vier: { k: '0 10*.6', s: '8', h: 'V*.6', o: '', bass: '0:9.6r 10:5.6q', griff: '0:9.6 10:5.6*.8' } },
-    { name: 'Düster', pegel: 1.13, pumpt: 0.5, glanz: null, instr: { bass: 'reese', tasten: 'supersaw' }, vier: { k: 'V', s: '4*.8 12*.8', h: '', o: 'U*.6', bass: '0:2.6r 3:2.6r 6:1.6r 8:2.6r 11:2.6r 14:1.6o', griff: '0:1.2 6:1.2*.8 11:1.2*.8' } },
+    { name: 'Düster', pegel: 1.13, pumpt: 0.5, glanz: null, flaeche: 'pad', immerFlaeche: true, instr: { bass: 'reese', tasten: 'supersaw' }, vier: { k: 'V', s: '4*.8 12*.8', h: '', o: 'U*.6', bass: '0:2.6r 3:2.6r 6:1.6r 8:2.6r 11:2.6r 14:1.6o', griff: '0:1.2 6:1.2*.8 11:1.2*.8' } },
   ],
   chiptune: [
-    { name: 'Menü', vier: { k: '0 8*.7', s: '', h: 'V*.6', bass: '0:7r 8:7q', griff: { roll: [0, 1, 2, 3, 2, 1], schritt: 2 } } },
-    { name: 'Endgegner', vier: { k: '0 2 6 8 10 14', s: '4 12 13*.6 15*.6', h: 'A16*.8', bass: 'A16:.8r 3:.8o 7:.8o 11:.8o 15:.8o', griff: '0:1.4 3:1.4 6:1.4 8:1.4 11:1.4 14:1.4' } },
+    { name: 'Menü', vier: { k: '0 8*.7', s: '', h: 'V*.6', bass: '0:7r 8:5.6r 14:1.6q', griff: { roll: [0, 1, 2, 3, 2, 1], schritt: 2 } } },
+    { name: 'Endgegner', vier: { k: '0 2 6 8 10 14', s: '4 12 13*.6 15*.6', h: 'A16*.8', bass: 'A16:.8r 7:.8o 15:.8o', griff: '0:2.7 3:2.7 6:1.8 8:2.7 11:2.7 14:1.8' } },
     { name: 'Abenteuer', schlicht: true, vier: { k: '0 8', s: '4 6*.5 7*.5 12 14*.6 15*.6', h: '', bass: '0:2.8r 4:2.8q 8:2.8r 12:2.8q', griff: '0:2.6 3:.8*.8 4:2.6*.9 7:.8*.8 8:2.6 11:.8*.8 12:2.6*.9 15:.8*.8' } },
-    { name: 'Höhle', pegel: 1.6, vier: { k: '0 6*.7', s: '12*.7', h: 'U*.5', bass: '0:1.4r 3:1.4o 6:1.4r 8:1.4q 11:1.4o', griff: '2:.8 10:.8*.8' }, drei: { bass: '0:1.4r 3:1.4o 6:1.4r 9:1.4q', griff: '2:.8 8:.8*.8' } },
+    { name: 'Höhle', pegel: 1.28, vier: { k: '0 8*.6', s: '12*.7', h: 'U*.5', bass: '0:2.8r 3:1.4o 6:1.4r 8:2.8r 11:1.4o', griff: '0:3.6 4:3.6*.7 8:3.6*.85 12:3.6*.6' }, drei: { bass: '0:1.4r 3:1.4o 6:1.4r 9:1.4q', griff: '2:5.6 8:3.6*.8' } },
   ],
   ukgarage: [
-    { name: 'Gerade', flaeche: null, instr: { bass: 'reese', tasten: 'stab' }, vier: { k: 'V', k2: 'V 7*.5', s: '4 12', h: 'A16*.6', o: 'U', r: '', bass: '0:3.6r 6:1.6r 8:3.6r 13:2.6o', griff: '3:1 6:1*.8 11:1' } },
+    { name: 'Gerade', flaeche: 'pad', immerFlaeche: true, instr: { bass: 'reese', tasten: 'stab' }, vier: { k: 'V', k2: 'V 7*.5', s: '4 12', h: 'A16*.6', o: 'U', r: '', bass: '0:3.6r 6:1.6r 8:3.6r 13:2.6o', griff: '3:1 6:1*.8 11:1' } },
     { name: 'Sanft', instr: { bass: 'sub', tasten: 'epiano' }, vier: { k: '0 10*.8', s: '4*.7 12*.7', h: 'A16*.6', o: '14*.5', r: '7*.4 15*.4', bass: '0:5.6r 7:2.6q 10:5.6r', griff: '0:3.6 7:2.6*.8 11:4.6*.8' } },
-    { name: 'Basslastig', flaeche: null, instr: { bass: 'wobbel', tasten: 'zupf' }, vier: { k: '0 6*.7 10', s: '4 12', h: 'A8', o: '2*.5 14*.7', r: '', bass: '0:1.8r 2:.9o 3:2.6r 6:1.8r 8:1.8o 11:1.8r 13:2.6q', griff: '6:1*.9 14:1*.8' } },
-    { name: 'Sparsam', pegel: 1.47, flaeche: null, instr: { drums: 'elektro', bass: 'fmbass', tasten: 'vibra' }, vier: { k: '0 11*.8', s: '4 12', h: '2*.6 6*.6 7*.4 10*.6 14*.6 15*.4', o: '', r: '3*.5 9*.4', bass: '0:1.2r 6:1.2o 11:1.2r', griff: '0:2.6 10:2.6*.7' } },
+    { name: 'Basslastig', flaeche: 'pad', immerFlaeche: true, instr: { bass: 'wobbel', tasten: 'zupf' }, vier: { k: '0 6*.7 10', s: '4 12', h: 'A8', o: '2*.5 14*.7', r: '', bass: '0:1.8r 2:.9r 3:2.6r 6:1.8r 8:1.8o 11:1.8r 13:2.6q', griff: '6:1*.9 14:1*.8' } },
+    { name: 'Sparsam', pegel: 1.1, flaeche: 'pad', immerFlaeche: true, instr: { drums: 'elektro', bass: 'fmbass', tasten: 'vibra' }, vier: { k: '0 11*.8', s: '4 12', h: 'V*.5 2*.6 6*.6 7*.4 10*.6 14*.6 15*.4', o: '', r: '3*.5 9*.4', bass: '0:2.6r 6:1.6o 11:2.6r', griff: '0:2.6 10:2.6*.7' } },
   ],
   amapiano: [
     { name: 'Sanft', pegel: 0.89, immerFlaeche: true, instr: { bass: 'sub', tasten: 'klavier' }, vier: { k: 'V*.6', s: '', h: 'A16*.7', r: '3*.5 10*.5', bass: '0:5.6r 6:3.6q 10:5.6r', griff: '0:3.6 4:2.6*.7 7:2.6*.8 10:5.6*.8' } },
-    { name: 'Basslastig', pegel: 1.16, flaeche: null, instr: { tasten: 'stab' }, vier: { k: '0*.8 8*.7', s: '4*.5 12*.6', h: 'A16', r: '3*.6 6*.7 10*.6 13*.7', bass: '0:.9r 2:.9r 3:1.8o 6:.9r 7:.9r 8:1.8o 10:.9q 11:1.8r 13:.9o 14:1.8r', griff: '3:1.2 11:1.2*.8' } },
+    { name: 'Basslastig', pegel: 1.16, flaeche: 'pad', immerFlaeche: true, instr: { tasten: 'stab' }, vier: { k: '0*.8 8*.7', s: '4*.5 12*.6', h: 'A16', r: '3*.6 6*.7 10*.6 13*.7', bass: '0:.9r 2:.9r 3:1.8o 6:.9r 7:.9r 8:1.8o 10:.9q 11:1.8r 13:.9o 14:1.8r', griff: '3:1.2 11:1.2*.8' } },
     { name: 'Jazzig', schwung16: 0.18, instr: { drums: 'cajon', bass: 'kontrabass', tasten: 'vibra' }, vier: { k: 'V*.7', s: '4*.5 12*.6', h: 'A16*.8', r: '6*.6 13*.6', bass: '0:2.6r 3:2.6q 6:3.6o 10:2.6d 13:2.6z', griff: '0:2.6 3:2.6*.8 7:4.6*.8 12:3.6*.7' } },
-    { name: 'Tanzbar', pumpt: 0.45, instr: { tasten: 'orgel' }, vier: { k: 'V', s: '4 12', h: 'A16*.5', o: 'U*.8', r: '', bass: 'U:1.8r 7:.9o 15:.9o', griff: '0:1.2 3:1.2*.8 6:1.2*.9 10:1.2*.9 13:1.2*.8' } },
+    { name: 'Tanzbar', pumpt: 0.45, flaeche: 'pad', immerFlaeche: true, instr: { tasten: 'orgel' }, vier: { k: 'V', s: '4 12', h: 'A16*.5', o: 'U*.8', r: '', bass: '0:1.6r U:1.8r 7:.9o 15:.9o', griff: '0:2.6 3:2.6*.8 6:3.6*.9 10:2.6*.9 13:2.6*.8' } },
   ],
   /* --- Tanz --- */
   disco: [
@@ -211,7 +211,7 @@ const D = {
     { name: 'Volksfest', flaeche: null, glanz: { k: 'blaeser', stoss: '', stoss3: '0:2.6 4:1.4*.8 8:1.4*.8', v: 0.45, ab: 1 }, instr: { bass: 'tuba' }, drei: { k: '0', s: '4*.8 8*.8', h: '4 8', o: '0*.5', bass: '0:3r 8:3d', bass2: '0:3q 8:3r', griff: '4:1.2 8:1.2*.9 10:1*.6' } },
   ],
   reggaeton: [
-    { name: 'Sanft', pegel: 1.38, instr: { drums: 'cajon', bass: 'fretless', tasten: 'nylon' }, vier: { k: '0 8', s: '3*.6 6*.7 11*.6 14*.7', h: 'A8*.4', bass: '0:7r 8:7q', griff: { roll: [0, 2, 1, 3, 2, 1, 3, 2], schritt: 2 } } },
+    { name: 'Sanft', pegel: 1.38, instr: { drums: 'cajon', bass: 'fretless', tasten: 'nylon' }, vier: { k: '0 8', s: '3*.6 6*.7 11*.6 14*.7', h: 'A8*.4', bass: '0:7r 8:5.6r 14:1.6q', griff: { roll: [0, 2, 1, 3, 2, 1, 3, 2], schritt: 2 } } },
     { name: 'Hart', pegel: 1.27, pumpt: 0.5, instr: { drums: 'trap', bass: '808', tasten: 'stab' }, vier: { k: 'V', s: '3 6 11 14', h: 'A16*.4', o: 'U*.5', bass: '0:2.8r 3:2.8r 6:1.8r 8:2.8r 11:2.8r 14:1.8o', griff: '0:1.2 6:1.2*.9 11:1.2*.8' } },
     { name: 'Tropisch', instr: { drums: 'perkussion', tasten: 'steeldrum' }, vier: { k: 'V', s: '3*.8 6 11*.8 14', h: 'A16*.6', r: '0*.5 4*.5 7*.5 10*.5 12*.5', bass: '0:5.6r 6:1.8q 8:5.6r 14:1.8z', griff: '0:1.4 2:1.4*.7 3:1.4*.9 6:1.4*.8 8:1.4*.9 10:1.4*.7 11:1.4*.9 14:1.4*.8' } },
     { name: 'Dancehall', pegel: 1.31, instr: { bass: 'synthbass', tasten: 'orgel' }, vier: { k: '0 3*.9 8 11*.9', s: '6 14', h: 'A8*.6', r: '10*.5', bass: '0:1.8r 3:2.6r 8:1.8o 11:2.6r', griff: '2:1 6:1*.9 10:1 14:1*.9' }, drei: { s: '6 10' } },
@@ -236,7 +236,7 @@ const D = {
   ],
   afro: [
     { name: 'Gitarre', pegel: 0.85, instr: { drums: 'latin', bass: 'bassfinger', tasten: 'egitarre' }, vier: { k: '0 8', s: '4*.6 12*.6', h: 'A8', r: '0 3 6 10 12', bass: '0:1.8r 3:1.8q 6:1.8o 10:1.8q 12:1.8r 14:1.8z', griff: { roll: [0, 2, 3, 1, 2, 0, 3, 2], schritt: 1 } } },
-    { name: 'Trommeln', pegel: 1.17, instr: { drums: 'samba', tasten: 'marimba' }, vier: { k: '0 3*.7 6*.8 10 14*.6', s: '2*.5 4*.8 7*.6 10*.5 12*.9 15*.6', h: 'A16', r: '0 3 6 8 10 13', bass: '0:2.6r 10:2.6r', griff: '3:1.2*.8 11:1.2*.7' } },
+    { name: 'Trommeln', pegel: 1.17, flaeche: 'pad', immerFlaeche: true, instr: { drums: 'samba', tasten: 'marimba' }, vier: { k: '0 3*.7 6*.8 10 14*.6', s: '2*.5 4*.8 7*.6 10*.5 12*.9 15*.6', h: 'A16', r: '0 3 6 8 10 13', bass: '0:2.6r 10:2.6r', griff: '3:1.2*.8 11:1.2*.7' } },
     { name: 'Sanft', farbe: true, instr: { drums: 'lofi', bass: 'sub', tasten: 'epiano' }, vier: { k: '0 10*.7', s: '3*.4 6*.5 12*.7', h: 'A8*.8', r: '', bass: '0:6.6r 7:2.6q 10:5.6r', griff: '0:6.6 7:8*.8' } },
     { name: 'Tanzbar', pumpt: 0.45, instr: { drums: '909', bass: 'logdrum', tasten: 'stab' }, vier: { k: 'V', s: '3*.5 6*.6 11*.5 12*.8', h: 'A16*.5', o: 'U*.8', r: '3*.5 6*.5 10*.5', bass: '0:1.8r 3:1.8r 6:1.8o 11:1.8r 14:1.8q', griff: '0:1.2 3:1.2*.8 6:1.2*.9 10:1.2*.8 13:1.2*.8' } },
   ],
@@ -274,12 +274,12 @@ const D = {
     { name: 'Discofox', pegel: 1.17, pumpt: 0.45, glanz: { k: 'zupf', roll: [0, 2, 1, 2], schritt: 1, okt: 12, v: 0.34, ab: 1 }, instr: { drums: '909', tasten: 'supersaw' }, vier: { k: 'V', s: '4 12', h: 'A16*.4', o: 'U', bass: 'U:1.7r', griff: '0:2.6 3:2.6*.85 6:1.6*.9 8:2.6*.9 11:2.6*.85 14:1.6*.85' } },
     { name: 'Gemütlich', glanz: null, pumpt: 0, instr: { drums: 'akustik', bass: 'bassfinger', tasten: 'akustik' }, vier: { k: '0 8', s: '4*.8 12*.8', h: 'A8*.8', o: '', bass: '0:3.4r 4:3q 8:3.4r 12:1.8q 14:1.8z', griff: '0:1.8*.8 4:1.8 6:1.4*.6 8:1.8*.8 12:1.8 14:1.4*.6' } },
     { name: 'Achtziger', pegel: 1.45, glanz: null, immerFlaeche: true, instr: { bass: 'fmbass', tasten: 'epiano' }, vier: { k: '0 6*.7 8', s: '4 12', h: 'A8', o: '14*.6', bass: '0:2.6r 3:2.6r 6:1.7o 8:2.6r 11:2.6r 14:1.7z', griff: '0:7.6 8:7.6*.85' } },
-    { name: 'Bierzelt', pegel: 1.39, pumpt: 0, flaeche: null, glanz: { k: 'blaeser', stoss: '0:1.4 4:1.4*.9 8:1.4 10:1.4*.8 12:2.6', stoss3: '0:1.4 4:1.4*.9 8:2.6', v: 0.45, ab: 1 }, instr: { drums: 'motown', bass: 'tuba', tasten: 'akkordeon' }, vier: { k: 'V', s: 'U*.7', h: '', o: '', r: '4 12', bass: '0:1.8r 4:1.8q 8:1.8r 12:1.8q', griff: 'U:1.2' }, drei: { s: '4*.7 8*.7', bass: '0:3r', bass2: '0:3q', griff: '4:1.2 8:1.2' } },
+    { name: 'Bierzelt', pegel: 1.39, pumpt: 0, flaeche: null, glanz: { k: 'blaeser', stoss: '0:1.4 4:1.4*.9 8:1.4 10:1.4*.8 12:2.6', stoss3: '0:1.4 4:1.4*.9 8:2.6', v: 0.45, ab: 1 }, instr: { drums: 'motown', bass: 'tuba', tasten: 'akkordeon' }, vier: { k: 'V', s: 'U*.2', h: '', o: '', r: 'V*.6', bass: '0:1.8r 4:1.8q 8:1.8r 12:1.8q', griff: 'V:1*.6 U:1.2*.8' }, drei: { s: '4*.7 8*.7', bass: '0:3r', bass2: '0:3q', griff: '4:1.2 8:1.2' } },
   ],
   /* --- Ruhig --- */
   ballade: [
     { name: 'Klavier', pegel: 1.21, still: true, flaeche: null, mensch: 1.6, instr: { bass: 'kontrabass' }, vier: { bass: '0:15r', griff: '0:7.6 8:5.6*.75 14:1.8*.5' }, drei: { bass: '0:11.4r', griff: '0:7.6 8:3.6*.7' } },
-    { name: 'Gitarre', pegel: 1.16, flaeche: null, instr: { drums: 'besen', tasten: 'nylon' }, vier: { k: '0*.7', s: '8*.7', r: '', h: '', bass: '0:7r 8:7q', griff: { roll: [0, 2, 1, 3, 2, 1, 2, 1], schritt: 2 } } },
+    { name: 'Gitarre', pegel: 1.16, flaeche: null, instr: { drums: 'besen', tasten: 'nylon' }, vier: { k: '0*.7', s: '8*.7', r: '', h: '', bass: '0:7r 8:5.6r 14:1.6q', griff: { roll: [0, 2, 1, 3, 2, 1, 2, 1], schritt: 2 } } },
     { name: 'Groß', pegel: 0.85, leise: false, immerFlaeche: true, instr: { drums: 'achtziger', bass: 'bassfinger', tasten: 'epiano' }, vier: { k: '0 6*.6 8*.8', s: '4 12', r: '', h: 'A8*.7', bass: '0:5.6r 6:1.8r 8:5.6r 14:1.8z', griff: '0:5.6 6:1.8*.7 8:7.6*.85' } },
     { name: 'Soulig', pegel: 0.73, schwung: 1 / 3, flaeche: 'orgel', immerFlaeche: true, instr: { drums: 'motown', bass: 'bassfinger' }, vier: { k: '0 6*.5 8*.7', s: '4*.8 12*.8', r: '', h: 'A8', bass: '0:3.4r 4:1.8r 6:1.6d 8:3.4q 12:1.8q 14:1.6z', griff: 'V:1.8 U:1.2*.7' } },
   ],
@@ -326,7 +326,7 @@ const D = {
     { name: 'Meditativ', glanz: { k: 'harfe', roll: [0, 1, 2, 3], schritt: 4, okt: 12, v: 0.5, ab: 0 }, instr: { bass: 'sub', tasten: 'pad' }, vier: { bass: '0:15.4r', griff: '0:15.4' }, drei: { bass: '0:11.4r', griff: '0:11.4' } },
   ],
   weihnacht: [
-    { name: 'Swingend', pegel: 1.31, schwung: 1 / 3, farbe: true, flaeche: null, glanz: { k: 'blaeser', stoss: '0:1.2 6:1 10:1*.8 14:1.6', stoss3: '0:1.2 6:1.6', v: 0.42, ab: 1.5 }, instr: { drums: 'jazz', bass: 'kontrabass' }, vier: { k: 'V*.5', s: '4*.4 12*.5', h: '0 4 6*.6 8 12 14*.6', bass: 'gehend', griff: '0:2.4 6:1.4*.8 10:2.4*.7' } },
+    { name: 'Swingend', pegel: 1.31, schwung: 1 / 3, flaeche: 'streicher', immerFlaeche: true, glanz: { k: 'blaeser', stoss: '0:1.2 6:1 10:1*.8 14:1.6', stoss3: '0:1.2 6:1.6', v: 0.42, ab: 1.5 }, instr: { drums: 'jazz', bass: 'kontrabass' }, vier: { k: 'V*.5', s: '4*.4 12*.5', h: '0 4 6*.6 8 12 14*.6', bass: 'gehend', griff: '0:4.6 6:3.6*.8 10:5.6*.8' } },
     { name: 'Still', pegel: 1.76, still: true, leise: true, schwung: 0, immerFlaeche: true, glanz: null, instr: { bass: 'fretless', tasten: 'spieluhr' }, vier: { bass: '0:15r', griff: { roll: [0, 1, 2, 3, 2, 1], schritt: 2 } }, drei: { bass: '0:11.4r', griff: { roll: [0, 1, 2, 3, 2, 1], schritt: 2 } } },
     { name: 'Fröhlich', pegel: 0.88, instr: { drums: 'motown' }, vier: { k: '0 6*.8 8 10*.7', s: '4 12', h: 'V', r: 'A8', bass: 'V:1.8r 2:1.8d 6:1.8q 10:1.8o 14:1.8z', griff: 'A8:1.6*.9' } },
     { name: 'Schlitten', pegel: 1.31, schlicht: true, nurSchlag: true, instr: { bass: 'tuba', tasten: 'marimba' }, vier: { k: '0*.8 8*.7', s: '', h: 'A16*.7', bass: '0:1.8r 4:1.8q 8:1.8r 12:1.8q', griff: '2:1 6:1*.9 10:1 14:1*.9' } },

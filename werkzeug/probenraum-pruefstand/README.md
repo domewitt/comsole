@@ -55,6 +55,20 @@ Voraussetzung: `playwright-core` und Chrome, für `hoer.js` dazu `onnxruntime-we
 
 Freies Mitschreiben mit Whisper tiny taugt hier nicht als Maß: Es versteht viele Songs schon im Original nicht. Ob das Silben-Dehnen schöner klingt als das sture, zeigen die Zahlen nur bei der Geschwindigkeit, bei den Wörtern sind beide gleichauf.
 
+## Neu in 0.29: fünf Variationen je Stil
+
+Zwei Songs, je 22 s in 4/4, von den Netzen gehört. Stand vor dem Nachbessern von 19 schwachen Variationen, deren neue Werte stehen darunter:
+
+| Messung | Normal | die vier neuen |
+|---|---|---|
+| Schlag (halb/doppelt gezählt) | 88 (93) % | 88 (93) % |
+| Eins | 81 % | 75 % |
+| Grundton | 93 % | 90 % |
+
+Nachgebessert, Grundton vorher und nachher: Techno „Minimal“ 36/85, „Acid“ 50/92, Trance „Hypnotisch“ 49/90, Trap „Treibend“ 45/88, UK Garage „Gerade“ 49/90, „Sparsam“ 20/69, „Basslastig“ 47/71, Weihnachten „Swingend“ 64/97. Am schwächsten bleibt 8-Bit mit 63 bis 72 % (Normal 73 %).
+
+Die Band ist in jeder Variation höchstens 1,5 dB lauter oder leiser als „Normal“. Die echte Stimme liegt in den gemessenen Variationen meist 0 bis 2 dB tiefer über der Band als bei „Normal“. 3/4 haben die Netze nicht gehört, dort sind nur die Noten geprüft.
+
 ## Neu in 0.26: elf Stile
 
 Übungsnummer, „When the Saints“ und ein echter Song, je 24 s in 4/4 (3/4 nur die ersten beiden, 20 s). Schlag/Grundton in %, von den Netzen gehört:
