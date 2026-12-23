@@ -1472,7 +1472,7 @@ function zeigeTreff() {
     scan: ['MULTIPLAYER BEITRETEN', 'CODE DES GASTGEBERS', kameraFehlt ? 'EINFÜGEN (OHNE KAMERA)' : 'VOR DIE KAMERA HALTEN'],
     antwort: ['FAST DRIN', 'GASTGEBER SCANNT', 'JETZT DIESEN CODE'],
     zahl: ['CODE EINTIPPEN', eingabe.length === 4 ? '4 ZIFFERN? DANN OK' : '4 ODER 6 ZIFFERN', [...eingabe.padEnd(eingabe.length > 4 ? 6 : 4, '_')].join(' ')],
-    verbindet: ['MULTIPLAYER ' + eingabe, Runde.wartet() ? 'WARTE, BIS DER' : 'VERBINDE …', Runde.wartet() ? 'GASTGEBER DICH REINLÄSST' : ''],
+    verbindet: ['MULTIPLAYER ' + eingabe, Runde.wartet() ? 'DER GASTGEBER LÄSST' : Runde.ansteht() ? 'EIN ANDERER KOMMT REIN' : 'VERBINDE …', Runde.wartet() ? 'DICH GLEICH REIN' : Runde.ansteht() ? 'DU BIST GLEICH DRAN' : ''],
     reinlassen: ['WILL MITSPIELEN:', (vorDerTuer?.name || 'GAST OHNE NAMEN').toUpperCase(), 'REINLASSEN?'],
     drin: [`MULTIPLAYER: ${n} SP.`, `DU BIST ${Runde.name(Runde.ich()).toUpperCase()}`, r && r.laeuft ? 'SPIEL LÄUFT SCHON' : 'GASTGEBER STARTET'],
   }[treff];
@@ -1550,41 +1550,49 @@ function schliesseTreff() {
     if (tuer && Runde.rolle() === 'gastgeber') return;
   }
   const war = treff; treff = null; gezeigt = ''; treffHinweis = null; eingabe = ''; linkRunde = null;
-  clearTimeout(horcheZahl.t); clearTimeout(betrittMitZahl.t);
+  clearTimeout(betrittMitZahl.t); // horcheZahl läuft weiter: Der Multiplayer bleibt für weitere Gäste offen
   kameraAus(); $('#treff').hidden = true; $('#treffListe').dataset.art = '';
   if (['scan', 'antwort', 'zahl', 'verbindet'].includes(war) && !Runde.drin()) { Runde.lassZahl(); Runde.verlasse(); } // halb beigetreten: wieder raus
   zeigeAnzeige(); $('#tasteA').focus({ preventScroll: true });
 }
 // Gastgeber: Einladung für den nächsten Gast zeigen. Die Kamera läuft schon vorher an: Erst mit erlaubter Kamera
 // geben Browser die echte Adresse im WLAN heraus, sonst nur einen Decknamen, den nicht jedes Gerät auflösen kann.
+async function macheEinladung() {
+  if (!Runde.fern() && (treff || !Runde.hatEinladung())) await kameraAn(); // übers Internet braucht es keine Kamera
+  try { return await Runde.einladung(); }
+  finally { if (!treff) kameraAus(); } // das Fenster ging inzwischen zu
+}
 async function zeigeEinladung() {
   scanAus?.(); scanAus = null; gezeigt = '';
   setzeTreff('einladung');
-  if (!Runde.fern()) await kameraAn(); // übers Internet braucht es keine Kamera
   try {
-    const code = await Runde.einladung();
-    if (treff !== 'einladung') return;
-    if (!Runde.fern()) { Runde.maleQr($('#qr'), code); gezeigt = code; }
-    zeigeTreff();
-  } catch (e) { if (treff === 'einladung') hinweis(e.message); return; }
+    const code = await macheEinladung();
+    if (treff === 'einladung') {
+      if (!Runde.fern()) { Runde.maleQr($('#qr'), code); gezeigt = code; }
+      zeigeTreff();
+    }
+  } catch (e) { if (treff === 'einladung') hinweis(e.message); }
   horcheZahl();
 }
 // Gastgeber mit Zahlencode: die Einladung beim Vermittler ablegen und alle zwei Sekunden nachsehen, ob ein Gast
-// geantwortet hat. Ohne Internet bleibt es still beim QR-Code.
+// geantwortet hat. Ohne Internet bleibt es still beim QR-Code. Das läuft auch weiter, wenn das Fenster zu ist und der
+// Gastgeber im Regal ein Spiel aussucht: Oft kommt das zweite Handy erst dann. Nur während eines Spiels ruht es.
 async function horcheZahl() {
   clearTimeout(horcheZahl.t);
   // Immer nur ein Nachfragen zur Zeit: Ein neuer Aufruf löst den alten ab, auch wenn der gerade auf Antwort wartet
   const lauf = horcheZahl.lauf = (horcheZahl.lauf || 0) + 1;
-  const offen = () => lauf === horcheZahl.lauf && Runde.rolle() === 'gastgeber' && (treff === 'einladung' || treff === 'antwortScan');
-  if (!Runde.mitZahl() || !offen()) return;
+  const gilt = () => lauf === horcheZahl.lauf && Runde.rolle() === 'gastgeber';
+  const offen = () => gilt() && !spielId && !Runde.verteilt() && !nimmAntwort.laeuft && (!treff || treff === 'einladung' || treff === 'antwortScan');
+  if (!Runde.mitZahl() || !gilt()) return;
   let pause = 2000;
-  try {
+  if (offen()) try {
+    if (!Runde.hatEinladung()) await macheEinladung();
     const hatte = Runde.zahl();
-    if (await Runde.zahlcode() !== hatte && offen()) zeigeTreff();
+    if (await Runde.zahlcode() !== hatte && offen() && treff) zeigeTreff();
     const antwort = await Runde.holeAntwort();
     if (antwort && offen()) return nimmAntwort(antwort, true); // über den Vermittler: erst fragen, wer da kommt
-  } catch { pause = 8000; if (offen()) zeigeTreff(); }
-  if (offen()) horcheZahl.t = setTimeout(horcheZahl, pause);
+  } catch { pause = 8000; if (offen() && treff) zeigeTreff(); }
+  if (gilt()) horcheZahl.t = setTimeout(horcheZahl, pause);
 }
 // Gast: Ziffern tippen. Ein Feld für beide Codes: sechs Ziffern (übers Internet) gehen sofort los, vier (im WLAN) mit OK.
 function tippe(z) {
@@ -1595,6 +1603,7 @@ function tippe(z) {
   if (eingabe.length === 6) betrittMitZahl(eingabe);
 }
 async function betrittMitZahl(zahl) {
+  clearTimeout(betrittMitZahl.t); // die Uhr eines früheren Versuchs
   setzeTreff('verbindet');
   const zurueck = (grund) => { if (treff !== 'verbindet') return; eingabe = ''; setzeTreff('zahl'); if (grund) hinweis(grund); };
   try { await Runde.tritBeiMitZahl(zahl); }
@@ -1607,7 +1616,7 @@ async function betrittMitZahl(zahl) {
     if (Runde.wartet()) { betrittMitZahl.t = setTimeout(pruefe, 5000); return; } // der Gastgeber entscheidet noch
     const was = weit ? Runde.diagnose() : ''; // vor dem Verlassen merken, danach ist die Verbindung weg
     Runde.verlasse();
-    zurueck(weit ? 'KEINE VERBINDUNG\n' + was : 'Keine Verbindung. Sind beide im selben WLAN?');
+    zurueck(weit ? 'KEINE VERBINDUNG\n' + was : 'KEINE VERBINDUNG\nGLEICHES WLAN?\nLÄUFT SCHON EIN SPIEL?');
     if (weit) { clearTimeout(hinweis.t); hinweis.t = setTimeout(() => { treffHinweis = null; if (treff) zeigeTreff(); }, 20000); }
   }, weit ? 45000 : 25000);
 }
@@ -1627,7 +1636,8 @@ async function scanneCode(art, gefunden, passt) {
 function frageTuer(name) {
   return new Promise((ok) => {
     vorDerTuer = { name, antworte: ok, uhr: setTimeout(() => antworteTuer(false), 60000) };
-    if (!treff) return antworteTuer(false); // niemand schaut hin
+    if (spielId || Runde.verteilt()) return antworteTuer(false); // mitten im Spiel nicht stören
+    if (menue) schliesseMenue();
     clearTimeout(hinweis.t); treffHinweis = null; ton('start');
     setzeTreff('reinlassen');
   });
@@ -1642,11 +1652,12 @@ async function nimmAntwort(code, fragen = false) {
   if (nimmAntwort.laeuft) return; // QR-Code und Zahlencode können gleichzeitig eine Antwort bringen
   nimmAntwort.laeuft = true; clearTimeout(horcheZahl.t);
   scanAus?.(); scanAus = null;
-  hinweis('VERBINDE …');
+  if (treff) hinweis('VERBINDE …');
   try { const platz = await Runde.nimmAntwort(code, fragen); ton('start'); treffHinweis = `${Runde.name(platz).toUpperCase()} IST DABEI`; }
   catch (e) { treffHinweis = e.message; }
   nimmAntwort.laeuft = false;
-  if (!treff) return;
+  if (Runde.rolle() !== 'gastgeber') return;
+  if (!treff) { melde(treffHinweis.replace(/\n/g, ' · ')); treffHinweis = null; return horcheZahl(); } // im Regal: weiter auf Gäste hören
   clearTimeout(hinweis.t); hinweis.t = setTimeout(() => { treffHinweis = null; if (treff) zeigeTreff(); }, treffHinweis.includes('\n') ? 15000 : 3500);
   zeigeEinladung();
 }
