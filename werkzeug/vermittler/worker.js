@@ -15,7 +15,7 @@
 //   PUT    /runde/<zahl>         {einladung}   (S)   -> 204                  nächste Einladung, die alte Antwort ist damit weg
 //   GET    /runde/<zahl>                             -> {einladung}, oder 204: Einladung kommt gleich
 //   GET    /runde/<zahl>/eis                         -> {iceServers}         Verbindungshelfer für diese Runde
-//   POST   /runde/<zahl>/antwort {antwort}           -> 204, oder 409: Für diese Einladung gibt es schon eine Antwort
+//   POST   /runde/<zahl>/antwort {antwort}           -> 204, oder 409: schon beantwortet, oder die Einladung ist eine neuere
 //   GET    /runde/<zahl>/antwort               (S)   -> {antwort} oder 204: noch keine
 //   DELETE /runde/<zahl>                       (S)   -> 204
 // (S) = nur der Gastgeber, mit „Authorization: Bearer <schluessel>“.
@@ -114,6 +114,8 @@ export async function bediene(runden, anfrage, env) {
     if (anfrage.method === 'POST') {
       if (!gueltig(daten.antwort, 'a')) return sage(400, { fehler: 'Das ist keine Antwort.' });
       if (!r.einladung) return sage(409, { fehler: 'Die Einladung kommt erst noch.' });
+      // Die Antwort nennt am Ende die Kennung ihrer Einladung. Gehört sie zu einer älteren, würde sie die Runde blockieren.
+      if (daten.antwort.trim().split('|')[6] !== r.einladung.split('|')[2]) return sage(409, { fehler: 'Inzwischen gilt eine neue Einladung.' });
       if (r.antwort) return sage(409, { fehler: 'Gerade kommt schon jemand herein.' });
       r.antwort = daten.antwort;
       return sage(204);
