@@ -9,7 +9,8 @@
 //   6. Spiele, bei denen das Handy geneigt wird, halten mit window.CoMsoleGeraet.drehsperre(winkel) das Bild fest.
 (() => {
   const teile = location.pathname.split('/spiel/');
-  const id = decodeURIComponent((teile[1] || '').split('/')[0] || 'unbekannt');
+  // ps5.html steckt die Karte ohne Service Worker in die Seite und nennt die id selbst
+  const id = window.CoMsoleKarte || decodeURIComponent((teile[1] || '').split('/')[0] || 'unbekannt');
   const konsole = (() => { try { return window.parent !== window && window.parent.CoMsole ? window.parent.CoMsole : null; } catch { return null; } })();
 
   // 1. Eigener Speicher je Karte
