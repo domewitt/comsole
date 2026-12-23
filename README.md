@@ -14,6 +14,7 @@ Spiele bauen kann jeder, zum Beispiel mit Claude oder einer anderen KI. Wie das 
 | Android | Link in Chrome öffnen → **App installieren**. Karten aus WhatsApp: Teilen → **CoMsole** |
 | Computer | Link in Chrome oder Edge öffnen → Installieren-Symbol in der Adresszeile. Karten ins Fenster ziehen oder doppelklicken |
 | CoMsole-Hardware | Handy auflegen, fertig (in Arbeit) |
+| PS5 (Versuch) | Im versteckten Browser der PS5 `…/comsole/ps5.html` öffnen: die kleinen Spiele, ohne Karten-Dateien. An einer echten PS5 noch nicht getestet |
 
 Beim allerersten Öffnen erklärt die CoMsole kurz, was sie ist, wie man Karten bekommt und wie man sie auf genau diesem Gerät als App ablegt. Läuft sie schon als App, fällt der letzte Teil weg. Nachlesen: **MENÜ → So geht's**.
 
