@@ -1,6 +1,6 @@
 # Probenraum: Aufbau
 
-Stand 0.23, 22.12.2026.
+Stand 0.26, 23.12.2026.
 
 ## Die Idee
 
@@ -25,9 +25,10 @@ AUFNAHME            GERÜST                        FASSUNG
 | `geruest.js` | Gehörtes zu Takten, Akkorden, Noten und Teilen ordnen; Raster von Hand richten |
 | `arrangeur.js` | Gerüst + Stil → Töne; Taktart umbauen; gemeinsame Uhr für Band und Original |
 | `rechenklang.js` | Instrumente, die aus der Physik gerechnet werden statt aufgenommen (Saiten, Stäbe, Pfeifen, Blech) |
+| `klang.js`, `klang2.js` | Aufgenommene Einzeltöne. `klang2.js` hat je Taste leise, mittlere und laute Aufnahmen und wechselnde Varianten, gebaut mit `werkzeug/probenraum-klang.js` |
 | `klaenge.js` | Töne → Klang, Mischung, Schlussstufe |
 | `dehnen.js` | Originalspuren Schlag für Schlag auf neues Tempo und neue Tonart ziehen (Worker) |
-| `blatt.js` | Akkordblatt, Griffbilder, ChordPro, MIDI |
+| `blatt.js` | Akkordblatt, Griffe (Gitarre, Ukulele, Klavier) mit mehreren Lagen, Akkordtöne als Buchstaben, Variationen, ChordPro, MIDI |
 | `liedtext.js` | Text suchen und auf den Gesang legen |
 | `trenner.js`, `hintergrund.js`, `netz.js` | Modelle laden, Netze im Hintergrund rechnen, Speicher |
 | `spuren.js`, `takt.js`, `akkord.js`, `liedohr.js` | Gehör: Noten, Takt, Akkorde, Text |
@@ -56,6 +57,10 @@ Er behält, woran man den Song erkennt: Melodie, Akkordfolge, Ablauf und Steiger
 ## Die Bühne: eine Stelle zum Hinschauen
 
 Beim Mitspielen schaut man nur an einen Ort. Dort steht groß der Akkord von jetzt, links sein Griff, rechts der nächste mit Countdown. Darunter läuft die **Bahn**: Jeder Block ist ein Akkord, seine Breite ist seine Dauer, die Striche sind Schläge. Trifft eine Kante die rote Nadel, wird gewechselt. Die laufende Textzeile steht immer direkt darunter, Gesungenes graut aus. Außer der Bahn verschiebt sich nichts.
+
+**Griffe:** Ein Tipp auf das Griffbild öffnet die Auswahl: Gitarre, Ukulele, Klavier, Töne (große Buchstaben, z. B. C E G) oder aus. Darunter stehen alle greifbaren Lagen oder Umkehrungen, `griffe()` in `blatt.js` rechnet sie aus. Die gewählte Lage gilt für diesen Akkord überall. Unter jeder Saite steht ihr Ton, der Grundton ist weiß.
+
+**Variationen:** Beim Antippen eines Akkords stehen Farben desselben Akkords zur Wahl (C, Cadd9, Cmaj7, C6 …), aber nur solche aus der Tonart des Songs. Steht der Song, erklingt die Wahl sofort. Läuft er, spielt die Band sie ab der nächsten Eins.
 
 ## Zeit
 
