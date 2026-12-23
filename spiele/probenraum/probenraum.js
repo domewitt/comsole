@@ -208,7 +208,7 @@ const Hoeren = {
     try {
       let A = null;
       if (l) { A = await this.taktUndAkkorde(s, l, r); if (song === s) { aufgefrischt(); if (!Spieler.laeuft) melde('Das Blatt steht. Die Spuren kommen gleich.'); } }
-      else { this.zeige('lädt den Mitschnitt', null); const mix = await Ablage.hole(s.id); if (!mix) throw new Error('kein Mitschnitt'); l = zuFloat(mix.l); r = zuFloat(mix.r); if (!s.takte.length) A = await this.taktUndAkkorde(s, l, r); }
+      else { this.zeige('lädt den Mitschnitt', null); const mix = await Ablage.holeMix(s.id); if (!mix) throw new Error('kein Mitschnitt'); l = zuFloat(mix.l); r = zuFloat(mix.r); if (!s.takte.length) A = await this.taktUndAkkorde(s, l, r); }
       if (song === s && !Spuren_.da) { Spuren_.setzeMix(s.id, l, r); aufgefrischt(); }
       const sag = (t) => this.zeige(t.startsWith('lädt') ? 'lädt den Trenner (einmalig 90 MB)' : 'trennt die Spuren', this.prozent(t));
       const stems = await this.auftrag({ trenne: [l, r] }, sag).catch((e) => { if (e.message !== 'nur vorn') throw e; return Trenner.trenne(l, r, sag); });
@@ -268,6 +268,39 @@ async function ausDatei(datei) {
   let b; try { b = await new OfflineAudioContext(2, 1, Trenner.SR).decodeAudioData(await datei.arrayBuffer()); } catch { return melde('Diese Datei kann der Browser nicht lesen. MP3, M4A und WAV gehen.'); }
   if (b.duration < 15) return melde('Das ist zu kurz, mindestens 15 Sekunden.'); if (b.duration > 720) return melde('Das ist zu lang, höchstens 12 Minuten.');
   const l = b.getChannelData(0), r = b.numberOfChannels > 1 ? b.getChannelData(1) : l; return Hoeren.neu(l, r, { titel: datei.name.replace(/\.[^.]+$/, '').replace(/_/g, ' '), quelle: 'datei' });
+}
+
+/* ---------- Songkarte: der ganze Song als Bild zum Verschicken (songkarte.js) ---------- */
+const FEHLER_KARTE = { 'nur Bild': 'Das ist nur ein Bild ohne Song. Lass dir die Songkarte als Datei schicken, nicht als Foto.', kaputt: 'Diese Songkarte ist beschädigt. Lass sie dir noch mal schicken.', 'zu neu': 'Diese Songkarte braucht einen neueren Probenraum.', 'zu groß': 'Diese Songkarte ist zu groß.' };
+async function nimmDatei(datei) {
+  if (!datei) return; let k; try { k = await Songkarte.lies(datei); } catch (e) { console.warn('Songkarte', e); return melde(FEHLER_KARTE[e.message] || 'Diese Songkarte lässt sich nicht lesen.', 6000); }
+  return k ? legeEin(k) : ausDatei(datei);
+}
+async function legeEin({ id, song: s, ton }) {
+  const da = songs.find((x) => x.id === id); if (da) { oeffne(da); return melde('Der Song liegt schon in deinem Regal.'); }
+  s.id = id || neueId(); if (!Arrangeur.STILE[s.stil]) s.stil = 'original'; s.mix = true; s.wortZeit = 1; melde('Legt die Songkarte ein …', 20000);
+  try { s.teile = Geruest.teile(s); Arrangeur.baue(s, { stil: 'original', transpo: 0 }); await Songkarte.entpackeSpuren({ mp3: ton.mp3.slice(0, 1), n: ton.n }); } catch (e) { console.warn('Songkarte', e); return melde(FEHLER_KARTE.kaputt, 6000); }
+  for (const x of Object.values(s.fass || {})) for (const z of ZUEGE) if (x?.instr && !Klaenge.INSTRUMENTE[z.id].some(([i]) => i === String(x.instr[z.id]))) delete x.instr[z.id];
+  try { await Ablage.lege(s.id + ':karte', ton); } catch (e) { console.warn('Songkarte', e); return melde('Auf dem Gerät ist kein Platz mehr. Lösch einen alten Song.', 6000); }
+  songs.push(s); if (!sichere('songs', songs)) { songs.pop(); Ablage.weg(s.id); return; } navigator.storage?.persist?.().catch(() => {}); oeffne(s); melde('„' + s.titel + '“ liegt jetzt in deinem Regal.');
+}
+function oeffneSongkarte() {
+  if (Hoeren.song === song) return melde('Erst fertig hören lassen.'); if (!hatSpuren()) return melde('Die Karte geht, sobald die Spuren getrennt sind.'); Spieler.halt();
+  const s = song, stems = Spuren_.da; let foto = null, blob = null;
+  oeffneLade((i) => {
+    ladeKopf(i, 'Songkarte'); const w = el('div', 'songkarte'), c = el('canvas'), r = el('div', 'gruppe'), info = el('p', 'leise'), knoepfe = el('div', 'auswahl'), senden = el('button', 'haupt', 'Verschicken'), bild = el('button', '', 'Als Bild sichern'), cover = el('button', '', 'Eigenes Cover'), wahl = el('input'); w.append(c, r); r.append(info, knoepfe); knoepfe.append(senden, bild, cover, wahl); i.append(w);
+    wahl.type = 'file'; wahl.accept = 'image/*'; wahl.hidden = true; c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'Cover von ' + s.titel); senden.disabled = bild.disabled = true;
+    const kurven = Songkarte.kurve(stems), sek = Math.round(stems[0][0].length / Trenner.SR), zeile = [Blatt.tonartName(s.tonart).replace('-', ' '), Math.round(s.bpm) + ' BPM', `${Math.floor(sek / 60)}:${String(sek % 60).padStart(2, '0')}`].filter(Boolean).join('  ·  ');
+    let ton = null, lauf = 0; const baue = async () => { const n = ++lauf; senden.disabled = bild.disabled = true; Songkarte.zeichne(c, { titel: s.titel, zeile, kurven, ton: s.tonart, foto }); if (!ton) return; const png = await new Promise((ok) => c.toBlob(ok, 'image/png')), b = await Songkarte.schreibe(s, ton, png); if (n !== lauf) return; blob = b; senden.disabled = bild.disabled = false; info.textContent = `Der ganze Song steckt im Bild, ${(blob.size / 1048576).toFixed(1).replace('.', ',')} MB. Immer als Datei verschicken: Als Foto rechnen Messenger das Bild neu, dann ist der Song weg.`; };
+    cover.onclick = () => wahl.click(); wahl.onchange = async () => { const d = wahl.files[0]; wahl.value = ''; if (!d) return; try { foto = await createImageBitmap(d); } catch { return melde('Dieses Bild kann der Browser nicht lesen.'); } cover.textContent = 'Anderes Cover'; baue(); };
+    const name = (s.titel.replace(/[^\p{L}\p{N}\- ]+/gu, '').trim() || 'song'), sichern = (d) => { const a = el('a'); a.href = URL.createObjectURL(d); a.download = d.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }, geht = (d) => { try { return !!navigator.canShare?.({ files: [d] }); } catch { return false; } };
+    const teile = async (d) => { try { await navigator.share({ files: [d] }); } catch (e) { if (e.name !== 'AbortError') { console.warn('Teilen', e); return false; } } return true; };
+    // Als .song ist es für Messenger ein Dokument, daran rechnet keiner herum. Ohne passendes Teilen-Menü: herunterladen und anhängen
+    senden.onclick = async () => { const d = new File([blob], name + '.song', { type: 'application/octet-stream' }); if (geht(d) && await teile(d)) return; const p = new File([blob], name + '.song.png', { type: 'image/png' }); sichern(p); melde('Gespeichert: ' + p.name + '. Als Datei anhängen, nicht als Foto.', 6000); };
+    bild.onclick = async () => { const d = new File([blob], name + '.song.png', { type: 'image/png' }); if (matchMedia('(pointer: coarse)').matches && /iPhone|iPad|Macintosh/.test(navigator.userAgent) && geht(d) && await teile(d)) return; sichern(d); melde('Gespeichert: ' + d.name); };
+    info.textContent = 'Packt den Song …'; baue();
+    (async () => { try { ton = await Ablage.hole(s.id + ':karte').catch(() => null); if (!ton) { ton = { mp3: await Songkarte.packeSpuren(stems, (x) => { info.textContent = `Packt den Song … ${Math.round(x * 100)} %`; }), n: stems[0][0].length }; Ablage.lege(s.id + ':karte', ton).catch((e) => console.warn('Songkarte nicht abgelegt', e)); } await baue(); } catch (e) { console.warn('Songkarte', e); info.textContent = 'Das Packen hat nicht geklappt. Schließ die Karte und versuch es noch mal.'; } })();
+  });
 }
 
 /* ---------- Mitschneiden: der Ton des Tabs oder das Mikrofon, an seine Stelle im Song gelegt ---------- */
@@ -552,7 +585,7 @@ async function gibDatei(inhalt, endung, typ) {
 }
 function mehr() {
   oeffneLade((i) => {
-    ladeKopf(i, 'Mehr'); const knopf = (g, name, tu, an) => { const b = el('button', an ? 'an' : '', name); b.onclick = tu; g.append(b); return b; }, um = (art, text) => () => { if (Hoeren.song === song) return melde('Erst fertig hören lassen.'); Spieler.halt(); Spieler.schleife = null; Spieler.start = 0; if (!Geruest.umlegen(song, art)) return melde('Dafür ist der Song zu kurz.'); song.gerichtet = true; speichere(); Spuren_.schluessel = ''; aufgefrischt(); melde(text); };
+    ladeKopf(i, 'Mehr'); if (!song.demo) { const b = el('button', 'haupt', 'Songkarte'); b.onclick = oeffneSongkarte; const g = gruppe(i, 'Song verschicken oder aufs Handy mitnehmen'); g.append(b); } const knopf = (g, name, tu, an) => { const b = el('button', an ? 'an' : '', name); b.onclick = tu; g.append(b); return b; }, um = (art, text) => () => { if (Hoeren.song === song) return melde('Erst fertig hören lassen.'); Spieler.halt(); Spieler.schleife = null; Spieler.start = 0; if (!Geruest.umlegen(song, art)) return melde('Dafür ist der Song zu kurz.'); song.gerichtet = true; speichere(); Spuren_.schluessel = ''; aufgefrischt(); melde(text); };
     const a = gruppe(i, 'Üben'); knopf(a, 'Einzählen', () => { Spieler.einzaehlen = !Spieler.einzaehlen; sichere('einzaehlen', Spieler.einzaehlen); mehr(); }, Spieler.einzaehlen); knopf(a, 'Klick', () => { Spieler.klick = !Spieler.klick; sichere('klick', Spieler.klick); mehr(); }, Spieler.klick); artReihe(i, mehr);
     const t = gruppe(i, 'Songtext und Melodie'); knopf(t, 'Songtext', oeffneText); if (song.text) { knopf(t, 'Text früher', () => schiebeText(-2)); knopf(t, 'Text später', () => schiebeText(2)); } knopf(t, 'Melodie einsingen', () => { schliesseLade(); Vorsingen.start(); });
     const r = gruppe(i, 'Takt richten, wenn er falsch gehört wurde'); knopf(r, 'Eins einen Schlag später', um('eins', 'Die Eins liegt jetzt einen Schlag später.')); knopf(r, 'Doppelt so schnell zählen', um('doppelt', 'Zählt jetzt doppelt so schnell.')); knopf(r, 'Halb so schnell zählen', um('halb', 'Zählt jetzt halb so schnell.')); knopf(r, `Song ist im ${song.art === 3 ? 4 : 3}/4-Takt`, um('taktart', 'Takte neu eingeteilt.'));
@@ -575,10 +608,10 @@ $('#x-zurueck').onclick = () => zeige('s-song');
 
 /* ---------- Knöpfe ---------- */
 $('#neu').onclick = zeigeNeu; $('#n-zurueck').onclick = zeigeStart; $('#link-form').onsubmit = (e) => { e.preventDefault(); ladeVideo(); }; $('#link').onpaste = () => setTimeout(() => videoId($('#link').value) && ladeVideo());
-$('#datei-knopf').onclick = () => $('#datei').click(); $('#datei').onchange = (e) => { ausDatei(e.target.files[0]); e.target.value = ''; }; $('#los').onclick = () => Mitschnitt.start('tab'); $('#mikro').onclick = () => Mitschnitt.start('mikro'); $('#fertig').onclick = () => Mitschnitt.fertig();
+$('#datei-knopf').onclick = () => $('#datei').click(); $('#karte-knopf').onclick = () => $('#karte').click(); $('#karte').onchange = (e) => { nimmDatei(e.target.files[0]); e.target.value = ''; }; $('#datei').onchange = (e) => { nimmDatei(e.target.files[0]); e.target.value = ''; }; $('#los').onclick = () => Mitschnitt.start('tab'); $('#mikro').onclick = () => Mitschnitt.start('mikro'); $('#fertig').onclick = () => Mitschnitt.fertig();
 $('#namen').onclick = () => { Blatt.o.international = !Blatt.o.international; sichere('international', Blatt.o.international); zeigeStart(); };
 for (const d of Demo.liste) { const s = d(), b = el('button', '', s.titel.replace(/ \(.*/, '')); b.onclick = () => oeffne(d()); $('#demos').append(b); }
-for (const typ of ['dragover', 'dragleave', 'drop']) addEventListener(typ, (e) => { e.preventDefault(); document.body.classList.toggle('abgelegt', typ === 'dragover'); if (typ === 'drop' && e.dataTransfer.files[0] && !Mitschnitt.an) ausDatei(e.dataTransfer.files[0]); });
+for (const typ of ['dragover', 'dragleave', 'drop']) addEventListener(typ, (e) => { e.preventDefault(); document.body.classList.toggle('abgelegt', typ === 'dragover'); if (typ === 'drop' && e.dataTransfer.files[0] && !Mitschnitt.an) nimmDatei(e.dataTransfer.files[0]); });
 $('#b-zurueck').onclick = zeigeStart; $('#spielen').onclick = () => spielen(); $('#ar-nochmal').onclick = () => { Hoeren.fehler = null; Hoeren.lauf(song); };
 const tempo = (d) => aendere({ tempo: Math.round(Math.max(0.5, Math.min(1.5, d ? fassung().tempo + d : 1)) * 100) / 100 }), tonart = (d) => { const t = d ? fassung().transpo + d : 0; aendere({ transpo: t > 6 ? t - 12 : t < -6 ? t + 12 : t }); zeichneBlatt(); };
 $('#t-runter').onclick = () => tempo(-0.05); $('#t-hoch').onclick = () => tempo(0.05); $('#t-wert').onclick = () => tempo(0); $('#k-runter').onclick = () => tonart(-1); $('#k-hoch').onclick = () => tonart(1); $('#k-wert').onclick = () => tonart(0);
@@ -644,4 +677,4 @@ function kartenbild() {
 
 if (ADRESSE.has('bild')) kartenbild(); else { bauePult(); if (ADRESSE.has('test')) oeffne(Demo.liste[1]()); else zeigeStart(); requestAnimationFrame(bild); setTimeout(() => Klaenge.Klang.lade().catch(() => {}), 400); }
 // Für den Prüfstand
-window.Probenraum = { Spieler, Hoeren, Spuren_, oeffne, ausDatei, waehleStil, aendere, get song() { return song; }, get f() { return f; }, get songs() { return songs; } };
+window.Probenraum = { Spieler, Hoeren, Spuren_, oeffne, ausDatei, nimmDatei, oeffneSongkarte, waehleStil, aendere, get song() { return song; }, get f() { return f; }, get songs() { return songs; } };

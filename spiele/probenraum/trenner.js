@@ -44,7 +44,7 @@ const Ablage = {
   async tu(modus, f) { const db = await this.oeffne(); return new Promise((ok, nein) => { const tx = db.transaction('mix', modus), r = f(tx.objectStore('mix')); tx.oncomplete = () => ok(r.result); tx.onerror = tx.onabort = () => nein(tx.error || new Error('Speicher')); }); },
   lege(id, v) { return this.tu('readwrite', (x) => x.put(v, id)); },
   hole(id) { return this.tu('readonly', (x) => x.get(id)); },
-  weg(id) { return Promise.all([this.tu('readwrite', (x) => x.delete(id)), this.tu('readwrite', (x) => x.delete(id + ':spuren'))]).catch(() => {}); },
+  weg(id) { return Promise.all([this.tu('readwrite', (x) => x.delete(id)), this.tu('readwrite', (x) => x.delete(id + ':spuren')), this.tu('readwrite', (x) => x.delete(id + ':karte'))]).catch(() => {}); },
   // Zerlegte Spuren sind groß (rund 40 MB je Minute): Behalten werden sie für die letzten Songs, ältere entstehen neu aus dem Mitschnitt
   async legeSpuren(id, stems, behalte = 6) {
     try {
@@ -54,7 +54,13 @@ const Ablage = {
     } catch (e) { console.warn('Spuren nicht abgelegt', e); }
   },
   benutzt(id) { try { const z = JSON.parse(localStorage.getItem('spurenZeit') || '{}'); z[id + ':spuren'] = Date.now(); localStorage.setItem('spurenZeit', JSON.stringify(z)); } catch { /* egal */ } },
-  async holeSpuren(id) { const x = await this.hole(id + ':spuren').catch(() => null); if (!x) return null; this.benutzt(id); return x.map((p) => p.map(zuFloat)); },
+  async holeSpuren(id) { const x = await this.hole(id + ':spuren').catch(() => null); if (x) { this.benutzt(id); return x.map((p) => p.map(zuFloat)); }
+    const k = await this.hole(id + ':karte').catch(() => null); return k ? Songkarte.entpackeSpuren(k).catch((e) => { console.warn('Songkarte', e); return null; }) : null; },
+  // Der ganze Song: der Mitschnitt, bei einer eingelegten Songkarte die Summe ihrer Spuren
+  async holeMix(id) {
+    const m = await this.hole(id); if (m) return m; const st = await this.holeSpuren(id); if (!st) return null;
+    const [l, r] = [0, 1].map((c) => { const y = new Float32Array(st[0][c].length); for (const p of st) for (let i = 0; i < y.length; i++) y[i] += p[c][i]; return zuInt16(y); }); return { l, r };
+  },
 };
 const zuInt16 = (x) => { const y = new Int16Array(x.length); for (let i = 0; i < y.length; i++) y[i] = Math.max(-1, Math.min(1, x[i])) * 32767; return y; };
 const zuFloat = (x) => { const y = new Float32Array(x.length); for (let i = 0; i < y.length; i++) y[i] = x[i] / 32768; return y; };
