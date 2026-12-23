@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Runenwacht</title>
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<canvas id="leinwand"></canvas>
+<div id="sicher"></div>
+
+<div id="spiel" hidden>
+  <div id="werte" class="platte">
+    <span class="wert" id="wHerz" title="Leben der Festung"><svg viewBox="0 0 24 24"><path fill="#ff6257" d="M12 21 3 12C0 8 2 3 6.5 3 9 3 11 4.5 12 6.5 13 4.5 15 3 17.5 3 22 3 24 8 21 12z"/></svg><b></b></span>
+    <span class="wert" id="wGold" title="Gold"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#e0ad46"/><path d="M12 6v12M12 6 8.5 9.5M12 6l3.5 3.5" stroke="#6b4a12" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg><b></b></span>
+    <span class="wert" id="wWelle"><i>Welle</i><b></b></span>
+  </div>
+  <canvas id="kleinkarte" aria-label="Übersicht"></canvas>
+  <div id="oben">
+    <button id="tempo" class="stein" type="button" aria-label="Spieltempo">1×</button>
+    <button id="menueKnopf" class="stein" type="button" aria-label="Menü">☰</button>
+  </div>
+  <div id="boss" hidden><b></b><div><i></i></div></div>
+  <div id="heldTafel" class="platte"><img alt=""><div><b></b><i>Stufe <span></span></i><div class="leiste"><em></em></div></div></div>
+  <button id="welle" class="stein" type="button"><span class="zeile"></span><span class="wer"></span><i class="uhr"></i></button>
+  <div id="kraefte"><button type="button" class="kraft"></button><button type="button" class="kraft"></button></div>
+  <div id="hinweis" hidden></div>
+  <div id="ruf" hidden></div>
+  <div id="texte"></div>
+  <div id="ringMenue" hidden></div>
+  <div id="info" class="platte" hidden></div>
+</div>
+
+<section id="titel" class="schirm" hidden>
+  <div class="kopf"><h1>Runenwacht</h1><p>Halte den alten Steinweg. Zwanzig Wellen, eine Festung.</p></div>
+  <div class="wahl">
+    <div id="heldenWahl"></div>
+    <p id="heldText"></p>
+    <div id="stufenWahl"></div>
+  </div>
+  <div class="los">
+    <button id="weiter" class="stein erst" type="button" hidden></button>
+    <button id="neu" class="stein erst" type="button">Wache beginnen</button>
+    <div class="reihe"><button id="wissenKnopf" class="stein" type="button">Runenkunde</button><button class="stein" data-schalter="ton" type="button"></button><button class="stein" data-schalter="musik" type="button"></button></div>
+  </div>
+</section>
+
+<section id="wissen" class="schirm" hidden>
+  <div class="kopfzeile"><h2>Runenkunde</h2><button id="wissenZu" class="stein" type="button">Zurück</button></div>
+  <div id="wissenText"></div>
+</section>
+
+<section id="menue" class="schirm" hidden>
+  <div class="platte tafel">
+    <h2>Pause</h2><p id="menueText"></p>
+    <button class="stein erst" data-tun="weiter" type="button">Weiterspielen</button>
+    <button class="stein" data-tun="kunde" type="button">Runenkunde</button>
+    <div class="reihe"><button class="stein" data-schalter="ton" type="button"></button><button class="stein" data-schalter="musik" type="button"></button></div>
+    <button class="stein" data-tun="neu" data-frage="Wirklich neu beginnen?" type="button">Neu beginnen</button>
+    <button class="stein" data-tun="titel" type="button">Zum Hauptmenü</button>
+  </div>
+</section>
+
+<section id="ende" class="schirm" hidden>
+  <div class="platte tafel">
+    <h2></h2><p></p><div id="endeWerte"></div>
+    <button class="stein erst" data-tun="neu" type="button">Nochmal</button>
+    <button class="stein" data-tun="titel" type="button">Zum Hauptmenü</button>
+  </div>
+</section>
+<script type="module" src="js/spiel.js"></script>
+</body>
+</html>
