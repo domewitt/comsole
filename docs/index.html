@@ -88,7 +88,11 @@ button, label { font: inherit; }
 #sortKnopf small { font-size: 13px; color: var(--akzent); }
 #suchKnopf svg { width: 14px; height: 14px; color: var(--akzent); flex: none; }
 /* Handy hochkant: alles in einer Zeile, die Sortierung nur als Zeichen (welche gilt, sagt ihr Menü) */
-@media (max-width: 420px) { .regalleiste { gap: 6px; flex-wrap: nowrap; } .schalter button { padding: 0 6px; font-size: 11px; letter-spacing: .02em; }
+@media (max-width: 420px) { .regalleiste { gap: 6px; flex-wrap: nowrap; } .schalter { flex: none; }
+  /* Wird es zu eng, lässt sich nur der erste Schalter zur Seite schieben. Nichts liegt übereinander */
+  .regalleiste .gruppe:not(:first-child) { flex: none; } .regalleiste .gruppe > small { letter-spacing: .06em; padding-left: 2px; } .regalleiste .reihe { max-width: 100%; }
+  #weisen { flex: 0 1 auto; overflow-x: auto; scrollbar-width: none; } #weisen::-webkit-scrollbar { display: none; } #weisen button { flex: none; }
+  .schalter button { padding: 0 5px; font-size: 11px; letter-spacing: .02em; }
   #sortName, #suchName { display: none; } .regalleiste .gruppe > small .lang { display: none; } }
 .mit-schrift { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .mit-schrift small { font-size: 11px; font-weight: 800; letter-spacing: .14em; color: var(--druck); text-shadow: 0 0 3px #f2f6f8, 0 0 6px #f2f6f8; }
@@ -96,6 +100,10 @@ button, label { font: inherit; }
 /* Steckplätze */
 #schacht { position: relative; touch-action: none; flex: 1; min-height: 170px; overflow: hidden; border-radius: 14px;
   background: radial-gradient(ellipse at 50% 70%, #2a2c2e, #121314 75%); box-shadow: inset 0 4px 14px #000a, 0 2px 0 #ffffff80; }
+/* Vorhang: Der Schacht bleibt dunkel, bis die sichtbaren Kartenbilder fertig sind. (Die Szene selbst darf nicht
+   durchsichtig werden, das drückt ihre 3D-Teile flach.) */
+#schacht::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(ellipse at 50% 70%, #2a2c2e, #121314 75%); transition: opacity .25s; }
+#schacht.fertig::after { opacity: 0; }
 #szene, #schiene, .tray, .lauf, .platz, .k3d { position: absolute; transform-style: preserve-3d; }
 #schiene { inset: 0; }
 /* Je Thema ein eigener Streifen (Tray). Der gewählte steht vorn, die anderen parallel dahinter. */
@@ -591,7 +599,6 @@ async function nimmKarte(datei) {
 }
 
 async function ladeRegal(waehleId) {
-  for (const k of karten) if (k.url) URL.revokeObjectURL(k.url);
   karten = (await ablage('readonly', (s) => s.getAll())) || [];
   // Karten von vor dem Siegel einmal prüfen; ohne Siegel fliegen sie aus dem Regal (Spielstände bleiben)
   const raus = [];
@@ -600,8 +607,70 @@ async function ladeRegal(waehleId) {
     catch (e) { if (/Browser zu alt/.test(e.message)) { melde(e.message); continue; } raus.push(k); await ablage('readwrite', (s) => s.delete(k.id)); }
   }
   if (raus.length) { karten = karten.filter((k) => !raus.includes(k)); melde(raus.map(titel).join(', ') + ': kein CoMsole-Siegel, ausgeworfen'); }
-  for (const k of karten) k.url = k.bild ? URL.createObjectURL(k.bild) : '';
   ordne(waehleId);
+  raeumeBilder();
+}
+// ---------- Kartenbilder fürs Regal ----------
+// Das Bild einer Karte ist die ganze Kartendatei (bis 30 MB). Fürs Regal gibt es davon einmal ein kleines, das im Cache
+// liegen bleibt. Die fertigen Bilder überleben jeden Umbau des Regals, sonst stünden die Karten kurz ohne Vorderseite da.
+const BILDER = 'bilder-comsole'; // nicht „comsole-…“: Das räumt der Service Worker bei neuen Versionen weg
+const bilder = new Map(); // id -> { schluessel, img, fertig }
+const bildSchluessel = (k) => `kartenbild/${encodeURIComponent(k.id)}/${k.datum || 0}`;
+let bildReihe = Promise.resolve(); // kleine Bilder nacheinander machen: Viele große auf einmal sprengen den Speicher am Handy
+async function kleinesBild(k) {
+  const b = await createImageBitmap(k.bild), c = document.createElement('canvas');
+  c.width = Math.min(600, b.width); c.height = Math.round(c.width * b.height / b.width);
+  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(b, 0, 0, c.width, c.height); b.close();
+  const blob = await new Promise((ok) => c.toBlob(ok, 'image/webp', .9));
+  if (!blob) throw new Error('kein Bild');
+  return blob;
+}
+async function ladeBild(k, schluessel, img) {
+  let blob = null;
+  const c = await caches.open(BILDER).catch(() => null);
+  try { blob = await (await c?.match(schluessel))?.blob(); } catch { /* neu machen */ }
+  if (!blob) {
+    const dran = bildReihe.then(() => kleinesBild(k)); bildReihe = dran.catch(() => {});
+    try { blob = await dran; c?.put(schluessel, new Response(blob)).catch(() => {}); } catch { blob = k.bild; } // dann eben das große
+  }
+  img.src = URL.createObjectURL(blob);
+  try { await img.decode(); img.hidden = false; if (img.parentElement) img.parentElement.style.background = 'none'; } catch { /* unlesbar: Die Karte behält ihre Plastikfront */ }
+}
+function bildVon(k) {
+  const schluessel = bildSchluessel(k), alt = bilder.get(k.id);
+  if (alt?.schluessel === schluessel) return alt;
+  if (alt?.img.src) URL.revokeObjectURL(alt.img.src);
+  const img = new Image(); img.alt = ''; img.hidden = true;
+  const neu = { schluessel, img, fertig: ladeBild(k, schluessel, img).catch(() => {}) };
+  bilder.set(k.id, neu);
+  return neu;
+}
+async function raeumeBilder() { // Bilder von ausgeworfenen und ersetzten Karten
+  const gilt = new Set(karten.map(bildSchluessel));
+  for (const [id, b] of bilder) if (!gilt.has(b.schluessel)) { if (b.img.src) URL.revokeObjectURL(b.img.src); bilder.delete(id); }
+  try {
+    const c = await caches.open(BILDER);
+    for (const a of await c.keys()) if (!gilt.has(a.url.slice(a.url.indexOf('kartenbild/')))) await c.delete(a);
+  } catch { /* dann eben später */ }
+}
+// Setzt die Bilder ins neu gebaute Regal, die sichtbaren zuerst, und zieht beim ersten Mal den Vorhang auf
+function steckeBilder() {
+  const n = trays.length, sichtbar = [];
+  for (let pos = 0; pos < n; pos++) {
+    const t = (tray + pos) % n, tr = trays[t], um = t === tray ? sel : tr.sel;
+    const nah = tr.karten.map((k, i) => [Math.abs(i - um), i, k]).sort((a, b) => a[0] - b[0]);
+    for (const [weit, i, k] of nah) {
+      if (!k.bild) continue;
+      const b = bildVon(k);
+      $(`.tray[data-t="${t}"] .k3d[data-k="${i}"] .vorderseite`)?.prepend(b.img);
+      if (pos <= 3 && weit <= 9) sichtbar.push(b.fertig);
+    }
+  }
+  if ($('#schacht').classList.contains('fertig') || steckeBilder.wartet) return;
+  steckeBilder.wartet = true;
+  // Höchstens drei Sekunden: Lieber ein paar Karten noch ohne Bild als ein leeres Regal
+  Promise.race([Promise.all(sichtbar), new Promise((ok) => setTimeout(ok, 3000))])
+    .then(() => requestAnimationFrame(() => requestAnimationFrame(() => $('#schacht').classList.add('fertig'))));
 }
 // Im Multiplayer zeigt das Regal von selbst die vernetzten Karten (nur die kann man für alle starten), ohne die
 // eigene Einstellung zu überschreiben. Wer selbst einen Filter wählt, hebt das auf; nach dem Multiplayer gilt wieder die eigene.
@@ -677,7 +746,7 @@ function baueRegal() {
   const szene = $('#szene');
   Object.assign(szene.style, { left: `calc(50% - ${W / 2}px)`, top: Math.round(sh * .6 - H / 2 + (trays.length > 1 ? 14 : 0)) + 'px', width: W + 'px', height: H + 'px', transform: `rotateX(${DREH_X}deg) rotateY(${DREH_Y}deg)` });
   const tx = W + 2 * e + pad + Math.round(W * .3); // Abstand von Streifen zu Streifen
-  mass = { W, H, d, tx };
+  mass = { W, H, d, tx, sw, sh };
   const platine = 'radial-gradient(circle,#1a1a1a 0 3px,#c9a24a 3px 5px,transparent 5.5px) 6px 6px/calc(100% - 12px) calc(100% - 12px) no-repeat,repeating-linear-gradient(90deg,transparent 0 16px,#c9a24a66 16px 18px,transparent 18px 40px),linear-gradient(#2a6a44,#1f5535)';
   const schlitz = `linear-gradient(transparent ${sd / 2 - T / 2 - 1.5}px,#050505 ${sd / 2 - T / 2 - 1.5}px ${sd / 2 + T / 2 + 1.5}px,transparent ${sd / 2 + T / 2 + 1.5}px),linear-gradient(90deg,#f2eee4 0 ${e}px,#26292a ${e}px calc(100% - ${e}px),#f2eee4 calc(100% - ${e}px))`;
   const plastik = 'linear-gradient(#ffffff14,#00000026),#aaa69c';
@@ -697,7 +766,7 @@ function baueRegal() {
         + flaeche(`left:${W + e - sd / 2}px;top:${H - sH}px;width:${sd}px;height:${sH}px;transform:rotateY(90deg)`, 'linear-gradient(90deg,#c9c4b8,#f2eee4)');
       if (karte) {
         html += `<div class="k3d" role="button" tabindex="-1" aria-label="${esc(titel(karte))}" data-k="${k}" style="width:${W}px;height:${H}px;--slot:${sH}px">`
-          + `<div class="flaeche" style="left:0;top:0;width:${W}px;height:${H}px;transform:translateZ(${T / 2}px)">${karte.url ? `<img src="${karte.url}" alt="">` : flaeche('inset:0', plastik)}${update(karte) ? '<span class="neu">UPDATE</span>' : ''}</div>`
+          + `<div class="flaeche vorderseite" style="left:0;top:0;width:${W}px;height:${H}px;transform:translateZ(${T / 2}px);background:${bilder.get(karte.id)?.img.hidden === false ? 'none' : plastik}">${update(karte) ? '<span class="neu">UPDATE</span>' : ''}</div>`
           + flaeche(`left:0;top:0;width:${W}px;height:${H}px;transform:translateZ(${-T / 2}px) rotateY(180deg)`, plastik)
           + flaeche(`left:${W - T / 2}px;top:0;width:${T}px;height:${H}px;transform:rotateY(90deg)`, 'repeating-linear-gradient(#00000026 0 2px,transparent 2px 6px),linear-gradient(90deg,#8d897f,#7c786f)')
           + flaeche(`left:${-T / 2}px;top:0;width:${T}px;height:${H}px;transform:rotateY(-90deg)`, 'linear-gradient(90deg,#8a867c,#9b978d)')
@@ -713,6 +782,7 @@ function baueRegal() {
     html += '</div></div>';
   });
   $('#schiene').innerHTML = html;
+  steckeBilder();
   stelleAuswahl();
 }
 // Der gewählte Streifen steht vorn, die anderen der Reihe nach parallel dahinter (höchstens drei sichtbar).
@@ -1854,6 +1924,11 @@ addEventListener('keydown', (e) => {
 // ---------- Größe, Start, Teilen ----------
 let warte = 0;
 addEventListener('resize', () => { cancelAnimationFrame(warte); warte = requestAnimationFrame(() => { baueRegal(); zeigeAnzeige(); lcd($('#logo'), 1, () => 'CoMsole', { klein: true }); if (spielId) { const k = karten.find((x) => x.id === spielId); lcd($('#spiel-lcd'), 1, () => k ? titel(k) : ''); if (pausiert) zeigePause(); } if (treff) zeigeTreff(); if (menue === 'tour') zeigeMenue(); }); });
+
+// Der Schacht ändert seine Größe auch ohne „resize“, z. B. wenn beim Start der App die Ränder für Kerbe und Balken einrasten
+if ('ResizeObserver' in window) new ResizeObserver(() => {
+  const s = $('#schacht'); if (mass && s.clientHeight && (mass.sw !== s.clientWidth || mass.sh !== s.clientHeight)) baueRegal();
+}).observe($('#schacht'));
 
 // Doppelklick auf eine Karte am Computer (installierte CoMsole, Chrome/Edge)
 if ('launchQueue' in window) {
