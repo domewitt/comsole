@@ -418,7 +418,8 @@ function pult(ctx, ziel) {
   for (const s of [...SPUREN, 'klick']) { const ein = ctx.createGain(), pumpe = ctx.createGain(), raus = ctx.createGain(), in_ = ctx.createGain(); raus.gain.value = MISCHUNG.pegel[s]; in_.gain.value = MISCHUNG.hall[s]; ein.connect(pumpe).connect(raus).connect(summe); raus.connect(in_).connect(h); zug[s] = { ein, pumpe, raus }; }
   const P = {
     summe, zug, instr: { drums: 'akustik', bass: 'bassfinger', tasten: 'klavier', melodie: 'floete' }, pumpt: 0,
-    an(spur, ja, t = ctx.currentTime) { const g = zug[spur].raus.gain; g.cancelScheduledValues(t); g.setTargetAtTime(ja ? MISCHUNG.pegel[spur] * (P.laut?.[spur] ?? 1) : 0, t, 0.015); },
+    laut: {}, band: 1,   // laut: Faktor je Spur (Regler), band: Ausgleich der Variation für alles außer der Melodie
+    an(spur, ja, t = ctx.currentTime) { const g = zug[spur].raus.gain; g.cancelScheduledValues(t); g.setTargetAtTime(ja ? MISCHUNG.pegel[spur] * (P.laut[spur] ?? 1) * (spur === 'melodie' ? 1 : P.band) : 0, t, 0.015); },
     spiele(e, t, dauer) {
       ac = ctx; wahl = P.instr; const v = staerke = e.v ?? 0.8;
       if (e.s === 'klick') return INSTRUMENT.klick(zug.klick.ein, t, e.i === 'eins');

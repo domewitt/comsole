@@ -25,7 +25,7 @@ function audio() {
 
 /* =====================================================================================
    Songs und Fassungen
-   Ein Song hat je Stil eine Fassung: { transpo, tempo, art, instr, quelle }. Was fehlt, kommt aus dem Stil.
+   Ein Song hat je Stil eine Fassung: { transpo, tempo, art, instr, quelle, variante, laut }. Was fehlt, kommt aus dem Stil.
    ===================================================================================== */
 const ZUEGE = [{ id: 'melodie', name: 'Gesang', stem: 3 }, { id: 'tasten', name: 'Begleitung', stem: 2 }, { id: 'bass', name: 'Bass', stem: 1 }, { id: 'drums', name: 'Schlagzeug', stem: 0 }];
 let songs = lade('songs', []), song = null, f = null;   // f = die arrangierte Fassung, die gerade klingt und angezeigt wird
@@ -45,7 +45,7 @@ function quelleVon(spur, F = ziel()) {
 }
 // Eine Fassung merkt sich Tempo und Tonart, mit denen sie gebaut ist. So rechnet eine laufende nie mit den Werten der nächsten
 function baueFassung() {
-  const w = fassung(); song.teile = Geruest.teile(song); const F = Arrangeur.baue(song, { stil: stilVon(song), transpo: w.transpo, art: w.art || undefined, instr: w.instr }), z = song.zeiten;
+  const w = fassung(); song.teile = Geruest.teile(song); const F = Arrangeur.baue(song, { stil: stilVon(song), transpo: w.transpo, art: w.art || undefined, instr: w.instr, variante: w.variante }), z = song.zeiten;
   Object.assign(F, { w, tempo: w.tempo, transpo: w.transpo, u: Arrangeur.uhr(song, F, w.tempo), seit: performance.now(), klang: false }); F.zeit = JSON.stringify([F.folgt, F.folgt ? 0 : F.bpm, F.mal, F.tempo, F.wechsel && [F.art, F.plan.form, [...F.plan.dicht]], z.length, z[0], z[z.length >> 1], z[z.length - 1], song.takte.map(taktSchritte).join('')]);
   Klaenge.bereite(F.instr, F.dazu).catch((e) => console.warn('Klänge', e)).finally(() => { F.klang = true; }); return F;
 }
@@ -107,7 +107,7 @@ const Spieler = {
   get pult() { return this.L?.pult; }, get orig() { return this.L?.orig; }, get aktiv() { return this.L?.aktiv; },
   grenzen(F = f) { const s = this.schleife; return s ? [F.plan.qVon(s.von * 16), s.bis >= song.takte.length ? F.ende : F.plan.qVon(s.bis * 16)] : [0, F.ende]; },
   lauf(F) {
-    const a = audio(), L = { f: F, pult: Klaenge.pult(a, meister), orig: a.createGain(), zug: {}, runden: [], aktiv: {}, ab: 0 }; L.pult.instr = F.instr; L.pult.pumpt = F.pumpt; L.orig.gain.value = Spuren_.pegel; L.orig.connect(meister);
+    const a = audio(), L = { f: F, pult: Klaenge.pult(a, meister), orig: a.createGain(), zug: {}, runden: [], aktiv: {}, ab: 0 }; L.pult.instr = F.instr; L.pult.pumpt = F.pumpt; L.pult.band = F.pegel; L.orig.gain.value = Spuren_.pegel; L.orig.connect(meister);
     for (const q of [0, 1, 2, 3, 'mix']) { const g = a.createGain(); g.connect(L.orig); L.zug[q] = g; } return L;
   },
   // Ist alles da, was die Fassung zum Klingen braucht? Stößt das Rechnen an
@@ -154,9 +154,14 @@ const Spieler = {
   // Wer klingt? Eine Originalspur, die noch gerechnet wird, vertritt solange die Band
   wer(spur, F) { const w = quelleVon(spur, F); if (nurMix()) return w !== 'original' ? w : this.ganz(F) && Spuren_.hole('mix', F) ? 'original' : 'band'; return w === 'original' && !Spuren_.hole(ZUEGE.find((z) => z.id === spur).stem, F) ? 'band' : w; },
   schalte() {
-    const L = this.L, F = L.f, um = (g, x) => g.gain.setTargetAtTime(x, ac.currentTime, 0.015), dazu = (q) => { for (const r of L.runden) if (r.ende > ac.currentTime) this.quelle(L, r, q); }, wer = { tasten: this.wer('tasten', F), drums: this.wer('drums', F) };
-    for (const z of ZUEGE) { const w = L.aktiv[z.id] = this.wer(z.id, F); L.pult.an(z.id, w === 'band'); um(L.zug[z.stem], w === 'original' ? (z.stem === 3 && wer.tasten === 'band' && wer.drums === 'band' ? Spuren_.stimme : 1) : 0); if (w === 'original') dazu(z.stem); }
+    const L = this.L, F = L.f, um = (g, x) => g.gain.setTargetAtTime(x, ac.currentTime, 0.015), dazu = (q) => { for (const r of L.runden) if (r.ende > ac.currentTime) this.quelle(L, r, q); };
+    for (const z of ZUEGE) if ((L.aktiv[z.id] = this.wer(z.id, F)) === 'original') dazu(z.stem); this.misch(L);
     const g = this.ganz(F); um(L.zug.mix, g ? 1 : 0); if (g) dazu('mix');
+  },
+  // Lautstärken: Regler je Spur, gleich für Original und Band. Wirkt sofort, nichts wird neu gerechnet
+  misch(L = this.L) {
+    const F = L.f, A = L.aktiv, vorn = A.tasten === 'band' && A.drums === 'band' ? Spuren_.stimme : 1;
+    for (const z of ZUEGE) { const v = L.pult.laut[z.id] = Regler.faktor(F.w.laut?.[z.id]); L.pult.an(z.id, A[z.id] === 'band'); L.zug[z.stem].gain.setTargetAtTime(A[z.id] === 'original' ? v * (z.stem === 3 ? vorn : 1) : 0, ac.currentTime, 0.015); }
   },
   plane() {
     if (!this.laeuft) return; const jetzt = ac.currentTime, VORAUS = voraus(), bis = jetzt + VORAUS;
@@ -415,7 +420,7 @@ function zeigeNeu() { Mitschnitt.stopp(); $('#wege').hidden = false; $('#aufnahm
 
 function oeffne(s) {
   Spieler.halt(); Spieler.schleife = null; Spieler.start = 0; song = s; f = null; if (s.echt && s.takte?.length && !s.aufSchlag) { Geruest.aufSchlag(s.takte); delete s.teile; s.aufSchlag = 1; speichereSong(s); } if (!s.zeiten?.length && s.takte?.length) s.zeiten = Array.from({ length: s.takte.length * 4 + 1 }, (_, i) => i * 60 / s.bpm); if (Spuren_.id !== s.id) Spuren_.leere();
-  $('#b-titel').textContent = s.titel; if (s.takte.length) arrangiere(); $('#blatt').scrollTop = 0; zeige('s-song'); aufgefrischt();
+  $('#b-titel').textContent = s.titel; if (s.takte.length) arrangiere(); $('#blatt').scrollTop = 0; zeige('s-song'); aufgefrischt(); zeigeStil(false);
   if (s.mix && !s.demo && Hoeren.song !== s && !Spuren_.da) holeSpuren(s);
 }
 async function holeSpuren(s) {
@@ -434,17 +439,34 @@ function zeichneStile() {
   // Die Reihe: das Original, dann alle Stile nach Fächern. Der Knopf davor zeigt sie als Übersicht.
   const l = $('#stile'), knopf = (id) => { const b = el('button', '', Arrangeur.STILE[id].name); b.dataset.stil = id; b.onclick = () => waehleStil(id); return b; };
   if (!l.children.length) { l.append(knopf('original')); for (const [g, name] of Arrangeur.GRUPPEN) { l.append(el('span', 'etikett', name)); for (const id in Arrangeur.STILE) if (id !== 'original' && Arrangeur.STILE[id].gruppe === g) l.append(knopf(id)); } $('#alle-stile').onclick = oeffneStile; }
-  for (const b of l.querySelectorAll('button')) { b.classList.toggle('an', b.dataset.stil === stilVon(song)); b.disabled = !song.takte.length; } $('#alle-stile').disabled = !song.takte.length;
+  for (const b of l.querySelectorAll('[data-stil]')) { b.classList.toggle('an', b.dataset.stil === stilVon(song)); b.disabled = !song.takte.length; } zeichneVariationen(); $('#alle-stile').disabled = !song.takte.length;
+}
+/* Fünf Variationen: Sie klappen in der Stilreihe direkt hinter dem gewählten Stil auf. So brauchen sie keinen eigenen Platz und die Bühne bleibt, wo sie ist */
+const varianteVon = () => Variationen.zahl(fassung().variante);
+function variationsKnoepfe(id, danach) { return Variationen.namen(id).map((name, i) => { const b = el('button', '', name); b.dataset.variante = i + 1; b.setAttribute('aria-label', `Variation ${i + 1}: ${name}`); b.onclick = () => { waehleVariation(i + 1); danach?.(); }; return b; }); }
+function markiereVariation(l) { for (const b of l.querySelectorAll('[data-variante]')) { const an = +b.dataset.variante === varianteVon(); b.classList.toggle('an', an); b.setAttribute('aria-pressed', an); } }
+function zeichneVariationen() {
+  const l = $('#stile'), id = stilVon(song), da = l.querySelector('.nuancen'), zeigen = song.takte.length && Variationen.hat(id);
+  if (da?.dataset.fuer !== id || !zeigen) { da?.remove(); if (zeigen) { const n = el('span', 'nuancen'); n.dataset.fuer = id; n.setAttribute('role', 'group'); n.setAttribute('aria-label', 'Variationen von ' + Arrangeur.STILE[id].name); n.append(...variationsKnoepfe(id)); l.querySelector(`[data-stil=${id}]`).after(n); } }
+  markiereVariation(l);
+}
+function waehleVariation(n) { aendere({ variante: n > 1 ? n : undefined }); zeichneVariationen(); zeigeStil(); }
+// Den gewählten Stil samt seinen Variationen ins Bild holen, die gewählte Variation zuerst
+function zeigeStil(sanft = true) {
+  const l = $('#stile'), b = l.querySelector('[data-stil].an'); if (!b) return;
+  const wo = (e) => { const r = e.getBoundingClientRect(), a = r.left - l.getBoundingClientRect().left + l.scrollLeft; return [a, a + r.width]; }, n = l.querySelector('.nuancen'), v = n?.querySelector('.an'), breit = l.clientWidth; let x = l.scrollLeft;
+  if (wo(b)[0] < x || wo(n || b)[1] > x + breit) x = wo(b)[0] - 4; if (v && wo(v)[1] > x + breit - 24) x = wo(v)[1] - breit + 24;
+  if (Math.abs(x - l.scrollLeft) > 1) l.scrollTo({ left: x, behavior: sanft ? 'smooth' : 'auto' });
 }
 // Alle Stile auf einen Blick. Die Lade bleibt offen, damit man sich durchhören kann.
 function oeffneStile() {
   oeffneLade((i) => {
-    ladeKopf(i, 'Stil'); const alle = [], zeige = () => alle.forEach((b) => b.classList.toggle('an', b.dataset.wahl === stilVon(song))), knopf = (id) => { const b = el('button', '', Arrangeur.STILE[id].name); b.dataset.wahl = id; b.onclick = () => { waehleStil(id); zeige(); }; alle.push(b); return b; };
-    const oben = gruppe(i, ''), w = el('button', '', 'Überrasch mich'); w.onclick = () => { const l = Object.keys(Arrangeur.STILE).filter((x) => x !== 'original' && x !== stilVon(song)); waehleStil(l[Math.floor(Math.random() * l.length)]); zeige(); alle.find((b) => b.classList.contains('an'))?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }; oben.append(knopf('original'), w);
+    ladeKopf(i, 'Stil'); const alle = [], zeige = () => { const id = stilVon(song); alle.forEach((b) => b.classList.toggle('an', b.dataset.wahl === id)); if (nuancen.dataset.fuer !== id) { nuancen.dataset.fuer = id; nuancen.replaceChildren(...(Variationen.hat(id) ? variationsKnoepfe(id, zeige) : [el('span', 'leise', 'Das Original hat keine, die anderen Stile je fünf.')])); } markiereVariation(nuancen); }, knopf = (id) => { const b = el('button', '', Arrangeur.STILE[id].name); b.dataset.wahl = id; b.onclick = () => { waehleStil(id); zeige(); }; alle.push(b); return b; };
+    const oben = gruppe(i, ''), w = el('button', '', 'Überrasch mich'); w.onclick = () => { const l = Object.keys(Arrangeur.STILE).filter((x) => x !== 'original' && x !== stilVon(song)); waehleStil(l[Math.floor(Math.random() * l.length)]); zeige(); alle.find((b) => b.classList.contains('an'))?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }; oben.append(knopf('original'), w); const nuancen = gruppe(i, 'Variation', 'auswahl nuancenwahl');
     for (const [g, name] of Arrangeur.GRUPPEN) { const a = gruppe(i, name); for (const id in Arrangeur.STILE) if (id !== 'original' && Arrangeur.STILE[id].gruppe === g) a.append(knopf(id)); } zeige();
   });
 }
-function waehleStil(id) { song.stil = id; speichere(); zeichneStile(); if (Spieler.laeuft) Spieler.neu(); else arrangiere(); zeichnePult(); zeichneBlatt(); $(`#stile [data-stil=${id}]`)?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); }
+function waehleStil(id) { song.stil = id; speichere(); zeichneStile(); if (Spieler.laeuft) Spieler.neu(); else arrangiere(); zeichnePult(); zeichneBlatt(); zeigeStil(); }
 function aendere(w) { Object.assign(fassung(), w); speichere(); if (Spieler.laeuft) Spieler.neu(); else arrangiere(); zeichnePult(); }
 
 /* ---------- Pult ---------- */
@@ -452,16 +474,19 @@ function bauePult() {
   for (const z of ZUEGE) {
     const d = el('div', 'zug'), o = el('div', 'oben'), i = el('button', 'instr'), w = el('div', 'dreier'); o.append(el('b', '', z.name), i); i.onclick = () => waehleInstrument(z);
     for (const [q, t] of [['original', 'Original'], ['band', 'Band'], ['aus', 'Aus']]) { const b = el('button', '', t); b.dataset.q = q; b.setAttribute('aria-label', `${z.name}: ${t}`); b.onclick = () => { fassung().quelle = { ...(fassung().quelle || {}), [z.id]: q }; speichere(); if (Spieler.laeuft) Spieler.schalte(); zeichnePult(); }; w.append(b); }
-    d.append(o, w); z.el = { d, i, w }; $('#zuege').append(d);
+    const r = Regler.baue({ name: z.name, bei: (x, fertig) => { const l = { ...(fassung().laut || {}) }; if (x === Regler.NORMAL) delete l[z.id]; else l[z.id] = x; if (Object.keys(l).length) fassung().laut = l; else delete fassung().laut; if (Spieler.laeuft) Spieler.misch(); zeichneProzent(z); if (fertig) speichere(); } }), p = el('small', 'prozent'); o.firstChild.append(p);
+    d.append(o, w, r.el); z.el = { d, i, w, r, p }; $('#zuege').append(d);
   }
 }
+const zeichneProzent = (z) => { const x = Regler.wert(fassung().laut?.[z.id]); z.el.p.textContent = x === Regler.NORMAL ? '' : x + ' %'; };
 const instrName = (spur, id) => (Klaenge.INSTRUMENTE[spur].find(([x]) => x === String(id)) || [0, id])[1];
 function zeichnePult() {
   const da = !!song.takte.length && f; for (const b of document.querySelectorAll('#pult button')) b.disabled = !da; if (!da) { $('#b-bpm').textContent = $('#b-tonart').textContent = '–'; $('#t-wert').textContent = $('#k-wert').textContent = '–'; $('#spielen').innerHTML = SYMBOL.spielen; for (const z of ZUEGE) z.el.i.textContent = '–'; return; }
   const F = ziel(), wartet = Spieler.kommt && Spieler.kommt !== Spieler.L.f, neu = (k) => !!wartet && F[k] !== Spieler.L.f[k];
-  for (const b of $('#stile').querySelectorAll('button')) b.classList.toggle('rechnet', neu('stil') && b.dataset.stil === F.stil); $('#t-wert').classList.toggle('rechnet', neu('tempo')); $('#k-wert').classList.toggle('rechnet', neu('transpo')); $('#taktart').classList.toggle('rechnet', neu('art') && !neu('stil'));
+  for (const b of $('#stile').querySelectorAll('button')) b.classList.toggle('rechnet', b.dataset.stil ? neu('stil') && b.dataset.stil === F.stil : (neu('stil') || neu('variante')) && +b.dataset.variante === F.variante); $('#t-wert').classList.toggle('rechnet', neu('tempo')); $('#k-wert').classList.toggle('rechnet', neu('transpo')); $('#taktart').classList.toggle('rechnet', neu('art') && !neu('stil'));
   for (const z of ZUEGE) {
     const q = quelleVon(z.id, F), og = geht(z.id, F), rechnet = q === 'original' && (nurMix() ? !Spieler.ganz(F) || !Spuren_.hole('mix', F, false) : !Spuren_.hole(z.stem, F, false)); z.el.i.textContent = instrName(z.id, F.instr[z.id]); z.el.i.style.visibility = q === 'band' ? '' : 'hidden';
+    z.el.r.setze(F.w.laut?.[z.id], q === 'original' && nurMix() ? 'Geht, sobald die Spuren getrennt sind' : ''); z.el.d.classList.toggle('stumm', q === 'aus'); zeichneProzent(z);
     for (const b of z.el.w.children) { b.classList.toggle('an', b.dataset.q === q); if (b.dataset.q === 'original') { b.disabled = !og; b.classList.toggle('rechnet', rechnet); b.title = og ? '' : F.wechsel && z.id !== 'melodie' ? 'In einer anderen Taktart geht nur die Stimme mit' : song.demo ? 'Das Übungslied hat keine Aufnahme' : hatSpuren() ? 'In dieser Aufnahme nicht zu hören' : 'Kommt, sobald die Spuren getrennt sind'; } }
   }
   $('#t-wert').textContent = Math.round(bpmJetzt()) + ' BPM'; $('#k-wert').textContent = Blatt.tonartName(song.tonart, F.transpo).replace('-', ' ') || '–'; $('#b-bpm').textContent = Math.round(bpmJetzt()); $('#b-tonart').textContent = Blatt.tonartName(song.tonart, F.transpo); $('#b-takt').textContent = F.art + '/4';
@@ -610,7 +635,7 @@ function mehr() {
     const a = gruppe(i, 'Üben'); knopf(a, 'Einzählen', () => { Spieler.einzaehlen = !Spieler.einzaehlen; sichere('einzaehlen', Spieler.einzaehlen); mehr(); }, Spieler.einzaehlen); knopf(a, 'Klick', () => { Spieler.klick = !Spieler.klick; sichere('klick', Spieler.klick); mehr(); }, Spieler.klick); artReihe(i, mehr);
     const t = gruppe(i, 'Songtext und Melodie'); knopf(t, 'Songtext', oeffneText); if (song.text) { knopf(t, 'Text früher', () => schiebeText(-2)); knopf(t, 'Text später', () => schiebeText(2)); } knopf(t, 'Melodie einsingen', () => { schliesseLade(); Vorsingen.start(); });
     const r = gruppe(i, 'Takt richten, wenn er falsch gehört wurde'); knopf(r, 'Eins einen Schlag später', um('eins', 'Die Eins liegt jetzt einen Schlag später.')); knopf(r, 'Doppelt so schnell zählen', um('doppelt', 'Zählt jetzt doppelt so schnell.')); knopf(r, 'Halb so schnell zählen', um('halb', 'Zählt jetzt halb so schnell.')); knopf(r, `Song ist im ${song.art === 3 ? 4 : 3}/4-Takt`, um('taktart', 'Takte neu eingeteilt.'));
-    const e = gruppe(i, 'Mitnehmen'); knopf(e, 'MIDI dieser Fassung', () => gibDatei(Blatt.midi(ziel(), ziel().tempo), ` ${ziel().name}.mid`, 'audio/midi')); knopf(e, 'Akkordblatt (ChordPro)', () => gibDatei(Blatt.chordpro(song, fassung().transpo), '.cho', 'text/plain'));
+    const e = gruppe(i, 'Mitnehmen'); knopf(e, 'MIDI dieser Fassung', () => gibDatei(Blatt.midi(ziel(), ziel().tempo), ` ${[ziel().name, ziel().variation].filter(Boolean).join(' ')}.mid`, 'audio/midi')); knopf(e, 'Akkordblatt (ChordPro)', () => gibDatei(Blatt.chordpro(song, fassung().transpo), '.cho', 'text/plain'));
     const s = gruppe(i, 'Song'); knopf(s, 'Fassung zurücksetzen', () => { delete song.fass?.[stilVon(song)]; speichere(); schliesseLade(); aufgefrischt(); }); if (!song.demo) { knopf(s, 'Umbenennen', () => { const x = el('input'); x.type = 'text'; x.value = song.titel; const ok = () => { song.titel = x.value.trim() || song.titel; $('#b-titel').textContent = song.titel; speichere(); schliesseLade(); }; x.onkeydown = (k) => { if (k.key === 'Enter') ok(); }; const o = knopf(s, 'Übernehmen', ok); o.before(x); x.focus(); }); if (song.mix) knopf(s, 'Neu hören', () => { schliesseLade(); Spieler.halt(); if (Hoeren.song) return melde('Ein Song wird gerade noch gehört.'); song.takte = []; delete song.gerichtet; Spuren_.leere(); f = null; aufgefrischt(); Hoeren.lauf(song); }); }
   });
 }
@@ -637,6 +662,8 @@ $('#b-zurueck').onclick = zeigeStart; $('#spielen').onclick = () => spielen(); $
 const tempo = (d) => aendere({ tempo: Math.round(Math.max(0.5, Math.min(1.5, d ? fassung().tempo + d : 1)) * 100) / 100 }), tonart = (d) => { const t = d ? fassung().transpo + d : 0; aendere({ transpo: t > 6 ? t - 12 : t < -6 ? t + 12 : t }); zeichneBlatt(); };
 $('#t-runter').onclick = () => tempo(-0.05); $('#t-hoch').onclick = () => tempo(0.05); $('#t-wert').onclick = () => tempo(0); $('#k-runter').onclick = () => tonart(-1); $('#k-hoch').onclick = () => tonart(1); $('#k-wert').onclick = () => tonart(0);
 $('#taktart').onclick = () => { aendere({ art: ziel().art === 3 ? 4 : 3 }); melde(ziel().wechsel ? `Jetzt im ${ziel().art}/4-Takt, ${quelleVon('melodie') === 'original' ? 'die Stimme' : 'die Melodie'} wandert mit.` : 'Wieder im eigenen Takt.'); }; $('#schleife').onclick = () => schleife(teilBei(Spieler.jetzt()?.p ?? Spieler.start)); $('#mehr-knopf').onclick = mehr;
+addEventListener('resize', () => { if (song && ansicht === 's-song') zeigeStil(false); });
+$('#mischen').onclick = () => { const an = $('#pult').classList.toggle('mischt'); $('#mischen').classList.toggle('an', an); $('#mischen').setAttribute('aria-pressed', an); };
 $('#j-griff').onclick = () => oeffneGriffe();
 $('#lade').addEventListener('click', (e) => { if (e.target.id === 'lade') schliesseLade(); });
 
@@ -650,18 +677,20 @@ function menueZu() { zeige(vorMenue); if (menueP !== null) Spieler.los(menueP, t
 $('#b-menue').onclick = $('#n-menue').onclick = menueAuf; $('#m-weiter').onclick = menueZu;
 $('#m-neu').onclick = () => { if (vorMenue === 's-neu') return zeigeNeu(); zeige('s-song'); Spieler.start = 0; Spieler.los(0); zeigeStand(); };
 $('#m-start').onclick = (e) => { const b = e.currentTarget; if (Mitschnitt.an && !b.dataset.sicher) { b.dataset.sicher = 1; b.textContent = 'Mitschnitt verwerfen?'; return; } Mitschnitt.stopp(); zeigeStart(); };
-function fokussierbar() { const s = $('#lade').hidden ? document.getElementById(ansicht) : $('#lade'); return [...s.querySelectorAll('button, input, textarea')].filter((e) => !e.disabled && e.offsetParent !== null && getComputedStyle(e).visibility !== 'hidden'); }
+function fokussierbar() { const s = $('#lade').hidden ? document.getElementById(ansicht) : $('#lade'); return [...s.querySelectorAll('button, input, textarea, [role=slider]')].filter((e) => !e.disabled && e.tabIndex >= 0 && e.offsetParent !== null && getComputedStyle(e).visibility !== 'hidden'); }
 function springe(dx, dy) {
+  if (dx && document.activeElement?.schiebe) return document.activeElement.schiebe(dx);   // auf einem Regler stellt links/rechts die Lautstärke
   const alle = fokussierbar(), hier = document.activeElement; if (!alle.includes(hier)) { alle[0]?.focus(); return; } const a = hier.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2; let best = null, wert = Infinity;
   const blatt = $('#blatt'), imBlatt = blatt.contains(hier), F = blatt.getBoundingClientRect();   // aus dem Pult heraus zählen nur sichtbare Zeilen
   for (const e of alle) { if (e === hier) continue; const b = e.getBoundingClientRect(); if (!imBlatt && blatt.contains(e) && (b.top < F.top - 2 || b.bottom > F.bottom + 2)) continue; const bx = b.left + b.width / 2, by = b.top + b.height / 2, vor = dx ? (bx - ax) * dx : (by - ay) * dy, quer = dx ? Math.abs(by - ay) : Math.abs(bx - ax); if (vor <= 4) continue; const w = vor + quer * 2.5; if (w < wert) { wert = w; best = e; } }
   if (best) { best.focus({ preventScroll: true }); best.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } else if (imBlatt && dx) $('#spielen').focus({ preventScroll: true });   // vom Zeilenende zurück ans Pult
 }
 function zurueck() { if (schliesseLade()) return; if (ansicht === 's-menue') menueZu(); else if (ansicht === 's-text') zeige('s-song'); else menueAuf(); }
-function taste(n) { if (n === 'A') return document.activeElement?.click?.(); if (n === 'B') return zurueck(); if (n === 'START') return ansicht === 's-menue' ? menueZu() : menueAuf(); if (ansicht !== 's-song' || !f) return; ({ X: () => spielen(), Y: () => $('#schleife').click(), L: () => tempo(-0.05), R: () => tempo(0.05), LT: () => tonart(-1), RT: () => tonart(1) })[n]?.(); }
+function taste(n) { if (n === 'A') return document.activeElement?.normal ? document.activeElement.normal() : document.activeElement?.click?.(); if (n === 'B') return zurueck(); if (n === 'START') return ansicht === 's-menue' ? menueZu() : menueAuf(); if (ansicht !== 's-song' || !f) return; ({ X: () => spielen(), Y: () => $('#schleife').click(), L: () => tempo(-0.05), R: () => tempo(0.05), LT: () => tonart(-1), RT: () => tonart(1) })[n]?.(); }
 addEventListener('keydown', (e) => {
   const feld = /^(INPUT|TEXTAREA)$/.test(e.target.tagName); if (feld) { if (e.key === 'Escape') zurueck(); else if (e.target.tagName === 'INPUT' && /^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); springe(0, e.key === 'ArrowUp' ? -1 : 1); } return; }
   const r = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (r) { e.preventDefault(); return springe(...r); }
+  if (e.key === 'Enter' && e.target.normal) return e.target.normal();
   if (e.key === ' ' && ansicht === 's-song') { e.preventDefault(); return spielen(); } if (e.key === 'Escape' && !e.shiftKey) return $('#lade').hidden ? taste('START') : schliesseLade(); if (e.key === 'Backspace') zurueck(); if (e.key === 'p') taste('X'); if (e.key === 'l') taste('Y');
 });
 const vorher = {}; let wiederholung = 0;
@@ -698,4 +727,4 @@ function kartenbild() {
 
 if (ADRESSE.has('bild')) kartenbild(); else { bauePult(); if (ADRESSE.has('test')) oeffne(Demo.liste[1]()); else zeigeStart(); requestAnimationFrame(bild); Ablage.raeumeAuf(); setTimeout(() => Klaenge.Klang.lade().catch(() => {}), 400); }
 // Für den Prüfstand
-window.Probenraum = { Spieler, Hoeren, Spuren_, oeffne, ausDatei, nimmDatei, oeffneSongkarte, waehleStil, aendere, get song() { return song; }, get f() { return f; }, get songs() { return songs; } };
+window.Probenraum = { Spieler, Hoeren, Spuren_, oeffne, ausDatei, nimmDatei, oeffneSongkarte, waehleStil, waehleVariation, aendere, get song() { return song; }, get f() { return f; }, get songs() { return songs; } };

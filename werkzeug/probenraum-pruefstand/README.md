@@ -15,12 +15,14 @@ Misst die Karte `spiele/probenraum` in echtem Chrome (über Playwright). Die Tes
 | `fluss.js` | Läuft die Akkordbahn gleichmäßig, bleiben Bühne und Zeile an ihrem Platz? | `node fluss.js <name>` |
 | `lage.js` | Liegen die Akkordwechsel da, wo Menschen sie notieren? (`ref.json`, `geruest/`) | `node lage.js` |
 | `laut.js` | Wie laut ist die echte Stimme gegen die Band, übersteuert etwas? (braucht die vier Spuren als `ton/<name>/drums.wav` usw.) | `node laut.js <name>` |
-| `hoer.js` | Rendert jeden Stil und lässt Takt- und Akkordnetz zuhören: Hört man Schlag, Eins und Grundton heraus? | `ORDNER=… node hoer.js techno,walzer <namen> 28` |
+| `hoer.js` | Rendert jeden Stil und lässt Takt- und Akkordnetz zuhören: Hört man Schlag, Eins und Grundton heraus? | `ORDNER=… node hoer.js techno,walzer <namen> 28`, eine Variation mit `pop::3` |
 | `rein.js` | Reiben die gespielten Töne gegen Akkorde, die Menschen notiert haben? (`ref.json`, nicht im Repo) | `ORDNER=… node rein.js pop,techno` |
 | `stufen.js` | Wählt der Abspieler je nach Anschlag die richtige Aufnahme? | `node stufen.js` |
 | `vergleich.js` | Zwei Fassungen der Karte: Lautheit je Instrument, oder fertige Mischungen als WAV zum Anhören | `node vergleich.js <alte Fassung> [Ausgabeordner stil,stil]` |
 | `griffe.js` | Griffe (Gitarre, Ukulele, Klavier), Tonbuchstaben, Lagen und Variationen in der Seite, auch auf Handygröße | `node griffe.js [Bilderordner]` |
 | `songkarte.js` | Songkarte packen, in einem leeren Browser einlegen: Spuren aufs Sample gleich, nichts wird nachgeladen, beschädigte Karten fliegen raus | `SEK=60 node songkarte.js [Bilderordner]` |
+| `variationen.js` | Sind die fünf Variationen je Stil wirklich verschieden, ist „Normal“ die alte Fassung, sitzt der Wechsel auf der Eins? Dazu die Lautstärke-Regler mit Maus, Finger, Tastatur und Controller, Übersteuerung, kaputte Werte | `ALT=<Ordner alter Fassung> node variationen.js [Bilderordner]` |
+| `ausgleich.js` | Ist jede Variation so laut wie die normale Fassung? Nennt den nötigen `pegel` | `node ausgleich.js [stil,stil]` |
 | `naht.js` | Hört man die Nähte zwischen den Stücken der Originalspuren? | `node naht.js` |
 | `blatt.js` | Griffbilder und alle Lagen (nur Akkordtöne, greifbar), Tonbuchstaben, Akkordblatt, MIDI und ChordPro ohne Browser (`geruest/` mit Song-JSONs) | `node blatt.js` |
 

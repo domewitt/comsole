@@ -95,13 +95,25 @@ function sauber(v, name, tiefe = 0) {
   if (tiefe > 7 || typeof v !== 'object') return undefined; if (Array.isArray(v)) return v.slice(0, 20000).map((x) => { const y = sauber(x, name, tiefe + 1); return y === undefined ? null : y; });
   const o = {}; for (const k of Object.keys(v).slice(0, 200)) { if (!/^[\w-]{1,40}$/.test(k) || k in Object.prototype) continue; const y = sauber(v[k], k, tiefe + 1); if (y !== undefined) o[k] = y; } return o;
 }
+// Fassungen je Stil: Tempo, Tonart, Instrumente, wer spielt, Variation, Lautstärken. Was nicht stimmt, fällt weg, dann gilt der normale Wert
+function pruefeFass(roh) {
+  const ding = (x) => x && typeof x === 'object' && !Array.isArray(x), SPUR = ['melodie', 'tasten', 'bass', 'drums'], je = (x, ok) => { const o = {}; if (ding(x)) for (const k of SPUR) if (ok(x[k])) o[k] = x[k]; return Object.keys(o).length ? o : undefined; }, aus = {};
+  if (ding(roh)) for (const id in roh) {
+    const x = roh[id]; if (!ding(x)) continue;
+    const y = { transpo: Number.isInteger(x.transpo) && Math.abs(x.transpo) <= 12 ? x.transpo : 0, tempo: x.tempo >= 0.5 && x.tempo <= 1.5 ? x.tempo : 1 }; if (x.art === 3 || x.art === 4) y.art = x.art;
+    if (Number.isInteger(x.variante) && x.variante > 1 && x.variante <= 5) y.variante = x.variante;
+    const f = { instr: je(x.instr, (v) => typeof v === 'string' || typeof v === 'number'), quelle: je(x.quelle, (v) => ['original', 'band', 'aus'].includes(v)), laut: je(x.laut, (v) => typeof v === 'number' && v >= 0 && v <= 200) }; for (const k in f) if (f[k]) y[k] = f[k];
+    aus[id] = y;
+  }
+  return aus;
+}
 function pruefeSong(roh) {
   const s = {}; for (const k of FELDER) if (roh[k] !== undefined) { const y = sauber(roh[k], k); if (y !== undefined) s[k] = y; }
   const zahl = (x) => typeof x === 'number', akkord = (c) => c === null || (c && Number.isInteger(c.r) && c.r >= 0 && c.r < 12);
   if (typeof s.titel !== 'string' || !Array.isArray(s.takte) || !s.takte.length || s.takte.length > 3000 || !s.takte.every((t) => t && Array.isArray(t.c) && t.c.length && t.c.every(akkord) && (t.p === undefined || (Array.isArray(t.p) && t.p.every(zahl))))) throw new Error('kaputt');
   if (!Array.isArray(s.zeiten) || s.zeiten.length < 2 || !s.zeiten.every((z, i) => zahl(z) && (!i || z >= s.zeiten[i - 1])) || ![3, 4].includes(s.art) || !(s.bpm > 20 && s.bpm < 400)) throw new Error('kaputt');
   if (s.tonart && !(Number.isInteger(s.tonart.r) && s.tonart.r >= 0 && s.tonart.r < 12)) throw new Error('kaputt');
-  s.titel = s.titel.trim() || 'Song'; s.echt = true; return s;
+  if (s.fass !== undefined) s.fass = pruefeFass(s.fass); s.titel = s.titel.trim() || 'Song'; s.echt = true; return s;
 }
 
 /* ---------- Karte schreiben und lesen ---------- */
