@@ -105,7 +105,8 @@ button, label { font: inherit; }
 #schacht::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(ellipse at 50% 70%, #2a2c2e, #121314 75%); transition: opacity .25s; }
 #schacht.fertig::after { opacity: 0; }
 #szene, #schiene, .tray, .lauf, .platz, .k3d { position: absolute; transform-style: preserve-3d; }
-#schiene { inset: 0; }
+/* Die Verschiebung um 0 muss sein: Ohne eigenes 3D-transform drückt Safari beim ersten Aufbau alles darin flach, bis man blättert */
+#schiene { inset: 0; transform: translateZ(0); }
 /* Je Thema ein eigener Streifen (Tray). Der gewählte steht vorn, die anderen parallel dahinter. */
 .tray { inset: 0; transition: transform .45s ease; }
 .lauf { inset: 0; transition: transform .4s ease; }
