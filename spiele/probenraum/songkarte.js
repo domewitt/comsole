@@ -18,26 +18,51 @@ function anfang(x) {   // wo beginnt der Song in der entpackten Spur?
 }
 
 /* ---------- Packen ---------- */
-async function packeSpuren(stems, melde = () => {}) {
-  const anteil = [0, 0, 0, 0], arbeiter = [];
-  try {
-    return await Promise.all(stems.map(([l, r], q) => new Promise((ok, nein) => {
+async function packeSpuren(spuren, melde = () => {}) {
+  const anteil = [0, 0, 0, 0], arbeiter = [], packe = async (t, q) => {
+    const [l, r] = await t.alles(); return new Promise((ok, nein) => {
       const a = new Worker('mp3.js'); arbeiter.push(a); a.onerror = (e) => nein(new Error(e.message || 'mp3'));
       a.onmessage = ({ data }) => { if (data.fertig) ok(data.fertig); else { anteil[q] = data.anteil; melde(anteil.reduce((x, y) => x + y, 0) / 4); } };
       const L = mitVorlauf(l), R = mitVorlauf(r); a.postMessage({ l: L, r: R, kbps: SPUREN[q][1] }, [L.buffer, R.buffer]);
-    })));
-  } finally { arbeiter.forEach((a) => a.terminate()); }
+    });
+  };
+  try { if (!KLEIN) return await Promise.all(spuren.map(packe)); const aus = []; for (let q = 0; q < 4; q++) { aus.push(await packe(spuren[q], q)); arbeiter[q].terminate(); } return aus; } finally { arbeiter.forEach((a) => a.terminate()); }
+}
+const dekodiere = async (u) => { let b; try { b = await new OfflineAudioContext(2, 1, SR).decodeAudioData(u.slice().buffer); } catch { throw new Error('kaputt'); } const l = b.getChannelData(0); return [l, b.numberOfChannels > 1 ? b.getChannelData(1) : l]; };
+/* Eine ganze Spur entpackt sind bei 7 Minuten 155 MB. Darum geht es in Stücken von 40 Sekunden. Wie viel ein Browser am Anfang eines Stücks
+   verschluckt, ist verschieden: Jedes Stück überlappt das vorige, und gleiche MP3-Rahmen ergeben gleiche Zahlen, daran wird es angelegt.
+   Passt etwas nicht genau, wird die Spur am Stück entpackt. */
+const RAHMEN = 1152, JE = 1531, UEBER = 24;
+function rahmen(m) { const o = []; let p = 0; while (p + 4 <= m.length) { if (m[p] !== 255 || (m[p + 1] & 0xfe) !== 0xfa || m[p + 2] >> 4 !== 9 || (m[p + 2] & 12)) return null; o.push(p); p += 417 + (m[p + 2] >> 1 & 1); } o.push(m.length); return o; }
+const VERSATZ = {};   // wo das vorige Stück im nächsten endet: ist je Browser fest, nach dem ersten Stück vielleicht anders
+async function inStuecken(m, n) {
+  const F = rahmen(m), l = [], r = []; if (!F) return null; const N = F.length - 1; let da = 0, ende = null; const spur = [];
+  const nimm = (x, y, a, b) => { spur.push(Tonspur.packe(x.subarray(a, b), y.subarray(a, b))); da += b - a; };
+  for (let f = 0; f < N && da < n; f += JE) {
+    const von = Math.max(0, f - UEBER), [x, y] = await dekodiere(m.subarray(F[von], F[Math.min(N, f + JE)])); let a;
+    if (!f) a = anfang(x);
+    else {   // ende: die letzten Sekundenteile des vorigen Stücks, 4096 Werte bis zur Stelle „da“
+      const M = ende.length, passt = (v) => { if (v < 0 || v + M > x.length) return Infinity; let e = 0; for (let i = 0; i < M; i += 3) { const d = x[v + i] - ende[i]; e += d * d; if (e > 1e-3) return Infinity; } return e; };
+      const art = f === JE ? 'erst' : 'dann', versatz = VERSATZ[art] ?? null; let best = versatz === null ? Infinity : passt(versatz), wo = versatz; if (best > 1e-6) for (let v = 0; v < UEBER * RAHMEN + RAHMEN; v++) { const e = passt(v); if (e < best) { best = e; wo = v; } }
+      if (best > 1e-4 || (versatz !== null && wo !== versatz)) return null; if (versatz === null) { if (!ende.some((v) => Math.abs(v) > 1e-3)) return null; VERSATZ[art] = wo; } a = wo + M;
+    }
+    // die letzten Rahmen eines Stücks sind noch nicht fertig überblendet, sie kommen aus dem nächsten
+    const letztes = f + JE >= N, b = Math.min(a + n - da, letztes ? x.length : x.length - 4 * RAHMEN); if (!letztes && b - a < 8192) return null; nimm(x, y, a, b); ende = x.slice(b - 4096, b);
+  }
+  if (da < n) { const s = new Float32Array(n - da); if (s.length > 2 * RAHMEN) return null; spur.push(Tonspur.packe(s, s)); }
+  return spur;
 }
 async function entpackeSpuren({ mp3, n }) {
   const aus = [];
-  for (const m of mp3) {   // nacheinander: vier entpackte Spuren auf einmal sind am Handy viel
-    let b; try { b = await new OfflineAudioContext(2, 1, SR).decodeAudioData(m.slice().buffer); } catch { throw new Error('kaputt'); }
-    const l = b.getChannelData(0), r = b.numberOfChannels > 1 ? b.getChannelData(1) : l, ab = anfang(l), nimm = (x) => { const y = new Float32Array(n); y.set(x.subarray(ab, ab + n)); return y; };
-    aus.push([nimm(l), nimm(r)]);
+  for (const q of [3, 2, 1, 0]) {   // nacheinander, der Gesang zuerst: Eine lange still beginnende Spur verrät nicht, wie der Browser schneidet
+    if (!mp3[q]) continue; const m = mp3[q];
+    const st = await inStuecken(m, n).catch((e) => { console.warn('In Stücken entpacken', e); return null; });
+    if (st) { aus[q] = await Tonspur.ausTeilen(st); continue; }
+    console.warn('Spur am Stück entpackt'); const [l, r] = await dekodiere(m), ab = anfang(l), nimm = (x) => { if (x.length >= ab + n) return x.subarray(ab, ab + n); const y = new Float32Array(n); y.set(x.subarray(ab)); return y; };
+    aus[q] = Tonspur.von([nimm(l), nimm(r)]);
   }
   return aus;
 }
-
 /* ---------- ZIP, nur abgelegt (MP3 ist schon gepackt) ---------- */
 const CRC = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n; });
 const crc = (u) => { let c = 0xffffffff; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
@@ -96,7 +121,12 @@ async function lies(datei) {
 }
 
 /* ---------- Cover: Jeder Song zeichnet sein eigenes Bild. Vier Ringe, innen Schlagzeug, außen Gesang, einmal herum ist der ganze Song. ---------- */
-const kurve = (stems, N = 240) => stems.map(([l, r]) => { const n = l.length, v = Array.from({ length: N }, (_, i) => { const a = Math.floor(i * n / N), b = Math.floor((i + 1) * n / N); let q = 0, z = 0; for (let k = a; k < b; k += 17) { q += l[k] * l[k] + r[k] * r[k]; z++; } return Math.sqrt(q / (2 * z || 1)); }), oben = [...v].sort((a, b) => a - b)[Math.floor(N * 0.97)] || 0; return v.map((x) => (oben > 1e-3 ? Math.min(1, x / oben) : 0)); });
+async function kurve(spuren, N = 240) {
+  const aus = []; for (const t of spuren) {
+    const n = t.length, v = []; for (let i = 0; i < N; i += 24) { const von = Math.floor(i * n / N), [l, r] = await t.stueck(von, Math.floor((i + 24) * n / N) - von); for (let j = i; j < i + 24; j++) { const a = Math.floor(j * n / N) - von, b = Math.floor((j + 1) * n / N) - von; let q = 0, z = 0; for (let k = a; k < b; k += 17) { q += l[k] * l[k] + r[k] * r[k]; z++; } v.push(Math.sqrt(q / (2 * z || 1))); } }
+    const oben = [...v].sort((a, b) => a - b)[Math.floor(N * 0.97)] || 0; aus.push(v.map((x) => (oben > 1e-3 ? Math.min(1, x / oben) : 0)));
+  } return aus;
+}
 const B = 1000, H = 1400;
 function zeichne(c, { titel, zeile, kurven, ton, foto }) {
   c.width = B; c.height = H; const g = c.getContext('2d'), R = 64, F = 56, S = B - 2 * F, schrift = (w, px) => `${w} ${px}px "SF Pro Display","Helvetica Neue","Arial Narrow",system-ui,sans-serif`;

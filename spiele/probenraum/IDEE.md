@@ -1,6 +1,6 @@
 # Probenraum: Aufbau
 
-Stand 0.27, 23.12.2026.
+Stand 0.28, 23.12.2026.
 
 ## Die Idee
 
@@ -78,8 +78,16 @@ Unter „Mehr“ wird aus einem zerlegten Song eine Karte: vorne das Cover (PNG,
 - **Prüfton:** Browser schneiden am Anfang einer MP3 verschieden viel ab. Vor jeder Spur liegt ein kurzer Ton, an dem sie aufs Sample genau ausgerichtet wird. Er fällt beim Einlegen weg.
 - **Nicht unter 128 kbit/s:** Darunter rechnet LAME auf 32 kHz um, der Prüfton geht verloren.
 - **Reisen:** „Verschicken“ gibt sie als `.song` ins Teilen-Menü, damit kein Messenger das Bild neu rechnet. Wo der Browser das nicht zulässt, wird `.song.png` heruntergeladen und als Datei angehängt.
-- **Ablage:** Eingelegte Songs bleiben gepackt (`<id>:karte`) und werden beim Öffnen entpackt.
+- **Ablage:** Eingelegte Songs bleiben gepackt (`<id>:karte`). Beim ersten Öffnen werden sie in Stücken von 40 Sekunden entpackt und als Tonspuren abgelegt, am Handy für die letzten zwei Songs.
 - **Cover:** Vier Ringe, innen Schlagzeug, außen Gesang, einmal herum ist der ganze Song. Die Farbe kommt von der Tonart. Ein eigenes Bild geht auch.
+
+## Speicher: lange Songs am Handy
+
+Ein Song von 7 Minuten sind entpackt über 600 MB. Mit Umrechnen brauchte 0.27 anfangs 3,6 GB, daran stürzte das iPhone ab.
+
+- **`tonspur.js`:** Eine Spur liegt mit 16 Bit als Blob auf dem Gerät. `Spieler.nachschub` holt immer nur die nächsten Sekunden, zwei Stücke überlappen 10 ms.
+- **`dehnen.js`** liest und schreibt solche Blobs, sein Rechenfenster wandert mit. Am Handy (`KLEIN`) wird eine Spur nach der anderen umgerechnet.
+- Nie alle Spuren gleichzeitig mit `alles()` holen, wenn es am Handy laufen soll.
 
 ## Grenzen
 

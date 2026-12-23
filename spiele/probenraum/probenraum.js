@@ -57,30 +57,37 @@ const bpmJetzt = () => ziel().bpm * ziel().tempo;
    ===================================================================================== */
 const Spuren_ = {
   id: null, da: null, klingt: [], puffer: new Map(), pegel: 1,
-  setze(id, stems) {   // stems: [[l, r] Schlagzeug, Bass, Rest, Gesang]
-    this.leere(); this.id = id; this.da = stems;
-    const kraft = stems.map(([l, r]) => { let q = 0, n = 0; for (let i = 0; i < l.length; i += 11) { q += (l[i] * l[i] + r[i] * r[i]) / 2; n++; } return Math.sqrt(q / n); }), summe = Math.hypot(...kraft);
+  setze(id, spuren) {   // vier Tonspuren (oder [l, r]): Schlagzeug, Bass, Rest, Gesang
+    this.leere(); this.id = id; this.da = spuren.map((x) => (x instanceof Tonspur ? x : Tonspur.von(x)));
+    const kraft = this.da.map((t) => t.mass.kraft), summe = Math.hypot(...kraft);
     this.klingt = kraft.map((k) => k > 0.02 * summe); this.pegel = Math.min(6, 0.16 / Math.max(1e-4, summe));   // alle Songs gleich laut
-    // Wie laut ist die Stimme, wenn sie singt? Über der Band bekommt sie eine feste Lautstärke, sonst geht sie dort unter
-    { const [l, r] = stems[3], w = []; for (let a = 0; a + 4410 <= l.length; a += 4410) { let q = 0; for (let i = a; i < a + 4410; i += 3) q += (l[i] * l[i] + r[i] * r[i]) / 2; w.push(Math.sqrt(q / 1470)); } w.sort((a, b) => b - a); const oben = w[Math.floor(w.length * 0.05)] || 0, an = w.filter((x) => x > 0.25 * oben), k = Math.sqrt(an.reduce((x, y) => x + y * y, 0) / (an.length || 1)); this.stimme = Math.max(0.8, Math.min(3.5, 0.19 / Math.max(1e-4, k * this.pegel))); }
+    // Über der Band bekommt die Stimme eine feste Lautstärke, sonst geht sie dort unter
+    this.stimme = Math.max(0.8, Math.min(3.5, 0.19 / Math.max(1e-4, this.da[3].mass.stimme * this.pegel)));
   },
-  setzeMix(id, l, r) { this.leere(); this.id = id; this.mix = [l, r]; let q = 0; for (let i = 0; i < l.length; i += 11) q += (l[i] * l[i] + r[i] * r[i]) / 2; this.pegel = Math.min(6, 0.16 / Math.max(1e-4, Math.sqrt(q / (l.length / 11)))); },
-  leere() { this.mix = null; for (const x of this.puffer.values()) x.d?.terminate(); this.puffer.clear(); this.id = null; this.da = null; this.klingt = []; },
+  setzeMix(id, l, r) { this.leere(); this.id = id; this.mix = Tonspur.von([l, r]); this.pegel = Math.min(6, 0.16 / Math.max(1e-4, this.mix.mass.kraft)); },
+  leere() { this.mix = null; for (const x of this.puffer.values()) this.loese(x); this.puffer.clear(); this.id = null; this.da = null; this.klingt = []; },
+  loese(x) { x.d?.terminate(); x.aus = true; if (x.eigen) Ablage.vergiss(x.ton); },
   name: (q, F) => [q, F.folgt && F.tempo === 1 ? 'roh' : F.zeit, q === 0 ? 0 : F.transpo].join('|'),
-  // Puffer für eine Spur in einer Fassung, oder null (dann rechnet sie noch)
+  // Eine Spur in einer Fassung: { ton: Tonspur, ab: Vorlauf in Sekunden }, oder null (dann rechnet sie noch)
   hole(q, F, starte = true) {
-    const ton = this.da ? this.da[q] : this.mix; if (!ton || (!this.da && q !== 'mix')) return null; const k = this.name(q, F), da = this.puffer.get(k); if (da) return da.b ? da : null;
-    const ht = q === 0 ? 0 : F.transpo, a = audio(), lege = (l, r, ab) => { const b = a.createBuffer(2, l.length, Trenner.SR); b.copyToChannel(l, 0); b.copyToChannel(r, 1); const x = { b, ab }; this.puffer.set(k, x); return x; };
-    const roh = F.folgt && F.tempo === 1; if (roh && ht === 0) return lege(...ton, 0); if (!starte) return null;
-    const karte = roh ? null : Arrangeur.karte(song, F, F.tempo), ab = karte ? Math.max(0, -karte[0][1]) : 0, d = new Worker('dehnen.js'), [l, r] = ton; this.puffer.set(k, { d });
-    d.onmessage = (e) => { d.terminate(); if (this.puffer.get(k)?.d !== d) return; lege(e.data.l, e.data.r, ab); Spieler.originalDazu(); zeichnePult(); };
-    d.onerror = (e) => { console.warn('Dehnen', e.message); d.terminate(); if (this.puffer.get(k)?.d === d) this.puffer.set(k, { fehler: true }); };
-    d.postMessage({ id: q, l, r, halbtoene: ht, art: q === 0 ? 'wsola' : 'pv', karte: karte && karte.map(([x, y]) => [x, y + ab]), toene: F.wechsel ? (song.mel || []).map((n) => Geruest.zeitBei(song.zeiten, n.p + (n.o || 0))) : undefined });
+    const ton = this.da ? this.da[q] : this.mix; if (!ton || (!this.da && q !== 'mix')) return null; const k = this.name(q, F), da = this.puffer.get(k); if (da) return da.ton ? da : null;
+    const ht = q === 0 ? 0 : F.transpo, roh = F.folgt && F.tempo === 1; if (roh && ht === 0) { const x = { ton, ab: 0 }; this.puffer.set(k, x); return x; } if (!starte) return null;
+    const karte = roh ? null : Arrangeur.karte(song, F, F.tempo), ab = karte ? Math.max(0, -karte[0][1]) : 0;
+    this.puffer.set(k, { wartet: { blob: ton.blob, halbtoene: ht, art: q === 0 ? 'wsola' : 'pv', karte: karte && karte.map(([x, y]) => [x, y + ab]), toene: F.wechsel ? (song.mel || []).map((n) => Geruest.zeitBei(song.zeiten, n.p + (n.o || 0))) : undefined }, ab }); this.rechne();
     return null;
   },
+  // Umrechnen braucht für lange Songs viel Speicher: am Handy eine Spur nach der anderen
+  rechne() {
+    let frei = (KLEIN ? 1 : 4) - [...this.puffer.values()].filter((x) => x.d).length;
+    for (const [k, x] of this.puffer) {
+      if (!x.wartet || frei-- <= 0) continue; const d = x.d = new Worker('dehnen.js'), auftrag = x.wartet; x.wartet = null;
+      const fertig = (t) => { d.terminate(); x.d = null; if (!x.aus) { if (t) { x.ton = t; x.eigen = true; Ablage.aufPlatte(t); Spieler.originalDazu(); } else x.fehler = true; zeichnePult(); } this.rechne(); };
+      d.onmessage = ({ data }) => { if (data.fehler) console.warn('Dehnen', data.fehler); fertig(data.fehler ? null : new Tonspur(data.blob, data.mass)); }; d.onerror = (e) => { console.warn('Dehnen', e.message); fertig(null); }; d.postMessage(auftrag);
+    }
+  },
   offen(q, F) { return !this.hole(q, F) && !this.puffer.get(this.name(q, F))?.fehler; },
-  // Nur behalten, was eine klingende oder kommende Fassung braucht (eine Spur sind schnell 60 MB)
-  putze(...Fs) { const gilt = new Set(Fs.filter(Boolean).flatMap((F) => [0, 1, 2, 3, 'mix'].map((q) => this.name(q, F)))); for (const [k, x] of this.puffer) if (!gilt.has(k)) { x.d?.terminate(); this.puffer.delete(k); } },
+  // Nur behalten, was eine klingende oder kommende Fassung braucht
+  putze(...Fs) { const gilt = new Set(Fs.filter(Boolean).flatMap((F) => [0, 1, 2, 3, 'mix'].map((q) => this.name(q, F)))); for (const [k, x] of this.puffer) if (!gilt.has(k)) { this.loese(x); this.puffer.delete(k); } this.rechne(); },
 };
 
 /* =====================================================================================
@@ -111,7 +118,7 @@ const Spieler = {
     const vorher = f, wunsch = this.kommt, F = wunsch && this.bereit(wunsch) ? wunsch : this.laeuft ? this.L.f : f; this.halt(false); f = F; this.kommt = F === wunsch ? null : wunsch;
     const a = audio(), [qa, qe] = this.grenzen(); let q0 = f.plan.qVon(p); if (q0 < qa - 0.01 || q0 >= qe - 0.01) q0 = qa;
     const L = this.L = this.lauf(f); this.laeuft = true; this.schalte();
-    const s = f.u(q0 + 1) - f.u(q0), n = vorzaehlen ? f.art : 0; let t0 = a.currentTime + 0.08; if (!n) t0 += 0.02;
+    const s = f.u(q0 + 1) - f.u(q0), n = vorzaehlen ? f.art : 0; let t0 = a.currentTime + (hatSpuren() || nurMix() ? 0.25 : 0.08); if (!n) t0 += 0.02;
     for (let i = 0; i < n; i++) L.pult.spiele({ s: 'klick', i: i ? 'zwei' : 'eins' }, t0 + i * s);
     L.ab = t0; this.runde(L, t0 + n * s, q0, qe, true); this.plane(); if (f !== vorher) uebernommen(vorher);
   },
@@ -125,9 +132,22 @@ const Spieler = {
     const z = ZUEGE.find((x) => x.stem === q), F = L.f; if (r.quellen[q] || (q === 'mix' ? !this.ganz(F) : !hatSpuren() || !geht(z.id, F) || quelleVon(z.id, F) !== 'original')) return; const x = Spuren_.hole(q, F); if (!x) return;
     const jetzt = ac.currentTime + 0.03; let t = r.t0, o = r.s0 + x.ab; if (r.erste && r.q0 < 0.01) { const vor = Math.min(o, Math.max(0, r.t0 - jetzt)); t -= vor; o -= vor; }   // Auftakt vor dem ersten Schlag
     { const v = Math.min(0.012, o, Math.max(0, t - jetzt)); t -= v; o -= v; }   // kurz vorher einblenden, damit der erste Schlag voll da ist
-    if (t < jetzt) { o += jetzt - t; t = jetzt; } const dauer = r.ende - t + (r.q1 >= F.ende - 0.01 ? 4 : 0); if (dauer < 0.02 || o >= x.b.duration || o < 0) return;
-    const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = x.b; src.connect(g).connect(L.zug[q]); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 0.008); g.gain.setValueAtTime(1, Math.max(t + 0.009, t + dauer - 0.012)); g.gain.linearRampToValueAtTime(0, Math.max(t + 0.01, t + dauer - 0.004));
-    src.start(t, o, dauer + 0.02); r.quellen[q] = { src, g, t, o, x };
+    if (t < jetzt) { o += jetzt - t; t = jetzt; } const dauer = r.ende - t + (r.q1 >= F.ende - 0.01 ? 4 : 0); if (dauer < 0.02 || o >= x.ton.length / Trenner.SR || o < 0) return;
+    const g = ac.createGain(); g.connect(L.zug[q]); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 0.008); g.gain.setValueAtTime(1, Math.max(t + 0.009, t + dauer - 0.012)); g.gain.linearRampToValueAtTime(0, Math.max(t + 0.01, t + dauer - 0.004));
+    const Q = r.quellen[q] = { g, t, o, x, bis: Math.round(o * Trenner.SR), ende: Math.min(x.ton.length, Math.round((o + dauer + 0.02) * Trenner.SR)), erstes: true, srcs: new Set() }; this.nachschub(Q);
+  },
+  // Das Original wird in Stücken vom Gerät geholt, immer nur die nächsten Sekunden. Zwei Stücke überlappen 10 ms und blenden ineinander
+  async nachschub(Q) {
+    const SR = Trenner.SR, X = 441; if (Q.holt || Q.zu || Q.bis >= Q.ende || Q.t + Q.bis / SR - Q.o > ac.currentTime + 5) return; Q.holt = true;
+    try {
+      const a = Q.bis, n = Math.min(Q.ende - a, SR * (Q.erstes ? 1.5 : 4)), [l, r] = await Q.x.ton.stueck(a, n + X); if (Q.zu) return;
+      const b = ac.createBuffer(2, l.length, SR), s = ac.createBufferSource(), h = ac.createGain(), t = Q.t + a / SR - Q.o, da = Math.max(t, ac.currentTime + 0.015), weg = da - t; b.copyToChannel(l, 0); b.copyToChannel(r, 1);
+      if (weg < n / SR) {
+        s.buffer = b; s.connect(h).connect(Q.g); if (!Q.erstes || weg) { h.gain.setValueAtTime(0, da); h.gain.linearRampToValueAtTime(1, da + X / SR); } if (l.length > n) { const e = t + n / SR; h.gain.setValueAtTime(1, Math.max(e, da + X / SR)); h.gain.linearRampToValueAtTime(0, Math.max(e, da + X / SR) + X / SR); }
+        s.start(da, weg); Q.srcs.add(s); s.onended = () => { Q.srcs.delete(s); h.disconnect(); }; Q.stuecke = (Q.stuecke || 0) + 1; if (weg > 0.001 && !Q.erstes) Q.spaet = (Q.spaet || 0) + 1;
+      }
+      Q.bis = a + n; Q.erstes = false;
+    } catch (e) { console.warn('Spur lesen', e); Q.zu = true; } finally { Q.holt = false; } if (Q.bis < Q.ende) this.nachschub(Q);
   },
   originalDazu() { if (this.laeuft) this.schalte(); },
   ganz: (F) => nurMix() && ZUEGE.every((z) => quelleVon(z.id, F) === 'original'),
@@ -146,20 +166,21 @@ const Spieler = {
       for (; r.i < F.ev.length; r.i++) { const e = F.ev[r.i]; if (e.q >= r.q1 - 0.01) break; const t = zeit(e.q); if (t > bis || t > schluss) break; if (L.aktiv[e.s] !== 'band' || t < jetzt - 0.05) continue; L.pult.spiele(e, Math.max(t, jetzt), F.u(Math.min(e.q + e.d, r.q1)) - F.u(e.q)); }
       if (this.klick) for (; r.k < r.q1 - 0.01; r.k++) { const t = zeit(r.k); if (t > bis || t > schluss) break; if (t > jetzt) L.pult.spiele({ s: 'klick', i: F.takte.some((x) => Math.abs(x.q - r.k) < 0.01) ? 'eins' : 'zwei' }, t); }
     }
+    for (const L of [this.alt, this.L]) if (L) for (const r of L.runden) if (r.ende > jetzt) for (const q in r.quellen) this.nachschub(r.quellen[q]);
     const L = this.L, l = L.runden[L.runden.length - 1];
-    if (this.schleife && l.ende < jetzt + VORAUS + 0.1) { const [a, b] = this.grenzen(L.f); this.runde(L, l.ende, a, b); }
+    if (this.schleife && l.ende < jetzt + VORAUS + 0.4) { const [a, b] = this.grenzen(L.f); this.runde(L, l.ende, a, b); }
     else if (!this.schleife && jetzt > l.ende + 1.6) { this.halt(); this.start = 0; zeigeStand(); }
   },
   // Die vorbereitete Fassung übernimmt auf der nächsten Eins (oder am Ende des Einzählens, am Anfang der Schleife)
   wechsle(jetzt) {
     const N = this.kommt; if (this.alt || performance.now() - N.seit < 200 || (!this.bereit(N) && performance.now() - N.seit < 20000)) return;
-    const L = this.L, F = L.f, fr = jetzt + 0.12; let r = L.runden[0]; for (const x of L.runden) if (x.t0 <= fr) r = x; let T, p;
+    const L = this.L, F = L.f, fr = jetzt + (hatSpuren() || nurMix() ? 0.3 : 0.12); let r = L.runden[0]; for (const x of L.runden) if (x.t0 <= fr) r = x; let T, p;
     if (fr < r.t0) { T = r.t0; p = F.plan.pVonQ(r.q0); } else { p = (Math.floor(F.plan.pVonQ(this.qBei(F, r, fr)) / 16 + 1e-6) + 1) * 16; const q = p >= song.takte.length * 16 ? F.ende : F.plan.qVon(p); if (q >= r.q1 - 0.01) { if (this.schleife) p = this.schleife.von * 16; else if (r.q1 >= F.ende - 0.01) return; T = r.ende; } else T = r.t0 + F.u(q) - r.s0; }
     if (this.schleife && (p < this.schleife.von * 16 || p >= this.schleife.bis * 16)) p = this.schleife.von * 16;
     const [, qe] = this.grenzen(N); this.kommt = null; this.alt = L; L.pult.summe.gain.setTargetAtTime(0, T, 0.012); L.orig.gain.setTargetAtTime(0, T - 0.004, 0.005);
     const M = this.L = this.lauf(N); M.ab = T; this.schalte(); this.runde(M, T, N.plan.qVon(p), qe);
   },
-  frei(L) { L.pult.frei(); L.orig.disconnect(); for (const r of L.runden) for (const k in r.quellen) try { r.quellen[k].src.stop(); } catch { /* schon aus */ } },
+  frei(L) { L.pult.frei(); L.orig.disconnect(); for (const r of L.runden) for (const k in r.quellen) { const Q = r.quellen[k]; Q.zu = true; for (const s of Q.srcs) try { s.stop(); } catch { /* schon aus */ } } },
   qBei(F, r, t) { const z = r.s0 + t - r.t0; return Math.min(r.q1 - 0.001, F.folgt ? F.plan.qVon(Geruest.posBei(song.zeiten, z * F.tempo)) : z * F.bpm * F.tempo / 60); },
   // Wo sind wir zur Zeit t? { F, q, p, vor: Viertel bis zum Ende des Einzählens }
   bei(t) {
@@ -212,7 +233,7 @@ const Hoeren = {
       if (song === s && !Spuren_.da) { Spuren_.setzeMix(s.id, l, r); aufgefrischt(); }
       const sag = (t) => this.zeige(t.startsWith('lädt') ? 'lädt den Trenner (einmalig 90 MB)' : 'trennt die Spuren', this.prozent(t));
       const stems = await this.auftrag({ trenne: [l, r] }, sag).catch((e) => { if (e.message !== 'nur vorn') throw e; return Trenner.trenne(l, r, sag); });
-      l = r = null; Ablage.legeSpuren(s.id, stems); if (song === s) Spuren_.setze(s.id, stems);
+      l = r = null; { const T = stems.map((x) => Tonspur.von(x)); if (song === s) Spuren_.setze(s.id, T); Ablage.legeSpuren(s.id, T); }
       if (A) { this.zeige('hört die Akkorde genauer', null); await this.nachhoeren(s, A, stems).catch((e) => console.warn('Nachhören', e)); }
       if (A || !s.laut) await this.noten(s, stems);
       delete s.offen; speichereSong(s); if (song === s) { aufgefrischt(); melde('Fertig zerlegt. Jede Spur lässt sich jetzt umschalten.'); }
@@ -290,8 +311,8 @@ function oeffneSongkarte() {
   oeffneLade((i) => {
     ladeKopf(i, 'Songkarte'); const w = el('div', 'songkarte'), c = el('canvas'), r = el('div', 'gruppe'), info = el('p', 'leise'), knoepfe = el('div', 'auswahl'), senden = el('button', 'haupt', 'Verschicken'), bild = el('button', '', 'Als Bild sichern'), cover = el('button', '', 'Eigenes Cover'), wahl = el('input'); w.append(c, r); r.append(info, knoepfe); knoepfe.append(senden, bild, cover, wahl); i.append(w);
     wahl.type = 'file'; wahl.accept = 'image/*'; wahl.hidden = true; c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'Cover von ' + s.titel); senden.disabled = bild.disabled = true;
-    const kurven = Songkarte.kurve(stems), sek = Math.round(stems[0][0].length / Trenner.SR), zeile = [Blatt.tonartName(s.tonart).replace('-', ' '), Math.round(s.bpm) + ' BPM', `${Math.floor(sek / 60)}:${String(sek % 60).padStart(2, '0')}`].filter(Boolean).join('  ·  ');
-    let ton = null, lauf = 0; const baue = async () => { const n = ++lauf; senden.disabled = bild.disabled = true; Songkarte.zeichne(c, { titel: s.titel, zeile, kurven, ton: s.tonart, foto }); if (!ton) return; const png = await new Promise((ok) => c.toBlob(ok, 'image/png')), b = await Songkarte.schreibe(s, ton, png); if (n !== lauf) return; blob = b; senden.disabled = bild.disabled = false; info.textContent = `Der ganze Song steckt im Bild, ${(blob.size / 1048576).toFixed(1).replace('.', ',')} MB. Immer als Datei verschicken: Als Foto rechnen Messenger das Bild neu, dann ist der Song weg.`; };
+    let kurven = null; const sek = Math.round(stems[0].length / Trenner.SR), zeile = [Blatt.tonartName(s.tonart).replace('-', ' '), Math.round(s.bpm) + ' BPM', `${Math.floor(sek / 60)}:${String(sek % 60).padStart(2, '0')}`].filter(Boolean).join('  ·  ');
+    let ton = null, lauf = 0; const baue = async () => { const n = ++lauf; senden.disabled = bild.disabled = true; kurven ||= await Songkarte.kurve(stems); Songkarte.zeichne(c, { titel: s.titel, zeile, kurven, ton: s.tonart, foto }); if (!ton) return; const png = await new Promise((ok) => c.toBlob(ok, 'image/png')), b = await Songkarte.schreibe(s, ton, png); if (n !== lauf) return; blob = b; senden.disabled = bild.disabled = false; info.textContent = `Der ganze Song steckt im Bild, ${(blob.size / 1048576).toFixed(1).replace('.', ',')} MB. Immer als Datei verschicken: Als Foto rechnen Messenger das Bild neu, dann ist der Song weg.`; };
     cover.onclick = () => wahl.click(); wahl.onchange = async () => { const d = wahl.files[0]; wahl.value = ''; if (!d) return; try { foto = await createImageBitmap(d); } catch { return melde('Dieses Bild kann der Browser nicht lesen.'); } cover.textContent = 'Anderes Cover'; baue(); };
     const name = (s.titel.replace(/[^\p{L}\p{N}\- ]+/gu, '').trim() || 'song'), sichern = (d) => { const a = el('a'); a.href = URL.createObjectURL(d); a.download = d.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }, geht = (d) => { try { return !!navigator.canShare?.({ files: [d] }); } catch { return false; } };
     const teile = async (d) => { try { await navigator.share({ files: [d] }); } catch (e) { if (e.name !== 'AbortError') { console.warn('Teilen', e); return false; } } return true; };
@@ -299,7 +320,7 @@ function oeffneSongkarte() {
     senden.onclick = async () => { const d = new File([blob], name + '.song', { type: 'application/octet-stream' }); if (geht(d) && await teile(d)) return; const p = new File([blob], name + '.song.png', { type: 'image/png' }); sichern(p); melde('Gespeichert: ' + p.name + '. Als Datei anhängen, nicht als Foto.', 6000); };
     bild.onclick = async () => { const d = new File([blob], name + '.song.png', { type: 'image/png' }); if (matchMedia('(pointer: coarse)').matches && /iPhone|iPad|Macintosh/.test(navigator.userAgent) && geht(d) && await teile(d)) return; sichern(d); melde('Gespeichert: ' + d.name); };
     info.textContent = 'Packt den Song …'; baue();
-    (async () => { try { ton = await Ablage.hole(s.id + ':karte').catch(() => null); if (!ton) { ton = { mp3: await Songkarte.packeSpuren(stems, (x) => { info.textContent = `Packt den Song … ${Math.round(x * 100)} %`; }), n: stems[0][0].length }; Ablage.lege(s.id + ':karte', ton).catch((e) => console.warn('Songkarte nicht abgelegt', e)); } await baue(); } catch (e) { console.warn('Songkarte', e); info.textContent = 'Das Packen hat nicht geklappt. Schließ die Karte und versuch es noch mal.'; } })();
+    (async () => { try { ton = await Ablage.hole(s.id + ':karte').catch(() => null); if (!ton) { ton = { mp3: await Songkarte.packeSpuren(stems, (x) => { info.textContent = `Packt den Song … ${Math.round(x * 100)} %`; }), n: stems[0].length }; Ablage.lege(s.id + ':karte', ton).catch((e) => console.warn('Songkarte nicht abgelegt', e)); } await baue(); } catch (e) { console.warn('Songkarte', e); info.textContent = 'Das Packen hat nicht geklappt. Schließ die Karte und versuch es noch mal.'; } })();
   });
 }
 
@@ -399,9 +420,9 @@ function oeffne(s) {
 }
 async function holeSpuren(s) {
   if (!Hoeren.song) Hoeren.zeige('holt die Spuren', null); const x = await Ablage.holeSpuren(s.id); if (song !== s) return; if (!Hoeren.song) Hoeren.zeige('', null);
-  if (x && s.takte.length) { Spuren_.setze(s.id, x); aufgefrischt(); if (!s.laut && !Hoeren.song) Hoeren.noten(s, x).then(() => { speichereSong(s); Hoeren.zeige('', null); if (song === s) aufgefrischt(); }).catch((e) => { console.warn(e); Hoeren.zeige('', null); });
+  if (x && s.takte.length) { Spuren_.setze(s.id, x); aufgefrischt(); if (!s.laut && !Hoeren.song) Promise.all(x.map((y) => y.alles())).then((y) => Hoeren.noten(s, y)).then(() => { speichereSong(s); Hoeren.zeige('', null); if (song === s) aufgefrischt(); }).catch((e) => { console.warn(e); Hoeren.zeige('', null); });
     // Texte aus älteren Fassungen kennen nur Zeilenzeiten: die Wörter einmal nachmessen, dann stehen die Akkorde über der richtigen Silbe
-    else if (!Hoeren.song && s.textAus === 'modell' && s.text?.length && !s.wortZeit && !s.text.some((z) => z.w)) { s.wortZeit = 1; Hoeren.song = s; Hoeren.text(s, x[3]).finally(() => { Hoeren.song = null; Hoeren.zeige('', null); }); } }
+    else if (!Hoeren.song && s.textAus === 'modell' && s.text?.length && !s.wortZeit && !s.text.some((z) => z.w)) { s.wortZeit = 1; Hoeren.song = s; x[3].alles().then((y) => Hoeren.text(s, y)).finally(() => { Hoeren.song = null; Hoeren.zeige('', null); }); } }
   else if (!Hoeren.song) Hoeren.lauf(s);
 }
 function aufgefrischt() { if (song.takte.length) { if (Spieler.laeuft) Spieler.neu(); else arrangiere(); } zeichneArbeit(); zeichneStile(); zeichneBlatt(); zeichnePult(); }
@@ -597,7 +618,7 @@ function schiebeText(d) { for (const z of song.text) { z.p = Math.max(0, z.p + d
 
 /* ---------- Songtext ---------- */
 function oeffneText() { Spieler.halt(); $('#x-frage').value = Liedtext.frage(song); $('#x-feld').value = song.text ? song.text.map((z) => z.x).join('\n') : ''; $('#x-treffer').replaceChildren(); $('#x-info').textContent = song.textQuelle ? 'Jetzt: ' + song.textQuelle.replace(/^lrclib: /, '') : ''; $('#x-weg').hidden = !song.text; zeige('s-text'); }
-function nimmText(roh, quelle, dauer) { const e = Liedtext.setze(song, roh, quelle, dauer); if (e.fehler) return melde(e.fehler); speichere(); zeige('s-song'); aufgefrischt(); melde(e.info + '.'); if (hatSpuren() && !Hoeren.song) { const s = song; Hoeren.song = s; Hoeren.text(s, Spuren_.da[3]).finally(() => { Hoeren.song = null; Hoeren.zeige('', null); }); } }
+function nimmText(roh, quelle, dauer) { const e = Liedtext.setze(song, roh, quelle, dauer); if (e.fehler) return melde(e.fehler); speichere(); zeige('s-song'); aufgefrischt(); melde(e.info + '.'); if (hatSpuren() && !Hoeren.song) { const s = song; Hoeren.song = s; Spuren_.da[3].alles().then((x) => Hoeren.text(s, x)).finally(() => { Hoeren.song = null; Hoeren.zeige('', null); }); } }
 $('#x-such').onsubmit = async (e) => {
   e.preventDefault(); const frage = $('#x-frage').value.trim(), l = $('#x-treffer'); if (!frage) return; l.replaceChildren(); $('#x-info').textContent = 'Suche …'; let t; try { t = await Liedtext.suche(frage, song.dauer); } catch { $('#x-info').textContent = 'Die Suche ist gerade nicht erreichbar. Einfügen geht trotzdem.'; return; }
   $('#x-info').textContent = t.length ? 'Liedtexte von lrclib.net, den passenden antippen.' : 'Nichts gefunden. Anders schreiben oder Text einfügen.'; for (const x of t) { const z = el('div', 'song'), a = el('button'); a.append(el('span', '', `${x.artistName} – ${x.trackName}`), el('span', '', `${Math.floor(x.duration / 60)}:${String(Math.round(x.duration % 60)).padStart(2, '0')} · ${x.syncedLyrics ? 'mit Zeiten' : 'nur Text'}`)); a.onclick = () => nimmText(x.syncedLyrics || x.plainLyrics, `lrclib: ${x.artistName} – ${x.trackName}`, x.duration); z.append(a); l.append(z); }
@@ -675,6 +696,6 @@ function kartenbild() {
   g.fillStyle = '#ff3b30'; g.shadowColor = '#ff3b30'; g.shadowBlur = w * 0.02; g.beginPath(); g.arc(w - rand, h * 0.12 - w * 0.009, w * 0.011, 0, Math.PI * 2); g.fill(); g.shadowBlur = 0;
 }
 
-if (ADRESSE.has('bild')) kartenbild(); else { bauePult(); if (ADRESSE.has('test')) oeffne(Demo.liste[1]()); else zeigeStart(); requestAnimationFrame(bild); setTimeout(() => Klaenge.Klang.lade().catch(() => {}), 400); }
+if (ADRESSE.has('bild')) kartenbild(); else { bauePult(); if (ADRESSE.has('test')) oeffne(Demo.liste[1]()); else zeigeStart(); requestAnimationFrame(bild); Ablage.raeumeAuf(); setTimeout(() => Klaenge.Klang.lade().catch(() => {}), 400); }
 // Für den Prüfstand
 window.Probenraum = { Spieler, Hoeren, Spuren_, oeffne, ausDatei, nimmDatei, oeffneSongkarte, waehleStil, aendere, get song() { return song; }, get f() { return f; }, get songs() { return songs; } };
