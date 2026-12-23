@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "id": "runenwacht",
+  "titel": "Runenwacht",
+  "version": "0.1",
+  "von": "CoMsole",
+  "serie": "Werkstatt",
+  "nummer": 4,
+  "spieler": [1, 1],
+  "art": "Strategie",
+  "controller": true,
+  "touch": true,
+  "farbe": "#c9962c",
+  "abgeleitet_von": null,
+  "datum": "2026-12-23"
+}
