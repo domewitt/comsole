@@ -79,6 +79,12 @@
    "datum": "2026-12-20",
    "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/ruinenlauf.spiel.png"
   },
+  "runenwacht": {
+   "titel": "Runenwacht",
+   "version": "0.1",
+   "datum": "2026-12-23",
+   "url": "https://raw.githubusercontent.com/domewitt/comsole/main/spiele/karten/runenwacht.spiel.png"
+  },
   "schwunggolf": {
    "titel": "Sayaswing Golf",
    "version": "0.44",

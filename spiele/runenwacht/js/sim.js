@@ -4,10 +4,18 @@
 import { WEG, PLAETZE, LINIEN, GEGNER, WELLEN, STUFEN, HELDEN, turmWerte, wellenStaerke } from './daten.js';
 
 // ---------- Weg ----------
+// Ecken werden zu Bögen, damit die Schlucht natürlich aussieht und niemand auf der Stelle dreht
+const RUND = 2.2, linie = [WEG[0]];
+for (let i = 1; i + 1 < WEG.length; i++) {
+  const [x, z] = WEG[i], hin = ([a, b]) => { const l = Math.hypot(a - x, b - z); return [x + (a - x) / l * RUND, z + (b - z) / l * RUND]; };
+  const p = hin(WEG[i - 1]), q = hin(WEG[i + 1]);
+  for (let k = 0; k <= 8; k++) { const t = k / 8, u = 1 - t; linie.push([u * u * p[0] + 2 * u * t * x + t * t * q[0], u * u * p[1] + 2 * u * t * z + t * t * q[1]]); }
+}
+linie.push(WEG[WEG.length - 1]);
 const strecken = [];
 export let WEGLAENGE = 0;
-for (let i = 0; i + 1 < WEG.length; i++) {
-  const [ax, az] = WEG[i], [bx, bz] = WEG[i + 1], l = Math.hypot(bx - ax, bz - az);
+for (let i = 0; i + 1 < linie.length; i++) {
+  const [ax, az] = linie[i], [bx, bz] = linie[i + 1], l = Math.hypot(bx - ax, bz - az);
   strecken.push({ ax, az, dx: (bx - ax) / l, dz: (bz - az) / l, l, ab: WEGLAENGE });
   WEGLAENGE += l;
 }
@@ -18,14 +26,14 @@ export function punktAufWeg(s) {
 }
 
 const abstand = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-export const GRENZE = { x: 13, z: 8 };
+export const GRENZE = { x: 20.5, z: 9.8 };
 
 export function neuesSpiel(klasse, stufe) {
   const s = STUFEN[stufe];
   return {
     klasse, stufe, gold: s.gold, herzen: s.herzen, welle: 0, zeit: 0, phase: 'bauen', countdown: 0,
     gegner: [], geschosse: [], zonen: [], tuerme: PLAETZE.map(() => null), schlange: [], nr: 1, ereignisse: [],
-    held: { x: 8.5, z: 2, ziel: null, blick: 0, laden: 0, stufe: 1, erfahrung: 0, warte: [0, 0] },
+    held: { x: 15.8, z: 0, ziel: null, blick: 0, laden: 0, stufe: 1, erfahrung: 0, warte: [0, 0] },
     getoetet: 0,
   };
 }
@@ -137,7 +145,7 @@ function stirb(sp, g) {
   const h = sp.held;
   h.erfahrung += def.gold + 2;
   while (h.stufe < 12 && h.erfahrung >= heldBedarf(h.stufe)) { h.erfahrung -= heldBedarf(h.stufe); h.stufe++; sp.ereignisse.push({ was: 'aufstieg', stufe: h.stufe }); }
-  sp.ereignisse.push({ was: 'tot', x: g.x, z: g.z, art: g.art, gold: def.gold });
+  sp.ereignisse.push({ was: 'tot', nr: g.nr, x: g.x, z: g.z, art: g.art, gold: def.gold });
 }
 
 function betaeube(g, dauer) {
@@ -272,7 +280,7 @@ export function faehigkeit(sp, i) {
   }
   if (f.id === 'erdspalter') { alle(h.x, h.z, 2.8, { schaden: 90, betaeubt: { dauer: 2.2, chance: 1 }, bruch: { anteil: 0.6, dauer: 5 } }, 'physisch'); ev({ was: 'puls', x: h.x, z: h.z, r: 2.8, art: 'physisch', stark: true }); }
   if (f.id === 'schrei') { for (const t of sp.tuerme) if (t && Math.hypot(t.x - h.x, t.z - h.z) < 4.5) t.eile = 7; ev({ was: 'puls', x: h.x, z: h.z, r: 4.5, art: 'blitz', stark: true }); }
-  if (f.id === 'pfeilregen') sp.zonen.push({ ...ort, r: 2, zeit: 3, takt: 0.3, laden: 0, art: 'physisch', w: { schaden: 22 }, k, sorte: 'pfeile' });
+  if (f.id === 'pfeilregen') sp.zonen.push({ ...ort, r: 2, zeit: 3, takt: 0.3, laden: 0, art: 'physisch', w: { schaden: 34, bruch: { anteil: 0.5, dauer: 4 } }, k, sorte: 'pfeile' });
   if (f.id === 'netz') { for (const g of inKreis(sp, ort.x, ort.z, 2.2)) { g.standRuhe = 0; betaeube(g, 3); g.standRuhe = 4; } ev({ was: 'puls', ...ort, r: 2.2, art: 'physisch', stark: true }); }
   if (f.id === 'meteor') sp.zonen.push({ ...ort, r: 2.4, zeit: 0.7, takt: 9, laden: 0.65, art: 'feuer', w: { schaden: 220, brand: { dps: 35, dauer: 4 } }, k, sorte: 'meteor' });
   if (f.id === 'nova') { alle(h.x, h.z, 3, { schaden: 50, kalt: { bremse: 0.6, dauer: 4, frost: 100 } }, 'kaelte'); for (const g of inKreis(sp, h.x, h.z, 3)) { if (g.gefroren <= 0) { g.gefroren = GEGNER[g.art].boss ? 1 : 2.4; g.frostRuhe = 3; } } ev({ was: 'puls', x: h.x, z: h.z, r: 3, art: 'kaelte', stark: true }); }
@@ -304,7 +312,7 @@ function heldSchritt(sp, dt, rx, rz) {
   if (!ziel) { h.laden = 0; return; }
   h.laden = def.takt;
   if (!h.geht) h.blick = Math.atan2(ziel.x - h.x, ziel.z - h.z);
-  const w = { schaden: def.schaden, gift: sp.klasse === 'hexer' ? { dps: 7, dauer: 3 } : null, brand: sp.klasse === 'magierin' ? { dps: 8, dauer: 2 } : null, bruch: sp.klasse === 'krieger' ? { anteil: 0.3, dauer: 2 } : null };
+  const w = { schaden: def.schaden, gift: sp.klasse === 'hexer' ? { dps: 7, dauer: 3 } : null, brand: sp.klasse === 'magierin' ? { dps: 8, dauer: 2 } : null, bruch: sp.klasse === 'krieger' || sp.klasse === 'waldlaeuferin' ? { anteil: 0.35, dauer: 2 } : null };
   const f = heldFaktor(sp) * (1 + sp.welle * 0.05);
   if (def.weite < 2) { sp.ereignisse.push({ was: 'hieb', x: ziel.x, z: ziel.z }); for (const g of inKreis(sp, ziel.x, ziel.z, 0.7)) treffer(sp, g, w, def.art, f); }
   else { sp.geschosse.push({ nr: sp.nr++, x: h.x, z: h.z, von: { x: h.x, z: h.z }, ziel: ziel.nr, zx: ziel.x, zz: ziel.z, tempo: 16, w, art: def.art, f, linie: 'held', stufe: 0, weg: 0, strecke: abstand(h, ziel) }); sp.ereignisse.push({ was: 'heldschuss' }); }
