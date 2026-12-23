@@ -205,6 +205,17 @@ button, label { font: inherit; }
 #menue .pult > .lcd-rahmen, #suchFeld { flex: none; }
 /* Suche: Feld und Display bleiben stehen, nur die Treffer rollen */
 #menueListe[data-art=suche] { overflow: auto; min-height: 60px; padding: 3px 4px 8px; margin: 0 -4px; }
+#tourText { font-size: 17px; line-height: 1.45; color: #2b2f31; }
+#tourText p { margin: 0 0 8px; } #tourText p:last-child { margin: 0; }
+#tourText ol { margin: 0 0 8px; padding-left: 1.4em; } #tourText li { margin-bottom: 4px; }
+/* Handy quer: wenig Höhe, deshalb flaches Display und die Knöpfe nebeneinander */
+@media (max-height: 480px) {
+  #menue[data-art=tour] .pult { width: min(680px, 100%); padding: 12px 16px; gap: 8px; }
+  #menue[data-art=tour] .lcd-rahmen { height: 60px; }
+  #menue[data-art=tour] .liste { flex-direction: row-reverse; }
+  #menue[data-art=tour] .taste { flex: 1; min-height: 44px; font-size: 15px; justify-content: center; } #menue[data-art=tour] .wert { display: none; }
+  #tourText { font-size: 15px; line-height: 1.35; } #tourText p, #tourText ol { margin-bottom: 5px; }
+}
 #treffNamen { font-size: 15px; font-weight: 700; color: #3c3a35; text-align: center; line-height: 1.5; }
 
 /* Touch-Steuerung: Stick links, Knöpfe rechts – kommt im Spiel als ganz normaler Controller an */
@@ -325,6 +336,7 @@ body.zieht #schacht { box-shadow: inset 0 0 0 4px var(--akzent), inset 0 4px 14p
   <div class="pult" role="dialog" aria-label="Menü">
     <span class="lcd-rahmen"><canvas id="menue-lcd"></canvas></span>
     <input id="suchFeld" type="search" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Name, Thema, Serie …" aria-label="Karte suchen" hidden>
+    <div id="tourText" aria-live="polite" hidden></div>
     <div class="liste" id="menueListe"></div>
   </div>
 </div>
@@ -357,6 +369,26 @@ const einst = Object.assign({ sort: 'neu', weise: 'alle', light: false, klack: t
   JSON.parse(localStorage.getItem('comsole:einstellungen') || '{}'));
 if (einst.mehr) { einst.weise = 'geraet'; delete einst.mehr; } // früherer Filter „Mehrspieler“
 const merke = () => localStorage.setItem('comsole:einstellungen', JSON.stringify(einst));
+
+// ---------- Zum ersten Mal hier? Läuft die CoMsole als App? ----------
+// comsole:begruesst: „offen“ = die Einführung steht noch aus, „ja“ = gesehen. Wer die CoMsole schon vor der Einführung
+// benutzt hat, hat andere comsole:-Schlüssel und bekommt sie nicht mehr von selbst.
+// Am iPhone und in Safari am Mac hat die App ihren eigenen Speicher: Dort ist ihr erster Start wieder ein erstes Mal.
+const GRUSS = 'comsole:begruesst', APP = 'comsole:installiert';
+const erstesOeffnen = !localStorage.getItem(GRUSS);
+if (erstesOeffnen) localStorage.setItem(GRUSS, Object.keys(localStorage).some((k) => k.startsWith('comsole:')) ? 'ja' : 'offen');
+const alsApp = () => navigator.standalone === true || ['standalone', 'fullscreen', 'minimal-ui'].some((m) => matchMedia(`(display-mode: ${m})`).matches);
+if (alsApp()) localStorage.setItem(APP, '1'); // Chrome und Edge teilen den Speicher: So weiß es auch der Browser
+let installiere = null; // Chrome und Edge geben den Installieren-Dialog her, wenn die CoMsole noch nicht installiert ist
+addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault(); installiere = e; localStorage.removeItem(APP);
+  if (menue === 'tour' || menue === 'start') zeigeMenue();
+});
+addEventListener('appinstalled', () => {
+  installiere = null; localStorage.setItem(APP, '1'); localStorage.setItem(GRUSS, 'ja');
+  if (menue === 'tour') schliesseMenue();
+  melde('Die CoMsole ist jetzt eine App');
+});
 
 // ---------- LCD: Pixelschrift auf grünem Feld ----------
 function lcd(canvas, zeilenAnzahl, inhalt, optionen = {}) {
@@ -776,17 +808,50 @@ function sortiereWeiter() { // SELECT: nächste Sortierung
 // ---------- Menüs: START für die CoMsole, X für die gewählte Karte, Sortierknopf für die Reihenfolge ----------
 const apfel = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 let rausFrage = false;
+// ---------- Einführung: beim allerersten Öffnen von selbst, später über MENÜ ----------
+let tour = [], tourSeite = 0;
+function installWeg() { // so kommt die CoMsole auf genau dieses Gerät
+  const ua = navigator.userAgent, liste = (...s) => `<ol>${s.map((x) => `<li>${x}</li>`).join('')}</ol>`;
+  if (apfel) return liste('Tippe auf <b>Teilen</b> (Quadrat mit Pfeil nach oben, je nach iOS hinter •••)', 'Wähle <b>Zum Home-Bildschirm</b>', 'Tippe auf <b>Hinzufügen</b>') +
+    '<p>Mach das am besten, bevor du Karten einsteckst: Die App hat ihr eigenes Regal. Fehlt der Eintrag, öffne die Seite in Safari.</p>';
+  if (installiere) return '<p>Drück auf <b>Jetzt installieren</b>. Dann hat die CoMsole ein eigenes Symbol und ein eigenes Fenster.</p>';
+  if (/Android/.test(ua)) return liste('Öffne das Menü <b>⋮</b> im Browser', 'Wähle <b>App installieren</b> oder <b>Zum Startbildschirm hinzufügen</b>');
+  if (/Chrome\//.test(ua)) return '<p>Klick auf das <b>Installieren-Symbol</b> rechts in der Adresszeile. Du findest es auch im Menü des Browsers unter den Einträgen zum Speichern und Teilen oder zu Apps.</p><p>Dann hat die CoMsole ein eigenes Symbol und ein eigenes Fenster.</p>';
+  if (/Mac/.test(ua) && /Safari\//.test(ua)) return liste('Klick oben in der Menüleiste auf <b>Ablage</b>', 'Wähle <b>Zum Dock hinzufügen</b>') +
+    '<p>Mach das am besten, bevor du Karten einsteckst: Die App hat ihr eigenes Regal. In Chrome und Edge geht es auch.</p>';
+  return '<p>Dieser Browser kann die CoMsole nicht sicher als App ablegen. Öffne die Seite dafür in <b>Chrome</b> oder <b>Edge</b>.</p>';
+}
+const TOUR = {
+  hallo: [['WILLKOMMEN BEI', 'COMSOLE', 'DIE COMMUNITY-KONSOLE'], () => '<p>Hier sind Spiele <b>Sammelkarten</b>: Bilder, in denen ein ganzes Spiel steckt.</p><p>Karte einstecken, A drücken, spielen. Danach geht das auch ohne Internet, und nichts wird hochgeladen.</p>' +
+    (alsApp() && !/Chrome\//.test(navigator.userAgent) ? '<p>Hattest du im Browser schon Karten? Die App hat ihr eigenes Regal, steck sie hier noch einmal ein.</p>' : '')],
+  karten: [['KARTEN BEKOMMEN', 'FREUNDE SCHICKEN', 'SIE DIR ZU'], () => '<p>Lass dir Karten per WhatsApp oder über einen anderen Messenger schicken, immer <b>als Dokument</b>, nicht als Foto.</p>' +
+    (apfel ? '<p>Dokument antippen, <b>Teilen</b>, <b>In Dateien sichern</b>. Dann hier <b>MENÜ</b>, <b>Karte einstecken</b>.</p>'
+      : /Android/.test(navigator.userAgent) ? '<p>Ist die CoMsole installiert: Dokument <b>teilen</b> und <b>CoMsole</b> wählen. Sonst speichern und hier <b>MENÜ</b>, <b>Karte einstecken</b>.</p>'
+        : '<p>Datei speichern und <b>in dieses Fenster ziehen</b>. Oder <b>MENÜ</b>, <b>Karte einstecken</b>.</p>') +
+    '<p>Weitergeben geht genauso leicht: Karte wählen, <b>X</b>, <b>An Freunde schicken</b>.</p>'],
+  spielen: [['SO SPIELST DU', 'TOUCH, TASTATUR', 'ODER CONTROLLER'], () => '<p>Blättere im Regal und starte mit <b>A</b>. Einen Controller verbindest du einfach mit deinem Gerät.</p><p>Mit <b>MULTIPLAYER</b> spielt ihr zusammen, jeder am eigenen Gerät.</p>'],
+  app: [['ALS APP', 'EIGENES SYMBOL,', 'EIGENES FENSTER'], installWeg],
+};
+function oeffneTour(seiten) { tour = seiten; tourSeite = 0; oeffneMenue('tour'); }
+const ganzeTour = () => ['hallo', 'karten', 'spielen', !alsApp() && !localStorage.getItem(APP) && 'app'].filter(Boolean);
+async function installieren() {
+  const e = installiere; if (!e) return;
+  try { await e.prompt(); await e.userChoice; installiere = null; } // jeder Dialog geht nur einmal
+  catch { return melde('Zum Installieren bitte tippen oder klicken'); } // z. B. vom Controller aus: Das erlaubt der Browser nicht
+  if (menue === 'tour') schliesseMenue();
+}
 function oeffneMenue(art) {
   if (spielId || treff) return;
   if (art === 'karte' && !liste[sel]) return melde('Erst eine Karte wählen');
   if (art === 'suche' && !karten.length) return melde('Noch keine Karte im Regal');
-  frage = null; menue = art; rausFrage = false; $('#menue').hidden = false; $('#menueListe').dataset.art = art;
-  $('#suchFeld').hidden = art !== 'suche'; $('#suchFeld').value = '';
+  frage = null; menue = art; rausFrage = false; $('#menue').hidden = false; $('#menueListe').dataset.art = $('#menue').dataset.art = art;
+  $('#tourText').hidden = art !== 'tour'; $('#suchFeld').hidden = art !== 'suche'; $('#suchFeld').value = '';
   zeigeMenue();
   if (art === 'suche') { $('#suchFeld').focus({ preventScroll: true }); passeSuche(); }
 }
 function schliesseMenue() {
   if (!menue) return;
+  if (menue === 'tour') localStorage.setItem(GRUSS, 'ja');
   menue = null; $('#menue').hidden = true; $('#suchFeld').blur(); passeSuche(); zeigeAnzeige(); $('#tasteA').focus({ preventScroll: true });
 }
 // ---------- Suche: findet eine Karte im ganzen Regal, egal was gerade gefiltert ist, und geht zu ihr hin ----------
@@ -831,7 +896,14 @@ function zeigeMenue() {
     const neu = karten.filter(update).length;
     tasten = [['einstecken', 'Karte einstecken', 'vom Gerät', 'dunkel'], neu && ['alleUpdaten', 'Alle updaten', neu === 1 ? '1 Karte' : neu + ' Karten'],
       ['klack', 'Tastenton', einst.klack && !STUMM ? 'AN' : 'AUS'], ['ton', 'Ton im Spiel', einst.ton && !STUMM ? 'AN' : 'AUS'],
-      ['presse', 'Presse', 'Karten bauen'], ['zu', 'Zurück']];
+      ['presse', 'Presse', 'Karten bauen'], ['hilfe', 'So geht’s', 'Einführung'],
+      !alsApp() && !localStorage.getItem(APP) && ['alsApp', 'Als App installieren'], ['zu', 'Zurück']];
+  } else if (menue === 'tour') {
+    const seite = tour[tourSeite], letzte = tourSeite === tour.length - 1, knopf = seite === 'app' && installiere;
+    text = TOUR[seite][0]; $('#tourText').innerHTML = TOUR[seite][1]();
+    tasten = [knopf && ['installieren', 'Jetzt installieren', '', 'dunkel'],
+      letzte ? ['zu', tour.length > 1 ? 'Los geht’s' : 'Zurück', '', knopf ? '' : 'dunkel'] : ['tourWeiter', 'Weiter', `${tourSeite + 1} von ${tour.length}`, 'dunkel'],
+      tourSeite > 0 && ['tourZurueck', 'Eine Seite zurück'], !letzte && ['zu', 'Überspringen', 'steht auch im Menü']];
   } else if (menue === 'karte') {
     if (!k) return schliesseMenue();
     text = (n) => { const info = infoSeiten(k, n); return [titel(k), info[u ? 1 : 0], info[u ? 4 : 3] || '']; };
@@ -861,6 +933,10 @@ $('#menueListe').addEventListener('click', (e) => {
   if (tun === 'runde') { schliesseMenue(); oeffneTreff(); }
   if (tun === 'alleUpdaten') { schliesseMenue(); alleUpdaten(); }
   if (tun === 'klack' || tun === 'ton') { einst[tun] = !einst[tun]; merke(); zeigeMenue(); }
+  if (tun === 'hilfe') oeffneTour(ganzeTour());
+  if (tun === 'alsApp') oeffneTour(['app']);
+  if (tun === 'installieren') installieren();
+  if (tun === 'tourWeiter' || tun === 'tourZurueck') { tourSeite += tun === 'tourWeiter' ? 1 : -1; zeigeMenue(); $('#menue .pult').scrollTop = 0; $('#menueListe .taste').focus({ preventScroll: true }); }
   if (tun === 'presse') location.href = 'presse.html';
   if (tun === 'spielen') { schliesseMenue(); if (k) starte(k); }
   if (tun === 'teilen') { schliesseMenue(); teile(); }
@@ -870,7 +946,7 @@ $('#menueListe').addEventListener('click', (e) => {
   if (tun.startsWith('sort:')) { einst.sort = tun.slice(5); merke(); ordne(); schliesseMenue(); }
   if (tun.startsWith('zeig:')) { schliesseMenue(); zeigeKarte(tun.slice(5)); }
 });
-$('#menue').addEventListener('click', (e) => { if (e.target.id === 'menue') schliesseMenue(); }); // daneben tippen schließt
+$('#menue').addEventListener('click', (e) => { if (e.target.id === 'menue' && menue !== 'tour') schliesseMenue(); }); // daneben tippen schließt, nur die Einführung nicht
 
 $('#geraet').addEventListener('pointerdown', () => { if (meldung) { meldung = null; clearTimeout(melde.t); zeigeAnzeige(); } }, true);
 $('#sortKnopf').onclick = () => oeffneMenue('sort');
@@ -1777,12 +1853,13 @@ addEventListener('keydown', (e) => {
 
 // ---------- Größe, Start, Teilen ----------
 let warte = 0;
-addEventListener('resize', () => { cancelAnimationFrame(warte); warte = requestAnimationFrame(() => { baueRegal(); zeigeAnzeige(); lcd($('#logo'), 1, () => 'CoMsole', { klein: true }); if (spielId) { const k = karten.find((x) => x.id === spielId); lcd($('#spiel-lcd'), 1, () => k ? titel(k) : ''); if (pausiert) zeigePause(); } if (treff) zeigeTreff(); }); });
+addEventListener('resize', () => { cancelAnimationFrame(warte); warte = requestAnimationFrame(() => { baueRegal(); zeigeAnzeige(); lcd($('#logo'), 1, () => 'CoMsole', { klein: true }); if (spielId) { const k = karten.find((x) => x.id === spielId); lcd($('#spiel-lcd'), 1, () => k ? titel(k) : ''); if (pausiert) zeigePause(); } if (treff) zeigeTreff(); if (menue === 'tour') zeigeMenue(); }); });
 
 // Doppelklick auf eine Karte am Computer (installierte CoMsole, Chrome/Edge)
 if ('launchQueue' in window) {
   launchQueue.setConsumer(async (start) => {
     if (!start.files || !start.files.length) return;
+    if (menue === 'tour') schliesseMenue();
     const dateien = await Promise.all(start.files.map((h) => h.getFile()));
     const id = await nimmDateien(dateien);
     if (id && dateien.length === 1) { frage = null; spiele(id); }
@@ -1809,6 +1886,8 @@ zeigeFilter();
 ladeRegal().then(() => {
   $('#tasteA').focus({ preventScroll: true }); pruefeUpdates();
   if (linkRunde) { history.replaceState(null, '', location.pathname + zusatz); oeffneTreff(); } // Einladung per Link: erst der Name, dann rein
+  else if (erstesOeffnen && karten.length) localStorage.setItem(GRUSS, 'ja'); // Karten im Regal: kennt sich schon aus
+  else if (localStorage.getItem(GRUSS) === 'offen' && !kamGeteilt) oeffneTour(ganzeTour()); // bei Einladung oder geteilter Karte erst beim nächsten Mal
 });
 holeEingang();
 </script>
