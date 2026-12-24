@@ -381,11 +381,15 @@ export function baueWelt(szene, welt) {
 // ---------- Kamera ----------
 // Quer schaut sie von Süden, hochkant von Osten: So passt das lange Feld auch auf ein Handy im Hochformat.
 // Die Karte ist größer als das Bild: schieben, zoomen, oder die Kamera folgt dem Helden.
+// Wer über die nächste Stufe hinaus hineinzoomt, landet in der Heldensicht: schräg hinter dem Helden (dritte Person).
+const ORT = new THREE.Vector3(), ZIEL = new THREE.Vector3(), HIN = new THREE.Vector3();
 export class Blick {
-  constructor() { this.kamera = new THREE.PerspectiveCamera(30, 1, 1, 500); this.mitte = new THREE.Vector3(); this.ganz = new THREE.Vector3(); this.weite = 40; this.weit = 60; this.zoom = 0.62; this.hoch = false; this.wackel = 0; }
+  constructor() { this.kamera = new THREE.PerspectiveCamera(30, 1, 1, 500); this.mitte = new THREE.Vector3(); this.ganz = new THREE.Vector3(); this.weite = 40; this.weit = 60; this.zoom = 0.62; this.hoch = false; this.wackel = 0;
+    this.nahsicht = false; this.abstand = 6; this.misch = 0; this.druck = 0; this.dreh = Math.PI; this.held = { x: 0, y: 0, z: 0 }; this.hindernisse = []; this.hebung = 0; }
   /** Rechnet aus, wie weit weg das ganze Feld in das freie Rechteck passt (rand in Pixeln). */
   passe(b, h, rand) {
-    const k = this.kamera, v = new THREE.Vector3(), merk = this.mitte.clone();
+    const k = this.kamera, v = new THREE.Vector3(), merk = this.mitte.clone(), sicht = this.misch;
+    this.misch = 0; // gemessen wird immer in der Draufsicht
     this.hoch = h > b * 1.05; k.aspect = b / h; k.updateProjectionMatrix();
     const l = rand.links / b * 2 - 1, r = 1 - rand.rechts / b * 2, u = rand.unten / h * 2 - 1, o = 1 - rand.oben / h * 2, punkte = [];
     for (const x of [-21.5, 22.5]) for (const z of [-10, 10]) punkte.push([x, 0, z]);
@@ -398,10 +402,29 @@ export class Blick {
       const halb = Math.tan(15 * Math.PI / 180) * this.weite, dx = ((x0 + x1) / 2 - (l + r) / 2) * halb * k.aspect, dy = ((y0 + y1) / 2 - (u + o) / 2) * halb / Math.sin(this.neigung);
       if (this.hoch) { this.mitte.z -= dx * 0.8; this.mitte.x -= dy * 0.8; } else { this.mitte.x += dx * 0.8; this.mitte.z -= dy * 0.8; }
     }
-    this.weit = this.weite; this.ganz.copy(this.mitte); this.mitte.copy(merk); this.kleinste = Math.min(0.75, 19 / this.weit); this.zoome(1);
+    this.weit = this.weite; this.ganz.copy(this.mitte); this.mitte.copy(merk); this.kleinste = Math.min(0.75, 19 / this.weit); this.misch = sicht; this.zoome(1);
   }
   get neigung() { return this.hoch ? 1.02 : 0.9; }
-  zoome(f) { this.zoom = Math.max(this.kleinste || 0.3, Math.min(1, this.zoom * f)); this.weite = this.weit * this.zoom; this.schiebe(0, 0); }
+  zoome(f) {
+    if (this.nahsicht) { // näher heran oder wieder hinaus aus der Heldensicht
+      this.abstand = Math.max(3.2, this.abstand * f ** 0.8); if (this.abstand > 8.5) { this.nahsicht = false; this.abstand = 6; }
+      return;
+    }
+    const k = this.kleinste || 0.3;
+    // Ganz nah dran: erst ein kleines Stück weiter drehen, dann geht es in die Heldensicht
+    this.druck = f < 1 && this.zoom <= k + 1e-4 ? this.druck - Math.log(f) : 0;
+    if (this.druck > 0.16) { this.heldensicht(true); return; }
+    this.zoom = Math.max(k, Math.min(1, this.zoom * f)); this.weite = this.weit * this.zoom; this.schiebe(0, 0);
+  }
+  heldensicht(an = !this.nahsicht) {
+    if (an && !this.nahsicht) { this.abstand = 6; this.dreh = this.held.blick ?? Math.PI; }
+    this.nahsicht = an; this.druck = 0;
+  }
+  /** Jedes Bild: weicher Übergang, die Kamera dreht sich beim Laufen langsam hinter den Helden. */
+  begleite(held, dt, sofort = false) {
+    this.held = held; this.misch = sofort ? +this.nahsicht : this.misch + (+this.nahsicht - this.misch) * (1 - Math.exp(-dt * 5));
+    if (this.nahsicht && held.geht) this.dreh += Math.sin(held.blick - this.dreh) * Math.min(1, dt * 1.5);
+  }
   /** Verschiebt die Mitte (in Schritten auf der Karte) und hält sie auf dem Feld. */
   schiebe(dx, dz) {
     const s = Math.min(1, (1 - this.zoom) * 1.7), m = this.mitte, g = this.ganz;
@@ -412,8 +435,24 @@ export class Blick {
     const n = this.neigung, w = this.weite, k = this.kamera, c = Math.cos(n) * w, s = Math.sin(n) * w, a = (this.hoch ? Math.PI / 2 : 0) + drift;
     const r = this.wackel, zx = r ? (Math.random() - 0.5) * r : 0, zz = r ? (Math.random() - 0.5) * r : 0;
     k.position.set(this.mitte.x + Math.sin(a) * c + zx, s, this.mitte.z + Math.cos(a) * c + zz);
-    k.lookAt(this.mitte.x + zx, 0, this.mitte.z + zz); k.updateMatrixWorld();
+    k.lookAt(this.mitte.x + zx, 0, this.mitte.z + zz);
+    let m = this.misch; if (m < 0.001) m = 0; m = m * m * (3 - 2 * m);
+    const fov = 30 + m * (this.hoch ? 32 : 18), nahe = m > 0.5 ? 0.25 : 1;
+    if (m > 0) {
+      // Hinter dem Helden, etwas über Kopfhöhe. Steht dort ein Turm, geht die Kamera darüber.
+      const h = this.held, vx = Math.sin(this.dreh), vz = Math.cos(this.dreh), a2 = this.abstand;
+      const px = h.x - vx * a2, pz = h.z - vz * a2;
+      let dach = 0; for (const t of this.hindernisse) if (Math.hypot(t.x - (px + h.x) / 2, t.z - (pz + h.z) / 2) < a2 / 2 + 0.3 && Math.abs((t.x - h.x) * vz - (t.z - h.z) * vx) < 1.1) dach = Math.max(dach, t.hoch);
+      this.hebung += (Math.max(0, dach + 0.9 - (h.y + 0.9 + a2 * 0.42)) - this.hebung) * 0.08;
+      ORT.set(px + zx, h.y + 0.9 + a2 * 0.42 + this.hebung, pz + zz); ZIEL.set(h.x + vx * 2.2, h.y + 1.05 - this.hebung * 0.5, h.z + vz * 2.2);
+      k.position.lerp(ORT, m); HIN.set(this.mitte.x, 0, this.mitte.z).lerp(ZIEL, m); k.lookAt(HIN);
+    }
+    if (k.fov !== fov || k.near !== nahe) { k.fov = fov; k.near = nahe; k.updateProjectionMatrix(); }
+    k.updateMatrixWorld();
   }
   /** Stick nach Bildrichtung: rechts im Bild ist rechts. */
-  richtung(x, y) { return this.hoch ? { x: y, z: -x } : { x, z: y }; }
+  richtung(x, y) {
+    if (!this.nahsicht) return this.hoch ? { x: y, z: -x } : { x, z: y };
+    const vx = Math.sin(this.dreh), vz = Math.cos(this.dreh); return { x: -vz * x - vx * y, z: vx * x - vz * y };
+  }
 }

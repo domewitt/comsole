@@ -78,7 +78,7 @@ function starte(stand) {
   if (!stand) { delete akte.staende[sp.welt]; sichere(); }
   heldAnzeigen();
   for (const k in letztes) delete letztes[k];
-  blick.zoom = blick.hoch ? 0.6 : H < 480 ? 0.55 : 0.68; blick.zoome(1); blick.folge(sp.held.x - 4, sp.held.z, 1); wellenZeichen = ''; zeigeNur(null); welleKnopf();
+  blick.zoom = blick.hoch ? 0.6 : H < 480 ? 0.55 : 0.68; blick.zoome(1); blick.folge(sp.held.x - 4, sp.held.z, 1); blick.nahsicht = false; blick.misch = 0; wellenZeichen = ''; zeigeNur(null); welleKnopf();
 }
 /** Heldentafel und Fähigkeitsknöpfe nach Rang und Weg neu setzen. */
 function heldAnzeigen() {
@@ -216,7 +216,7 @@ const KUNDE = [
     <div><img src="${bilder.blitz1}" alt=""><p><b>Leitfähig</b><span>Blitz auf kalte Gegner: anderthalbfacher Schaden und kurz betäubt.</span></p></div>
     <div><img src="${bilder.chaos1}" alt=""><p><b>Verpuffung</b><span>Feuer auf Vergiftete: Das restliche Gift explodiert auf einmal.</span></p></div></div>
     <h3>Gold</h3><p class="leise">Gold gibt es für jeden Gegner und für jede gehaltene Welle. Wer die nächste Welle früh ruft, bekommt die restlichen Sekunden als Gold. Verkaufen bringt 70 % zurück.</p>
-    <h3>Steuerung</h3><p class="leise">Handy und Maus: Runenkreis antippen und bauen, Turm antippen für Ausbau und Turmblatt, auf den Boden tippen schickt den Helden dorthin, auf sein Bild tippen baut ihn aus. Ziehen verschiebt, zwei Finger oder Mausrad zoomen.<br>Controller: Stick bewegt den Helden, A baut am nächsten Runenkreis, X, Y und RT Fähigkeiten, RB Welle rufen, LB Tempo, Select Heldenblatt, rechter Stick zoomt, START Menü.<br>Tastatur: Pfeile oder WASD, Leertaste baut, Q, E, R Fähigkeiten, H Held, N Welle, F Tempo, + und − zoomen, Esc Menü.</p>`],
+    <h3>Steuerung</h3><p class="leise">Handy und Maus: Runenkreis antippen und bauen, Turm antippen für Ausbau und Turmblatt, auf den Boden tippen schickt den Helden dorthin, auf sein Bild tippen baut ihn aus. Ziehen verschiebt, zwei Finger oder Mausrad zoomen. Wer ganz nah heranzoomt (oder das Auge antippt), sieht dem Helden über die Schulter; dort dreht Ziehen die Kamera.<br>Controller: Stick bewegt den Helden, A baut am nächsten Runenkreis, X, Y und RT Fähigkeiten, RB Welle rufen, LB Tempo, Select Heldenblatt, rechter Stick zoomt und dreht die Heldensicht, R3 wechselt sie, START Menü.<br>Tastatur: Pfeile oder WASD, Leertaste baut, Q, E, R Fähigkeiten, H Held, N Welle, F Tempo, + und − zoomen, V Heldensicht, Esc Menü.</p>`],
 ];
 function zeigeWissen(zurueck) {
   wissenZurueck = zurueck;
@@ -272,12 +272,14 @@ function welleKnopf() {
 }
 $('#welle').onclick = () => rufeWelle();
 function rufeWelle() { if (ort === 'spiel' && !angehalten && S.welleRufen(sp)) { schliesseRing(); if (akte.gelernt === 2) { akte.gelernt = 3; sichere(); } } }
+function wechsleSicht() { blick.heldensicht(); if (!blick.nahsicht) blick.folge(sp.held.x, sp.held.z, 1); Ton.spiele('klick'); }
+$('#sicht').onclick = wechsleSicht;
 $('#tempo').onclick = () => { tempo = tempo % 3 + 1; $('#tempo').textContent = tempo + '×'; $('#tempo').classList.toggle('schnell', tempo > 1); Ton.spiele('klick'); };
 function ruf(text, klein = '') { const r = $('#ruf'); r.innerHTML = ''; r.append(text); if (klein) { const s = document.createElement('small'); s.textContent = klein; r.append(s); } r.hidden = false; r.style.animation = 'none'; void r.offsetWidth; r.style.animation = ''; }
 $('#ruf').onanimationend = () => { $('#ruf').hidden = true; };
 
 const v3 = new THREE.Vector3(), texte = [], textZeit = {};
-const aufSchirm = (x, y, z) => { v3.set(x, y, z).project(blick.kamera); return { x: (v3.x + 1) / 2 * B, y: (1 - v3.y) / 2 * H }; };
+const aufSchirm = (x, y, z) => { v3.set(x, y, z).project(blick.kamera); return v3.z > 1 ? { x: -9999, y: -9999 } : { x: (v3.x + 1) / 2 * B, y: (1 - v3.y) / 2 * H }; };
 function schwebText(text, x, z, farbe, abstand = 0.5) {
   if (bild.zeit - (textZeit[text] ?? -9) < abstand || texte.length > 14) return; textZeit[text] = bild.zeit;
   const el = document.createElement('span'); el.textContent = text; el.style.color = farbe; $('#texte').append(el); texte.push({ el, x, z, alter: 0 });
@@ -332,6 +334,7 @@ function oeffneRing(platz) {
 }
 function stelleRing() {
   const [x, z] = plaetze()[wahl.platz], p = aufSchirm(x, 0.5, z), r = rand(), unten = p.y < H * 0.52, eng = H < 480;
+  if (p.x < -9000) { p.x = B / 2; p.y = H / 2; }
   $('#ringMenue').style.left = Math.max(r.links + 116, Math.min(B - r.rechts - 116, p.x)) + 'px'; $('#ringMenue').style.top = Math.max(r.oben + (eng ? 122 : 168), Math.min(H - r.unten - 122, p.y)) + 'px';
   const i = $('#info'); i.classList.toggle('unten', unten && !eng); i.classList.toggle('oben', !unten || eng);
   i.style.left = eng ? (p.x < B / 2 ? B - r.rechts - Math.min(360, B * 0.46) / 2 - 10 : r.links + Math.min(360, B * 0.46) / 2 + 10) + 'px' : '';
@@ -399,13 +402,14 @@ flaeche.addEventListener('pointermove', (e) => {
   const f = finger.get(e.pointerId); if (!f) return;
   const vor = mittePunkt(); f.x = e.clientX; f.y = e.clientY; const nach = mittePunkt();
   if (!gezogen && Math.hypot(f.x - f.x0, f.y - f.y0) < 9) return; gezogen = true;
-  const a = aufKarte(vor.x, vor.y), b = aufKarte(nach.x, nach.y); if (a && b) blick.schiebe(a.x - b.x, a.z - b.z);
+  if (blick.nahsicht) blick.dreh += (nach.x - vor.x) * 0.008; // in der Heldensicht dreht Ziehen die Kamera
+  else { const a = aufKarte(vor.x, vor.y), b = aufKarte(nach.x, nach.y); if (a && b) blick.schiebe(a.x - b.x, a.z - b.z); }
   if (finger.size > 1 && nach.w > 10 && spanne > 10) { blick.zoome(spanne / nach.w); spanne = nach.w; }
   blick.stelle(); if (wahl) stelleRing();
 });
 flaeche.addEventListener('pointerup', (e) => { const war = finger.delete(e.pointerId); if (war && !gezogen && !finger.size && ort === 'spiel' && !angehalten) tippe(e.clientX, e.clientY); if (finger.size > 1) spanne = mittePunkt().w; });
 flaeche.addEventListener('pointercancel', (e) => finger.delete(e.pointerId));
-flaeche.addEventListener('wheel', (e) => { e.preventDefault(); if (ort !== 'spiel' || angehalten) return; const a = aufKarte(e.clientX, e.clientY); blick.zoome(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * 0.004)); blick.stelle(); const b = aufKarte(e.clientX, e.clientY); if (a && b) blick.schiebe(a.x - b.x, a.z - b.z); if (wahl) { blick.stelle(); stelleRing(); } }, { passive: false });
+flaeche.addEventListener('wheel', (e) => { e.preventDefault(); if (ort !== 'spiel' || angehalten) return; const a = aufKarte(e.clientX, e.clientY); blick.zoome(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * 0.004)); blick.stelle(); const b = aufKarte(e.clientX, e.clientY); if (a && b && !blick.nahsicht) blick.schiebe(a.x - b.x, a.z - b.z); if (wahl) { blick.stelle(); stelleRing(); } }, { passive: false });
 function tippe(x, y) {
   const p = platzBei(x, y);
   if (p >= 0 && p !== wahl?.platz) { oeffneRing(p); return; }
@@ -469,7 +473,7 @@ function taste(was) { // A, B, X, Y, RB, LB, START
   else if (was === 'A') { if (wahl) nimmGlied(); else if (nahPlatz >= 0) oeffneRing(nahPlatz); }
   else if (was === 'B') { if (wahl) schliesseRing(); else oeffneMenue(); }
   else if (was === 'SELECT') zeigeHeld();
-  else if (was === 'X') kraft(0); else if (was === 'Y') kraft(1); else if (was === 'RT') kraft(2); else if (was === 'RB') rufeWelle(); else if (was === 'LB') $('#tempo').click();
+  else if (was === 'X') kraft(0); else if (was === 'Y') kraft(1); else if (was === 'RT') kraft(2); else if (was === 'RB') rufeWelle(); else if (was === 'LB') $('#tempo').click(); else if (was === 'R3') wechsleSicht();
 }
 const RICHTUNG = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, -1], KeyS: [0, 1] };
 const TASTEN = { Space: 'A', Enter: 'A', KeyX: 'B', Escape: 'START', KeyP: 'START', KeyQ: 'X', Digit1: 'X', KeyE: 'Y', Digit2: 'Y', KeyR: 'RT', Digit3: 'RT', KeyH: 'SELECT', KeyN: 'RB', KeyF: 'LB' };
@@ -477,6 +481,7 @@ const ZOOM = { Equal: 0.85, BracketRight: 0.85, NumpadAdd: 0.85, Minus: 1.18, Sl
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (ZOOM[e.code] && ort === 'spiel' && !angehalten) { blick.zoome(ZOOM[e.code]); return; }
+  if (e.code === 'KeyV' && ort === 'spiel' && !angehalten) { if (!e.repeat) wechsleSicht(); return; }
   const r = RICHTUNG[e.code], t = TASTEN[e.code]; if (!r && !t) return;
   e.preventDefault(); zeigerArt = 'tasten';
   if (r) { if (schirm()) fokusRichtung(...r); else if (wahl) { if (!e.repeat) ringRichtung(...r); } else tasten.add(e.code); }
@@ -490,8 +495,9 @@ function controller(dt) {
     if (!p?.connected) continue; const k = (i) => !!p.buttons[i]?.pressed, a = p.axes;
     let gx = a[0] || 0, gy = a[1] || 0; if (Math.hypot(gx, gy) < 0.25) gx = gy = 0;
     gx += (k(15) ? 1 : 0) - (k(14) ? 1 : 0); gy += (k(13) ? 1 : 0) - (k(12) ? 1 : 0); if (Math.hypot(gx, gy) > Math.hypot(x, y)) { x = gx; y = gy; }
-    for (const [i, n] of [[0, 'A'], [1, 'B'], [2, 'X'], [3, 'Y'], [4, 'LB'], [5, 'RB'], [7, 'RT'], [8, 'SELECT'], [9, 'START']]) if (k(i)) jetzt[n] = true;
+    for (const [i, n] of [[0, 'A'], [1, 'B'], [2, 'X'], [3, 'Y'], [4, 'LB'], [5, 'RB'], [7, 'RT'], [8, 'SELECT'], [9, 'START'], [11, 'R3']]) if (k(i)) jetzt[n] = true;
     const nah = Math.abs(a[3] || 0) > 0.3 ? -a[3] : -(p.buttons[6]?.value || 0); if (Math.abs(nah) > 0.1 && ort === 'spiel' && !angehalten) blick.zoome(Math.exp(-nah * dt * 1.6));
+    if (Math.abs(a[2] || 0) > 0.25 && blick.nahsicht && ort === 'spiel' && !angehalten) blick.dreh -= a[2] * dt * 2.6; // rechter Stick dreht die Heldensicht
   }
   if (x || y || Object.keys(jetzt).length) { if (zeigerArt !== 'pad') { zeigerArt = 'pad'; } }
   for (const n of Object.keys(jetzt)) if (!alt[n]) taste(n);
@@ -510,14 +516,20 @@ let rechne = (dt) => {
     spielDt = dt * tempo * (wahl ? 0.3 : 1); // beim Auswählen läuft alles langsamer
     const r = blick.richtung(stick.x, stick.y), n = Math.ceil(spielDt / 0.034); for (let i = 0; i < n; i++) S.schritt(sp, spielDt / n, { x: r.x, z: r.z });
     if (zeigerArt !== 'zeiger' && !wahl) { let d = 1e9; nahPlatz = -1; plaetze().forEach(([x, z], i) => { const q = Math.hypot(x - sp.held.x, z - sp.held.z); if (q < d) { d = q; nahPlatz = i; } }); bild.zeigeWahl(nahPlatz, 0); } else if (!wahl) bild.zeigeWahl(-1);
-    if (zeigerArt !== 'zeiger') { const p = wahl ? plaetze()[wahl.platz] : [sp.held.x, sp.held.z]; blick.folge(p[0], p[1], 1 - Math.exp(-dt * 4)); if (wahl) stelleRing(); }
+    if (zeigerArt !== 'zeiger' || blick.nahsicht) { const p = wahl && !blick.nahsicht ? plaetze()[wahl.platz] : [sp.held.x, sp.held.z]; blick.folge(p[0], p[1], 1 - Math.exp(-dt * 4)); if (wahl) stelleRing(); }
     anzeige(dt); if ((kleinZeit += dt) > 0.08) { kleinZeit = 0; kleinkarteMalen(); }
   }
   ereignisse();
   bild.zeige(sp, angehalten ? 0 : dt, spielDt);
   if (bild.wackeln) { blick.wackel = Math.max(blick.wackel, bild.wackeln); bild.wackeln = 0; } blick.wackel = blick.wackel < 0.01 ? 0 : blick.wackel * Math.exp(-dt * 7);
+  if (ort === 'spiel') {
+    const h = sp.held; blick.begleite({ x: h.x, y: bild.held?.y ?? 0, z: h.z, blick: h.blick, geht: h.geht && !angehalten }, dt);
+    blick.hindernisse = blick.misch > 0.01 ? sp.tuerme.filter(Boolean).map((t) => ({ x: t.x, z: t.z, hoch: 2.6 })) : [];
+  } else { blick.nahsicht = false; blick.misch = 0; }
+  $('#sicht').classList.toggle('an', blick.nahsicht);
   blick.stelle(ort === 'titel' ? Math.sin(bild.zeit * 0.12) * 0.1 : 0);
-  welt.tick(bild.zeit, blick.kamera.position.distanceTo(blick.mitte), H * guete);
+  // In der Heldensicht liegt der Nebel weiter weg, sonst wäre der Horizont gleich hinter dem Helden
+  welt.tick(bild.zeit, Math.max(blick.kamera.position.distanceTo(blick.mitte) * (1 - blick.misch), 26 * blick.misch), H * guete);
   Ton.musik(ort !== 'spiel' || sp.phase !== 'welle' || angehalten ? 'ruhe' : $('#boss').hidden ? 'welle' : 'boss');
 };
 function schleife(t) {

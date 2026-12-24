@@ -91,7 +91,8 @@ export class Darsteller {
   gruppe(art) {
     if (!this.gruppen[art]) {
       const m = wesenModell(art), n = GEGNER[art].boss ? 8 : MAXG;
-      const g = { m, r: this.inst(m.r, MATT, n, true), b: this.inst(m.b || LEER, MATT, n * 2, true), a: this.inst(m.a || LEER, MATT, n, true), g: this.inst(m.g || LEER, GLUT, n), max: n, i: 0 };
+      const g = { m, r: this.inst(m.r, MATT, n, true), b: this.inst(m.b || LEER, MATT, n * 2, true), a: this.inst(m.a || LEER, MATT, n, true), g: this.inst(m.g || LEER, GLUT, n), b2: m.b2 ? this.inst(m.b2, MATT, n, true) : null, ag: m.ag ? this.inst(m.ag, GLUT, n) : null, max: n, i: 0 };
+      if (g.b2) g.b2.setColorAt(0, F.set('#fff'));
       for (const k of ['r', 'b', 'a']) g[k].setColorAt(0, F.set('#fff'));
       this.gruppen[art] = g;
     }
@@ -103,12 +104,13 @@ export class Darsteller {
     M.compose(P.set(x, y, z), Q.setFromEuler(E.set(kipp, blick, 0, 'YXZ')), S.set(s, s, s));
     g.r.setMatrixAt(i, M); g.g.setMatrixAt(i, M); g.r.setColorAt(i, ton);
     for (const k of [0, 1]) {
-      // Flügel schlagen um die Längsachse, Beine pendeln. Der zweite Flügel ist der erste, umgedreht.
-      if (m.fluegel) E.set(0, k ? Math.PI : 0, Math.sin(this.zeit * 9 + i) * 0.55);
-      else E.set(Math.sin(gang + k * Math.PI) * (m.schwung || 0.7), m.beinSpiegel && k ? Math.PI : 0, 0);
-      M2.compose(P.set(k ? -m.beinX : m.beinX, m.beinY, 0), Q.setFromEuler(E), EINS).premultiply(M); g.b.setMatrixAt(i * 2 + k, M2); g.b.setColorAt(i * 2 + k, ton);
+      // Flügel schlagen um die Längsachse, Beine pendeln. Wo nötig, hat das zweite ein gespiegeltes Netz (b2).
+      if (m.fluegel) E.set(0, 0, Math.sin(this.zeit * 9 + i) * (k ? -0.55 : 0.55));
+      else E.set(Math.sin(gang + k * Math.PI) * (m.schwung || 0.7), 0, 0);
+      M2.compose(P.set(k ? -m.beinX : m.beinX, m.beinY, 0), Q.setFromEuler(E), EINS).premultiply(M);
+      const ziel = g.b2 ? (k ? g.b2 : g.b) : g.b, nr = g.b2 ? i : i * 2 + k; ziel.setMatrixAt(nr, M2); ziel.setColorAt(nr, ton);
     }
-    M2.compose(P.set(...m.arm), Q.setFromEuler(E.set(Math.sin(gang) * 0.35 - schlag, 0, 0)), EINS).premultiply(M); g.a.setMatrixAt(i, M2); g.a.setColorAt(i, ton);
+    M2.compose(P.set(...m.arm), Q.setFromEuler(E.set(Math.sin(gang) * 0.35 - schlag, 0, 0)), EINS).premultiply(M); g.a.setMatrixAt(i, M2); g.a.setColorAt(i, ton); g.ag?.setMatrixAt(i, M2);
   }
 
   // ---------- Leuchtende Striche ----------
@@ -266,7 +268,10 @@ export class Darsteller {
     }
     for (const nr of this.zustand.keys()) if (!da.has(nr)) this.zustand.delete(nr);
     this.leichen = this.leichen.filter((l) => { l.alter += dt; const t = Math.min(1, l.alter * 3.2); this.setzeWesen(l.art, l.x, hoehe(l.x, l.z) + (l.alter > 0.55 ? -(l.alter - 0.55) * 1.4 : 0.05), l.z, l.blick, 0.4, -t * t * 1.5, F.setRGB(0.75, 0.72, 0.7)); return l.alter < 1.1; });
-    for (const g of Object.values(this.gruppen)) { g.r.count = g.a.count = g.g.count = g.i; g.b.count = g.i * 2; for (const k of ['r', 'b', 'a', 'g']) { g[k].instanceMatrix.needsUpdate = true; if (g[k].instanceColor) g[k].instanceColor.needsUpdate = true; } }
+    for (const g of Object.values(this.gruppen)) {
+      g.r.count = g.a.count = g.g.count = g.i; g.b.count = g.b2 ? g.i : g.i * 2; if (g.b2) g.b2.count = g.i; if (g.ag) g.ag.count = g.i;
+      for (const o of [g.r, g.b, g.b2, g.a, g.g, g.ag]) if (o) { o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; }
+    }
 
     let fl = 0;
     this.spuren = this.spuren.filter((q) => { q.alter += dt; if (q.alter > 7 || fl >= 40) return false; const s = q.r * Math.min(1, (7 - q.alter) / 3); this.flecken.setMatrixAt(fl++, M.compose(P.set(q.x, hoehe(q.x, q.z) + 0.04, q.z), Q.identity(), S.set(s, 1, s))); return true; });
