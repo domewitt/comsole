@@ -2,7 +2,7 @@
   "format": 1,
   "id": "runenwacht",
   "titel": "Runenwacht",
-  "version": "0.1",
+  "version": "0.2",
   "von": "CoMsole",
   "serie": "Werkstatt",
   "nummer": 4,
@@ -12,5 +12,5 @@
   "touch": true,
   "farbe": "#c9962c",
   "abgeleitet_von": null,
-  "datum": "2026-12-23"
+  "datum": "2026-12-24"
 }

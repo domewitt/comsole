@@ -73,11 +73,11 @@ export function spiele(name) {
   const t = ac.currentTime; if (t - (zuletzt[name] ?? -9) < KLANG[name][0]) return;
   zuletzt[name] = t; KLANG[name][1]();
 }
-const VON = { gebaut: 'gebaut', verkauft: 'verkauft', knall: 'knall', atom: 'atom', gefroren: 'gefroren', kombo: 'kombo', durch: 'durch', hieb: 'hieb', heldschuss: 'heldschuss', heilung: 'heilung', aufstieg: 'aufstieg', faehigkeit: 'kraft', pfeile: 'pfeile', meteor: 'atom', sturm: 'sturm', welle: 'horn', geschafft: 'geschafft' };
+const VON = { gebaut: 'gebaut', verkauft: 'verkauft', knall: 'knall', atom: 'atom', gefroren: 'gefroren', kombo: 'kombo', durch: 'durch', hieb: 'hieb', heldschuss: 'heldschuss', heilung: 'heilung', aufstieg: 'aufstieg', faehigkeit: 'kraft', pfeile: 'pfeile', meteor: 'atom', sturm: 'sturm', heldblitz: 'blitz', wurzeln: 'puls', beben: 'atom', rang: 'aufstieg', welteffekt: 'horn', welle: 'horn', geschafft: 'geschafft' };
 export function ereignis(e, boss) {
   if (e.was === 'schuss') spiele(e.linie);
   else if (e.was === 'blitz') spiele('blitz');
-  else if (e.was === 'strahl') spiele(!e.kurz ? 'strahl' : e.dick === 0.28 ? 'flamme' : 'summ');
+  else if (e.was === 'strahl') spiele(!e.kurz ? 'strahl' : e.flamme ? 'flamme' : 'summ');
   else if (e.was === 'puls') spiele(e.linie === 'blitz' ? 'glocke' : 'puls');
   else if (e.was === 'tot') spiele(boss ? 'bossTot' : 'tot');
   else if (VON[e.was]) spiele(VON[e.was]);
