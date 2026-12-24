@@ -1,4 +1,4 @@
-"""Werkbank für die Runenwacht-Modelle: Grundformen, Blender-Modifikatoren, gebackene Schatten.
+"""Werkbank für die Runenwacht-Modelle: Grundformen, gefaltete Flächen, gebackene Schatten.
 
 Gerechnet wird gleich in den Achsen des Spiels: x zur Seite, y nach oben, z nach vorn.
 Ein Modell besteht aus Teilen (Rumpf, Bein, Arm …), ein Teil aus Netzen mit Farbe, Normale und Glanz je Ecke.
@@ -228,25 +228,7 @@ def flach(umriss, dicke, c, ort=(0, 0, 0), dreh=(0, 0, 0), fase=0.008, **kw):
     return Form(v, f, c, fase=min(fase, dicke * 0.35), **kw).um(ort, dreh)
 
 
-# ---------- Blender ----------
-def _objekt(v, f):
-    me = bpy.data.meshes.new('n')
-    me.from_pydata(v, [], f)
-    me.update()
-    ob = bpy.data.objects.new('n', me)
-    bpy.context.scene.collection.objects.link(ob)
-    return ob
-
-
-def _auswerten(ob):
-    dg = bpy.context.evaluated_depsgraph_get()
-    me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg), depsgraph=dg)
-    alt = ob.data
-    bpy.data.objects.remove(ob)
-    bpy.data.meshes.remove(alt)
-    return me
-
-
+# ---------- Netze ----------
 class Netz:
     """Fertiges Netz: Dreiecke mit Ecken (Ort, Normale, Farbe, Glanz)."""
 
@@ -263,86 +245,41 @@ class Netz:
             self.ecken.append([Vector(p), Vector(n), list(c), g])
         return i
 
-    def aus_mesh(self, me, farbe_von, glanz_von, weich):
-        me.set_sharp_from_angle(angle=math.radians(weich))
-        for p in me.polygons:
-            p.use_smooth = True
-        me.calc_loop_triangles()
-        normalen = me.corner_normals
-        for t in me.loop_triangles:
-            idx = []
-            for li, vi in zip(t.loops, t.vertices):
-                p = me.vertices[vi].co
-                idx.append(self.ecke(p, normalen[li].vector, farbe_von(vi, p), glanz_von(vi)))
-            if len(set(idx)) == 3:
-                self.tris.append(idx)
-        bpy.data.meshes.remove(me)
+
+def huelle(punkte, c, **kw):
+    """Konvexe Hülle um Punkte: kantige Köpfe, Fäuste, Schilde, Brocken."""
+    bm = bmesh.new()
+    for p in punkte:
+        bm.verts.new(p)
+    r = bmesh.ops.convex_hull(bm, input=bm.verts[:])
+    weg = [e for e in r['geom_interior'] + r['geom_unused'] if isinstance(e, bmesh.types.BMVert)]
+    bmesh.ops.delete(bm, geom=list(set(weg)), context='VERTS')
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.verts.index_update()
+    v = [p.co.copy() for p in bm.verts]
+    f = [[p.index for p in q.verts] for q in bm.faces]
+    bm.free()
+    return Form(v, f, c, **kw)
 
 
-def hart(netz, form):
-    """Form mit abgerundeten Kanten übernehmen."""
-    ob = _objekt(form.v, form.f)
-    if form.teile and DETAIL == 1:
-        bm = bmesh.new()
-        bm.from_mesh(ob.data)
-        bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=form.teile, use_grid_fill=True)
-        bm.to_mesh(ob.data)
-        bm.free()
-    if form.fase > 0:
-        m = ob.modifiers.new('fase', 'BEVEL')
-        m.width = form.fase
-        m.segments = 2 if DETAIL == 1 else 1
-        m.limit_method = 'ANGLE'
-        m.angle_limit = math.radians(35)
-        m.harden_normals = False
-    me = _auswerten(ob)
+def facette(netz, form, hell=1.0):
+    """Form wie gefaltetes Papier übernehmen: jede Fläche eben, mit eigenem Ton."""
     c = farbe(form.c)
-    ton = 0.95 + zufall.random() * 0.1
-    c = tuple(min(1, x * ton) for x in c)
-    netz.aus_mesh(me, lambda vi, p: c, lambda vi: form.glanz, 45 if form.fase > 0 else form.weich)
-
-
-def weich(netz, formen, voxel=0.022, ziel=2000, glatt=3):
-    """Formen zu einem Körper verschmelzen (Voxel-Remesh), glätten, ausdünnen. Farbe von der nächsten Form."""
-    v, f = [], []
-    for o in formen:
-        n = len(v)
-        v += o.v
-        f += [[i + n for i in q] for q in o.f]
-    ob = _objekt(v, f)
-    m = ob.modifiers.new('guss', 'REMESH')
-    m.mode = 'VOXEL'
-    m.voxel_size = voxel
-    m = ob.modifiers.new('glatt', 'SMOOTH')
-    m.iterations = glatt
-    m.factor = 0.6
-    dg = bpy.context.evaluated_depsgraph_get()
-    zwischen = ob.evaluated_get(dg).to_mesh()
-    zwischen.calc_loop_triangles()
-    n = len(zwischen.loop_triangles)
-    ob.evaluated_get(dg).to_mesh_clear()
-    if n > ziel:
-        m = ob.modifiers.new('duenn', 'DECIMATE')
-        m.ratio = ziel / n
-    me = _auswerten(ob)
-
-    baeume = [BVHTree.FromPolygons(o.v, o.f) for o in formen]
-    farben, glaenze = [], []
-    for p in me.vertices:
-        d = []
-        for i, b in enumerate(baeume):
-            treffer = b.find_nearest(p.co)
-            d.append((treffer[3], i))
-        d.sort()
-        a = formen[d[0][1]]
-        c = farbe(a.c)
-        if len(d) > 1 and d[1][0] - d[0][0] < voxel * 1.2:  # weicher Übergang an der Nahtstelle
-            t = 0.5 - (d[1][0] - d[0][0]) / (voxel * 2.4)
-            c = tuple(x + (y - x) * t for x, y in zip(c, farbe(formen[d[1][1]].c)))
-        fleck = 1 + noise.noise(p.co * 11) * 0.09
-        farben.append(tuple(min(1, x * fleck) for x in c))
-        glaenze.append(a.glanz)
-    netz.aus_mesh(me, lambda vi, q: farben[vi], lambda vi: glaenze[vi], 80)
+    for q in form.f:
+        p = [form.v[i] for i in q]
+        nr = Vector((0, 0, 0))  # Newell: stimmt auch für leicht verzogene Vielecke
+        for i, a in enumerate(p):
+            b = p[(i + 1) % len(p)]
+            nr += Vector(((a.y - b.y) * (a.z + b.z), (a.z - b.z) * (a.x + b.x), (a.x - b.x) * (a.y + b.y)))
+        if nr.length < 1e-10:
+            continue
+        nr.normalize()
+        ton = hell * (1 + 0.09 * nr.dot(Vector((0.35, 0.8, 0.45))) + (zufall.random() - 0.5) * 0.11)
+        cf = tuple(max(0, min(1, x * ton)) for x in c)
+        idx = [netz.ecke(v, nr, cf, form.glanz) for v in p]
+        for i in range(1, len(idx) - 1):
+            if len({idx[0], idx[i], idx[i + 1]}) == 3:
+                netz.tris.append([idx[0], idx[i], idx[i + 1]])
 
 
 # ---------- Gebackene Schatten ----------

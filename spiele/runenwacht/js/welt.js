@@ -3,7 +3,28 @@
 import * as THREE from '../three.module.min.js';
 import { WELTEN } from './daten.js';
 import { karte, punktAuf } from './sim.js';
-import { Bau, MATT, GLUT, RUNEN, RAND } from './figuren.js';
+import { Bau, MATT, GLUT, RUNEN, RAND, falte } from './figuren.js';
+
+// Papier und Pappe: matte Fläche mit Faser und Körnung, helle Kante an jedem Schnitt und Falz
+const PAPIER = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
+PAPIER.onBeforeCompile = (s) => {
+  s.vertexShader = 'attribute vec3 kante; varying vec3 vKante, vW;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+    vKante = kante; vec4 wp = vec4(transformed, 1.);
+    #ifdef USE_INSTANCING
+      wp = instanceMatrix * wp;
+    #endif
+    vW = (modelMatrix * wp).xyz;`);
+  s.fragmentShader = `varying vec3 vKante, vW;
+    float ph(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+    float pn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+      return mix(mix(mix(ph(i), ph(i + vec3(1,0,0)), f.x), mix(ph(i + vec3(0,1,0)), ph(i + vec3(1,1,0)), f.x), f.y),
+                 mix(mix(ph(i + vec3(0,0,1)), ph(i + vec3(1,0,1)), f.x), mix(ph(i + vec3(0,1,1)), ph(i + vec3(1,1,1)), f.x), f.y), f.z); }
+  ` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    float korn = pn(vW * 17.), faser = pn(vec3(vW.x * 34. + vW.z * 9., vW.y * 30., vW.z * 5. - vW.x * 2.)), wolke = pn(vW * 2.3);
+    diffuseColor.rgb *= .80 + .17 * korn + .14 * faser + .10 * wolke;
+    float d = min(vKante.x, min(vKante.y, vKante.z));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93, .89, .83), (1. - smoothstep(.01, .026, d)) * .28);`);
+};
 
 export const TAL = -2; // so tief liegt der Weg unter den Felsen, auf denen die Türme stehen
 const GR = { b: 104, t: 80 }; // Größe des Bodens: reicht auch ganz rausgezoomt bis über den Bildrand
@@ -19,36 +40,32 @@ function rauschen(x, z) { // weiches Wertrauschen
 }
 
 // ---------- Aussehen je Welt ----------
+// Blass und matt: die Welt ist Bühne, Farbe tragen Figuren und Türme.
 const THEMEN = {
   erde: {
-    himmel: '#3b5478', hemi: ['#bcd4ff', '#5b5138', 1.45], sonne: ['#ffd6a0', 3.0], rand: '#ffb86a', leuchten: 0.75, ton: [1.04, 1.01, 0.96],
-    boden: '#4d6b45', flecken: ['#59794a', '#445f43', '#66824b', '#3d5a47', '#75804a', '#4a6e52'], weg: ['#6a6656', '#5b5750', '#5f5340', '#8a7858'], halm: ['#9ab46a', '#2f473a'],
-    wand: ['#86806f', '#6f6a60', '#958d78'], platte: '#a39a86', fluss: { art: 'wasser', farben: ['#12333c', '#2c6a72', '#a9f0e0'] }, becken: 0.66, berge: true,
-    stein: '#a8a294', dunkel: '#7f7a70', dach: '#3c5f86', kristall: '#6ff0dc', portal: ['#4c4560', '#3a3450', '#c46bff', [0.5, 0.16, 1.0]], wetter: { art: 'blatt', farbe: '#d9a24a', n: 260 },
+    himmel: '#e9ded8', hemi: ['#fff8ee', '#a8988c', 1.6], sonne: ['#fff0dc', 1.8], rand: '#fff0e0', leuchten: 0.3, ton: [1.01, 1.0, 0.99],
+    wand: ['#b9a08c', '#a58c7c', '#cbb4a0'], platte: '#d9cbb8', fluss: { art: 'wasser', farben: ['#7c9a9e', '#a9c2c0', '#eef2ea'] }, weg: ['#cdb89c', '#e2d3b8'], flaechen: ['#a9b08c', '#b2b794', '#9fa886', '#bcbe9c', '#98a282', '#c4c2a2'], pappe: ['#b39a86', '#a08678'], tal: '#a89282',
+    becken: 0.66, berge: true, stein: '#a8a294', dunkel: '#7f7a70', dach: '#3c5f86', kristall: '#6ff0dc', portal: ['#4c4560', '#3a3450', '#c46bff', [0.5, 0.16, 1.0]], wetter: { art: 'blatt', farbe: '#d9a24a', n: 260 },
   },
   wasser: {
-    himmel: '#5d7fa8', hemi: ['#e4f2ff', '#5a7390', 1.55], sonne: ['#fff0dc', 2.4], rand: '#9fe4ff', leuchten: 0.7, ton: [0.96, 1.01, 1.08],
-    boden: '#c3d6e6', flecken: ['#e8f3fb', '#a9c2d8', '#d6e8f4', '#90acc6', '#f4faff', '#b4cade'], weg: ['#8ca2ba', '#6c84a0', '#56708c', '#7892ac'], halm: ['#ffffff', '#7d9ab4'],
-    wand: ['#a8d4ea', '#7fb4d4', '#d8f0fa'], platte: '#c4e2f2', fluss: { art: 'eis', farben: ['#1c4a70', '#4f93bc', '#e8fbff'] }, becken: 0.55, berge: true,
-    stein: '#b9c8d8', dunkel: '#8095ac', dach: '#2f6f9e', kristall: '#9be9ff', portal: ['#7f9ab8', '#54708f', '#7fe4ff', [0.2, 0.6, 1.0]], wetter: { art: 'schnee', farbe: '#ffffff', n: 1500 },
+    himmel: '#e4e6ee', hemi: ['#f4f8ff', '#98a0b4', 1.6], sonne: ['#fff4e8', 1.7], rand: '#fff0e0', leuchten: 0.3, ton: [0.99, 1.0, 1.02],
+    wand: ['#b4c0d0', '#9cabc0', '#d0dae6'], platte: '#c6cedb', fluss: { art: 'eis', farben: ['#6c86a4', '#9cb6cc', '#eef6fa'] }, weg: ['#cdd4df', '#dee3ea'], flaechen: ['#b9c3d2', '#c3ccd9', '#aeb8c9', '#cbd3de', '#a6b1c3', '#c0c6d3'], pappe: ['#aab4c6', '#98a2b6'], tal: '#a2acc0',
+    becken: 0.55, berge: true, stein: '#b9c8d8', dunkel: '#8095ac', dach: '#2f6f9e', kristall: '#9be9ff', portal: ['#7f9ab8', '#54708f', '#7fe4ff', [0.2, 0.6, 1.0]], wetter: { art: 'schnee', farbe: '#ffffff', n: 1500 },
   },
   feuer: {
-    himmel: '#3a1a1c', hemi: ['#ffb59a', '#3a2220', 1.25], sonne: ['#ff9a5a', 2.6], rand: '#ffb070', leuchten: 0.65, ton: [1.08, 0.97, 0.92],
-    boden: '#33282a', flecken: ['#41302f', '#261e22', '#4d3630', '#1f191c', '#584038', '#2e2528'], weg: ['#4a3a38', '#3a2e30', '#57443c', '#6e5648'], halm: ['#7a5a4a', '#171214'],
-    wand: ['#4a3a3c', '#352a2e', '#5a4440'], platte: '#6a5650', fluss: { art: 'lava', farben: ['#3a0904', '#e8420c', '#ffd85a'] }, becken: 0.52, berge: true, adern: '#ff5a14',
-    stein: '#6e5a58', dunkel: '#44363a', dach: '#8a2f1c', kristall: '#ffb03a', portal: ['#4a2c2c', '#2e1a1c', '#ff7a2a', [1.0, 0.36, 0.05]], wetter: { art: 'glut', farbe: '#ff8a2a', n: 500 },
+    himmel: '#cdb4ae', hemi: ['#ffe4d8', '#806868', 1.45], sonne: ['#ffd8c0', 1.8], rand: '#fff0e0', leuchten: 0.3, ton: [1.02, 0.99, 0.97],
+    wand: ['#806a6a', '#6c585a', '#94807c'], platte: '#c2ada4', fluss: { art: 'lava', farben: ['#6e3a34', '#b8684c', '#e8b078'] }, weg: ['#d0b8a8', '#e0c8b6'], flaechen: ['#b4a29c', '#bcaaa2', '#aa9894', '#c4b0a6', '#a29090', '#c8b6ac'], pappe: ['#7c6464', '#6a5458'], tal: '#786262',
+    becken: 0.52, berge: true, stein: '#6e5a58', dunkel: '#44363a', dach: '#8a2f1c', kristall: '#ffb03a', portal: ['#4a2c2c', '#2e1a1c', '#ff7a2a', [1.0, 0.36, 0.05]], wetter: { art: 'glut', farbe: '#ff8a2a', n: 500 },
   },
   luft: {
-    himmel: '#6f8fc4', hemi: ['#eaf2ff', '#6a6a88', 1.5], sonne: ['#fff4d0', 2.8], rand: '#fff0a0', leuchten: 0.7, ton: [1.0, 1.01, 1.06],
-    boden: '#7d8c6a', flecken: ['#8e9c74', '#6a7a60', '#9aa482', '#5e6e5a', '#a8a888', '#74846c'], weg: ['#a09a8c', '#8a8478', '#97907e', '#bcb49c'], halm: ['#c8cc98', '#4a5a46'],
-    wand: ['#8e8a9c', '#706c80', '#a8a4b4'], platte: '#d0c8b4', fluss: { art: 'wolken', farben: ['#5a76aa', '#b8c8e8', '#ffffff'] }, becken: 0.6, abgrund: true,
-    stein: '#d0ccbc', dunkel: '#9a968a', dach: '#c9962c', kristall: '#ffe86a', portal: ['#8a86a0', '#5e5a74', '#ffe86a', [0.9, 0.75, 0.2]], wetter: { art: 'regen', farbe: '#cfe0ff', n: 700 },
+    himmel: '#e2e4ee', hemi: ['#fafcff', '#9c98ac', 1.6], sonne: ['#fff6da', 1.8], rand: '#fff0e0', leuchten: 0.3, ton: [1.0, 1.0, 1.01],
+    wand: ['#b0acbc', '#9a96aa', '#c6c2d0'], platte: '#dcd6c8', fluss: { art: 'wolken', farben: ['#a8b4d0', '#d4dae8', '#ffffff'] }, weg: ['#c4bcb0', '#d8d0c2'], flaechen: ['#c2c4ac', '#cacbb4', '#b8bca6', '#d2d0bc', '#b0b4a0', '#d8d4c0'], pappe: ['#aaa4b4', '#9892a6'], tal: '#a49eae',
+    becken: 0.6, abgrund: true, stein: '#d0ccbc', dunkel: '#9a968a', dach: '#c9962c', kristall: '#ffe86a', portal: ['#8a86a0', '#5e5a74', '#ffe86a', [0.9, 0.75, 0.2]], wetter: { art: 'regen', farbe: '#cfe0ff', n: 700 },
   },
   schatten: {
-    himmel: '#120c22', hemi: ['#a890e0', '#2a1c3c', 1.35], sonne: ['#c8a0ff', 2.3], rand: '#ffd8ff', leuchten: 0.7, ton: [1.02, 0.95, 1.1],
-    boden: '#2b2340', flecken: ['#382c52', '#1f1930', '#44305c', '#241c38', '#31285044', '#3a2a48'], weg: ['#453a5c', '#372e4c', '#4c3c64', '#62507c'], halm: ['#8a6ab8', '#140e20'],
-    wand: ['#453a62', '#322a4a', '#564676'], platte: '#6e5c8e', fluss: { art: 'leere', farben: ['#05020c', '#3a1670', '#d8a8ff'] }, becken: 0.55, abgrund: true, adern: '#9a4cff',
-    stein: '#6a5e86', dunkel: '#443a5c', dach: '#4f2a86', kristall: '#d88aff', portal: ['#3a2a54', '#241a38', '#ff4ae0', [0.9, 0.15, 0.7]], wetter: { art: 'schweben', farbe: '#c99aff', n: 300 },
+    himmel: '#8c8098', hemi: ['#dcd0f0', '#5c5070', 1.45], sonne: ['#e8d4ff', 1.6], rand: '#fff0e0', leuchten: 0.3, ton: [1.0, 0.98, 1.03],
+    wand: ['#6c6280', '#5c546e', '#807694'], platte: '#b8b0c4', fluss: { art: 'leere', farben: ['#342a48', '#5c4a7c', '#b8a0d0'] }, weg: ['#c4bcd0', '#d6cee0'], flaechen: ['#a8a2b4', '#b0aabc', '#9e98aa', '#b8b2c2', '#9690a2', '#bcb6c6'], pappe: ['#645a76', '#564e68'], tal: '#62586e',
+    becken: 0.55, abgrund: true, stein: '#6a5e86', dunkel: '#443a5c', dach: '#4f2a86', kristall: '#d88aff', portal: ['#3a2a54', '#241a38', '#ff4ae0', [0.9, 0.15, 0.7]], wetter: { art: 'schweben', farbe: '#c99aff', n: 300 },
   },
 };
 
@@ -74,7 +91,7 @@ function rechneHoehen(thema, kart, wegPunkte) {
     for (const o of orte) frei *= glatt(o.r, o.r + 1.2, Math.hypot(x - o.x, z - o.z));
     const loch = glatt(thema.becken - 0.04, thema.becken + 0.06, rauschen(x * 0.17 + 11, z * 0.17 + 3) + (thema.abgrund ? glatt(0, 4, aussen) * 0.6 : 0)) * frei;
     h = misch(h, thema.abgrund ? -11 : -4.2, loch);
-    const tal = 1 - glatt(1.15, 1.85, Math.min(weg, Math.hypot(x - kart.fest.x, z - kart.fest.z + 0.4) - 1.6));
+    const tal = 1 - glatt(1.55, 1.8, Math.min(weg, Math.hypot(x - kart.fest.x, z - kart.fest.z + 0.4) - 1.6));
     raster[k] = misch(h, TAL, tal);
   }
 }
@@ -84,53 +101,16 @@ export function hoehe(x, z) {
   return (raster[k] * (1 - a) + raster[k + 1] * a) * (1 - b) + (raster[k + rb] * (1 - a) + raster[k + rb + 1] * a) * b;
 }
 
-// ---------- Boden: gemaltes Bild von oben ----------
-function bodenBild(thema, kart, wegPunkte) {
-  const px = 24, c = document.createElement('canvas');
-  c.width = 2048; c.height = 2048 * GR.t / GR.b;
-  const k = c.getContext('2d'), m = c.width / GR.b, X = (x) => (x + GR.b / 2) * m, Z = (z) => (z + GR.t / 2) * m;
-  k.fillStyle = thema.boden; k.fillRect(0, 0, c.width, c.height);
-  const fleck = (x, y, r, f, a) => { const g = k.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, f.slice(0, 7) + a); g.addColorStop(1, f.slice(0, 7) + '00'); k.fillStyle = g; k.fillRect(x - r, y - r, r * 2, r * 2); };
-  for (let i = 0; i < 2600; i++) fleck(zufall() * c.width, zufall() * c.height, 10 + zufall() * 60, thema.flecken[Math.floor(zufall() * 6)], '77');
-  const linie = (breite, farbe) => {
-    k.strokeStyle = farbe; k.lineWidth = breite * m; k.lineJoin = 'round'; k.lineCap = 'round';
-    for (const w of kart.wege) { k.beginPath(); for (let s = 0; s <= w.laenge; s += 0.3) { const p = punktAuf(w, s); k.lineTo(X(p.x), Z(p.z)); } k.stroke(); }
-  };
-  linie(4.7, thema.boden + '55'); linie(4.1, thema.weg[0]); linie(3.4, thema.weg[1]); linie(2.5, thema.weg[2]); linie(1.9, thema.weg[3]);
-  for (const p of wegPunkte) for (let i = 0; i < 16; i++) {
-    const x = p.x + (zufall() - 0.5) * 2.2, z = p.z + (zufall() - 0.5) * 2.2;
-    k.fillStyle = [thema.weg[0], thema.weg[1], thema.weg[3]][Math.floor(zufall() * 3)] + 'aa'; k.beginPath(); k.ellipse(X(x), Z(z), 1 + zufall() * 3.4, 1 + zufall() * 2.4, zufall() * 3, 0, 7); k.fill();
-  }
-  for (const [x, z] of kart.plaetze) { fleck(X(x), Z(z), 1.35 * m, thema.weg[1], 'ee'); }
-  for (let i = 0; i < 14000; i++) { const x = zufall() * c.width, y = zufall() * c.height; k.strokeStyle = thema.halm[zufall() > 0.5 ? 0 : 1] + '55'; k.lineWidth = 1.2; k.beginPath(); k.moveTo(x, y); k.lineTo(x + zufall() * 4 - 2, y - 2 - zufall() * 5); k.stroke(); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  // Glühende Risse (Feuer und Schatten)
-  let glut = null;
-  if (thema.adern) {
-    const g = document.createElement('canvas'); g.width = c.width / 2; g.height = c.height / 2; const q = g.getContext('2d'), n = m / 2;
-    q.fillStyle = '#000'; q.fillRect(0, 0, g.width, g.height); q.strokeStyle = thema.adern; q.lineCap = 'round'; q.shadowColor = thema.adern; q.shadowBlur = 5;
-    for (let i = 0; i < 300; i++) {
-      let x = (zufall() - 0.5) * 60, z = (zufall() - 0.5) * 36, a = zufall() * 6.283; const d = () => Math.min(...wegPunkte.map((p) => Math.hypot(p.x - x, p.z - z)));
-      if (d() < 2.4 || kart.plaetze.some(([u, v]) => Math.hypot(u - x, v - z) < 1.3)) continue;
-      q.lineWidth = 0.6 + zufall() * 1.8; q.beginPath(); q.moveTo((x + GR.b / 2) * n, (z + GR.t / 2) * n);
-      for (let j = 0; j < 6; j++) { a += (zufall() - 0.5) * 1.8; x += Math.cos(a) * 0.4; z += Math.sin(a) * 0.4; if (d() < 2) break; q.lineTo((x + GR.b / 2) * n, (z + GR.t / 2) * n); }
-      q.stroke();
-    }
-    glut = new THREE.CanvasTexture(g); glut.colorSpace = THREE.SRGBColorSpace;
-  }
-  return { bild: t, glut };
-}
-
 // ---------- Flüssigkeit in den Becken: Wasser, Eis, Lava, Wolken, Leere ----------
 const RAUSCH = `float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
 float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
 float fbm(vec2 p){ float s=0., a=.5; for(int i=0;i<4;i++){ s+=a*n(p); p=p*2.03+17.; a*=.5; } return s; }`;
 const FLUSS = {
-  wasser: 'vec2 q=p*.55; float a=fbm(q+vec2(t*.09,t*.05)), b=fbm(q*1.7-vec2(t*.07,-t*.04)); vec3 c=mix(c1,c2,a); float w=pow(1.-abs(a-b),14.); c+=c3*w*.55;',
-  eis: 'vec2 q=p*.5; float a=fbm(q), r=pow(1.-abs(fbm(q*1.9+3.)-.5)*2.,22.); vec3 c=mix(c1,c2,a*1.3); c=mix(c,c3,r*.85); c+=c3*pow(n(p*5.+t*.3),18.)*1.6;',
-  lava: 'vec2 q=p*.42; q+=vec2(fbm(q+t*.06), fbm(q+5.2-t*.05))*1.6; float a=fbm(q), r=pow(1.-abs(a-.5)*2.,3.); vec3 c=mix(c1,c2,smoothstep(.25,.75,fbm(q*1.6-t*.04))); c=mix(c,c3*1.25,r*r); c*=.72+.1*sin(t*1.7+a*14.);',
+  wasser: 'vec2 q=p*.4; float a=fbm(q+vec2(t*.05,t*.03))*5.5; float st=floor(a); vec3 c=mix(c1, c2, clamp((st-1.)/3.,0.,1.)); c=mix(c, c3, 1.-smoothstep(.0,.09,fract(a))); c*=.9+.2*n(p*22.);',
+  eis: 'vec2 q=p*.4; float a=fbm(q)*5.; float st=floor(a); vec3 c=mix(c1,c2,clamp((st-1.)/3.,0.,1.)); c=mix(c,c3,1.-smoothstep(.0,.07,fract(a))); c*=.94+.12*n(p*22.);',
+  lava: 'vec2 q=p*.4; float a=fbm(q+vec2(t*.04,-t*.03))*5.5; float st=floor(a); vec3 c=mix(c1,c2,clamp((st-1.)/3.,0.,1.)); c=mix(c,c3,1.-smoothstep(.0,.1,fract(a))); c*=.92+.16*n(p*22.);',
   wolken: 'vec2 q=p*.16; float a=fbm(q+vec2(t*.035,0.)), b=fbm(q*2.3+vec2(t*.06,t*.012)); float d=smoothstep(.36,.72,a*.65+b*.35); vec3 c=mix(c1,c2,d); c=mix(c,c3,smoothstep(.55,.95,d*b*1.8));',
-  leere: 'vec2 q=p*.2; float a=atan(p.y,p.x), r=length(p); float w=fbm(q+vec2(cos(t*.07),sin(t*.05))*2.+fbm(q*2.-t*.03)); vec3 c=mix(c1,c2,smoothstep(.38,.78,w)); float st=step(.985,h(floor(p*5.))); c+=c3*st*(.6+.4*sin(t*3.+h(floor(p*5.))*40.))*2.2; c+=c3*pow(max(0.,sin(a*3.+r*.6-t*.5)),12.)*w*.2;',
+  leere: 'vec2 q=p*.3; float a=fbm(q+vec2(cos(t*.05),sin(t*.04)))*5.5; float st=floor(a); vec3 c=mix(c1,c2,clamp((st-1.)/3.,0.,1.)); c=mix(c,c3,(1.-smoothstep(.0,.07,fract(a)))*.6); c*=.92+.16*n(p*22.);',
 };
 function fluss(thema) {
   const f = thema.fluss, farbe = (i) => ({ value: new THREE.Color(f.farben[i]) });
@@ -166,60 +146,55 @@ function wetter(w) {
 }
 
 // ---------- Bewuchs ----------
+const stiel = (bau, h, c, neig = 0, r = 0.035) => bau.dazu(new THREE.CylinderGeometry(r * 0.6, r, h, 3, 1, true), c, [0, h / 2, 0, 0, 0, neig]);
+const flach = (bau, r, c, l, s = [1, 1, 1]) => bau.dazu(new THREE.IcosahedronGeometry(r, 0), c, l, s);
 const DEKO = {
-  erde() {
-    const tanne = new Bau().rohr(0.1, 0.15, 0.5, '#5a4230', 0, 0.25, 0).spitze(0.85, 1.2, '#2f5a4a', 0, 0.95, 0).spitze(0.66, 1.05, '#376a52', 0, 1.55, 0).spitze(0.44, 0.9, '#46795a', 0, 2.15, 0);
-    const laub = new Bau().rohr(0.08, 0.14, 0.9, '#5a4230', 0, 0.45, 0).stein(0.6, '#b8783a', [0, 1.25, 0]).stein(0.42, '#d19545', [0.35, 1.5, 0.12]).stein(0.4, '#a5632f', [-0.33, 1.12, -0.1]).stein(0.3, '#e0ad50', [0.05, 1.75, -0.05]);
-    const fels = new Bau().stein(0.5, '#7d818c', [0, 0.18, 0], [1.2, 0.8, 1]).stein(0.28, '#6a6e7a', [0.5, 0.08, 0.2]).kugel(0.2, '#5c7a4c', [-0.1, 0.5, 0], [1.7, 0.4, 1.4]);
-    const gras = new Bau().spitze(0.05, 0.36, '#8aaa52', 0, 0.16, 0, 0.1).spitze(0.05, 0.3, '#6a8a48', 0.09, 0.13, 0.03, 0, 0, -0.35).spitze(0.05, 0.28, '#a8c060', -0.08, 0.12, 0.02, 0, 0, 0.4);
-    const heide = new Bau().spitze(0.05, 0.26, '#5f7a48', 0, 0.12, 0).kugel(0.07, '#c870c0', [0, 0.27, 0]).kugel(0.055, '#e098d8', [0.1, 0.2, 0.03]).kugel(0.055, '#b060a8', [-0.09, 0.19, 0.04]);
-    const pilz = new Bau().rohr(0.05, 0.08, 0.2, '#e8dcc0', 0, 0.1, 0).kugel(0.14, '#c8442e', [0, 0.22, 0], [1, 0.6, 1]).rohr(0.03, 0.04, 0.12, '#e8dcc0', 0.15, 0.06, 0.05).kugel(0.08, '#d8583a', [0.15, 0.13, 0.05], [1, 0.6, 1]);
-    const saeule = new Bau().rohr(0.22, 0.26, 1.5, '#9a9484', 0, 0.75, 0).kasten(0.6, 0.18, 0.6, '#8a8474', 0, 1.55, 0).kasten(0.66, 0.2, 0.66, '#7a7466', 0, 0.08, 0).stein(0.2, '#8a8474', [0.5, 0.1, 0.3]).kugel(0.18, '#5c7a4c', [0.05, 1.66, 0], [1.6, 0.35, 1.5]);
-    return { baum: [[tanne, 420, 0.9, 1.9], [laub, 110, 0.9, 1.6]], klein: [[tanne, 26, 0.5, 0.75], [fels, 70, 0.3, 0.85], [saeule, 9, 0.7, 1.1]], streu: [[gras, 900, 0.7, 1.3], [heide, 380, 0.8, 1.5], [pilz, 70, 0.7, 1.4]] };
+  erde() { // Schirmbäume: ein Faden mit riesiger gefalteter Krone
+    const krone = (c, c2) => { const b = stiel(new Bau(), 2.3, '#8a7066'); flach(b, 1.05, c, [0.04, 2.45, 0, 0, 0.4], [1, 0.3, 1]); flach(b, 0.5, c2, [0.3, 2.78, 0.1, 0.2, 0], [1, 0.36, 1]); return b; };
+    const a = krone('#97a086', '#aab096'), b = krone('#b4a08c', '#c6b29c');
+    const halm = new Bau().dazu(new THREE.ConeGeometry(0.035, 0.6, 3, 1, true), '#8e9678', [0, 0.3, 0, 0, 0, 0.14]).dazu(new THREE.ConeGeometry(0.03, 0.44, 3, 1, true), '#a4aa8a', [0.09, 0.2, 0.03, 0, 0, -0.45]);
+    const bluete = stiel(new Bau(), 0.55, '#8a8878', 0, 0.012); flach(bluete, 0.14, '#cdb0b4', [0, 0.6, 0], [1, 0.3, 1]);
+    const fels = flach(new Bau(), 0.4, '#b4a8a0', [0, 0.1, 0, 0.3, 0.5], [1.2, 0.6, 1]);
+    return { baum: [[a, 120, 0.8, 1.7], [b, 70, 0.8, 1.5]], klein: [[fels, 34, 0.3, 0.8]], streu: [[halm, 420, 0.6, 1.1], [bluete, 80, 0.7, 1.2]] };
   },
-  wasser() {
-    const tanne = new Bau().rohr(0.1, 0.15, 0.5, '#4a3a34', 0, 0.25, 0).spitze(0.85, 1.1, '#3a6272', 0, 0.95, 0).spitze(0.8, 0.45, '#f2f8ff', 0, 1.3, 0).spitze(0.62, 0.95, '#42707e', 0, 1.6, 0).spitze(0.56, 0.4, '#f8fcff', 0, 1.95, 0).spitze(0.4, 0.85, '#5a8a96', 0, 2.25, 0).spitze(0.3, 0.45, '#ffffff', 0, 2.5, 0);
-    const eis = new Bau().kristall(0.22, 1.4, '#a8e4fa', 0, 0.55, 0).kristall(0.14, 0.9, '#7cc8ec', 0.28, 0.35, 0.1, 0, 0, -0.35).kristall(0.12, 0.7, '#d8f6ff', -0.25, 0.28, -0.08, 0, 0, 0.4);
-    const fels = new Bau().stein(0.5, '#6a7e96', [0, 0.18, 0], [1.2, 0.8, 1]).kugel(0.34, '#f4faff', [-0.05, 0.48, 0], [1.6, 0.5, 1.4]).stein(0.24, '#596c84', [0.5, 0.08, 0.2]);
-    const wehe = new Bau().kugel(0.3, '#eef7ff', [0, 0, 0], [1.8, 0.45, 1.2]).kugel(0.18, '#ffffff', [0.3, 0.06, 0.1], [1.4, 0.5, 1]);
-    const halm = new Bau().spitze(0.03, 0.34, '#b8c8a8', 0, 0.16, 0, 0.1).spitze(0.03, 0.26, '#d8e0c8', 0.07, 0.12, 0.02, 0, 0, -0.4).spitze(0.03, 0.24, '#a8b498', -0.06, 0.11, 0, 0, 0, 0.4);
-    const mann = new Bau().kugel(0.3, '#f4faff', [0, 0.25, 0]).kugel(0.2, '#ffffff', [0, 0.66, 0]).spitze(0.04, 0.2, '#ff8a2a', 0, 0.66, 0.24, Math.PI / 2).kugel(0.03, '#20242c', [0.07, 0.72, 0.17]).kugel(0.03, '#20242c', [-0.07, 0.72, 0.17]);
-    return { baum: [[tanne, 430, 0.9, 1.9], [eis, 80, 1, 2.2]], klein: [[eis, 55, 0.5, 1.2], [fels, 75, 0.35, 0.9], [mann, 4, 0.8, 1]], streu: [[wehe, 420, 0.6, 1.5], [halm, 300, 0.7, 1.2]] };
+  wasser() { // Eisnadeln: ein Faden, der einen viel zu großen Kristall trägt
+    const eis = (c, c2) => { const b = stiel(new Bau(), 1.7, '#8a94aa'); b.dazu(new THREE.OctahedronGeometry(0.42, 0), c, [0, 2.6, 0, 0, 0.5, 0.06], [1, 2.6, 1]); b.dazu(new THREE.OctahedronGeometry(0.2, 0), c2, [0.3, 1.95, 0, 0, 0, -0.5], [1, 2.2, 1]); return b; };
+    const a = eis('#bccede', '#d4e0ea'), b = eis('#c8c8de', '#dcdcea');
+    const halm = new Bau().dazu(new THREE.ConeGeometry(0.03, 0.5, 3, 1, true), '#aab4c4', [0, 0.25, 0, 0, 0, 0.14]).dazu(new THREE.ConeGeometry(0.025, 0.36, 3, 1, true), '#c2cad6', [0.08, 0.17, 0.02, 0, 0, -0.45]);
+    const wehe = flach(new Bau(), 0.34, '#eef2f6', [0, 0, 0], [1.8, 0.4, 1.2]);
+    const fels = flach(new Bau(), 0.4, '#a8b2c4', [0, 0.1, 0, 0.3, 0.5], [1.2, 0.6, 1]);
+    return { baum: [[a, 100, 0.7, 1.6], [b, 60, 0.7, 1.4]], klein: [[fels, 34, 0.3, 0.8]], streu: [[wehe, 260, 0.6, 1.4], [halm, 240, 0.6, 1.1]] };
   },
-  feuer(g) {
-    const tot = new Bau().rohr(0.07, 0.17, 1.3, '#241c1c', 0, 0.65, 0).rohr(0.04, 0.08, 0.8, '#2c2020', 0.22, 1.2, 0, 0, 0, -0.7).rohr(0.03, 0.06, 0.7, '#2c2020', -0.2, 1.4, 0.05, 0, 0, 0.8).rohr(0.02, 0.04, 0.45, '#2c2020', 0.02, 1.55, -0.1, -0.6);
-    const basalt = new Bau().eckig(0.24, 0.26, 1.2, 6, '#3a3036', 0, 0.6, 0).eckig(0.22, 0.24, 0.75, 6, '#46383c', 0.38, 0.37, 0.12).eckig(0.2, 0.22, 0.45, 6, '#2e262c', -0.3, 0.22, 0.24).eckig(0.19, 0.21, 0.9, 6, '#403238', -0.18, 0.45, -0.34);
-    const obsidian = new Bau().kristall(0.2, 1.1, '#1e1824', 0, 0.45, 0).kristall(0.14, 0.7, '#2a2032', 0.25, 0.28, 0.08, 0, 0, -0.4).kristall(0.1, 0.5, '#181420', -0.2, 0.2, 0, 0, 0, 0.45);
-    const fels = new Bau().stein(0.5, '#4a3a3a', [0, 0.18, 0], [1.2, 0.8, 1]).stein(0.28, '#362a2e', [0.5, 0.08, 0.2]).stein(0.2, '#584240', [-0.45, 0.06, -0.15]);
-    const brocken = new Bau().stein(0.11, '#2e2428', [0, 0.05, 0]).stein(0.07, '#46342e', [0.16, 0.03, 0.05]).stein(0.06, '#221c20', [-0.12, 0.03, 0.1]);
-    const knochen = new Bau().rohr(0.025, 0.025, 0.45, '#d8ccb0', 0, 0.04, 0, 0, 0, Math.PI / 2).kugel(0.045, '#d8ccb0', [0.23, 0.04, 0]).kugel(0.045, '#d8ccb0', [-0.23, 0.04, 0]).kugel(0.11, '#e4d8bc', [0.05, 0.1, 0.22]).kugel(0.03, '#241c1c', [0.09, 0.12, 0.31]).kugel(0.03, '#241c1c', [0.01, 0.12, 0.31]);
-    return { baum: [[tot, 200, 0.8, 1.7], [basalt, 240, 0.9, 2.4]], klein: [[basalt, 34, 0.5, 1], [obsidian, 40, 0.5, 1.1], [fels, 60, 0.35, 0.9]], streu: [[brocken, 700, 0.6, 1.5], [knochen, 50, 0.7, 1.1]] };
+  feuer() { // Dornspindeln: ein dürrer Stamm mit riesigem Haken
+    const haken = (c) => { const b = stiel(new Bau(), 2.2, '#5c484a', 0.04, 0.05); const p = [[0, 2.2], [0.2, 2.75], [0.7, 2.95], [1.1, 2.7], [1.15, 2.25]];
+      for (let i = 0; i < p.length - 1; i++) { const [x1, y1] = p[i], [x2, y2] = p[i + 1], dx = x2 - x1, dy = y2 - y1, r = 0.16 * (1 - i * 0.22); b.dazu(new THREE.CylinderGeometry(r * 0.66, r, Math.hypot(dx, dy) * 1.12, 3, 1, true), c, [(x1 + x2) / 2, (y1 + y2) / 2, 0, 0, 0, -Math.atan2(dx, dy)]); } return b; };
+    const a = haken('#6e5658'), b = haken('#8c6660');
+    const basalt = new Bau().dazu(new THREE.CylinderGeometry(0.2, 0.24, 0.9, 5), '#7c686a', [0, 0.45, 0]).dazu(new THREE.CylinderGeometry(0.16, 0.19, 0.5, 5), '#8e7876', [0.32, 0.25, 0.1]);
+    const brocken = flach(new Bau(), 0.1, '#705c5e', [0, 0.04, 0]);
+    const glimm = stiel(new Bau(), 0.4, '#5c484a', 0, 0.012); flach(glimm, 0.07, '#c88468', [0, 0.45, 0]);
+    return { baum: [[a, 110, 0.7, 1.5], [b, 60, 0.7, 1.4]], klein: [[basalt, 36, 0.4, 0.9]], streu: [[brocken, 420, 0.6, 1.5], [glimm, 90, 0.7, 1.2]] };
   },
-  luft(g) {
-    const kiefer = new Bau().rohr(0.07, 0.13, 1, '#6a5444', 0, 0.5, 0, 0, 0, 0.18).rohr(0.05, 0.08, 0.7, '#6a5444', -0.2, 1.2, 0, 0, 0, 0.45).kugel(0.42, '#4e7a5c', [-0.4, 1.62, 0], [1.7, 0.45, 1.2]).kugel(0.3, '#62906a', [0.12, 1.2, 0.1], [1.6, 0.45, 1.1]).kugel(0.28, '#74a074', [-0.18, 1.88, -0.08], [1.5, 0.45, 1]);
-    const menhir = new Bau().eckig(0.16, 0.3, 1.5, 5, '#a8a4b4', 0, 0.75, 0, 0, 0, 0.05).stein(0.18, '#9894a4', [0.4, 0.1, 0.2]);
-    const rune = new Bau().kasten(0.05, 0.4, 0.04, '#ffe86a', 0, 0.9, 0.24).kasten(0.2, 0.05, 0.04, '#ffe86a', 0.05, 1.02, 0.24, 0, 0, 0.6);
-    const fahne = new Bau().rohr(0.025, 0.035, 1.5, '#5a4632', 0, 0.75, 0).kasten(0.55, 0.32, 0.02, '#e8b43a', 0.3, 1.3, 0).kasten(0.4, 0.1, 0.025, '#b8402e', 0.26, 1.3, 0).kugel(0.05, '#ffe86a', [0, 1.54, 0]);
-    const fels = new Bau().stein(0.5, '#8a86a0', [0, 0.18, 0], [1.2, 0.8, 1]).stein(0.28, '#726e88', [0.5, 0.08, 0.2]).kugel(0.2, '#8a9a70', [-0.1, 0.5, 0], [1.7, 0.4, 1.4]);
-    const gras = new Bau().spitze(0.04, 0.42, '#c8c488', 0, 0.18, 0, 0.1).spitze(0.04, 0.36, '#a8ac70', 0.09, 0.15, 0.03, 0, 0, -0.45).spitze(0.04, 0.32, '#dcd8a0', -0.08, 0.13, 0.02, 0, 0, 0.55);
-    const blume = new Bau().spitze(0.025, 0.2, '#5f7a48', 0, 0.09, 0).kugel(0.05, '#fff6d0', [0, 0.2, 0]).kugel(0.04, '#ffd84a', [0.1, 0.15, 0.03]).kugel(0.04, '#ffffff', [-0.08, 0.14, 0.05]);
-    g.push([menhir, rune]);
-    return { baum: [[kiefer, 190, 0.8, 1.6]], klein: [[fels, 75, 0.3, 0.9], [menhir, 22, 0.7, 1.3], [fahne, 10, 0.8, 1.2]], streu: [[gras, 1100, 0.7, 1.4], [blume, 200, 0.8, 1.3]] };
+  luft(g) { // Windräder des Himmels: endlose Stiele mit Wolkenballen
+    const wolke = (c) => { const b = stiel(new Bau(), 2.6, '#9a94a6', -0.05, 0.028); flach(b, 0.62, c, [0.14, 2.75, 0], [1.5, 0.7, 1]); flach(b, 0.42, c, [-0.5, 2.65, 0.1], [1.3, 0.7, 1]); flach(b, 0.36, c, [0.45, 3.0, -0.05], [1.2, 0.8, 1]); return b; };
+    const a = wolke('#eceaf0'), b = wolke('#dcdce8');
+    const fahne = stiel(new Bau(), 1.6, '#9a8e88', 0, 0.018).dazu(new THREE.ConeGeometry(0.16, 1.1, 3, 1, true), '#c8ac94', [0.56, 1.5, 0, 0, 0, -1.62], [1, 1, 0.12]);
+    const gras = new Bau().dazu(new THREE.ConeGeometry(0.03, 0.62, 3, 1, true), '#b0b098', [0.04, 0.3, 0, 0, 0, -0.4]).dazu(new THREE.ConeGeometry(0.025, 0.48, 3, 1, true), '#c4c2a8', [0.14, 0.2, 0.03, 0, 0, -0.75]);
+    const fels = flach(new Bau(), 0.4, '#b4b0c0', [0, 0.1, 0, 0.3, 0.5], [1.2, 0.6, 1]);
+    return { baum: [[a, 80, 0.7, 1.4], [b, 50, 0.7, 1.3]], klein: [[fels, 34, 0.3, 0.8], [fahne, 9, 0.8, 1.1]], streu: [[gras, 520, 0.6, 1.2]] };
   },
-  schatten(g) {
-    const kristall = new Bau().kristall(0.3, 2.4, '#5a3a8a', 0, 0.9, 0).kristall(0.2, 1.5, '#7a4ab0', 0.4, 0.55, 0.1, 0, 0, -0.4).kristall(0.16, 1.1, '#46306e', -0.36, 0.4, -0.1, 0, 0, 0.45);
-    const kern = new Bau().kristall(0.08, 1.2, '#d88aff', 0, 0.95, 0.24);
-    const dorn = new Bau().spitze(0.2, 1.5, '#221a36', 0, 0.7, 0, 0.05, 0, 0.15).spitze(0.12, 1, '#2e2248', 0.25, 0.45, 0.1, 0.2, 0, -0.5).spitze(0.1, 0.8, '#181228', -0.22, 0.35, -0.08, -0.2, 0, 0.6);
-    const fels = new Bau().stein(0.5, '#453a62', [0, 0.18, 0], [1.2, 0.8, 1]).stein(0.28, '#302848', [0.5, 0.08, 0.2]);
-    const pilzStiel = new Bau().rohr(0.03, 0.06, 0.32, '#8a78a8', 0, 0.16, 0).rohr(0.02, 0.04, 0.2, '#8a78a8', 0.16, 0.1, 0.05);
-    const pilzHut = new Bau().kugel(0.1, '#2a8ab0', [0, 0.34, 0], [1, 0.45, 1]).kugel(0.06, '#a0408c', [0.16, 0.22, 0.05], [1, 0.45, 1]);
-    const tentakel = new Bau().rohr(0.05, 0.12, 0.5, '#3a2458', 0, 0.25, 0, 0, 0, 0.2).rohr(0.03, 0.05, 0.4, '#4a2e6e', -0.14, 0.64, 0, 0, 0, 0.5).spitze(0.03, 0.28, '#6a3e96', -0.3, 0.92, 0, 0, 0, 0.9);
-    g.push([kristall, kern], [pilzStiel, pilzHut]);
-    return { baum: [[kristall, 190, 0.8, 1.9], [dorn, 200, 0.9, 2]], klein: [[kristall, 26, 0.4, 0.75], [fels, 60, 0.3, 0.9], [dorn, 30, 0.5, 0.9]], streu: [[pilzStiel, 260, 0.6, 1.4], [tentakel, 130, 0.6, 1.3]] };
+  schatten(g) { // Schneckenranken: ein Faden, der sich riesig einrollt
+    const ranke = (c, licht) => { const b = stiel(new Bau(), 1.8, '#564a68', 0, 0.045);
+      let x = 0, y = 1.8, w = 0; for (let i = 0; i < 11; i++) { const l = 0.42 * (1 - i * 0.065), r = 0.13 * (1 - i * 0.08), x2 = x + Math.sin(w) * l, y2 = y + Math.cos(w) * l; b.dazu(new THREE.CylinderGeometry(r * 0.85, r, l * 1.2, 3, 1, true), c, [(x + x2) / 2, (y + y2) / 2, 0, 0, 0, -w]); x = x2; y = y2; w += 0.62; }
+      if (licht) flach(b, 0.09, licht, [x, y, 0]); return b; };
+    const a = ranke('#6a5a84'), b = ranke('#7c6690', '#c0a4d8');
+    const splitter = new Bau().dazu(new THREE.OctahedronGeometry(0.13, 0), '#8a78a8', [0, 0.35, 0, 0, 0, 0.2], [1, 2.8, 1]);
+    const fels = flach(new Bau(), 0.4, '#665c7a', [0, 0.1, 0, 0.3, 0.5], [1.2, 0.6, 1]);
+    const halm = new Bau().dazu(new THREE.ConeGeometry(0.03, 0.55, 3, 1, true), '#665878', [0, 0.27, 0, 0, 0, 0.25]).dazu(new THREE.ConeGeometry(0.025, 0.4, 3, 1, true), '#7a6a8c', [0.1, 0.18, 0.03, 0, 0, -0.5]);
+    return { baum: [[a, 90, 0.7, 1.5], [b, 70, 0.7, 1.4]], klein: [[fels, 34, 0.3, 0.8]], streu: [[halm, 360, 0.6, 1.1], [splitter, 60, 0.6, 1.2]] };
   },
 };
 
-function streue(gruppe, geo, orte, schatten = true, mat = MATT) {
+function streue(gruppe, geo, orte, schatten = true, mat = PAPIER) {
   const o = new THREE.InstancedMesh(geo, mat, orte.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), auf = new THREE.Vector3(0, 1, 0), f = new THREE.Color();
   orte.forEach((p, i) => {
     q.setFromAxisAngle(auf, p.d);
@@ -237,7 +212,7 @@ function portal(thema, ort, strudel) {
   for (let i = 0; i < 11; i++) { const a = -0.35 + i / 10 * 3.84; po.stein(0.4, i % 2 ? hell : dunkel, [0, 1.35 + Math.sin(a) * 1.45, Math.cos(a) * 1.45]).spitze(0.09, 0.45, dunkel, 0, 1.35 + Math.sin(a) * 1.9, Math.cos(a) * 1.9, Math.PI / 2 - a); }
   for (const z of [-1.6, 1.6]) po.spitze(0.2, 1.5, dunkel, 0, 0.75, z * 1.25, 0, 0, 0.1).stein(0.55, dunkel, [0, 0.15, z]).stein(0.3, hell, [0.4, 0.1, z * 1.15]);
   for (const a of [0.3, 1, 1.57, 2.14, 2.84]) pg.kasten(0.08, 0.3, 0.1, glut, 0.4, 1.35 + Math.sin(a) * 1.45, Math.cos(a) * 1.45);
-  figur(g, po, MATT, true); figur(g, pg, GLUT, false);
+  figur(g, po, PAPIER, true); figur(g, pg, GLUT, false);
   const s = new THREE.Mesh(new THREE.CircleGeometry(1.3, 40), new THREE.ShaderMaterial({
     uniforms: { t: { value: 0 }, c: { value: new THREE.Vector3(...wirbel) } }, side: THREE.DoubleSide, transparent: true,
     vertexShader: 'varying vec2 u; void main(){ u = uv*2.-1.; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
@@ -261,8 +236,58 @@ function festung(thema) {
   for (const s of [-1, 1]) { f.kasten(2.6, 1.35, 0.45, S, s * 3.1, 0.67, 0.35, 0, s * 0.18).kasten(2.7, 0.12, 0.6, D, s * 3.1, 1.4, 0.35, 0, s * 0.18).eckig(0.4, 0.46, 1.8, 6, S, s * 4.45, 0.9, 0.65).spitze(0.52, 0.7, DACH, s * 4.45, 2.15, 0.65); for (let i = 0; i < 4; i++) f.kasten(0.32, 0.24, 0.5, S, s * (2.1 + i * 0.66), 1.55, 0.35 - (i - 1.5) * 0.12, 0, s * 0.18); }
   f.eckig(0.9, 1.1, 0.4, 8, D, 0, 0.2, 2).eckig(0.65, 0.75, 0.2, 8, S, 0, 0.5, 2);
   fg.kristall(0.42, 1.9, kristall, 0, 1.65, 2).ring(0.7, 0.035, kristall, 0, 1.4, 2, Math.PI / 2);
-  const fest = new THREE.Group(); figur(fest, f, MATT, true); figur(fest, fg, GLUT, false);
+  const fest = new THREE.Group(); figur(fest, f, PAPIER, true); figur(fest, fg, GLUT, false);
   return fest;
+}
+
+// ---------- Boden aus gefalteten Dreiecken ----------
+function papierBoden(thema) {
+  const FLAECHEN = thema.flaechen.map((c) => new THREE.Color(c));
+  const [PAPPE, PAPPE2] = thema.pappe.map((c) => new THREE.Color(c)), TALF = new THREE.Color(thema.tal);
+  const ds = 0.55, nx = Math.round(GR.b / ds), nz = Math.round(GR.t / ds), pkt = [];
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+    let x = -GR.b / 2 + i * ds + (j % 2 ? ds / 2 : 0), z = -GR.t / 2 + j * ds;
+    const h0 = hoehe(x, z), flach = h0 > -0.05 || h0 < -1.95;
+    if (flach) { x += (zufall() - 0.5) * ds * 0.3; z += (zufall() - 0.5) * ds * 0.3; }
+    let h = hoehe(x, z);
+    h += h > -0.05 ? (rauschen(x * 0.7, z * 0.7) - 0.5) * 0.16 : 0; // sanfte Knicke
+    pkt.push([x, h, z]);
+  }
+  const ort = [], farbe = [], f = new THREE.Color();
+  const dreieck = (a, b, c) => {
+    const m = [0, 1, 2].map((k) => (a[k] + b[k] + c[k]) / 3), steil = Math.max(a[1], b[1], c[1]) - Math.min(a[1], b[1], c[1]);
+    if (steil > 0.6) f.copy(Math.floor(m[1] * 7) % 2 ? PAPPE : PAPPE2);
+    else if (m[1] < -1.5) f.copy(TALF);
+    else f.copy(FLAECHEN[Math.floor(Math.min(0.999, rauschen(m[0] * 0.28 + 5, m[2] * 0.28) * 1.25 - 0.1 + zufall() * 0.12) * 6 + 6) % 6]);
+    f.multiplyScalar(0.95 + zufall() * 0.1);
+    for (const p of [a, b, c]) { ort.push(...p); farbe.push(f.r, f.g, f.b); }
+  };
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const p = (u, v) => pkt[(j + v) * (nx + 1) + i + u];
+    if (j % 2) { dreieck(p(0, 0), p(0, 1), p(1, 1)); dreieck(p(0, 0), p(1, 1), p(1, 0)); } else { dreieck(p(0, 0), p(0, 1), p(1, 0)); dreieck(p(1, 0), p(0, 1), p(1, 1)); }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(ort, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(farbe, 3));
+  geo.setAttribute('kante', new THREE.BufferAttribute(new Float32Array(ort.length).fill(9), 3));
+  geo.computeVertexNormals();
+  const o = new THREE.Mesh(geo, PAPIER); o.receiveShadow = true;
+  return o;
+}
+
+/** Band aus Papierstreifen entlang eines Weges. seiten: liefert die beiden Ränder an Wegpunkt i. */
+function band(pfad, rand, farbe, gut) {
+  const ort = [], bunt = [], f = new THREE.Color();
+  let vor = null, k = 0;
+  for (let i = 1; i < pfad.length - 1; i += 2) {
+    const a = pfad[i - 1], b = pfad[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = -(b.z - a.z) / l, nz = (b.x - a.x) / l;
+    const jetzt = rand(pfad[i], nx, nz, k++);
+    if (vor && (!gut || gut(vor, jetzt))) {
+      const [p, q] = vor, [r, s] = jetzt; f.set(farbe(k)).multiplyScalar(0.95 + zufall() * 0.1);
+      for (const v of [p, q, r, q, s, r]) { ort.push(...v); bunt.push(f.r, f.g, f.b); }
+    }
+    vor = jetzt;
+  }
+  return ort.length ? falte(new Float32Array(ort), new Float32Array(bunt)) : null;
 }
 
 // ---------- Die ganze Welt ----------
@@ -281,43 +306,25 @@ export function baueWelt(szene, welt) {
   const s = sonne.shadow; s.mapSize.set(2048, 2048); s.camera.left = -27; s.camera.right = 27; s.camera.top = 20; s.camera.bottom = -20; s.camera.near = 2; s.camera.far = 66; s.bias = -0.0006; s.normalBias = 0.03;
   g.add(sonne);
 
-  const bg = new THREE.PlaneGeometry(GR.b, GR.t, GR.b * 3, GR.t * 3); bg.rotateX(-Math.PI / 2);
-  const p = bg.attributes.position;
-  for (let i = 0; i < p.count; i++) p.setY(i, hoehe(p.getX(i), p.getZ(i)));
-  bg.computeVertexNormals();
-  // Steile Flanken werden felsig, Tiefen dunkler
-  const nn = bg.attributes.normal, farben = new Float32Array(p.count * 3), felsig = new Float32Array(p.count);
-  for (let i = 0; i < p.count; i++) {
-    const tief = 1 - 0.55 * glatt(2.3, 7, -p.getY(i)) - 0.12 * glatt(0.3, 2, -p.getY(i)), h = tief * (0.9 + 0.2 * rauschen(p.getX(i) * 0.9, p.getZ(i) * 0.9));
-    felsig[i] = glatt(0.08, 0.45, 1 - nn.getY(i)); farben.set([h, h, h], i * 3);
-  }
-  bg.setAttribute('color', new THREE.BufferAttribute(farben, 3)); bg.setAttribute('felsig', new THREE.BufferAttribute(felsig, 1));
-  const bilder = bodenBild(thema, kart, wegPunkte);
-  const erdreich = new THREE.MeshLambertMaterial({ map: bilder.bild, vertexColors: true, ...(bilder.glut ? { emissiveMap: bilder.glut, emissive: '#ffffff', emissiveIntensity: 1.6 } : {}) });
-  erdreich.onBeforeCompile = (sh) => {
-    sh.uniforms.felsFarbe = { value: new THREE.Color(thema.wand[1]) };
-    sh.vertexShader = 'attribute float felsig; varying float vFelsig;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvFelsig = felsig;');
-    sh.fragmentShader = 'uniform vec3 felsFarbe; varying float vFelsig;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, felsFarbe * (0.75 + 1.2 * dot(diffuseColor.rgb, vec3(0.333))), vFelsig);');
-  };
-  const boden = new THREE.Mesh(bg, erdreich);
-  boden.receiveShadow = true; g.add(boden);
+  const boden = papierBoden(thema); g.add(boden);
   const wasser = fluss(thema); g.add(wasser);
 
   const ort = (x, z, gr, mehr) => ({ x, z, g: gr, d: zufall() * 6.283, f: 0.82 + zufall() * 0.34, ...mehr });
   const ferne = (x, z) => kart.portale.every((q) => Math.hypot(x - q.x, z - q.z) > 2.6) && Math.hypot(x - kart.fest.x, z - kart.fest.z) > 5.6;
 
-  // Trittplatten auf dem Weg
-  const platte = new Bau().dazu(new THREE.CylinderGeometry(0.3, 0.33, 0.09, 6), thema.platte, [0, 0.02, 0], [1.15, 1, 0.85]).fertig(), platten = [];
-  for (const w of wegPunkte) for (let i = -1; i <= 1; i++) if (zufall() < 0.4) platten.push(ort(w.x + i * 0.46 * Math.abs(w.dz || 0) + (zufall() - 0.5) * 0.2, w.z + i * 0.46 * Math.abs(w.dx ?? 1) + (zufall() - 0.5) * 0.2, 0.6 + zufall() * 0.45, { y: TAL }));
-  streue(g, platte, platten, false);
-
-  // Felswände der Schlucht
-  const wand = new Bau().stein(0.5, thema.wand[0], [0, 0, 0], [1, 1.75, 0.8]).stein(0.34, thema.wand[1], [0.4, -0.45, 0.12], [1, 1.3, 0.9]).stein(0.26, thema.wand[2], [-0.36, 0.42, 0.05]).stein(0.18, thema.wand[1], [0.2, 0.55, 0.18]).fertig(), waende = [];
-  for (const pfad of pfade) for (let i = 1; i < pfad.length - 1; i++) for (const r of [-1, 1]) {
-    const a = pfad[i - 1], b = pfad[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, ab = 1.55 + zufall() * 0.22, x = pfad[i].x - (b.z - a.z) / l * r * ab, z = pfad[i].z + (b.x - a.x) / l * r * ab;
-    if ((i + r) % 2 === 0 && wegPunkte.every((q) => Math.hypot(q.x - x, q.z - z) > 1.45) && Math.hypot(x - kart.fest.x, z - kart.fest.z) > 3.2 && kart.portale.every((q) => Math.hypot(x - q.x, z - q.z) > 1.8)) waende.push(ort(x, z, 0.8 + zufall() * 0.35, { y: -0.98 - zufall() * 0.25, d: Math.atan2(b.x - a.x, b.z - a.z) + 1.571 + (zufall() - 0.5) * 0.7 }));
-  }
-  streue(g, wand, waende);
+  const lege = (geo, schatten = true) => { if (!geo) return; const o = new THREE.Mesh(geo, PAPIER); o.castShadow = schatten; o.receiveShadow = true; g.add(o); };
+  const frei2 = (p) => wegPunkte.every((q) => Math.hypot(q.x - p[0], q.z - p[2]) > 1.36) && Math.hypot(p[0] - kart.fest.x, p[2] - kart.fest.z) > 3.2 && kart.portale.every((q) => Math.hypot(p[0] - q.x, p[2] - q.z) > 1.7);
+  pfade.forEach((pfad, nr) => {
+    // Weg: zwei Lagen gerissenes Packpapier
+    const streifen = (breit, y, c) => band(pfad, (p, ux, uz) => { const w1 = breit + zufall() * 0.2, w2 = breit + zufall() * 0.2; return [[p.x + ux * w1, TAL + y, p.z + uz * w1], [p.x - ux * w2, TAL + y, p.z - uz * w2]]; }, (k) => c[k % c.length]);
+    lege(streifen(1.2, 0.04 + nr * 0.002, [thema.weg[0]]), false); lege(streifen(0.68, 0.075 + nr * 0.002, [thema.weg[1]]), false);
+    for (const r of [-1, 1]) {
+      const fuss = (p, ux, uz, k) => { const d = 1.5 + (k % 2) * 0.22; return [[p.x + ux * r * d, TAL, p.z + uz * r * d], [p.x + ux * r * (d + 0.06), 0.05, p.z + uz * r * (d + 0.06)]]; };
+      lege(band(pfad, fuss, (k) => thema.wand[k % 2], (a, b) => frei2(a[0]) && frei2(b[0])));
+      const lippe = (p, ux, uz, k) => { const d = 1.56 + (k % 2) * 0.22, a = 2.12 + zufall() * 0.12; return [[p.x + ux * r * d, 0.09, p.z + uz * r * d], [p.x + ux * r * a, 0.07, p.z + uz * r * a]]; };
+      lege(band(pfad, lippe, (k) => thema.flaechen[k % 2 ? 3 : 1], (a, b) => frei2(a[0]) && frei2(b[0])), false);
+    }
+  });
 
   // Bewuchs: dicht am Rand, licht im Feld
   const glueh = [], deko = DEKO[d.id](glueh);
@@ -338,7 +345,7 @@ export function baueWelt(szene, welt) {
   // Schwebende Inseln über dem Abgrund
   const inseln = [];
   if (thema.abgrund) {
-    const stein = new Bau().stein(0.8, thema.wand[1], [0, -0.5, 0], [1.3, 1.1, 1.1]).spitze(0.6, 1.4, thema.wand[0], 0.1, -1.5, 0, Math.PI).stein(0.6, thema.boden, [0, 0.15, 0], [1.6, 0.4, 1.4]).fertig();
+    const stein = new Bau().stein(0.8, thema.wand[1], [0, -0.5, 0], [1.3, 1.1, 1.1]).spitze(0.6, 1.4, thema.wand[0], 0.1, -1.5, 0, Math.PI).stein(0.6, thema.flaechen[0], [0, 0.15, 0], [1.6, 0.4, 1.4]).fertig();
     for (let i = 0; i < 60 && inseln.length < 14; i++) {
       const x = (zufall() - 0.5) * 66, z = (zufall() - 0.5) * 42; if (hoehe(x, z) > -8) continue;
       const o = new THREE.Mesh(stein, MATT); o.position.set(x, -2 - zufall() * 2.5, z); o.scale.setScalar(0.5 + zufall() * 1.1); o.castShadow = true; g.add(o); inseln.push({ o, y: o.position.y, w: zufall() * 6.28 });
@@ -350,13 +357,12 @@ export function baueWelt(szene, welt) {
   const fest = festung(thema); fest.scale.setScalar(1.15); fest.position.set(kart.fest.x, TAL, kart.fest.z); g.add(fest);
 
   // Runenkreise auf den Bauplätzen: Sockel, Steinring und ein leuchtendes Zeichen darin
-  const ring = new Bau().eckig(0.86, 0.95, 0.12, 12, thema.wand[1], 0, -0.02, 0);
-  for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; ring.stein(0.13, thema.wand[i % 3 ? 0 : 2], [Math.cos(a) * 0.84, 0.06, Math.sin(a) * 0.84], [1.2, 0.9, 1]); }
-  streue(g, ring.fertig(), kart.plaetze.map(([x, z], i) => ({ x, z, g: 1, y: 0, d: i, f: 1 })), true);
+  const ring = new Bau().eckig(0.92, 0.95, 0.16, 10, thema.wand[0], 0, 0.02, 0).eckig(0.74, 0.76, 0.07, 10, thema.platte, 0, 0.12, 0);
+  streue(g, ring.fertig(), kart.plaetze.map(([x, z], i) => ({ x, z, g: 1, y: 0.02, d: i, f: 1 })), true);
   const raute = new Bau();
   for (const [x1, y1, x2, y2] of RUNEN.leer) { const dx = x2 - x1, dy = y2 - y1; raute.kasten(Math.hypot(dx, dy) * 0.72 + 0.05, 0.02, 0.085, '#ffffff', ((x1 + x2) / 2 - 0.5) * 0.72, 0, ((y1 + y2) / 2 - 0.5) * 0.72, 0, -Math.atan2(dy, dx)); }
   const rauteGeo = raute.fertig();
-  const zeichen = kart.plaetze.map(([x, z]) => { const o = new THREE.Mesh(rauteGeo, new THREE.MeshBasicMaterial({ color: thema.kristall, transparent: true })); o.position.set(x, 0.07, z); g.add(o); return o; });
+  const zeichen = kart.plaetze.map(([x, z]) => { const o = new THREE.Mesh(rauteGeo, new THREE.MeshBasicMaterial({ color: thema.kristall, transparent: true })); o.position.set(x, 0.185, z); g.add(o); return o; });
 
   const luft = wetter(thema.wetter); g.add(luft);
 

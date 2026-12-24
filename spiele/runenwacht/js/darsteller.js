@@ -3,6 +3,7 @@ import * as THREE from '../three.module.min.js';
 import { GEGNER, ARTEN, LINIEN } from './daten.js';
 import { wesenModell, heldFigur, turmFigur, MATT, GLUT, Bau } from './figuren.js';
 import { hoehe, TAL } from './welt.js';
+const GROSS = 1.3; // die feinen Glieder brauchen etwas Größe, um auf dem Feld zu lesen
 
 const M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(), F = new THREE.Color();
 const EINS = new THREE.Vector3(1, 1, 1), VOR = new THREE.Vector3(0, 0, 1);
@@ -100,7 +101,7 @@ export class Darsteller {
   }
   setzeWesen(art, x, y, z, blick, gang, kipp, ton, gross = 1, schlag = 0) {
     const g = this.gruppe(art); if (g.i >= g.max) return;
-    const i = g.i++, m = g.m, s = m.gross * gross;
+    const i = g.i++, m = g.m, s = m.gross * gross * GROSS;
     M.compose(P.set(x, y, z), Q.setFromEuler(E.set(kipp, blick, 0, 'YXZ')), S.set(s, s, s));
     g.r.setMatrixAt(i, M); g.g.setMatrixAt(i, M); g.r.setColorAt(i, ton);
     for (const k of [0, 1]) {
@@ -260,7 +261,7 @@ export class Darsteller {
       if (g.gefroren > 0) f.setze(z.x, h + 0.5 * gr, z.z, 0.75 * gr, farbe('#7fd8ff'), 0.45);
       if (g.betaeubt > 0) for (let i = 0; i < 3; i++) { const a = this.zeit * 5 + i * 2.1; f.setze(z.x + Math.cos(a) * 0.28 * gr, h + 1.3 * gr, z.z + Math.sin(a) * 0.28 * gr, 0.1, farbe('#ffe93f'), 1); }
       if (g.leben < g.max && nb < MAXG && !def.boss) {
-        const b = 0.62 * Math.sqrt(gr), v = Math.max(0, g.leben / g.max), y = h + 1.42 * gr, q = this.kamera.quaternion;
+        const b = 0.62 * Math.sqrt(gr), v = Math.max(0, g.leben / g.max), y = h + flug + ((wesenModell(g.art).hoch || 1.3) * GROSS + 0.14) * gr, q = this.kamera.quaternion;
         this.balkenH.setMatrixAt(nb, M.compose(P.set(z.x, y, z.z), q, S.set(b + 0.06, 0.13, 1)));
         P.set(-(1 - v) * b / 2, 0, 0.01).applyQuaternion(q).add(S.set(z.x, y, z.z)); this.balken.setMatrixAt(nb, M.compose(P, q, S.set(Math.max(0.001, b * v), 0.075, 1)));
         this.balken.setColorAt(nb, farbe(v > 0.5 ? '#8fdc4a' : v > 0.25 ? '#ffc23a' : '#ff5a3a')); nb++;
@@ -314,7 +315,7 @@ export class Darsteller {
 
   heldZeigen(sp, dt, spielDt) {
     const name = sp.klasse + sp.held.rang + sp.held.weg;
-    if (this.held?.name !== name) { if (this.held) this.szene.remove(this.held.f); const f = heldFigur(sp.klasse, sp.held.rang, sp.held.weg); this.szene.add(f); this.held = { name, f, gang: 0, schlag: 0, blick: sp.held.blick, licht: f.userData.licht }; }
+    if (this.held?.name !== name) { if (this.held) this.szene.remove(this.held.f); const f = heldFigur(sp.klasse, sp.held.rang, sp.held.weg); f.scale.multiplyScalar(GROSS); this.szene.add(f); this.held = { name, f, gang: 0, schlag: 0, blick: sp.held.blick, licht: f.userData.licht }; }
     const h = sp.held, d = this.held, { leib, beine, arm } = d.f.userData;
     d.blick = winkelZu(d.blick, h.blick, dt * 13); const boden = hoehe(h.x, h.z); d.y = (d.y ?? boden) + (boden - (d.y ?? boden)) * Math.min(1, dt * 14); d.f.position.set(h.x, d.y, h.z); d.f.rotation.y = d.blick;
     if (h.geht) d.gang += spielDt * 13; else d.gang = winkelZu(d.gang, 0, dt * 10);
@@ -326,8 +327,8 @@ export class Darsteller {
     if (sp.held.rang >= 5 && Math.random() < dt * 12) this.funken.neu({ x: h.x + wuerfel(-0.5, 0.5), y: d.y + 0.1, z: h.z + wuerfel(-0.5, 0.5), vy: wuerfel(0.8, 1.6), c: farbe(d.licht), g: 0.08, dauer: 0.9 });
     this.heldkreis.visible = true; this.heldkreis.position.y = d.y + 0.07; this.heldkreis.position.x = h.x; this.heldkreis.position.z = h.z;
     this.gehziel.visible = !!h.ziel; if (h.ziel) { this.gehziel.position.y = hoehe(h.ziel.x, h.ziel.z) + 0.1; this.gehziel.position.x = h.ziel.x; this.gehziel.position.z = h.ziel.z; this.gehziel.scale.setScalar(1 + Math.sin(this.zeit * 8) * 0.12); }
-    if (sp.klasse === 'magierin') this.funken.setze(h.x + Math.sin(d.blick + 0.9) * 0.36, d.y + 1.58, h.z + Math.cos(d.blick + 0.9) * 0.36, 0.3, farbe('#ff9a3a'), 0.8);
-    if (sp.klasse === 'hexer') this.funken.setze(h.x + Math.sin(d.blick - 0.9) * 0.36, d.y + 0.55, h.z + Math.cos(d.blick - 0.9) * 0.36, 0.28, farbe('#a8ff5a'), 0.7);
+    const q = d.f.userData.m.funke; // Glut in der Hand, Licht in der Stabkugel
+    if (q) { const k = d.f.scale.x, c = Math.cos(d.blick), si = Math.sin(d.blick); this.funken.setze(h.x + (q[0] * c + q[2] * si) * k, d.y + q[1] * k, h.z + (q[2] * c - q[0] * si) * k, 0.45, farbe(sp.klasse === 'magierin' ? (sp.held.weg === 'kryo' ? '#7ad0ff' : '#ff9a3a') : (sp.held.weg ? d.licht : '#c060ff')), 0.45); }
   }
   zeigeWahl(platz, weite) {
     this.wahl.visible = platz >= 0; this.weite.visible = this.weiteFlaeche.visible = platz >= 0 && weite > 0; if (platz < 0) return;

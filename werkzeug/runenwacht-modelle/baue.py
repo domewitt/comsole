@@ -36,6 +36,17 @@ def roh(netz):
     return ([(tuple(e[0]), tuple(e[1]), tuple(e[2]), e[3]) for e in netz.ecken], netz.tris)
 
 
+LEUCHTEND = ('g', 'ag', 'glut', 'kopfGlut', 'krone')
+
+
+def daempfe(netze):
+    """Das Spiel hellt Leuchtendes kräftig auf, darum hier dunkler: so bleibt die Farbe satt und die Falten sichtbar."""
+    for name, netz in netze.items():
+        if name in LEUCHTEND:
+            for e in netz.ecken:
+                e[2] = [c * 0.56 for c in e[2]]
+
+
 def baue_figur(f):
     n = f.netze()
     m = f.meta
@@ -47,65 +58,50 @@ def baue_figur(f):
         orte += [(n['b'], Vector((bx, by, 0)))]
     else:
         orte += [(n['b'], Vector((bx, by, 0))), (n['b'], Vector((-bx, by, 0)))]
-    formen.backe(orte, boden=not m.get('fluegel'), weite=0.34, staerke=0.66)
+    formen.backe(orte, boden=not m.get('fluegel'), weite=0.3, staerke=0.4)
+    m['hoch'] = round(max([e[0].y for e in n['r'].ecken] or [1.2]), 2)
+    daempfe(n)
     return {k: roh(v) for k, v in n.items()}
 
 
-def baue_turm(t):
-    n = t.netze()
-    formen.backe([(n['basis'], Vector()), (n['kopf'], Vector((0, t.meta['kopfY'], 0)))], boden=True, weite=0.45, staerke=0.62)
+def baue_turm(t, gross):
+    n = t.netze(gross)
+    formen.backe([(n['basis'], Vector()), (n['kopf'], Vector((0, t.meta['kopfY'], 0)))], boden=True, weite=0.4, staerke=0.38)
+    daempfe(n)
     return {k: roh(v) for k, v in n.items()}
 
 
-def baue_schmuck(s, dunkel=0.5):
+def baue_schmuck(s):
     n = s.netze()
-    matt = [v for k, v in n.items() if k in ('r', 'basis')]
-    formen.backe([(v, Vector()) for v in matt], boden=False, weite=0.25, staerke=dunkel)
+    daempfe(n)
     return {k: roh(v) for k, v in n.items()}
-
-
-TURM = 0.6  # Türme sieht man meist klein, und es stehen bis zu 44 davon
-
-
-def turmschmuck(fn, licht):
-    formen.DETAIL = TURM
-    return fn(licht)
 
 
 def alles():
     """Liste (Name, Bauanleitung). Die Anleitung liefert (Teile, Meta)."""
     l = []
 
-    def figur(name, fn, detail):
+    def figur(name, fn):
         def los():
-            formen.DETAIL = detail
             f = fn()
-            if detail < 1:
-                f.ziel = tuple(round(z * 0.8) for z in f.ziel)
             return baue_figur(f), f.meta
         l.append((name, los))
 
     for name, fn in figuren.GEGNER.items():
-        figur(name, fn, 0.62)
+        figur(name, fn)
     for name, (fn, wege) in figuren.HELDEN.items():
-        figur(name, fn, 1.0)
-        halter = fn().meta['halter']
-        l.append((name + '_2', lambda h=halter: (baue_schmuck(figuren.rang2(h)), {})))
-        for w in wege:
-            l.append((f'{name}_3{w}', lambda h=halter, w=w: (baue_schmuck(figuren.rang3(h, w)), {})))
-            l.append((f'{name}_4{w}', lambda h=halter, w=w, k=name: (baue_schmuck(figuren.rang4(h, k, w)), {})))
-            l.append((f'{name}_5{w}', lambda w=w: (baue_schmuck(figuren.rang5(w)), {})))
+        for rang, weg in [(1, None), (2, None)] + [(r, w) for w in wege for r in (3, 4, 5)]:
+            figur(f'{name}_{rang}{weg or ""}', lambda fn=fn, rang=rang, weg=weg: fn(rang, weg))
     for linie, fn in tuerme.BAUTEN.items():
         for stufe, zw in [(0, None), (1, None)] + [(s, z) for z in tuerme.ZWEIGE[linie] for s in (2, 3)]:
             def los(fn=fn, stufe=stufe, zw=zw):
-                formen.DETAIL = TURM
                 t = tuerme.Turm()
                 fn(t, stufe, zw)
-                return baue_turm(t), t.meta
+                return baue_turm(t, 1.4 if stufe < 2 else 1.28), t.meta
             l.append((f'turm_{linie}{stufe}{zw or ""}', los))
     for linie, licht in (('bogen', '#e8c87a'), ('feuer', '#ff8a3a'), ('frost', '#8ae0ff'), ('blitz', '#ffe95a'), ('chaos', '#c46bff')):
-        l.append((f'pfosten_{linie}', lambda c=licht: (baue_schmuck(turmschmuck(tuerme.pfosten, c)), {})))
-        l.append((f'meister_{linie}', lambda c=licht: (baue_schmuck(turmschmuck(tuerme.meister, c)), {})))
+        l.append((f'pfosten_{linie}', lambda c=licht: (baue_schmuck(tuerme.pfosten(c)), {})))
+        l.append((f'meister_{linie}', lambda c=licht: (baue_schmuck(tuerme.meister(c)), {})))
     return l
 
 
@@ -162,7 +158,6 @@ def main():
         if nur and name in lager and not any(n in name for n in nur):
             continue
         t = time.time()
-        formen.DETAIL = 1.0
         formen.zufall.seed(zlib.crc32(name.encode()))  # jedes Modell für sich gleich, egal in welcher Reihenfolge
         lager[name] = los()
         dreiecke = sum(len(v[1]) for v in lager[name][0].values())
