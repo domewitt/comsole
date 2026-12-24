@@ -48,9 +48,10 @@ const federn = t => 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2;
 export class Figur {
   constructor() {
     this.wurzel = new THREE.Group(); const g = this.geo = new THREE.BufferGeometry(); this.pos = new Float32Array(N * 9); g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N * 9), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV.flat(), 2));
-    this.netz = new THREE.Mesh(g, papier('#b5301f')); this.netz.castShadow = this.netz.receiveShadow = true; this.netz.frustumCulled = false; this.wurzel.add(this.netz); this.alt = null; this.t = 1; this.g = 'mensch'; this.dauer = .36; this.gier = 0; this.p = { g: 0, l: 0, duck: 0, h: false, zeit: 0, roll: 0, fl: .3, fest: 0, saat: 5, q: 0 }; this.neig = 0; this.schlag = 0;
+    this.netz = new THREE.Mesh(g, papier('#b5301f')); this.netz.castShadow = this.netz.receiveShadow = true; this.netz.frustumCulled = false; this.netz.material.polygonOffset = true; this.netz.material.polygonOffsetFactor = this.netz.material.polygonOffsetUnits = 1;
+    const l = new THREE.BufferGeometry(); l.setAttribute('position', g.attributes.position); l.setIndex(Array.from({ length: N }, (_, i) => [0, 1, 1, 2, 2, 0].map(k => i * 3 + k)).flat()); const kante = new THREE.LineSegments(l, new THREE.LineBasicMaterial({ color: '#ffe9dc', transparent: true, opacity: .26 })); kante.frustumCulled = false; this.netz.add(kante); this.wurzel.add(this.netz); this.alt = null; this.t = 1; this.g = 'mensch'; this.dauer = .36; this.gier = 0; this.p = { g: 0, l: 0, duck: 0, h: false, zeit: 0, roll: 0, fl: .3, fest: 0, saat: 5, q: 0 }; this.neig = 0; this.schlag = 0;
   }
-  verwandle(g) { this.alt = Float32Array.from(this.pos); this.g = g; this.t = 0; this.dauer = g === 'quatsch' ? .22 : .36; this.p.saat = 3 + (Math.random() * 900 | 0); this.p.q = 0; }
+  verwandle(g) { this.alt = Float32Array.from(this.pos); this.g = g; this.t = 0; this.dauer = g === 'quatsch' ? .3 : .46; this.p.saat = 3 + (Math.random() * 900 | 0); this.p.q = 0; }
   bewege(dt, k, dreh = 0) {
     const p = this.p; p.zeit += dt; p.q += dt; p.h = !k.boden; const lauf = klemme(abs(k.vx) / 3.5) * (k.boden ? 1 : 0); p.l = mische(p.l, lauf, 1 - Math.exp(-dt * 14)); p.g += dt * (4 + abs(k.vx) * (this.g === 'klein' ? 5.2 : 2.3)); if (k.boden && k.wucht > 3) { p.duck = klemme(k.wucht / 11); k.wucht = 0; } p.duck *= Math.exp(-dt * 9);
     p.roll = k.roll * k.blick; p.fest = Math.max(0, p.fest - dt * 1.6); p.zuend = k.zuend > 0; p.brennt = k.brennt > 0; this.schlag += dt * (k.flattert ? 15 : 4); p.fl = k.flattert ? .15 + sin(this.schlag) * .75 : .62 + sin(this.schlag) * .08;
@@ -61,4 +62,10 @@ export class Figur {
     const g = this.geo.attributes.normal.array; for (let i = 0; i < N; i++) { const o = i * 9, ux = P[o + 3] - P[o], uy = P[o + 4] - P[o + 1], uz = P[o + 5] - P[o + 2], vx = P[o + 6] - P[o], vy = P[o + 7] - P[o + 1], vz = P[o + 8] - P[o + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.hypot(x, y, z) || 1; for (let c = 0; c < 3; c++) { g[o + c * 3] = x / l; g[o + c * 3 + 1] = y / l; g[o + c * 3 + 2] = z / l; } }
     this.geo.attributes.position.needsUpdate = this.geo.attributes.normal.needsUpdate = true;
   }
+}
+
+// Kleines Bild einer Gestalt für das Faltblatt, aus denselben Dreiecken wie die Figur
+export function zeichnung(g) {
+  const p = { g: 0, l: 0, duck: 0, h: /flieger|kranich|pfeil/.test(g), zeit: 0, roll: 0, fl: .62, fest: 0, saat: 5, q: 0 }, w = -.42, D = ([x, y, z]) => { const a = x * cos(w) + z * sin(w), b = -x * sin(w) + z * cos(w); return [a, -y + b * .16, b + y * .16]; }, l = FORM[g](p).map(t => t.map(D)), xs = l.flat().map(q => q[0]), ys = l.flat().map(q => q[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), b = Math.max(...xs) - x0, h = Math.max(...ys) - y0, s = Math.max(b, h) * 1.08;
+  return `<svg viewBox="${[x0 - (s - b) / 2, y0 - (s - h) / 2, s, s].map(v => v.toFixed(3)).join(' ')}" aria-hidden="true">` + l.sort((a, b) => a[0][2] + a[1][2] + a[2][2] - b[0][2] - b[1][2] - b[2][2]).map(([a, b, c]) => { const u = [b[0] - a[0], a[1] - b[1], b[2] - a[2]], v = [c[0] - a[0], a[1] - c[1], c[2] - a[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], m = Math.hypot(...n) || 1, rot = n[2] > 0, k = rot ? 1 : -1, hell = klemme(.5 + (n[0] * .25 + n[1] * .5 + n[2] * .35) * k / m * .6), f = (rot ? [[122, 26, 16], [226, 74, 54]] : [[196, 192, 182], [250, 248, 243]]); return `<path d="M${[a, b, c].map(q => q[0].toFixed(3) + ' ' + q[1].toFixed(3)).join('L')}Z" fill="rgb(${f[0].map((q, i) => mische(q, f[1][i], hell) | 0)})"/>`; }).join('') + '</svg>';
 }

@@ -1,4 +1,4 @@
-// Die Strecke: ein Schreibtisch in groß. Reine Zahlen, kein Zeichnen.
+// Die Strecke durch die Papierwelt. Reine Zahlen, kein Zeichnen.
 // Blöcke: links, rechts, unten, oben, Art
 export const BLOECKE = [
   [-16, -9, -9, 9, 'buch'], [-9, 26, -9, 0, 'tisch'], [1.6, 2.7, 0, .62, 'gummi'],

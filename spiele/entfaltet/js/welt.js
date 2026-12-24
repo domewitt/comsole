@@ -1,25 +1,34 @@
-// Der Schreibtisch: Bücher, Papier, Radiergummi und Stifte in groß. Rot ist nur die Figur.
+// Die Welt: weißes, gefaltetes Papier und viel Ruhe. Rot ist nur die Figur und was zu ihr gehört, blau ist, was sich bewegt.
 import * as THREE from '../three.module.min.js';
-import { papier, zufall, mische } from './papier.js';
+import { Bogen, papier, mische, zufall } from './papier.js';
 import { BLOECKE, STELLEN, ZIEL } from './level.js';
-const FARBEN = ['#38606a', '#c2963f', '#5d6f5a', '#d8d0bf', '#42506b', '#8b7a66', '#a9b3ae'], HINTEN = -2.6, VORN = 1.35;
 export class Welt {
-  constructor(s) {
-    this.g = new THREE.Group(); s.add(this.g); this.mat = {}; this.topf = {}; this.zeit = 0; const r = this.r = zufall(41); this.seiten = papier('#e4dfd1', '#e4dfd1');
-    for (const [x1, x2, y1, y2, art] of BLOECKE) { if (art === 'tisch') this.kasten(x1, x2, y1, y2, '#8f7a62', -7, 1.9); else if (art === 'brett') this.kasten(x1, x2, y1, y2, '#8f7a62', -5, 1.6); else if (art === 'gummi') { this.kasten(x1, mische(x1, x2, .62), y1, y2, '#e9e4d8', -.9, .9); this.kasten(mische(x1, x2, .62), x2, y1, y2, '#4a6f8a', -.9, .9); } else this.stapel(x1, x2, y1, y2); if (art === 'dach') this.stuetze(x1, x2, y1); }
-    this.fliesen = Array.from({ length: 25 }, (_, i) => { const m = new THREE.Mesh(new THREE.BoxGeometry(.97, .05, 1.9), this.stoff(i % 5 === 2 ? '#e3c25d' : '#efebdf')); m.castShadow = m.receiveShadow = true; m.userData.dreh = (r() - .5) * .9; this.g.add(m); return m; });
-    this.stellen = STELLEN.map(p => { const m = new THREE.Mesh(new THREE.PlaneGeometry(.62, .62, 1, 1), papier('#e3b93c')); m.castShadow = true; m.position.set(p.x, p.y + .85, 0); this.g.add(m); return m; });
-    this.ferne(); this.verbinde(); // Am Ziel liegt der Schnipsel, der dir fehlt
-    this.schnipsel = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([[-.2, -.2], [.18, -.22], [.24, .02], [.1, .06], [.16, .2], [-.05, .13], [-.22, .21]].map(p => new THREE.Vector2(...p)))), papier('#b5301f')); this.schnipsel.position.set(ZIEL, 17.7, 0); this.schnipsel.castShadow = true; this.g.add(this.schnipsel);
+  constructor(szene) {
+    this.g = new THREE.Group(); szene.add(this.g); this.zeit = 0; this.weiss = papier('#d9d7cf', '#cfcdc6'); this.blau = papier('#2c4a7c', '#ebe8df'); this.rot = papier('#b5301f'); this.kante = new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: .35 }); this.bloecke(); this.ferne();
+    const r = zufall(41); this.fliesen = Array.from({ length: 25 }, (_, i) => { const b = new Bogen(50 + i), m = new THREE.Group(); b.vier([-.48, 0, .95], [0, .02, .95], [0, .02, -.95], [-.48, 0, -.95], [0, 1, 0], .006).vier([0, .02, .95], [.48, 0, .95], [.48, 0, -.95], [0, .02, -.95], [0, 1, 0], .006).vier([-.48, 0, .95], [.48, 0, .95], [.46, -.07, .9], [-.46, -.07, .9], [0, 0, 1], .004); m.add(b.netz(this.blau, this.kante)); m.userData.dreh = (r() - .5) * .9; this.g.add(m); return m; });
+    // Gelernt wird an einem Blatt mit Faltlinien
+    this.stellen = STELLEN.map(s => { const b = new Bogen(s.x | 0), a = .27; for (const [p, q] of [[[-a, a], [a, a]], [[a, a], [a, -a]], [[a, -a], [-a, -a]], [[-a, -a], [-a, a]]]) b.tri([0, 0, .03], [...p, 0], [...q, 0], [0, 0, 1], .02); const m = b.netz(this.rot, this.kante); m.position.set(s.x, s.y + .85, 0); this.g.add(m); return m; });
+    // Am Ziel liegt der Schnipsel, der dir fehlt
+    const b = new Bogen(9), P = [[-.2, -.2], [.18, -.22], [.24, .02], [.1, .06], [.16, .2], [-.05, .13], [-.22, .21]]; P.forEach((p, i) => b.tri([0, 0, .03], [...p, 0], [...P[(i + 1) % P.length], 0], [0, 0, 1], .02)); this.schnipsel = b.netz(this.rot, this.kante); this.schnipsel.position.set(ZIEL, 17.7, 0); this.g.add(this.schnipsel);
+    // Ein paar Papierflocken treiben langsam vorbei
+    const n = 34, m = this.flocken = new THREE.InstancedMesh(new THREE.PlaneGeometry(.075, .05), new THREE.MeshStandardMaterial({ color: '#f4f2ec', side: THREE.DoubleSide, roughness: 1 }), n); m.frustumCulled = false; this.g.add(m); this.f = Array.from({ length: n }, () => ({ a: r(), b: r(), c: r(), d: r() })); this.o = new THREE.Object3D();
   }
-  stoff(f) { return this.mat[f] ??= papier(f, f); }
-  // Alles Feste wird gesammelt und am Ende je Farbe zu einem Netz verbunden, das spart dem Handy Arbeit
-  kasten(x1, x2, y1, y2, f, z1 = HINTEN, z2 = VORN, mat, schatten = true) { const geo = new THREE.BoxGeometry(x2 - x1, y2 - y1, z2 - z1).translate((x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2), u = geo.attributes.uv, q = geo.attributes.position, n = geo.attributes.normal; for (let i = 0; i < u.count; i++) u.setXY(i, (Math.abs(n.getX(i)) > .5 ? q.getZ(i) : q.getX(i)) * .4, (Math.abs(n.getY(i)) > .5 ? q.getZ(i) : q.getY(i)) * .4); const M = mat || this.stoff(f), t = this.topf, k = M.uuid + schatten, o = t[k] ??= { M, schatten, p: [], n: [], u: [], i: [] }, v = o.p.length / 3; for (const w of q.array) o.p.push(w); for (const w of n.array) o.n.push(w); for (const w of u.array) o.u.push(w); for (const w of geo.index.array) o.i.push(w + v); geo.dispose(); }
-  verbinde() { for (const o of Object.values(this.topf)) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(o.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(o.u, 2)); g.setIndex(o.i); const m = new THREE.Mesh(g, o.M); m.castShadow = o.schatten; m.receiveShadow = true; this.g.add(m); } this.topf = {}; }
-  // Stapel liegender Bücher. Die Kanten bleiben gerade, nur nach vorn liegen sie ungleich
-  stapel(x1, x2, y1, y2) { let y = y2, i = this.r() * 7 | 0; while (y > y1 + .01) { let h = .55 + this.r() * .75; if (y - h < y1 + .5) h = y - y1; const f = FARBEN[i++ % FARBEN.length], z = VORN - this.r() * .3, d = Math.min(.09, h * .16); this.kasten(x1, x2, y - d, y, f, HINTEN, z); this.kasten(x1, x2, y - h, y - h + d, f, HINTEN, z); this.kasten(x1, x1 + .12, y - h + d, y - d, f, HINTEN, z); this.kasten(x1 + .12, x2 - .03, y - h + d, y - d, '', HINTEN, z - .1, this.seiten); for (let k = 1; k < h / .12; k++) if (this.r() < .4) this.kasten(x1 + .12, x2 - .03, y - h + d + k * .1, y - h + d + k * .1 + .008, '#c9c2b0', z - .11, z - .095); y -= h; if (y < -12) break; } }
-  stuetze(x1, x2, y) { let u = -9; for (const b of BLOECKE) if (b[4] !== 'dach' && b[4] !== 'brett' && b[0] < (x1 + x2) / 2 && b[1] > (x1 + x2) / 2 && b[3] <= y + .01) u = Math.max(u, b[3]); this.kasten(x1 + .15, x2 - .15, u, y, '#6e6a60', HINTEN, -1.5); }
-  ferne() { const f = '#b4b1a8', t = (x, w, h, z, y = -9) => { this.kasten(x - w / 2, x + w / 2, y, h, f, z - 2, z, null, false); }; const r = this.r; for (let i = 0; i < 30; i++) { const x = -20 + i * 7.6 + r() * 3, b = Math.max(0, (x - 60) / 9), h = b + 3 + r() * 9; t(x, 1.6 + r() * 3, h, -8 - r() * 7); }
-    for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(.32, .32, 13, 6), this.stoff(['#c2963f', '#38606a', '#8b7a66'][i % 3])); m.position.set(4 + i * 16 + r() * 5, 2 + Math.max(0, i * 16 - 60) / 9, -6 - r() * 3); m.rotation.set((r() - .5) * .2, r(), (r() - .5) * .5); m.receiveShadow = true; this.g.add(m); } }
-  bild(dt, k, gelernt, ende) { this.zeit += dt; const t = this.zeit; this.stellen.forEach((m, i) => { m.visible = i >= gelernt; m.rotation.set(.1 * Math.sin(t * 1.3), Math.sin(t * .9 + i) * .7, .12 * Math.sin(t * 1.1 + 1)); m.position.y = STELLEN[i].y + .85 + Math.sin(t * 1.7) * .06; }); this.schnipsel.visible = !ende; this.schnipsel.rotation.set(0, Math.sin(t) * .6, t * .4); this.schnipsel.position.y = 17.7 + Math.sin(t * 1.7) * .07; this.fliesen.forEach((m, i) => { const f = k.fliesen[i]; m.position.set(f.x + .5, f.y - .025 + f.dy, -.1); m.rotation.set(-f.dy * .1 * m.userData.dreh, 0, f.dy * .22 * m.userData.dreh); m.visible = f.dy > -30; }); }
+  // Blöcke mit geknickten Fronten. Was hängt, steht vorn weniger über, damit man darunter hineinsieht
+  bloecke() {
+    const b = new Bogen(12); for (const [x1, x2, y1, y2, art] of BLOECKE) {
+      const hoch = y2 - y1, V = art === 'dach' ? .75 : art === 'gummi' ? .8 : 1.7, H = art === 'gummi' ? -.9 : -3.6, n = Math.max(1, Math.round((x2 - x1) / 2.1)), r = i => Math.abs(Math.sin(i * 12.9 + x1) * 43.7) % 1, X = i => mische(x1, x2, i / n) + (i && i < n ? (r(i) - .5) * .8 : 0), Z = i => V + (i % 2 ? .2 : -.1), unten = Math.max(y1, y2 - 14), knick = i => mische(y2, unten, .25 + r(i + 3) * .4), t = Math.min(.16, hoch * .1);
+      for (let i = 0; i < n; i++) { const a = X(i), c = X(i + 1), z = Z(i), w = Z(i + 1), k = knick(i), q = knick(i + 1); b.vier([a, y2, z], [c, y2, w], [c, y2, H], [a, y2, H], [0, 1, 0], .004).vier([a, y2, z], [c, y2, w], [c, q, w + t], [a, k, z + t], [0, 0, 1], .008).vier([a, k, z + t], [c, q, w + t], [c, unten, w], [a, unten, z], [0, 0, 1], .008); if (y1 > -8) b.vier([a, y1, z], [c, y1, w], [c, y1, H], [a, y1, H], [0, -1, 0], .004); }
+      for (const [x, d, i] of [[x1, -1, 0], [x2, 1, n]]) b.vier([x, y2, Z(i)], [x, y2, H], [x, unten, H], [x, unten, Z(i)], [d, 0, 0], .006);
+    } this.g.add(b.netz(this.weiss, this.kante));
+  }
+  // Große, blasse Papierberge. Sie steigen mit dem Weg an
+  ferne() {
+    const b = new Bogen(77), r = zufall(5); for (let i = 0; i < 34; i++) { const x = -26 + i * 7.2 + r() * 4, auf = Math.max(0, Math.min(16, (x - 60) / 7.5)), z = -10 - r() * 12, h = auf + 5 + r() * 9, w = 4 + r() * 5, y = auf - 14, s = [x + (r() - .5) * 3, h, z]; b.tri(s, [x - w, y, z + 1], [x + w * .15, y, z + 4], [-.5, .3, 1], .01).tri(s, [x + w * .15, y, z + 4], [x + w, y, z], [1, .3, .6], .01); } const m = b.netz(this.weiss, this.kante); m.castShadow = false; this.g.add(m);
+  }
+  bild(dt, k, gelernt, ende) {
+    this.zeit += dt; const t = this.zeit; this.stellen.forEach((m, i) => { m.visible = i >= gelernt; m.rotation.set(0, Math.sin(t * .7 + i) * .55, .08 * Math.sin(t * .9)); m.position.y = STELLEN[i].y + .85 + Math.sin(t * 1.3) * .05; });
+    this.schnipsel.visible = !ende; this.schnipsel.rotation.set(0, Math.sin(t * .7) * .6, t * .2); this.schnipsel.position.y = 17.7 + Math.sin(t * 1.3) * .06;
+    this.fliesen.forEach((m, i) => { const f = k.fliesen[i]; m.position.set(f.x + .5, f.y - .02 + f.dy, -.1); m.rotation.set(-f.dy * .1 * m.userData.dreh, 0, f.dy * .22 * m.userData.dreh); m.visible = f.dy > -30; });
+    this.f.forEach((s, i) => { const o = this.o, B = 24, x = k.x - B / 2 + (((s.a * B - t * .22 - k.x) % B) + B) % B, H = 12, y = k.y - 4 + (((s.b * H - t * .16 - k.y) % H) + H) % H; o.position.set(x, y, -2.6 + s.d * 3); o.rotation.set(t * (.4 + s.c) + i, t * .6 * s.d + i, 0); o.updateMatrix(); this.flocken.setMatrixAt(i, o.matrix); }); this.flocken.instanceMatrix.needsUpdate = true;
+  }
 }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Entfaltet</title>
-<meta name="claude:search" content="3D-Abenteuer von der Seite: Ein Männchen aus rotem Papier faltet sich blitzschnell in Frosch, Papierflieger, Pfeil, Reifen, Rakete oder Kranich, um über einen riesigen Schreibtisch zu kommen. Fünf Techniken, neun Gestalten, falsche Faltungen werden Quatsch. Spielbar mit Finger, Tastatur und Controller.">
+<meta name="claude:search" content="3D-Abenteuer von der Seite: Ein Männchen aus rotem Papier faltet sich blitzschnell in Frosch, Papierflieger, Pfeil, Reifen, Rakete oder Kranich, um durch eine stille Welt aus weißem Papier zu kommen. Fünf Techniken, neun Gestalten, falsche Faltungen werden Quatsch. Spielbar mit Finger, Tastatur und Controller.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 /* Helles Papier, dunkle Schrift. Rot gehört der Figur und dem, was gerade gefaltet ist. In hell und dunkel gleich. */
@@ -17,32 +17,37 @@ button{font:inherit;font-weight:500;color:var(--tinte);background:var(--blatt);b
 button:focus-visible{outline:2px solid var(--rot);outline-offset:3px}button.haupt{background:var(--tinte);color:#fff}
 .lage{position:fixed;inset:0;padding:max(16px,3vh) max(16px,4vw);display:flex;pointer-events:none}.lage button,.zettel{pointer-events:auto}
 #titel{flex-direction:column;justify-content:flex-end;gap:10px;align-items:center;text-align:center}#titel div{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:8px}
-#buch{flex-direction:column;justify-content:flex-end;gap:10px;align-items:center;text-align:center}#seiten{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;width:min(100%,780px)}#seiten button{padding:8px 4px;font-size:15px;line-height:1.2}#seiten .an{box-shadow:inset 0 0 0 2px var(--rot)}#seiten .leer{background:#f4f3ef66;box-shadow:none;border:1.5px dashed #25282a66}
+#buch{align-items:center;justify-content:center;background:#c9cac6b3}
+/* Das Faltblatt: ein Bogen mit sichtbaren Knicken. Leere Felder sind nur vorgezeichnet */
+#bogen{pointer-events:auto;width:min(100%,680px);max-height:100%;padding:20px;display:grid;gap:12px;box-shadow:0 10px 40px #0003;background:linear-gradient(90deg,#0000 calc(50% - 1px),#00000014 50%,#fff8 calc(50% + 1px),#0000 calc(50% + 2px)),linear-gradient(#0000 calc(50% - 1px),#00000014 50%,#fff8 calc(50% + 1px),#0000 calc(50% + 2px)),linear-gradient(100deg,#f7f6f2 50%,#efede7 50%)}
+#kopf{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:start;min-height:52px}#btext{grid-column:1;grid-row:2;font-size:16px}#bzu{grid-row:1/3;grid-column:2}
+#techniken,#seiten{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}#bogen .feldchen button{padding:6px 2px;font-size:14px;line-height:1.15;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:clamp(58px,14vh,104px);background:#ffffff80;box-shadow:none}#seiten svg{height:clamp(30px,8vh,64px);width:auto;max-width:90%}#techniken svg{height:30px}
+#bogen .feldchen .an{box-shadow:inset 0 0 0 2px var(--rot)}#bogen .feldchen .leer{background:none;border:1.5px dashed #25282a55;font-size:18px;color:#25282a99}
 #menue,#ende{background:#c9cac6aa;align-items:center;justify-content:center}.zettel{background:var(--blatt);padding:24px;width:min(100%,380px);display:grid;gap:10px;box-shadow:0 10px 40px #0003;max-height:100%}
 #spiel{position:fixed;inset:0;pointer-events:none}#spiel button{pointer-events:auto}#bmenue{position:absolute;top:12px;right:12px;width:46px;padding:0;background:#f4f3efcc}
-#kette{position:absolute;top:14px;left:16px;display:flex;align-items:center;gap:8px;min-height:42px;font-weight:600;font-size:18px;background:#f4f3efd0;padding:0 12px;border-radius:2px}#noch{width:22px;height:22px;border:2px dashed var(--rot)}
-#hinweis{position:absolute;top:64px;left:50%;transform:translateX(-50%);width:max-content;max-width:min(88%,520px);text-align:center;font-size:17px;background:#f4f3efd9;padding:8px 14px;border-radius:2px;transition:opacity .3s;opacity:0}#hinweis.da{opacity:1}
+#bblatt{position:absolute;top:12px;right:66px;font-size:15px;padding:0 14px}#bblatt.neu{box-shadow:0 0 0 2px var(--rot)!important}#kette{position:absolute;top:14px;left:16px;display:flex;align-items:center;gap:8px;min-height:42px;font-weight:600;font-size:18px;font-weight:500}#noch{width:22px;height:22px;border:2px dashed var(--rot)}
+#hinweis{position:absolute;top:64px;left:50%;transform:translateX(-50%);width:max-content;max-width:min(88%,520px);text-align:center;font-size:17px;transition:opacity .6s;opacity:0}#hinweis.da{opacity:1}
 #unten{position:absolute;inset:auto 16px 18px;display:grid;grid-template:"stick falten rechts"/136px 1fr 136px;gap:14px;align-items:end}
 #stick{grid-area:stick;height:76px;display:flex;gap:8px}#stick button{flex:1;font-size:22px;padding:0}
 #rechts{grid-area:rechts;display:grid;gap:8px;justify-items:end}#bsprung{height:76px;width:112px;padding:0}#bauf{width:112px;padding:0;font-size:15px}
-#falten{grid-area:falten;display:flex;justify-content:center;gap:8px}#falten button{width:92px;height:76px;padding:6px 2px;font-size:13px;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;position:relative}#falten svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}#falten kbd{position:absolute;top:4px;left:7px;font:600 12px/1 inherit;opacity:.65}#falten .an{background:var(--rot);color:#fff}#falten .neu{outline:3px solid var(--rot);outline-offset:3px}
-#stick button,#rechts button,#falten button{background:#f4f3efd0;touch-action:none}#falten button.an{background:var(--rot)}#spiel button.druck{filter:brightness(1.12)}
+#falten{grid-area:falten;display:flex;justify-content:center;gap:8px}#falten button{width:92px;height:76px;padding:6px 2px;font-size:13px;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;position:relative}.sym{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}#falten svg{width:30px;height:30px}#falten kbd{position:absolute;top:4px;left:7px;font:600 12px/1 inherit;opacity:.65}#falten .an{background:var(--rot);color:#fff}#falten .neu{outline:3px solid var(--rot);outline-offset:3px}
+#stick button,#rechts button,#falten button,#spiel #bmenue,#spiel #bblatt{background:#f4f3ef9c;box-shadow:none;touch-action:none}#falten button.an{background:var(--rot)}#spiel button.druck{filter:brightness(1.12)}
 .ohnetouch #stick,.ohnetouch #rechts{visibility:hidden}.mittouch kbd{display:none}
 #blende{position:fixed;inset:0;background:#c9cac6;opacity:0;pointer-events:none;transition:opacity .25s}
-@media(max-width:760px){#unten{inset:auto 12px 14px;grid-template:"falten falten" "stick rechts"/1fr 1fr;gap:12px}#stick{width:148px}#falten{justify-content:center;gap:6px}#falten button{flex:0 1 74px;height:66px;font-size:11.5px}#falten svg{width:26px;height:26px}.ohnetouch #stick,.ohnetouch #rechts{display:none}#rechts{grid-auto-flow:column;justify-content:end}#bauf{width:92px;height:76px}#bsprung{width:96px}#seiten{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-height:460px){.lage{padding-block:10px;gap:8px}#titel{align-items:flex-start;text-align:left;justify-content:center}#titel p{max-width:230px}#titel div{flex-direction:column}#hinweis{top:12px;max-width:46%;font-size:15px}#falten button{height:62px}#seiten button{padding:4px;min-height:44px}.zettel{padding:14px 20px;gap:7px}#stick,#bsprung{height:66px}}
+@media(max-width:760px){#unten{inset:auto 12px 14px;grid-template:"falten falten" "stick rechts"/1fr 1fr;gap:12px}#stick{width:148px}#falten{justify-content:center;gap:6px}#falten button{flex:0 1 74px;height:66px;font-size:11.5px}#falten svg{width:26px;height:26px}.ohnetouch #stick,.ohnetouch #rechts{display:none}#rechts{grid-auto-flow:column;justify-content:end}#bauf{width:92px;height:76px}#bsprung{width:96px}#seiten{grid-template-columns:repeat(3,minmax(0,1fr))}#bogen{padding:14px}#bogen .feldchen button{font-size:12.5px}}
+@media(max-height:460px){.lage{padding-block:10px;gap:8px}#titel{align-items:flex-start;text-align:left;justify-content:center}#titel p{max-width:230px}#titel div{flex-direction:column}#hinweis{top:12px;max-width:46%;font-size:15px}#falten button{height:62px}#bogen{padding:12px 16px;gap:8px}#bogen .feldchen button{height:auto;min-height:0;flex-direction:row;height:60px;font-size:13px}#seiten svg{height:40px;max-width:50%}#seiten{grid-template-columns:repeat(5,minmax(0,1fr))}#bblatt{height:46px}.zettel{padding:14px 20px;gap:7px}#menue .zettel{width:min(100%,560px);grid-template-columns:1fr 1fr}#menue h2{grid-column:1/-1}#stick,#bsprung{height:66px}}
 @media(prefers-reduced-motion:reduce){#hinweis,#blende{transition:none}}
 </style>
 </head>
 <body>
 <canvas id="bild"></canvas>
 <div id="spiel" hidden>
-  <p id="kette"><span id="name"></span><span id="noch" title="Hier geht noch etwas"></span></p><p id="hinweis" role="status"></p><button id="bmenue" aria-label="Menü">☰</button>
+  <p id="kette"><span id="name"></span><span id="noch" title="Hier geht noch etwas"></span></p><p id="hinweis" role="status"></p><button id="bblatt">Faltblatt</button><button id="bmenue" aria-label="Menü">☰</button>
   <div id="unten"><div id="stick"><button id="blinks" aria-label="Nach links">←</button><button id="brechts" aria-label="Nach rechts">→</button></div><div id="falten"></div><div id="rechts"><button id="bauf">Entfalten</button><button id="bsprung">Springen</button></div></div>
 </div>
-<section id="titel" class="lage" hidden><h1>Entfaltet</h1><p>Ein Männchen aus Papier und ein sehr großer Schreibtisch.</p><div><button id="tweiter" class="haupt">Weiter</button><button id="tneu" class="haupt">Losfalten</button><button id="tbuch">Faltbuch</button></div></section>
-<section id="buch" class="lage" hidden><h2 id="btitel"></h2><p id="btext"></p><div id="seiten"></div><button id="bzu" class="haupt">Zurück</button></section>
-<section id="menue" class="lage" hidden><div class="zettel"><h2>Pause</h2><button id="mweiter" class="haupt">Weiterspielen</button><button id="mpunkt">Zurück zum letzten Halt</button><button id="mneu">Neu beginnen</button><button id="mtitel">Zum Hauptmenü</button></div></section>
+<section id="titel" class="lage" hidden><h1>Entfaltet</h1><p>Ein Männchen aus Papier in einer stillen, weißen Welt.</p><div><button id="tweiter" class="haupt">Weiter</button><button id="tneu" class="haupt">Losfalten</button><button id="tbuch">Faltblatt</button></div></section>
+<section id="buch" class="lage" hidden><div id="bogen" role="dialog" aria-label="Faltblatt"><div id="kopf"><h2 id="btitel"></h2><p id="btext"></p><button id="bzu" class="haupt">Schließen</button></div><div id="techniken" class="feldchen"></div><div id="seiten" class="feldchen"></div></div></section>
+<section id="menue" class="lage" hidden><div class="zettel"><h2>Pause</h2><button id="mweiter" class="haupt">Weiterspielen</button><button id="mpunkt">Zurück zum letzten Halt</button><button id="mblatt">Faltblatt ansehen</button><button id="mmusik"></button><button id="mneu">Neu beginnen</button><button id="mtitel">Zum Hauptmenü</button></div></section>
 <section id="ende" class="lage" hidden><div class="zettel"><h2>Da ist ein Schnipsel von dir</h2><p id="etext"></p><button id="enochmal" class="haupt">Nochmal</button><button id="ezu">Zum Hauptmenü</button></div></section>
 <div id="blende"></div>
 <script type="module" src="js/spiel.js"></script>
