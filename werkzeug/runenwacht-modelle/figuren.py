@@ -121,21 +121,36 @@ def glied(punkte, radien, c, n=8, **kw):
     return stab(aus, r, c, n=n, **kw)
 
 
-def blatt(punkte, c, dicke=0.012, **kw):
-    """Gefaltetes Blatt durch Raumpunkte (Fächer um den ersten), mit etwas Dicke: Umhänge, Federn, Haare."""
+def blatt(punkte, c, dicke=0.012, falte=0.16, **kw):
+    """Gefaltetes Papier durch Raumpunkte (Fächer um den ersten): jedes Feld bekommt Berg- und Talfalte und helle Schnittkante."""
     p = [Vector(q) for q in punkte]
-    nr = (p[1] - p[0]).cross(p[len(p) // 2] - p[0])
-    nr = nr.normalized() * dicke / 2 if nr.length > 1e-6 else Vector((0, 0, dicke / 2))
-    n = len(p)
-    v = [q + nr for q in p] + [q - nr for q in p]
-    f = []
+    nr = Vector((0, 0, 0))
+    for i in range(1, len(p) - 1):
+        nr += (p[i] - p[0]).cross(p[i + 1] - p[0])
+    nr = nr.normalized() if nr.length > 1e-8 else Vector((0, 0, 1))
+    # Rand: zwischen je zwei Punkten eine Falte, abwechselnd nach vorn und hinten
+    rand, hub = [p[1]], [0.0]
+    for i in range(1, len(p) - 1):
+        a, b = p[i], p[i + 1]
+        weite = min((b - a).length, (a - p[0]).length)
+        rand += [(a + b) / 2 + (p[0] - (a + b) / 2) * 0.05, b]
+        hub += [weite * falte * (1 if i % 2 else -1), 0.0]
+    mitte = [p[0]] + [q + nr * h for q, h in zip(rand, hub)]
+    n = len(mitte)
+    v = [q + nr * dicke / 2 for q in mitte] + [q - nr * dicke / 2 for q in mitte]
+    f, toene = [], []
     for i in range(1, n - 1):
-        f.append([0, i, i + 1])
-        f.append([n, n + i + 1, n + i])
+        ton = 1.14 if i % 2 else 0.84
+        f += [[0, i, i + 1], [n, n + i + 1, n + i]]
+        toene += [ton, ton * 0.92]
     for i in range(n):
         j = (i + 1) % n
         f.append([i, n + i, n + j, j])
-    return Form(v, f, c, **kw)
+        toene.append(1.45)  # die Schnittkante des Papiers ist hell
+    kw.setdefault('weich', 1)
+    form = Form(v, f, c, **kw)
+    form.toene = toene
+    return form
 
 
 def fahne(punkte, breiten, c, quer=(1, 0, 0), knick=0.03):
@@ -175,6 +190,11 @@ def schnabelkopf(f, y, z, gr, haut, kapuze=None, iris=SONNE):
     f.r.append(huelle([(0, y + gr, z), (-gr * 0.8, y + gr * 0.25, z), (gr * 0.8, y + gr * 0.25, z), (0, y + gr * 0.2, z - gr * 0.9),
                        (-gr * 0.55, y - gr * 0.4, z + gr * 0.3), (gr * 0.55, y - gr * 0.4, z + gr * 0.3), (0, y + gr * 0.45, z + gr * 0.8), (0, y - gr * 0.9, z + gr * 1.1)], haut))
     augen(f.g, y + gr * 0.12, z + gr * 0.62, gr * 0.36, gr * 0.22, iris)
+    for s in (-1, 1):  # schräge Brauen machen den Blick
+        f.r.append(stab([(s * gr * 0.08, y + gr * 0.24, z + gr * 0.86), (s * gr * 0.42, y + gr * 0.42, z + gr * 0.72), (s * gr * 0.74, y + gr * 0.46, z + gr * 0.3)],
+                        [gr * 0.07, gr * 0.1, gr * 0.01], '#3a1c18', n=4))
+    f.r.append(zacke((0, y + gr * 0.14, z + gr * 0.8), (0, y - gr * 0.32, z + gr * 1.16), gr * 0.11, haut))
+    f.r.append(stab([(-gr * 0.34, y - gr * 0.46, z + gr * 0.62), (0, y - gr * 0.55, z + gr * 0.98), (gr * 0.34, y - gr * 0.46, z + gr * 0.62)], [gr * 0.008, gr * 0.05, gr * 0.008], '#2a1014', n=4))
     if kapuze:
         f.r.append(huelle([(0, y + gr * 1.5, z - gr * 0.2), (-gr * 1.05, y + gr * 0.35, z - gr * 0.1), (gr * 1.05, y + gr * 0.35, z - gr * 0.1),
                            (0, y + gr * 1.05, z + gr * 0.75), (0, y + gr * 0.4, z - gr * 1.7), (-gr * 0.6, y - gr * 0.3, z - gr * 0.6), (gr * 0.6, y - gr * 0.3, z - gr * 0.6), (0, y + gr * 0.45, z)], kapuze))
@@ -349,12 +369,24 @@ def bogen(liste, ort, h, c, sehne=True, pfeil=SONNE, leucht=None):
 
 
 def flammen(liste, ort, h, c=BERN, n=3):
+    """Flammen als gefaltete Papierzungen: Mittelfalz, geknickte Spitze, zwei Töne."""
     x, y, z = ort
     for i in range(n):
         w = (i / max(1, n - 1) - 0.5) if n > 1 else 0
         hh = h * (1 - abs(w) * 0.7)
-        liste.append(huelle([(x + w * h * 0.7, y, z), (x + w * h * 0.7 - h * 0.14, y + hh * 0.35, z), (x + w * h * 0.7 + h * 0.14, y + hh * 0.35, z),
-                             (x + w * h * 0.7, y + hh * 0.35, z + h * 0.11), (x + w * h * 0.7, y + hh * 0.35, z - h * 0.11), (x + w * h * 1.3, y + hh, z)], c if i % 2 == 0 else ORANGE))
+        m = x + w * h * 0.7
+        dreh = 1 if i % 2 == 0 else -1
+        v = [(m, y, z), (m - h * 0.17, y + hh * 0.36, z), (m - dreh * h * 0.04, y + hh * 0.66, z), (m + w * h * 0.6 + dreh * h * 0.1, y + hh * 1.08, z),
+             (m + h * 0.14, y + hh * 0.5, z), (m + h * 0.1, y + hh * 0.2, z),
+             (m, y + hh * 0.42, z + h * 0.13), (m, y + hh * 0.42, z - h * 0.13)]
+        f, toene = [], []
+        for k in range(6):
+            a, b = k, (k + 1) % 6
+            f += [[6, a, b], [7, b, a]]
+            toene += [1.16 if k < 3 else 0.86] * 2
+        form = Form([Vector(q) for q in v], f, c if i % 2 == 0 else ORANGE, weich=1)
+        form.toene = toene
+        liste.append(form)
 
 
 def kristall_k(r, h, c, ort, dreh=(0, 0, 0), n=5):

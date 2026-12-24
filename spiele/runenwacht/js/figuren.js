@@ -91,6 +91,27 @@ MATT.onBeforeCompile = (s) => {
     #include <opaque_fragment>`);
 };
 
+// Figuren und Türme: dazu Papierkorn, Fasern und gemalte Farbflecken, gerechnet im Modellraum (nichts wandert beim Laufen)
+export const FIGUR = new THREE.MeshLambertMaterial({ vertexColors: true });
+FIGUR.onBeforeCompile = (s) => {
+  MATT.onBeforeCompile(s);
+  s.vertexShader = 'varying vec3 vOrt;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvOrt = position;');
+  s.fragmentShader = `varying vec3 vOrt;
+    float korn(vec3 p) {
+      vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+      #define H(o) fract(sin(dot(i + o, vec3(127.1, 311.7, 74.7))) * 43758.5453)
+      return mix(mix(mix(H(vec3(0,0,0)), H(vec3(1,0,0)), f.x), mix(H(vec3(0,1,0)), H(vec3(1,1,0)), f.x), f.y),
+                 mix(mix(H(vec3(0,0,1)), H(vec3(1,0,1)), f.x), mix(H(vec3(0,1,1)), H(vec3(1,1,1)), f.x), f.y), f.z);
+    }
+  ` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    float nah = 1. - smoothstep(.004, .02, length(fwidth(vOrt)));  // feines Korn nur, wo es nicht flimmert
+    float fleck = korn(vOrt * 6.) - .5, strich = korn(vOrt * vec3(34., 7., 34.)) - .5;
+    float faser = korn(vOrt * vec3(160., 38., 160.)) + korn(vOrt * vec3(52., 210., 52.)) - 1.;
+    diffuseColor.rgb *= 1. + fleck * .34 + strich * .2 + faser * .2 * nah;
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.14, .94, .84), clamp(fleck * 2., 0., 1.));
+  `);
+};
+
 // ---------- Die Modelle aus Blender entpacken ----------
 const gepackt = Uint8Array.from(atob(GEPACKT), (c) => c.charCodeAt(0));
 const roh = entpacke(gepackt, GROESSE).buffer;
@@ -117,7 +138,7 @@ function netz(name, teil, spiegel = false) {
   netzLager.set(schluessel, g);
   return g;
 }
-const haenge = (wo, geo, mat, x = 0, y = 0, z = 0) => { if (!geo) return null; const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = o.receiveShadow = mat === MATT; wo.add(o); return o; };
+const haenge = (wo, geo, mat, x = 0, y = 0, z = 0) => { if (!geo) return null; const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = o.receiveShadow = mat !== GLUT; wo.add(o); return o; };
 
 // ---------- Türme ----------
 const LICHT = { bogen: 'physisch', feuer: 'feuer', frost: 'kaelte', blitz: 'blitz', chaos: 'chaos' };
@@ -131,14 +152,14 @@ export function turmModell(linie, stufe, zweig) {
     turmLager.set(schluessel, {
       ...w, muendung: w.muendung * gross, hoch: Math.max(w.muendung, w.kopfY),
       basis: netz(name, 'basis'), glut: netz(name, 'glut'), kopf: netz(name, 'kopf'), kopfGlut: netz(name, 'kopfGlut'),
-      schmuck: schmuck.flatMap((s) => [[netz(s, 'basis'), MATT], [netz(s, 'glut'), GLUT]]), krone: stufe >= 4 ? netz('meister_' + linie, 'krone') : null,
+      schmuck: schmuck.flatMap((s) => [[netz(s, 'basis'), FIGUR], [netz(s, 'glut'), GLUT]]), krone: stufe >= 4 ? netz('meister_' + linie, 'krone') : null,
     });
   }
   return turmLager.get(schluessel);
 }
 export function turmFigur(linie, stufe, zweig) {
   const m = turmModell(linie, stufe, zweig), alles = new THREE.Group(), innen = new THREE.Group(), kopf = new THREE.Group();
-  haenge(innen, m.basis, MATT); haenge(innen, m.glut, GLUT); haenge(kopf, m.kopf, MATT); haenge(kopf, m.kopfGlut, GLUT);
+  haenge(innen, m.basis, FIGUR); haenge(innen, m.glut, GLUT); haenge(kopf, m.kopf, FIGUR); haenge(kopf, m.kopfGlut, GLUT);
   for (const [geo, mat] of m.schmuck) haenge(innen, geo, mat);
   kopf.position.y = m.kopfY; innen.add(kopf);
   const krone = haenge(innen, m.krone, GLUT); if (krone) krone.position.y = m.hoch * 0.8;
@@ -161,9 +182,9 @@ export function wesenModell(art) {
 /** Einzelne Figur mit eigenen Teilen: für den Helden und die Bildchen. */
 export function wesenFigur(art) {
   const m = wesenModell(art), alles = new THREE.Group(), leib = new THREE.Group();
-  haenge(leib, m.r, MATT); haenge(leib, m.g, GLUT);
-  const beine = [haenge(leib, m.b, MATT, m.beinX, m.beinY), haenge(leib, m.b2 || m.b, MATT, -m.beinX, m.beinY)];
-  const arm = haenge(leib, m.a, MATT, ...m.arm); if (arm) haenge(arm, m.ag, GLUT);
+  haenge(leib, m.r, FIGUR); haenge(leib, m.g, GLUT);
+  const beine = [haenge(leib, m.b, FIGUR, m.beinX, m.beinY), haenge(leib, m.b2 || m.b, FIGUR, -m.beinX, m.beinY)];
+  const arm = haenge(leib, m.a, FIGUR, ...m.arm); if (arm) haenge(arm, m.ag, GLUT);
   alles.add(leib); alles.scale.setScalar(m.gross);
   alles.userData = { leib, beine, arm, m };
   return alles;

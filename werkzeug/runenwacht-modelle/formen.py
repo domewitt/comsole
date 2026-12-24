@@ -46,6 +46,7 @@ class Form:
         self.weich = weich  # Kantenwinkel in Grad, darüber bleibt die Kante scharf
         self.fase = fase  # Breite der abgerundeten Kante
         self.teile = teile  # Unterteilungen für feinere Schatten
+        self.toene = None  # Helligkeit je Fläche: die beiden Seiten einer Falte
 
     def um(self, ort=(0, 0, 0), dreh=(0, 0, 0), s=(1, 1, 1)):
         m = lage(ort, dreh, s)
@@ -55,7 +56,9 @@ class Form:
         return self
 
     def kopie(self):
-        return Form([p.copy() for p in self.v], [list(f) for f in self.f], self.c, self.glanz, self.weich, self.fase, self.teile)
+        k = Form([p.copy() for p in self.v], [list(f) for f in self.f], self.c, self.glanz, self.weich, self.fase, self.teile)
+        k.toene = self.toene
+        return k
 
 
 # ---------- Grundformen (alle geschlossen) ----------
@@ -304,7 +307,10 @@ def facette(netz, form, hell=1.0, leucht=False):
     unten = min(p.y for p in form.v)
     hoch = max(1e-6, max(p.y for p in form.v) - unten)
     rund = form.weich >= 55  # runde Formen bleiben ganz ohne Grat und werden über die Kanten weich
-    flaechen = [([form.v[i] for i in q], False) for q in form.f] if rund else fasen(form)
+    if form.toene:  # Papierfalten: Kanten bleiben messerscharf
+        flaechen = [([form.v[i] for i in q], False) for q in form.f]
+    else:
+        flaechen = [([form.v[i] for i in q], False) for q in form.f] if rund else fasen(form)
     normalen = [_newell(p) for p, _ in flaechen]  # Länge = doppelte Fläche, gewichtet gleich mit
     an = {}
     for i, (p, _) in enumerate(flaechen):
@@ -316,6 +322,8 @@ def facette(netz, form, hell=1.0, leucht=False):
             continue
         eigen = normalen[i].normalized()
         zart = 1 + (zufall.random() - 0.5) * (0.02 if rund else 0.05)
+        if form.toene:
+            zart *= form.toene[i]
         idx = []
         for v in p:
             summe = Vector((0, 0, 0))
