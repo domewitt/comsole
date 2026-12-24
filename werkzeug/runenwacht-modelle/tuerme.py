@@ -28,7 +28,7 @@ class Turm:
         for name in ('basis', 'glut', 'kopf', 'kopfGlut'):
             n = Netz()
             for o in getattr(self, name):
-                facette(n, o)
+                facette(n, o, leucht=name in ('glut', 'kopfGlut'))
             aus[name] = n
         return aus
 
@@ -38,23 +38,26 @@ def polar(r, a, y=0.0):
 
 
 def gestell(t, h, c=HOLZ, wimpel=ROT, dick=1.0, stein=STEIN):
-    """Vier geschwungene Beine, die sich in der Mitte treffen und oben zur Plattform spreizen."""
+    """Dürres Gestell wie auf den Blättern: weit gespreizte Beine, Spitzbogen, Taille, ausladender Kopfkranz."""
     b = t.basis
     for i in range(4):
         a = i * 1.571 + 0.785
-        b += [stab([polar(0.58, a, 0.04), polar(0.28, a, h * 0.36), polar(0.11, a, h * 0.66), polar(0.13, a, h * 0.88), polar(0.3, a, h)],
-                   [0.085 * dick, 0.07 * dick, 0.055 * dick, 0.05 * dick, 0.045 * dick], c),
-              brocken(0.13, stein, polar(0.6, a, 0.09), (1.2, 0.85, 1.2), n=9)]
+        b += [stab([polar(0.66, a, 0.0), polar(0.34, a, h * 0.22), polar(0.19, a, h * 0.44), polar(0.085, a, h * 0.66), polar(0.075, a, h * 0.82), polar(0.3, a, h + 0.02)],
+                   [0.05 * dick, 0.062 * dick, 0.055 * dick, 0.042 * dick, 0.04 * dick, 0.035 * dick], c, n=4),
+              zacke(polar(0.6, a, 0.1), polar(0.86, a, 0.0), 0.075 * dick, HOLZD),
+              zacke(polar(0.28, a, h * 0.3), polar(0.44, a, h * 0.44), 0.035, c)]
         j = a + 1.571
-        b.append(stab([polar(0.33, a, h * 0.31), polar(0.33, j, h * 0.31)], 0.028, HOLZD))
-    b += [klotz(HOLZD, (0, h * 0.62, 0, 0.13, 0.13), (0, h * 0.69, 0, 0.11, 0.11)),
-          klotz(HOLZH, (0, h - 0.04, 0, 0.27, 0.27), (0, h + 0.06, 0, 0.36, 0.36))]
+        mitte = (Vector(polar(0.2, a, h * 0.42)) + Vector(polar(0.2, j, h * 0.42))) / 2
+        b += [stab([polar(0.34, a, h * 0.22), (mitte.x, h * 0.45, mitte.z)], [0.03 * dick, 0.02 * dick], c),
+              stab([(mitte.x, h * 0.45, mitte.z), polar(0.34, j, h * 0.22)], [0.02 * dick, 0.03 * dick], c)]
+    b += [leib(HOLZD, [(h * 0.62, 0.09, 0.09, 0), (h * 0.66, 0.16, 0.16, 0), (h * 0.71, 0.1, 0.1, 0)], n=6),
+          leib(HOLZH, [(h - 0.07, 0.12, 0.12, 0), (h + 0.01, 0.34, 0.34, 0), (h + 0.06, 0.3, 0.3, 0)], n=6)]
     for i in range(4):
         a = i * 1.571 + 0.785
-        b.append(zacke(polar(0.42, a, h + 0.02), polar(0.52, a, h + 0.24), 0.045, c))
+        b.append(stab([polar(0.3, a, h + 0.02), polar(0.48, a, h + 0.1), polar(0.5, a, h + 0.3)], [0.04, 0.03, 0.002], c))
     if wimpel:
-        b.append(stab([(0.3, h - 0.06, -0.2), (0.62, h - 0.04, -0.3)], 0.022, HOLZD))
-        b += fahne([(0.56, h - 0.08, -0.28), (0.66, h - 0.42, -0.34), (0.62, h - 0.66, -0.34), (0.78, h - 0.86, -0.42)], [0.1, 0.11, 0.07, 0.004], wimpel)
+        b.append(stab([(0.06, h * 0.68, -0.06), (0.46, h * 0.72, -0.32)], 0.022, HOLZD))
+        b += fahne([(0.42, h * 0.7, -0.3), (0.66, h * 0.52, -0.4), (0.66, h * 0.28, -0.42), (0.94, h * 0.12, -0.56)], [0.11, 0.15, 0.1, 0.004], wimpel)
 
 
 def gabel(liste, y, r, c=HOLZ, n=3, hoch=0.5):
@@ -75,12 +78,21 @@ def schuetze(liste, y, c='#5a3438'):
 
 
 def riesenbogen(liste, leucht, y, z, breite, c=GOLD, pfeil=SONNE, lang=1.0):
-    """Liegender Bogen mit leuchtendem Pfeil."""
-    pkt = [(breite * u, y + 0.02, z + 0.3 * (1 - abs(u) ** 1.5) - 0.12) for u in (-1, -0.7, -0.36, 0, 0.36, 0.7, 1)]
-    liste.append(stab(pkt, [0.006, 0.04, 0.065, 0.085, 0.065, 0.04, 0.006], c, glanz=0.7))
-    liste.append(stab([pkt[0], (0, y + 0.04, z - 0.4), pkt[-1]], 0.008, BEIN, n=3))
-    liste += [zacke((s * breite * 0.34, y + 0.02, z + 0.1), (s * breite * 0.5, y + 0.02, z + 0.36), 0.04, c) for s in (-1, 1)]
-    leucht += [stab([(0, y + 0.08, z - 0.4), (0, y + 0.08, z + 0.5 * lang)], 0.028, pfeil, n=4), zacke((0, y + 0.08, z + 0.46 * lang), (0, y + 0.08, z + 0.82 * lang), 0.11, pfeil)]
+    """Aufrechter Riesenbogen mit leuchtendem Pfeil, leicht geneigt, damit man ihn von oben sieht."""
+    hoch = breite * 1.3
+    m = y + hoch * 0.56
+    pkt = []
+    for u in (-1, -0.82, -0.56, -0.28, 0, 0.28, 0.56, 0.82, 1):
+        a = abs(u)
+        zz = z + 0.26 * (1 - a ** 1.7) - 0.12 + (0.1 if a == 1 else 0)
+        pkt.append((u * hoch * 0.42, m + u * hoch * 0.62, zz))
+    liste.append(stab(pkt, [0.004, 0.035, 0.07, 0.055, 0.09, 0.055, 0.07, 0.035, 0.004], c, n=4, glanz=0.7))
+    liste.append(stab([pkt[0], (0, m, z - 0.36), pkt[-1]], 0.008, BEIN, n=3))
+    for s in (-1, 1):
+        p = Vector(pkt[4 + s * 2])
+        liste.append(zacke(p, p + Vector((s * 0.06, s * 0.1, 0.24)), 0.045, c))
+    leucht += [stab([(0, m, z - 0.36), (0, m, z + 0.56 * lang)], 0.03, pfeil, n=4), zacke((0, m, z + 0.5 * lang), (0, m, z + 0.92 * lang), 0.12, pfeil),
+               zacke((0, m, z - 0.24), (0, m + 0.12, z - 0.46), 0.04, pfeil), zacke((0, m, z - 0.24), (0, m - 0.12, z - 0.46), 0.04, pfeil)]
 
 
 # ---------- Schützenturm ----------
@@ -90,7 +102,7 @@ def bogen_turm(t, st, zw):
         h = 1.35 + st * 0.2
         gestell(t, h)
         schuetze(k, 0.02)
-        riesenbogen(k, t.kopfGlut, 0.24, 0.28, 0.5 + st * 0.2, BRONZE if not st else GOLD, lang=0.8)
+        riesenbogen(k, t.kopfGlut, 0.02, 0.22, 0.56 + st * 0.14, BRONZE if not st else GOLD, lang=0.8)
         t.meta = dict(kopfY=h + 0.06, muendung=h + 0.4, dreht=True)
         return
     h = 1.6
@@ -98,10 +110,10 @@ def bogen_turm(t, st, zw):
         gestell(t, h, dick=1.25)
         k += [klotz(HOLZD, (0, 0.04, -0.06, 0.2, 0.26), (0, 0.24, -0.06, 0.14, 0.2)), klotz(HOLZ, (0, 0.24, 0.06, 0.08, 0.56), (0, 0.36, 0.06, 0.06, 0.56))]
         if st == 2:
-            riesenbogen(k, t.kopfGlut, 0.34, 0.34, 0.92, GOLD, lang=1.15)
+            riesenbogen(k, t.kopfGlut, 0.1, 0.34, 0.86, GOLD, lang=1.15)
         else:
-            riesenbogen(k, t.kopfGlut, 0.34, 0.34, 1.16, GOLD, lang=1.35)
-            riesenbogen(k, [], 0.52, 0.06, 0.78, BRONZE)
+            riesenbogen(k, t.kopfGlut, 0.1, 0.34, 1.02, GOLD, lang=1.35)
+            riesenbogen(k, [], 0.18, 0.04, 0.74, BRONZE)
             for s in (-1, 1):
                 k.append(klotz(GOLD, (s * 0.16, 0.24, 0.5, 0.03, 0.4), (s * 0.16, 0.4, 0.5, 0.03, 0.4), glanz=0.8))
                 t.kopfGlut.append(kristall_k(0.07, 0.3, '#aef0ff', (s * 0.26, 0.46, -0.3)))
@@ -146,7 +158,7 @@ def feuer_turm(t, st, zw):
     if st < 2:
         h = 1.3 + st * 0.22
         gestell(t, h, wimpel=LILAD)
-        schale(k, t.kopfGlut, 0.02, 0.38 + st * 0.08, 0.42 + st * 0.16)
+        schale(k, t.kopfGlut, 0.02, 0.46 + st * 0.08, 0.56 + st * 0.18)
         t.meta = dict(kopfY=h + 0.02, muendung=h + 0.6, kreist=0.8)
         return
     h = 1.55
@@ -220,7 +232,13 @@ def frost_turm(t, st, zw):
         h = 1.3 + st * 0.2
         gestell(t, h, wimpel=blau)
         gabel(t.basis, h, 0.26, n=4, hoch=0.34)
-        stern(k, (0, 0.14, 0), buschel(5 + st * 2, 0.5 + st * 0.14), EISF)
+        stern(k, (0, 0.14, 0), buschel(6 + st * 2, 0.54 + st * 0.14), EISF)
+        stern(k, (0, 0.18, 0.04), [(0.25, 0.55, 1, 0.85 + st * 0.18, 0.11), (-0.5, 0.15, 0.85, 0.6 + st * 0.12, 0.09), (0.7, -0.1, 0.55, 0.52 + st * 0.1, 0.08)], EISF)
+        stern(k, (0.06, 0.2, -0.04), [(1, 0.5, 0.15, 1.0 + st * 0.2, 0.12), (0.8, 0.95, -0.2, 0.72 + st * 0.14, 0.09), (0.95, 0.05, 0.3, 0.7 + st * 0.14, 0.08)], EISF)
+        for i in range(3):
+            k.append(zacke((0.28 + i * 0.2, 0.3 + i * 0.07, 0.02), (0.3 + i * 0.22, -0.18 - i * 0.04, 0.04), 0.045, EISF[i], glanz=0.9))
+        for i in range(3):
+            k.append(zacke(((i - 1) * 0.16, 0.1, 0.24 + (i % 2) * 0.1), ((i - 1) * 0.18, -0.26 - (i % 2) * 0.14, 0.3 + (i % 2) * 0.1), 0.045, EISF[i], glanz=0.9))
         t.kopfGlut.append(kristall_k(0.09, 0.3, '#bff0ff', (0, 0.3, 0)))
         t.meta = dict(kopfY=h + 0.16, muendung=h + 0.6, kreist=0.5, schwebt=0.04)
         return
@@ -233,6 +251,7 @@ def frost_turm(t, st, zw):
             t.basis.append(kristall_k(0.09, 0.5 + (i % 2) * 0.2, EISF[i % 4], polar(0.62, a, 0.3), (math.sin(a) * 0.35, 0, -math.cos(a) * 0.35)))
         gross = 0.86 if st == 2 else 1.02
         stern(k, (0, 0.22, 0), buschel(9 if st == 2 else 13, gross), EISF)
+        stern(k, (0.05, 0.26, 0), [(1, 0.55, 0.1, gross * 1.5, gross * 0.16), (0.8, 1.0, -0.2, gross * 1.05, gross * 0.12), (0.95, 0.05, 0.35, gross * 0.95, gross * 0.1)], EISF)
         for i in range(5 if st == 2 else 8):
             a = i / 8 * TAU
             k.append(zacke(polar(0.4, a, 0.3), polar(0.42, a, -0.14 - (i % 3) * 0.1), 0.06, EISF[i % 4], glanz=0.9))
@@ -366,7 +385,7 @@ class Schmuck:
         for name in ('basis', 'glut', 'krone'):
             n = Netz()
             for o in getattr(self, name):
-                facette(n, o)
+                facette(n, o, leucht=name != 'basis')
             aus[name] = n
         return aus
 

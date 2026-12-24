@@ -262,21 +262,67 @@ def huelle(punkte, c, **kw):
     return Form(v, f, c, **kw)
 
 
-def facette(netz, form, hell=1.0):
-    """Form wie gefaltetes Papier übernehmen: jede Fläche eben, mit eigenem Ton."""
-    c = farbe(form.c)
+FASE = 0.017  # so breit ist der gebrochene Grat an scharfen Kanten
+LICHTRICHTUNG = Vector((0.35, 0.8, 0.45)).normalized()
+
+
+def _newell(p):
+    n = Vector((0, 0, 0))  # stimmt auch für leicht verzogene Vielecke
+    for i, a in enumerate(p):
+        b = p[(i + 1) % len(p)]
+        n += Vector(((a.y - b.y) * (a.z + b.z), (a.z - b.z) * (a.x + b.x), (a.x - b.x) * (a.y + b.y)))
+    return n
+
+
+def fasen(form):
+    """Bricht scharfe Kanten. Liefert Flächen als (Punkte, ist_Grat)."""
+    platt = [([form.v[i] for i in q], False) for q in form.f]
+    bm = bmesh.new()
+    ecken = [bm.verts.new(p) for p in form.v]
     for q in form.f:
-        p = [form.v[i] for i in q]
-        nr = Vector((0, 0, 0))  # Newell: stimmt auch für leicht verzogene Vielecke
-        for i, a in enumerate(p):
-            b = p[(i + 1) % len(p)]
-            nr += Vector(((a.y - b.y) * (a.z + b.z), (a.z - b.z) * (a.x + b.x), (a.x - b.x) * (a.y + b.y)))
+        try:
+            bm.faces.new([ecken[i] for i in q])
+        except ValueError:  # doppelte oder entartete Fläche
+            pass
+    bm.normal_update()
+    scharf = [e for e in bm.edges if e.is_manifold and e.calc_face_angle(0) > 0.45]
+    kurz = min((e.calc_length() for e in scharf), default=0)
+    breite = min(FASE, kurz * 0.2)
+    if breite < 0.003:
+        bm.free()
+        return platt
+    neu = set(bmesh.ops.bevel(bm, geom=scharf, offset=breite, offset_type='OFFSET', segments=1, profile=0.5,
+                              affect='EDGES', clamp_overlap=True)['faces'])
+    aus = [([v.co.copy() for v in q.verts], q in neu) for q in bm.faces]
+    bm.free()
+    return aus
+
+
+def facette(netz, form, hell=1.0, leucht=False):
+    """Gefaltete, bemalte Form: ebene Flächen, warmes Licht oben, violette Schatten unten, heller Grat."""
+    c = farbe(form.c)
+    unten = min(p.y for p in form.v)
+    hoch = max(1e-6, max(p.y for p in form.v) - unten)
+    for p, grat in fasen(form):
+        nr = _newell(p)
         if nr.length < 1e-10:
             continue
         nr.normalize()
-        ton = hell * (1 + 0.09 * nr.dot(Vector((0.35, 0.8, 0.45))) + (zufall.random() - 0.5) * 0.11)
-        cf = tuple(max(0, min(1, x * ton)) for x in c)
-        idx = [netz.ecke(v, nr, cf, form.glanz) for v in p]
+        licht = max(0.0, min(1.0, (nr.dot(LICHTRICHTUNG) + 0.65) / 1.55))
+        ton = tuple(k + (w - k) * licht for k, w in zip((0.72, 0.62, 0.84), (1.17, 1.09, 0.97)))  # kalt -> warm
+        zart = 1 + (zufall.random() - 0.5) * 0.09
+        idx = []
+        for v in p:
+            t = (v.y - unten) / hoch
+            verlauf = 0.84 + 0.3 * t
+            if leucht:  # Glut, Augen, Kristallkerne: satt statt schattiert
+                ton, verlauf, t = (1.04, 1.02, 1.0), 0.94 + 0.14 * t, 1.0
+            cf = [x * m * verlauf * zart * hell for x, m in zip(c, ton)]
+            cf = [x + (w - x) * 0.16 * (1 - t) for x, w in zip(cf, (0.30, 0.10, 0.24))]  # unten ins Pflaumenrot
+            if grat:
+                k = 0.3 + 0.7 * max(0.0, nr.dot(LICHTRICHTUNG))
+                cf = [x * (1 + 0.22 * k) + w * k for x, w in zip(cf, (0.13, 0.095, 0.05))]
+            idx.append(netz.ecke(v, nr, tuple(max(0, min(1, x)) for x in cf), form.glanz))
         for i in range(1, len(idx) - 1):
             if len({idx[0], idx[i], idx[i + 1]}) == 3:
                 netz.tris.append([idx[0], idx[i], idx[i + 1]])

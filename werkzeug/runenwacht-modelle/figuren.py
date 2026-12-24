@@ -33,7 +33,7 @@ class Figur:
             for o in liste:
                 if name == 'ag':  # am Waffenarm, aber in Figur-Koordinaten angegeben
                     o.um(tuple(-x for x in self.meta['arm']))
-                facette(n, o)
+                facette(n, o, leucht=name in ('g', 'ag', 'krone'))
             aus[name] = n
         return aus
 
@@ -86,6 +86,37 @@ def klotz(c, unten, oben, **kw):
 def zacke(a, b, r, c, n=4, **kw):
     """Spitze von a nach b."""
     return stab([a, b], [r, 0.002], c, n=n, **kw)
+
+
+def leib(c, ringe, n=7, dreh=0.0, **kw):
+    """Körper aus Ringen (y, halbe Breite, halbe Tiefe, z): Brustkorb, Taille, Muskelberge."""
+    v, f = [], []
+    for k, (y, bx, bz, z) in enumerate(ringe):
+        for i in range(n):
+            w = (i + 0.5 * (k % 2) * dreh) / n * TAU + math.pi / 2
+            v.append((math.cos(w) * bx, y, math.sin(w) * bz + z))
+    for k in range(len(ringe) - 1):
+        for i in range(n):
+            a, b, c2, d = k * n + i, k * n + (i + 1) % n, (k + 1) * n + i, (k + 1) * n + (i + 1) % n
+            f += [[a, c2, d], [a, d, b]] if dreh else [[a, c2, d, b]]
+    f.append([i for i in range(n)])
+    f.append([(len(ringe) - 1) * n + i for i in reversed(range(n))])
+    return Form(v, f, c, **kw)
+
+
+def glied(punkte, radien, c, n=5, **kw):
+    """Arm oder Bein: in weichem Bogen durch die Punkte, mit Muskelschwung."""
+    p = [Vector(q) for q in punkte]
+    aus, r = [], []
+    for i in range(len(p) - 1):
+        a, b = p[i], p[i + 1]
+        m = (a + b) / 2
+        quer = Vector((0, 0, 1)) - (b - a).normalized() * (b - a).normalized().z
+        aus += [a, m + quer * (b - a).length * 0.035]
+        r += [radien[i], max(radien[i], radien[i + 1]) * 1.12]
+    aus.append(p[-1])
+    r.append(radien[-1])
+    return stab(aus, r, c, n=n, **kw)
 
 
 def blatt(punkte, c, dicke=0.012, **kw):
@@ -150,28 +181,30 @@ def schnabelkopf(f, y, z, gr, haut, kapuze=None, iris=SONNE):
 def bein(f, x=0.11, y=0.6, c=AST, r=0.042, knie=0.07, fuss=ASTD):
     """Ein Stelzenbein, um die Hüfte gebaut."""
     f.meta.update(beinX=x, beinY=y)
-    f.b += [stab([(0, 0.02, 0), (0, -y * 0.48, knie), (0, -y + 0.05, -0.01)], [r * 1.15, r * 0.95, r * 0.55], c),
-            brocken(r * 1.15, c, (0, -y * 0.48, knie), n=8),
-            huelle([(-r * 1.1, -y, -0.05), (r * 1.1, -y, -0.05), (0, -y, 0.15), (-r * 0.8, -y + 0.07, -0.02), (r * 0.8, -y + 0.07, -0.02), (0, -y + 0.05, 0.07)], fuss)]
+    f.b += [glied([(0, 0.02, 0), (0, -y * 0.48, knie), (0, -y + 0.06, -0.02)], [r * 1.3, r * 0.72, r * 0.42], c),
+            zacke((0, -y * 0.46, knie * 0.9), (0, -y * 0.36, knie + r * 2.2), r * 0.7, c),
+            huelle([(-r * 1.15, -y, -0.04), (r * 1.15, -y, -0.04), (0, -y, 0.19), (-r * 0.7, -y + 0.075, -0.035), (r * 0.7, -y + 0.075, -0.035), (0, -y + 0.045, 0.08), (0, -y + 0.1, -0.02)], fuss)]
 
 
 def rumpf(f, c, hy=0.6, sy=1.0, breit=0.14, hals=True):
-    """Dürrer Leib: Becken, Brustkorb, linker Arm hängt mit."""
-    f.r += [klotz(c, (0, hy - 0.05, 0, breit * 0.75, 0.06), (0, hy + 0.08, 0, breit * 0.5, 0.045)),
-            klotz(c, (0, hy + 0.06, 0, breit * 0.42, 0.04), (0, sy - 0.08, 0.02, breit * 0.95, 0.085)),
-            klotz(c, (0, sy - 0.09, 0.02, breit * 0.95, 0.085), (0, sy + 0.04, 0.0, breit * 0.62, 0.055))]
+    """Dürrer Leib mit schmaler Taille und ausladendem Brustkorb."""
+    h = sy - hy
+    f.r += [leib(c, [(hy - 0.07, breit * 0.3, 0.035, 0), (hy + 0.02, breit * 0.74, 0.062, 0), (hy + h * 0.3, breit * 0.3, 0.034, -0.005),
+                     (hy + h * 0.66, breit * 0.8, 0.082, 0.022), (sy - 0.025, breit, 0.08, 0.008), (sy + 0.055, breit * 0.3, 0.036, 0)])]
     if hals:
-        f.r.append(stab([(0, sy, 0), (0, sy + 0.14, 0.05)], [0.04, 0.035], c))
+        f.r.append(glied([(0, sy, 0), (0, sy + 0.14, 0.055)], [0.042, 0.03], c))
 
 
 def arm(liste, seite, breit, lang, c, r=0.038, hand=True, ellbogen=-0.04):
     """Langer Arm vom Schultergelenk (0,0,0) nach unten."""
     s = seite
     e, h = (s * breit, -lang * 0.48, ellbogen), (s * breit * 1.35, -lang, 0.08)
-    liste += [stab([(0, 0, 0), e, h], [r, r * 0.8, r * 0.55], c), brocken(r * 1.1, c, e, n=8)]
+    liste += [glied([(0, 0, 0), e, h], [r * 1.15, r * 0.66, r * 0.42], c), zacke(e, (e[0] + s * r * 1.6, e[1] - r, e[2] - r * 1.8), r * 0.62, c)]
     if hand:
         for i in range(3):
-            liste.append(zacke(h, (h[0] + (i - 1) * 0.035 + s * 0.01, h[1] - 0.13, h[2] + 0.05), 0.016, c))
+            g = (h[0] + (i - 1) * 0.04 + s * 0.012, h[1] - 0.075, h[2] + 0.055)
+            liste.append(stab([h, g, (g[0], g[1] - 0.085, g[2] - 0.012)], [0.017, 0.012, 0.002], c))
+        liste.append(zacke(h, (h[0] - s * 0.05, h[1] - 0.075, h[2] + 0.03), 0.016, c))
     return h
 
 
@@ -701,30 +734,36 @@ def krieger(rang, weg):
     bein(f, 0.11, 0.66, '#5a3430', 0.04, knie=0.03, fuss='#7a4a30')
     rumpf(f, '#6e3c34', 0.66, 1.06, 0.17, hals=False)
     f.r += [klotz(GOLD, (0, 0.66, 0, 0.14, 0.085), (0, 0.72, 0, 0.13, 0.08), glanz=0.7), blatt([(-0.09, 0.68, 0.09), (0.09, 0.68, 0.09), (0.03, 0.34, 0.11)], stoff)]
-    hy = 1.28
-    f.r.append(huelle([(0, hy + 0.15, 0), (-0.12, hy + 0.05, 0.04), (0.12, hy + 0.05, 0.04), (0, hy - 0.08, 0.1), (0, hy + 0.04, -0.12), (0, hy + 0.06, 0.15)], HAUT))
-    f.r.append(zacke((0, hy + 0.05, 0.12), (0, hy - 0.01, 0.23), 0.04, '#e89878'))
+    hy = 1.36
+    f.r.append(huelle([(0, hy + 0.14, 0), (-0.11, hy + 0.06, 0.04), (0.11, hy + 0.06, 0.04), (-0.09, hy - 0.07, 0.07), (0.09, hy - 0.07, 0.07), (0, hy + 0.04, -0.11), (0, hy + 0.06, 0.14)], HAUT))
+    f.r.append(huelle([(0, hy + 0.08, 0.12), (-0.035, hy + 0.01, 0.13), (0.035, hy + 0.01, 0.13), (0, hy + 0.0, 0.2), (0, hy + 0.02, 0.1)], '#e89878'))
     for s in (-1, 1):
-        f.r.append(stab([(s * 0.015, hy + 0.09, 0.155), (s * 0.13, hy + 0.11, 0.1)], [0.022, 0.012], bart))
-        f.r.append(huelle([(s * 0.04, hy + 0.06, 0.15), (s * 0.08, hy + 0.055, 0.14), (s * 0.06, hy + 0.035, 0.155), (s * 0.06, hy + 0.05, 0.12)], '#3a2420'))
-    f.r += [huelle([(-0.13, hy, 0.08), (0.13, hy, 0.08), (0, hy - 0.04, 0.2), (-0.07, hy - 0.2, 0.17), (0.07, hy - 0.2, 0.17), (0, hy - 0.14, 0.08)], bart),
-            stab([(0, hy - 0.17, 0.19), (0.02, hy - 0.32, 0.23), (0, hy - 0.46, 0.2)], [0.05, 0.038, 0.006], '#c84e18'),
-            klotz(GOLD, (0.015, hy - 0.32, 0.23, 0.045, 0.045), (0.02, hy - 0.28, 0.23, 0.045, 0.045), glanz=0.8),
-            stab([(0, hy + 0.12, 0.02), (0, hy + 0.29, -0.06), (0, hy + 0.22, -0.26)], [0.075, 0.05, 0.004], stoff)]
+        f.r.append(stab([(s * 0.012, hy + 0.09, 0.15), (s * 0.075, hy + 0.12, 0.13), (s * 0.15, hy + 0.14, 0.07)], [0.024, 0.022, 0.003], bart))
+        f.r.append(huelle([(s * 0.03, hy + 0.065, 0.14), (s * 0.085, hy + 0.075, 0.12), (s * 0.055, hy + 0.04, 0.14), (s * 0.055, hy + 0.06, 0.11)], '#3a2420'))
+        f.r.append(stab([(s * 0.02, hy - 0.005, 0.17), (s * 0.12, hy - 0.04, 0.17), (s * 0.2, hy - 0.02, 0.12)], [0.035, 0.028, 0.002], bart))
+    f.r += [huelle([(-0.11, hy - 0.01, 0.08), (0.11, hy - 0.01, 0.08), (0, hy - 0.02, 0.21), (-0.13, hy - 0.16, 0.19), (0.13, hy - 0.16, 0.19), (0, hy - 0.33, 0.27), (0, hy - 0.16, 0.08)], bart),
+            stab([(0, hy - 0.28, 0.27), (0.025, hy - 0.4, 0.33), (-0.02, hy - 0.52, 0.34), (0, hy - 0.64, 0.3)], [0.06, 0.055, 0.042, 0.004], '#c84e18', n=5),
+            klotz(GOLD, (0.02, hy - 0.45, 0.335, 0.052, 0.052), (0.01, hy - 0.41, 0.33, 0.052, 0.052), glanz=0.8),
+            stab([(0, hy + 0.1, 0.03), (0, hy + 0.3, -0.04), (0, hy + 0.3, -0.2), (0, hy + 0.16, -0.32)], [0.085, 0.066, 0.036, 0.003], stoff, n=5)]
+    g = fr
     for s in (-1, 1):
         liste = f.r if s < 0 else f.a
-        x0, y0 = (s * 0.27, 1.12) if s < 0 else (0, 0)
-        g = fr
-        liste += [brocken(g * 1.02, '#8a5a50', (x0 + s * g * 0.35, y0 + 0.04, -0.01), (1.15, 0.9, 1.05), n=14),
-                  klotz(GOLD, (x0 + s * g * 0.45, y0 + 0.04 + g * 0.72, -0.01, g * 0.75, g * 0.75), (x0 + s * g * 0.45, y0 + 0.04 + g * 0.98, -0.01, g * 0.45, g * 0.45), glanz=0.7),
-                  stab([(x0 + s * g * 0.5, y0, 0), (x0 + s * (g * 0.8 + 0.05), y0 - 0.22, 0.03)], g * 0.42, HAUT)]
-        faust(liste, (x0 + s * (g * 0.9 + 0.06), y0 - 0.26 - g * 0.7, 0.09), g * 1.08, HAUT, '#6e4a50')
+        o = Vector((s * 0.27, 1.13, 0)) if s < 0 else Vector((0, 0, 0))
+        def an(x, y, z, o=o, s=s):
+            return (o.x + s * x, o.y + y, o.z + z)
+        tief = 0.05 if s < 0 else -0.06  # der eine Unterarm liegt über dem anderen
+        liste += [brocken(g * 1.02, HAUT, an(g * 0.62, 0.02, 0), (1.12, 1.0, 1.0), n=26, rau=0.07),
+                  brocken(g * 0.94, '#8a5a50', an(g * 0.55, g * 0.42, -0.04), (1.14, 0.72, 1.1), n=20, rau=0.06),
+                  klotz(GOLD, (*an(g * 0.66, g * 0.86, -0.03), g * 0.82, g * 0.8), (*an(g * 0.72, g * 1.14, -0.03), g * 0.42, g * 0.46), glanz=0.7),
+                  glied([an(g * 0.9, -g * 0.3, 0), an(g * 1.02, -g * 1.1, g * 0.55), an(g * 0.35, -g * 1.32, g * 1.3)], [g * 0.66, g * 0.72, g * 0.5], HAUT, n=7),
+                  glied([an(g * 0.4, -g * 1.32 + tief, g * 1.28), an(-g * 0.55, -g * 1.2 + tief, g * 1.4 + tief)], [g * 0.5, g * 0.62], HAUT, n=7)]
+        faust(liste, an(-g * 0.72, -g * 1.18 + tief, g * 1.42 + tief), g * 0.66, HAUT, '#6e4a50')
         if rang >= 3:
-            liste.append(zacke((x0 + s * g * 0.9, y0 + g * 0.7, 0), (x0 + s * (g * 1.6 + 0.05), y0 + g * 1.6, -0.04), g * 0.28, BEIN if weg == 'berserker' else WEGFARBE[weg][1]))
+            liste.append(zacke(an(g * 1.0, g * 0.95, 0), an(g * 1.75, g * 1.75, -0.04), g * 0.28, BEIN if weg == 'berserker' else WEGFARBE[weg][1]))
         if rang >= 5:
-            liste.append(zacke((x0 + s * g * 0.5, y0 + g * 0.9, -0.05), (x0 + s * g * 0.9, y0 + g * 2.1, -0.14), g * 0.22, GOLD, glanz=0.8))
-    f.r.append(stab([(-0.12, 1.06, 0), (-0.27, 1.12, 0)], 0.075, '#6e3c34'))
-    f.meta['arm'] = [0.27, 1.12, 0.0]
+            liste.append(zacke(an(g * 0.5, g * 1.0, -0.08), an(g * 1.0, g * 2.2, -0.16), g * 0.22, GOLD, glanz=0.8))
+    f.r.append(leib('#6e3c34', [(0.98, 0.1, 0.08, 0), (1.16, 0.25, 0.15, -0.01), (1.28, 0.13, 0.1, 0)]))
+    f.meta['arm'] = [0.27, 1.13, 0.0]
     if rang >= 2:
         f.r.append(klotz(GOLD, (0, 0.94, 0.09, 0.075, 0.02), (0, 1.04, 0.08, 0.11, 0.02), glanz=0.8))
     if rang >= 3:
@@ -739,13 +778,13 @@ def waldlaeuferin(rang, weg):
     stoff, licht = WEGFARBE[weg] if weg else (OLIV, SONNE)
     dunkel = misch(stoff, '#000000', 0.3)
     t = (rang - 1) / 4
-    r = 0.23 + t * 0.09
+    r = 0.25 + t * 0.09
     bein(f, 0.085, 0.72, '#6a4030', 0.028, knie=0.03, fuss='#4a2a20')
     rumpf(f, '#5a5a28', 0.72, 1.04, 0.09, hals=False)
     f.r.append(stab([(0, 1.02, 0), (0, 1.14, 0)], 0.028, HAUT))
     cy = 1.12 + r * 0.9
     f.r.append(brocken(r * 1.06, HAUT, (0, cy - r * 0.05, -r * 0.2), (1.02, 1, 0.82), n=22, rau=0.05))
-    auge(f.r, f.g, (0, cy - r * 0.08, r * 0.62), r * 0.74, licht if weg else '#f6e020', rand='#a85a40')
+    auge(f.r, f.g, (0, cy - r * 0.08, r * 0.62), r * 0.86, licht if weg else '#f6e020', rand='#a85a40')
     # Spitze Kapuze
     f.r.append(huelle([(0, cy + r * 1.55, -r * 0.35), (-r * 1.22, cy + r * 0.25, -r * 0.1), (r * 1.22, cy + r * 0.25, -r * 0.1), (0, cy + r * 1.02, r * 0.95),
                        (-r * 0.85, cy + r * 0.82, r * 0.55), (r * 0.85, cy + r * 0.82, r * 0.55), (0, cy + r * 0.3, -r * 1.45)], stoff))
@@ -753,13 +792,15 @@ def waldlaeuferin(rang, weg):
         f.r.append(blatt([(s * r * 1.18, cy + r * 0.28, -r * 0.1), (s * r * 0.85, cy - r * 1.0, -r * 0.55), (s * r * 0.55, cy + r * 0.2, -r * 0.8)], dunkel))
         f.r.append(zacke((s * r * 0.95, cy - r * 0.1, 0), (s * (r * 2.05), cy + r * 0.3, -r * 0.3), r * 0.2, HAUT))
     f.r.append(stab([(r * 0.8, cy - r * 0.3, r * 0.2), (r * 0.72, cy - r * 1.25, r * 0.5), (r * 0.5, cy - r * 2.2, r * 0.45)], [r * 0.2, r * 0.15, 0.008], ORANGE))
-    f.r += fahne([(0, 1.02, -0.08), (-0.04, 0.82, -0.2), (-0.14, 0.56, -0.24), (-0.26, 0.34, -0.3)], [0.1 + t * 0.06, 0.12 + t * 0.07, 0.08 + t * 0.05, 0.004], stoff)
+    f.r += fahne([(0, 1.04, -0.08), (-0.08, 0.82, -0.22), (-0.26, 0.54, -0.28), (-0.5, 0.3, -0.36)], [0.14 + t * 0.06, 0.19 + t * 0.07, 0.13 + t * 0.05, 0.004], stoff)
+    f.r += fahne([(0.04, 1.02, -0.1), (0.16, 0.8, -0.24), (0.3, 0.52, -0.3), (0.34, 0.24, -0.34)], [0.07, 0.09, 0.06, 0.003], dunkel)
+    f.r.append(stab([(0, cy + r * 1.5, -r * 0.36), (0.02, cy + r * 1.95, -r * 0.72), (0.0, cy + r * 1.9, -r * 1.3)], [r * 0.3, r * 0.15, 0.003], stoff, n=4))
     if rang >= 3:
         f.r += fahne([(0.04, 1.02, -0.1), (0.14, 0.76, -0.22), (0.28, 0.54, -0.28)], [0.09, 0.09, 0.004], dunkel)
         f.r.append(klotz(GOLD, (0, 0.99, 0.085, 0.045, 0.015), (0, 1.05, 0.08, 0.07, 0.015), glanz=0.8))
     arme(f, '#6a4a30', sy=1.02, ab=0.11, lang=0.52, r=0.022)
     pfeile = []
-    bogen(f.a, (0.09, -0.43, 0.14), 0.66 + t * 0.34, GOLD if rang >= 3 else BRONZE, leucht=pfeile)
+    bogen(f.a, (0.09, -0.43, 0.14), 0.82 + t * 0.34, GOLD if rang >= 3 else BRONZE, leucht=pfeile)
     for o in pfeile:
         o.c = licht
     f.ga += [o.um((0.11, 1.02, 0)) for o in pfeile]
@@ -782,37 +823,45 @@ def magierin(rang, weg):
     bein(f, 0.075, 0.72, '#5a2a30', 0.028, knie=0.02, fuss=kleid)
     rumpf(f, kleid, 0.72, 1.1, 0.085, hals=False)
     f.r.append(stab([(0, 1.08, 0), (0, 1.22, 0.01)], 0.028, HAUT))
-    hy = 1.32
-    f.r.append(huelle([(0, hy + 0.12, 0), (-0.085, hy + 0.04, 0.04), (0.085, hy + 0.04, 0.04), (0, hy - 0.1, 0.085), (0, hy + 0.02, -0.09), (0, hy + 0.04, 0.11)], HAUT))
+    hy = 1.36
+    f.r.append(huelle([(0, hy + 0.13, 0), (-0.1, hy + 0.05, 0.05), (0.1, hy + 0.05, 0.05), (-0.065, hy - 0.06, 0.09), (0.065, hy - 0.06, 0.09), (0, hy - 0.115, 0.1), (0, hy + 0.02, -0.1), (0, hy + 0.05, 0.13)], HAUT))
+    f.r.append(zacke((0, hy + 0.03, 0.12), (0, hy - 0.025, 0.165), 0.016, HAUT))
     for s in (-1, 1):
-        f.r.append(huelle([(s * 0.02, hy + 0.025, 0.102), (s * 0.065, hy + 0.045, 0.078), (s * 0.045, hy + 0.012, 0.096), (s * 0.04, hy + 0.03, 0.06)], '#2a1410'))
-    f.r.append(huelle([(-0.022, hy - 0.04, 0.093), (0.022, hy - 0.04, 0.093), (0, hy - 0.055, 0.097), (0, hy - 0.045, 0.07)], ROT))
-    haar = '#d8c4cc'
-    f.r += fahne([(0, hy + 0.1, -0.06), (-0.02, hy - 0.16, -0.14), (-0.06, hy - 0.44, -0.17), (-0.14, hy - 0.62, -0.24)], [0.11, 0.12, 0.08, 0.004], haar)
-    f.r += fahne([(0.08, hy + 0.08, 0.02), (0.14, hy - 0.14, 0.02), (0.12, hy - 0.34, 0.06)], [0.05, 0.045, 0.003], haar)
+        f.r += [huelle([(s * 0.018, hy + 0.03, 0.128), (s * 0.078, hy + 0.055, 0.1), (s * 0.052, hy + 0.01, 0.122), (s * 0.045, hy + 0.03, 0.08)], '#2a1410'),
+                stab([(s * 0.015, hy + 0.062, 0.125), (s * 0.09, hy + 0.082, 0.09)], [0.008, 0.003], '#5a2a30')]
+    f.r.append(huelle([(-0.028, hy - 0.052, 0.113), (0.028, hy - 0.052, 0.113), (0, hy - 0.075, 0.115), (0, hy - 0.06, 0.08)], ROT))
+    haar = '#e4ccd4'
+    f.r += fahne([(0, hy + 0.08, -0.08), (-0.06, hy - 0.16, -0.18), (-0.18, hy - 0.42, -0.22), (-0.36, hy - 0.56, -0.3)], [0.12, 0.15, 0.1, 0.004], haar)
+    for s in (-1, 1):
+        f.r += fahne([(s * 0.1, hy + 0.06, -0.02), (s * 0.19, hy - 0.16, -0.06), (s * 0.18, hy - 0.4, -0.08), (s * 0.27, hy - 0.54, -0.1)], [0.035, 0.05, 0.035, 0.003], haar)
     # Hut: breite Krempe, geknickte Spitze
     hu = 0.27 + t * 0.05
-    f.r += [dreh_profil([(hu, 0), (hu * 0.94, 0.025), (0.11, 0.05)], 8, stoff, weich=10).um((0, hy + 0.08, -0.01), (-0.16, 0, 0.08)),
+    f.r += [dreh_profil([(hu, 0), (hu * 0.94, 0.025), (0.11, 0.05)], 8, stoff, weich=10).um((0, hy + 0.11, -0.03), (-0.34, 0, 0.1)),
             stab([(0, hy + 0.12, -0.02), (0.01, hy + 0.34, -0.05), (-0.03, hy + 0.5, -0.12), (-0.14, hy + 0.55, -0.26)], [0.12, 0.072, 0.036, 0.004], stoff, n=6),
             dreh_profil([(0.118, 0), (0.105, 0.04)], 8, GOLD, weich=10, glanz=0.8).um((0, hy + 0.13, -0.022), (-0.16, 0, 0.08))]
     # Der Panzer aus Flammenblättern wächst mit dem Rang
-    b = 0.17 + t * 0.11
+    b = 0.24 + t * 0.11
     f.r.append(huelle([(0, 1.14, 0.02), (-b, 1.04, 0.05), (b, 1.04, 0.05), (-b * 0.7, 0.9, 0.11), (b * 0.7, 0.9, 0.11), (0, 0.78, 0.07), (0, 0.98, -0.07), (0, 0.98, 0.07)], '#c83c22' if not kryo else '#3a70b8'))
     for s in (-1, 1):
         f.r.append(huelle([(s * 0.012, 1.02, 0.08), (s * b * 0.92, 1.06, 0.06), (s * b * 0.5, 1.0, 0.11 + t * 0.07), (s * b * 0.45, 0.9, 0.09), (s * b * 0.5, 1.0, 0.04)], f1))
-        f.r.append(zacke((s * b * 0.8, 1.05, 0.02), (s * (b + 0.08 + t * 0.14), 1.2 + t * 0.2, -0.05), 0.04 + t * 0.025, f2))
+        for k in range(3):  # Flammenzungen als Kragen, nach außen und oben geschwungen
+            x0, y0 = s * b * (0.55 + k * 0.2), 1.04 - k * 0.07
+            x1, y1 = x0 + s * (0.11 - k * 0.01 + t * 0.06), y0 + 0.14 - k * 0.02 + t * 0.1
+            f.r.append(stab([(x0, y0, 0.03 - k * 0.04), (x1, y0 + (y1 - y0) * 0.45, -0.03 - k * 0.04), (x1 - s * 0.02, y1 + 0.08, -0.07 - k * 0.04)], [0.055 - k * 0.008, 0.036, 0.002], (f2, f1, '#c83c22' if not kryo else '#3a70b8')[k], n=4))
     f.r.append(zacke((0, 0.94, 0.1), (0, 0.72, 0.1), 0.05, f2))
     # Bahnen des Kleides
     for s, z in ((-1, 0.02), (1, 0.02), (0, -0.08)):
         f.r += fahne([(s * 0.07, 0.76, z), (s * (0.16 + t * 0.05), 0.5, z - 0.02), (s * (0.23 + t * 0.1), 0.27, z - 0.04), (s * (0.36 + t * 0.12), 0.1, z - 0.08)],
                      [0.06, 0.08 + t * 0.02, 0.055, 0.003], kleid if s else stoff)
-    arme(f, HAUT, sy=1.08, ab=0.11, lang=0.46, r=0.02)
+    arme(f, HAUT, sy=1.08, ab=0.13, lang=0.46, r=0.022)
     hand = (0.11 + 0.095, 1.08 - 0.377, 0.08)
     fl = []
-    flammen(fl, (hand[0], hand[1] - 0.03, hand[2] + 0.02), 0.3 + t * 0.26, f2, 3 if rang >= 3 else 1)
-    for o in fl:
-        if kryo:
-            o.c = f2 if o.c == f2 else f1
+    fh = 0.36 + t * 0.3
+    fx, fy, fz = hand[0] + 0.02, hand[1] - 0.02, hand[2] + 0.04
+    fl.append(brocken(fh * 0.2, f1, (fx, fy + 0.05, fz), (1, 0.9, 1), n=12))
+    for k, (dx, l, c) in enumerate(((0.0, 1.0, f2), (0.09, 0.66, f1), (-0.08, 0.52, f2))):  # Zungen, die sich kräuseln
+        fl.append(stab([(fx + dx * fh, fy + 0.03, fz), (fx + dx * fh * 2.6 + 0.1 * fh, fy + fh * l * 0.45, fz), (fx + dx * fh - 0.08 * fh, fy + fh * l * 0.78, fz), (fx + dx * fh + 0.12 * fh, fy + fh * l * 1.2, fz)],
+                        [fh * 0.17, fh * 0.13, fh * 0.07, 0.002], c, n=4))
     f.ga += fl
     if rang >= 3:
         links = []
@@ -847,11 +896,12 @@ def hexer(rang, weg):
         f.r += fahne([(s * 0.1, 1.24, -0.04), (s * (0.2 + t * 0.08), 0.92, -0.12), (s * (0.24 + t * 0.14), 0.54, -0.14), (s * (0.36 + t * 0.2), 0.24, -0.2)],
                      [0.05, 0.08 + t * 0.03, 0.06 + t * 0.02, 0.003], stoff)
         f.r.append(stab([(s * 0.035, 1.2, 0.09), (s * 0.02, 0.8, 0.075), (s * 0.06, 0.34, 0.15)], [0.016, 0.013, 0.008], GOLD, n=3))
+        f.r += fahne([(s * 0.14, 1.16, -0.1), (s * (0.44 + t * 0.14), 1.0, -0.24), (s * (0.5 + t * 0.2), 0.72, -0.26), (s * (0.74 + t * 0.24), 0.62, -0.34)], [0.03, 0.09 + t * 0.03, 0.06, 0.003], licht if rang >= 3 else '#a84aa8')
     arme(f, kutte, sy=1.22, ab=0.11, lang=0.56, r=0.024)
-    hx = 0.095
+    hx = 0.2 + t * 0.06
     o = 0.36 + t * 0.16  # Höhe der Kugel über dem Schultergelenk
-    R = 0.15 + t * 0.11
-    f.a += [stab([(hx, -1.2, 0.1), (hx, -0.46, 0.09), (hx + 0.01, o - R * 1.3, 0.09)], [0.014, 0.026, 0.03], '#3a2030')]
+    R = 0.21 + t * 0.09
+    f.a += [stab([(0.11, -1.2, 0.1), (0.095, -0.5, 0.09), (hx, o - R * 1.3, 0.09)], [0.014, 0.028, 0.034], '#3a2030')]
     for s in (-1, 1):
         f.a.append(stab([(hx, o - R * 1.35, 0.09), (hx + s * R * 1.5, o - R * 0.3, 0.09), (hx + s * R * 1.1, o + R * 1.1, 0.09), (hx + s * R * 0.3, o + R * 1.75, 0.09)], [0.03, 0.028, 0.018, 0.002], BRONZE))
     f.ga.append(brocken(R, licht, (0.11 + hx, 1.22 + o, 0.09), n=16, rau=0.1))
