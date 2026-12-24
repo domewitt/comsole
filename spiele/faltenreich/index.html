@@ -63,7 +63,7 @@ h2{font-size:22px;line-height:1.15}
 #karten em{font-style:normal;font-size:14px;color:var(--leise)}
 #karten p{font-size:16px;padding:12px;color:#fff}
 @media(orientation:landscape){#fmitte{grid-template:minmax(0,1fr) minmax(0,1fr)/minmax(0,2fr) minmax(0,3fr)}#karten{grid-area:1/2/3/3;align-content:center}}
-@media(orientation:landscape) and (max-height:480px){#fmitte{grid-template:minmax(0,1fr)/minmax(0,2fr) minmax(0,5fr) minmax(0,6fr)}#karten{grid-area:1/3/2/4}#fbox{gap:6px}#fkopf p{display:none}#reiter button{min-height:44px}#reiter canvas{width:34px;height:34px}#karten{gap:5px}#karten button{padding:4px 10px;font-size:14px}}
+@media(orientation:landscape) and (max-height:480px){#fmitte{grid-template:minmax(0,1fr)/minmax(0,2fr) minmax(0,5fr) minmax(0,6fr)}#karten{grid-area:1/3/2/4}#fbox{gap:6px}#fkopf p{display:none}#reiter button{min-height:44px}#reiter canvas{width:34px;height:34px}#karten{gap:5px}#karten button{padding:4px 10px;font-size:14px}#karten button{grid-template-columns:auto minmax(0,1fr)}#karten em{grid-area:1/2;text-align:right;font-size:13px}#karten span{grid-column:1/-1}}
 /* Faltbuch und Ende */
 #buch,#ende{background:#062c29b8}
 #bliste{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;text-align:center;font-size:14px}
