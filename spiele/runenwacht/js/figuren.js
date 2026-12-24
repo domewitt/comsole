@@ -91,10 +91,26 @@ MATT.onBeforeCompile = (s) => {
     #include <opaque_fragment>`);
 };
 
+// Wind: Ecken mit "wehe" schwingen, jede Figur an ihrer Stelle etwas versetzt. ZEIT stellt der Darsteller
+export const ZEIT = { value: 0 };
+const wind = (s) => {
+  s.uniforms.zeit = ZEIT;
+  s.vertexShader = 'attribute float wehe; uniform float zeit;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    if (wehe > 0.) {
+      vec4 stand = modelMatrix[3];
+      #ifdef USE_INSTANCING
+        stand += instanceMatrix[3];
+      #endif
+      float w = zeit * 2.6 + stand.x * 1.7 + stand.z * 2.3 - position.y * 3.2;
+      transformed += wehe * vec3(sin(w) * .075 + sin(w * 2.3 + position.z * 5.) * .025, sin(w * 1.4 + 1.) * .03, cos(w * .8) * .06 + sin(w * 1.9 + position.x * 5.) * .025);
+    }`);
+};
+GLUT.onBeforeCompile = wind;
+
 // Figuren und Türme: dazu Papierkorn, Fasern und gemalte Farbflecken, gerechnet im Modellraum (nichts wandert beim Laufen)
 export const FIGUR = new THREE.MeshLambertMaterial({ vertexColors: true });
 FIGUR.onBeforeCompile = (s) => {
-  MATT.onBeforeCompile(s);
+  MATT.onBeforeCompile(s); wind(s);
   s.vertexShader = 'varying vec3 vOrt;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvOrt = position;');
   s.fragmentShader = `varying vec3 vOrt;
     float korn(vec3 p) {
@@ -124,8 +140,8 @@ function netz(name, teil, spiegel = false) {
   const [ab, nv, ni] = e;
   const ort = Float32Array.from(new Int16Array(roh.slice(ab, ab + nv * 6)), (v) => v / MASS);
   const normale = Float32Array.from(new Int8Array(roh, ab + nv * 6, nv * 3), (v) => v / 127);
-  const bunt = new Uint8Array(roh, ab + nv * 9, nv * 4), farbe = new Float32Array(nv * 3), glanz = new Float32Array(nv);
-  for (let i = 0; i < nv; i++) { for (let k = 0; k < 3; k++) farbe[i * 3 + k] = LINEAR[bunt[i * 4 + k]]; glanz[i] = bunt[i * 4 + 3] / 255; }
+  const bunt = new Uint8Array(roh, ab + nv * 9, nv * 4), farbe = new Float32Array(nv * 3), glanz = new Float32Array(nv), wehe = new Float32Array(nv);
+  for (let i = 0; i < nv; i++) { for (let k = 0; k < 3; k++) farbe[i * 3 + k] = LINEAR[bunt[i * 4 + k]]; glanz[i] = (bunt[i * 4 + 3] >> 4) / 15; wehe[i] = (bunt[i * 4 + 3] & 15) / 15; }
   const ecken = new Uint16Array(roh.slice(ab + nv * 13, ab + nv * 13 + ni * 2));
   if (spiegel) {
     for (let i = 0; i < nv; i++) { ort[i * 3] *= -1; normale[i * 3] *= -1; }
@@ -133,7 +149,7 @@ function netz(name, teil, spiegel = false) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(ort, 3)); g.setAttribute('normal', new THREE.BufferAttribute(normale, 3));
-  g.setAttribute('color', new THREE.BufferAttribute(farbe, 3)); g.setAttribute('glanz', new THREE.BufferAttribute(glanz, 1));
+  g.setAttribute('color', new THREE.BufferAttribute(farbe, 3)); g.setAttribute('glanz', new THREE.BufferAttribute(glanz, 1)); g.setAttribute('wehe', new THREE.BufferAttribute(wehe, 1));
   g.setIndex(new THREE.BufferAttribute(ecken, 1)); g.computeBoundingSphere();
   netzLager.set(schluessel, g);
   return g;

@@ -46,6 +46,7 @@ class Form:
         self.weich = weich  # Kantenwinkel in Grad, darüber bleibt die Kante scharf
         self.fase = fase  # Breite der abgerundeten Kante
         self.teile = teile  # Unterteilungen für feinere Schatten
+        self.wehe = None  # je Ecke 0..1: wie stark sie im Wind schwingt, siehe wehen()
         self.toene = None  # Helligkeit je Fläche: die beiden Seiten einer Falte
 
     def um(self, ort=(0, 0, 0), dreh=(0, 0, 0), s=(1, 1, 1)):
@@ -57,8 +58,22 @@ class Form:
 
     def kopie(self):
         k = Form([p.copy() for p in self.v], [list(f) for f in self.f], self.c, self.glanz, self.weich, self.fase, self.teile)
-        k.toene = self.toene
+        k.toene, k.wehe = self.toene, self.wehe
         return k
+
+
+def wehen(formen_, anker, staerke=1.0, reich=None):
+    """Stoff, Bänder, Haare, Flammen schwingen im Spiel: am Anker fest, nach außen immer mehr.
+    Alles, was zusammenhängt (Tuch, Saum, Quaste), in einem Aufruf, sonst klaffen Nähte. anker: Punkt oder Liste von Punkten."""
+    formen_ = [formen_] if isinstance(formen_, Form) else list(formen_)
+    punkte = [Vector(a) for a in anker] if isinstance(anker, list) else [Vector(anker)]
+
+    def weit(p):
+        return min((p - a).length for a in punkte)
+    reich = reich or max([weit(p) for o in formen_ for p in o.v] or [1]) or 1
+    for o in formen_:
+        o.wehe = [min(1.0, weit(p) / reich) ** 1.4 * staerke for p in o.v]
+    return formen_
 
 
 # ---------- Grundformen (alle geschlossen) ----------
@@ -241,7 +256,7 @@ class Netz:
         self._lager = {}
 
     def ecke(self, p, n, c, g):
-        k = (round(p[0], 4), round(p[1], 4), round(p[2], 4), round(n[0], 2), round(n[1], 2), round(n[2], 2), round(c[0], 2), round(c[1], 2), round(c[2], 2))
+        k = (round(p[0], 4), round(p[1], 4), round(p[2], 4), round(n[0], 2), round(n[1], 2), round(n[2], 2), round(c[0], 2), round(c[1], 2), round(c[2], 2), g)
         i = self._lager.get(k)
         if i is None:
             i = self._lager[k] = len(self.ecken)
@@ -301,13 +316,18 @@ def fasen(form):
     return aus
 
 
+def glanz_wehe(glanz, wehe):
+    """Beides in ein Byte: obere vier Bit Glanz, untere vier Bit Wehen."""
+    return (round(max(0, min(1, glanz)) * 15) * 16 + round(max(0, min(1, wehe)) * 15)) / 255
+
+
 def facette(netz, form, hell=1.0, leucht=False):
     """Gefaltete, bemalte Form: ebene Flächen, warmes Licht oben, violette Schatten unten, heller Grat."""
     c = farbe(form.c)
     unten = min(p.y for p in form.v)
     hoch = max(1e-6, max(p.y for p in form.v) - unten)
     rund = form.weich >= 55  # runde Formen bleiben ganz ohne Grat und werden über die Kanten weich
-    if form.toene:  # Papierfalten: Kanten bleiben messerscharf
+    if form.toene or form.wehe:  # Papierfalten: Kanten bleiben messerscharf
         flaechen = [([form.v[i] for i in q], False) for q in form.f]
     else:
         flaechen = [([form.v[i] for i in q], False) for q in form.f] if rund else fasen(form)
@@ -316,6 +336,7 @@ def facette(netz, form, hell=1.0, leucht=False):
     for i, (p, _) in enumerate(flaechen):
         for v in p:
             an.setdefault((round(v.x, 5), round(v.y, 5), round(v.z, 5)), []).append(i)
+    wehe = {(round(p.x, 5), round(p.y, 5), round(p.z, 5)): w for p, w in zip(form.v, form.wehe)} if form.wehe else {}
     grenze = math.cos(math.radians(form.weich))
     for i, (p, grat) in enumerate(flaechen):
         if normalen[i].length < 1e-10:
@@ -342,7 +363,7 @@ def facette(netz, form, hell=1.0, leucht=False):
             if grat:
                 k = 0.25 + 0.75 * max(0.0, nr.dot(LICHTRICHTUNG))
                 cf = [x * (1 + 0.1 * k) + w * k for x, w in zip(cf, (0.06, 0.042, 0.022))]
-            idx.append(netz.ecke(v, nr, tuple(max(0, min(1, x)) for x in cf), form.glanz))
+            idx.append(netz.ecke(v, nr, tuple(max(0, min(1, x)) for x in cf), glanz_wehe(form.glanz, wehe.get((round(v.x, 5), round(v.y, 5), round(v.z, 5)), 0))))
         for j in range(1, len(idx) - 1):
             if len({idx[0], idx[j], idx[j + 1]}) == 3:
                 netz.tris.append([idx[0], idx[j], idx[j + 1]])

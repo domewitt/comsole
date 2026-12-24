@@ -1,7 +1,7 @@
 // Zeichnet, was die Simulation rechnet: Gegner in Gruppen, Türme, Held, Geschosse, Blitze, Funken.
 import * as THREE from '../three.module.min.js';
 import { GEGNER, ARTEN, LINIEN } from './daten.js';
-import { wesenModell, heldFigur, turmFigur, FIGUR, MATT, GLUT, Bau } from './figuren.js';
+import { wesenModell, heldFigur, turmFigur, FIGUR, MATT, GLUT, ZEIT, Bau } from './figuren.js';
 import { hoehe, TAL } from './welt.js';
 const GROSS = 1.3; // die feinen Glieder brauchen etwas Größe, um auf dem Feld zu lesen
 
@@ -225,7 +225,7 @@ export class Darsteller {
 
   // ---------- Ein Bild ----------
   zeige(sp, dt, spielDt) {
-    this.zeit += dt; const f = this.funken;
+    this.zeit += dt; ZEIT.value = this.zeit; const f = this.funken;
     const th = this.welt.thema, kart = this.welt.karte, FEST = kart.fest;
     for (const l of this.lichter) l.intensity *= Math.exp(-dt * 9);
     this.helle = Math.max(0, this.helle - dt * 1.4);
