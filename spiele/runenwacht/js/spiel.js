@@ -550,9 +550,10 @@ if (such.has('bild')) { // Kartenbild: eine Szene mitten im Gefecht, ohne Anzeig
   akte.gelernt = 3; akte.klasse = 'magierin'; akte.welt = 0; starte(); $('#spiel').hidden = true; sp.gold = 1e6;
   for (const [x, z, l, w] of [[-10, -4, 'frost', 'gletscher'], [-7.5, -2.5, 'chaos', 'fluch'], [-10, 1.5, 'blitz', 'tesla'], [-7.5, 0.5, 'bogen', 'belagerung'], [-8.5, 4, 'feuer', 'sonne'], [-15, -0.5, 'bogen', 'dornen'], [-15, 4.5, 'chaos', 'seuche']]) { const p = plaetze().findIndex((q) => q[0] === x && q[1] === z); S.bauen(sp, p, l); S.ausbauen(sp, p); S.ausbauen(sp, p, w); S.ausbauen(sp, p); S.ausbauen(sp, p); }
   sp.held.x = -9.9; sp.held.z = 4.6; sp.held.rang = 5; sp.held.weg = 'pyro'; sp.welle = 39; S.welleRufen(sp); sp.schlange.length = 0;
-  ['drachenork', 'ork', 'schild', 'goblin', 'ork', 'goblin', 'schild', 'wildsau', 'ork', 'goblin'].forEach((a) => sp.schlange.push({ art: a, ab: 0, weg: 0 })); S.schritt(sp, 0.001);
-  sp.gegner.forEach((g, i) => { g.s = [13, 15.6, 16.6, 15, 17.4, 18.2, 11, 10.2, 9.5, 8.7][i]; g.leben = g.max = 1e8; g.versatz = (i % 3 - 1) * 0.55 * (i ? 1 : 0); });
-  blick.stelle = () => { const k = blick.kamera; k.fov = 38; k.position.set(-10.6, 7.4, 13.2); k.lookAt(-11.6, -0.9, -0.6); k.updateProjectionMatrix(); k.updateMatrixWorld(); };
+  // Einzeln durchs Tor und gleich an seinen Platz: Sonst warten sie dort aufeinander
+  [['drachenork', 12.6, 0], ['ork', 15.6, 0.5], ['schild', 17.1, -0.45], ['goblin', 15.2, -0.5], ['ork', 18.6, 0.4], ['goblin', 18.3, -0.6]].forEach(([art, s, versatz]) => {
+    sp.schlange.push({ art, ab: sp.zeit, weg: 0 }); S.schritt(sp, 0.001); const g = sp.gegner[sp.gegner.length - 1]; g.s = s; g.versatz = versatz; g.leben = g.max = 1e8; });
+  blick.stelle = () => { const k = blick.kamera; k.fov = 38; k.position.set(-10.7, 5.2, 14.2); k.lookAt(-11.5, -0.2, -0.6); k.updateProjectionMatrix(); k.updateMatrixWorld(); };
   for (let i = 0; i < 24; i++) rechne(1 / 30); angehalten = true; nachbild.zeige(szene, blick.kamera); rechne = () => {};
 }
 // Zum Prüfen in der Konsole: runenwacht.lauf(20) rechnet 20 Sekunden weiter
