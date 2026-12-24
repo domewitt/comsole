@@ -302,6 +302,98 @@ def hautfarbe(rot, weite, a=HAUTB1, b=HAUTB2):
     return lambda p: (a, b, max(0, 1 - min((p - q).length for q in rot) / weite) * 0.85 + (zufall.random() - 0.5) * 0.12)
 
 
+# ---------- Auflagen: gefaltete Stege, die jeder Facette folgen ----------
+def haut(teile):
+    """Oberfläche fertiger Formen, auf die sich Stege legen lassen."""
+    v, f = [], []
+    for o in teile:
+        n = len(v)
+        v += o.v
+        f += [[i + n for i in q] for q in o.f]
+    return BVHTree.FromPolygons(v, f)
+
+
+def steg(baum, punkte, b, c, richt=None, hoehe=.006, schritt=.035, spitz=(1, 1), kern=None, **kw):
+    """Faltsteg entlang der Punkte auf einer Oberfläche. richt: von dort wird aufgelegt, sonst auf den nächsten Punkt. kern: Körpermitte."""
+    p = [Vector(q) for q in punkte]
+    if richt is not None:
+        richt = Vector(richt).normalized()
+    lauf = []
+    for a, e in zip(p, p[1:]):
+        k = max(1, math.ceil((e - a).length / schritt))
+        lauf += [a.lerp(e, i / k) for i in range(k)]
+    lauf.append(p[-1])
+
+    def leg(q):
+        if richt is not None:
+            t = baum.ray_cast(q + richt * 2, -richt)
+            if t[0] is None:
+                t = baum.find_nearest(q)
+            return t[0], t[1] if t[1].dot(richt) > 0 else -t[1]
+        t = baum.find_nearest(q)
+        n = t[1]
+        if (t[0] - kern if kern else q - t[0]).dot(n) < -1e-4:
+            n = -n
+        return t[0], n
+    orte = [leg(q) for q in lauf]
+    v, m = [], len(orte)
+    for i, (o, n) in enumerate(orte):
+        n = (n + orte[max(0, i - 1)][1] + orte[min(m - 1, i + 1)][1]).normalized()
+        t = (orte[min(m - 1, i + 1)][0] - orte[max(0, i - 1)][0]).normalized()
+        q = t.cross(n).normalized()
+        w = b * (spitz[0] if i == 0 else spitz[1] if i == m - 1 else 1)
+        ecke = []
+        for sg in (1, -1):
+            r, rn = leg(o + q * w * sg)
+            if (r - o).length > w * 2.5:  # über die Kante gefallen
+                r = o + q * w * sg
+            ecke.append(r + n * .0015)
+        v += [ecke[0], o + n * hoehe, ecke[1], o - n * min(hoehe, .005)]  # flach unten, sonst schaut er durch dünnes Tuch
+    f = []
+    for k in range(m - 1):
+        for i in range(4):
+            a, e = k * 4 + i, k * 4 + (i + 1) % 4
+            f += [[a, e, e + 4], [a, e + 4, a + 4]]
+    f += [[3, 2, 1, 0], [len(v) - 4 + i for i in range(4)]]
+    return falten(v, f, c, **kw)
+
+
+def siegel(teile, baum, mitte, richt, hoch, g, zuege, b, c, **kw):
+    """Zeichen aus Linienzügen (Feld -1..1) auf eine Oberfläche legen."""
+    o, r = Vector(mitte), Vector(richt).normalized()
+    u = Vector(hoch)
+    u = (u - r * u.dot(r)).normalized()
+    q = u.cross(r)
+    for z in zuege:
+        teile.append(steg(baum, [o + (q * x + u * y) * g for x, y in z], b, c, r, **kw))
+
+
+RAUTE = [(0, 1), (.62, 0), (0, -1), (-.62, 0), (0, 1)]
+TATAU = dict(
+    rekrut=[[(-.5, .5), (0, .9), (.5, .5)], [(-.5, .1), (0, .5), (.5, .1)]],
+    veteran=[RAUTE, [(-.3, 0), (0, .45), (.3, 0), (0, -.45), (-.3, 0)], [(.62, .62), (1, 0), (.62, -.62)], [(-.62, .62), (-1, 0), (-.62, -.62)]],
+    berserker=[[(-.15, 1.1), (.18, .35), (-.12, .1), (.2, -1.1)], [(.35, .95), (.62, .3), (.38, .05), (.62, -.7)], [(-.6, .95), (-.3, .3), (-.55, .05), (-.3, -.7)], [(.85, .6), (1.05, .1), (.88, -.25)], [(-1.0, .6), (-.78, .1), (-.95, -.25)]],
+    waechter=[RAUTE, [(0, .62), (0, -.62)], [(-.34, .3), (0, 0), (.34, .3)], [(.4, .85), (1, .3), (1, -.3), (.4, -.85)], [(-.4, .85), (-1, .3), (-1, -.3), (-.4, -.85)]])
+AUGE_Z = [[(-1, 0), (-.55, .42), (0, .58), (.55, .42), (1, 0), (.55, -.42), (0, -.58), (-.55, -.42), (-1, 0)]]
+
+
+def narbe(teile, baum, a, b, br, richt=None, naht=3):
+    """Helle Narbe mit Quernähten."""
+    a, b = Vector(a), Vector(b)
+    teile.append(steg(baum, [a, a.lerp(b, .5), b], br, '#f6c8aa', richt, br * .5, spitz=(.1, .1)))
+    d = (b - a).normalized()
+    q = d.cross(Vector(richt or (0, 0, 1))).normalized()
+    for i in range(naht):
+        m = a.lerp(b, (i + 1) / (naht + 1))
+        teile.append(steg(baum, [m - q * br * 3 - d * br * .6, m + q * br * 3 + d * br * .6], br * .5, '#a4503e', richt, br * .5, spitz=(.2, .2)))
+
+
+def spindel(a, b, r, c, bauch=(0, 0, 0), n=7):
+    """Muskelstrang: tritt aus dem Arm, läuft an beiden Enden aus."""
+    a, b, k = Vector(a), Vector(b), Vector(bauch)
+    return wulst([a, a.lerp(b, .22) + k * .7, a.lerp(b, .5) + k, a.lerp(b, .78) + k * .7, b], [r * .2, r * .8, r, r * .72, r * .15], c, n=n, m=1, hoch=k if k.length else (0, 0, 1))
+
+
 # ---------- Hände ----------
 def finger_f(wurzel, richt, beuge, laenge, dick, kruemm, c, glieder=3, n=5):
     """Finger als gefaltete Röhre mit Knöcheln."""
@@ -360,7 +452,7 @@ def griff_f(liste, punkt, achse, zur_hand, r, c, g, dreh=1):
 
 
 def faust_f(liste, ort, r, vor, hoch, daumen=1, a=HAUTB1, b=HAUTB2):
-    """Geballte Faust: Handrücken mit Sehnen, vier kantige Finger mit Knöcheln, Daumen quer davor."""
+    """Geballte Faust: Sehnen, vier Finger mit Knöchelkappen, schlanken Gliedern und Nägeln, Daumen quer davor."""
     o, v = Vector(ort), Vector(vor).normalized()
     u = Vector(hoch)
     u = (u - v * u.dot(v)).normalized()
@@ -368,37 +460,46 @@ def faust_f(liste, ort, r, vor, hoch, daumen=1, a=HAUTB1, b=HAUTB2):
 
     def p(x, y, z):
         return o + (v * x + u * y + q * z) * r
-    farbe_h = hautfarbe([p(0.62, 0.6, z) for z in (-0.6, -0.2, 0.2, 0.6)], r * 0.75, a, b)
+    farbe_h = hautfarbe([p(.5, .85, z) for z in (-.6, -.2, .2, .6)] + [p(1.25, .15, z) for z in (-.6, -.2, .2, .6)], r * .42, a, b)
     pkt = []
-    for x, br, oben, unten in ((-0.95, 0.46, 0.4, -0.4), (-0.5, 0.74, 0.6, -0.56), (0.1, 0.84, 0.68, -0.6), (0.42, 0.8, 0.62, -0.4)):
+    for x, br, oben, unten in ((-.95, .46, .4, -.4), (-.5, .72, .56, -.56), (.1, .82, .6, -.58), (.4, .78, .5, -.4)):
         for s in (-1, 1):
-            pkt += [p(x, oben, s * br * 0.6), p(x, oben * 0.4, s * br), p(x, unten * 0.4, s * br), p(x, unten, s * br * 0.6)]
+            pkt += [p(x, oben, s * br * .6), p(x, oben * .4, s * br), p(x, unten * .4, s * br), p(x, unten, s * br * .6)]
     liste += male(h(pkt, a), farbe_h)
-    for k in range(4):  # jeder Finger: Grundglied, Mittelglied, Endglied als kantiger Zug
-        z = (k - 1.5) * 0.41
-        l = (0.93, 1.0, 0.97, 0.86)[k]
-        w = 0.212
-        zug = [(-0.05, 0.6, 0.8, 0.15), (0.36, 0.72, 0.9, 0.2), (0.62 * l, 0.68, 1.08, 0.26), (0.88 * l, 0.32, 0.92, 0.18), (0.97 * l, -0.06, 1.06, 0.23), (0.84 * l, -0.36, 0.98, 0.19), (0.5, -0.5, 0.9, 0.16)]
-        v2, f2 = [], []
+    # Tal zwischen den Fingern bleibt dunkel
+    liste.append(h([p(x, y, z * .7) for x, y in ((.1, .5), (.5, .52), (.94, .2), (.92, -.3), (.6, -.45), (.1, -.4)) for z in (-1, 1)], '#8e4236'))
+    for k in range(4):
+        z = (k - 1.5) * .41
+        l = (.95, 1.03, 1.0, .9)[k]
+        tiefer = (-.03, .03, .0, -.07)[k]
+        # (x, y, Breite, Dicke): Knöchel breit und hoch, Glieder dazwischen schmal
+        zug = [(-.05, .52, .7, .1), (.26, .6, .82, .15), (.46, .58, 1.1, .3), (.64, .5, .84, .17), (.86, .34, .8, .17), (1.0, .17, 1.08, .28),
+               (1.04, -.03, .84, .16), (1.0, -.2, .82, .16), (.93, -.36, 1.02, .22), (.78, -.48, .84, .15), (.58, -.5, .6, .1)]
+        zug = [(x * (l if x > .3 else 1), y + tiefer, br, d) for x, y, br, d in zug]
+        v2, f2, w = [], [], .2
         for i, (x, y, br, d) in enumerate(zug):
             x0, y0 = zug[max(0, i - 1)][:2]
             x1, y1 = zug[min(len(zug) - 1, i + 1)][:2]
             t = Vector((x1 - x0, y1 - y0)).normalized()
-            nx, ny = t.y, -t.x  # quer zum Zug, nach außen
-            aussen = Vector((x - 0.35, y - 0.05))
-            if nx * aussen.x + ny * aussen.y < 0:
-                nx, ny = -nx, -ny
-            for zz, dd in ((-w * br, 0.0), (-w * br * 0.78, d), (w * br * 0.78, d), (w * br, 0.0), (w * br * 0.6, -d), (-w * br * 0.6, -d)):
+            nx, ny = -t.y, t.x  # der Zug läuft im Uhrzeigersinn, außen ist links
+            for zz, dd in ((-w * br, 0), (-w * br * .62, d * .8), (0, d * 1.1), (w * br * .62, d * .8), (w * br, 0), (w * br * .6, -d * .8), (-w * br * .6, -d * .8)):
                 v2.append(p(x + nx * dd, y + ny * dd, z + zz))
         for i in range(len(zug) - 1):
-            for e in range(6):
-                f2.append([i * 6 + e, i * 6 + (e + 1) % 6, i * 6 + 6 + (e + 1) % 6, i * 6 + 6 + e])
-        f2 += [list(reversed(range(6))), [len(v2) - 6 + e for e in range(6)]]
-        liste += male(falten(v2, f2, a), farbe_h)
-    liste.append(h([p(x, y, z * .74) for x in (.2, .84) for y in (.5, -.42) for z in (-1, 1)], b))  # Handinneres
-    liste += male(wulst([p(-0.6, -0.1, 0.62), p(-0.1, -0.28, 0.9), p(0.42, -0.42, 0.88), p(0.9, -0.52, 0.52), p(1.06, -0.5, 0.12), p(1.04, -0.44, -0.1)],
-                        [0.28 * r, 0.3 * r, 0.24 * r, 0.25 * r, 0.19 * r, 0.09 * r], a, n=6, m=1, hoch=u), hautfarbe([p(0.42, -0.42, 0.9), p(1.0, -0.5, 0.0)], r * 0.6, a, b))
-    liste.append(h([p(1.2, -0.44, 0.16), p(1.2, -0.56, 0.16), p(1.22, -0.5, -0.04), p(1.1, -0.38, 0.2), p(1.1, -0.38, -0.02), p(1.0, -0.5, 0.05)], '#f6d2b8'))
+            for e in range(7):
+                a0, a1 = i * 7 + e, i * 7 + (e + 1) % 7
+                f2 += [[a0, a1, a1 + 7], [a0, a1 + 7, a0 + 7]] if (i + e) % 2 else [[a0, a1, a0 + 7], [a1, a1 + 7, a0 + 7]]
+        f2 += [list(reversed(range(7))), [len(v2) - 7 + e for e in range(7)]]
+        liste += male(falten(v2, f2, a, streu=.03), farbe_h)
+        # Nagel auf dem Endglied
+        n0, n1 = zug[8], zug[10]
+        t = Vector((n1[0] - n0[0], n1[1] - n0[1])).normalized()
+        nx, ny = -t.y, t.x
+        liste.append(h([p(n0[0] + t.x * s1 + nx * d, n0[1] + t.y * s1 + ny * d, z + zz) for s1, d, zz in ((.08, .2, -.1), (.08, .2, .1), (.3, .17, -.11), (.3, .17, .11), (.36, .13, 0), (.2, .25, 0), (.2, .05, 0))], '#f8dcc4'))
+        # Sehne vom Handgelenk zum Knöchel
+        liste.append(schwung([p(-.72, .47, z * .55), p(-.2, .6, z * .85), p(.36, .64, z)], [.035 * r, .06 * r, .04 * r], [.03 * r, .06 * r, .05 * r], a, hoch=u, m=1))
+    daum = [p(-.62, -.08, .6), p(-.2, -.24, .92), p(.2, -.36, 1.0), p(.52, -.46, .92), p(.84, -.58, .66), p(1.08, -.62, .42), p(1.2, -.6, .16), p(1.2, -.56, -.06)]
+    liste += male(wulst(daum, [x * r for x in (.3, .3, .24, .29, .2, .25, .2, .08)], a, n=7, m=1, hoch=u, form=lambda _, w: 1 + .1 * math.cos(2 * w)), hautfarbe([daum[3], daum[5]], r * .4, a, b))
+    liste.append(h([p(1.36, -.52, .24), p(1.36, -.68, .24), p(1.4, -.6, .04), p(1.33, -.5, .02), p(1.33, -.68, .02), p(1.26, -.58, -.06), p(1.43, -.6, .14), p(1.2, -.6, .12)], '#f8dcc4'))
 
 
 # ---------- Beine ----------
@@ -440,7 +541,7 @@ KOPF_B = [
     (-.8, [(0, .9), (.16, .86), (.3, .74), (.46, .5), (.54, .2), (.5, -.1), (.3, -.4), (0, -.5)])]
 
 
-def brom_kopf(f, rang, weg, ort, g, stoff, licht):
+def brom_kopf(f, rang, weg, ort, g, stoff, licht, bl):
     """Kahler Schädel mit Haarschweif, Zornbrauen, Knollennase und Bart im Plissee."""
     B1, B2, B3 = '#ee6a1c', '#c83e14', '#ff8c2c'
     t = (rang - 1) / 4
@@ -468,6 +569,7 @@ def brom_kopf(f, rang, weg, ort, g, stoff, licht):
     k.append(h([(-.13, -.52, 1.02), (.13, -.52, 1.02), (0, -.46, 1.08), (0, -.6, 1.06), (0, -.52, .9)], '#5a1a1c'))
     # Bart im Plissee: Berg- und Talfalten laufen zusammen
     ringe = [(-.36, .72, .34, .62), (-.8, .9, .46, .72), (-1.35, .84, .5, .84), (-1.9, .6, .42, .96), (-2.35, .34, .3, 1.04), (-2.66, .17, .17, 1.06)]
+    ringe = [(-.36 + (y + .36) * bl, bx, bz, .62 + (z - .62) * min(1, bl)) for y, bx, bz, z in ringe]
     v, fl, n = [], [], 18
     for j, (y, bx, bz, z) in enumerate(ringe):
         for i in range(n):
@@ -479,14 +581,16 @@ def brom_kopf(f, rang, weg, ort, g, stoff, licht):
             a, b = j * n + i, j * n + (i + 1) % n
             fl += [[a, b, b + n], [a, b + n, a + n]] if i % 2 else [[a, b, a + n], [b, b + n, a + n]]
     fl += [list(range(n)), list(reversed(range(len(v) - n, len(v))))]
-    k += male(falten(v, fl, B1), lambda p: (B3, B2, (-p.y - .3) / 2.4 + (zufall.random() - .5) * .35))
+    k += male(falten(v, fl, B1), lambda p: (B3, B2, (-p.y - .3) / 2.4 / bl + (zufall.random() - .5) * .35))
     # Haarschweif: Knoten, dann drei Federn aus rotem Papier nach hinten
     rot, rot2 = ('#d22a2a', '#8e1626') if weg != 'waechter' else (stoff, misch(stoff, '#101830', .4))
     k += [reif((0, 1.06, -.12), (0, 1, -.35), .24, .2, GOLD, n=8), reif((0, 1.2, -.18), (0, 1, -.35), .19, .14, rot2, n=8, glanz=0)]
-    la = 1 + t * .75
-    for x, ho, lang, br, c in ((0, 1.0, 1.0, .42, rot), (.16, .8, .8, .34, rot2), (-.18, .72, .72, .32, rot), (.05, .5, .58, .26, rot2))[:3 + (rang >= 3)]:
-        k.append(schwung([(0, 1.18, -.16), (x * .5 - .22, 1.2 + .66 * ho * la, -.36), (x - .8 * lang, 1.16 + .8 * ho * la, -.8 * lang * la), (x * 1.6 - 1.5 * lang * la, .95 + .3 * ho, -1.35 * lang * la), (x * 2 - 1.95 * lang * la, .3 + .1 * ho, -1.6 * lang * la)],
-                         [.1, .28 * br / .42, br * la ** .5, br * .62 * la ** .5, .005], [.1, .12, .1, .06, .004], c, hoch=(0, 1, .4), m=3))
+    la = (.62, 1.0, 1.3, 1.55, 1.8)[rang - 1]
+    schweif = []
+    for x, ho, lang, br, c in ((0, 1.0, 1.0, .42, rot), (.16, .8, .8, .34, rot2), (-.18, .72, .72, .32, rot), (.05, .5, .58, .26, rot2), (-.3, 1.15, .9, .24, rot2))[:rang]:
+        schweif.append(schwung([(0, 1.18, -.16), (x * .5 - .22, 1.2 + .66 * ho * la, -.36), (x - .8 * lang, 1.16 + .8 * ho * la, -.8 * lang * la), (x * 1.6 - 1.5 * lang * la, .95 + .3 * ho, -1.35 * lang * la), (x * 2 - 1.95 * lang * la, .3 + .1 * ho, -1.6 * lang * la)],
+                               [.1, .28 * br / .42, br * la ** .5, br * .62 * la ** .5, .005], [.1, .12, .1, .06, .004], c, hoch=(0, 1, .4), m=3))
+    k += wehen(schweif, (0, 1.2, -.2), .8)
     if weg == 'berserker':  # Kriegsbemalung quer übers Gesicht
         for s in (-1, 1):
             k.append(h([(s * .3, -.02, .955), (s * .72, .1, .72), (s * .7, -.1, .72), (s * .32, -.14, .95), (s * .5, -.02, .88)], '#a81a20'))
@@ -557,7 +661,11 @@ def rune(teile, ort, n, hoch, g, zeichen, c):
         teile.append(h([a - d, b + d, a + e, a - e, b + e, b - e, a + n * g * .13, b + n * g * .13, a - n * g * .1, b - n * g * .1], c))
 
 
-ZEICHEN = dict(berserker=[(-.4, -.8, 0, .8), (0, .8, .4, -.8), (-.55, .1, .55, .1)], waechter=[(0, -.9, 0, .9), (-.5, .5, 0, 0), (.5, .5, 0, 0)])
+ZEICHEN = dict(berserker=[(-.4, -.8, 0, .8), (0, .8, .4, -.8), (-.55, .1, .55, .1)], waechter=[(-.5, .7, .5, .7), (-.5, .7, -.5, -.05), (.5, .7, .5, -.05), (-.5, -.05, 0, -.85), (.5, -.05, 0, -.85)])
+
+
+# Je Rang: Armgröße, Schulterbreite, Kopfhöhe über der Schulter, Kopfgröße, Bartlänge
+BROM = {1: (.152, .215, .285, .13, .6), 2: (.2, .25, .33, .142, 1), 3: (.245, .275, .39, .153, 1), 4: (.285, .295, .45, .165, 1.05), 5: (.32, .315, .5, .178, 1.1)}
 
 
 def krieger(rang, weg):
@@ -565,48 +673,76 @@ def krieger(rang, weg):
     f = Figur(gross=1.0, schwung=0.6)
     stoff, licht = WEGFARBE[weg] if weg else ('#b83026', '#ffc060')
     t = (rang - 1) / 4
-    g = 0.175 + t * 0.145
-    ruest = {None: '#51404e' if rang == 1 else '#62505e', 'berserker': '#5c3440', 'waechter': '#44567e'}[weg]
+    g, ax, kh, kg, bl = BROM[rang]
+    ruest = {None: '#62505e', 'berserker': '#5c3440', 'waechter': '#44567e'}[weg]
     gold = '#b8783a' if rang == 1 else RAND_GOLD
     f.meta['wucht'] = True  # Arme bleiben verschränkt, zum Schlag rammt der ganze Körper
     hose, wams = '#54303a', '#5a3642'
+    leder, leinen, leinen2 = '#6e4030', '#dcc6a4', '#b89a78'
+    tinte = {None: '#7c3a34', 'berserker': '#9c1c1c', 'waechter': '#28508e'}[weg]
     hy, sy = 0.76 + t * 0.16, 1.2 + t * 0.24  # die Beine wachsen mit, sonst versinken sie hinter den Fäusten
-    ky, kg = sy + .27 + t * .03, .135 + t * .012
-    stelze(f, 0.08, hy, 0.085, hose, gold, 0.034, '#5e3a3e')
+    ky = sy + kh
+    stelze(f, 0.08, hy, 0.085, hose, gold, 0.034, '#5e3a3e', rang > 1)
     # Rumpf: schmale Taille, Keil bis zu den Schultern, Wams übereinandergeschlagen
-    leib_ = wulst([(0, hy - .06, 0), (0, hy + .04, 0), (0, hy + .13, 0), (0, hy + .29, .01), (0, sy, 0), (0, sy + .1, -.01)], [.05, .085, .072, .15, .215, .12], wams, n=10, m=1).um(s=(1.2 + t * .15, 1, .95))
+    leib_ = wulst([(0, hy - .06, 0), (0, hy + .04, 0), (0, hy + .13, 0), (0, hy + .29, .01), (0, sy, 0), (0, sy + .1, -.01)], [.05, .085, .072, .15, .215, .12], wams, n=10, m=1).um(s=((1.02, 1.2, 1.26, 1.32, 1.4)[rang - 1], 1, .95))
     f.r.append(leib_)
-    f.r.append(wulst([(0, sy + .04, 0), (0, sy + .2, .04)], [.085, .065], HAUTB2, n=7, m=1))
+    f.r.append(wulst([(0, sy + .04, 0), (0, sy + .16, .02), (0, ky - .3 * kg, .05)], [.1, .078, .066 + t * .02], HAUTB2, n=8, m=1))
+    for s in (-1, 1):  # Nackenmuskel füllt die Senke zwischen Hals und Schulter
+        f.r += male(wulst([(s * .03, ky - .75 * kg, .0), (s * (ax * .4), sy + .5 * kh, -.02), (s * (ax + .1 * g), sy + .45 * g, -.03)], [.05, .075 + .12 * g, .3 * g], HAUTB1, n=8, m=1), hautfarbe([(0, ky, 0)], .2))
     for s in (-1, 1):
         f.r.append(schwung([(s * .15, sy + .1, .06), (s * .07, sy - .03, .2), (-s * .02, hy + .25, .165), (-s * .06, hy + .1, .075)], [.045, .05, .035, .015], [.02, .025, .02, .01], stoff if s > 0 else misch(stoff, '#200810', .35), hoch=(0, .2, 1), m=2))
 
+    # Rücken: Riemen über Kreuz mit Ring, eingeprägte Faltwinkel
+    rueck = haut([leib_])
+    for k in range(3):
+        y = hy + .2 + k * (sy - hy - .24) / 3
+        w = .05 + k * .035
+        f.r.append(steg(rueck, [(-w, y + .05, 0), (0, y, 0), (w, y + .05, 0)], .012, '#7e4c56', (0, 0, -1), .012, spitz=(.1, .1)))
+    if rang < 3:
+        for s in (-1, 1)[2 - rang:]:
+            f.r.append(steg(rueck, [(s * .17, sy + .07, 0), (0, sy - .13, 0), (-s * .1, hy + .1, 0)], .024, leder, (0, 0, -1), .016))
+        if rang == 2:
+            f.r += [ring(.038, .011, gold, (0, sy - .13, -.215), (TAU / 4, 0, 0), n=10, m=5, glanz=.8, weich=20)]
+        else:  # Riemen der einzelnen Schulterkappe, vorn herum
+            f.r.append(steg(rueck, [(.17, sy + .07, 0), (.02, sy - .12, 0), (-.1, hy + .12, 0)], .022, leder, (0, 0, 1), .034))
+
     def kragen(u, v):
         w = math.radians(-60 + 300 * u)
-        r = .09 + .07 * v
-        return (math.cos(w) * r * 1.15, sy + .07 + .1 * v * (1.2 if round(u * 10) % 2 else .9), math.sin(w) * -r)
-    f.r += platte(kragen, 10, 1, stoff, gold, 'u', (.1, .25), .005, .008, misch(stoff, '#000000', .3), zentrum=(0, sy + .1, 0))
+        r = .1 + .06 * v
+        return (math.cos(w) * r * 1.15, sy + .06 + .1 * v * (1.2 if round(u * 10) % 2 else .9), math.sin(w) * -r)
+    f.r += platte(kragen, 10, 1, stoff, gold if rang > 1 else None, 'u', (.1, .25), .005, .008, misch(stoff, '#000000', .3), zentrum=(0, sy + .1, 0))
     # Gürtel mit Schnalle, Schärpe mit zwei Enden
     f.r += [reif((0, hy + .035, 0), (0, 1, 0), .1, .08, '#3c2228', n=10, glanz=.1)]
     b = .038 + t * .014
     f.r += [quader(.022, b * 2.2, .02, gold, (s * b, hy + .035, .122), glanz=.8, fase=0) for s in (-1, 1)]
     f.r += [quader(b * 2 + .022, .02, .02, gold, (0, hy + .035 + s * b, .122), glanz=.8, fase=0) for s in (-1, 1)]
-    f.r.append(quader(b * 1.3, .014, .02, gold, (.01, hy + .035, .126), glanz=.8, fase=0))
+    f.r.append(raute((0, hy + .035, .12), (0, 0, 1), (0, 1, 0), b * .5, b * .7, .02, gold, glanz=.8))
     dunkel = misch(stoff, '#200810', .4)
-    f.r += bahn([(.055, hy + .03, .1), (.075, hy - .1, .125), (.085, hy - .24, .12), (.12, hy - .42 - t * .08, .16)], [.03, .045, .06, .05], stoff, dunkel, gold if rang >= 2 else None, falz=2, tiefe=.03, nu=4, nv=5, hinten=False, zipfel=.35)
-    f.r += bahn([(-.06, hy + .03, .09), (-.09, hy - .08, .12), (-.13, hy - .2, .11)], [.025, .04, .03], dunkel, stoff, None, falz=2, tiefe=.025, nu=4, nv=3, hinten=False)
-    brom_kopf(f, rang, weg, (0, ky, .07), kg, stoff, licht)
+    kurz = .62 if rang == 1 else 1
+    f.r += wehen(bahn([(.055, hy + .03, .11), (.075, hy - .1 * kurz, .165), (.085, hy - .24 * kurz, .18), (.12, hy - (.42 + t * .08) * kurz, .21)], [.03, .045, .06, .05], stoff, dunkel, gold if rang >= 2 else None, falz=2, tiefe=.03, nu=4, nv=5, hinten=False, zipfel=.35), (.055, hy + .03, .1), .55)
+    if rang >= 2:
+        f.r += wehen(bahn([(-.06, hy + .03, .1), (-.09, hy - .08, .165), (-.13, hy - .2, .18)], [.025, .04, .03], dunkel, stoff, None, falz=2, tiefe=.025, nu=4, nv=3, hinten=False), (-.06, hy + .03, .09), .35)
+    if rang == 2:  # Rockschöße hinten, bis der Umhang sie ablöst
+        for s in (-1, 1):
+            f.r += wehen(bahn([(s * .05, hy + .05, -.09), (s * .08, hy - .1, -.175), (s * .13, hy - .3, -.24)], [.045, .07, .06], stoff if s > 0 else dunkel, dunkel, gold, falz=2, tiefe=.03, nu=4, nv=4, zipfel=.35), (s * .05, hy + .05, -.09), .6)
+    brom_kopf(f, rang, weg, (0, ky, .07), kg, stoff, licht, bl)
 
-    ax, ay = .235 + t * .025, sy + .01
+    ay = sy + .01
     f.meta['arm'] = [ax, ay, 0.0]
-    # Bartzopf liegt über den verschränkten Unterarmen
-    ende = Vector((.056, ky - 2.6 * kg, .07 + 1.02 * kg))
-    vorn = 2.3 * g + .06
-    zug = [ende, Vector((.06, max(ende.y - .03, ay - .5 * g + .04), max(ende.z + .05, 1.45 * g))), Vector((.07, ay - .95 * g, vorn)), Vector((.05, ay - 1.75 * g - .03, vorn + .01))]
-    f.r += zopf(zug, [.045, .058 + t * .016, .054 + t * .016, .04 + t * .008], '#ee6a1c', '#c83e14')
-    f.r += [reif(ende, (0, 1, -.3), .036 + t * .006, .04, gold, n=7), reif(zug[-1], (0, 1, 0), .034 + t * .006, .04, gold, n=7)]
-    e = zug[-1]
-    for s, c in ((-1, '#d84a16'), (1, '#f4761e'), (0, '#ffa03a')):
-        f.r.append(schwung([e, e + Vector((s * .025, -.05, .01)), e + Vector((s * .015 + .01, -.14, -.01 + abs(s) * -.01))], [.016, .03, .002], [.016, .02, .002], c, m=2))
+    farben_z = ((-1, '#d84a16'), (1, '#f4761e'), (0, '#ffa03a'))
+    ende = Vector((.056 if rang > 1 else .03, ky - (.36 + 2.24 * bl) * kg, .07 + (.62 + .4 * min(1, bl)) * kg))
+    if rang >= 2:  # Bartzopf liegt über den verschränkten Unterarmen
+        vorn = 2.42 * g + .06
+        zug = [ende, Vector((.06, max(ende.y - .03, ay - .4 * g + .04), max(ende.z + .05, 1.5 * g))), Vector((.075, ay - .95 * g, vorn)), Vector((.055, ay - 1.75 * g - .03, vorn + .01))]
+        z = zopf(zug, [.045, .058 + t * .016, .054 + t * .016, .04 + t * .008], '#ee6a1c', '#c83e14')
+        z += [reif(ende, (0, 1, -.3), .036 + t * .006, .04, gold, n=7), reif(zug[-1], (0, 1, 0), .034 + t * .006, .04, gold, n=7)]
+        e, k = zug[-1], 1 + t * .5
+        z += [schwung([e, e + Vector((s * .025 * k, -.05 * k, .01)), e + Vector((s * .015 + .01, -.14 * k, -.01 + abs(s) * -.01))], [.016, .03 * k, .002], [.016, .02 * k, .002], c, m=2) for s, c in farben_z]
+        f.r += wehen(z, zug[1], .3)
+    else:  # Rekrut: kurzer Bart, nur ein Lederband
+        z = [reif(ende + Vector((0, .02, 0)), (0, 1, -.3), .026, .03, leder, n=7, glanz=.1)]
+        z += [schwung([ende + Vector((0, .02, 0)), ende + Vector((s * .02, -.03, .01)), ende + Vector((s * .012, -.085, .012))], [.014, .024, .002], [.014, .016, .002], c, m=1) for s, c in farben_z]
+        f.r += wehen(z, ende + Vector((0, .1, 0)), .15)
 
     for s in (-1, 1):
         liste = f.r if s < 0 else f.a
@@ -616,60 +752,115 @@ def krieger(rang, weg):
 
         def an(x, y, z, o=o, s=s):
             return Vector((o.x + s * x, o.y + y, o.z + z))
-
-        def ag(x, y, z, o=o2, s=s):
-            return Vector((o.x + s * x, o.y + y, o.z + z))
         G = lambda x, y, z: an(x * g, y * g, z * g)
+        V = lambda x, y, z: Vector((s * x, y, z)) * g
         # linker Unterarm liegt tiefer und näher am Leib, der rechte darüber
-        ty, tz = (-.72, -.3) if s < 0 else (-.04, .2)
+        hub = max(0, t - .5)  # große Arme rücken weiter auseinander
+        ty, tz = (-.76 - .1 * hub, -.34 + .3 * hub) if s < 0 else (.16 * hub, .24 + .08 * hub)
         faustx = -(ax + .45 * g) / g  # knapp über die Mitte hinaus
         ell = G(1.35, -1.45 + ty * .4, .3)
 
         def muskel(lauf, w):
             return 1 + .08 * math.cos(2 * w + .5) + .07 * math.cos(3 * w + 1.2)
-        ober = wulst([G(-.35, .02, -.05), G(.2, .12, -.05), G(.75, .02, -.04), G(1.1, -.5, 0), G(1.2, -1.05, .08), G(1.2, -1.45 + ty * .3, .25)], [.45 * g, .82 * g, .96 * g, .94 * g, .84 * g, .6 * g], HAUTB1, n=9, m=1, form=muskel, streu=.08)
-        liste += male(ober, hautfarbe([ell], g * 1.0))
-        unter = wulst([G(1.28, -1.35 + ty * .5, -.12), G(1.3, -1.32 + ty * .6, .4 + tz * .4), G(.98, -1.22 + ty * .85, .92 + tz * .8), G(.35, -1.1 + ty, 1.24 + tz), G(-.1, -1.02 + ty, 1.34 + tz), G(faustx * .62, -.98 + ty, 1.38 + tz)],
-                      [.42 * g, .84 * g, .92 * g, .7 * g, .56 * g, .46 * g], HAUTB1, n=9, m=1, form=muskel, streu=.08)
-        liste += male(unter, hautfarbe([ell, G(1.45, -1.3 + ty * .5, .4)], g * .9))
-        # Armschiene: gefaltete Röhre mit Goldrändern, folgt dem Unterarm
+        rot = hautfarbe([ell, G(1.45, -1.3 + ty * .5, .4)], g * 1.0)
+        ober = male(wulst([G(-.35, .02, -.05), G(.2, .12, -.05), G(.75, .02, -.04), G(1.1, -.5, 0), G(1.2, -1.05, .08), G(1.2, -1.45 + ty * .3, .25)], [.45 * g, .82 * g, .96 * g, .94 * g, .84 * g, .6 * g], HAUTB1, n=10, m=1, form=muskel, streu=.05), rot)
+        # Muskelstränge treten aus dem Arm: Bizeps in zwei Köpfen, Trizeps, Schulterkeil
+        for a, b, r, k in (((.8, -.1, .4), (1.0, -1.6 + ty * .3, .25), .4, (-.02, 0, .26)), ((1.3, -.1, .35), (1.3, -1.6 + ty * .3, .2), .38, (.12, 0, .28)),
+                           ((1.3, -.1, -.4), (1.4, -1.6 + ty * .3, -.1), .46, (.22, 0, -.16))):
+            ober += male(spindel(G(*a), G(*b), r * g, HAUTB1, V(*k)), rot)
+        liste += ober
+        unter = male(wulst([G(1.28, -1.35 + ty * .5, -.12), G(1.3, -1.32 + ty * .6, .4 + tz * .4), G(.98, -1.22 + ty * .85, .92 + tz * .8), G(.35, -1.1 + ty, 1.24 + tz), G(-.1, -1.02 + ty, 1.34 + tz), G(faustx * .62, -.98 + ty, 1.38 + tz)],
+                           [.42 * g, .84 * g, .92 * g, .7 * g, .54 * g, .44 * g], HAUTB1, n=10, m=1, form=muskel, streu=.05), rot)
+        kern = haut(unter)
+        # Ellenknochen und Speichenmuskel: drei lange Grate, die zur Armschiene laufen
+        for a, b, r, k in (((1.62, -.95 + ty * .55, .15), (.5, -.72 + ty * .95, 1.3 + tz), .34, (.12, .2, .1)), ((1.72, -1.4 + ty * .6, .1), (.6, -1.25 + ty * .95, 1.66 + tz), .32, (.2, .0, .2)),
+                           ((1.35, -1.6 + ty * .55, .2), (.5, -1.62 + ty * .95, 1.4 + tz), .3, (.12, -.16, .12))):
+            unter += male(spindel(G(*a), G(*b), r * g, HAUTB1, V(*k)), rot)
+        liste += unter
         h1, h2 = G(.38, -1.1 + ty, 1.22 + tz), G(faustx * .66, -.98 + ty, 1.39 + tz)
         ri = (h2 - h1).normalized()
-        liste.append(wulst([h1, h1.lerp(h2, .35), h1.lerp(h2, .7), h2], [.78 * g, .72 * g, .62 * g, .6 * g], ruest, n=10, m=1, glanz=.2))
-        liste += [reif(h1, ri, .78 * g, .2 * g, gold, n=10, dick=.09), reif(h2, ri, .6 * g, .17 * g, gold, n=10, dick=.09)]
-        faust_f(liste, h2 + ri * .55 * g, .62 * g, ri, (0, .55, 1), daumen=-s)
+        if rang == 1:  # Bandagen: überlappende Leinenlagen, ein loses Ende
+            for k in range(5):
+                m = h1.lerp(h2, .04 + k * .235)
+                kipp = Vector((0, (-1) ** k * .16, .1))
+                liste.append(reif(m, ri + kipp, (.72 - k * .045) * g, .42 * g, leinen if k % 2 == 0 else leinen2, n=10, dick=.07, glanz=0))
+            e = h1.lerp(h2, .3) + Vector((0, -.62 * g, .1 * g))
+            liste += wehen(bahn([e, e + Vector((0, -.05, .02)), e + Vector((s * .02, -.13, .01))], [.018, .02, .016], leinen, leinen2, falz=1, tiefe=.012, nu=2, nv=3, hinten=False), e, .4)
+        else:  # Armschiene: gefaltete Röhre mit Goldrändern, folgt dem Unterarm
+            schiene = wulst([h1, h1.lerp(h2, .35), h1.lerp(h2, .7), h2], [.78 * g, .72 * g, .62 * g, .6 * g], ruest, n=10, m=1, glanz=.2)
+            liste.append(schiene)
+            liste += [reif(h1, ri, .78 * g, .2 * g, gold, n=10, dick=.09), reif(h2, ri, .6 * g, .17 * g, gold, n=10, dick=.09)]
+            if rang == 2:
+                sb = haut([schiene])
+                siegel(liste, sb, h1.lerp(h2, .42), (0, .25, 1), (0, 1, 0), .36 * g, [[(-.9, .8), (-.3, 0), (-.9, -.8)], [(-.1, .8), (.5, 0), (-.1, -.8)]] if s > 0 else [[(.9, .8), (.3, 0), (.9, -.8)], [(.1, .8), (-.5, 0), (.1, -.8)]], .05 * g, gold, hoehe=.05 * g, glanz=.7)
+        # Fäuste: die obere stößt nach vorn, die untere schiebt sich unter dem anderen Arm durch
+        vor, auf = ((ri * .62 + Vector((0, .02, .8))), (0, 1, -.1)) if s > 0 else ((ri * .85 + Vector((0, -.22 - .36 * t, .5))), (0, 1, .1))
+        vor = vor.normalized()
+        liste += male(scharf(kugel(.5 * g, HAUTB1, h2 + ri * .1 * g, stufe=1)), rot)
+        faust_f(liste, h2 + ri * .28 * g + vor * .42 * g, .6 * g, vor, auf, daumen=-s)
+        # Tätowierungen, Narben: aufgelegte Faltstege
+        haupt = haut(ober), haut(unter)
+        if rang == 1:
+            narbe(liste, haupt[1], G(1.5, -1.0 + ty * .6, .9), G(1.0, -1.5 + ty * .6, 1.2), .055 * g, (s * .3, 0, 1))
+            if s > 0:
+                siegel(liste, haupt[0], G(1.25, -.7, .7), (s * .55, 0, 1), (0, 1, 0), .34 * g, TATAU['rekrut'], .06 * g, tinte, hoehe=.02 * g)
+        else:
+            art = weg or 'veteran'
+            siegel(liste, haupt[1], G(1.3, -1.32 + ty * .7, .9), (s * .45, -.05, 1), (0, 1, 0), (.4 + .03 * rang) * g, TATAU[art], .062 * g, tinte, hoehe=.025 * g)
+            # Winkel außen auf dem Oberarm, unter dem Panzer hervor
+            siegel(liste, haupt[0], G(1.6, -1.0, .1), (s, 0, .3), (0, 1, 0), .36 * g, [[(-.8, -k * .45), (0, .35 - k * .45), (.8, -k * .45)] for k in range(2 + (rang >= 3))], .06 * g, tinte, hoehe=.025 * g, spitz=(.15, .15))
+            if s < 0 or rang >= 4:
+                narbe(liste, haupt[1], G(1.75, -1.55 + ty * .6, .3), G(1.55, -1.0 + ty * .6, .7), .045 * g, (s * 1, 0, .6))
         if rang >= 3:  # Rune auf der Armschiene
             vz = (Vector((0, .35, 1)) - ri * Vector((0, .35, 1)).dot(ri)).normalized()
             m = h1.lerp(h2, .3 if s < 0 else .28)
-            liste.append(raute(m + vz * .7 * g, vz, ri, .42 * g, .48 * g, .03 * g, gold, glanz=.7))
-            liste.append(raute(m + vz * .712 * g, vz, ri, .32 * g, .37 * g, .04 * g, '#24121c'))
-            rune(glut, m + vz * .79 * g + (Vector() if s < 0 else o2), vz, (0, 1, .2), .17 * g, ZEICHEN[weg], licht)
-        # Schulterpanzer: je Rang eine Lage mehr
-        if rang >= 2:
+            liste.append(raute(m + vz * .75 * g, vz, ri, .42 * g, .48 * g, .05 * g, gold, glanz=.7))
+            liste.append(raute(m + vz * .775 * g, vz, ri, .32 * g, .37 * g, .04 * g, '#24121c'))
+            rune(glut, m + vz * .83 * g + (Vector() if s < 0 else o2), vz, (0, 1, .2), .17 * g, ZEICHEN[weg], licht)
+        # Schulterpanzer: je Rang eine Lage mehr. Rang 1 trägt nur links eine Lederkappe
+        innen = {1: 128, 2: 140, 3: 128, 4: 122, 5: 118}[rang]  # höhere Ränge lassen den Kopf frei
+        if rang == 1:
+            if s > 0:
+                fn = schulterplatte(liste, an, g, leder, '#a86c46', r=1.1, th=(innen, 30), spitz=26, psi=66, nv=3, ruck='#3a2430')
+                for u, v in ((.25, .4), (.75, .4)):
+                    p = Vector(fn(u, v))
+                    liste.append(raute(p, p - an(.6 * g, .06 * g, 0), (0, 1, 0), .07 * g, .07 * g, .06 * g, gold, glanz=.8))
+            continue
+        if rang >= 3:
             schulterplatte(liste, an, g, misch(ruest, '#180c18', .35), gold, r=1.12, th=(60, -34 - 8 * t), spitz=10, psi=74, nv=3)
-        fn = schulterplatte(liste, an, g, ruest, gold, r=1.2, th=(150, 14 if rang >= 2 else 0), spitz=30, ruck='#3a2430')
-        aussen = fn
+        oben = []
+        fn = schulterplatte(oben, an, g, ruest, gold, r=1.2, th=(innen, 14 if rang >= 3 else 2), spitz=30, ruck='#3a2430')
+        aussen, deck = fn, oben
         if rang >= 4:
-            aussen = schulterplatte(liste, an, g, misch(ruest, stoff, .45), gold, r=1.32, th=(135, 48), spitz=26, psi=62, nv=3)
+            deck = []
+            aussen = schulterplatte(deck, an, g, misch(ruest, stoff, .45), gold, r=1.32, th=(innen - 4, 48), spitz=26, psi=62, nv=3)
+            oben += deck
+        liste += oben
         mitte = an(.6 * g, .06 * g, 0)
-        for u, v in ((.2, .34), (.8, .34), (.36, .12), (.64, .12)):  # Nieten
+        # Prägung: gefaltete Winkel laufen über die Platte
+        platte_b = haut(deck)
+        for vv in (.3, .52) if rang >= 3 else (.42,):
+            zug = [Vector(aussen(u, vv + (.1 if k % 2 else 0))) for k, u in enumerate((.2, .32, .42, .5, .58, .68, .8))]
+            zug = [p + (p - mitte).normalized() * .07 * g for p in zug]
+            liste.append(steg(platte_b, zug, .06 * g, misch(ruest, gold, .5), None, .06 * g, spitz=(.1, .1), kern=mitte, glanz=.4))
+        for u, v in ((.2, .2), (.8, .2), (.36, .1), (.64, .1)):  # Nieten
             p = Vector(aussen(u, v))
             liste.append(raute(p, p - mitte, (0, 1, 0), .06 * g, .06 * g, .06 * g, gold, glanz=.8))
-        if rang >= 2:  # Siegel auf der Schulter
-            p = Vector(aussen(.84, .56 if rang < 4 else .5))
-            liste.append(raute(p, p - mitte, (0, 1, 0), .2 * g, .3 * g, .1 * g, gold, glanz=.8))
-            if rang >= 3:
-                q = p - an(0, 0, 0) + o2
-                glut.append(raute(q + (p - mitte).normalized() * .05 * g, p - mitte, (0, 1, 0), .12 * g, .19 * g, .13 * g, licht))
-        if weg == 'berserker':  # Hauer brechen aus der Schulter
-            for u, v, l in ((.5, .5, 1.2), (.2, .36, .85), (.78, .2, .8), (.5, .82, .7))[:rang - 1 if rang < 5 else 4]:
+        p = Vector(aussen(.84, .56 if rang < 4 else .5))  # Siegel auf der Schulter
+        liste.append(raute(p, p - mitte, (0, 1, 0), .2 * g, .3 * g, .1 * g, gold, glanz=.8))
+        if rang >= 3:
+            q = p - an(0, 0, 0) + o2
+            glut.append(raute(q + (p - mitte).normalized() * .05 * g, p - mitte, (0, 1, 0), .12 * g, .19 * g, .13 * g, licht))
+        if weg == 'berserker':  # Hauer brechen aus der Schulter, vor dem Gesicht bleibt frei
+            for u, v, l in ((.5, .5, 1.25), (.22, .42, .85), (.76, .52, .7), (.5, .82, .7))[:rang - 1 if rang < 5 else 4]:
                 p = Vector(aussen(u, v))
                 d = (p - mitte).normalized()
                 l *= g * (.75 + .25 * (rang - 3))
                 liste.append(schwung([p - d * .1 * g, p + d * l * .55 + Vector((s * l * .12, 0, 0)), p + d * l * .85 + Vector((0, l * .42, 0))], [.2 * g, .13 * g, .004], [.2 * g, .13 * g, .004], '#f2e4c6', hoch=(0, 1, .3), m=3))
                 liste.append(reif(p + d * .03 * g, d, .21 * g, .1 * g, gold, n=7))
+                liste.append(reif(p + d * l * .3 + Vector((s * l * .05, 0, 0)), d, .165 * g, .05 * g, '#b08a5a', n=7, glanz=0))
         if weg == 'waechter':  # Kristallzinnen
-            for u, v, l in ((.5, .46, 1.0), (.24, .34, .7), (.74, .2, .7), (.5, .8, .5))[:rang - 1 if rang < 5 else 4]:
+            for u, v, l in ((.5, .46, 1.0), (.24, .4, .7), (.76, .5, .6), (.5, .8, .5))[:rang - 1 if rang < 5 else 4]:
                 p = Vector(aussen(u, v))
                 d = (p - mitte).normalized()
                 l *= g * (.7 + .2 * (rang - 3))
@@ -679,20 +870,32 @@ def krieger(rang, weg):
                 r = .15 * g
                 glut.append(h([q + d * l, q + e1 * r + d * l * .35, q - e1 * r + d * l * .3, q + e2 * r + d * l * .4, q - e2 * r + d * l * .33, q - d * .05 * g + e1 * r * .6, q - d * .05 * g - e1 * r * .6, q - d * .05 * g + e2 * r * .6, q - d * .05 * g - e2 * r * .6], licht))
                 liste.append(reif(p + d * .02 * g, d, .17 * g, .1 * g, gold, n=7))
-    if rang >= 3:  # Umhang im Plissee
+    if rang >= 3:  # Umhang im Plissee, das Wegzeichen in Gold darauf
         w = g * .3
-        f.r += bahn([(0, sy + .08, -.13), (0, sy - .1, -.25 - w), (.0, .78 + t * .12, -.3 - w), (.05, .42 + t * .05, -.34 - w), (.16, .13, -.5 - w)], [.16, .22 + t * .05, .27 + t * .06, .32 + t * .07, .36 + t * .08],
-                    stoff, dunkel, gold, falz=5, tiefe=.085, nu=10, nv=8, zipfel=.22)
+        tuch_ = bahn([(0, sy + .08, -.13), (0, sy - .1, -.25 - w), (.0, .78 + t * .12, -.3 - w), (.05, .42 + t * .05, -.34 - w), (.16, .13, -.5 - w)], [.16, .22 + t * .05, .27 + t * .06, .32 + t * .07, .36 + t * .08],
+                     stoff, dunkel, gold, falz=5, tiefe=.06, nu=10, nv=8, zipfel=.22)
+        tb = haut(tuch_)
+        gr = .15 + .03 * (rang - 3)
+        zeichen = [[(x0, y0), (x1, y1)] for x0, y0, x1, y1 in ZEICHEN[weg]]
+        siegel(tuch_, tb, (0, sy - .33, 0), (0, 0, -1), (0, 1, 0), gr, [RAUTE] + [[(x * .55, y * .6) for x, y in z] for z in zeichen], .016 + .004 * t, gold, hoehe=.02, glanz=.7)
+        if rang >= 4:
+            siegel(tuch_, tb, (0, sy - .33, 0), (0, 0, -1), (0, 1, 0), gr * 1.35, [[(-.2, .85), (-.68, .1), (-.68, -.1), (-.2, -.85)], [(.2, .85), (.68, .1), (.68, -.1), (.2, -.85)]], .012, misch(gold, '#ffffff', .3), hoehe=.018, glanz=.7)
+        f.r += wehen(tuch_, [(-.16, sy + .08, -.13), (0, sy + .08, -.13), (.16, sy + .08, -.13), (0, sy - .1, -.25 - w)], .9)
         f.r += [reif((s * (.13 + t * .02), sy + .09, .06), (s * .3, .5, 1), .035, .03, gold, n=6) for s in (-1, 1)]
-    if weg == 'berserker' and rang >= 4:
-        f.r += fellkragen((0, sy + .17, -.03), .19, .15, .19 + .03 * (rang - 4), '#8a5a4a', '#5a3430')
-    if weg == 'waechter' and rang >= 4:  # Rückenfächer wie eine Rüstungsstandarte
+    if weg == 'berserker' and rang >= 4:  # Fell nur im Nacken, zwischen den Schulterplatten
+        f.r += fellkragen((0, sy + .56 * kh, -.02), .12, .13, .15 + .03 * (rang - 4), '#c08a62', '#7a4638')
+    if weg == 'waechter' and rang >= 4:  # Halsberge in zwei Lagen
+        f.r += [reif((0, sy + .56 * kh, .0), (0, 1, .15), .125, .1, ruest, n=10, dick=.12), reif((0, sy + .56 * kh + .055, .008), (0, 1, .15), .128, .03, gold, n=10, dick=.1)]
+    if weg == 'waechter' and rang >= 4:  # Rückenfächer wie eine Rüstungsstandarte, steht frei hinter den Schulterplatten
         n = 7 if rang == 4 else 9
-        f.r += faecher((0, sy - .02, -.2), (-.16, 0, 0), .12, .62 + .12 * (rang - 4), 118 + 24 * (rang - 4), n, stoff, '#dce8f4', gold)
+        zf = -1.34 * g - .05
+        f.r += faecher((0, sy + .06, zf), (-.1, 0, 0), .1, .72 + .14 * (rang - 4), 118 + 24 * (rang - 4), n, stoff, '#dce8f4', gold)
+        f.r += [stab([(0, sy + .02, -.12), (0, sy + .12, zf - .01)], .035, gold, n=6, glanz=.7), raute((0, sy + .12, zf - .02), (0, 0, -1), (0, 1, 0), .1, .13, .06, gold, glanz=.8)]
+        f.g.append(raute((0, sy + .12, zf - .05), (0, 0, -1), (0, 1, 0), .055, .075, .06, licht))
     if rang >= 5:  # kreisende Faltsplitter
         for i in range(5):
             w = i / 5 * TAU
-            p = Vector((math.cos(w) * 1.02, .1 * (i % 2), math.sin(w) * 1.02))
+            p = Vector((math.cos(w) * 1.12, .1 * (i % 2), math.sin(w) * 1.12))
             q = Vector((-p.z, 0, p.x)).normalized()
             f.krone.append(h([p + Vector((0, .15, 0)), p - Vector((0, .13, 0)), p + q * .055, p - q * .055 + Vector((0, .03, 0)), p + p.normalized() * .03, p - p.normalized() * .03], licht))
     return f
@@ -741,12 +944,13 @@ def lyra_kopf(f, rang, weg, ort, g, stoff, licht, dunkel, gold):
             a, b, u, w = 1 + j * m + i, 1 + j * m + (i + 1) % m, 1 + (j + 1) * m + i, 1 + (j + 1) * m + (i + 1) % m
             fl += [[a, u, b], [b, u, w]] if j % 2 == 0 else [[a, u, w], [a, w, b]]
 
-    def iris(p):
+    def iris(p):  # gefalteter Stern um die Pupille, dahinter abwechselnd helle und dunkle Blätter
         q = math.hypot(p.x, (p.y - ey) * 1.1) / R
+        blatt_ = math.cos(math.atan2(p.y - ey, p.x) * 7)
         glanz_ = max(0, .5 - math.hypot(p.x + .3, p.y - ey - .34)) * 1.2
         if q < .55:
-            return hell, mittel, q / .55 - glanz_ + (zufall.random() - .5) * .3
-        return mittel, tief, (q - .55) / .4 - glanz_ + (zufall.random() - .5) * .2
+            return hell, mittel, q / .55 - glanz_ + blatt_ * .3
+        return mittel, tief, (q - .55) / .4 - glanz_ + blatt_ * .28
     glut += male(falten(v, fl, hell, geschlossen=False), iris)
     # Schlitzpupille und Glanzlicht
     k.append(schwung([kuppel(0, y, .012) for y in (.6, .3, 0, -.3, -.6)], [.004, .075, .115 + t * .02, .075, .004], [.012, .03, .035, .03, .012], '#171006', hoch=(0, 0, 1), m=2))
@@ -767,15 +971,15 @@ def lyra_kopf(f, rang, weg, ort, g, stoff, licht, dunkel, gold):
         ringe[3].append(Vector((ox * 1.13, ey + oy * (1.3 if oben else 1.22), e.z - .03)))
         kinn = 0 if oben else a ** 1.6
         ringe[4].append(Vector((1.02 * c * (1 - .24 * kinn), .86 * s_ if oben else -.9 * a ** 1.15, .44 + .36 * kinn + (.12 * a if oben else 0))))
-        ringe[5].append(Vector((1.06 * c * (1 - .5 * kinn), .98 * s_ if oben else -1.18 * a ** 1.25, .08 + .62 * kinn)))
+        ringe[5].append(Vector((1.06 * c * (1 - .5 * kinn), .98 * s_ if oben else -1.3 * a ** 1.25, .08 + .62 * kinn)))
         ringe[6].append(Vector((.8 * c * (1 - .3 * kinn), .85 * s_ if oben else -.86 * a, -.62)))
     rouge = hautfarbe([(.8, -.45, .6), (-.8, -.45, .6), (0, -.62, 1.0)], .5, LHAUT, LROT)
     k += baender(ringe, ['#4a1c22', '#6e2c2a', '#a24e40', ('#ffffff', 0, rouge), ('#ffffff', 0, rouge), ('#ffffff', 0, lambda p: (LHAUT, LROT, .5))])
     k.append(h([ringe[6][i] for i in range(0, n, 2)] + [(0, 0, -.9)], LROT))
     # Nase, Mund
-    k += [h([(0, -.6, .93), (0, -.755, 1.06), (.06, -.76, .92), (-.06, -.76, .92), (0, -.775, .92)], '#ffdcc4'),
-          h([(-.13, -.875, .84), (.13, -.87, .84), (.05, -.855, .91), (-.05, -.855, .91), (0, -.875, .91), (0, -.88, .8)], '#8a3038'),
-          h([(-.08, -.9, .85), (.08, -.9, .85), (0, -.9, .905), (0, -.94, .87), (0, -.9, .8)], '#d8705e')]
+    k += [h([(0, -.58, .95), (0, -.7, 1.04), (.05, -.71, .92), (-.05, -.71, .92), (0, -.73, .92)], '#ffdcc4'),
+          h([(-.19, -.83, .84), (.19, -.82, .84), (.07, -.815, .93), (-.07, -.815, .93), (0, -.84, .94), (0, -.86, .8)], '#8a3038'),
+          h([(-.1, -.87, .85), (.1, -.87, .85), (0, -.86, .925), (0, -.93, .87), (0, -.88, .8)], '#d8705e')]
     for s in (-1, 1):  # Wimpern: drei Klingen am äußeren Oberlid
         for w, l in ((22, .34), (38, .28), (54, .2)):
             a = math.radians(w)
@@ -783,7 +987,7 @@ def lyra_kopf(f, rang, weg, ort, g, stoff, licht, dunkel, gold):
             d = Vector((s * math.cos(a * .8), math.sin(a * .8) + .25, .5)).normalized()
             k.append(schwung([p - d * .04, p + d * l * .55, p + d * l + Vector((0, l * .3, 0))], [.05, .04, .003], [.03, .025, .003], '#3a141c', m=2))
         # Ohr: lange Klinge mit gefalteter Mulde
-        l = 1.25 + t * .25
+        l = (.85, 1.2, 1.35, 1.5, 1.7)[rang - 1]
         ohr = [Vector((s * .92, -.16, .12)), Vector((s * (.92 + l * .35), -.06, .02)), Vector((s * (.92 + l * .7), .1, -.14)), Vector((s * (.92 + l), .3, -.36))]
         k += male(schwung(ohr, [.2, .2, .11, .004], [.08, .08, .05, .004], LHAUT, hoch=(0, .15, 1), m=3), hautfarbe([ohr[-1]], .7, LHAUT, LROT))
         k.append(schwung([ohr[0] + Vector((s * .08, 0, .07)), ohr[1] + Vector((0, -.01, .085)), ohr[2] + Vector((0, 0, .045))], [.09, .1, .004], [.018, .02, .004], '#b05848', hoch=(0, .15, 1), m=2))
@@ -794,19 +998,31 @@ def lyra_kopf(f, rang, weg, ort, g, stoff, licht, dunkel, gold):
                 glut.append(kristall_k(.045, .2, licht, o - Vector((0, .16, 0)), n=4))
     # Haar: Ponysträhnen rahmen das Auge
     O1, O2, O3 = '#e8601a', '#b83a12', '#ff8a30'
-    k += [schwung([(.1, 1.0, .72), (.62, .86, .84), (1.02, .3, .72), (1.0, -.4, .62), (.82, -1.0, .72), (1.02, -1.38, .82)], [.1, .22, .2, .19, .14, .004], [.05, .08, .07, .07, .06, .004], O1, hoch=(0, .3, 1)),
+    k.append(h([(0, 1.3, .7), (0, .86, .98), (-.55, 1.12, .62), (.55, 1.12, .62), (-.5, .76, .8), (.5, .76, .8), (-.8, .7, .3), (.8, .7, .3), (0, 1.2, .1)], O2))  # Haaransatz
+    str_ = [schwung([(.1, 1.0, .72), (.62, .86, .84), (1.02, .3, .72), (1.0, -.4, .62), (.82, -1.0, .72), (1.02, -1.38, .82)], [.1, .22, .2, .19, .14, .004], [.05, .08, .07, .07, .06, .004], O1, hoch=(0, .3, 1)),
           schwung([(.5, .95, .6), (1.04, .5, .58), (1.12, -.2, .45), (1.0, -.95, .45), (.78, -1.5, .5)], [.1, .18, .16, .13, .004], [.05, .07, .07, .06, .004], O2, hoch=(.4, 0, 1)),
           schwung([(.1, 1.0, .74), (-.5, .94, .86), (-.92, .52, .8), (-1.02, .02, .68), (-1.12, -.3, .72)], [.1, .19, .16, .12, .004], [.05, .07, .06, .05, .004], O3, hoch=(0, .3, 1)),
           schwung([(-.5, .95, .6), (-1.02, .45, .56), (-1.08, -.3, .42), (-.92, -.9, .46), (-1.08, -1.28, .56)], [.1, .17, .17, .13, .004], [.05, .07, .07, .06, .004], O1, hoch=(-.4, 0, 1))]
+    for o in str_:
+        k += wehen([o], o.v[0], .28)
     # Kapuze: ein einziges Blatt, hinten zur scharfen Kante gelegt, oben und unten in Spitzen
-    lg = t * .3
+    lg = (0, 0, .12, .24, .4)[rang - 1]
+    kz = (0, .62, .8, .95, 1.15)[rang - 1]  # Rang 1: knappe Kappe, danach wächst die Schleppe der Kapuze
+    k, ohne = [], k
     halb = [  # je Spalte von der Kinnseite zum Scheitel: Saum, Mitte, hinten, Rückenkante
-        [(.6, -1.12, -.2), (.66, -1.5, -.62), (.4, -1.95, -1.15), (0, -2.35 - lg, -1.7)],
-        [(1.0, -.66, -.02), (1.1, -.84, -.55), (.78, -1.1, -1.1), (0, -1.25, -1.42)],
+        [(.6, -1.12, -.2), (.66, -1.3 - .2 * kz, -.62), (.4, -1.45 - .5 * kz, -.95 - .2 * kz), (0, -1.5 - 1.0 * kz, -1.15 - .55 * kz)],
+        [(1.0, -.66, -.02), (1.1, -.84, -.55), (.78, -1.1, -1.1), (0, -1.05 - .2 * kz, -1.22 - .2 * kz)],
         [(1.2, .04, .22), (1.3, -.1, -.35), (.95, -.25, -.95), (0, -.25, -1.28)],
         [(1.1, .66, .62), (1.2, .66, -.05), (.86, .5, -.85), (0, .6, -1.3)],
         [(.62, 1.14, .9), (.7, 1.28, .12), (.5, 1.24, -.8), (0, 1.35, -1.4)],
-        [(0, 1.36, 1.06), (0, 1.62, .2), (0, 1.8, -.7), (0, 2.06 + lg * .3, -1.55 - lg * .4)]]
+        [(0, 1.36, 1.06), (0, 1.62, .2), (0, 1.62 + .18 * kz, -.7), (0, 1.66 + .4 * min(kz, 1) + lg * .3, -1.25 - .3 * min(kz, 1) - lg * .4)]]
+    if rang == 1:  # Zipfelkappe: im Nacken schmal, oben spitz nach hinten gezogen
+        for sp, (za, zb) in zip(halb, ((-.62, -.7), (-.86, -.95), (-.98, -1.25), (-1.0, -1.5), (-1.02, -1.78), (-.8, -2.05))):
+            sp[2], sp[3] = (*sp[2][:2], za), (*sp[3][:2], zb)
+        halb[4][3], halb[5][3] = (0, 1.42, -1.78), (0, 1.8, -2.05)
+    else:  # im Nacken eingezogen, am Hinterkopf gewölbt, unten schwingt die Schleppe wieder aus
+        for i, (za, zb) in {1: (-.92, -.98 - .2 * kz), 2: (-.8, -1.0), 3: (-.88, -1.34), 4: (-.95, -1.66)}.items():
+            halb[i][2], halb[i][3] = (*halb[i][2][:2], za), (*halb[i][3][:2], zb)
     G = [[(-x, y, z) for x, y, z in (sp[r_] for sp in halb)] + [sp[r_] for sp in reversed(halb[:-1])] for r_ in range(4)]
     glatt = netzgitter(G)
 
@@ -814,8 +1030,18 @@ def lyra_kopf(f, rang, weg, ort, g, stoff, licht, dunkel, gold):
         p = glatt(u, w)
         knick = .13 * math.sin(w * math.pi) * (1 if round(w * 6) % 2 else -.35)
         return p + Vector((p.x, p.y * .6, 0)).normalized() * knick if abs(p.x) > 1e-4 else p
-    k += male_platte(platte(kapuze, 10, [0, 1 / 6, 1 / 3, .5, 2 / 3, 5 / 6, 1], stoff, gold, 'olr', (.035, .075), .035, .045, dunkel, zentrum=(0, 0, -.2)), stoff, misch(stoff, '#e8d870', .3), dunkel)
-    for w_, u0 in ((.46, .05), (.72, .12))[:1 + (rang >= 3)]:  # aufgelegte Faltbänder quer über die Kapuze
+    blatt_k = platte(kapuze, 10, [0, 1 / 6, 1 / 3, .5, 2 / 3, 5 / 6, 1], stoff, gold if rang > 1 else misch(stoff, '#e8d870', .45), 'olr', (.035, .075), .035, .045, dunkel, zentrum=(0, 0, -.2), randglanz=.7 if rang > 1 else 0)
+    baum = haut(blatt_k)
+    k += male_platte(blatt_k, stoff, misch(stoff, '#e8d870', .3), dunkel)
+    hint = (0, .12, -1)
+    if rang == 1:  # zwei Flicken-Winkel am Hinterkopf
+        siegel(k, baum, (0, .3, 0), hint, (0, 1, 0), .6, [[(-.7, .3 - i * .5), (0, -.1 - i * .5), (.7, .3 - i * .5)] for i in range(2)], .05, dunkel, hoehe=.05, schritt=.12, spitz=(.1, .1))
+    else:
+        siegel(k, baum, (0, -.55 - .1 * kz, 0), hint, (0, 1, 0), .8, [[(-.95 + i * .22, .55 - i * .42), (-.1, .1 - i * .42)] for i in range(3)] + [[(.95 - i * .22, .55 - i * .42), (.1, .1 - i * .42)] for i in range(3)], .05, misch(stoff, '#e8d870', .3), hoehe=.05, schritt=.12, spitz=(.1, 1))
+        # das wachende Auge auf dem Rücken der Kapuze
+        siegel(k, baum, (0, .35, 0), hint, (0, 1, 0), .5 + .07 * rang, AUGE_Z + [[(-.5, .95), (0, 1.15), (.5, .95)]] * (rang >= 3), .045, gold, hoehe=.06, schritt=.12, glanz=.7)
+        siegel(glut if rang >= 3 else k, baum, (0, .35, 0), hint, (0, 1, 0), .5 + .07 * rang, [[(0, .45), (.2, 0), (0, -.45), (-.2, 0), (0, .45)]], .05, licht if rang >= 3 else gold, hoehe=.06, schritt=.12)
+    for w_, u0 in ((.46, .05), (.24, .04))[:(0, 1, 1, 2, 2)[rang - 1]]:  # aufgelegte Faltbänder quer über die Kapuze
         zug = [kapuze(u0 + (1 - 2 * u0) * i / 12, w_) for i in range(13)]
         zug = [p + (p - Vector((0, p.y * .7, -.3))).normalized() * .06 for p in zug]
         band = []
@@ -826,8 +1052,17 @@ def lyra_kopf(f, rang, weg, ort, g, stoff, licht, dunkel, gold):
             band.append(h([a_ + q_, a_ - q_, b_ + q_, b_ - q_, (a_ + b_) / 2 + n_ * .05, a_ - n_ * .05, b_ - n_ * .05], dunkel if rang < 3 else gold))
         k += band
     k.append(schwung([Vector(sp[3]) - Vector((0, 0, .01)) for sp in halb], [.012, .04, .055, .06, .055, .03], [.05, .06, .06, .06, .06, .04], gold if rang >= 3 else misch(stoff, '#e8d870', .4), hoch=(0, 0, -1), m=2))  # Rückennaht
-    k.append(schwung([(0, 2.0 + lg * .3, -1.45 - lg * .4), (.12, 2.0 + lg * .5, -1.8 - lg), (.3, 1.7 + lg * .3, -2.05 - lg * 1.4), (.36, 1.36, -2.0 - lg * 1.6)], [.12, .1, .07, .02], [.12, .09, .06, .02], stoff, hoch=(0, 1, 0), m=2))
-    k.append(h([Vector((.37, 1.24, -2.0 - lg * 1.6)) + Vector(q) * .11 for q in ((0, 1, 0), (0, -1.4, 0), (.7, 0, 0), (-.7, 0, 0), (0, 0, .7), (0, 0, -.7))], gold, glanz=.8))
+    if rang >= 2:
+        k.append(schwung([(0, 2.0 + lg * .3, -1.45 - lg * .4), (.12, 2.0 + lg * .5, -1.8 - lg), (.3, 1.7 + lg * .3, -2.05 - lg * 1.4), (.36, 1.36, -2.0 - lg * 1.6)], [.12, .1, .07, .02], [.12, .09, .06, .02], stoff, hoch=(0, 1, 0), m=2))
+        k.append(h([Vector((.37, 1.24, -2.0 - lg * 1.6)) + Vector(q) * .11 for q in ((0, 1, 0), (0, -1.4, 0), (.7, 0, 0), (-.7, 0, 0), (0, 0, .7), (0, 0, -.7))], gold, glanz=.8))
+    if weg == 'scharf' and rang >= 4:  # Federkamm aus Papierklingen am Hinterkopf
+        for i in range(3 + 2 * (rang - 4)):
+            x = i - (2 + 2 * (rang - 4)) / 2
+            k.append(schwung([(x * .2, 1.6 - abs(x) * .16, -.6), (x * .42, 2.25 - abs(x) * .12, -1.0), (x * .62, 2.7 + t * .2 - abs(x) * .22, -1.7)], [.05, .15, .004], [.03, .05, .004], '#a4d8cc' if i % 2 == 0 else stoff, hoch=(0, .6, 1), m=2))
+    # Alles an der Kapuze weht gemeinsam: vorn am Gesicht fest, Spitze und Schleppe frei
+    vorn_ = [Vector((x * sg, y, z)) for sp in halb for x, y, z in sp[:2] for sg in (-1, 1)]
+    wehen(k + ([o for o in glut if o.c == licht] if rang >= 3 else []), vorn_, .45)
+    k = ohne + k
     if rang >= 2:  # Stirnsiegel auf dem Saum
         k.append(raute((0, 1.42, 1.08), (0, .35, 1), (0, 1, -.3), .13, .2, .09, gold, glanz=.8))
         glut.append(raute((0, 1.42, 1.11), (0, .35, 1), (0, 1, -.3), .075, .12, .1, licht))
@@ -840,10 +1075,6 @@ def lyra_kopf(f, rang, weg, ort, g, stoff, licht, dunkel, gold):
             q = d.cross(Vector((0, 0, 1)))
             if i < 3:  # unten bleibt die Nase frei
                 glut.append(h([p + d * .2, p - d * .16, p + q * .055, p - q * .055, p + Vector((0, 0, .06)), p - Vector((0, 0, .05))], licht))
-        if rang >= 4:  # Federkamm aus Papierklingen am Hinterkopf
-            for i in range(3 + 2 * (rang - 4)):
-                x = i - (2 + 2 * (rang - 4)) / 2
-                k.append(schwung([(x * .2, 1.6 - abs(x) * .16, -.6), (x * .42, 2.25 - abs(x) * .12, -1.0), (x * .62, 2.7 + t * .2 - abs(x) * .22, -1.7)], [.05, .15, .004], [.03, .05, .004], '#a4d8cc' if i % 2 == 0 else stoff, hoch=(0, .6, 1), m=2))
     if weg == 'wild':  # Geweih und Blätter
         for s in (-1, 1):
             l = .8 + .3 * (rang - 3)
@@ -898,24 +1129,27 @@ def kranich(ort, vor, g, c, c2):
 def lyra_bogen(liste, glut, mitte, laenge, kipp, holz, gold, licht, rang, versatz):
     """Reflexbogen aus gefalteten Klingen, leicht gekippt, dazu der leuchtende Pfeil."""
     o = Vector(mitte)
+    vor = Vector((math.sin(.62), 0, math.cos(.62)))  # zur Seite gedreht: so steht der Schwung auch von vorn im Bild
     u = Vector((math.sin(kipp), math.cos(kipp), 0))
-    vor = Vector((0, 0, 1))
+    u = (u - vor * u.dot(vor)).normalized()
     l = laenge / 2
 
     def p(a, z):
         return o + u * a * l + vor * z * l
     for s in (-1, 1):
-        liste += [schwung([p(s * .1, .02), p(s * .34, .14), p(s * .66, .0), p(s * .86, -.26), p(s * .97, -.3), p(s * 1.06, -.12)], [.035 * l * 1.2, .07 * l, .062 * l, .045 * l, .04 * l, .003], [.04 * l, .07 * l, .055 * l, .04 * l, .035 * l, .003], holz, hoch=vor, m=2, glanz=.2),
-                  # Zierklinge außen, wie auf dem Blatt
-                  schwung([p(s * .4, .12), p(s * .56, .22), p(s * .74, .24)], [.05 * l, .045 * l, .003], [.045 * l, .035 * l, .003], gold, hoch=vor, m=1, glanz=.7),
+        liste += [schwung([p(s * .1, .02), p(s * .34, .14), p(s * .66, .0), p(s * .86, -.26), p(s * .97, -.3), p(s * 1.06, -.12)], [.06 * l, .115 * l, .1 * l, .07 * l, .055 * l, .003], [.05 * l, .09 * l, .075 * l, .055 * l, .045 * l, .003], holz, hoch=vor, m=2, glanz=.2),
                   h([p(s * 1.02, -.17), p(s * 1.2, .06), p(s * .9, -.2), p(s * .96, -.32)] + [p(s * 1.0, -.2) + u.cross(vor) * x * l * .045 for x in (-1, 1)], gold, glanz=.7),
                   reif(p(s * .17, .05), (p(s * .34, .14) - p(s * .1, .02)), .055 * l, .05 * l, gold, n=6),
                   stab([p(s * .97, -.31), p(0, -.46)], .004, '#f0e6cc', n=3)]
+        # helle Papierlage auf dem Bogenrücken
+        liste.append(schwung([p(s * .2, .115), p(s * .36, .205), p(s * .64, .075), p(s * .84, -.2)], [.02 * l, .055 * l, .05 * l, .01 * l], [.02 * l, .03 * l, .03 * l, .01 * l], misch(holz, '#ffd890', .45), hoch=vor, m=2))
+        if rang >= 2:  # Zierklinge außen, wie auf dem Blatt
+            liste.append(schwung([p(s * .4, .12), p(s * .56, .24), p(s * .76, .28)], [.08 * l, .065 * l, .003], [.05 * l, .04 * l, .003], gold, hoch=vor, m=1, glanz=.7))
         if rang >= 3:
-            liste.append(schwung([p(s * .66, .02), p(s * .8, .14), p(s * .98, .12)], [.045 * l, .04 * l, .003], [.04 * l, .03 * l, .003], gold, hoch=vor, m=1, glanz=.7))
-            glut.append(raute(p(s * .5, .12) + versatz, vor, u, .035 * l, .1 * l, .06 * l, licht))
+            liste.append(schwung([p(s * .66, .02), p(s * .8, .16), p(s * 1.0, .16)], [.07 * l, .06 * l, .003], [.04 * l, .03 * l, .003], gold, hoch=vor, m=1, glanz=.7))
+            glut.append(raute(p(s * .5, .14) + versatz, vor, u, .05 * l, .13 * l, .1 * l, licht))
         if rang >= 5:
-            liste.append(schwung([p(s * .3, .15), p(s * .4, .34), p(s * .6, .44)], [.05 * l, .04 * l, .003], [.045 * l, .035 * l, .003], gold, hoch=vor, m=1, glanz=.7))
+            liste.append(schwung([p(s * .3, .15), p(s * .4, .36), p(s * .62, .5)], [.08 * l, .065 * l, .003], [.045 * l, .035 * l, .003], gold, hoch=vor, m=1, glanz=.7))
     liste.append(wulst([p(-.14, .015), p(0, .0), p(.14, .015)], [.045 * l, .05 * l, .045 * l], '#4a2a20', n=6, m=1))
     q = u.cross(vor)
     a, b = o + vor * -.46 * l + versatz, o + vor * (.62 * l + .06) + versatz
@@ -928,15 +1162,19 @@ def lyra_bogen(liste, glut, mitte, laenge, kipp, holz, gold, licht, rang, versat
 
 def waldlaeuferin(rang, weg):
     """Lyra: das Auge."""
-    f = Figur(gross=0.98, schwung=0.75)
+    f = Figur(gross=0.98, schwung=0.75, wucht=True)  # zum Schuss wirft sie sich vor, der Pfeil bleibt auf der Bahn statt in den Himmel zu zeigen
     stoff, licht = WEGFARBE[weg] if weg else ('#6f7c2a', '#f0e024')
     dunkel = misch(stoff, '#14100c', .42)
     gold = '#b07a34' if rang == 1 else RAND_GOLD
     t = (rang - 1) / 4
-    r = .22 + t * .14
+    r = (.2, .25, .3, .335, .365)[rang - 1]
     leder, leder2 = '#70463a', '#3e2422'
     hy, sy = .76, 1.1
-    stelze(f, .06, hy, .075, '#603c3a', gold, .027, '#5a3830')
+    stelze(f, .06, hy, .075, '#603c3a', gold, .027, '#5a3830', rang > 1)
+    if rang >= 2:  # Riemen am Oberschenkel, gewickelte Lagen an der Wade
+        f.b.append(reif((.012, -.2, .026), (.1, 1, 0), .032, .035, leder2, n=7, glanz=.1))
+        f.b.append(raute((.02, -.2, .062), (0, 0, 1), (0, 1, 0), .012, .018, .01, gold, glanz=.8))
+        f.b += [reif((.045 + k * .008, -.45 - k * .055, .012 - k * .006), (.12, 1, (-1) ** k * .2), .025 - k * .002, .04, stoff if k % 2 == 0 else dunkel, n=7, glanz=0, dick=.03) for k in range(3)]
     # Leib: S-Schwung von der Hüfte zur Schulter
     f.r.append(wulst([(0, hy - .06, 0), (0, hy + .02, .0), (0, hy + .11, -.004), (0, hy + .22, .012), (0, sy - .02, .004), (0, sy + .035, -.004)], [.045, .078, .046, .066, .08, .04], leder, n=8, m=1).um(s=(1.12, 1, .85)))
     f.r.append(wulst([(0, sy, 0), (0, sy + .06, .008), (0, sy + .16, .02)], [.034, .026, .03], LROT, n=6, m=1))
@@ -955,21 +1193,33 @@ def waldlaeuferin(rang, weg):
             klotz(leder, (.085, hy - .055, .03, .022, .02), (.08, hy + .02, .028, .026, .022)), h([(.062, hy + .025, .055), (.112, hy + .02, .05), (.088, hy - .02, .062), (.062, hy + .025, .02), (.112, hy + .02, .02)], leder2)]
     # Rockschöße und wehende Schärpe
     saum = gold
-    f.r += bahn([(0, hy + .03, .07), (.0, hy - .08, .1), (.012, hy - .22, .1), (.03, hy - .36 - t * .06, .13)], [.022, .034, .034, .03], stoff, dunkel, saum, falz=1, tiefe=.02, nu=2, nv=5, hinten=False, zipfel=-.3, br=(.16, .06))
-    f.r += bahn([(-.03, hy + .04, -.06), (-.12, hy - .08, -.14), (-.3, hy - .2, -.2), (-.46 - t * .1, hy - .36, -.3), (-.54 - t * .2, hy - .6, -.34)], [.045, .1 + t * .03, .13 + t * .04, .14 + t * .05, .12 + t * .04], stoff, dunkel, saum, falz=3, tiefe=.05, nu=6, nv=8, zipfel=.4, dreh=.5, quer=(1, .5, 0))
-    if rang >= 2:
-        f.r += bahn([(.04, hy + .04, -.06), (.1, hy - .1, -.13), (.2, hy - .28, -.18), (.26 + t * .1, hy - .5, -.26)], [.03, .07, .085 + t * .03, .07 + t * .03], dunkel, stoff, None, falz=2, tiefe=.04, nu=4, nv=6, zipfel=.4, dreh=-.3)
-    if rang >= 4:  # zweite Umhanglage von den Schultern
+    kurz = .6 if rang == 1 else 1
+    f.r += wehen(bahn([(0, hy + .03, .07), (.0, hy - .08 * kurz, .1), (.012, hy - .22 * kurz, .1), (.03, hy - (.36 + t * .06) * kurz, .13)], [.022, .034, .034, .03], stoff, dunkel, saum if rang > 1 else None, falz=1, tiefe=.02, nu=2, nv=5, hinten=False, zipfel=-.3, br=(.16, .06)), (0, hy + .03, .07), .45)
+    hell_ = misch(stoff, '#ffffff', .12)
+    if rang == 1:  # Rekrutin: nur ein kurzes Halstuch im Nacken
         for s in (-1, 1):
-            f.r += bahn([(s * .06, sy + .02, -.05), (s * .16, sy - .14, -.2), (s * .3, .72, -.3), (s * (.5 + .12 * (rang - 4)), .44, -.42), (s * (.62 + .16 * (rang - 4)), .3, -.6)], [.05, .1, .12, .11, .08], misch(stoff, '#ffffff', .12), dunkel, saum, falz=2, tiefe=.05, nu=4, nv=7, zipfel=.45, dreh=s * .4)
+            f.r += wehen(bahn([(s * .015, sy + .03, -.035), (s * .05, sy - .08, -.09), (s * .08, sy - .2 - .04 * s, -.13)], [.025, .045, .035], stoff if s > 0 else dunkel, dunkel, None, falz=1, tiefe=.02, nu=2, nv=4, zipfel=.3), (s * .015, sy + .03, -.035), .5)
+    else:
+        f.r += wehen(bahn([(-.03, hy + .04, -.06), (-.12, hy - .08, -.14), (-.3, hy - .2, -.2), (-.46 - t * .1, hy - .36, -.3), (-.54 - t * .2, hy - .6, -.34)], [.045, .1 + t * .03, .13 + t * .04, .14 + t * .05, .12 + t * .04], stoff, dunkel, saum, falz=3, tiefe=.05, nu=6, nv=8, zipfel=.4, dreh=.5, quer=(1, .5, 0)), (-.03, hy + .04, -.06), 1.0)
+        f.r += wehen(bahn([(.04, hy + .04, -.06), (.1, hy - .1, -.15), (.2, hy - .28, -.22), (.26 + t * .1, hy - .5, -.3)], [.03, .07, .085 + t * .03, .07 + t * .03], dunkel, stoff, None, falz=2, tiefe=.04, nu=4, nv=6, zipfel=.4, dreh=-.3), (.04, hy + .04, -.06), .8)
+    if rang >= 3:  # Umhangflügel von den Schultern
+        z = rang - 3
+        for s in (-1, 1):
+            f.r += wehen(bahn([(s * .06, sy + .02, -.05), (s * .16, sy - .14, -.2), (s * .28, .74, -.3), (s * (.4 + .12 * z), .5 - .03 * z, -.42), (s * (.48 + .15 * z), .38 - .06 * z, -.6)], [.05, .1, .11 + .01 * z, .1 + .015 * z, .08], hell_, dunkel, saum, falz=2, tiefe=.05, nu=4, nv=7, zipfel=.45, dreh=s * .4), (s * .06, sy + .02, -.05), 1.0)
+    if rang >= 5:  # Schleppe mit dem wachenden Auge
+        z = bahn([(0, sy, -.06), (0, .95, -.28), (0, .6, -.56), (0, .32, -.8), (0, .14, -1.08)], [.05, .13, .2, .25, .24], stoff, dunkel, gold, falz=4, tiefe=.05, nu=8, nv=8, zipfel=.35)
+        tb = haut(z)
+        siegel(z, tb, (0, .52, 0), (0, .55, -1), (0, 1, 0), .15, AUGE_Z + [[(0, .5), (.22, 0), (0, -.5), (-.22, 0), (0, .5)]], .012, gold, hoehe=.014, glanz=.7)
+        f.r += wehen(z, (0, sy, -.06), .9)
     ort = Vector((0, sy + .09 + 1.12 * r, .02))
     lyra_kopf(f, rang, weg, ort, r, stoff, licht, dunkel, gold)
     # Zopf vor der Schulter bis zur Hüfte
     a = ort + Vector((-.74 * r, -.92 * r, .12 * r))
-    zug = [a, Vector((a.x - .03, sy - .02, .1)), Vector((a.x + .0, sy - .16, .12)), Vector((a.x - .05, sy - .3 - t * .06, .09))]
-    f.r += zopf(zug, [.036 + t * .012, .042 + t * .014, .034 + t * .01, .024 + t * .006], '#e8601a', '#b83a12')
+    zug = [a, Vector((a.x - .03, sy - .02, .1)), Vector((a.x + .0, sy - .16, .12)), Vector((a.x - .05, sy - .3 - t * .06, .09))][:3 if rang == 1 else 4]
+    z = zopf(zug, [.036 + t * .012, .042 + t * .014, .034 + t * .01, .024 + t * .006], '#e8601a', '#b83a12')
     e = zug[-1]
-    f.r += [reif(e, (0, 1, 0), .022 + t * .006, .03, gold, n=6), schwung([e, e + Vector((-.012, -.06, 0)), e + Vector((.02, -.13 - t * .03, .01))], [.018, .034, .002], [.018, .026, .002], '#ff8a30', m=2)]
+    z += [reif(e, (0, 1, 0), .022 + t * .006, .03, gold, n=6), schwung([e, e + Vector((-.012, -.06, 0)), e + Vector((.02, -.13 - t * .03, .01))], [.018, .034, .002], [.018, .026, .002], '#ff8a30', m=2)]
+    f.r += wehen(z, a, .35)
 
     # Linker Arm: gelöst abgespreizt, Finger gefächert
     def armteile(liste, s, S, E, H, dr):
@@ -981,26 +1231,26 @@ def waldlaeuferin(rang, weg):
     armteile(f.r, -1, S, Vector((-.215, .87, -.06)), Vector((-.31, .7, .06)), Vector((-.01, 0, .005)))
     hand_f(f.r, (-.313, .69, .067), (-.3, -1, .32), (.75, -.1, .5), LHAUT, .075, kruemm=.2, daumen=-1, spreiz=1.5)
     f.meta['arm'] = [.09, sy - .01, 0.0]
-    kipp = .3
-    griffort = Vector((.17, -.33, .27))
+    kipp = .16
+    griffort = Vector(((.2, .22, .26, .31, .37)[rang - 1], -.32, .26 + .03 * t))
     u = Vector((math.sin(kipp), math.cos(kipp), 0))
-    lyra_bogen(f.a, f.ga, griffort, .86 + t * .36, kipp, '#a05a22' if rang < 3 else '#c47a22', gold if rang < 3 else GOLD, licht, rang, Vector(f.meta['arm']))
+    lyra_bogen(f.a, f.ga, griffort, (.72, .94, 1.04, 1.14, 1.26)[rang - 1], kipp, '#a05a22' if rang < 3 else '#c47a22', gold if rang < 3 else GOLD, licht, rang, Vector(f.meta['arm']))
     gelenk = griff_f(f.a, griffort, u, (-.35, .1, -1), .024 + t * .006, LHAUT, .075, dreh=-1)
-    armteile(f.a, 1, Vector((0, 0, 0)), Vector((.13, -.2, -.05)), gelenk, Vector((.01, 0, .005)))
-    if rang >= 2:  # Köcher schräg am Rücken, Pfeile als Fächer
-        k0, k1 = Vector((.1, .84, -.12)), Vector((-.1, 1.12, -.17))
+    armteile(f.a, 1, Vector((0, 0, 0)), Vector((.14 + .04 * t, -.2, -.05)), gelenk, Vector((.01, 0, .005)))
+    if rang >= 2:  # Köcher quer über der Hüfte, unter der Kapuze frei; Pfeile als Fächer
+        k0, k1 = Vector((-.17, hy - .02, -.12)), Vector((.08, hy + .09, -.14))
         d = (k1 - k0).normalized()
         f.r += [wulst([k0, k0.lerp(k1, .5), k1], [.03, .045, .055], leder, n=6, m=1), reif(k1, d, .055, .035, gold, n=6), reif(k0.lerp(k1, .3), d, .042, .02, gold, n=6), h([k0 - d * .05, k0 + Vector((.03, 0, 0)), k0 - Vector((.03, 0, 0)), k0 + Vector((0, 0, .03)), k0 - Vector((0, 0, .03))], gold, glanz=.6)]
         q = d.cross(Vector((0, 0, 1))).normalized()
         zahl = 2 + rang
         for i in range(zahl):
             x = i - (zahl - 1) / 2
-            dd = (d + q * x * .16).normalized()
+            dd = (d + q * x * .13).normalized()
             p = k1 + q * x * .02
-            f.r.append(stab([p, p + dd * .2], .006, '#c89858', n=3))
-            z = p + dd * .2
+            f.r.append(stab([p, p + dd * .14], .006, '#c89858', n=3))
+            z = p + dd * .14
             for s in (-1, 1):
-                f.g.append(h([z - dd * .06, z + dd * .05, z + q * s * .03 + dd * .06, z + q * s * .03 - dd * .02, z + Vector((0, 0, .008)), z - Vector((0, 0, .008))], licht))
+                f.g.append(h([z - dd * .06, z + dd * .05, z + q * s * .024 + dd * .045, z + q * s * .024 - dd * .02, z + Vector((0, 0, .008)), z - Vector((0, 0, .008))], licht))
     if rang >= 3:
         f.r.append(raute((0, sy - .015, .088), (0, 0, 1), (0, 1, 0), .034, .05, .018, gold, glanz=.8))
         f.g.append(raute((0, sy - .015, .096), (0, 0, 1), (0, 1, 0), .018, .03, .02, licht))

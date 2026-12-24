@@ -279,7 +279,7 @@ def riss(dunkel, hell, baum, punkte, richt, breite, c, tief='#2a2030', **kw):
 ZEICHEN = dict(
     berg=[[(-0.5, -0.5), (0, 0.5), (0.5, -0.5)], [(-0.24, -0.5), (0, -0.02), (0.24, -0.5)]],
     raute=[[(0, 0.6), (0.42, 0), (0, -0.6), (-0.42, 0), (0, 0.6)], [(0, 0.16), (0, -0.16)]],
-    pfeil=[[(0, -0.6), (0, 0.6)], [(-0.36, 0.18), (0, 0.6), (0.36, 0.18)], [(-0.3, -0.3), (0.3, -0.05)]],
+    pfeil=[[(-0.4, 0.1), (0, 0.55), (0.4, 0.1)], [(-0.4, -0.25), (0, 0.2), (0.4, -0.25)], [(-0.4, -0.6), (0, -0.15), (0.4, -0.6)]],
     haken=[[(-0.25, 0.6), (-0.25, -0.6)], [(-0.25, 0.5), (0.35, 0.2), (-0.25, -0.1)], [(-0.25, -0.1), (0.35, -0.6)]],
 )
 
@@ -562,6 +562,22 @@ def zug(profil, t):
     return [a + (b - a) * (s - i) for a, b in zip(profil[i], profil[i + 1])]
 
 
+def neige(f, punkt, dreh):
+    """Verlagert das Gewicht: der ganze Rumpf kippt über der Hüfte, das Schultergelenk wandert mit."""
+    knicke(f.r + f.g, punkt, dreh)
+    alt = V(f.meta['arm'])
+    neu = lage(punkt, dreh) @ (alt - V(punkt))
+    for o in f.ga:
+        o.v = [p + neu - alt for p in o.v]
+    f.meta['arm'] = [round(x, 4) for x in neu]
+
+
+def pfanne(r, c, n=7, tief=-0.05, ab=()):
+    """Bein, das oben als Kugel im Gelenk sitzt: dreht sich in der Hüfte, ohne sie zu durchstoßen."""
+    ringe = [(math.sin(w) * r, math.cos(w) * r) for w in (0.75, 0.25, -0.25)]
+    return haut([kreis(y, b, b, 0, n=n) for y, b in ringe] + [kreis(y, bx, bz, z, n=n) for y, bx, bz, z in ab], c)
+
+
 # ---------- Golem: der heilige Fels mit dem Berg auf dem Rücken ----------
 def steinhand(liste, w, s, c, d, gr=0.1, glut=None):
     """Schwere Steinhand: Ballen, drei Finger aus je zwei Blöcken, Daumen."""
@@ -587,8 +603,22 @@ def steinhand(liste, w, s, c, d, gr=0.1, glut=None):
         glut.append(ohne_grat(kuppe, 0.15))
 
 
+def steinfaust(liste, w, s, c, d, gr=0.1, glut=None):
+    """Geballte Steinfaust: Block, vier eingerollte Fingerblöcke, Daumen quer. glut: Farbe zwischen den Fingern."""
+    w = V(w)
+    e = lambda x, y, z: w + V((x, y, z)) * gr
+    liste.append(papier(balken(e(0, 0.5, 0), e(0, -1.25, 0.1), (gr * 0.95, gr * 0.85), (gr * 1.25, gr * 0.9), c, bauch=0.1), streu=0.05))
+    if glut is not None:
+        glut.append(ohne_grat(balken(e(0, -0.4, 0.95), e(0, -1.2, 0.95), (gr * 1.1, gr * 0.22), (gr * 1.05, gr * 0.22), d), 0.15))
+    for k in range(4):
+        x = (k - 1.5) * 0.64
+        liste.append(papier(balken(e(x, -0.12, 0.92), e(x, -0.98, 1.12), (gr * 0.27, gr * 0.34), (gr * 0.29, gr * 0.36), c), streu=0.05))
+        liste.append(papier(balken(e(x, -1.0, 1.1), e(x * 0.96, -1.55, 0.5), (gr * 0.28, gr * 0.32), (gr * 0.24, gr * 0.26), c if glut is not None else d), streu=0.05))
+    liste.append(papier(balken(e(-s * 1.2, -0.35, 0.35), e(-s * 0.95, -1.0, 1.3), (gr * 0.36, gr * 0.36), (gr * 0.32, gr * 0.32), c), streu=0.05))
+
+
 def golem():
-    H, S, D, T = '#aeaaba', '#8a8499', '#5e566e', '#2e2638'
+    H, S, D, T = '#c2bdc8', '#777089', '#544c68', '#2a2236'  # hell: Schultern, Fäuste, Brust. mittel: Rumpf. dunkel: Beine, Gesicht
     LICHT, MOOS = '#8af0ff', '#8a9a3a'
     f = Figur(gross=1.55, beinX=0.2, beinY=0.44, arm=[0.55, 1.05, 0.02], schwung=0.45)
     n = 9
@@ -599,14 +629,18 @@ def golem():
     brust = []
     for s in (-1, 1):
         brust.append(papier(huelle([(s * 0.015, 1.02, 0.44), (s * 0.02, 0.8, 0.42), (s * 0.2, 0.73, 0.36), (s * 0.38, 0.86, 0.29), (s * 0.4, 1.06, 0.27), (s * 0.24, 1.17, 0.32),
-                                    (s * 0.18, 0.95, 0.46), (s * 0.1, 0.9, 0.2), (s * 0.3, 1.0, 0.15)], H), knick=0.03))
+                                    (s * 0.18, 0.95, 0.46), (s * 0.1, 0.9, 0.2), (s * 0.3, 1.0, 0.15)], H), streu=0.04))
     f.r += brust
     # Berg auf dem Rücken
-    berg(f.r, (-0.1, 1.08, -0.17), 0.5, 0.9, '#6f6a88', '#fbf6ee', (-0.12, -0.14), 6)
-    berg(f.r, (0.27, 1.1, -0.18), 0.3, 0.46, '#625c7a', '#f2ecee', (0.09, -0.08), 5)
-    berg(f.r, (-0.42, 1.1, -0.16), 0.24, 0.34, '#5a5470', '#e8e0ea', (-0.07, -0.05), 4)
+    berg(f.r, (-0.1, 1.08, -0.17), 0.5, 0.98, '#625c80', '#fffaf2', (-0.12, -0.14), 5)
+    berg(f.r, (0.25, 1.1, -0.2), 0.27, 0.42, '#565072', '#f6f0f0', (0.05, -0.08), 4)
+    # Pilgerweg im Zickzack den Berg hinauf, darunter das Bergzeichen: der Rücken erzählt weiter
+    berge = baum_aus(f.r[-4:])
+    for p in ([(-0.3, 1.02, 0), (0.0, 1.13, 0), (-0.32, 1.27, 0), (-0.06, 1.4, 0), (-0.26, 1.52, 0), (-0.13, 1.62, 0)],):
+        f.r.append(spur(berge, p, (0, 0, 1), 0.014, '#d8c8b4', ab=0.008, spitz=(1, 0.4), schritt=0.04))
     # Kopf: Steinmaske tief zwischen den Schultern
     ky, kz = 1.25, 0.42
+    k0, g0 = len(f.r), len(f.g)
     f.r.append(papier(haut([kreis(ky - 0.13, 0.19, 0.16, kz - 0.18, n=6), kreis(ky + 0.04, 0.13, 0.11, kz - 0.1, n=6)], D)))
     f.r.append(papier(huelle([(s * 0.13, ky + 0.13, kz - 0.06) for s in (-1, 1)] + [(s * 0.17, ky + 0.0, kz - 0.02) for s in (-1, 1)] + [(s * 0.12, ky - 0.14, kz + 0.02) for s in (-1, 1)] +
                              [(s * 0.1, ky + 0.02, kz + 0.1) for s in (-1, 1)] + [(0, ky + 0.19, kz - 0.06), (0, ky, kz - 0.25), (0, ky - 0.1, kz + 0.12)], D)))
@@ -616,39 +650,44 @@ def golem():
         f.g.append(huelle([(s * 0.035, ky + 0.022, kz + 0.115), (s * 0.115, ky + 0.052, kz + 0.105), (s * 0.12, ky + 0.02, kz + 0.1), (s * 0.06, ky - 0.002, kz + 0.12), (s * 0.08, ky + 0.02, kz + 0.05)], LICHT))
     f.r.append(papier(huelle([(-0.022, ky + 0.07, kz + 0.14), (0.022, ky + 0.07, kz + 0.14), (-0.042, ky - 0.05, kz + 0.16), (0.042, ky - 0.05, kz + 0.16), (0, ky - 0.03, kz + 0.215), (0, ky, kz)], H)))  # Nase
     f.r.append(papier(huelle([(-0.11, ky - 0.13, kz + 0.1), (0.11, ky - 0.13, kz + 0.1), (-0.08, ky - 0.2, kz + 0.1), (0.08, ky - 0.2, kz + 0.1), (0, ky - 0.12, kz + 0.17), (0, ky - 0.2, kz + 0.16), (0, ky - 0.16, kz)], '#746c86')))  # Kiefer
-    for i in range(5):  # Moosbart
-        x = (i - 2) * 0.05
-        l = 0.21 - abs(i - 2) * 0.045
-        f.r += schuppe((x + 0.035, ky - 0.155, kz + 0.14 - abs(x) * 0.5), (x - 0.035, ky - 0.155, kz + 0.14 - abs(x) * 0.5), (x * 1.2, ky - 0.17 - l, kz + 0.13 - abs(x) * 0.4), (0, 0, 0.03), MOOS, '#c2c85a')
+    bart = []
+    for i in range(3):  # Moosbart
+        x = (i - 1) * 0.075
+        l = 0.25 - abs(i - 1) * 0.08
+        bart += schuppe((x + 0.05, ky - 0.155, kz + 0.14 - abs(x) * 0.5), (x - 0.05, ky - 0.155, kz + 0.14 - abs(x) * 0.5), (x * 1.2, ky - 0.17 - l, kz + 0.13 - abs(x) * 0.4), (0, 0, 0.035), MOOS, '#c2c85a')
+    f.r += wehen(bart, (0, ky - 0.15, kz + 0.12), 0.25)
+    knicke(f.r[k0:] + f.g[g0:], (0, ky - 0.1, kz - 0.15), (0.04, -0.2, -0.16))  # Blick bleibt auf dem Weg, Kopf gegen die Schulter geneigt
     # Schreinseil um die Hüfte, Shide daran
     um = [V((math.sin(i / 10 * TAU) * 0.29, 0.67 + math.cos(i / 10 * TAU) * -0.03, 0.03 + math.cos(i / 10 * TAU) * 0.26)) for i in range(10)]
     f.r.append(seil(um, 0.042, '#dcbc7c', teile=30))
-    for x, z, s in ((-0.15, 0.3, -1), (0.0, 0.34, 1), (0.17, 0.29, 1)):
-        shide(f.r, (x - s * 0.04, 0.63, z), 0.15, c='#ffffff', seite=s, glieder=3 if x else 4)
+    streifen = []
+    for x, z, s in ((-0.1, 0.33, -1), (0.1, 0.33, 1)):
+        shide(streifen, (x - s * 0.05, 0.635, z), 0.19, c='#ffffff', seite=s, glieder=3)
+    f.r += wehen(streifen, [(-0.1, 0.63, 0.33), (0.1, 0.63, 0.33)], 0.6)
     # Risse und Runen
     b = baum_aus(brust + [leib_])
-    rune(f.r, f.g, b, 'berg', (0.24, 0.94, 0), 0.2, (0, 0, -1), LICHT, breite=0.012, tief=T)
-    for zug_, br in (([(-0.36, 1.12, 0), (-0.27, 1.03, 0), (-0.3, 0.96, 0), (-0.17, 0.87, 0), (-0.2, 0.8, 0), (-0.09, 0.74, 0)], 0.015), ([(-0.3, 0.96, 0), (-0.37, 0.88, 0), (-0.35, 0.82, 0)], 0.01),
-                     ([(-0.17, 0.87, 0), (-0.09, 0.92, 0), (-0.06, 0.88, 0)], 0.01)):
+    rune(f.r, f.g, b, 'berg', (0.24, 0.94, 0), 0.2, (0, 0, -1), LICHT, breite=0.016, tief=T)
+    for zug_, br in (([(-0.36, 1.12, 0), (-0.27, 1.03, 0), (-0.3, 0.96, 0), (-0.17, 0.87, 0), (-0.2, 0.8, 0), (-0.09, 0.74, 0)], 0.019), ([(-0.3, 0.96, 0), (-0.37, 0.88, 0), (-0.35, 0.82, 0)], 0.011)):
         riss(f.r, f.g, b, zug_, (0, 0, -1), br, LICHT, tief=T)
 
     def arm_(liste, s):
         t = [papier(huelle([(s * -0.14, 0.12, 0.13), (s * -0.12, 0.14, -0.14), (s * 0.12, 0.2, -0.1), (s * 0.13, 0.19, 0.1), (s * 0.24, 0.04, 0.1), (s * 0.24, 0.05, -0.12), (s * 0.16, -0.16, 0.12), (s * 0.15, -0.15, -0.12),
-                            (s * -0.1, -0.14, 0.1), (s * -0.1, -0.13, -0.1), (s * 0.02, 0.02, 0.2), (s * 0.02, 0.02, -0.2)], H), knick=0.03),
+                            (s * -0.1, -0.14, 0.1), (s * -0.1, -0.13, -0.1), (s * 0.02, 0.02, 0.2), (s * 0.02, 0.02, -0.2)], H), streu=0.05),
              papier(balken((s * 0.06, -0.08, 0), (s * 0.13, -0.4, 0.0), (0.12, 0.125), (0.1, 0.11), D)),
              papier(huelle([(s * 0.03, -0.32, 0.1), (s * 0.05, -0.33, -0.12), (s * 0.24, -0.29, -0.1), (s * 0.26, -0.3, 0.08), (s * 0.36, -0.48, 0.06), (s * 0.33, -0.5, -0.12), (s * -0.03, -0.52, 0.1), (s * 0.0, -0.5, -0.1),
-                            (s * 0.27, -0.74, 0.12), (s * 0.26, -0.73, -0.03), (s * 0.05, -0.74, 0.12), (s * 0.06, -0.73, -0.03), (s * 0.17, -0.46, 0.2), (s * 0.15, -0.5, -0.18)], S), knick=0.03)]
-        steinhand(t, (s * 0.165, -0.76, 0.06), s, H, S, 0.115)
+                            (s * 0.27, -0.74, 0.12), (s * 0.26, -0.73, -0.03), (s * 0.05, -0.74, 0.12), (s * 0.06, -0.73, -0.03), (s * 0.17, -0.46, 0.2), (s * 0.15, -0.5, -0.18)], H), streu=0.05)]
+        (steinhand if s < 0 else steinfaust)(t, (s * 0.165, -0.76, 0.06), s, H, H if s < 0 else S, 0.115 if s < 0 else 0.135)
         b = baum_aus([t[2]])
         g = []
-        rune(t, g, b, 'raute' if s < 0 else 'pfeil', (s * 0.2, -0.52, 0.1), 0.17, (-s * 0.35, 0, -1), LICHT, breite=0.012, tief=T)
-        for i in range(7):  # Moospolster fließt über die Schulter
-            w = i / 7 * TAU
+        rune(t, g, b, 'raute' if s < 0 else 'pfeil', (s * 0.2, -0.52, 0.1), 0.19, (-s * 0.35, 0, -1), LICHT, breite=0.016, tief=T)
+        j = len(t)
+        for i in range(5):  # Moospolster fließt über die Schulter
+            w = i / 5 * TAU + 0.3
             d, q = V((math.sin(w), 0, math.cos(w))), V((math.cos(w), 0, -math.sin(w)))
             m = V((s * 0.03, 0.2, 0))
-            t += schuppe(m - q * 0.06 + d * 0.015, m + q * 0.06 + d * 0.015, m + d * (0.17 + 0.05 * (i % 2)) - V((0, 0.05 + 0.06 * (i % 2), 0)), d * 0.01 + V((0, 0.03, 0)), MOOS, '#c2c85a')
-        if s < 0:  # linker Arm holt nach vorn aus
-            knicke(t[2:-14] + g, (s * 0.13, -0.36, 0), (-0.6, 0.12, 0))
+            t += schuppe(m - q * 0.09 + d * 0.015, m + q * 0.09 + d * 0.015, m + d * (0.19 + 0.05 * (i % 2)) - V((0, 0.06 + 0.06 * (i % 2), 0)), d * 0.01 + V((0, 0.03, 0)), MOOS, '#c2c85a')
+        # links hängt die Hand schwer nach vorn über dem Boden, rechts ist die Faust geballt und angewinkelt
+        knicke(t[2:j] + g, (s * 0.13, -0.36, 0), (-0.52, 0.12, -0.05) if s < 0 else (-0.85, -0.25, 0))
         liste += t
         return g
 
@@ -658,16 +697,17 @@ def golem():
     wirf(f.g, g, (-0.55, 1.05, 0.02))
     g = arm_(f.a, 1)
     wirf(f.ga, g, f.meta['arm'])
-    for h, x, z, n_ in ((0.42, 0.36, -0.12, -0.45), (0.3, 0.44, -0.2, -0.75), (0.26, 0.3, -0.3, -0.2)):
+    for h, x, z, n_ in ((0.5, 0.36, -0.12, -0.4), (0.32, 0.45, -0.18, -0.8)):
         f.r.append(kristall_k(h * 0.2, h, '#7ad8f4', (x + 0.03, 1.27, z), (-0.35, 0, n_)))
     # Moos, Kiefern und ein Schreintor auf der linken Schulter
     torii(f.r, (-0.58, 1.25, 0.03), 0.27, 0.35, 0.05)
-    kiefer(f.r, (-0.45, 1.22, 0.14), 0.2, '#6f8436', neig=-0.15)
-    kiefer(f.r, (0.36, 1.2, 0.1), 0.24, '#7f9440', neig=0.2)
-    f.b += [papier(haut([kreis(0.07, 0.07, 0.08, 0, n=7), kreis(-0.03, 0.135, 0.135, 0.01, n=7, rau=0.05), kreis(-0.14, 0.12, 0.125, 0.04, n=7, rau=0.05), kreis(-0.24, 0.09, 0.09, 0.04, n=7)], D)), papier(huelle([(-0.1, -0.13, 0.1), (0.1, -0.13, 0.1), (0, -0.04, 0.14), (0, -0.15, 0.21), (0, -0.26, 0.17), (-0.07, -0.21, 0.14), (0.07, -0.21, 0.14), (0, -0.14, 0)], H)),
-            papier(haut([kreis(-0.18, 0.1, 0.1, 0.03, n=7), kreis(-0.28, 0.15, 0.135, 0.02, n=7, rau=0.05), kreis(-0.37, 0.14, 0.12, 0.02, n=7, rau=0.05), kreis(-0.44, 0.17, 0.15, 0.02, n=7)], S))]
+    kiefer(f.r, (0.36, 1.18, 0.1), 0.32, '#7f9440', neig=0.2)
+    f.b += [papier(pfanne(0.13, D, ab=((-0.14, 0.125, 0.13, 0.03), (-0.24, 0.1, 0.1, 0.03))), streu=0.05),
+            papier(huelle([(-0.1, -0.13, 0.1), (0.1, -0.13, 0.1), (0, -0.04, 0.14), (0, -0.15, 0.21), (0, -0.26, 0.17), (-0.07, -0.21, 0.14), (0.07, -0.21, 0.14), (0, -0.14, 0)], S)),
+            papier(haut([kreis(-0.18, 0.1, 0.1, 0.03, n=7), kreis(-0.28, 0.15, 0.135, 0.02, n=7, rau=0.04), kreis(-0.44, 0.175, 0.155, 0.02, n=7)], S), streu=0.05)]
     for k in (-1, 0, 1):
-        f.b.append(papier(huelle([(k * 0.1 + x, -0.44, z) for x in (-0.045, 0.045) for z in (0.08, 0.21 - abs(k) * 0.02)] + [(k * 0.1 + x, -0.355, 0.1) for x in (-0.04, 0.04)] + [(k * 0.1, -0.375, 0.19)], H)))
+        f.b.append(papier(huelle([(k * 0.105 + x, -0.44, z) for x in (-0.05, 0.05) for z in (0.08, 0.22 - abs(k) * 0.02)] + [(k * 0.105 + x, -0.35, 0.1) for x in (-0.045, 0.045)] + [(k * 0.105, -0.37, 0.2)], S)))
+    neige(f, (0, 0.5, 0), (0.05, 0.16, 0.11))
     return f
 
 
@@ -695,8 +735,10 @@ def magma():
         f.r.append(papier(huelle([m - q * 0.09 - V((0, 0.06, 0)), m + q * 0.09 - V((0, 0.06, 0)), m + d * 0.05 - V((0, 0.05, 0)), m - q * 0.05 + d * 0.05 + V((0, h * 0.6, 0)), m + q * 0.04 + d * 0.07 + V((0, h, 0)),
                                   m - d * 0.05 + V((0, h * 0.2, 0))], F2 if i % 2 else F1)))
     # Feuer im Krater, vom Lauf nach hinten gezogen
+    feuer = []
     for x, z, h, b, s in ((0, -0.06, 0.62, 0.085, 1), (-0.1, -0.02, 0.42, 0.065, -1), (0.1, -0.05, 0.46, 0.065, 1), (0.03, 0.05, 0.32, 0.055, -1), (-0.03, -0.17, 0.36, 0.06, 1)):
-        zunge(f.g, kurve([(x, 1.22, z), (x * 1.5 + s * 0.05, 1.22 + h * 0.38, z), (x * 1.6 - s * 0.05, 1.22 + h * 0.72, z - 0.08), (x * 2 + s * 0.07, 1.22 + h, z - 0.2)], 5), b, (GELB, OR, RO))
+        zunge(feuer, kurve([(x, 1.22, z), (x * 1.5 + s * 0.05, 1.22 + h * 0.38, z), (x * 1.6 - s * 0.05, 1.22 + h * 0.72, z - 0.08), (x * 2 + s * 0.07, 1.22 + h, z - 0.2)], 5), b, (GELB, OR, RO))
+    f.g += wehen(feuer, (0, 1.26, -0.06), 0.8)
     # Lavaläufe über die Schollen
     b = baum_aus([k])
     for pkt, br in (([(-0.12, 1.3, 0), (-0.15, 1.12, 0), (-0.11, 0.98, 0)], 0.03), ([(0.14, 1.3, 0), (0.17, 1.16, 0), (0.22, 1.03, 0), (0.2, 0.93, 0)], 0.034)):
@@ -734,47 +776,48 @@ def magma():
         liste += platten(kern, F1, WAND, 0.02, 0.035, 0.05)
         licht.append(schrumpf(kern, 0.02, OR))
         w = o + achse * 0.24
-        steinhand(liste, (w.x, w.y, w.z), s, F2, OR, 0.095, glut=licht)
+        (steinhand if s < 0 else steinfaust)(liste, (w.x, w.y, w.z), s, F2, OR, 0.105 if s < 0 else 0.125, glut=licht)
     links, lg = [], []
     arm_(links, lg, -1)
-    knicke(links[6:] + lg[1:], (-0.18, -0.34, 0.03), (-0.45, 0.1, 0))
+    knicke(links[6:] + lg[1:], (-0.18, -0.34, 0.03), (-0.4, 0.1, -0.1))
     wirf(f.r, links, (-0.44, 0.97, 0.02))
     wirf(f.g, lg, (-0.44, 0.97, 0.02))
     g = []
     arm_(f.a, g, 1)
+    knicke(f.a[6:] + g[1:], (0.18, -0.34, 0.03), (-0.95, -0.2, 0))  # Faust angewinkelt
     wirf(f.ga, g, f.meta['arm'])
-    f.b += [ohne_grat(haut([kreis(0.06, 0.08, 0.09, 0, n=7), kreis(-0.05, 0.13, 0.13, 0.02, n=7), kreis(-0.2, 0.09, 0.09, 0.03, n=7)], F1)),
+    f.b += [ohne_grat(pfanne(0.12, F1, ab=((-0.12, 0.115, 0.115, 0.02), (-0.2, 0.09, 0.09, 0.03)))),
             papier(haut([kreis(-0.13, 0.1, 0.1, 0.03, n=6), kreis(-0.24, 0.145, 0.13, 0.02, n=6, rau=0.05), kreis(-0.4, 0.16, 0.145, 0.02, n=6)], F2))]
-    bb = baum_aus(f.b)
-    f.b += [spur(bb, [(0.05, -0.12, 0), (-0.02, -0.2, 0), (0.03, -0.25, 0), (-0.03, -0.33, 0)], (0, 0, -1), 0.016, '#ff9a2e'), spur(bb, [(0.03, -0.25, 0), (0.09, -0.3, 0)], (0, 0, -1), 0.012, '#ff9a2e')]
     for k in (-1, 0, 1):
         f.b.append(papier(huelle([(k * 0.1 + x, -0.4, z) for x in (-0.045, 0.045) for z in (0.07, 0.21 - abs(k) * 0.02)] + [(k * 0.1 + x, -0.31, 0.1) for x in (-0.035, 0.035)], F1)))
+    neige(f, (0, 0.42, 0), (0.03, 0.13, 0.1))
     return f
 
 
 # ---------- Yeti: Gebetsberg aus gefaltetem Fell, Unterarme wie Lawinen ----------
 def yeti():
     W, B1, B2, HT, HT2 = '#fbfcff', '#cddff8', '#8fb4e4', '#7088bc', '#4a5c92'
-    f = Figur(gross=1.35, beinX=0.18, beinY=0.5, arm=[0.44, 1.1, 0.02], schwung=0.5)
-    profil = [(0.42, 0.17, 0.15, 0.0), (0.56, 0.27, 0.24, 0.02), (0.74, 0.32, 0.28, 0.05), (0.92, 0.41, 0.34, 0.06), (1.1, 0.46, 0.36, 0.02), (1.28, 0.37, 0.32, -0.05), (1.42, 0.12, 0.12, -0.1)]
+    f = Figur(gross=1.35, beinX=0.18, beinY=0.5, arm=[0.48, 1.1, 0.02], schwung=0.42)
+    profil = [(0.5, 0.17, 0.15, 0.0), (0.58, 0.28, 0.25, 0.02), (0.74, 0.32, 0.28, 0.05), (0.92, 0.41, 0.34, 0.06), (1.1, 0.46, 0.36, 0.02), (1.28, 0.37, 0.32, -0.05), (1.42, 0.12, 0.12, -0.1)]
 
     def fell(u, v, ab=0.0):
         y, bx, bz, z = zug(profil, v)
         w = u * TAU
         return V((math.sin(w) * (bx + ab), y, math.cos(w) * (bz + ab) + z))
     f.r.append(haut([[fell(i / 12, k / 6) for i in range(12)] for k in range(7)], B1, drei=False))
-    for j, (v, n, lang) in enumerate(((0.34, 7, 0.32), (0.56, 7, 0.36), (0.78, 7, 0.4), (0.97, 7, 0.4))):  # wenige, große Fellblätter
+    for j, (v, n, lang) in enumerate(((0.32, 11, 0.32), (0.54, 10, 0.34), (0.76, 10, 0.36), (0.97, 9, 0.38))):  # wenige, große Fellblätter
         for i in range(n):
             u = (i + 0.5 * (j % 2)) / n
-            if min(u, 1 - u) < (0.1 if j > 1 else 0.13):  # Platz für Gesicht und Bauchfalten
+            if min(u, 1 - u) < (0.0, 0.2, 0.21, 0.2)[j] or j > 1 and abs(u % 0.5 - 0.25) < 0.05:  # Platz für Gesicht, Bauchfalten und Achseln
                 continue
-            d = 0.8 / n
+            d = 0.6 / n
             lg = lang * (0.92 + zufall.random() * 0.25)
             m = fell(u, v)
             aussen = V((m.x, 0.02, m.z + 0.03)).normalized()
-            f.r += schuppe(fell(u - d, v), fell(u + d, v), fell(u + 0.008, max(0, v - lg), 0.06), aussen * 0.055, misch(B1, W, min(1, j / 2)), B2 if j < 2 else B1, anteil=0.8, boden=False, sanft=0.62)
-    lamellen(f.r, (0, 0.93, 0.385), (0, -0.28, 1), (1, 0, 0), 0.24, 0.155, 4, (W, B1), B2, weit=0.0, bogen_=0.45, wuchs=-0.1)
+            f.r += wehen(schuppe(fell(u - d, v, -0.02), fell(u + d, v, -0.02), fell(u + 0.008, max(0, v - lg), 0.075 if j else 0.12) - V((0, 0.1 if j == 0 else 0, 0)), aussen * 0.075, misch(B1, W, min(1, (j + 1) / 2)), B2, anteil=0.76, sanft=0.8), [fell(u - d, v), fell(u, v), fell(u + d, v)], 0.3)
+    lamellen(f.r, (0, 0.95, 0.45), (0, -0.2, 1), (1, 0, 0), 0.29, 0.17, 3, (W, '#dfe9fb'), B2, weit=0.0, bogen_=0.38, wuchs=-0.14)
     # Mähne: aufgestellte Blätter vom Nacken über den Rücken
+    maehne = []
     for yy, zz, h, b_ in ((1.36, 0.1, 0.27, 0.1), (1.4, -0.08, 0.36, 0.13), (1.32, -0.25, 0.36, 0.13), (1.14, -0.34, 0.3, 0.11)):
         ri = V((0, 1.0, -0.75 if zz > -0.2 else -1.3)).normalized()
         for s in (-1, 1):
@@ -784,7 +827,8 @@ def yeti():
                 o = stab([p0, p1], [r0, r1], farbe_, n=4, weich=1)
                 o.toene = [1.12, 0.9, 1.0, 0.84, 1, 1]
                 o.f, o.toene = o.f[:4], o.toene[:4]
-                f.r.append(o)
+                maehne.append(o)
+    f.r += wehen(maehne, [(0, 1.36, 0.1), (0, 1.4, -0.08), (0, 1.32, -0.25), (0, 1.14, -0.34)], 0.3)
     for s in (-1, 1):  # Eiszapfen wachsen aus den Schulterblättern
         for x, h, w in ((0.17, 0.5, 0.35), (0.28, 0.36, 0.7), (0.12, 0.3, 0.15)):
             f.r.append(kristall_k(0.06 + h * 0.05, h, '#8edcff', (s * x, 1.24, -0.28), (-0.7, 0, -s * w)))
@@ -802,9 +846,11 @@ def yeti():
         f.r += rippenhorn(weg, 0.08, '#6c6484', '#f4e6cc', teile=11, n=6)
     f.r.append(papier(huelle([(-0.03, y + 0.05, z + 0.14), (0.03, y + 0.05, z + 0.14), (-0.05, y - 0.045, z + 0.16), (0.05, y - 0.045, z + 0.16), (0, y - 0.01, z + 0.2), (0, y, z)], HT2)))
     f.r.append(papier(huelle([(s * 0.12, y - 0.12, z + 0.1) for s in (-1, 1)] + [(s * 0.09, y - 0.125, z + 0.17) for s in (-1, 1)] + [(s * 0.07, y - 0.2, z + 0.13) for s in (-1, 1)] + [(0, y - 0.16, z)], HT)))
+    bart = []
     for i in range(5):  # Eisbart
         x = (i - 2) * 0.052
-        f.r += schuppe((x + 0.036, y - 0.17, z + 0.15 - abs(x) * 0.6), (x - 0.036, y - 0.17, z + 0.15 - abs(x) * 0.6), (x * 1.25, y - 0.34 + abs(x) * 0.7, z + 0.15 - abs(x) * 0.5), (0, 0, 0.03), W, B2)
+        bart += schuppe((x + 0.036, y - 0.17, z + 0.15 - abs(x) * 0.6), (x - 0.036, y - 0.17, z + 0.15 - abs(x) * 0.6), (x * 1.25, y - 0.34 + abs(x) * 0.7, z + 0.15 - abs(x) * 0.5), (0, 0, 0.03), W, B2)
+    f.r += wehen(bart, (0, y - 0.17, z + 0.12), 0.25)
     for i in range(7):  # Fellkranz ums Gesicht
         w = (i / 6 - 0.5) * 3.7
         d, q = V((math.sin(w), math.cos(w), 0)), V((math.cos(w), -math.sin(w), 0))
@@ -814,10 +860,13 @@ def yeti():
 
     def arm_(liste, s):
         fa, fb, h = V((s * 0.13, -0.24, -0.02)), V((s * 0.19, -0.48, 0.06)), V((s * 0.2, -0.68, 0.11))
-        liste.append(stab([(0, 0.02, 0), fa, fb], [0.14, 0.13, 0.17], B1, n=7, weich=60))
+        liste.append(stab([(0, 0.02, 0), fa, fb], [0.14, 0.165, 0.2], B1, n=7, weich=60))
+        n0 = len(liste)
         faust(liste, h, 0.25, HT, None, vor=(0, -1, 0.35), hoch=(s * 0.5, 0.2, 1), daumen=s)
+        for o in liste[n0:]:  # auch die Faust ist gefaltet, nicht geknetet
+            ohne_grat(o, 0.07)
         p = kurve([(0, 0.12, 0), fa, fb], 20)
-        for j, (t, r, lang) in enumerate(((0.8, 0.19, 0.27), (0.45, 0.165, 0.29), (0.08, 0.13, 0.3))):
+        for j, (t, r, lang) in enumerate(((0.8, 0.172, 0.27), (0.45, 0.148, 0.29), (0.08, 0.115, 0.3))):
             i0 = int(t * 20)
             m = p[i0]
             ax = (p[i0 + 1] - p[i0 - 1]).normalized()
@@ -829,28 +878,29 @@ def yeti():
 
                 def ri(a, rr):
                     return q * math.cos(a) * rr + u * math.sin(a) * rr
-                liste += schuppe(m + ri(w - d, r), m + ri(w + d, r), m + ri(w, r * 1.38) + ax * lang * (0.9 + zufall.random() * 0.2), ri(w, 0.06), W, B2 if j < 1 else B1, anteil=0.74, boden=j < 1, sanft=0.7)
+                liste += wehen(schuppe(m + ri(w - d, r), m + ri(w + d, r), m + ri(w, r * 1.52) + ax * lang * (0.9 + zufall.random() * 0.2), ri(w, 0.06), W, B2 if j < 1 else B1, anteil=0.74, sanft=0.55), [m + ri(w - d, r), m + ri(w, r), m + ri(w + d, r)], 0.35)
         liste.append(ohne_grat(brocken(0.145, HT2, h + V((-s * 0.1, -0.1, 0.02)), n=12, rau=0.05)))  # Handfläche füllt die Faust
     links = []
     arm_(links, -1)
     knicke(links, (0, 0, 0), (-0.22, 0, -0.06))
-    wirf(f.r, links, (-0.44, 1.1, 0.02))
+    wirf(f.r, links, (-0.48, 1.1, 0.02))
     arm_(f.a, 1)
     # Rotes Gebetsseil mit Glocke
-    um = [fell(i / 10, 0.66, 0.075) + V((0, 0.06 - 0.22 * max(0, math.cos(i / 10 * TAU)) ** 1.5, 0)) for i in range(10)]
+    um = [fell(i / 10, 0.66, 0.075 + 0.055 * max(0, -math.cos(i / 10 * TAU))) + V((0, 0.06 - 0.22 * max(0, math.cos(i / 10 * TAU)) ** 1.5, 0)) for i in range(10)]
     f.r.append(seil(um, 0.034, '#c8342c', teile=22))
     f.r += [papier(brocken(0.075, GOLD, (0, 0.71, 0.5), n=14, rau=0.02, glanz=0.9)), ohne_grat(huelle([(-0.055, 0.69, 0.55), (0.055, 0.69, 0.55), (0, 0.68, 0.582), (0, 0.7, 0.582)], '#3a2020'))]
     # Beine: Fellhosen, breite Tatzen
-    f.b.append(stab([(0, 0.05, 0), (0, -0.2, 0.05), (0, -0.44, -0.01)], [0.14, 0.12, 0.08], HT2, n=7, weich=60))
-    for j, (yy, r, l) in enumerate(((-0.17, 0.13, 0.22), (0.0, 0.14, 0.27))):
+    f.b.append(ohne_grat(pfanne(0.13, B2, ab=((-0.2, 0.125, 0.125, 0.04), (-0.44, 0.08, 0.08, -0.01)))))
+    for j, (yy, r, l) in enumerate(((-0.17, 0.108, 0.22), (-0.03, 0.112, 0.24))):
         for i in range(7):
             w, d = (i + 0.5 * j) / 7 * TAU, 0.31 * TAU / 4
             r_ = lambda a, rr, h: V((math.sin(a) * rr, h, math.cos(a) * rr + 0.03))
-            f.b += schuppe(r_(w - d, r, yy), r_(w + d, r, yy), r_(w, r * 1.35, yy - l), r_(w, 0.04, 0) - V((0, 0, 0.03)), W if j else B1, B1 if j else B2, anteil=0.7, boden=False)
+            f.b += schuppe(r_(w - d, r, yy), r_(w + d, r, yy), r_(w, r * 1.5, yy - l), r_(w, 0.04, 0) - V((0, 0, 0.03)), W if j else B1, B1 if j else B2, anteil=0.7, sanft=0.6)
     f.b.append(papier(huelle([(-0.09, -0.5, -0.11), (0.09, -0.5, -0.11), (-0.13, -0.5, 0.1), (0.13, -0.5, 0.1), (-0.07, -0.37, -0.06), (0.07, -0.37, -0.06), (-0.08, -0.41, 0.1), (0.08, -0.41, 0.1)], HT)))
     for k in (-1, 0, 1):
         f.b += [papier(huelle([(k * 0.085 + x, -0.5, zz) for x in (-0.042, 0.042) for zz in (0.06, 0.18)] + [(k * 0.085 + x, -0.42, 0.09) for x in (-0.035, 0.035)] + [(k * 0.085, -0.44, 0.17)], HT)),
                 zacke((k * 0.088, -0.47, 0.17), (k * 0.1, -0.5, 0.26), 0.024, '#fff6e4', n=4)]
+    neige(f, (0, 0.55, 0), (0.02, 0.1, 0.06))
     return f
 
 
@@ -863,6 +913,9 @@ def glutteufel():
             zacke((0, -0.35, -0.07), (0, -0.34, -0.17), 0.022, DK)]
     for k in (-1, 0, 1):
         f.b.append(stab([(k * 0.012, -0.465, 0.01), (k * 0.045, -0.462, 0.09), (k * 0.06, -0.5, 0.17)], [0.024, 0.021, 0.002], DK))
+    bb = baum_aus(f.b[:1])
+    for zug_ in ([(0.0, -0.02, 0), (-0.025, -0.07, 0), (0.005, -0.09, 0), (-0.01, -0.15, 0)],):  # Glutader am Schenkel
+        f.b.append(spur(bb, zug_, (0, 0, -1), 0.009, '#ffa030', ab=0.005))
     # Oberschenkel: überlappende Glutschuppen nach außen, dazu Goldreif und Glutader
     for i, (yy, zz, br, l) in enumerate(((-0.12, 0.078, 0.034, 0.075), (-0.075, 0.048, 0.04, 0.08), (-0.03, 0.02, 0.044, 0.085))):
         f.b += schuppe((0.012 + br * 0.2, yy, zz + br), (0.012 + br * 0.2, yy, zz - br), (0.062 - i * 0.002, yy - l, zz + l * 0.5), (0.028, 0, 0), ('#e2622c', '#c23a28', H1)[i], '#ffc84a')
@@ -878,7 +931,10 @@ def glutteufel():
     r0, g0 = len(f.r), len(f.g)
     f.r.append(papier(huelle([(0, y + g * 0.85, z - 0.03), (0, y + g * 0.2, z - g)] + [(s * a * g, y + b * g, z + c * g) for s in (-1, 1) for a, b, c in
                ((0.55, 0.75, 0.1), (0.95, 0.3, -0.1), (1.0, -0.05, 0.25), (0.62, -0.5, 0.45), (0.2, -0.78, 0.72), (0.4, 0.3, 0.75), (0.45, -0.1, 0.85))], H1)))
+    bk = baum_aus([f.r[r0]])
     for s in (-1, 1):
+        for dy in (0, 0.17):  # Kriegsbemalung auf den Wangen
+            f.r.append(spur(bk, [(s * g * 0.36, y - g * (0.16 + dy), 0), (s * g * 0.88, y + g * (0.0 - dy * 0.9), 0)], (0, 0, -1), 0.009, '#ffb84a', ab=0.006, spitz=(0.2, 0.6)))
         f.r.append(papier(huelle([(s * 0.01, y + g * 0.12, z + g * 1.0), (s * 0.015, y + g * 0.4, z + g * 0.8), (s * g * 0.55, y + g * 0.55, z + g * 0.75), (s * g * 1.02, y + g * 0.66, z + g * 0.1), (s * g * 0.6, y + g * 0.34, z + g * 0.86), (s * g * 0.4, y + g * 0.4, z + g * 0.3)], H2)))
         f.r.append(huelle([(s * g * 0.12, y + g * 0.14, z + g * 0.86), (s * g * 0.85, y + g * 0.42, z + g * 0.52), (s * g * 0.8, y + g * 0.02, z + g * 0.6), (s * g * 0.3, y - g * 0.04, z + g * 0.87), (s * g * 0.5, y + g * 0.1, z + g * 0.3)], '#2a0c14'))
         f.g.append(huelle([(s * g * 0.2, y + g * 0.12, z + g * 0.93), (s * g * 0.76, y + g * 0.36, z + g * 0.66), (s * g * 0.7, y + g * 0.08, z + g * 0.72), (s * g * 0.4, y + g * 0.02, z + g * 0.9), (s * g * 0.48, y + g * 0.18, z + g * 0.94), (s * g * 0.5, y + g * 0.15, z + g * 0.4)], GELB))
@@ -897,10 +953,13 @@ def glutteufel():
     f.r.append(  # Ohrring
         ring(0.03, 0.007, GOLD, (g * 1.75, y + g * 0.2, z - 0.06), (0, 0, 1.2), n=8, m=4, glanz=0.9))
     # Feuermähne
+    feuer, wurzeln = [], []
     for x, y1, zz, h, b in ((0, 0.1, -0.5, 0.62, 0.1), (-0.08, 0.02, -0.42, 0.44, 0.085), (0.08, 0.04, -0.46, 0.52, 0.085), (-0.05, 0.02, -0.62, 0.24, 0.08), (0.05, 0.0, -0.66, 0.34, 0.08), (0, -0.04, -0.52, 0.06, 0.07), (0, 0.1, -0.2, 0.52, 0.07), (-0.1, 0.06, -0.16, 0.34, 0.055), (0.1, 0.06, -0.2, 0.4, 0.055)):
         a = V((x * 0.9, y + g * 0.55 + y1 * 0.3, z - 0.04))
         dreh = 0.06 if x <= 0 else -0.06
-        zunge(f.g, kurve([a, a + V((x * 0.8, h * 0.42, zz * 0.2)), a + V((x * 1.6 + dreh, h * 0.62, zz * 0.62)), a + V((x * 2.2 - dreh, h, zz))], 6), b, (GELB, OR, RO), quer=(1, 0, 0), dick=0.6)
+        wurzeln.append(a)
+        zunge(feuer, kurve([a, a + V((x * 0.8, h * 0.42, zz * 0.2)), a + V((x * 1.6 + dreh, h * 0.62, zz * 0.62)), a + V((x * 2.2 - dreh, h, zz))], 6), b, (GELB, OR, RO), quer=(1, 0, 0), dick=0.6)
+    f.g += wehen(feuer, wurzeln, 0.85)
     knicke(f.r[r0:] + f.g[g0:], (0, y - g * 0.5, z), (0.08, -0.12, 0.13))  # schiefer Kopf, frecher Blick
     # Schwingen: kleine Fächer
     for s in (-1, 1):
@@ -921,10 +980,12 @@ def glutteufel():
     f.r.append(stab(weg, [0.034, 0.03, 0.026, 0.023, 0.02, 0.018, 0.016, 0.014, 0.012], H2, n=5))
     f.r.append(papier(huelle([(0.1, 0.6, -0.54), (0.17, 0.62, -0.53), (0.02, 0.63, -0.56), (0.06, 0.77, -0.6), (0.1, 0.65, -0.52), (0.09, 0.65, -0.58)], DK)))
     # Schurz aus Flammenpapier
+    schurz = []
     for w, l in ((0, 0.27), (-0.75, 0.2), (0.75, 0.2), (math.pi, 0.22), (2.3, 0.17), (-2.3, 0.17)):
         d, q = V((math.sin(w), 0, math.cos(w))), V((math.cos(w), 0, -math.sin(w)))
         m = V((0, 0.53, -0.04)) + V((d.x * 0.12, 0, d.z * 0.09))
-        f.r += schuppe(m - q * 0.06, m + q * 0.06, m + d * 0.09 - V((0, l, 0)), d * 0.03, '#e8782a', '#ffc84a')
+        schurz += schuppe(m - q * 0.06, m + q * 0.06, m + d * 0.09 - V((0, l, 0)), d * 0.03, '#e8782a', '#ffc84a')
+    f.r += wehen(schurz, [(math.sin(k) * 0.12, 0.53, math.cos(k) * 0.09 - 0.04) for k in range(7)], 0.35)
     f.r.append(leib(DK, [(0.51, 0.125, 0.09, -0.04), (0.535, 0.135, 0.098, -0.04), (0.56, 0.105, 0.08, -0.035)], n=8))
     f.r.append(papier(huelle([(-0.035, 0.53, 0.05), (0.035, 0.53, 0.05), (0, 0.575, 0.045), (0, 0.485, 0.055), (0, 0.53, 0.085)], GOLD, glanz=0.8)))
     # linke Hand hält eine Flamme
@@ -934,8 +995,10 @@ def glutteufel():
     hand(lk, h, (-0.1, 0.1, 1), (0, 1, 0.1), '#7c2430', g=0.085, kruemm=0.5, daumen=1, nagel=DK)
     wirf(f.r, lk, (-0.15, 0.8, 0.06))
     o = V((-0.15, 0.8, 0.06)) + h + V((-0.01, 0.045, 0.07))
-    zunge(f.g, kurve([o, o + V((0.04, 0.09, 0)), o + V((-0.03, 0.17, -0.01)), o + V((0.02, 0.27, -0.05))], 5), 0.05, (GELB, OR, RO))
-    zunge(f.g, kurve([o + V((0.02, 0, 0)), o + V((0.07, 0.07, 0)), o + V((0.05, 0.16, -0.03))], 4), 0.032, (GELB, OR, RO))
+    glut = []
+    zunge(glut, kurve([o, o + V((0.04, 0.09, 0)), o + V((-0.03, 0.17, -0.01)), o + V((0.02, 0.27, -0.05))], 5), 0.05, (GELB, OR, RO))
+    zunge(glut, kurve([o + V((0.02, 0, 0)), o + V((0.07, 0.07, 0)), o + V((0.05, 0.16, -0.03))], 4), 0.032, (GELB, OR, RO))
+    f.g += wehen(glut, o, 0.6)
     # rechter Arm mit Dreizack
     ax = V((0.12, 1, 0.12)).normalized()
     p = V((0.15, -0.3, 0.17))
@@ -992,8 +1055,9 @@ def sturmritter():
         d = V((math.sin(w), 0.5, math.cos(w)))
         lamellen(f.r, (math.sin(w) * 0.11, 0.775, math.cos(w) * 0.095), d, (math.cos(w), 0, -math.sin(w)), 0.07, 0.12, 2, (ST, IND), GOLD, weit=0.016)
     f.r.append(seil([(math.sin(i / 8 * TAU) * 0.13, 0.775, math.cos(i / 8 * TAU) * 0.115) for i in range(8)], 0.026, '#a8324a', teile=18))
-    f.r += band([(-0.02, 0.77, 0.14), (-0.05, 0.66, 0.2), (-0.03, 0.55, 0.2), (-0.07, 0.42, 0.21)], [0.02, 0.034, 0.04, 0.03], '#a8324a', rueck='#e8a040', teile=4, aus=(0, 0, 1))
-    f.r += band([(0.015, 0.77, 0.14), (0.06, 0.68, 0.19), (0.04, 0.6, 0.19), (0.08, 0.5, 0.19)], [0.02, 0.03, 0.034, 0.026], '#8e2740', rueck='#e8a040', teile=4, aus=(0, 0, 1))
+    schaerpe = band([(-0.02, 0.77, 0.14), (-0.05, 0.66, 0.2), (-0.03, 0.55, 0.2), (-0.07, 0.42, 0.21)], [0.02, 0.034, 0.04, 0.03], '#a8324a', rueck='#e8a040', teile=4, aus=(0, 0, 1))
+    schaerpe += band([(0.015, 0.77, 0.14), (0.06, 0.68, 0.19), (0.04, 0.6, 0.19), (0.08, 0.5, 0.19)], [0.02, 0.03, 0.034, 0.026], '#8e2740', rueck='#e8a040', teile=4, aus=(0, 0, 1))
+    f.r += wehen(schaerpe, (0, 0.77, 0.14), 0.6)
     # Kopf: Halsberge, Maske, gefalteter Helm
     y, z = 1.31, 0.05
     f.r.append(papier(haut([kreis(1.12, 0.12, 0.11, 0.0, n=6), kreis(1.22, 0.075, 0.07, 0.02, n=6)], IND)))
@@ -1033,12 +1097,19 @@ def sturmritter():
 
     def reihe(j):  # letzte Reihe schmal: nur ein dünner Goldsaum
         return (0, 0.17, 0.35, 0.54, 0.74, 0.94, 1)[round(j * 6)]
-    f.r += plissee(lambda u, t: wurf(u, t), 6, 6, lambda t: 0.008 + 0.035 * t, IND, rueck=IND2, aus=(0, 0, -1), saum=GOLD, stufen=reihe)
+    umhang = plissee(lambda u, t: wurf(u, t), 6, 6, lambda t: 0.008 + 0.035 * t, IND, rueck=IND2, aus=(0, 0, -1), saum=GOLD, stufen=reihe)
+    # Donnerwappen auf dem Rücken: Ring und Blitz, mit dem Tuch verwebt
+    bu = baum_aus(umhang)
+    mx, my = -0.1, 0.72
+    for zug_, br, c in (([(mx + math.sin(i / 14 * TAU) * 0.18, my + math.cos(i / 14 * TAU) * 0.2, 0) for i in range(15)], 0.02, '#c4d0ff'),
+                        ([(mx + 0.07, my + 0.15, 0), (mx - 0.06, my - 0.01, 0), (mx + 0.06, my + 0.02, 0), (mx - 0.07, my - 0.16, 0)], 0.021, GOLD)):
+        umhang.append(spur(bu, zug_, (0, 0, 1), br, c, ab=0.016, spitz=(1, 1) if c != GOLD else (0.9, 0.2), schritt=0.02))
+    f.r += wehen(umhang, [(x, 1.14, -0.15) for x in (-0.16, -0.08, 0, 0.08, 0.16)], 0.8)
     for s in (-1, 1):
         f.r.append(papier(brocken(0.04, GOLD, (s * 0.15, 1.14, 0.07), n=10, rau=0.0, glanz=0.9)))
 
     def schulter(liste, s):
-        liste.append(papier(huelle([(s * a, b_, c) for a, b_, c in ((-0.08, 0.1, 0.09), (-0.08, 0.1, -0.09), (0.03, 0.14, 0.0), (0.1, 0.07, 0.12), (0.1, 0.07, -0.12), (0.14, 0.04, 0), (0, -0.03, 0.09), (0, -0.03, -0.09))], ST, glanz=0.8)))
+        liste.append(papier(huelle([(s * a, b_, c) for a, b_, c in ((-0.06, 0.05, 0.07), (-0.06, 0.05, -0.07), (0.03, 0.125, 0.0), (0.1, 0.07, 0.12), (0.1, 0.07, -0.12), (0.14, 0.04, 0), (0, -0.03, 0.09), (0, -0.03, -0.09))], ST, glanz=0.8)))
         lamellen(liste, (s * 0.09, 0.075, 0), (s * 0.86, 0.5, 0), (0, 0, 1), 0.14, 0.13, 4, (ST, IND, ST2), GOLD, weit=0.018, bogen_=0.35, wuchs=0.12)
     lk = []
     schulter(lk, -1)
@@ -1063,7 +1134,9 @@ def sturmritter():
     zack = ((0.03, 0), (0.32, 0.1), (0.26, -0.06), (0.62, 0.06), (0.55, -0.09), (1.18, 0.0))
     for farbe_, br, dick in ((BL, (0.06, 0.13, 0.14, 0.11, 0.11, 0.002), 0.3), (WEISS, (0.02, 0.05, 0.055, 0.045, 0.045, 0.002), 1.0)):
         f.ga.append(klinge([a + ax * x + hoch * h for x, h in zack], br, farbe_, hoch=hoch, dick=dick).um(f.meta['arm']))
-    shide(f.a, a - hoch * 0.05 - ax * 0.04, 0.13, c='#ffffff', quer=-ax, vor=(1, 0, 0))
+    st = []
+    shide(st, a - hoch * 0.05 - ax * 0.04, 0.13, c='#ffffff', quer=-ax, vor=(1, 0, 0))
+    f.a += wehen(st, a - hoch * 0.05, 0.6)
     return f
 
 
@@ -1081,7 +1154,16 @@ def schemen():
             r.append(V((math.sin(w) * bx * (1.06 if i % 2 else 0.94), cy + c * by * (1.0 if c > 0 else 0.92), cz + kipp * c + schirm * max(0, c) ** 3)))
         return r
     kap = [ring_(1.46, -0.78, 0.004, 0.004), ring_(1.53, -0.52, 0.05, 0.06), ring_(1.5, -0.28, 0.14, 0.16), ring_(1.4, -0.06, 0.23, 0.26), ring_(1.36, 0.16, 0.25, 0.29, 0.03, 0.1), ring_(1.36, 0.21, 0.225, 0.262, 0.045, 0.17)]
-    f.r += bahn(kap, L1, rueck=DK, aus=lambda p: V((p.x, p.y - 1.42, 0.0)), saum=RS, um=True, rand=1.3)
+    kapuze = bahn(kap, L1, rueck=DK, aus=lambda p: V((p.x, p.y - 1.42, 0.0)), saum=RS, um=True, rand=1.3)
+    o = next(o for o in kapuze if o.c == L1)  # zwei Falten je Seite in hellerem Papier, laufen zum Zipfel aus
+    streif = [min(k % 11 for k in q) in (3, 6) and max(q) < 66 for q in o.f]
+    hell = Form(o.v, [q for q, x in zip(o.f, streif) if x], '#b85cb4', weich=1)
+    hell.toene = [t for t, x in zip(o.toene, streif) if x]
+    o.toene, o.f = [t for t, x in zip(o.toene, streif) if not x], [q for q, x in zip(o.f, streif) if not x]
+    kapuze.append(hell)
+    # dunkler Grund, schließt den Durchblick zwischen Maske und Kapuze
+    kapuze.append(huelle([(math.sin(i / 10 * TAU) * 0.212, 1.392 + math.cos(i / 10 * TAU) * 0.238, -0.045) for i in range(10)] + [(0, 1.42, -0.2)], '#12061c', weich=1))
+    f.r += wehen(kapuze, [(x, 1.4, z) for x in (-0.2, 0, 0.2) for z in (0, 0.2)], 0.45, reich=1.0)
     f.r.append(huelle([(math.sin(i / 8 * TAU) * 0.18, 1.36 + math.cos(i / 8 * TAU) * 0.22, 0.0) for i in range(8)] + [(0, 1.36, -0.1)], '#12061c'))
     # Maske aus weißem Papier
     y, z = 1.34, 0.12
@@ -1100,18 +1182,21 @@ def schemen():
         r = 0.16 + 0.15 * math.sin(min(1, t * 1.5) * 1.5) - 0.06 * t
         lang = 1.0 * (1 - 0.3 * abs(math.sin(u * math.pi * 4.5)) * t ** 3) * (0.8 + 0.2 * math.cos(w * 0.8))
         return (math.sin(w) * r * (1.15 + 0.25 * t), 1.2 - lang * t, 0.03 - math.cos(w) * r - 0.5 * t ** 1.6)
-    f.r += plissee(mantel, 11, 6, lambda t: 0.006 + 0.026 * t, L1, rueck=L2, aus=lambda p: V((p.x, 0, p.z + 0.1)), saum=RS, stufen=lambda t: (0, 0.17, 0.35, 0.54, 0.74, 0.93, 1)[round(t * 6)])
+    stoff = plissee(mantel, 11, 6, lambda t: 0.006 + 0.026 * t, L1, rueck=L2, aus=lambda p: V((p.x, 0, p.z + 0.1)), saum=RS, stufen=lambda t: (0, 0.17, 0.35, 0.54, 0.74, 0.93, 1)[round(t * 6)])
+    f.r += wehen(stoff, [(math.sin(w) * 0.17, 1.2, 0.03 - math.cos(w) * 0.17) for w in (-2, -1, 0, 1, 2)], 0.7)
     # Schweife: vier lange Sicheln
     for x, y0, h, l, b, c in ((-0.16, 1.18, 0.16, 1.0, 0.13, L2), (0.16, 1.16, 0.1, 0.92, 0.12, L2), (-0.07, 1.26, 0.22, 1.12, 0.1, L1), (0.09, 1.24, 0.17, 1.06, 0.1, L1)):
         s = -1 if x < 0 else 1
-        f.r += band([(x, y0, -0.12), (x * 1.5, y0 + h, -0.42), (x * 2.1 + s * 0.03, y0 - 0.12, -0.74), (x * 2.4 + s * 0.06, y0 - 0.55, -0.86), (x * 2.2, y0 - l, -0.72)], [0.05, b, b, b * 0.6, 0.003], c, rueck=RS, quer=(1, 0.25 * -s, 0), teile=8, knick=0.35, aus=(0, 0.7, -1))
+        f.r += wehen(band([(x, y0, -0.12), (x * 1.5, y0 + h, -0.42), (x * 2.1 + s * 0.03, y0 - 0.12, -0.74), (x * 2.4 + s * 0.06, y0 - 0.55, -0.86), (x * 2.2, y0 - l, -0.72)], [0.05, b, b, b * 0.6, 0.003], c, rueck=RS, quer=(1, 0.25 * -s, 0), teile=8, knick=0.35, aus=(0, 0.7, -1)), (x, y0, -0.12), 1.0)
     # Rippen und Seelenflamme
     f.r.append(stab([(0, 1.3, 0.07), (0, 0.98, 0.0), (0, 0.72, -0.06), (0, 0.5, -0.16)], [0.03, 0.026, 0.022, 0.004], '#c8b8cc', n=5))
     for k in range(4):
         yy, b_ = 1.07 - k * 0.07, 0.115 - k * 0.012
         for s in (-1, 1):
             f.r.append(stab([(0, yy + 0.02, 0.0), (s * b_, yy + 0.01, 0.03), (s * b_ * 0.9, yy - 0.02, 0.12), (s * 0.02, yy - 0.045, 0.155)], [0.014, 0.014, 0.012, 0.006], '#d8cad8', n=4))
-    zunge(f.g, kurve([(0, 0.8, 0.05), (0.03, 0.9, 0.07), (-0.02, 0.99, 0.07), (0.015, 1.1, 0.06)], 5), 0.055, (W, SE, '#3a8aff'), dick=0.8)
+    seele = []
+    zunge(seele, kurve([(0, 0.8, 0.05), (0.03, 0.9, 0.07), (-0.02, 0.99, 0.07), (0.015, 1.1, 0.06)], 5), 0.055, (W, SE, '#3a8aff'), dick=0.8)
+    f.g += wehen(seele, (0, 0.8, 0.05), 0.3)
 
     def arm_(liste, h, ell):
         h, e = V(h), V(ell)
@@ -1162,7 +1247,7 @@ def schemen():
     for i in range(11):  # Gebetskette
         w = (i / 10 - 0.5) * 3.6
         f.r.append(ohne_grat(brocken(0.03 if i != 5 else 0.045, GOLD if i % 5 == 0 else '#b8303a', (math.sin(w) * 0.17, 1.13 - math.cos(w * 0.8) * 0.045, 0.05 + math.cos(w) * 0.12), n=8, rau=0.0, glanz=0.8)))
-    f.a += band([o - V((0, 0.27, 0)), o - V((0.02, 0.36, 0.01)), o - V((-0.01, 0.46, 0.03))], [0.016, 0.022, 0.026], '#c8342c', quer=(1, 0, 0), teile=3, aus=(0, 0, 1))
+    f.a += wehen(band([o - V((0, 0.27, 0)), o - V((0.02, 0.36, 0.01)), o - V((-0.01, 0.46, 0.03))], [0.016, 0.022, 0.026], '#c8342c', quer=(1, 0, 0), teile=3, aus=(0, 0, 1)), o - V((0, 0.27, 0)), 0.7)
     return f
 
 

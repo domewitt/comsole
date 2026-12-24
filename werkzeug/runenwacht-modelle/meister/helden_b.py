@@ -77,8 +77,9 @@ def falt(raster, c, rueck=None, saum=None, wo=None, dicke=0.008, ton=0.13, um=Fa
     return aus
 
 
-def bahn(punkte, breiten, c, rueck=None, saum=None, quer=(1, 0, 0), falten=2, tief=0.03, reihen=7, zipfel=0.1, ueber=0.14, **kw):
-    """Stoffbahn entlang einer Linie, längs plissiert, mit umgeschlagenem Saum und gezacktem Ende. quer: Vektor oder Liste."""
+def bahn(punkte, breiten, c, rueck=None, saum=None, quer=(1, 0, 0), falten=2, tief=0.03, reihen=7, zipfel=0.1, ueber=0.14, ader=None, **kw):
+    """Stoffbahn entlang einer Linie, längs plissiert, mit umgeschlagenem Saum und gezacktem Ende. quer: Vektor oder Liste.
+    ader: Farbe der Mittelnaht mit Rauten, auf beiden Seiten zu sehen."""
     p, w = kurve(punkte, reihen), kurve(breiten, reihen)
     q = kurve(quer, reihen) if hasattr(quer[0], '__len__') else [V(quer)] * (reihen + 1)
     us = [-1 + 2 * i / (2 * falten) for i in range(2 * falten + 1)]
@@ -99,7 +100,18 @@ def bahn(punkte, breiten, c, rueck=None, saum=None, quer=(1, 0, 0), falten=2, ti
             reihe.append(x)
         z.append(reihe)
     e = len(us) - 2
-    return falt(z, c, rueck, saum, (lambda j, i: i in (0, e)) if saum else None, **kw)
+    aus = falt(z, c, rueck, saum, (lambda j, i: i in (0, e)) if saum else None, **kw)
+    if ader:
+        k = [x[len(us) // 2] for x in z][1:]
+        o = []
+        for i, x in enumerate(k[:-1]):  # Rauten, nach hinten größer werdend und wieder kleiner
+            b = w[i + 1]
+            t = (k[i + 1] - x).normalized()
+            h = t.cross((q[i + 1] - t * q[i + 1].dot(t)).normalized()) * 0.013
+            for s in (-1, 1):
+                o.append(wulst([x.lerp(k[i + 1], f) + h * s * g for f, g in ((0.1, 0.6), (0.5, 1), (0.95, 0.6))], [0.002, max(0.003, b * 0.2), 0.002], [0.007, 0.012, 0.007], ader, quer=tuple(q[i + 1]), ton=0.12))
+        aus += o
+    return aus
 
 
 def bluete(a, m, b, breit, c, rueck=None, saum=None, quer=(1, 0, 0), kiel=0.25, reihen=5, bauch=0.42, um=False, ueber=0.2, **kw):
@@ -181,6 +193,46 @@ def setz(liste, *lagen):
         for o in liste:
             o.um(**m)
     return liste
+
+
+def stern(ort, R, c, c2, vor=(0, 0, -1), zahl=8, auf=(0, 1, 0)):
+    """Gefalteter Stern als aufgelegtes Wappen: jede Zacke hat eine Licht- und eine Schattenseite."""
+    a = V(vor).normalized()
+    h = (V(auf) - a * a.dot(V(auf))).normalized()
+    q = h.cross(a)
+    v, f, t = [V(ort) + a * R * 0.22], [], []
+    for i in range(zahl * 2):
+        w = i / zahl * math.pi
+        rr = R * ((1.0 if i % 4 == 0 else 0.66) if i % 2 == 0 else 0.3)
+        v.append(V(ort) + (h * math.cos(w) + q * math.sin(w)) * rr + a * (0 if i % 2 == 0 else R * 0.06))
+    for i in range(zahl * 2):
+        x, y = i + 1, (i + 1) % (zahl * 2) + 1
+        f.append([0, x, y] if _nv([v[0], v[x], v[y]]).dot(a) > 0 else [0, y, x])
+        t.append(1.14 if i % 2 else 0.84)
+    aus = []
+    for k, farb in ((0, c), (1, c2)):
+        o = Form(v, [z for i, z in enumerate(f) if (i // 2) % 2 == k], farb, weich=1, glanz=0.5)
+        o.toene = [z for i, z in enumerate(t) if (i // 2) % 2 == k]
+        aus.append(o)
+    return aus
+
+
+def robe(hy, n, reihen, breit, tief, schleppe, offen, falte, c, rueck, saum, muster, boden=0.012, kante=0.05):
+    """Bodenlanges Plisseegewand: vorn geschlitzt, hinten Schleppe. muster(j, i) sagt, wo die Borte sitzt."""
+    z = []
+    for v in reihen:
+        reihe = []
+        for i in range(n + 1):
+            spalt = offen[0] + offen[1] * v
+            w = math.pi / 2 + spalt + (TAU - 2 * spalt) * i / n
+            d = 1 if i in (0, 1, n - 1, n) else 1 + (falte[0] + falte[1] * v) * (1 if i % 2 else -1)
+            hinten = max(0, -math.sin(w))
+            rx = breit[0] + breit[1] * v + breit[2] * v ** 1.9
+            rz = tief[0] + tief[1] * v + tief[2] * v ** 1.9 + hinten ** 0.6 * schleppe * v ** 2
+            y = hy + 0.03 - (hy + 0.03 - boden - 0.03) * v + (kante * (1 - hinten) * v ** 4 if not i % 2 else kante * 0.7 * (1 - hinten) * v ** 4)
+            reihe.append((math.cos(w) * rx * d - schleppe * 0.25 * hinten * v ** 3, y, math.sin(w) * rz * d))
+        z.append(reihe)
+    return falt(z, c, rueck, saum, muster, ton=0.15, um=True)
 
 
 # ---------- Gesicht ----------
@@ -267,7 +319,7 @@ def flamme(liste, ort, h, farben, seite=1, voll=1.0, dreh=0.0):
     if voll > 0.9:  # abgelöste Funken
         for x, y, zz, k in ((0.3, 0.66, 0.02, 0.09), (-0.2, 0.62, 0.05, 0.07), (0.22, 0.98, -0.02, 0.055)):
             z([(x, y, zz), (x + k * 0.35, y + k * 0.8, zz), (x, y + k * 1.9, zz)], [0.0, k * 0.4, 0.0], c2, 0.6, 3)
-    liste += setz(teile, dict(s=(seite, 1, 1)), dict(ort=ort, dreh=(0, dreh, 0)))
+    liste += wehen(setz(teile, dict(s=(seite, 1, 1)), dict(ort=ort, dreh=(0, dreh, 0))), ort, 0.55)
 
 
 def scherbe(a, b, r, c, n=5, glanz=0.8):
@@ -297,9 +349,11 @@ def eisbluete(liste, ort, h, farben, seite=1, voll=1.0):
 # ---------- Seraphine ----------
 def magierin(rang, weg):
     """Seraphine: ein Kragen aus Flammenblättern, der mit jedem Rang weiter aufblüht."""
-    f = Figur(gross=1.0, schwung=0.5, beinSpiegel=True)
+    f = Figur(gross=1.0, schwung=0.5, beinSpiegel=True, wucht=True)  # zum Schlag stößt sie mit dem ganzen Leib vor: beide Flammen bleiben neben Hut und Kragen
     kryo = weg == 'kryo'
     t = (rang - 1) / 4
+    gr = (0, 0.4, 0.66, 0.88, 1.02, 1.18)[rang]  # so weit ist die Blüte offen
+    novize = rang == 1
     if kryo:
         kleid, kleidd, innen, naht = '#33508c', '#1d2c56', '#8fc4e8', '#dfeaf2'
         rot, orange, gelb = '#2f5fae', '#4f9ada', '#bfe8fa'
@@ -316,26 +370,58 @@ def magierin(rang, weg):
             hut, kleid, kleidd, strumpf = '#a62c34', '#6c2038', '#3e1428', '#54303c'  # dunkles Kleid, damit das Feuer davor steht
     HAUTS = '#ffcfae' if not kryo else '#f6d6cc'
 
-    # Beine: Stiefel mit Absatz, Strumpfband
+    # Beine: Überkniestiefel mit gefalteter Flammenstulpe. Die Novizin geht in kurzen Schritten unter dem langen Rock
     hy = 0.84
-    f.meta.update(beinX=0.062, beinY=hy)
-    kn, kz = -0.4, 0.03
-    f.b.append(wulst([(0, 0.03, 0), (0.008, -0.12, 0.012), (0.018, -0.3, 0.02), (0.022, kn, kz)], [0.046, 0.05, 0.034, 0.027], [0.05, 0.056, 0.036, 0.03], HAUTS if rang < 0 else strumpf, n=6, weich=30))
-    f.b.append(wulst([(0.021, kn + 0.05, kz - 0.002), (0.022, kn + 0.015, kz + 0.006), (0.024, kn - 0.04, kz + 0.002), (0.036, kn - 0.15, -0.008), (0.048, kn - 0.28, -0.006), (0.053, -hy + 0.085, -0.012)],
-                     [0.036, 0.03, 0.026, 0.034, 0.022, 0.019], [0.038, 0.036, 0.029, 0.04, 0.024, 0.022], misch(kleidd, kleid, 0.7), n=6, weich=1, ton=0.07))
-    f.b += bluete((0.022, kn - 0.05, kz + 0.03), (0.022, kn + 0.03, kz + 0.056), (0.018, kn + 0.12, kz + 0.036), 0.03, kleid, None, naht, reihen=3, um=True, ueber=0.24)
-    f.b += [reif((0.012, -0.2, 0.016), 0.043, 0.008, naht, n=6),
-            ruhig(huelle([(0.053 + x + max(0, z) * 0.32, y - hy, z) for x, y, z in ((-0.022, 0.075, -0.035), (0.022, 0.075, -0.035), (-0.02, 0.1, 0.012), (0.02, 0.1, 0.012), (-0.022, 0.026, 0.07), (0.022, 0.026, 0.07),
-                                                              (-0.024, 0.0, 0.07), (0.024, 0.0, 0.07), (0.0, 0.008, 0.16), (-0.02, 0.05, -0.045), (0.02, 0.05, -0.045), (0, 0.034, 0.09))], kleidd, weich=1)),
-            wulst([(0.053, -hy + 0.065, -0.038), (0.053, -hy, -0.046)], [0.014, 0.006], [0.014, 0.006], naht, n=4)]
-
-    f.b += bluete((0.053, -hy + 0.06, -0.034), (0.066, -hy + 0.115, -0.05), (0.075, -hy + 0.2, -0.072), 0.026, kleid, innen, naht, reihen=3)  # Fersenflügel
-    f.b.append(reif((0.0525, -hy + 0.098, -0.012), 0.021, 0.006, naht, 6))
+    leder = misch(kleidd, kleid, 0.55)
+    if novize:
+        by = 0.3
+        f.meta.update(beinX=0.072, beinY=by)
+        f.b.append(wulst([(0, 0.02, 0), (0.004, -by * 0.5, 0.008), (0.006, -by + 0.07, -0.008)], [0.034, 0.026, 0.019], [0.034, 0.028, 0.022], leder, n=6, ton=0.07))
+        fx = 0.006
+    else:
+        by = hy
+        f.meta.update(beinX=0.068, beinY=hy)
+        kn, kz = -0.4, 0.03
+        f.b.append(wulst([(0, 0.03, 0), (0.008, -0.12, 0.012), (0.016, -0.3, 0.02), (0.018, kn, kz)], [0.034, 0.047, 0.034, 0.027], [0.04, 0.054, 0.036, 0.03], strumpf, n=8, weich=30))
+        f.b.append(wulst([(0.017, kn + 0.075, kz - 0.004), (0.018, kn + 0.015, kz + 0.006), (0.02, kn - 0.04, kz + 0.002), (0.028, kn - 0.15, -0.008), (0.036, kn - 0.28, -0.006), (0.04, -hy + 0.085, -0.012)],
+                         [0.037, 0.03, 0.026, 0.034, 0.022, 0.019], [0.039, 0.036, 0.029, 0.04, 0.024, 0.022], leder, n=8, weich=1, ton=0.07))
+        fx = 0.04
+        # Stulpe: Kranz aus Zungen, vorn die längste
+        for i in range(5):
+            w = i / 5 * TAU + math.pi / 2
+            d = V((math.cos(w), 0, math.sin(w)))
+            l = 0.13 if i == 0 else 0.085
+            g0 = V((0.017, kn + 0.045, kz)) + d * 0.03
+            f.b += bluete(g0, g0 + d * 0.02 + V((0, l * 0.5, 0)), g0 + d * 0.034 + V((0, l, -0.004)), 0.026, kleid if i % 2 else rot, innen, naht, quer=(-d.z, 0, d.x), reihen=3, um=True, ueber=0.22)
+        # Schienbein: drei Schuppen übereinander, jede mit Goldrand
+        for i, (y, b, zz) in enumerate(((-0.62, 0.023, 0.026), (-0.545, 0.027, 0.033), (-0.465, 0.029, 0.041))):
+            f.b += bluete((0.02 + 0.016 * (2 - i) / 2, y + 0.075, zz - 0.006), (0.021 + 0.016 * (2 - i) / 2, y + 0.03, zz + 0.008), (0.022 + 0.017 * (2 - i) / 2, y - 0.05, zz + 0.003), b, (kleid, rot, kleid)[i], None, naht, reihen=3, ueber=0.2, kiel=0.4)
+        a, b = stein((0.017, kn + 0.035, kz + 0.042), 0.011, glut[1], naht)
+        f.b += [a, b]
+        f.b += [reif((0.011, -0.2, 0.016), 0.043, 0.008, naht, n=8)]
+        # Schnürung hinten
+        for i in range(4):
+            y = -0.5 - 0.055 * i
+            for s in (-1, 1):
+                x = 0.024 + 0.004 * i
+                f.b.append(wulst([(x - s * 0.013, y, -0.046 + 0.004 * i), (x + s * 0.013, y - 0.03, -0.046 + 0.005 * i)], [0.0035] * 2, [0.003] * 2, naht, n=4, quer=(0, 1, 0)))
+        f.b += bluete((fx, -by + 0.06, -0.034), (fx + 0.012, -by + 0.125, -0.056), (fx + 0.022, -by + 0.24, -0.09), 0.03, rot, innen, naht, reihen=3)  # Fersenflügel
+    # Schuh: Sohle, Blatt, goldene Spitze, geschwungener Absatz
+    def schuh(pkt, c, **kw):
+        f.b.append(ruhig(huelle([(fx + x + max(0, z) * 0.3, y - by, z) for x, y, z in pkt], c, weich=1, **kw)))
+    schuh([(-0.022, 0.08, -0.038), (0.022, 0.08, -0.038), (-0.018, 0.108, 0.01), (0.018, 0.108, 0.01), (-0.024, 0.026, 0.065), (0.024, 0.026, 0.065), (-0.022, 0.008, 0.07), (0.022, 0.008, 0.07), (0, 0.014, 0.12),
+           (-0.02, 0.052, -0.048), (0.02, 0.052, -0.048), (0, 0.046, 0.075)], kleidd)
+    schuh([(-0.025, 0.0, 0.055), (0.025, 0.0, 0.055), (-0.025, 0.012, 0.055), (0.025, 0.012, 0.055), (0, 0.0, 0.125), (0, 0.012, 0.125), (-0.02, 0.046, -0.04), (0.02, 0.046, -0.04), (-0.02, 0.056, -0.045), (0.02, 0.056, -0.045)], '#2a1018' if not kryo else '#141c3c')
+    schuh([(-0.017, 0.006, 0.092), (0.017, 0.006, 0.092), (0, 0.034, 0.088), (0, 0.022, 0.185), (0, 0.008, 0.135)], naht, glanz=0.7)
+    f.b.append(wulst([(fx, -by + 0.072, -0.034), (fx, -by + 0.035, -0.05), (fx, -by, -0.044)], [0.017, 0.009, 0.008], [0.017, 0.009, 0.007], naht, n=5, glanz=0.6))
+    f.b.append(reif((fx, -by + 0.1, -0.012), 0.024, 0.006, naht, 8))
 
     # Leib: Hüfte nach rechts, Brust nach links geschoben, Kinn zur Flamme
     rueckgrat = [(0.012, hy - 0.06, 0.0), (0.014, hy + 0.0, 0.0), (0.008, hy + 0.1, 0.004), (-0.004, hy + 0.2, 0.026), (-0.004, hy + 0.27, 0.022)]
     f.r.append(wulst(rueckgrat, [0.078, 0.112, 0.056, 0.092, 0.112], [0.05, 0.072, 0.046, 0.076, 0.07], kleid, n=10, ton=0.05))
     sy = hy + 0.355
+    if novize:  # hochgeschlossen, mit Stehkragen
+        f.r.append(wulst([(-0.004, sy - 0.12, 0.022), (0, sy - 0.03, 0.012), (0, sy + 0.022, 0.004), (0, sy + 0.05, 0.004)], [0.112, 0.133, 0.112, 0.05], [0.075, 0.065, 0.046, 0.044], kleid, n=8, ton=0.05))
     f.r.append(wulst([(-0.004, sy - 0.1, 0.022), (0, sy - 0.03, 0.012), (0, sy + 0.02, 0.004), (0, sy + 0.045, 0.004), (0.004, sy + 0.1, 0.012), (0.01, sy + 0.17, 0.02)], [0.106, 0.13, 0.108, 0.044, 0.031, 0.034], [0.07, 0.06, 0.04, 0.038, 0.031, 0.034], HAUTS, n=8, weich=24))
     for s in (-1, 1):  # Schlüsselbeine
         f.r.append(wulst([(s * 0.012, sy - 0.0, 0.052), (s * 0.055, sy + 0.012, 0.046), (s * 0.112, sy + 0.012, 0.014)], [0.004, 0.008, 0.004], [0.004, 0.008, 0.004], HAUTS, quer=(0, 1, 0), weich=30))
@@ -345,47 +431,96 @@ def magierin(rang, weg):
     a, b = stein((0.004, sy + 0.05, 0.05), 0.011 + 0.004 * t, glut[1], naht, (0, 0.2, 1))
     f.r.append(a)
     f.g.append(b)
-    # Schmale Vorderbahn mit aufgelegter Flamme
-    f.r += bahn([(0.012, hy + 0.04, 0.082), (0.012, hy - 0.08, 0.1), (0.014, hy - 0.2 - 0.04 * t, 0.112)], [0.026, 0.038, 0.046], kleidd, innen, naht, falten=1, tief=0.008, reihen=4, zipfel=0.05, um=True, ueber=0.28)
-    for dx, l, k in ((0, 0.075, 0), (-0.013, 0.045, -0.008), (0.014, 0.05, 0.009)):
-        f.r.append(wulst([(0.012 + dx * 0.5, hy - 0.165, 0.119), (0.012 + dx, hy - 0.165 + l * 0.4, 0.116), (0.012 + dx + k, hy - 0.165 + l, 0.106)], [0.003, 0.0085, 0], [0.003, 0.006, 0], gelb, ton=0.1))
+    # Schmale Vorderbahn mit aufgelegter Flamme: schlägt vor den Knien aus, die Beine gehen daran vorbei
+    if novize:
+        vb = bahn([(0, hy + 0.03, 0.055), (0, 0.6, 0.085), (0, 0.38, 0.13), (0, 0.19, 0.18)], [0.03, 0.045, 0.055, 0.06], kleidd, innen, naht, falten=1, tief=0.01, reihen=5, zipfel=0.04, um=True, ueber=0.24)
+        for i, (y, l) in enumerate(((0.27, 0.07), (0.37, 0.06), (0.46, 0.05), (0.54, 0.04))):  # Stickerei: aufsteigende Flämmchen
+            zz = 0.186 - (y - 0.19) * 0.25
+            for s in (-1, 1):
+                vb.append(wulst([(0, y, zz), (s * 0.017, y + l * 0.35, zz - 0.004), (s * 0.006, y + l, zz - 0.01)], [0.003, 0.0075, 0], [0.003, 0.005, 0], gelb if i % 2 else orange, ton=0.1))
+        wehen(vb, (0, hy, 0.05), 0.25)
+    else:
+        vb = bahn([(0.0, hy + 0.04, 0.082), (0.0, hy - 0.06, 0.125), (0.0, hy - 0.2 - 0.05 * t, 0.175)], [0.026, 0.033, 0.032], kleidd, innen, naht, falten=1, tief=0.008, reihen=4, zipfel=0.05, um=True, ueber=0.28)
+        for dx, l, k in ((0, 0.075, 0), (-0.011, 0.045, -0.006), (0.011, 0.05, 0.006)):
+            vb.append(wulst([(dx * 0.5, hy - 0.16, 0.169), (dx, hy - 0.16 + l * 0.4, 0.159), (dx + k, hy - 0.16 + l, 0.141)], [0.003, 0.0085, 0], [0.003, 0.006, 0], gelb, ton=0.1))
+        wehen(vb, (0, hy + 0.04, 0.08), 0.3)
+    f.r += vb
 
-    # Schoß: plissierter Überrock, vorn offen
+    # Schoß: plissierter Überrock, vorn offen, hinten als Tournüre über dem ausschwingenden Bein
     def schoss(tief, weit, c, r_, n, luecke, y0, k):
         reihe = []
-        for j, v in enumerate((0, 0.4, 0.86, 1.0)):
+        for j, v in enumerate((0, 0.36, 0.72, 0.8, 0.9, 1.0)):
             z = []
             for i in range(n + 1):
                 u = i / n
                 w = math.pi / 2 + luecke + (TAU - 2 * luecke) * u
-                d = 1 + (0.05 + 0.1 * v) * (1 if i % 2 else -1)
+                d = 1 + (0.04 + 0.1 * v) * (1 if i % 2 else -1)
                 hinten = 0.5 - 0.5 * math.sin(w)
-                rr = 0.105 - 0.022 * k + weit * v ** (0.8 + 0.25 * k)
-                z.append((0.012 + math.cos(w) * rr * d * 1.08, y0 - tief * v * (0.62 + 0.38 * hinten) - (0.03 * v if i % 2 else 0), math.sin(w) * rr * d * 0.8 - 0.05 * v * hinten))
+                rr = 0.108 - 0.004 * k + weit * v ** (0.8 + 0.25 * k)
+                fall = tief * v * (0.62 + 0.38 * hinten)
+                zz = math.sin(w) * rr * d * 0.8
+                zz -= max(0, fall * 1.06 + 0.085 * min(1, v * 3) - rr * 0.8) * max(0, -math.sin(w)) ** 0.7
+                z.append((0.006 + math.cos(w) * rr * d * 1.12, y0 - fall - (0.03 * v if i % 2 else 0), zz))
             reihe.append(z)
-        f.r.extend(falt(reihe, c, r_, naht, lambda j, i: j == 2, ton=0.15, um=True))
-    if rang >= 2:
-        schoss(0.34 + 0.04 * t, 0.2 + t * 0.05, kleidd, innen, 20, 0.95, hy + 0.035, 1)
-    schoss(0.2 + 0.04 * t, 0.13 + t * 0.03, kleid, innen, 20, 0.55 - 0.15 * (rang == 1), hy + 0.05, 0)
-    f.r.append(wulst([(0.012, hy + 0.018, 0.002), (0.012, hy + 0.045, 0.002), (0.011, hy + 0.075, 0.002)], [0.115, 0.108, 0.08], [0.082, 0.078, 0.06], '#3a1a22' if not kryo else '#18244a', n=10, ton=0.06))
+        f.r.extend(wehen(falt(reihe, c, r_, naht, lambda j, i: j == 4 or (j == 2 and i % 2 == 0), ton=0.15, um=True), [(0.1, y0, 0), (-0.1, y0, 0), (0, y0, -0.08), (0, y0, 0.06)], 0.22))
+    if novize:
+        f.r.append(wulst([(0, hy, 0), (0, 0.5, 0), (0, 0.29, 0)], [0.05, 0.06, 0.09], [0.03, 0.03, 0.03], kleidd))  # verborgener Halt für die Beine
+        rand = (0, 0.18, 0.4, 0.62, 0.76, 0.785, 0.87, 0.94, 1.0)
+        f.r += wehen(robe(hy, 28, rand, (0.082, 0.035, 0.15), (0.064, 0.05, 0.11), 0.24, (0.12, 0.45), (0.02, 0.1), kleid, kleidd, naht,
+                          lambda j, i: i in (0, 27) or j in (4, 7) or (j == 5 and i % 4 == 1)), [(0, hy, 0), (0, 0.5, 0)], 0.2, 0.55)
+        schoss(0.13, 0.05, kleidd, innen, 16, 0.5, hy + 0.05, 0)
+    else:
+        if rang >= 3:
+            schoss(0.27 + 0.03 * t, 0.2 + t * 0.06, kleidd, innen, 24, 1.05, hy + 0.035, 1)
+        schoss(0.18 + 0.03 * t, 0.12 + t * 0.04, kleid, innen, 24, 0.75, hy + 0.05, 0)
+    f.r.append(wulst([(0.012, hy + 0.018, 0.002), (0.012, hy + 0.045, 0.002), (0.011, hy + 0.075, 0.002)], [0.115, 0.108, 0.08], [0.082, 0.078, 0.06], '#3a1a22' if not kryo else '#18244a', n=12, ton=0.06))
+    for y, r_ in ((0.02, 0.117), (0.072, 0.086)):
+        f.r.append(wulst([(0.012, hy + y - 0.005, 0.002), (0.012, hy + y, 0.002), (0.012, hy + y + 0.005, 0.002)], [r_, r_ * 1.05, r_], [r_ * 0.72, r_ * 0.76, r_ * 0.72], naht, n=12, glanz=0.6))
     a, b = stein((0.012, hy + 0.045, 0.088), 0.022 + t * 0.01, glut[1], naht)
     f.r.append(a)
     f.g.append(b)
+    # Rücken: Schleife wie am Obi, darüber die Schnürung des Mieders
+    k = 0.62 + 0.5 * t
+    sch = []
+    for s in (-1, 1):
+        g0 = V((s * 0.012, hy + 0.055, -0.085))
+        sch += bluete(g0, [g0 + V((s * 0.07, 0.055, -0.05)) * k, g0 + V((s * 0.15, 0.06, -0.055)) * k], g0 + V((s * 0.2, -0.015, -0.03)) * k, 0.062 * k, rot, innen, naht, quer=(0, 1, 0.25), um=s < 0, bauch=0.6, reihen=5, ueber=0.14)
+        sch += bluete(g0, g0 + V((s * 0.07, -0.02, -0.06)) * k, g0 + V((s * 0.13, -0.1, -0.09)) * k, 0.045 * k, kleid, innen, naht, quer=(0.3 * s, 1, 0.25), um=s < 0, reihen=4)
+        for i in range(4):
+            y = hy + 0.11 + 0.04 * i
+            zz = -0.05 - 0.012 * i + (0.022 if i > 2 else 0)
+            f.r.append(wulst([(-s * 0.026, y, zz + 0.004), (0, y + 0.018, zz - 0.004), (s * 0.026, y + 0.036, zz)], [0.004] * 3, [0.004] * 3, naht, n=4, quer=(0, 1, 0)))
+    f.r += wehen(sch, (0, hy + 0.055, -0.085), 0.2)
+    a, b = stein((0, hy + 0.05, -0.1), 0.02 + 0.012 * t, glut[1], naht, (0, 0.15, -1))
+    f.r += [a]
+    f.g.append(b)
 
-    # Wehende Bahnen: links zwei weit nach hinten, rechts eine, hinten eine schmale Mitte
-    L = 0.78 + 0.22 * t
-    f.r += bahn([(-0.1, hy + 0.03, -0.03), (-0.2, hy - 0.19, -0.08), (-0.3 * L, hy - 0.37, -0.12), (-0.52 * L, hy - 0.42, -0.2), (-0.7 * L, hy - 0.58, -0.22), (-0.95 * L, hy - 0.55, -0.24)],
-                [0.035, 0.066, 0.085 + t * 0.02, 0.08, 0.065, 0.02], kleid, innen, naht, quer=[(0.6, 0, -0.8), (0.8, 0.2, -0.6), (0.6, 0.6, -0.4), (0.25, 0.9, -0.2), (0.5, 0.8, -0.1), (0, 1, 0)], tief=0.026, reihen=9, zipfel=0.1, um=True, ueber=0.09)
-    f.r += bahn([(-0.075, hy + 0.03, -0.06), (-0.15, hy - 0.2, -0.17), (-0.2, hy - 0.46, -0.25), (-0.38 * L, hy - 0.6, -0.36), (-0.5 * L, hy - 0.78, -0.46), (-0.72 * L, hy - 0.8, -0.5)],
-                [0.03, 0.065, 0.078, 0.07, 0.05, 0.015], kleidd, innen, naht, quer=[(1, 0, -0.4), (0.9, 0, -0.5), (0.7, 0.5, -0.4), (0.4, 0.8, -0.2), (0.3, 0.9, 0)], tief=0.026, reihen=8, zipfel=0.1, um=True, ueber=0.09)
-    f.r += bahn([(0.11, hy + 0.03, -0.02), (0.2, hy - 0.19, -0.06), (0.27 * L, hy - 0.4, -0.12), (0.44 * L, hy - 0.5, -0.16), (0.56 * L, hy - 0.68, -0.2), (0.78 * L, hy - 0.72, -0.24)],
-                [0.032, 0.062, 0.08 + t * 0.02, 0.07, 0.05, 0.015], kleid, innen, naht, quer=[(0.6, 0, 0.8), (0.8, -0.2, 0.6), (0.6, -0.6, 0.4), (0.3, -0.9, 0.2), (0.4, -0.8, 0)], tief=0.026, reihen=9, zipfel=0.1, um=True, ueber=0.09)
-    if rang >= 4:
-        f.r += bahn([(0.02, hy + 0.03, -0.075), (0.02, hy - 0.2, -0.24), (0.06, hy - 0.42, -0.42), (0.14, hy - 0.5, -0.6), (0.2, hy - 0.62, -0.72)],
-                    [0.05, 0.1, 0.12, 0.09, 0.02], kleidd, innen, naht, falten=3, reihen=7, zipfel=0.1)
+    # Wehende Bahnen ab Rang 2: seitlich an den Beinen vorbei, mit jedem Rang weiter
+    L = (0, 0, 0.62, 0.86, 1.0, 1.16)[rang]
+    B = 0.8 + 0.35 * t
+
+    def wehend(pkt, br, c, q, stark=0.85, falten=2, **kw):
+        o = bahn(pkt, br, c, innen, naht, quer=q, falten=falten, tief=0.026, reihen=9, zipfel=0.1, ueber=0.09, ader=naht if rang >= 3 else None, **kw)
+        f.r.extend(wehen(o, pkt[0], stark))
+    if rang >= 2:
+        for s in (-1, 1):
+            wehend([(s * 0.105, hy + 0.03, -0.03), (s * 0.285, hy - 0.15, -0.07), (s * (0.27 + 0.13 * L), hy - 0.35, -0.13), (s * (0.16 + 0.4 * L), hy - 0.43, -0.22), (s * (0.12 + 0.62 * L), hy - 0.58, -0.25), (s * (0.1 + 0.88 * L), hy - 0.56 + 0.1 * t, -0.28)],
+                   [0.035, 0.066 * B, 0.09 * B, 0.082 * B, 0.065 * B, 0.02], kleid, [(0.6, 0, s * 0.8), (0.8, -s * 0.2, s * 0.6), (0.6, -s * 0.6, s * 0.4), (0.25, -s * 0.9, s * 0.2), (0.5, -s * 0.8, s * 0.1), (0, -s, 0)], um=True)
+    if rang >= 3:
+        for s in ((-1,) if rang == 3 else (-1, 1)):
+            wehend([(s * 0.085, hy + 0.03, -0.06), (s * 0.25, hy - 0.11, -0.25), (s * 0.34, hy - 0.36, -0.42), (s * 0.44 * L, hy - 0.52, -0.5), (s * 0.5 * L, hy - 0.7, -0.56), (s * 0.68 * L, hy - 0.74, -0.66)],
+                   [0.03, 0.06 * B, 0.075 * B, 0.07 * B, 0.05 * B, 0.015], kleidd, [(1, 0, s * 0.4), (0.9, 0, s * 0.5), (0.7, -s * 0.5, s * 0.4), (0.4, -s * 0.8, s * 0.2), (0.3, -s * 0.9, 0)], um=True)
+    if rang >= 4:  # Phönixschweif: schwebt über den ausschwingenden Beinen
+        for x, l, c in ((0, 1.0, rot), (-0.12, 0.84, kleid), (0.12, 0.84, kleid))[:1 if rang == 4 else 3]:
+            l *= 0.82 if rang == 4 else 1.0
+            pk = [(x * 0.4, hy + 0.03, -0.09), (x * 0.8, hy - 0.06, -0.3), (x * 1.2, hy - 0.24 * l, -0.3 - 0.24 * l), (x * 1.7, hy - 0.4 * l, -0.3 - 0.46 * l), (x * 2.2, hy - 0.42 * l, -0.3 - 0.68 * l)]
+            schweif = bahn(pk, [0.03, 0.06, 0.085, 0.07, 0.03], c, innen, naht, falten=2, reihen=8, zipfel=0.08, ueber=0.12, ader=gelb)
+            e = V(pk[-1])
+            schweif += bluete(e + V((0, 0.01, 0.06)), e + V((0, 0.03, -0.06)), e + V((0, 0.0, -0.2)), 0.07, orange, rot, gelb, um=True)  # Pfauenauge am Ende
+            schweif += bluete(e + V((0, 0.022, 0.02)), e + V((0, 0.044, -0.05)), e + V((0, 0.02, -0.13)), 0.036, gelb, orange, um=True)
+            f.r += wehen(schweif, pk[0], 0.75)
 
     # ---- Der Flammenkragen ----
-    gr = 0.58 + 0.56 * t  # so weit ist die Blüte offen
     f.r.append(ruhig(huelle([(x * gr, sy - 0.23 + y, 0.02 + z * gr) for x, y, z in ((0, 0.0, 0.07), (0.12, 0.07, 0.08), (-0.12, 0.07, 0.08), (0.17, 0.13, 0.07), (-0.17, 0.13, 0.07), (0.09, 0.1, 0.18), (-0.09, 0.1, 0.18),
                                                                 (0.1, 0.12, 0.12), (-0.1, 0.12, 0.12), (0.14, 0.12, -0.02), (-0.14, 0.12, -0.02))], misch(rot, '#200818', 0.35), weich=1)))
 
@@ -404,7 +539,7 @@ def magierin(rang, weg):
         blatt_(s, (0.02, y0 - 0.03, 0.065), [(0.075 * gr, y0 + 0.05, 0.06 + 0.11 * gr), (0.15 * gr, y0 + 0.155 + 0.04 * gr, 0.07 + 0.19 * gr)], o2, 0.092 * gr, orange, rot, gelb, (0.85, -0.45, -0.3), um=True, bauch=0.45, reihen=6, ueber=0.13)
         blatt_(s, (0.008, y0 - 0.045, 0.075), [(0.035 * gr, y0 + 0.04, 0.065 + 0.14 * gr), (0.065 * gr, y0 + 0.13 + 0.03 * gr, 0.08 + 0.23 * gr)], o3, 0.066 * gr, gelb, orange, None, (0.95, -0.2, -0.15), um=True, bauch=0.45, reihen=6)
         # Schulterzungen über dem Arm
-        n = 2 + (rang >= 3) + (rang >= 5)
+        n = (0, 0, 2, 3, 3, 4)[rang]
         for k in range(n):
             u = k / 3
             aus = (0.12 + 0.2 * gr)
@@ -417,8 +552,8 @@ def magierin(rang, weg):
     f.g.append(b)
     # Stehkragen hinter dem Kopf: Fächer aus Zungen, ab Rang 2
     if rang >= 2:
-        nk = (0, 0, 2, 3, 4, 4)[rang]
-        hk = 0.2 + 0.24 * t
+        nk = (0, 0, 2, 3, 4, 5)[rang]
+        hk = 0.2 + 0.28 * t
         for s in (-1, 1):
             for k in range(nk):
                 w = 0.82 + k * (0.8 / nk) + 0.05 * (k % 2)  # unter der Krempe durch
@@ -436,23 +571,25 @@ def magierin(rang, weg):
     # Haar: Kappe, Ponysträhnen am Gesicht, Mähne nach hinten links
     k.append(ruhig(huelle([V(p) * H for x in (1, -1) for p in ((x * 0.17, 0.4, 0.22), (x * 0.32, 0.28, 0.12), (x * 0.36, 0.05, -0.02), (x * 0.33, -0.12, -0.16), (x * 0.15, 0.2, -0.36), (x * 0.3, 0.05, -0.38), (x * 0.14, -0.2, -0.36))], haar[1], weich=1), 0.05))
 
-    def locke(pkt, b, c, tief=0.5, r=7, quer=(1, 0, 0)):
-        k.append(wulst([V(p) * H for p in pkt], [x * H for x in b], [x * H * tief for x in b], c, n=4, reihen=r, quer=quer, ton=0.1))
+    def locke(pkt, b, c, tief=0.5, r=7, quer=(1, 0, 0), stark=0.12):
+        k.extend(wehen(wulst([V(p) * H for p in pkt], [x * H for x in b], [x * H * tief for x in b], c, n=4, reihen=r, quer=quer, ton=0.1), V(pkt[0]) * H, stark))
     for s in (-1, 1):
         locke([(s * 0.05, 0.4, 0.36), (s * 0.24, 0.3, 0.33), (s * 0.335, 0.02, 0.2), (s * 0.36, -0.35, 0.16), (s * 0.3, -0.72, 0.2), (s * 0.4, -1.05, 0.14)], [0.03, 0.1, 0.085, 0.09, 0.06, 0], haar[2] if s < 0 else haar[0], 0.45, 9)
         locke([(s * 0.28, 0.36, 0.14), (s * 0.38, 0.0, 0.02), (s * 0.44, -0.4, 0.0), (s * 0.42, -0.85, -0.05), (s * 0.55, -1.25, -0.1)], [0.08, 0.13, 0.13, 0.08, 0], haar[1] if s < 0 else haar[2], 0.5, 8, (0.6, 0, s * 0.8))
     for i, (x, dx, l, b) in enumerate(((-0.28, -0.42, 1.75, 0.15), (-0.14, -0.3, 2.15, 0.16), (0.02, -0.12, 2.0, 0.17), (0.17, 0.02, 1.8, 0.15), (0.29, 0.2, 1.45, 0.13), (-0.2, -0.75, 1.6, 0.11), (0.1, -0.45, 2.4, 0.1))):
         z = -0.32 - 0.05 * (i % 2)
+        l *= 0.72 + 0.28 * t
+        dx *= 0.4 + 0.8 * t
         locke([(x, 0.2, z), (x + dx * 0.15, -0.3, z - 0.18), (x + dx * 0.5 + 0.06, -0.3 - l * 0.35, z - 0.2), (x + dx * 0.8 - 0.05, -0.3 - l * 0.65, z - 0.32), (x + dx * 1.35, -0.25 - l * 0.92, z - 0.5)],
-              [0.1, b, b * 1.05, b * 0.65, 0], haar[i % 3], 0.5, 8)
+              [0.1, b, b * 1.05, b * 0.65, 0], haar[i % 3], 0.5, 8, stark=0.5)
     for s in (-1, 1):  # Ohrgehänge
         k.append(wulst([V((s * 0.345, -0.12, 0.17)) * H, V((s * 0.345, -0.24, 0.17)) * H, V((s * 0.345, -0.42, 0.17)) * H], [0.001, 0.012, 0.001], [0.001, 0.008, 0.001], naht, glanz=0.8))
     # Hut: gefaltete Krempe, vorn rechts hochgeschlagen, geknautschter Kegel, dessen Spitze nach hinten fällt
     hut_ = []
-    R = 0.29 + 0.05 * t
-    nb = 20
+    R = (0, 0.225, 0.285, 0.31, 0.335, 0.36)[rang]
+    nb = 24
     zz = []
-    for j, v in enumerate((0.0, 0.45, 0.9, 1.0)):
+    for j, v in enumerate((0.0, 0.45, 0.68, 0.72, 0.9, 1.0)):
         z = []
         for i in range(nb + 1):
             w = i / nb * TAU
@@ -460,11 +597,12 @@ def magierin(rang, weg):
             y = v ** 1.5 * (0.085 * math.cos(w - 0.35) ** 2 * (1 if math.cos(w - 0.35) > 0 else 0.35) - 0.05 - 0.035 * math.sin(w) ** 2) + (0.011 * v * (1 if i % 2 else -1))
             z.append((math.cos(w) * r_, y, math.sin(w) * r_))
         zz.append(z)
-    hut_ += falt(zz, hut, hutd, naht, lambda j, i: j == 2, ton=0.08, zu=True, um=False, dicke=0.012)
+    hut_ += falt(zz, hut, hutd, naht, lambda j, i: j == 4 or (j == 2 and rang > 1), ton=0.08, zu=True, um=False, dicke=0.012)
     kp = [(0, -0.01, 0), (0.0, 0.05, -0.002), (0.004, 0.13, -0.01), (0.002, 0.2, -0.035), (-0.02, 0.255, -0.085), (-0.07, 0.29, -0.14), (-0.15, 0.275, -0.19), (-0.24, 0.2 - 0.02 * t, -0.24)]
     kr = [0.112, 0.103, 0.088, 0.074, 0.056, 0.042, 0.026, 0.0]
-    kp = [V(p) * (1.0 + 0.16 * t) if i > 1 else V(p) for i, p in enumerate(kp)]
-    hut_.append(wulst(kp, [x * (1.06 if i % 2 else 0.95) for i, x in enumerate(kr)], [x * (1.06 if i % 2 else 0.95) for i, x in enumerate(kr)], hut, n=9, ton=0.07))
+    kp = [V(p) * (0.74, 1.0, 1.1, 1.2, 1.32)[rang - 1] if i > 1 else V(p) for i, p in enumerate(kp)]
+    zipfel = []
+    zipfel.append(wulst(kp, [x * (1.06 if i % 2 else 0.95) for i, x in enumerate(kr)], [x * (1.06 if i % 2 else 0.95) for i, x in enumerate(kr)], hut, n=9, ton=0.07))
     hut_.append(wulst([(0, 0.002, 0), (0, 0.022, 0), (0, 0.045, -0.001)], [0.118, 0.12, 0.11], [0.118, 0.12, 0.11], hutd, n=12, ton=0.05))
     hut_ += [reif((0, 0.004, 0), 0.115, 0.005, naht, 12, aus=1.06), reif((0, 0.046, 0), 0.105, 0.005, naht, 12, aus=1.06)]
     hg = []
@@ -474,8 +612,16 @@ def magierin(rang, weg):
     if rang >= 2:  # Federn aus Papier an der Hutseite
         for i in range(rang - 1):
             e = V((0.17 + 0.03 * i, 0.1 + 0.04 * i, -0.03 - 0.06 * i))
-            hut_ += bluete((0.085, 0.02, 0.07 - 0.01 * i), V((0.13, 0.05, 0.03)) + e * 0.35, e + V((0.03, 0.07, -0.06)), 0.026, (gelb, orange, rot, orange)[i], (orange, rot, orange, gelb)[i], quer=(0.2, 0.2, 1), reihen=4, um=True)
-    quaste(hut_, tuple(V(kp[-1]) + V((0, -0.005, 0))), 0.07, gelb, naht)
+            hut_ += bluete((0.085, 0.02, 0.07 - 0.01 * i), V((0.13, 0.05, 0.03)) + e * 0.35, e * (0.9 + 0.15 * t) + V((0.03, 0.07, -0.06)), 0.03, (gelb, orange, rot, orange)[i], (orange, rot, orange, gelb)[i], quer=(0.2, 0.2, 1), reihen=4, um=True)
+    quaste(zipfel, tuple(V(kp[-1]) + V((0, -0.005, 0))), 0.07, gelb, naht)
+    hut_ += wehen(zipfel, [(x, 0.05, z) for x in (-0.1, 0, 0.1) for z in (-0.1, 0, 0.1)], 0.4)
+    for i in range(5):  # Faltnähte am Kegel
+        w = i / 5 * TAU + 0.3
+        d = V((math.cos(w), 0, math.sin(w)))
+        hut_.append(wulst([d * 0.106 + V((0, 0.055, 0)), d * 0.1 + V((0.002, 0.09, -0.004)), d * 0.088 + V((0.004, 0.125, -0.009))], [0.012, 0.007, 0], [0.006, 0.005, 0], naht if i % 2 else hutd, n=4, quer=(-d.z, 0, d.x)))
+    if rang >= 3:  # Schleierband hinten am Hut
+        for s in (-1, 1)[:1 + (rang >= 4)]:
+            hut_ += wehen(bahn([(s * 0.03, 0.02, -0.11), (s * 0.05, -0.03, -0.26), (s * 0.08, -0.16, -0.38), (s * 0.14, -0.2 - 0.1 * t, -0.5), (s * 0.17, -0.34 - 0.12 * t, -0.6)], [0.012, 0.022, 0.03, 0.028, 0.012], rot if s < 0 else orange, innen, naht, falten=1, tief=0.008, reihen=7, zipfel=0.05), (0, 0.02, -0.11), 0.7)
     setz(hut_, dict(ort=(0, 0.34 * H, -0.012), dreh=(-0.24, 0, 0.05)))
     setz(hg, dict(ort=(0, 0.34 * H, -0.012), dreh=(-0.24, 0, 0.05)))
     kopfort = dict(ort=(0.012, sy + 0.245, 0.028), dreh=(-0.12, 0.3, 0.05))
@@ -498,35 +644,41 @@ def magierin(rang, weg):
         liste.append(reif(tuple(w), 0.021, 0.008, naht, 8, tuple(d)))
         return d
     links = []
+    aus = 0.26 if novize else 0.04 + (0.24 + 0.4 * gr) * 0.525  # Hände außerhalb der Flammenzungen
     sl = (-0.118, sy - 0.02, 0.0)
-    hl = V((-0.33 - 0.06 * t, sy - 0.3, 0.12))
-    glied_(links, sl, (-0.25, sy - 0.24, -0.05), hl, False)
+    hl = V((-0.118 - aus, sy - 0.3, 0.14))
+    glied_(links, sl, (-0.13 - aus * 0.46, sy - 0.25, -0.06), hl, False)
     hand(links, tuple(hl), (-0.75, -0.05, 0.6), (0.15, 1, 0.1), HAUTS, g=0.074, kruemm=0.28, zahl=4, daumen=1, spreiz=1.5)
     f.r += links
     arm_ = V((0.118, sy - 0.02, 0.0))
     f.meta['arm'] = list(arm_)
-    hr = V((0.23 + 0.06 * t, -0.115, 0.17))
-    glied_(f.a, (0, 0, 0), (0.12, -0.225, -0.03), hr, False)
+    hr = V((aus + 0.02, -0.25, 0.16))
+    glied_(f.a, (0, 0, 0), (0.03 + aus * 0.44, -0.235, -0.05), hr, False)
     hand(f.a, tuple(hr), (0.6, 0.12, 0.75), (-0.1, 1, -0.05), HAUTS, g=0.078, kruemm=0.32, zahl=4, daumen=-1, spreiz=1.5)
     o = arm_ + hr + V((0.045, 0.05, 0.055))
-    fh = 0.36 + 0.28 * t
+    fh = (0, 0.24, 0.36, 0.46, 0.56, 0.66)[rang]
     (eisbluete if kryo else flamme)(f.ga, tuple(o), fh, glut, 1, 1.0 if rang >= 3 else 0.7 if rang == 2 else 0.4)
     if rang >= 3:
         (eisbluete if kryo else flamme)(f.g, tuple(hl + V((-0.055, 0.05, 0.045))), 0.2 + 0.18 * t, glut, -1, 0.4 if kryo else 0.7)
     f.meta['funke'] = [o.x, o.y + 0.14 + 0.1 * t, o.z]
 
-    if rang >= 5:  # Schwingen aus Glut oder Eis hinter dem Kragen
+    if rang >= 4:  # Schwingen aus Glut oder Eis hinter dem Kragen, auf Rang 5 zwei Lagen
         for s in (-1, 1):
-            for i in range(4):
-                w = 1.12 + i * 0.27
-                l = 0.62 - 0.06 * i
+            for i in range(4 if rang == 4 else 9):
+                lage2 = i >= 5
+                k = i - 5 if lage2 else i
+                w = 0.98 + k * 0.27 + (0.12 if lage2 else 0)
+                l = (0.56 if rang == 4 else 0.92 if not lage2 else 0.62) - 0.07 * k
                 d = V((math.sin(w), math.cos(w), 0))
-                g0 = V((0.09, sy - 0.03 - 0.02 * i, -0.13))
+                g0 = V((0.07 + 0.01 * k, sy - 0.03 - 0.025 * k, -0.13 - 0.03 * lage2))
                 if kryo:
-                    a, b = g0 + d * 0.1, g0 + d * l + V((0, 0, -0.18))
-                    f.g.append(scherbe((s * a.x, a.y, a.z), (s * b.x, b.y, b.z), 0.045, glut[i % 2]))
+                    a, b = g0 + d * 0.06, g0 + d * l + V((0, 0, -0.18))
+                    f.g.append(scherbe((s * a.x, a.y, a.z), (s * b.x, b.y, b.z), 0.045 + 0.01 * t, glut[(i + lage2) % 2]))
                 else:
-                    blatt_(s, g0, g0 + d * l * 0.55 + V((0, -0.05, -0.16)), g0 + d * l + V((0, 0.08, -0.2)), 0.05, glut[i % 2], glut[(i + 1) % 2], None, (d.y, -d.x, 0), ziel=f.g, ton=0.18)
+                    feder = []
+                    blatt_(s, g0, [g0 + d * l * 0.35 + V((0, -0.05, -0.14)), g0 + d * l * 0.7 + V((0, -0.02, -0.2))], g0 + d * l + V((0, 0.1, -0.22)), 0.06, glut[1 if lage2 else i % 2], glut[(i + 1) % 2], None, (d.y, -d.x, 0), ziel=feder, ton=0.18, reihen=6)
+                    f.g += wehen(feder, (s * g0.x, g0.y, g0.z), 0.4)
+    if rang >= 5:
         for i in range(5):
             w = i / 5 * TAU
             x, z, y = math.cos(w) * 0.7, math.sin(w) * 0.7, 0.07 * (i % 2)
@@ -577,8 +729,9 @@ def sichel(m, R, w0, w1, breit, c, c2, kipp=(0, 0, 0), n=8):
 
 def hexer(rang, weg):
     """Vael: der Stab trägt eine Kugel, größer als sein Kopf."""
-    f = Figur(gross=1.0, schwung=0.35, beinSpiegel=True)
+    f = Figur(gross=1.0, schwung=0.35, beinSpiegel=True, wucht=True)  # zum Schlag neigt er sich ganz vor und stößt die Kugel in den Feind
     t = (rang - 1) / 4
+    novize = rang == 1
     if weg == 'seuche':
         stoff, dunkel, futter, glut, gold = '#4e7428', '#22361e', '#8cae48', ('#4fae1e', '#96ee3c', '#f0ffb0'), '#b48a34'
     elif weg == 'sturmruf':
@@ -589,7 +742,7 @@ def hexer(rang, weg):
 
     # Füße unter dem Gewand: kurze Schritte, nichts stößt durch
     by = 0.3
-    f.meta.update(beinX=0.07, beinY=by)
+    f.meta.update(beinX=0.064, beinY=by)
     f.b += [wulst([(0, 0.02, 0), (0.004, -by * 0.5, 0.01), (0.008, -by + 0.06, 0)], [0.03, 0.022, 0.016], [0.03, 0.022, 0.018], '#22121e', n=6, ton=0.05),
             ruhig(huelle([(x + 0.008, y - by, z) for x, y, z in ((-0.024, 0, -0.05), (0.024, 0, -0.05), (-0.03, 0, 0.06), (0.03, 0, 0.06), (0.006, 0.012, 0.17), (-0.02, 0.075, -0.03), (0.02, 0.075, -0.03), (0, 0.06, 0.05))], '#2e1826', weich=1)),
             wulst([(0.012, -by + 0.012, 0.15), (0.014, -by + 0.03, 0.18), (0.014, -by + 0.07, 0.182)], [0.012, 0.01, 0], [0.012, 0.01, 0], gold)]
@@ -597,28 +750,14 @@ def hexer(rang, weg):
     hy, sy = 0.84, 1.24
     # Gewand: Plissee bis zum Boden, vorn geschlitzt mit Goldsaum, hinten Schleppe
     n = 30
-    z = []
-    for j, v in enumerate((0, 0.18, 0.42, 0.68, 0.945, 1.0)):
-        reihe = []
-        for i in range(n + 1):
-            u = i / n
-            spalt = 0.1 + 0.34 * v
-            w = math.pi / 2 + spalt + (TAU - 2 * spalt) * u
-            rand = i in (0, 1, n - 1, n)
-            d = 1 if rand else 1 + (0.03 + 0.13 * v) * (1 if i % 2 else -1)
-            hinten = max(0, -math.sin(w))
-            rx = 0.074 + 0.035 * v + 0.135 * v ** 1.9 + 0.03 * t * v
-            rz = 0.056 + 0.035 * v + 0.115 * v ** 1.9 + hinten * 0.2 * v ** 3
-            sch = -0.09 * hinten * v ** 3
-            y = hy + 0.03 - (hy - 0.012) * v + (0.07 * (1 - hinten) * v ** 4 if not i % 2 else 0.05 * (1 - hinten) * v ** 4)
-            reihe.append((math.cos(w) * rx * d + sch, y, math.sin(w) * rz * d))
-        z.append(reihe)
-    f.r += falt(z, stoff, dunkel, gold, lambda j, i: i in (0, n - 1) or j == 4, ton=0.15, um=True)
+    f.r += wehen(robe(hy, n, (0, 0.18, 0.4, 0.62, 0.76, 0.785, 0.87, 0.94, 1.0), (0.074, 0.035, 0.135 + 0.03 * t), (0.056, 0.035, 0.115), 0.2 + 0.1 * t, (0.1, 0.4), (0.03, 0.13), stoff, dunkel, gold,
+                      lambda j, i: i in (0, n - 1) or j == 7 or (j == 4 and rang >= 2) or (j == 5 and rang >= 3 and i % 4 == 1), kante=0.07), [(0, hy, 0), (0, 0.5, 0)], 0.18, 0.55)
+    f.r.append(wulst([(0, hy, 0), (0, 0.5, 0), (0, 0.29, 0)], [0.04, 0.05, 0.08], [0.03, 0.03, 0.03], dunkel))  # verborgener Halt für die Beine
     # Innenbahn hinter dem Schlitz, mit eingeprägten Runen
-    f.r += bahn([(0, hy + 0.02, 0.05), (0, 0.6, 0.066), (0, 0.35, 0.1), (0, 0.13, 0.15)], [0.02, 0.05, 0.075, 0.1], dunkel, None, None, falten=1, tief=0.012, reihen=4, zipfel=0.05, um=True)
-    for i, zeichen in enumerate((((0, 0, 0, 1), (0, 1, 0.8, 0.6), (0, 0.55, -0.8, 0.95)), ((-0.6, 0, 0.6, 0.5), (0.6, 0.5, -0.6, 1)), ((-0.6, 0, -0.6, 1), (0.6, 0, 0.6, 1), (-0.6, 0.7, 0.6, 0.35)))[:1 + (rang >= 2) + (rang >= 4)]):
+    f.r += bahn([(0, hy + 0.02, 0.05), (0, 0.6, 0.066), (0, 0.35, 0.12), (0, 0.16, 0.18)], [0.02, 0.045, 0.055, 0.06], dunkel, None, None, falten=1, tief=0.012, reihen=4, zipfel=0.05, um=True)
+    for i, zeichen in enumerate((((-0.6, 0.5, 0, 1), (0, 1, 0.6, 0.5), (0.6, 0.5, 0, 0), (0, 0, -0.6, 0.5)), ((-0.6, 0, 0.6, 0.5), (0.6, 0.5, -0.6, 1)), ((-0.6, 0, 0, 0.5), (0, 0.5, 0.6, 0), (-0.6, 0.5, 0, 1), (0, 1, 0.6, 0.5)))[:(rang >= 2) + (rang >= 3) + (rang >= 4)]):
         for x0, y0, x1, y1 in zeichen:
-            p = [V((x * 0.024, 0.2 + i * 0.105 + y * 0.062, 0.15 - 0.17 * (i * 0.105 + y * 0.062))) for x, y in ((x0, y0), (x1, y1))]
+            p = [V((x * 0.024, 0.23 + i * 0.105 + y * 0.062, 0.18 - 0.3 * (i * 0.105 + y * 0.062))) for x, y in ((x0, y0), (x1, y1))]
             (f.g if weg else f.r).append(wulst(p, [0.0045, 0.0045], [0.005, 0.005], glut[1] if weg else gold, quer=(1, 0.4, 0)))
 
     # Leib: überlange, leicht nach hinten gebogene Linie
@@ -636,31 +775,56 @@ def hexer(rang, weg):
     f.r.append(a)
     f.g.append(b)
     for s, l in ((-1, 0.26), (1, 0.18)):
-        f.r += bahn([(s * 0.012, hy + 0.04, 0.074), (s * 0.03, hy - 0.08, 0.105), (s * 0.035, hy - 0.04 - l, 0.135)], [0.008, 0.017, 0.022], futter, dunkel, falten=1, tief=0.006, reihen=3, zipfel=0.03, um=True)
+        f.r += wehen(bahn([(s * 0.012, hy + 0.04, 0.074), (s * 0.03, hy - 0.08, 0.105), (s * 0.035, hy - 0.04 - l, 0.135)], [0.008, 0.017, 0.022], futter, dunkel, falten=1, tief=0.006, reihen=3, zipfel=0.03, um=True), (0, hy + 0.04, 0.074), 0.3)
     if rang >= 2:
-        quaste(f.r, (-0.055, hy - 0.02, 0.085), 0.12, futter, gold)
+        q_ = []
+        quaste(q_, (-0.055, hy - 0.02, 0.085), 0.12, futter, gold)
+        f.r += wehen(q_, (-0.055, hy, 0.085), 0.3)
+    # Rippenbögen: eingeprägte Falten am Leib
+    for s in (-1, 1):
+        for i in range(3):
+            y = hy + 0.17 + 0.05 * i
+            f.r.append(wulst([(s * (0.066 + 0.012 * i), y, 0.044), (s * (0.09 + 0.008 * i), y + 0.022, 0.012), (s * (0.085 + 0.008 * i), y + 0.04, -0.03)], [0.002, 0.007, 0.002], [0.002, 0.006, 0.002], dunkel, quer=(0, 1, 0), ton=0.1))
 
     # Umhang: Federbahnen wie ein halb geöffneter Kranichflügel, vom Wind nach links gezogen
-    L = 0.72 + 0.34 * t
+    L = (0, 0.3, 0.62, 0.86, 1.05, 1.25)[rang]
+    lang = (0, 0.5, 0.82, 0.96, 1.0, 1.02)[rang]
     # (Ansatz x, z), Weg nach links, nach hinten, Länge nach unten, Breite
     plan = [(-0.115, 0.01, -0.62, -0.2, 0.5, 0.085), (-0.1, -0.03, -0.5, -0.3, 0.68, 0.095), (-0.07, -0.055, -0.34, -0.4, 0.86, 0.1), (-0.03, -0.065, -0.17, -0.45, 0.98, 0.1),
             (0.015, -0.065, -0.02, -0.46, 1.02, 0.095), (0.06, -0.055, 0.1, -0.44, 0.94, 0.09), (0.1, -0.03, 0.2, -0.36, 0.78, 0.075)]
+    umhang = []
     for i, (x, zz, dx, dz, l, b) in enumerate(plan):
-        b *= 0.85 + 0.35 * t
+        if novize and i in (0, 6):
+            continue
+        b *= 0.8 + 0.4 * t
         dx *= L
         dz *= 0.8 + 0.2 * t
-        f.r += bahn([(x, sy + 0.02, zz), (x * 1.25 + dx * 0.16, sy - l * 0.24, zz + dz * 0.34), (x + dx * 0.46, sy - l * 0.56, zz + dz * 0.56), (x + dx * 0.74, sy - l * 0.76, zz + dz * 0.84), (x + dx * 1.3, sy - l * 0.94, zz + dz * 1.12)],
-                    [0.032, b * 0.8, b * 1.15, b * 0.95, b * 0.3], stoff if i % 2 else misch(stoff, dunkel, 0.45), futter, gold if rang >= 3 else None,
-                    quer=[(1, 0, zz * -4 * (1 if x < 0 else -1)), (1, 0.25, 0.35 * (1 if x < 0 else -1)), (0.9, 0.5 if x < 0 else -0.1, 0.1)], falten=2, tief=0.024, reihen=7, zipfel=0.13 + 0.05 * t, um=True, ueber=0.06)
+        l *= lang
+        umhang += bahn([(x, sy + 0.02, zz), (x * 1.25 + dx * 0.16, sy - l * 0.24, zz + dz * 0.34), (x + dx * 0.46, sy - l * 0.56, zz + dz * 0.56), (x + dx * 0.74, sy - l * 0.76, zz + dz * 0.84), (x + dx * 1.3, sy - l * 0.94, zz + dz * 1.12)],
+                       [0.032, b * 0.8, b * 1.15, b * 0.95, b * 0.3], stoff if i % 2 else misch(stoff, dunkel, 0.45), futter, gold if rang >= 3 else None,
+                       quer=[(1, 0, zz * -4 * (1 if x < 0 else -1)), (1, 0.25, 0.35 * (1 if x < 0 else -1)), (0.9, 0.5 if x < 0 else -0.1, 0.1)], falten=2, tief=0.024, reihen=7, zipfel=0.1 + 0.08 * t, um=True, ueber=0.06)
+    if rang >= 4:  # zweite Lage: lange Schwungfedern, die weit über den Umhang hinauswehen
+        for i in range(3 if rang == 4 else 5):
+            x, y = -0.1 + 0.03 * i, sy - 0.02
+            w, l = 0.5 + 0.3 * i, (0.86 if rang == 4 else 1.08) - 0.05 * i
+            e = V((-math.cos(w) * l, -math.sin(w) * l * 0.85, -0.42 - 0.05 * i))
+            p0 = V((x, y, -0.07))
+            umhang += bahn([p0, p0 + e * 0.3 + V((0, -0.08, -0.06)), p0 + e * 0.65 + V((0, -0.05, -0.05)), p0 + e + V((0, 0.05, 0))], [0.02, 0.05, 0.06, 0.012], dunkel, futter, gold, quer=(0.3, 0.8, -0.3), falten=1, tief=0.02, reihen=7, zipfel=0.12, um=True, ueber=0.14)
+    # Rücken: Schulterstück mit gefaltetem Stern, darunter eine Quastenschnur
+    if rang >= 2:
+        umhang += bluete((0, sy + 0.05, -0.1), (0, sy - 0.12, -0.2 - 0.03 * t), (0, sy - 0.34 - 0.12 * t, -0.35 - 0.06 * t), 0.09 + 0.05 * t, dunkel, futter, gold, reihen=6, ueber=0.14, bauch=0.35, kiel=0.12)
+        umhang += stern((0, sy - 0.11, -0.23 - 0.035 * t), 0.075 + 0.03 * t, gold, dunkel, (0, 0.5, -1))
+        quaste(umhang, (0, sy - 0.34 - 0.12 * t, -0.355 - 0.06 * t), 0.12, futter, gold)
+    f.r += wehen(umhang, [(x, sy, zz) for x, zz, *_ in plan], 0.75)
     # Kragen: zwei Lagen spitzer Schwingen, dahinter der hohe Fächer
     for s in (-1, 1):
-        for k in range(1 + (rang >= 2) + (rang >= 4)):
+        for k in range((0, 0, 1, 2, 3, 3)[rang]):
             e = V((s * (0.27 + 0.1 * t - 0.05 * k), sy + 0.0 + 0.11 * k + 0.06 * t, -0.03 - 0.05 * k))
             f.r += bluete((s * 0.02, sy + 0.045, 0.05 - 0.05 * k), (s * (0.15 + 0.03 * t), sy + 0.06 + 0.03 * k, 0.03 - 0.04 * k), e, 0.07 + 0.012 * t, (stoff, dunkel, stoff)[k], futter, gold, quer=(0.1, 0.15 * s, -s), bauch=0.45, um=True)
-        nf = 2 + (rang >= 3)
+        nf = (0, 1, 2, 3, 3, 4)[rang]
         for k in range(nf):
             w = 0.18 + 0.36 * k
-            l = 0.24 + 0.14 * t - 0.03 * k
+            l = 0.2 + 0.2 * t - 0.03 * k
             d = V((s * math.sin(w), math.cos(w), 0))
             g0 = V((s * (0.035 + 0.02 * k), sy + 0.01, -0.045 + 0.012 * k))
             f.r += bluete(g0, g0 + d * l * 0.5 + V((0, 0, -0.045)), g0 + d * l + V((s * 0.03, 0, -0.03)), 0.05 + 0.012 * t, dunkel if k % 2 else stoff, futter if k % 2 == 0 else stoff, gold, quer=(d.y, -d.x, 0), bauch=0.5)
@@ -678,8 +842,8 @@ def hexer(rang, weg):
     for s in (-1, 1):
         # Ohren
         k += bluete(V((s * 0.27, 0.02, 0.02)) * H, V((s * 0.45, 0.1, -0.08)) * H, V((s * 0.72, 0.24, -0.2)) * H, 0.022, haut, '#a07c98', quer=(0, 1, 0.3), reihen=3, um=s < 0)
-        hl = 1.0 + 0.45 * t
-        pkt = [V((s * 0.13, 0.36, 0.2)), V((s * 0.3, 0.56, 0.08)), V((s * 0.52, 0.62, -0.12)), V((s * 0.6, 0.86, -0.22)), V((s * 0.5, 1.14, -0.3)), V((s * 0.72, 1.46, -0.42))]
+        hl = (0, 0.55, 0.9, 1.1, 1.3, 1.5)[rang]
+        pkt = [V((s * 0.13, 0.36, 0.2)), V((s * 0.3, 0.55, 0.04)), V((s * 0.47, 0.6, -0.24)), V((s * 0.5, 0.82, -0.44)), V((s * 0.36, 1.06, -0.62)), V((s * 0.42, 1.36, -0.92))]
         pkt = [pkt[0] + (p - pkt[0]) * hl for p in pkt]
         k.append(wulst([p * H for p in pkt], [0.024, 0.021, 0.018, 0.015, 0.01, 0], [0.028, 0.022, 0.018, 0.014, 0.01, 0], bein_, n=5, ton=0.13))
         if rang >= 2:
@@ -692,6 +856,10 @@ def hexer(rang, weg):
     for i, (a, m, b, br) in enumerate((((0, 0.4, -0.3), (0, 0.2, -0.42), (0, -0.06, -0.42), 0.17), ((0, 0.5, 0.02), (0, 0.48, -0.26), (0, 0.26, -0.47), 0.2), ((0, 0.32, 0.36), (0, 0.53, 0.18), (0, 0.6, -0.14), 0.13))):
         k += bluete(V(a) * H, V(m) * H, V(b) * H, br * H, bein_ if i % 2 else '#7a5a6c', None, gold if i == 2 else None, quer=(1, 0, 0), reihen=3, um=True, kiel=0.4, bauch=0.5)
     k.append(wulst([V((0, -0.5, 0.42)) * H, V((0, -0.68, 0.46)) * H, V((0.02, -0.98, 0.42)) * H], [0.012, 0.013, 0], [0.01, 0.011, 0], bein_, n=4, ton=0.13))
+    if rang >= 5:  # Stirnhorn-Krone: gefächerte Goldzacken
+        for i in range(5):
+            x = (i - 2) * 0.09
+            k.append(wulst([V((x, 0.42, 0.24 - abs(x))) * H, V((x * 1.4, 0.62, 0.24 - abs(x))) * H, V((x * 2.1, 0.98 - abs(x) * 1.6, 0.14)) * H], [0.008, 0.012, 0], [0.006, 0.008, 0], gold, glanz=0.7, ton=0.1))
     lk = dict(ort=(0.014, sy + 0.275, 0.05), dreh=(0.02, 0.32, -0.03))
     f.r += setz(k, lk)
     f.g += setz(kg, lk)
@@ -717,14 +885,14 @@ def hexer(rang, weg):
     arm_ = V((0.105, sy - 0.02, 0.0))
     f.meta['arm'] = list(arm_)
     # Stab: steht außen neben dem Gewand, neigt sich nach außen
-    fuss, kopf_ = V((0.215, -arm_.y + 0.01, 0.2)), V((0.33 + 0.1 * t, 0.36 + 0.03 * t, 0.13))
+    fuss, kopf_ = V((0.215, -arm_.y + 0.03, 0.2)), V((0.27 + 0.22 * t, (0, 0.2, 0.34, 0.38, 0.4, 0.42)[rang], 0.13))
     halt = fuss.lerp(kopf_, (-0.16 - fuss.y) / (kopf_.y - fuss.y))
     achse = (kopf_ - fuss).normalized()
     w = griff(f.a, tuple(halt), tuple(achse), (-1, 0, -0.5), 0.021, haut, g=0.088, zahl=4, nagel='#4a2c40')
-    aermel(f.a, (0, 0, 0), (0.085, -0.25, -0.04), w, 1.0 + 0.3 * t)
+    aermel(f.a, (0, 0, 0), (0.085 + 0.05 * t, -0.25, -0.05), w, 1.0 + 0.3 * t)
 
     # Kugel und Klaue
-    R = 0.125 + 0.15 * t
+    R = (0, 0.088, 0.15, 0.2, 0.245, 0.3)[rang]
     M = kopf_ + achse * (R * 1.25)
     q = V((0.05, 0, -0.04))
     knick = fuss.lerp(halt, 0.55) + V((0.012, 0, 0.0))
@@ -736,7 +904,7 @@ def hexer(rang, weg):
     f.a += bluete(fuss + V((0, 0.0, -0.012)), fuss + V((0.004, 0.09, -0.05)), fuss + achse * 0.24 + V((0, 0, -0.022)), 0.034, holz, None, gold, reihen=3)
     # Krallen: vier Zangen, außen Gold gefasst, ungleich lang
     s0 = kopf_ - achse * R * 0.15
-    for i, (wi, l) in enumerate(((0.15, 1.0), (math.pi - 0.15, 0.82), (math.pi * 1.5, 0.52), (math.pi * 0.5, 0.45))):
+    for i, (wi, l) in enumerate(((0.15, 1.0), (math.pi - 0.15, 0.82), (math.pi * 1.5, 0.52), (math.pi * 0.5, 0.45))[:2 if novize else 4]):
         d = V((math.cos(wi), 0, math.sin(wi)))
         a_ = achse
         weg_ = [(0.0, -1.32), (0.72, -1.02), (1.24, -0.42), (1.36, 0.3), (1.1, 0.95), (0.5, 1.62)]
@@ -760,9 +928,9 @@ def hexer(rang, weg):
     Mw = M + arm_
     f.ga += kugelstein(tuple(Mw), R, glut)
     # Sicheln kreisen um die Kugel, mehr mit jedem Rang
-    for i in range(rang):
+    for i in range(rang - 1):
         w0 = (0.5, 2.7, 4.6, 1.6, 3.6)[i]
-        f.ga += sichel(tuple(Mw), R * (1.9 + 0.16 * (i % 3)), w0, w0 + 1.15 + 0.25 * t, R * (0.2 - 0.02 * i), glut[i % 2], glut[(i + 1) % 2], kipp=((0.25, -0.35, 0.5, -0.5, 0.2)[i], (0.3, 0.5, -0.4, -0.2, 0.7)[i], 0))
+        f.ga += sichel(tuple(Mw), R * (1.62 + 0.12 * (i % 3)), w0, w0 + 1.15 + 0.25 * t, R * (0.2 - 0.02 * i), glut[i % 2], glut[(i + 1) % 2], kipp=((0.25, -0.35, 0.5, -0.5, 0.2)[i], (0.3, 0.5, -0.4, -0.2, 0.7)[i], 0))
     if rang >= 2:  # Lichtband windet sich um den Schaft
         pk, qk = [], []
         for i in range(8):
@@ -771,11 +939,19 @@ def hexer(rang, weg):
             rr = 0.05 + 0.09 * math.sin(u * math.pi) + 0.02 * t
             p = arm_ + halt.lerp(kopf_, 0.25 + 0.62 * u) + V((math.cos(w) * rr, 0, math.sin(w) * rr))
             pk.append(p)
-        f.ga += bahn(pk, [0.0, 0.016, 0.026, 0.028, 0.026, 0.022, 0.014, 0.0], glut[1], glut[0], quer=tuple(achse), falten=1, tief=0.008, reihen=14, zipfel=0.0)
+        f.ga += wehen(bahn(pk, [0.0, 0.016, 0.026, 0.028, 0.026, 0.022, 0.014, 0.0], glut[1], glut[0], quer=tuple(achse), falten=1, tief=0.008, reihen=14, zipfel=0.0), [pk[0], pk[-1]], 0.25)
     if rang >= 3:  # Zauber um die freie Hand
         c0 = h + V((-0.02, -0.17, 0.08))
         f.g += kugelstein(tuple(c0), 0.03 + 0.02 * t, glut, 1)
         f.g += sichel(tuple(c0), 0.085 + 0.03 * t, 0.4, 2.6, 0.018, glut[1], glut[0], (0.9, 0.3, 0)) + sichel(tuple(c0), 0.085 + 0.03 * t, 3.4, 5.6, 0.018, glut[0], glut[1], (0.9, 0.3, 0))
+    if rang >= 3:  # zweite, kleine Kugel in einer Astgabel des Stabs
+        o, r2 = halt.lerp(kopf_, 0.42) + V((0.12 + 0.03 * t, 0.05, 0.02)), 0.045 + 0.025 * t
+        g0 = halt.lerp(kopf_, 0.3)
+        u = o - V((0, r2 * 1.15, 0))
+        f.a.append(wulst([g0, g0.lerp(u, 0.6) + V((0.01, -0.02, 0)), u], [0.014, 0.014, 0.018], [0.014, 0.014, 0.018], holz, n=5, ton=0.12))
+        for s in (-1, 1):
+            f.a.append(wulst([u, o + V((s * r2 * 1.25, -r2 * 0.4, 0)), o + V((s * r2 * 1.3, r2 * 0.6, 0)), o + V((s * r2 * 0.75, r2 * 1.5, 0))], [r2 * 0.25, r2 * 0.28, r2 * 0.2, 0], [r2 * 0.25, r2 * 0.25, r2 * 0.18, 0], gold, quer=(1, 0, 0.1), ton=0.1, glanz=0.5))
+        f.ga += kugelstein(tuple(o + arm_), r2, glut, 1)
     f.meta['funke'] = list(Mw)
     if rang >= 5:
         for i in range(5):

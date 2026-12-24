@@ -3,6 +3,8 @@
 Alles ist aus gefalteten Bögen gedacht: papier() ist ein Bogen mit farbiger Rückseite und heller Schnittkante,
 halbform() ein gespiegelt gefalteter Körper (Gesichter, Leiber, Kapuzen), findling() ein gespaltener Stein.
 """
+from mathutils import geometry
+
 from figuren import *
 
 
@@ -166,8 +168,8 @@ def halbform(zeilen, c, farben=None, glanz=0.0, ton=None, weich=1):
     return [flachform(v, f, farbe, t, glanz=glanz, weich=weich) for farbe, (f, t) in teile.items()]
 
 
-def rohr(punkte, radien, c, n=6, hoch=(0, 0, 1), ton=(1.07, 0.92), **kw):
-    """Gefaltete Röhre: Radien als Zahl oder (quer, hoch). Falten laufen gerade durch."""
+def rohr(punkte, radien, c, n=6, hoch=(0, 0, 1), ton=(1.07, 0.92), drall=0.0, **kw):
+    """Gefaltete Röhre: Radien als Zahl oder (quer, hoch). Falten laufen gerade durch, mit drall gedreht wie ein Seil."""
     p = [Vector(q) for q in punkte]
     v, f, toene = [], [], []
     for i, q in enumerate(p):
@@ -177,7 +179,7 @@ def rohr(punkte, radien, c, n=6, hoch=(0, 0, 1), ton=(1.07, 0.92), **kw):
         b = t.cross(a)
         r = radien[i] if isinstance(radien[i], tuple) else (radien[i], radien[i])
         for k in range(n):
-            w = k / n * TAU
+            w = k / n * TAU + i * drall
             v.append(q + b * math.sin(w) * r[0] + a * math.cos(w) * r[1])
     for i in range(len(p) - 1):
         for k in range(n):
@@ -380,6 +382,68 @@ def grätsche(f, k):
         o.v = [Vector((q.x - q.y * k, q.y, q.z)) for q in o.v]
 
 
+def strich(ziele, ort, vorn, hoch, zug, breit, c, n=5, hub=0.006, weit=0.35, **kw):
+    """Pinselstrich auf der Oberfläche der Formen ziele: zug in der Ebene quer zu vorn (rechts, hoch), breit wie bei klinge()."""
+    ziele = ziele if isinstance(ziele, list) else [ziele]
+    v, fl = [], []
+    for o in ziele:
+        fl += [[i + len(v) for i in q] for q in o.f]
+        v += o.v
+    baum = BVHTree.FromPolygons(v, fl)
+    o, z = Vector(ort), Vector(vorn).normalized()
+    u = Vector(hoch) - z * Vector(hoch).dot(z)
+    u.normalize()
+    q = u.cross(z)
+    p, b = kurve([(x, y, 0) for x, y in zug], n), [max(0.0015, x.x) for x in kurve([(w, 0, 0) for w in breit], n)]
+    ecken, zeile = [], 0
+    for i in range(n):
+        t = (p[min(i + 1, n - 1)] - p[max(i - 1, 0)]).normalized()
+        quer = Vector((-t.y, t.x, 0))
+        tref = []
+        for k in (-1, 0, 1):
+            w = p[i] + quer * k * b[i]
+            h = baum.ray_cast(o + q * w.x + u * w.y + z * weit, -z, weit * 2)
+            tref.append(h[0])
+        if None in tref:
+            continue
+        l, m, r = tref
+        ecken += [l + z * hub * 0.6, m + z * hub * 1.3, r + z * hub * 0.6, r - z * hub * 2, l - z * hub * 2]
+        zeile += 1
+    if zeile < 2:
+        return []
+    f = [[4, 3, 2, 1, 0]] + [[(zeile - 1) * 5 + k for k in range(5)]]
+    ton = [1, 1]
+    for i in range(zeile - 1):
+        for k in range(5):
+            f.append([i * 5 + k, i * 5 + (k + 1) % 5, i * 5 + 5 + (k + 1) % 5, i * 5 + 5 + k])
+            ton.append((1.08, 0.94, 0.8, 0.8, 0.8)[k])
+    form = flachform(ecken, f, c, ton, **kw)
+    if (ecken[1] - ecken[0]).cross(ecken[6] - ecken[0]).dot(z) < 0:
+        form.f = [x[::-1] for x in f]
+    return [form]
+
+
+def shide(ort, h, vorn=(0, 0, 1), c='#f0e4dc', stufen=3):
+    """Gefalteter Zickzackstreifen, wie er an heiligen Seilen hängt."""
+    z = Vector(vorn).normalized()
+    q, o, aus = Vector((0, 1, 0)).cross(z).normalized(), Vector(ort), []
+    for i in range(stufen):
+        x, y, b, s = (0.16 * h if i % 2 else 0.0), -i * h / (stufen + 0.4), h * 0.17, h / stufen
+        v = [o + q * (x + a) + Vector((0, y + k, 0)) + z * (d + 0.03 * h * (i % 2)) for d in (0.006, -0.004) for a, k in ((-b, 0.0), (b, -0.12 * s), (b, -1.1 * s), (-b, -0.98 * s))]
+        aus.append(flachform(v, [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [2, 3, 7, 6], [1, 2, 6, 5], [0, 4, 7, 3]], c, [1.12 if i % 2 else 0.9] * 6))
+        aus[-1].f = [k[::-1] for k in aus[-1].f]
+    return aus
+
+
+def b_mitte(o):
+    return sum(o.v, Vector((0, 0, 0))) / len(o.v)
+
+
+def bund(b, y, z=0.0, t=0.08):
+    """Ankerpunkte rund um eine Hüfte, für wehen()."""
+    return [(math.sin(k / 8 * TAU) * b, y, z + math.cos(k / 8 * TAU) * t) for k in range(8)]
+
+
 def zopf(a, m, b, r, c, n=5):
     """Gebogener Dorn mit scharfen Längsfalten."""
     p = kurve([a, m, b], n)
@@ -402,26 +466,32 @@ def goblin():
             eck([(-0.026, -0.2, 0.16), (0.026, -0.2, 0.16), (0, -0.15, 0.225), (0, -0.25, 0.19), (0, -0.2, 0.13)], D),
             rohr([(0, -0.21, 0.165), (0, -0.28, 0.07), (0, -0.4, -0.07), (0, -0.46, -0.03)], [(0.022, 0.026), (0.028, 0.036), (0.015, 0.016), (0.02, 0.022)], H, n=5),
             zacke((0, -0.38, -0.06), (0, -0.36, -0.15), 0.014, D)]
+    f.b.append(rohr([(0, -0.07, 0.063), (0, -0.1, 0.09)], [(0.052, 0.063), (0.046, 0.056)], OHR, n=6))  # Schenkelband
     fuss(f.b, -0.5, D, BEIN, 0.068, 0.0)
     # Leib: Buckel, dünne Mitte
     f.r += [rohr([(0, 0.46, -0.05), (0, 0.53, -0.07), (0, 0.63, -0.06), (0, 0.72, 0.0), (0, 0.76, 0.1), (0, 0.76, 0.2), (0, 0.775, 0.3)],
                  [(0.05, 0.04), (0.09, 0.07), (0.075, 0.06), (0.125, 0.1), (0.135, 0.105), (0.075, 0.066), (0.05, 0.05)], H, n=8, hoch=(0, 0.4, 1))]
-    for i, (y, z, b) in enumerate(((0.86, 0.16, 0.055), (0.845, 0.08, 0.07), (0.795, 0.005, 0.075), (0.72, -0.075, 0.07), (0.62, -0.12, 0.06), (0.54, -0.135, 0.05))[::-1]):
+    for i, (y, z, b) in enumerate(((0.81, 0.16, 0.05), (0.8, 0.08, 0.06), (0.795, 0.005, 0.075), (0.72, -0.075, 0.07), (0.62, -0.12, 0.06), (0.54, -0.135, 0.05))[::-1]):
         ab = ((0, -0.1, -1), (0, -0.5, -1), (0, -0.7, -1), (0, -1, -0.8), (0, -1, -0.5), (0, -1, -0.3))[5 - i]
         f.r.append(schuppe((0, y, z), ab, (0, 1, -0.5), b, b * 1.75, L if i % 2 else D, 0.5))
     for i in range(3):
         f.r.append(schuppe((0, 0.72 - i * 0.055, 0.105 - i * 0.045), (0, -1, -0.45), (0, -0.4, 1), 0.075 - i * 0.012, 0.085, L, 0.3))
     # Schurz und Schalkragen
-    f.r += plissee([[(-0.07, 0.52, 0.03), (-0.06, 0.4, 0.09), (-0.05, 0.29, 0.1)], [(0.07, 0.52, 0.03), (0.06, 0.4, 0.09), (0.05, 0.27, 0.1)]], 3, 2, 0.03, ST, SR, (0, 0, 1), zack=0.03)
-    f.r += plissee([[(-0.07, 0.53, -0.12), (-0.08, 0.4, -0.18), (-0.05, 0.27, -0.24)], [(0.07, 0.53, -0.12), (0.08, 0.4, -0.18), (0.07, 0.24, -0.25)]], 3, 2, 0.03, ST, SR, (0, 0, -1), zack=0.03)
+    f.r += wehen(plissee([[(-0.07, 0.52, 0.03), (-0.06, 0.4, 0.09), (-0.05, 0.29, 0.1)], [(0.07, 0.52, 0.03), (0.06, 0.4, 0.09), (0.05, 0.27, 0.1)]], 4, 2, 0.03, ST, SR, (0, 0, 1), zack=0.03, saum=SR), [(x, 0.5, 0.03) for x in (-0.07, 0, 0.07)], 0.5)
+    f.r += wehen(plissee([[(-0.07, 0.53, -0.12), (-0.08, 0.4, -0.18), (-0.05, 0.27, -0.24)], [(0.07, 0.53, -0.12), (0.08, 0.4, -0.18), (0.07, 0.24, -0.25)]], 4, 2, 0.03, ST, SR, (0, 0, -1), zack=0.03, saum=SR), [(x, 0.52, -0.12) for x in (-0.07, 0, 0.07)], 0.7)
     f.r.append(rohr([(0, 0.51, -0.055), (0, 0.55, -0.065)], [(0.1, 0.085), (0.094, 0.08)], '#3e241e', n=8))
     f.r += halbform([[(0, 0.7, 0.32), (0.09, 0.74, 0.3), (0.13, 0.82, 0.2), (0.07, 0.88, 0.12), (0, 0.89, 0.1)], [(0, 0.64, 0.28), (0.13, 0.7, 0.26), (0.18, 0.8, 0.14), (0.1, 0.89, 0.04), (0, 0.9, 0.0)],
                      [(0, 0.7, 0.2), (0.1, 0.72, 0.18), (0.13, 0.79, 0.1), (0.07, 0.85, 0.06), (0, 0.86, 0.04)]], ST, lambda j, i: SR if j == 0 else None)
-    f.r += klinge([(-0.1, 0.84, 0.06), (-0.2, 0.86, -0.12), (-0.24, 0.78, -0.3), (-0.34, 0.8, -0.46)], [0.05, 0.06, 0.05, 0.0], ST, SR, (-0.3, 1, 0), quer=(0.3, 0.6, 0.2))
+    # Zwei Schalenden, nass gefaltet, umgeschlagene helle Kante
+    lang = klinge([(-0.1, 0.84, 0.06), (-0.17, 0.87, -0.12), (-0.2, 0.8, -0.3), (-0.3, 0.8, -0.46), (-0.32, 0.72, -0.62)], [0.05, 0.075, 0.065, 0.06, 0.0], ST, SR, (-0.3, 1, 0), quer=(0.3, 0.6, 0.2), n=7, kante=SR)
+    lang += klinge([(-0.08, 0.85, 0.03), (-0.1, 0.85, -0.14), (-0.08, 0.72, -0.28), (-0.13, 0.66, -0.42)], [0.04, 0.055, 0.04, 0.0], SR, ST, (-0.3, 1, 0), quer=(0.6, 0.5, 0.0), kante=ST)
+    f.r += wehen(lang, (-0.1, 0.84, 0.04), 1.0)
     f.r.append(huelle([(-0.03, 0.53, 0.035), (0.03, 0.53, 0.035), (0, 0.565, 0.03), (0, 0.49, 0.03), (0, 0.53, 0.06)], GOLD, glanz=0.8))
     grätsche(f, 0.1)
     # Kopf: weit vorgereckt, hakige Nase
     k = gesicht(L, D, nase=0.75, hang=0.32, kiefer=0.72, kinn=0.14, wange=1.0, braue=1.5, flach=0.36)
+    for i in range(3):  # Streifen über den Hinterkopf
+        k += strich(k[:4], (0, 0.3 + i * 0.02, -0.5 - i * 0.12), (0, 0.6, -1), (0, 1, 0), [(-0.5 + i * 0.1, 0.3 - i * 0.28), (0, 0.42 - i * 0.28), (0.5 - i * 0.1, 0.3 - i * 0.28)], [0.01, 0.07, 0.01], D, n=5, hub=0.03, weit=2)
     k += [zacke((s * 0.2, -0.56, 0.66), (s * 0.24, -0.3, 0.76), 0.055, BEIN) for s in (-1, 1)]
     k += [eck([(s * 0.05, 0.3, 0.94), (s * 0.2, 0.44, 0.96), (s * 0.62, 0.66, 0.62), (s * 0.5, 0.42, 0.74), (s * 0.3, 0.56, 0.7)], D) for s in (-1, 1)]
     for i in range(3):  # Kamm aus Faltzungen
@@ -439,10 +509,11 @@ def goblin():
                 q = a.lerp(rand, t)
                 reihe.append(q + Vector((-s * 0.3, 0, 1)).normalized() * (0.1 if i % 2 else -0.1) * (0.4 + t))
             lang.append(reihe)
-        k += papier(lang, OHR, H, (-s * 0.2, 0, 1), dicke=0.06, saum=L)
-        k.append(rohr([(s * 0.5, 0.16, 0.0), (s * 1.2, 0.68, -0.36), (s * 2.5, 1.42, -1.08), (s * 3.95, 1.99, -1.78)], [0.18, 0.15, 0.1, 0.01], H, n=5))
+        ohr = papier(lang, OHR, '#9a5a4e', (-s * 0.2, 0, 1), dicke=0.06, saum=L)
+        ohr.append(rohr([(s * 0.5, 0.16, 0.0), (s * 1.2, 0.68, -0.36), (s * 2.5, 1.42, -1.08), (s * 3.95, 1.99, -1.78)], [0.18, 0.15, 0.1, 0.01], H, n=5))
         if s < 0:
-            k.append(ring(0.17, 0.035, GOLD, (s * 2.2, -0.36, -0.72), (math.pi / 2, 0, 0), n=10, m=4, glanz=0.8))
+            ohr.append(ring(0.17, 0.035, GOLD, (s * 2.2, -0.36, -0.72), (math.pi / 2, 0, 0), n=10, m=4, glanz=0.8))
+        k += wehen(ohr, wurzel, 0.35)
     f.r += setze(k, (0, 0.83, 0.4), (0.16, 0, 0.09), 0.125)
     f.g += setze(g, (0, 0.83, 0.4), (0.16, 0, 0.09), 0.125)
     # Arme: der linke greift vor, der rechte schleift
@@ -481,31 +552,46 @@ def ork():
     # Gürtel mit Schnalle, Plisseeschurz vorn und hinten
     f.r += [rohr([(0, 0.575, 0), (0, 0.6, 0), (0, 0.645, 0)], [(0.12, 0.085), (0.138, 0.1), (0.115, 0.085)], '#3e241e', n=8),
             huelle([(-0.04, 0.6, 0.1), (0.04, 0.6, 0.1), (0, 0.65, 0.095), (0, 0.55, 0.095), (0, 0.6, 0.125)], GOLD, glanz=0.8)]
+    # Rücken: Wirbelkamm und gefaltete Schulterblätter
+    for i in range(5):
+        f.r.append(schuppe((-0.055 + i * 0.012 + (0.02 if i < 2 else 0), 0.98 - i * 0.065, -0.125 + (0, 0.004, 0.02, 0.045, 0.062)[i]), (0.1, -1, 0.25 if i > 1 else 0), (0, 0.2, -1), 0.05 - i * 0.004, 0.095, D, 0.6))
+    for s in (-1, 1):
+        f.r.append(eck([(s * 0.05 - 0.04, 0.97, -0.115), (s * 0.17 - 0.04, 1.0, -0.075), (s * 0.12 - 0.035, 0.84, -0.09), (s * 0.055 - 0.03, 0.87, -0.1), (s * 0.12 - 0.04, 0.95, -0.14)], '#9c6252'))
     hüftplatten(f, 0.15, 0.6, 0.075, (WEIN, T))
-    f.r += plissee([[(-0.085, 0.585, 0.085), (-0.075, 0.43, 0.13), (-0.055, 0.27, 0.15)], [(0.085, 0.585, 0.085), (0.075, 0.43, 0.13), (0.06, 0.22, 0.15)]], 4, 3, 0.036, T, G, (0, 0, 1), zack=0.04, saum=G)
-    f.r += plissee([[(0.1, 0.59, -0.08), (0.12, 0.42, -0.15), (0.09, 0.24, -0.22)], [(-0.1, 0.59, -0.08), (-0.12, 0.42, -0.15), (-0.1, 0.2, -0.24)]], 4, 3, 0.04, WEIN, G, (0, 0, -1), zack=0.04)
+    f.r += wehen(plissee([[(-0.085, 0.585, 0.085), (-0.075, 0.43, 0.13), (-0.055, 0.27, 0.15)], [(0.085, 0.585, 0.085), (0.075, 0.43, 0.13), (0.06, 0.22, 0.15)]], 4, 3, 0.036, T, G, (0, 0, 1), zack=0.04, saum=G), [(x, 0.57, 0.085) for x in (-0.08, 0, 0.08)], 0.5)
+    f.r += wehen(plissee([[(0.1, 0.59, -0.08), (0.12, 0.42, -0.15), (0.09, 0.24, -0.22)], [(-0.1, 0.59, -0.08), (-0.12, 0.42, -0.15), (-0.1, 0.2, -0.24)]], 4, 3, 0.04, WEIN, G, (0, 0, -1), zack=0.04, saum=T), [(x, 0.58, -0.08) for x in (-0.09, 0, 0.09)], 0.7)
     # Kragen: zwei Lagen umgeschlagenes Papier
     f.r += halbform([[(0, 1.0, 0.19), (0.09, 1.04, 0.17), (0.13, 1.1, 0.06), (0.08, 1.14, -0.06), (0, 1.15, -0.09)], [(0, 0.87, 0.22), (0.15, 0.95, 0.2), (0.23, 1.06, 0.06), (0.13, 1.08, -0.13), (0, 1.06, -0.17)],
                      [(0, 0.98, 0.12), (0.1, 1.0, 0.1), (0.14, 1.03, 0.02), (0.08, 1.03, -0.08), (0, 1.02, -0.1)]], T, ton=lambda j, i: 1.12 if i % 2 else 0.86)
     f.r += halbform([[(0, 0.885, 0.205), (0.145, 0.96, 0.19), (0.215, 1.055, 0.06), (0.12, 1.08, -0.12), (0, 1.07, -0.16)], [(0, 0.845, 0.225), (0.155, 0.93, 0.205), (0.24, 1.045, 0.06), (0.135, 1.06, -0.135), (0, 1.04, -0.175)],
                      [(0, 0.9, 0.12), (0.12, 0.97, 0.1), (0.18, 1.03, 0.04), (0.1, 1.05, -0.08), (0, 1.04, -0.1)]], G, ton=lambda j, i: 1.1 if i % 2 else 0.9)
     # Kopf mit Unterbiss und Kapuze
-    k = gesicht(K, '#7a4a44', nase=0.3, hang=0.08, kiefer=1.5, kinn=0.3, wange=1.08, braue=1.8, schaedel=0.9, flach=0.14)
-    k += [horn((s * 0.27, -0.6, 0.78), (s * 0.42, -0.4, 1.0), (s * 0.36, 0.0, 0.98), 0.1, BEIN, n=5) for s in (-1, 1)]
-    k += [eck([(s * 0.03, 0.26, 0.98), (s * 0.1, 0.5, 0.96), (s * 0.7, 0.62, 0.6), (s * 0.56, 0.4, 0.74), (s * 0.3, 0.32, 0.9)], '#5a3430') for s in (-1, 1)]
+    k = gesicht(K, '#7a4a44', nase=0.22, hang=0.02, kiefer=1.72, kinn=0.44, wange=1.12, braue=2.4, schaedel=0.94, flach=0.3)
+    haupt = k[:]
+    for s in (-1, 1):  # Hauer: ein Paar sichelt bis über die Wangen, daneben ein kleines
+        k += [horn((s * 0.4, -0.64, 0.74), (s * 0.82, -0.62, 1.12), (s * 0.78, 0.22, 1.02), 0.15, BEIN, n=6), horn((s * 0.17, -0.6, 0.98), (s * 0.2, -0.45, 1.14), (s * 0.17, -0.2, 1.08), 0.07, BEIN, n=4),
+              rohr([(s * 0.41, -0.65, 0.75), (s * 0.5, -0.62, 0.85)], [0.175, 0.16], GOLD, n=6, glanz=0.8)]
+        # Wangenbein als Grat, Kriegsbemalung quer über Auge und Kiefer
+        k.append(eck([(s * 0.42, -0.16, 0.66), (s * 0.74, 0.1, 0.44), (s * 0.94, 0.22, 0.06), (s * 0.78, -0.14, 0.2), (s * 0.66, -0.04, 0.56)], '#d4ae9a'))
+        for i in range(2):
+            k += strich(haupt, (s * (0.62 + i * 0.14), -0.52 + i * 0.1, 0.2), (s * 1, 0, 0.6), (0, 1, 0), [(0, -0.2), (s * 0.05, 0), (0, 0.2)], [0.015, 0.06, 0.015], T, n=3, hub=0.03, weit=2)
+    k += [eck([(s * 0.02, 0.24, 1.08), (s * 0.1, 0.52, 1.04), (s * 0.84, 0.74, 0.56), (s * 0.62, 0.42, 0.76), (s * 0.3, 0.3, 0.98), (s * 0.4, 0.62, 0.8)], '#5a3430') for s in (-1, 1)]
     for s in (-1, 1):  # Ohren
         k.append(eck([(s * 0.7, 0.2, 0.1), (s * 0.68, -0.2, 0.05), (s * 0.95, 0.02, 0.05), (s * 1.9, 0.56, -0.5), (s * 0.8, 0.0, -0.15)], K))
+    schopf = []
     k += [eck([(-0.24, 0.72, -0.3), (0.24, 0.72, -0.3), (0, 0.84, -0.02), (0, 0.6, -0.66), (-0.13, 1.2, -0.3), (0.13, 1.2, -0.3), (0, 1.2, -0.12), (0, 1.12, -0.48)], '#3a2022'),
           rohr([(0, 1.06, -0.28), (0, 1.22, -0.32)], [0.2, 0.2], GOLD, n=7, glanz=0.8)]
     for x, l, b, fa in ((0.0, 1.0, 0.34, T), (-0.3, 0.8, 0.26, WEIN), (0.3, 0.72, 0.26, '#b83a30')):  # Haarknoten: drei Papierschwingen
-        k += klinge([(x * 0.15, 1.12, -0.28), (x * 0.5, 1.66, -0.5), (x * 1.1, 1.72, -1.2 * l), (x * 1.6, 1.1, -2.0 * l), (x * 1.9, 0.3 + (1 - l), -2.5 * l)], [0.1, b, b * 1.05, b * 0.7, 0], fa, G, (0, 1, -0.3), dicke=0.05, n=7)
-    k += [eck([(s * 0.1, 0.56, 0.74), (s * 0.24, 0.84, 0.24), (s * 0.36, 0.6, 0.52), (s * 0.16, 0.68, 0.62)], T) for s in (-1, 1)]  # Kriegsbemalung
+        schopf += klinge([(x * 0.15, 1.12, -0.28), (x * 0.5, 1.66, -0.5), (x * 1.1, 1.72, -1.2 * l), (x * 1.6, 1.1, -2.0 * l), (x * 1.9, 0.3 + (1 - l), -2.5 * l)], [0.1, b, b * 1.05, b * 0.7, 0], fa, G, (0, 1, -0.3), dicke=0.05, n=7)
+    k += wehen(schopf, (0, 1.2, -0.3), 0.7)
+    for x, h in ((-0.2, 0.2), (0, 0.32), (0.2, 0.2)):  # Drei Striche auf der Stirn
+        k += strich(haupt, (x, 0.66, 0.6), (0, 0.8, 1), (0, 1, 0), [(0, -h * 0.6), (0, 0), (0, h)], [0.05, 0.05, 0.01], T, n=3, hub=0.03, weit=2)
     k += [ring(0.13, 0.03, GOLD, (s * 1.42, 0.18, -0.23), (math.pi / 2, 0, 0), n=10, m=4, glanz=0.8) for s in (-1, 1)]
     g = []
     blicke(g, 0.35, 0.12, 0.62, 0.17, 0.13, SONNE)
     f.r.append(rohr([(-0.03, 1.02, 0.03), (-0.03, 1.13, 0.12)], [0.085, 0.07], H))
-    f.r += setze(k, (-0.02, 1.19, 0.17), (-0.1, 0.05, 0.0), 0.132)
-    f.g += setze(g, (-0.02, 1.19, 0.17), (-0.1, 0.05, 0.0), 0.132)
+    f.r += setze(k, (-0.02, 1.215, 0.19), (-0.1, 0.05, 0.0), 0.158)
+    f.g += setze(g, (-0.02, 1.215, 0.19), (-0.1, 0.05, 0.0), 0.158)
     # Linker Arm: dürr, angewinkelt, Krallenhand
     e, h = (-0.4, 0.86, -0.06), (-0.36, 0.72, 0.16)
     f.r += [rohr([(-0.14, 1.03, 0.02), (-0.25, 1.05, 0.01), (-0.34, 0.95, -0.03), e], [0.07, 0.07, 0.05, 0.034], H), rohr([e, (-0.4, 0.8, 0.04), h], [0.036, 0.046, 0.026], H), zacke(e, (-0.47, 0.86, -0.16), 0.03, D),
@@ -521,7 +607,12 @@ def ork():
     m = Vector((0.24, -0.6, 0.1))
     f.a += [rohr([m - v * x for x in (0.36, 0.33, 0.21, 0.17)], [0.085, 0.13, 0.155, 0.13], '#54342c', n=8),
             rohr([m - v * x for x in (0.315, 0.285)], [0.156, 0.162], G, n=8), rohr([m - v * x for x in (0.25, 0.22)], [0.166, 0.17], G, n=8)]
+    n0 = len(f.a)
     steinfaust(f.a, m, 0.225, FELS, v, (0.45, 0.4, 0.8), 1, FELSD)
+    hr = f.a[n0]  # Zeichen auf dem Handrücken: offener Kreis mit Dorn
+    zv = (0.45, 0.4, 0.8)
+    f.a += strich(hr, m - v * 0.045, zv, -v, [(math.sin(w) * 0.085, math.cos(w) * 0.085) for w in (0.7, 1.7, 2.7, 3.7, 4.7, 5.6)], [0.006, 0.016, 0.02, 0.018, 0.014, 0.003], T, n=9, hub=0.007)
+    f.a += strich(hr, m - v * 0.045, zv, -v, [(0.0, 0.1), (0.008, 0.02), (0, -0.045)], [0.004, 0.017, 0.003], T, n=3, hub=0.007)
     for i in range(4):  # Schulterschuppen
         f.a.append(schuppe((0.0 + i * 0.05, 0.1 - i * 0.03 - (i > 2) * 0.02, -0.005), (1, -0.45 - i * 0.28, 0), (0.4, 1, 0), 0.125 - i * 0.012, 0.15, (T, G, T, WEIN)[i], 0.55))
     neige(f, ab, (0, 0.6, 0), (0.24, 0.12, 0.08))
@@ -543,20 +634,27 @@ def schild():
     f.r.append(rohr([(0, 0.48, -0.02), (0, 0.56, -0.03), (0, 0.67, -0.05), (0, 0.8, -0.06), (0, 0.92, -0.01), (0, 0.98, 0.07)], [(0.05, 0.04), (0.11, 0.08), (0.07, 0.055), (0.14, 0.1), (0.15, 0.1), (0.05, 0.045)], H, n=8))
     f.r += [rohr([(0, 0.545, -0.025), (0, 0.6, -0.035)], [(0.128, 0.096), (0.112, 0.085)], '#3e241e', n=8), huelle([(-0.035, 0.575, 0.065), (0.035, 0.575, 0.065), (0, 0.615, 0.06), (0, 0.53, 0.06), (0, 0.575, 0.09)], GOLD, glanz=0.8)]
     hüftplatten(f, 0.145, 0.575, 0.066, (P, P2), -0.02)
-    f.r += plissee([[(-0.08, 0.56, 0.055), (-0.07, 0.42, 0.1), (-0.05, 0.28, 0.12)], [(0.08, 0.56, 0.055), (0.07, 0.42, 0.1), (0.05, 0.25, 0.12)]], 3, 3, 0.03, WEIN, GOLD, (0, 0, 1), zack=0.03, saum=GOLD)
-    f.r += plissee([[(0.11, 0.57, -0.1), (0.14, 0.42, -0.17), (0.12, 0.27, -0.22)], [(-0.11, 0.57, -0.1), (-0.14, 0.42, -0.17), (-0.13, 0.24, -0.24)]], 3, 3, 0.036, WEIN, GOLD, (0, 0, -1), zack=0.035)
+    f.r += wehen(plissee([[(-0.08, 0.56, 0.055), (-0.07, 0.42, 0.1), (-0.05, 0.28, 0.12)], [(0.08, 0.56, 0.055), (0.07, 0.42, 0.1), (0.05, 0.25, 0.12)]], 3, 3, 0.03, WEIN, GOLD, (0, 0, 1), zack=0.03, saum=GOLD), [(x, 0.56, 0.055) for x in (-0.08, 0, 0.08)], 0.45)
+    f.r += wehen(plissee([[(0.11, 0.57, -0.1), (0.14, 0.42, -0.17), (0.12, 0.27, -0.22)], [(-0.11, 0.57, -0.1), (-0.14, 0.42, -0.17), (-0.13, 0.24, -0.24)]], 4, 3, 0.036, WEIN, GOLD, (0, 0, -1), zack=0.035, saum=GOLD), [(x, 0.56, -0.1) for x in (-0.1, 0, 0.1)], 0.65)
     for j in range(4):  # Rückenpanzer aus überlappenden Schindeln
         y = 0.7 + j * 0.075
         for x in ((-0.08, 0.0, 0.08) if j % 2 else (-0.042, 0.042)):
-            f.r.append(schuppe((x, y + 0.03, -0.165 + max(0, j - 2) * 0.03 + abs(x) * 0.4), (x * 1.2, -1, -0.2), (x * 3, 0.2, -1), 0.054, 0.11, P if j % 2 else P2, 0.45))
+            f.r.append(schuppe((x, y + 0.03, -0.165 + max(0, j - 2) * 0.03 + abs(x) * 0.4), (x * 1.2, -1, -0.2), (x * 3, 0.2, -1), 0.054, 0.11, ('#8c7280', P, '#a88e98', GOLD)[j], 0.45, ))
     # Kopf: späht am Schild vorbei, Helm mit langem Nackenhorn
     k = gesicht(K, '#6a4448', nase=0.42, hang=0.2, kiefer=0.95, kinn=0.1, wange=1.0, braue=1.4)
     k += halbform([[(0, 0.36, 1.06), (0.4, 0.5, 0.86), (0.8, 0.36, 0.3), (0.84, -0.3, 0.06), (0.7, -0.62, -0.2)], [(0, 0.5, 1.14), (0.42, 0.66, 0.92), (0.9, 0.42, 0.32), (0.94, -0.42, 0.06), (0.8, -0.78, -0.26)],
                    [(0, 1.12, 0.6), (0.4, 1.0, 0.44), (0.86, 0.6, -0.1), (0.9, 0.0, -0.3), (0.72, -0.6, -0.56)], [(0, 1.42, -0.2), (0.26, 1.14, -0.36), (0.66, 0.7, -0.66), (0.68, 0.1, -0.8), (0.46, -0.5, -0.86)],
                    [(0, 1.56, -1.1), (0.12, 1.36, -1.1), (0.28, 1.0, -1.05), (0.26, 0.6, -1.0), (0.16, 0.1, -0.95)], [(0, 1.96, -2.5), (0.01, 1.95, -2.5), (0.02, 1.93, -2.5), (0.01, 1.9, -2.5), (0, 1.88, -2.5)]],
                   P, lambda j, i: GOLD if j == 0 else P2 if i == 0 else None, glanz=0.3, ton=lambda j, i: (1.08, 0.92)[(i + j) % 2])
+    # Helmzier: goldenes Sichelpaar ragt über den Schildrand, roter Schweif fällt bis zur Hüfte
     for s in (-1, 1):
-        k.append(horn((s * 0.8, 0.5, 0.0), (s * 1.5, 0.7, -0.3), (s * 1.9, 1.5, -1.1), 0.18, BEIN, n=5))
+        k += klinge([(s * 0.12, 0.8, 0.95), (s * 0.85, 1.6, 0.8), (s * 1.35, 2.9, 0.5), (s * 0.95, 4.4, 0.35)], [0.12, 0.27, 0.22, 0.0], GOLD, '#b87a24', (0, 0, 1), n=6, dicke=0.09)
+    k.append(eck([(-0.2, 0.75, 1.0), (0.2, 0.75, 1.0), (0, 1.25, 0.9), (0, 0.45, 1.12), (0, 0.8, 1.26)], '#ff7a2a'))
+    k.append(rohr([(0, 1.2, -0.5), (0, 1.75, -0.7)], [0.26, 0.2], GOLD, n=6, glanz=0.7))
+    schweif = []
+    for x, l, b, fa in ((-0.45, 0.82, 0.42, WEIN), (0.45, 0.9, 0.42, WEIN), (0.0, 1.0, 0.5, '#b0302c')):
+        schweif += klinge([(x * 0.2, 1.6, -0.66), (x * 0.8, 3.0, -1.2), (x * 1.3, 2.7, -2.5), (x * 1.5, 0.6, -3.3 * l), (x * 1.4, -1.8 * l, -3.1), (x * 1.9, -4.4 * l, -3.7)], [0.1, b, b * 1.1, b * 0.9, b * 0.7, 0], fa, '#d8783c', (0, 1, -0.6), n=9, dicke=0.07, kante='#e08a4a')
+    k += wehen(schweif, (0, 1.6, -0.66), 0.8)
     g = []
     blicke(g, 0.35, 0.12, 0.63, 0.18, 0.14, SONNE)
     f.r.append(rohr([(0.0, 0.93, 0.0), (0.05, 1.03, 0.07), (0.125, 1.11, 0.11)], [0.07, 0.05, 0.045], H))
@@ -596,6 +694,15 @@ def schild():
     # Mittelgrat mit Siegel
     w += [eck([(0, 0.56, 0.08), (-0.022, 0.3, 0.09), (0.022, 0.3, 0.09), (0, 0.3, 0.125), (0, 0.1, 0.1)], GOLD, glanz=0.8), eck([(0, -0.56, 0.04), (-0.022, -0.2, 0.08), (0.022, -0.2, 0.08), (0, -0.2, 0.12), (0, 0.0, 0.1)], GOLD, glanz=0.8),
           huelle([(-0.1, 0.05, 0.085), (0.1, 0.05, 0.085), (0, 0.21, 0.085), (0, -0.11, 0.085), (-0.055, 0.05, 0.125), (0.055, 0.05, 0.125), (0, 0.14, 0.125), (0, -0.04, 0.125)], GOLD, glanz=0.8)]
+    feld = [o for o in w if o.c == P2]
+    for s in (-1, 1):  # Der Schild schaut: Brauen und Augenschlitze, Runenkerben darunter
+        w += strich(feld, (0, 0.24, 0.05), (0, 0, 1), (0, 1, 0), [(s * 0.04, -0.03), (s * 0.12, 0.03), (s * 0.2, 0.12)], [0.012, 0.026, 0.004], GOLD, n=4, hub=0.012, glanz=0.6)
+        w += strich(feld, (0, 0.17, 0.05), (0, 0, 1), (0, 1, 0), [(s * 0.07, -0.02), (s * 0.13, 0.015), (s * 0.19, 0.06)], [0.004, 0.024, 0.003], '#2c1422', n=4, hub=0.01)
+        for i in range(3):
+            w += strich(feld, (0, -0.1 - i * 0.075, 0.05), (0, 0, 1), (0, 1, 0), [(s * 0.05, -0.045), (s * 0.1, -0.01), (s * (0.17 - i * 0.02), 0.04)], [0.003, 0.012, 0.003], '#43303c', n=3, hub=0.008)
+    for y, b in ((0.3, 0.26), (-0.2, 0.18)):  # Innenseite: Spanten mit Goldnieten
+        w.append(rohr([wölb(x * b, y, -0.035) for x in (-1, -0.5, 0, 0.5, 1)], [(0.022, 0.016)] * 5, '#7a5238', n=4))
+        w += [huelle([wölb(x * b, y, -0.035) + Vector(q) for q in ((-0.022, 0, 0), (0.022, 0, 0), (0, 0.022, 0), (0, -0.022, 0), (0, 0, -0.03), (0, 0, 0.01))], GOLD, glanz=0.8) for x in (-0.55, 0.55)]
     glut = [eck([(-0.052, 0.05, 0.12), (0.052, 0.05, 0.12), (0, 0.135, 0.12), (0, -0.035, 0.12), (0, 0.05, 0.17)], '#ff5a20')]
     for s in (-1, 1):  # Zacken aus dem Rahmen
         w.append(eck([(s * 0.3, 0.44, -0.12), (s * 0.36, 0.33, -0.15), (s * 0.31, 0.37, -0.06), (s * 0.33, 0.38, -0.16), (s * 0.46, 0.5, -0.2)], GOLD, glanz=0.7))
@@ -620,7 +727,9 @@ def schild():
     b0 = s0 + ac * 0.72
     f.a += [eck([b0 + Vector(q) for q in ((-0.03, -0.03, 0), (0.03, -0.03, 0), (0, -0.03, 0.03), (0, -0.03, -0.03), (-0.045, 0.02, 0), (0.045, 0.02, 0), (0, 0.05, 0.03), (0, 0.05, -0.03))], GOLD, glanz=0.8),
             eck([b0 + Vector(q) for q in ((-0.02, 0.02, 0), (0.05, 0.05, 0), (0.085, 0.14, 0), (0.0, 0.34, 0), (-0.022, 0.14, 0), (0.02, 0.13, 0.02), (0.02, 0.13, -0.02))], '#e4d8dc', glanz=0.7)]
-    quaste(f.a, b0 + Vector((0.024, -0.06, 0.012)), 0.14, WEIN)
+    qu = []
+    quaste(qu, b0 + Vector((0.024, -0.06, 0.012)), 0.17, '#b0302c')
+    f.a += wehen(qu, b0 + Vector((0.024, -0.04, 0.012)), 0.7)
     for i in range(3):
         f.a.append(schuppe((-0.03 + i * 0.048, 0.085 - i * 0.025, 0), (1, -0.5 - i * 0.3, 0), (0.4, 1, 0), 0.1 - i * 0.008, 0.13, (P2, GOLD, P)[i], 0.5))
     return f
@@ -629,13 +738,14 @@ def schild():
 # ---------- Dunkelelf: der Umhang ----------
 def elf():
     f = Figur(gross=1.02, schwung=0.95)
-    H, D, K = '#4e2c3a', '#341c2a', '#7e5068'
+    H, D, K = '#5c3446', '#46263a', '#7e5068'
     U, UD, UH, INN = '#78307a', '#50235a', '#8a3a88', '#c8507e'
     f.meta.update(beinX=0.085, beinY=0.72)
     f.b += [rohr([(-0.02, 0.05, 0), (0, 0.015, 0), (0, -0.12, 0.05), (0, -0.32, 0.12)], [0.01, (0.032, 0.04), (0.038, 0.046), (0.018, 0.022)], H),
             eck([(-0.022, -0.33, 0.115), (0.022, -0.33, 0.115), (0, -0.25, 0.165), (0, -0.4, 0.13), (0, -0.33, 0.085)], INN),
             rohr([(0, -0.33, 0.115), (0, -0.45, 0.03), (0, -0.67, -0.06)], [(0.018, 0.022), (0.025, 0.034), (0.013, 0.015)], H, n=5),
             zacke((0, -0.58, -0.02), (0, -0.52, -0.13), 0.013, D),
+            rohr([(0, -0.45, 0.03), (0, -0.5, 0.01), (0, -0.58, -0.022), (0, -0.62, -0.04)], [(0.028, 0.036), (0.024, 0.031), (0.024, 0.028), (0.018, 0.021)], UD, n=5), rohr([(0, -0.5, 0.01), (0, -0.52, 0.002)], [(0.03, 0.036), (0.03, 0.035)], INN, n=5),
             eck([(-0.024, -0.72, 0.03), (0.024, -0.72, 0.03), (-0.014, -0.69, -0.06), (0.014, -0.69, -0.06), (0, -0.63, -0.05), (0, -0.715, 0.17), (0, -0.67, 0.05)], D), zacke((0, -0.68, -0.05), (0, -0.72, -0.1), 0.012, D)]
     grätsche(f, 0.07)
     # Leib nach vorn geworfen
@@ -643,8 +753,8 @@ def elf():
     f.r += [rohr([(0, 0.71, -0.01), (0, 0.755, 0.0)], [(0.092, 0.072), (0.082, 0.064)], UD, n=8), huelle([(-0.028, 0.735, 0.062), (0.028, 0.735, 0.062), (0, 0.77, 0.062), (0, 0.69, 0.055), (0, 0.735, 0.085)], GOLD, glanz=0.8)]
     for s in (-1, 1):  # Überkreuzte Brustbinde
         f.r.append(rohr([(s * 0.1, 1.05, 0.2), (s * 0.03, 0.93, 0.19), (-s * 0.06, 0.8, 0.09)], [(0.022, 0.012), (0.024, 0.012), (0.018, 0.01)], INN if s > 0 else UD, n=4))
-    f.r += klinge([(0.02, 0.72, 0.07), (0.03, 0.56, 0.12), (0.01, 0.42, 0.1), (0.04, 0.28, 0.16)], [0.05, 0.055, 0.045, 0], U, INN, (0, 0, 1))
-    f.r += klinge([(0, 0.72, -0.07), (-0.02, 0.58, -0.2), (0.02, 0.48, -0.32), (-0.03, 0.4, -0.5)], [0.07, 0.08, 0.06, 0], UD, INN, (0, 0.5, -1))
+    f.r += wehen(klinge([(0.02, 0.72, 0.07), (0.03, 0.56, 0.12), (0.01, 0.42, 0.1), (0.04, 0.28, 0.16)], [0.05, 0.055, 0.045, 0], U, INN, (0, 0, 1), kante='#d8749c'), (0.02, 0.72, 0.07), 0.5)
+    f.r += wehen(klinge([(0, 0.72, -0.07), (-0.02, 0.58, -0.2), (0.02, 0.48, -0.32), (-0.03, 0.4, -0.5)], [0.07, 0.08, 0.06, 0], UD, INN, (0, 0.5, -1), kante='#d8749c'), (0, 0.72, -0.07), 0.8)
     # Maske: spitz wie ein Rabenschnabel
     k = gesicht(K, '#2c1220', nase=0.62, hang=0.5, kiefer=0.62, kinn=0.12, wange=0.9, braue=1.6)
     k += [eck([(s * 0.03, 0.24, 1.02), (s * 0.12, 0.42, 1.0), (s * 0.74, 0.72, 0.56), (s * 0.5, 0.42, 0.74)], D) for s in (-1, 1)]
@@ -666,13 +776,22 @@ def elf():
         ein = [Vector((s * r[-2][0], r[-2][1], r[-2][2])).lerp(q, 0.72) + Vector((0, 0.012, 0)) for r, q in zip(halb, rand)]
         f.r += papier([ein, [q + Vector((s * 0.012, -0.012, 0)) for q in rand]], INN, INN, (s, 1, 0), dicke=0.02, ton=(1.1, 0.95))
     # Lamellen: laufen von der Krempe über den Scheitel und im Bogen nach hinten hinab
+    schwingen, fest = [], []
     for x, xe, y2, z2, b, farbe in ((-0.32, -0.5, 0.2, -0.56, 0.115, UD), (0.32, 0.5, 0.42, -0.72, 0.115, UD), (-0.17, -0.3, 0.42, -0.86, 0.12, U), (0.17, 0.27, 0.66, -0.98, 0.12, U), (0.0, 0.03, 0.52, -1.08, 0.135, UH)):
         q = abs(x)
-        f.r += klinge([(x * 0.25, 1.19 - q * 0.02, 0.8 - q * 0.8), (x * 0.8, 1.335 - q * 0.36, 0.38 - q * 0.3), (x * 1.08, 1.44 - q * q * 2.6, 0.0), (x * 1.2, 1.43 - q * q * 3.0, -0.36),
-                       (x * 1.25, 1.22 - q * 0.4, -0.66 + q * 0.2), ((x * 1.25 + xe) / 2, (1.1 + y2) / 2 - q * 0.25, (-0.8 + z2) / 2 - 0.08 + q * 0.2), (xe, y2, z2)],
-                      [0.012, b * 0.75, b * 1.15, b * 1.2, b * 1.05, b * 0.7, 0.0], farbe, INN, (0, 1, -0.25), first=0.42, n=10, kante='#d8749c')
+        weg = [(x * 0.25, 1.19 - q * 0.02, 0.8 - q * 0.8), (x * 0.8, 1.335 - q * 0.36, 0.38 - q * 0.3), (x * 1.08, 1.44 - q * q * 2.6, 0.0), (x * 1.2, 1.43 - q * q * 3.0, -0.36),
+               (x * 1.25, 1.22 - q * 0.4, -0.66 + q * 0.2), ((x * 1.25 + xe) / 2, (1.1 + y2) / 2 - q * 0.25, (-0.8 + z2) / 2 - 0.08 + q * 0.2), (xe, y2, z2)]
+        fest += weg[:4]
+        blattl = klinge(weg, [0.012, b * 0.75, b * 1.15, b * 1.2, b * 1.05, b * 0.7, 0.0], farbe, INN, (0, 1, -0.25), first=0.42, n=10, kante='#d8749c')
+        # Falterauge auf jeder Schwinge
+        mal = Vector(weg[4]).lerp(Vector(weg[5]), 0.45)
+        ab = Vector(weg[4]) - Vector(weg[5])
+        for hoch_, br, fa, hub in ((0.13, 0.05, INN, 0.006), (0.075, 0.03, '#2a1030', 0.011), (0.035, 0.013, SONNE, 0.016)):
+            blattl += strich(blattl[:1], mal, (0, 0.45, -1), ab, [(0, -hoch_), (0, 0), (0, hoch_ * 0.7)], [0.002, br, 0.002], fa, n=3, hub=hub)
+        schwingen += blattl
+    f.r += wehen(schwingen, fest, 1.0)
     for s in (-1, 1):  # Zwei Kopfsicheln
-        f.r += klinge([(s * 0.09, 1.35, 0.16), (s * 0.13, 1.5, -0.12), (s * 0.18, 1.6 - (s > 0) * 0.03, -0.44), (s * 0.2, 1.56 - (s > 0) * 0.05, -0.78 - (s > 0) * 0.08)], [0.004, 0.034, 0.026, 0], UH, INN, (s * 0.3, 1, 0), n=5)
+        f.r += wehen(klinge([(s * 0.09, 1.35, 0.16), (s * 0.13, 1.5, -0.12), (s * 0.18, 1.6 - (s > 0) * 0.03, -0.44), (s * 0.2, 1.56 - (s > 0) * 0.05, -0.78 - (s > 0) * 0.08)], [0.004, 0.034, 0.026, 0], UH, INN, (s * 0.3, 1, 0), n=5), (s * 0.11, 1.42, 0.05), 0.7)
     # Linker Arm: greift voraus
     e, h = (-0.24, 0.84, 0.18), (-0.21, 0.88, 0.44)
     f.r += [rohr([(-0.07, 1.0, 0.16), (-0.13, 1.0, 0.16), (-0.2, 0.91, 0.15), e], [0.036, 0.034, 0.022, 0.016], H), rohr([e, (-0.235, 0.85, 0.27), h], [0.018, 0.024, 0.012], H, n=5), zacke(e, (-0.29, 0.8, 0.06), 0.017, D),
@@ -709,13 +828,13 @@ def troll():
             f.r.append(eck([(s * 0.015, y, 0.098 + i * 0.012), (s * b, y + 0.035, 0.07 + i * 0.012), (s * 0.02, y + 0.022, 0.1 + i * 0.012), (s * b * 0.6, y + 0.002, 0.105 + i * 0.013)], K))
     f.r += [rohr([(0, 0.63, 0), (0, 0.665, 0), (0, 0.71, 0)], [(0.12, 0.08), (0.14, 0.098), (0.115, 0.08)], '#3e241e', n=8), huelle([(-0.045, 0.67, 0.095), (0.045, 0.67, 0.095), (0, 0.72, 0.09), (0, 0.61, 0.09), (0, 0.67, 0.125)], GOLD, glanz=0.8)]
     hüftplatten(f, 0.165, 0.67, 0.078, (WEIN, T))
-    f.r += plissee([[(-0.09, 0.65, 0.085), (-0.075, 0.46, 0.13), (-0.06, 0.26, 0.14)], [(0.09, 0.65, 0.085), (0.075, 0.46, 0.13), (0.05, 0.2, 0.14)]], 4, 3, 0.036, T, '#d8783c', (0, 0, 1), zack=0.05, saum='#d8783c')
-    f.r += plissee([[(0.11, 0.65, -0.08), (0.14, 0.46, -0.15), (0.1, 0.24, -0.22)], [(-0.11, 0.65, -0.08), (-0.14, 0.46, -0.15), (-0.12, 0.2, -0.24)]], 4, 3, 0.04, WEIN, '#d8783c', (0, 0, -1), zack=0.05)
+    f.r += wehen(plissee([[(-0.09, 0.65, 0.085), (-0.075, 0.46, 0.13), (-0.06, 0.26, 0.14)], [(0.09, 0.65, 0.085), (0.075, 0.46, 0.13), (0.05, 0.2, 0.14)]], 4, 3, 0.036, T, '#d8783c', (0, 0, 1), zack=0.05, saum='#d8783c'), [(x, 0.64, 0.085) for x in (-0.09, 0, 0.09)], 0.45)
+    f.r += wehen(plissee([[(0.11, 0.65, -0.08), (0.14, 0.46, -0.15), (0.1, 0.24, -0.22)], [(-0.11, 0.65, -0.08), (-0.14, 0.46, -0.15), (-0.12, 0.2, -0.24)]], 4, 3, 0.04, WEIN, '#d8783c', (0, 0, -1), zack=0.05, saum='#d8783c'), [(x, 0.64, -0.08) for x in (-0.1, 0, 0.1)], 0.6)
     # Joch: zwei gefaltete Schärpen laufen vom Hals über die Schultern
     f.r += halbform([[(0, 1.12, 0.17), (0.08, 1.18, 0.16), (0.12, 1.25, 0.05), (0.07, 1.28, -0.08), (0, 1.29, -0.11)], [(0, 0.98, 0.2), (0.17, 1.08, 0.19), (0.26, 1.24, 0.04), (0.15, 1.24, -0.16), (0, 1.2, -0.2)],
                      [(0, 1.08, 0.1), (0.12, 1.12, 0.1), (0.18, 1.16, 0.0), (0.1, 1.16, -0.1), (0, 1.15, -0.12)]], T, ton=lambda j, i: 1.1 if i % 2 else 0.86)
     f.r += halbform([[(0, 1.0, 0.19), (0.165, 1.09, 0.18), (0.25, 1.235, 0.04)], [(0, 0.95, 0.205), (0.18, 1.06, 0.195), (0.275, 1.225, 0.04)], [(0, 1.02, 0.1), (0.14, 1.1, 0.1), (0.2, 1.2, 0.0)]], '#d8783c')
-    f.r += klinge([(-0.05, 1.24, -0.16), (-0.08, 1.02, -0.26), (0.0, 0.78, -0.28), (-0.06, 0.52, -0.4)], [0.1, 0.12, 0.09, 0], T, '#d8783c', (0, 0, -1))
+    f.r += wehen(klinge([(0.05, 1.24, -0.16), (0.06, 1.02, -0.26), (0.0, 0.78, -0.28), (0.05, 0.5, -0.42)], [0.1, 0.12, 0.09, 0], T, '#d8783c', (0, 0, -1), n=6, kante='#d8783c'), (0.05, 1.22, -0.16), 0.7)
     # Winziger Kopf, tief zwischen den Schultern vorgestreckt
     k = gesicht(K, '#6a4448', nase=0.5, hang=0.36, kiefer=0.9, kinn=0.16, wange=1.0, braue=1.6)
     k += [horn((s * 0.24, -0.6, 0.66), (s * 0.34, -0.44, 0.84), (s * 0.3, -0.16, 0.8), 0.07, BEIN, n=4) for s in (-1, 1)]
@@ -725,52 +844,108 @@ def troll():
                   WEIN, lambda j, i: '#d8783c' if j == 0 else None, ton=lambda j, i: (1.1, 0.9)[(i + j) % 2])
     g = []
     blicke(g, 0.36, 0.13, 0.64, 0.19, 0.15, SONNE)
-    f.r.append(rohr([(0, 1.17, 0.04), (0, 1.27, 0.11), (0, 1.34, 0.16)], [0.075, 0.05, 0.045], H))
-    f.r += setze(k, (0, 1.4, 0.19), (0.16, 0, 0.05), 0.105)
-    f.g += setze(g, (0, 1.4, 0.19), (0.16, 0, 0.05), 0.105)
+    f.r.append(rohr([(0, 1.17, 0.04), (0.02, 1.26, 0.11), (0.05, 1.33, 0.17)], [0.075, 0.05, 0.045], H))
+    f.r += setze(k, (0.05, 1.375, 0.2), (0.12, -0.3, -0.16), 0.112)
+    f.g += setze(g, (0.05, 1.375, 0.2), (0.12, -0.3, -0.16), 0.112)
 
-    # Arme aus gespaltenen Findlingen, mit Gold geflickt
-    def felsarm(liste, s, o, schulter, unter, faustort, vor):
+    # Arme aus gespaltenen Findlingen, mit Gold geflickt. g: Größe, der eine schleift am Boden, der andere holt aus
+    def felsarm(liste, s, o, schulter, unter, faustort, vor, g):
         q = lambda p: Vector(o) + Vector((s * p[0], p[1], p[2]))
-        a = findling(0.25, FELS, q(schulter), (1.12, 1.0, 1.05), 12, dreh=(0.3, s * 0.4, s * 0.3))
-        innen = q(schulter).x - s * 0.15  # zum Hals hin glatt abgeschlagen, damit nichts durch den Ärmel sticht
+        a = findling(0.25 * g, FELS, q(schulter), (1.12, 1.0, 1.05), 12, dreh=(0.3, s * 0.4, s * 0.3))
+        innen = q(schulter).x - s * 0.15 * g  # zum Hals hin glatt abgeschlagen, damit nichts durch den Ärmel sticht
         a.v = [Vector((max(p.x * s, innen * s) * s, p.y, p.z)) for p in a.v]
-        b = findling(0.235, FELSD, q(unter), (1.0, 1.25, 1.0), 12, dreh=(0.2, s * 0.8, s * 0.15))
-        liste += [a, b, goldnaht(a, (s * 1.0, 0.1, 0.9), 6, 0.016), goldnaht(b, (s * 0.3, 0.2, 1), 5, 0.016)]
+        b = findling(0.235 * g, FELSD, q(unter), (1.0, 1.25, 1.0), 12, dreh=(0.2, s * 0.8, s * 0.15))
+        liste += [a, b, goldnaht(b, (s * 0.3, 0.2, 1), 5, 0.016 * g)]
         liste.append(rohr([q((-0.14, -0.02, 0)), q((0.02, 0, 0)), q(schulter)], [0.09, 0.1, 0.08], H))
-        liste.append(rohr([q(schulter), q(unter)], [0.1, 0.09], D))
-        steinfaust(liste, q(faustort), 0.205, '#a88480', (s * vor[0], vor[1], vor[2]), (s * 0.5, 0.4, 0.8), s, '#8a6866')
-        # Ärmel aus Papier fasst den Stein, darüber zwei Schindeln
-        mt = q(schulter)
-        liste += [rohr([q((-0.15, -0.01, 0)), q((-0.08, 0.0, 0)), q((0.02, 0.01, 0)), q((0.0, 0.01, 0))], [0.1, 0.17, 0.245, 0.2], T, n=9, ton=(1.0, 1.0)) , rohr([q((0.005, 0.01, 0)), q((0.035, 0.012, 0))], [0.236, 0.258], '#d8783c', n=9)]
-        def auf(w, z, rr):
-            return mt + Vector((s * math.cos(w) * rr * 1.08, math.sin(w) * rr, z))
-        liste += plissee([[auf(w, z, rr) for w in (2.3, 1.75, 1.15, 0.55)] for z, rr in ((0.2, 0.25), (0.08, 0.3), (-0.08, 0.3), (-0.2, 0.25))], 5, 3, 0.045, T, WEIN, (0, 1, 0), zack=0.04, saum='#d8783c', saumbreit=0.2, dicke=0.016)
+        liste.append(rohr([q(schulter), q(unter), q(unter).lerp(q(faustort), 0.7)], [0.1 * g, 0.09 * g, 0.08 * g], D))
+        n0 = len(liste)
+        steinfaust(liste, q(faustort), 0.205 * g, '#a88480', (s * vor[0], vor[1], vor[2]), (s * 0.5, 0.4, 0.8), s, '#8a6866')
+        return q, a, b, liste[n0]
 
-    felsarm(f.r, -1, (-0.24, 1.14, 0), (0.2, 0.02, 0), (0.31, -0.33, 0.13), (0.24, -0.64, 0.31), (-0.1, -0.8, 0.7))
-    felsarm(f.a, 1, (0, 0, 0), (0.2, 0.02, 0), (0.3, -0.37, -0.02), (0.3, -0.72, 0.03), (0.0, -1, 0.2))
+    # Links die Last: nackter Fels bis zum Boden, heiliges Seil mit Papierstreifen, Steinsplitter aus der Schulter
+    g = 1.24
+    q, a, b, hr = felsarm(f.r, -1, (-0.24, 1.13, 0), (0.24, 0.05, 0), (0.38, -0.36, 0.12), (0.36, -0.72, 0.34), (-0.1, -0.8, 0.7), g)
+    mt = q((0.24, 0.05, 0))
+    baum = BVHTree.FromPolygons(a.v, a.f)
+    for d, h, r in (((-0.35, 1, 0.1), 0.36, 0.1), ((-1, 0.75, 0.25), 0.27, 0.085), ((0.12, 1, -0.4), 0.22, 0.08), ((-0.75, 0.9, -0.6), 0.27, 0.085), ((-0.2, 1, 0.75), 0.17, 0.07)):
+        d = Vector(d).normalized()  # Splitter wachsen aus der Oberfläche, vierkantig und schief gebrochen
+        fu = baum.ray_cast(mt + d * 2, -d)[0]
+        u = d.cross(Vector((0.3, 0.2, 1))).normalized()
+        w = d.cross(u)
+        ringe = [fu + d * l + (u * math.cos(k * TAU / 4 + 0.5) + w * math.sin(k * TAU / 4 + 0.5)) * r * z for l, z in ((-0.09, 1.0), (h * 0.55, 0.72)) for k in range(4)]
+        f.r.append(eck(ringe + [fu + d * h + u * r * 0.3], '#c8a49a' if h > 0.3 else FELS))
+    # Das Seil liegt straff an: Schnitt durch beide Blöcke, davon die Hülle, etwas geneigt
+    unten = lambda x: -0.06 + 0.22 * x
+    v, fl = a.v + b.v, a.f + [[k + len(a.v) for k in x] for x in b.f]
+    kanten = {tuple(sorted((x[k - 1], x[k]))) for x in fl for k in range(len(x))}
+    schnitt = []
+    for k, l in kanten:
+        p, o = v[k] - mt, v[l] - mt
+        dp, do = p.y - unten(p.x), o.y - unten(o.x)
+        if dp * do < 0:
+            p = p.lerp(o, dp / (dp - do))
+            schnitt.append(Vector((p.x, p.z)))
+    rand = [schnitt[k] for k in geometry.convex_hull_2d(schnitt)]
+    lang = [(rand[k] - rand[k - 1]).length for k in range(len(rand))]
+    kreis, n = [], 30
+    for i in range(n + 1):
+        weg, k = (i % n) / n * sum(lang), 0
+        while weg > lang[k]:
+            weg, k = weg - lang[k], k + 1
+        p = rand[k - 1].lerp(rand[k], weg / lang[k])
+        p += p.normalized() * 0.014
+        kreis.append(mt + Vector((p.x, unten(p.x), p.y)))
+    f.r.append(rohr(kreis, [0.034 if i % 2 else 0.04 for i in range(n + 1)], '#ecd9a6', n=4, drall=0.75, ton=(1.15, 0.76)))
+    for w in (-2.6, -1.5, -0.5, 1.0):  # Winkel im Grundriss, 0 ist außen: das Tor vorn bleibt frei
+        p = max(kreis, key=lambda x: (x.x - mt.x) * -math.cos(w) + (x.z - mt.z) * math.sin(w))
+        nach = Vector((p.x - mt.x, 0, p.z - mt.z)).normalized()
+        f.r += wehen(shide(p + nach * 0.05 - Vector((0, 0.01, 0)), 0.24, nach), p + nach * 0.045, 0.7)
+    # Rune auf dem Unterarmblock und Kerben auf dem Handrücken
+    rot = '#8e2c30'
+    vo = (-0.35, 0.1, 1)
+    for zug, br in (([(-0.1, 0.085), (0.0, 0.1), (0.1, 0.085)], [0.006, 0.018, 0.006]), ([(-0.075, 0.035), (0.0, 0.03), (0.075, 0.04)], [0.004, 0.012, 0.004]), ([(-0.045, 0.09), (-0.05, 0), (-0.075, -0.13)], [0.012, 0.015, 0.003]), ([(0.045, 0.09), (0.05, 0), (0.07, -0.12)], [0.012, 0.015, 0.003])):
+        f.r += strich(b, b_mitte(b), vo, (0, 1, 0), zug, br, rot, n=5, hub=0.009, weit=0.8)
+
+    # Rechts der leichtere Arm im Plisseeärmel, hebt sich gegen das Gewicht
+    s, g = 1, 0.9
+    q, a, b, hr = felsarm(f.a, 1, (0, 0, 0), (0.17, 0.02, 0), (0.29, -0.31, -0.02), (0.28, -0.6, 0.06), (0.0, -1, 0.35), g)
+    mt = q((0.17, 0.02, 0))
+    f.a.append(goldnaht(a, (1.0, 0.1, 0.9), 6, 0.014))
+    for o, seite, liste, gr in (((-0.24, 1.13, 0), -1, f.r, 1.1), ((0, 0, 0), 1, f.a, 0.92)):  # Papierärmel fassen den Stein
+        q = lambda p: Vector(o) + Vector((seite * p[0], p[1] * gr, p[2]))
+        liste += [rohr([q((-0.15, -0.01, 0)), q((-0.08, 0.0, 0)), q((0.02, 0.01, 0)), q((0.0, 0.01, 0))], [0.1, 0.17 * gr, 0.245 * gr, 0.2 * gr], T, n=9, ton=(1.0, 0.9)), rohr([q((0.005, 0.01, 0)), q((0.035, 0.012, 0))], [0.236 * gr, 0.258 * gr], '#d8783c', n=9)]
+
+    def auf(w, z, rr):
+        return mt + Vector((math.cos(w) * rr * 1.08, math.sin(w) * rr, z))
+    f.a += plissee([[auf(w, z * g, rr * g) for w in (2.3, 1.75, 1.15, 0.55)] for z, rr in ((0.2, 0.26), (0.08, 0.31), (-0.08, 0.31), (-0.2, 0.26))], 5, 3, 0.045, T, WEIN, (0, 1, 0), zack=0.04, saum='#d8783c', saumbreit=0.2, dicke=0.016)
     f.meta['arm'] = [0.24, 1.14, 0.0]
-    neige(f, ab, (0, 0.66, 0), (0.12, 0.1, 0.05))
+    neige(f, ab, (0, 0.66, 0), (0.12, 0.16, 0.13))
     return f
 
 
 # ---------- Schamane: die hohle Kapuze ----------
 def schamane():
-    f = Figur(gross=1.08, stab=True, schwung=0.5)
+    f = Figur(gross=1.08, stab=True, schwung=0.42)
     H, D, U, UD, UH, S = '#54303e', ASTD, LILA, LILAD, '#c884b8', '#8a6a78'
     f.meta.update(beinX=0.08, beinY=0.58)
-    f.b += [rohr([(0, 0.05, 0), (0, -0.1, 0.02), (0, -0.27, 0.045)], [0.036, 0.036, 0.02], H), eck([(-0.024, -0.28, 0.04), (0.024, -0.28, 0.04), (0, -0.21, 0.085), (0, -0.34, 0.06), (0, -0.28, 0.01)], S),
+    f.b += [rohr([(0, 0.035, 0), (0, 0.0, 0.0), (0, -0.1, 0.02), (0, -0.27, 0.045)], [0.012, 0.03, 0.034, 0.02], H), eck([(-0.024, -0.28, 0.04), (0.024, -0.28, 0.04), (0, -0.21, 0.085), (0, -0.34, 0.06), (0, -0.28, 0.01)], S),
             rohr([(0, -0.28, 0.04), (0, -0.37, 0.01), (0, -0.53, -0.02)], [0.02, 0.028, 0.015], H, n=5)]
     fuss(f.b, -0.58, D, BEIN, 0.066)
     # Schmaler Leib in S-Kurve
     f.r.append(rohr([(0, 0.5, 0), (0, 0.6, 0), (0, 0.72, -0.03), (0, 0.86, -0.04), (0, 0.96, -0.02), (0, 1.08, 0.0), (0, 1.14, -0.03)], [(0.04, 0.03), (0.095, 0.07), (0.054, 0.045), (0.1, 0.075), (0.11, 0.07), (0.04, 0.036), (0.04, 0.04)], UD, n=8))
     # Robe: Plisseebahnen, vorn offen, links als Schleppe
-    f.r += plissee([[(-0.03, 0.64, 0.08), (-0.1, 0.4, 0.16), (-0.13, 0.12, 0.2)], [(-0.1, 0.65, 0.0), (-0.22, 0.38, 0.03), (-0.34, 0.05, 0.05)], [(-0.05, 0.65, -0.08), (-0.15, 0.36, -0.2), (-0.32, 0.02, -0.38)]], 5, 5, 0.05, U, UD, (-1, 0.2, 0), zack=0.03, saum=GOLD, saumbreit=0.13)
-    f.r += plissee([[(0.05, 0.64, 0.075), (0.13, 0.46, 0.12), (0.17, 0.27, 0.15)], [(0.1, 0.65, 0.0), (0.2, 0.42, 0.0), (0.27, 0.2, 0.0)], [(0.05, 0.65, -0.08), (0.12, 0.38, -0.18), (0.16, 0.1, -0.28)]], 5, 4, 0.045, U, UD, (1, 0.2, 0), zack=0.03, saum=GOLD, saumbreit=0.16)
-    f.r += plissee([[(0.06, 0.65, -0.07), (0.1, 0.38, -0.16), (0.12, 0.12, -0.25)], [(-0.06, 0.65, -0.07), (-0.1, 0.36, -0.18), (-0.22, 0.03, -0.38)]], 4, 3, 0.045, UD, UD, (0, 0.2, -1), zack=0.03, saum=GOLD, saumbreit=0.14)
+    robe = plissee([[(-0.03, 0.64, 0.08), (-0.1, 0.4, 0.16), (-0.13, 0.12, 0.2)], [(-0.1, 0.65, 0.0), (-0.22, 0.38, 0.03), (-0.34, 0.05, 0.05)], [(-0.05, 0.65, -0.08), (-0.15, 0.36, -0.2), (-0.32, 0.02, -0.38)]], 5, 5, 0.05, U, UD, (-1, 0.2, 0), zack=0.03, saum=GOLD, saumbreit=0.13)
+    robe += plissee([[(0.05, 0.64, 0.075), (0.13, 0.46, 0.12), (0.17, 0.27, 0.15)], [(0.1, 0.65, 0.0), (0.2, 0.42, 0.0), (0.27, 0.2, 0.0)], [(0.05, 0.65, -0.08), (0.12, 0.38, -0.18), (0.16, 0.1, -0.28)]], 5, 4, 0.045, U, UD, (1, 0.2, 0), zack=0.03, saum=GOLD, saumbreit=0.16)
+    robe += plissee([[(0.06, 0.65, -0.07), (0.1, 0.38, -0.16), (0.12, 0.12, -0.25)], [(-0.06, 0.65, -0.07), (-0.1, 0.36, -0.18), (-0.22, 0.03, -0.38)]], 4, 3, 0.045, UD, UD, (0, 0.2, -1), zack=0.03, saum=GOLD, saumbreit=0.14)
+    # Aufgemaltes Rautenmuster, wird zum Saum hin dichter
+    grund = [o for o in robe if o.c in (U, UD)]
+    for w, y, gr in ((-1.45, 0.2, 1.0), (-1.95, 0.2, 1.0), (-2.45, 0.18, 1.0), (-1.7, 0.33, 0.75), (-2.2, 0.32, 0.75), (-1.95, 0.44, 0.55), (1.35, 0.36, 0.8), (1.9, 0.32, 0.8), (1.6, 0.47, 0.6), (2.75, 0.24, 0.9), (3.25, 0.2, 0.9), (3.0, 0.36, 0.7)):
+        ri = Vector((math.sin(w), 0.15, math.cos(w)))
+        robe += strich(grund, Vector((0, y, -0.04)) + ri * 0.2, ri, (0, 1, 0), [(0, -0.042 * gr), (0, 0), (0, 0.042 * gr)], [0.002, 0.02 * gr, 0.002], UH, n=3, hub=0.006, weit=0.5)
+    f.r += wehen(robe, bund(0.09, 0.62), 0.6)
     # Obi mit Papierstreifen
     f.r += [rohr([(0, 0.62, 0), (0, 0.65, -0.005), (0, 0.72, -0.025)], [(0.108, 0.085), (0.105, 0.085), (0.075, 0.064)], UH, n=8), rohr([(0, 0.66, -0.008), (0, 0.685, -0.014)], [(0.104, 0.084), (0.094, 0.077)], GOLD, n=8)]
-    f.r += klinge([(0.0, 0.66, 0.085), (0.01, 0.5, 0.12), (-0.01, 0.36, 0.13), (0.015, 0.26, 0.15)], [0.034, 0.038, 0.034, 0.012], UH, UD, (0, 0, 1))
+    f.r += wehen(klinge([(0.0, 0.66, 0.085), (0.01, 0.5, 0.12), (-0.01, 0.36, 0.13), (0.015, 0.26, 0.15)], [0.034, 0.038, 0.034, 0.012], UH, UD, (0, 0, 1), kante=GOLD), (0, 0.66, 0.085), 0.6)
     # Kragen aus drei Fächerlagen
     for i in range(2):
         yo, b = 1.03 - i * 0.055, 0.14 + i * 0.055
@@ -791,38 +966,36 @@ def schamane():
     for s in (-1, 1):  # Seitliche Dornen und Naht
         kap.append(zopf((s * 0.27, 0.1, 0.02), (s * 0.4, 0.13, -0.08), (s * 0.46, 0.3, -0.24), 0.055, S))
         kap.append(zopf((s * 0.15, 0.32, -0.02), (s * 0.24, 0.42, -0.12), (s * 0.24, 0.56, -0.3), 0.045, S))
+    haut = [o for o in kap[:4] if o.c == S]
+    for s in (-1, 1):  # Schläfenzeichen: Spirale
+        kap += strich(haut, (s * 0.26, -0.025, -0.01), (s, 0.1, -0.2), (0, 1, 0), [(math.sin(w * s) * (0.01 + w * 0.0095), math.cos(w) * (0.01 + w * 0.0095)) for w in (0, 1.1, 2.2, 3.3, 4.4, 5.5, 6.6)], [0.004, 0.01, 0.014, 0.016, 0.016, 0.012, 0.002], UH, n=13, hub=0.006)
     aug = []
     blicke(aug, 0.075, 0.02, 0.12, 0.045, 0.042, '#e070ff', 0.45)
     lage_k = dict(ort=(0, 1.27, 0.02), dreh=(0.12, 0, 0.07), s=0.94)
     f.r += setze(kap, **lage_k)
     f.g += setze(aug, **lage_k)
     for s, tief in ((-1, 0.62), (1, 0.8)):  # Bänder am Hinterkopf
-        f.r += klinge([(s * 0.09, 1.36, -0.16), (s * 0.13, 1.18, -0.3), (s * 0.17, (1.18 + tief) / 2, -0.32), (s * 0.24, tief, -0.52)], [0.05, 0.075, 0.07, 0], U if s < 0 else UD, UH, (0, 0, -1), n=6, kante=UH)
+        f.r += wehen(klinge([(s * 0.09, 1.36, -0.16), (s * 0.13, 1.18, -0.3), (s * 0.17, (1.18 + tief) / 2, -0.32), (s * 0.24, tief, -0.52)], [0.05, 0.075, 0.07, 0], U if s < 0 else UD, UH, (0, 0, -1), n=6, kante=UH), (s * 0.09, 1.36, -0.16), 0.9)
     # Gebannte Papierkraniche
     for ort, dreh, gr in (((-0.48, 0.86, 0.16), (0.1, 2.4, 0.3), 0.19), ((-0.56, 1.3, -0.1), (-0.2, 1.7, -0.2), 0.25), ((0.5, 1.56, -0.3), (0.0, -1.0, 0.25), 0.19), ((-0.3, 1.68, -0.42), (-0.3, 0.6, 0.1), 0.14)):
-        f.g += kranich(ort, dreh, gr, '#b85cf4', '#e4b0ff')
+        f.g += wehen(kranich(ort, dreh, gr, '#b85cf4', '#e4b0ff'), ort, 0.6)
     # Linker Arm: beschwörend erhoben
     e, h = (-0.27, 0.8, 0.02), (-0.31, 0.95, 0.22)
     f.r += [rohr([(-0.07, 0.96, -0.02), (-0.14, 0.95, -0.02), (-0.22, 0.87, -0.01), e], [0.036, 0.034, 0.022, 0.017], H), rohr([e, (-0.29, 0.86, 0.11), h], [0.018, 0.024, 0.012], H, n=5)]
-    f.r += plissee([[(-0.275, 0.82, 0.02), (-0.24, 0.7, 0.03), (-0.21, 0.56, 0.02)], [(-0.308, 0.93, 0.2), (-0.31, 0.76, 0.21), (-0.33, 0.62, 0.22)]], 3, 2, 0.03, U, UH, (-1, 0, 0), zack=0.03)
+    f.r += wehen(plissee([[(-0.275, 0.82, 0.02), (-0.24, 0.7, 0.03), (-0.21, 0.56, 0.02)], [(-0.308, 0.93, 0.2), (-0.31, 0.76, 0.21), (-0.33, 0.62, 0.22)]], 3, 2, 0.03, U, UH, (-1, 0, 0), zack=0.03, saum=GOLD), [(-0.275, 0.82, 0.02), (-0.308, 0.93, 0.2)], 0.7)
     hand(f.r, h, (-0.1, 0.9, 0.55), (0.3, -0.3, 1), S, g=0.082, kruemm=0.32, daumen=-1, spreiz=2.0, nagel=BEIN)
     # Stabarm
     f.meta['arm'] = [0.14, 0.96, -0.02]
-    p = Vector((0.22, -0.2, 0.2))
+    p = Vector((0.27, -0.2, 0.2))
     h = griff(f.a, p, (0, 1, 0), (-0.6, 0, -1), 0.02, S, g=0.088, nagel=BEIN)
     e = (0.13, -0.19, -0.05)
     f.a += [rohr([(-0.05, 0, 0), (0.02, -0.01, 0), (0.09, -0.1, -0.03), e], [0.036, 0.034, 0.022, 0.017], H), rohr([e, (0.15, -0.2, 0.05), h], [0.018, 0.024, 0.012], H, n=5)]
-    f.a += plissee([[(0.13, -0.18, -0.05), (0.11, -0.3, -0.07), (0.1, -0.44, -0.1)], [(0.16, -0.2, 0.13), (0.16, -0.32, 0.12), (0.17, -0.42, 0.1)]], 3, 2, 0.03, U, UH, (1, 0, 0), zack=0.03)
+    f.a += wehen(plissee([[(0.13, -0.18, -0.05), (0.11, -0.3, -0.07), (0.1, -0.44, -0.1)], [(0.16, -0.2, 0.13), (0.16, -0.32, 0.12), (0.17, -0.42, 0.1)]], 3, 2, 0.03, U, UH, (1, 0, 0), zack=0.03, saum=GOLD), [(0.13, -0.18, -0.05), (0.16, -0.2, 0.13)], 0.6)
     x, zz = p.x, p.z
     f.a += [rohr([(x + 0.01, -0.9, zz), (x - 0.008, -0.5, zz), (x, -0.2, zz), (x + 0.012, 0.2, zz), (x, 0.5, zz)], [0.012, 0.02, 0.018, 0.022, 0.03], '#5a3438', n=6)]
     for s in (-1, 1):  # Gabel wie zwei Schnäbel
         f.a.append(rohr([(x, 0.46, zz), (x + s * 0.1, 0.55, zz), (x + s * 0.13, 0.68, zz), (x + s * 0.05, 0.85 + 0.06 * (s > 0), zz)], [(0.026, 0.026), (0.03, 0.022), (0.026, 0.018), 0.003], '#6e4644', n=5))
-        # Shide: Zickzackstreifen
-        for i in range(3):
-            xx = x + s * (0.1 + (0.028 if i % 2 else 0.0))
-            f.a += [flachform([(xx - 0.028, 0.53 - i * 0.075, zz + 0.012), (xx + 0.028, 0.515 - i * 0.075, zz + 0.012), (xx + 0.028, 0.43 - i * 0.075, zz + 0.012 + 0.014 * (i % 2)), (xx - 0.028, 0.445 - i * 0.075, zz + 0.012 + 0.014 * (i % 2)),
-                               (xx - 0.028, 0.53 - i * 0.075, zz + 0.004), (xx + 0.028, 0.515 - i * 0.075, zz + 0.004), (xx + 0.028, 0.43 - i * 0.075, zz + 0.004 + 0.014 * (i % 2)), (xx - 0.028, 0.445 - i * 0.075, zz + 0.004 + 0.014 * (i % 2))],
-                              [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [2, 3, 7, 6], [1, 2, 6, 5], [0, 4, 7, 3]], '#ece0dc', [1.1 if i % 2 else 0.9] * 6)]
+        f.a += wehen(shide((x + s * 0.1, 0.545, zz + 0.012), 0.24), (x + s * 0.1, 0.545, zz), 0.7)
     f.a.append(rohr([(x, 0.42, zz), (x, 0.47, zz)], [0.038, 0.042], GOLD, n=6, glanz=0.8))
     kr = kristall_k(0.066, 0.22, '#a848f0', (f.meta['arm'][0] + x, f.meta['arm'][1] + 0.68, f.meta['arm'][2] + zz), n=5)
     kr.weich, kr.toene = 1, [(1.5, 0.7, 1.1, 0.6, 1.25)[i % 5] for i in range(len(kr.f))]

@@ -56,8 +56,8 @@ def papier(v, f, c, rueck=None, dicke=0.008, toene=None, rand=1.45, randfarbe=No
     return aus
 
 
-def raster(P, nu, nv, c, rueck=None, falt=0.02, saum=None, zack=0.0, dicke=0.008, zu=False, ton=(1.12, 0.86), miura=0.0, rand=1.45, glanz=0.0, saumbreite=0.12):
-    """Plissee über einer Fläche P(u, v): u nach rechts, v nach unten, vom Betrachter aus. falt: Tiefe oder (oben, unten)."""
+def raster(P, nu, nv, c, rueck=None, falt=0.02, saum=None, zack=0.0, dicke=0.008, zu=False, ton=(1.12, 0.86), miura=0.0, rand=1.45, glanz=0.0, saumbreite=0.12, muster=None):
+    """Plissee über einer Fläche P(u, v): u nach rechts, v nach unten, vom Betrachter aus. falt: Tiefe oder (oben, unten). muster(i, j): Farbe oder (Farbe, Farbe, Schräge) je Feld."""
     fo, fu = falt if isinstance(falt, tuple) else (falt, falt)
     zeilen = [j / nv for j in range(nv + 1)]
     if saum:
@@ -77,13 +77,59 @@ def raster(P, nu, nv, c, rueck=None, falt=0.02, saum=None, zack=0.0, dicke=0.008
     for j in range(len(zeilen) - 1):
         for i in range(nu):
             a, b, d, e = j * m + i, (j + 1) * m + i, (j + 1) * m + i + 1, j * m + i + 1
+            hell = ton[(i + (j if miura else 0)) % 2]
+            grund = saum if saum and j == len(zeilen) - 2 else (c[j % len(c)] if isinstance(c, (list, tuple)) else c)
+            bild = muster(i, j) if muster and not (saum and j == len(zeilen) - 2) else None
+            if isinstance(bild, tuple):  # schräg geteiltes Feld: (oben, unten, Schräge)
+                f += [[a, d, e], [a, b, d]] if bild[2] == 0 else [[a, b, e], [b, d, e]]
+                toene += [hell, hell]
+                farben += [bild[0] or grund, bild[1] or grund]
+                continue
             f.append([a, b, d, e])
-            toene.append(ton[(i + (j if miura else 0)) % 2])
-            farben.append(saum if saum and j == len(zeilen) - 2 else (c[j % len(c)] if isinstance(c, (list, tuple)) else c))
+            toene.append(hell)
+            farben.append(bild or grund)
     if zu:  # Naht schließen
         ers = {j * m + nu: j * m for j in range(len(zeilen))}
         f = [[ers.get(i, i) for i in q] for q in f]
     return papier(v, f, farben, rueck, dicke, toene, min(rand, 1.15) if saum else rand, saum, glanz)
+
+
+def uebergang(reihen):
+    """Muster: am Wechsel zweier Farben züngelt die untere in Dreiecken in die obere."""
+    def m(i, j):
+        if j + 1 < len(reihen) and reihen[j] != reihen[j + 1]:
+            return (reihen[j], reihen[j + 1], 0 if i % 2 else 1)
+        return reihen[min(j, len(reihen) - 1)]
+    return m
+
+
+def wappen(bild, c, c2=None, j0=0, unter=None):
+    """Muster aus Zeilen: x voll, d/b/q/p halbe Felder (Ecke unten rechts, unten links, oben rechts, oben links), groß = zweite Farbe."""
+    def m(i, j):
+        z = bild[j - j0][i] if 0 <= j - j0 < len(bild) and 0 <= i < len(bild[j - j0]) else '.'
+        if z == '.':
+            return unter(i, j) if unter else None
+        f = c2 if z.isupper() else c
+        return {'x': f, 'd': (None, f, 1), 'b': (None, f, 0), 'q': (f, None, 0), 'p': (f, None, 1)}[z.lower()]
+    return m
+
+
+def trippel(f, x, y, schuh, kante, strumpf, vor=0.0, r=0.05):
+    """Kurzes Bein unter geschlossenem Rock: schwingt um eine Pfanne im Rockinnern, nur die Schuhspitze schaut heraus."""
+    f.meta.update(beinX=x, beinY=y, beinSpiegel=True)
+    f.r.append(stab([(0, y + 0.45, 0), (0, y, 0)], 0.05, strumpf, n=6))
+    f.r.append(kugel(0.085, strumpf, (0, y, 0), ((x + 0.075) / 0.085, 1, 1), stufe=1))
+    f.b.append(stab([(0, 0.03, 0), (0, -y * 0.5, vor * 0.3), (0, -y + 0.05, vor * 0.8)], [r, r * 0.8, r * 0.55], strumpf, n=6))
+    f.b.append(gefalzt(huelle([(-0.035, -y, vor - 0.05), (0.035, -y, vor - 0.05), (-0.045, -y, vor + 0.06), (0.05, -y, vor + 0.06), (0.008, -y, vor + 0.16), (0, -y + 0.075, vor - 0.03), (0, -y + 0.06, vor + 0.04)], schuh), 0.14))
+    f.b.append(gefalzt(huelle([(-0.03, -y + 0.002, vor + 0.09), (0.038, -y + 0.002, vor + 0.09), (0.008, -y + 0.002, vor + 0.185), (0.006, -y + 0.05, vor + 0.08)], kante, glanz=0.7), 0.14))
+
+
+def totenkopf(ort, g, dreh=(0, 0, 0)):
+    """Kleiner gefalteter Schädel als Trophäe."""
+    aus = [gefalzt(huelle([(s * a, b, c) for s in (-1, 1) for a, b, c in ((0.5, 1.0, 0.2), (0.85, 0.5, 0.1), (0.62, 0.55, 0.72), (0.7, -0.05, 0.5), (0.35, -0.1, 0.85), (0.3, 0.9, 0.7), (0.5, 0.2, -0.6), (0.3, 0.9, -0.5))], BEIN), 0.14),
+           gefalzt(huelle([(s * a, b, c) for s in (-1, 1) for a, b, c in ((0.4, -0.05, 0.7), (0.32, -0.55, 0.72), (0.45, -0.1, 0.2), (0.3, -0.5, 0.35))], '#d2bfa2'), 0.14)]
+    aus += [huelle([(s * 0.18, 0.2, 0.84), (s * 0.55, 0.12, 0.72), (s * 0.5, 0.48, 0.76), (s * 0.24, 0.44, 0.84), (s * 0.36, 0.3, 0.5)], '#2a1016') for s in (-1, 1)]
+    return setz(aus, ort, dreh, (g, g, g))
 
 
 def schuppen(P, nu, nv, c, hoch=0.03, lang=1.8, ton=(1.16, 0.84), spitz=None, v0=0.0, v1=1.0, glanz=0.0, rueck=None):
@@ -377,7 +423,7 @@ def quaste(liste, a, lang, c, gold=GOLD):
     """Knoten mit Fransen."""
     a = V(a)
     liste.append(gefalzt(brocken(lang * 0.16, gold, a, n=8, rau=0.0, glanz=0.7), 0.12))
-    liste.append(rohr([a - V((0, lang * 0.1, 0)), a - V((0, lang * 0.45, 0)), a - V((0, lang, 0))], [lang * 0.07, lang * 0.17, lang * 0.2], c, n=6, ton=(1.18, 0.8)))
+    liste += wehen(rohr([a - V((0, lang * 0.1, 0)), a - V((0, lang * 0.45, 0)), a - V((0, lang, 0))], [lang * 0.07, lang * 0.17, lang * 0.2], c, n=6, ton=(1.18, 0.8)), a, 0.4)
 
 
 def klaue(liste, wurzel, vor, innen, c, g, nagel, kruemm=0.3, zahl=4, daumen=1, spreiz=1.3):
@@ -387,8 +433,9 @@ def klaue(liste, wurzel, vor, innen, c, g, nagel, kruemm=0.3, zahl=4, daumen=1, 
 # ---------- 1. Häuptling Grumbasch: der Kiefer ----------
 def haeuptling():
     f = Figur(gross=1.45, schwung=0.5)
-    H, HD, HH, HK = '#77833a', '#4c5628', '#8b9642', '#a9b44e'
-    TUCH, LED, EISEN = '#c8382a', '#5a3228', '#7c6a6c'
+    H, HD, HH, HK = '#8e4c3e', '#5c3230', '#a25e4a', '#d2a58e'  # Haut der Orks, Gesicht hell wie Stein
+    TUCH, LED, EISEN = '#c8382a', '#4e2a26', '#a88c88'
+    f.r.append(kugel(0.13, HD, (0, 0.66, -0.01), (1.75, 0.85, 0.95), stufe=2))  # Becken, in dem die Schenkel drehen
     stelze(f, 0.16, 0.66, HD, EISEN, GOLD, LED, r=0.075, aus=0.05, knie=0.06, krallen=BEIN)
     # Leib: geduckt, die Brust hängt vor dem Becken
     f.r.append(fleisch([(0, 0.58, -0.03), (0, 0.7, -0.03), (0, 0.84, 0.0), (0, 1.0, 0.03), (0, 1.14, 0.03), (0, 1.26, 0.0), (0, 1.33, 0.02)],
@@ -402,46 +449,57 @@ def haeuptling():
     # Kopf: kleiner Schädel, Kiefer breiter als die Brust
     kopf = dict(k0=(0, 0.72, 0.0), k1=(0, 0.6, 0.55), k2=(0, 0.3, 0.9), k3=(0, 0.1, 0.84), b1=(0.15, 0.12, 0.96), b2=(0.46, 0.34, 0.9), b3=(0.84, 0.42, 0.4), h1=(0.46, 0.66, 0.35), t1=(0.78, 0.5, 0.1),
                 n0=(0, -0.2, 1.36), n1=(0, -0.34, 1.0), nw=(0.34, -0.3, 0.96), e1=(0.2, 0.0, 0.74), e2=(0.44, 0.12, 0.72), e3=(0.7, 0.14, 0.46), e4=(0.46, -0.1, 0.7),
-                w1=(0.9, -0.14, 0.56), w2=(0.56, -0.28, 0.84), l0=(0, -0.44, 1.02), l1=(0, -0.56, 0.98), l2=(0, -0.62, 1.46), l3=(0, -0.8, 1.6), m1=(0.86, -0.44, 1.02),
-                c0=(0, -1.42, 1.72), c1=(0, -1.6, 0.7), j1=(0.78, -1.34, 1.42), j2=(1.36, -0.76, 0.78), j3=(1.1, -0.36, 0.0), o1=(0.96, 0.05, 0.05))
-    k = maske(f.r, f.g, (0, 1.43, 0.27), 0.19, HK, '#ffd23a', neige=0.1, form=kopf, lippe='#5a2c24', schatten=HD, strich='#33361a')
+                w1=(0.94, -0.14, 0.56), w2=(0.58, -0.28, 0.84), l0=(0, -0.44, 1.02), l1=(0, -0.56, 0.98), l2=(0, -0.62, 1.56), l3=(0, -0.82, 1.74), m1=(0.96, -0.46, 1.1),
+                c0=(0, -1.5, 1.92), c1=(0, -1.66, 0.7), j1=(0.92, -1.42, 1.56), j2=(1.58, -0.72, 0.8), j3=(1.12, -0.36, 0.0), o1=(0.96, 0.05, 0.05))
+    k = maske(f.r, f.g, (0, 1.43, 0.27), 0.19, HK, '#ffd23a', neige=0.1, form=kopf, lippe='#5a2420', schatten='#8a5648', strich='#4a2622', schaedel=H)
     for s in (-1, 1):  # Hauer, untere Zähne, Ohren
-        f.r.append(rohr([k(s * 0.6, -0.62, 1.12), k(s * 0.8, -0.2, 1.42), k(s * 0.98, 0.34, 1.36), k(s * 0.86, 0.95, 1.12)], [0.042, 0.038, 0.026, 0.002], BEIN, n=5, je=2, ton=(1.05, 0.92), glanz=0.3))
-        f.r.append(rohr([k(s * 0.7, -0.42, 1.25), k(s * 0.78, -0.27, 1.37), k(s * 0.83, -0.12, 1.42)], [0.044, 0.05, 0.042], GOLD, n=6, glanz=0.9))
+        f.r.append(rohr([k(s * 0.62, -0.7, 1.2), k(s * 0.88, -0.2, 1.52), k(s * 1.16, 0.44, 1.46), k(s * 1.0, 1.25, 1.1)], [0.05, 0.05, 0.036, 0.002], BEIN, n=5, je=2, ton=(1.05, 0.92), glanz=0.3))
+        f.r.append(rohr([k(s * 0.74, -0.45, 1.36), k(s * 0.84, -0.27, 1.48), k(s * 0.91, -0.12, 1.53)], [0.054, 0.062, 0.054], GOLD, n=6, glanz=0.9))
         for x in (0.14, 0.36):
-            f.r.append(zacke(k(s * x, -0.68, 1.42 - x * 0.3), k(s * x, -0.36 + x * 0.1, 1.46 - x * 0.3), 0.021, BEIN))
-        f.r += band([k(s * 0.86, 0.1, 0.1), k(s * 1.35, 0.32, -0.15), k(s * 1.95, 0.42, -0.5)], [0.035, 0.055, 0.001], H, '#b8704a', quer=(0, 1, 0.3), first=0.4)
+            f.r.append(zacke(k(s * x, -0.72, 1.54 - x * 0.35), k(s * x, -0.32 + x * 0.1, 1.58 - x * 0.35), 0.025, BEIN))
+        f.r += band([k(s * 0.86, 0.1, 0.1), k(s * 1.35, 0.32, -0.15), k(s * 2.05, 0.5, -0.5)], [0.035, 0.058, 0.001], HK, '#b8705a', quer=(0, 1, 0.3), first=0.4)
         f.r.append(rohr([k(s * 1.42, 0.12, -0.18), k(s * 1.45, -0.06, -0.16), k(s * 1.42, -0.18, -0.18)], [0.012, 0.02, 0.012], GOLD, n=5, glanz=0.9))
     for s in (-1, 1):  # Kriegsbemalung auf Wange und Kiefer
         f.r += band([k(s * 0.34, -0.14, 0.9), k(s * 0.56, -0.24, 0.92), k(s * 0.84, -0.2, 0.68)], [0.004, 0.018, 0.012], '#c8382a', first=0.15, rand=0)
+        f.r += band([k(s * 0.5, -0.98, 1.44), k(s * 0.86, -0.94, 1.32), k(s * 1.26, -0.72, 1.0)], [0.004, 0.024, 0.004], '#b03028', first=0.12, rand=0)  # Narbenstrich am Kiefer
     # Zahnkette quer über die Brust
     kette = [(-0.27, 1.17, 0.13), (-0.12, 1.02, 0.26), (0.08, 0.92, 0.265), (0.24, 0.8, 0.14)]
     f.r.append(stab(glatt(kette, [1] * 4, 2)[0], 0.02, LED, n=4))
     for i, q in enumerate(glatt(kette, [1] * 4, 3)[0][1:-1]):
         f.r.append(zacke(q + V((0, -0.01, 0.015)), q + V((-0.02, -0.075 - 0.02 * (i % 2), 0.03)), 0.018, BEIN if i % 3 else GOLD))
     # Geflochtener Kinnbart mit Goldhülse, wächst unter dem Kiefer hervor
-    f.r.append(rohr([k(0, -1.2, 1.35), k(0, -1.55, 1.62), k(0, -1.9, 1.66), k(0, -2.25, 1.6), k(0, -2.6, 1.66)], [0.075, 0.075, 0.062, 0.05, 0.034], '#7a3a26', n=6, je=2, ring=0.13, ton=(1.14, 0.84)))
-    f.r.append(rohr([k(0, -2.42, 1.62), k(0, -2.54, 1.65), k(0, -2.66, 1.68)], [0.04, 0.056, 0.042], GOLD, n=6, glanz=0.9))
-    f.r += band([k(0, -2.6, 1.66), k(0, -2.85, 1.74), k(0, -3.25, 1.96)], [0.025, 0.055, 0.002], '#c8382a', ORANGE, first=0.5)
+    bart = [rohr([k(0, -1.3, 1.5), k(0, -1.62, 1.78), k(0, -1.95, 1.84), k(0, -2.28, 1.8), k(0, -2.6, 1.84)], [0.075, 0.075, 0.062, 0.05, 0.034], '#5a2620', n=6, je=2, ring=0.13, ton=(1.14, 0.84)),
+            rohr([k(0, -2.42, 1.8), k(0, -2.54, 1.83), k(0, -2.66, 1.86)], [0.04, 0.056, 0.042], GOLD, n=6, glanz=0.9)]
+    bart += band([k(0, -2.6, 1.84), k(0, -2.85, 1.92), k(0, -3.25, 2.14)], [0.025, 0.055, 0.002], '#c8382a', ORANGE, first=0.5)
+    f.r += wehen(bart, k(0, -1.3, 1.5), 0.25)
     # Federkamm vom Stirnreif bis in den Nacken
     f.r += raster(lambda u, t: k(math.sin((u - 0.5) * 3.5) * 0.92, 0.52 + 0.2 * (1 - t) - 0.05 * t, 0.12 + math.cos((u - 0.5) * 3.5) * 0.74), 8, 1, GOLD, BRONZE, 0.006, glanz=0.8)
     f.r += rosette(k(0, 0.56, 0.82), 0.045, GOLD, TUCH, 6)
-    for i in range(8):
-        w = 1.15 + i * 0.31
-        a = k(0, 0.42 + 0.3 * math.sin(w), 0.6 * math.cos(w) - 0.1)
-        l = 0.36 + 0.14 * math.sin(i / 7 * math.pi) + (0.06 if i > 4 else 0)
-        q = 0.02 * (1 if i % 2 else -1)
-        weg = [a, a + V((q, 0.5 * l * math.sin(w - 0.3), 0.5 * l * math.cos(w - 0.3))), a + V((q * 2, l * math.sin(w), l * math.cos(w) - 0.02)), a + V((q * 2, l * 1.22 * math.sin(w + 0.14), l * 1.22 * math.cos(w + 0.14) - 0.02))]
-        f.r += band(weg[:3], [0.03, 0.062, 0.05], TUCH if i % 2 else '#e0621c', '#f0a040', quer=(0, math.cos(w), -math.sin(w)), first=0.32, je=2)
-        f.r += band(weg[2:], [0.05, 0.001], '#f0e4c8', '#f0e4c8', quer=(0, math.cos(w), -math.sin(w)), first=0.32)
+    for reihe, zahl in ((0, 8), (1, 6), (-1, 6)):  # drei Reihen: von vorn eine Sonne, von der Seite ein Kamm
+        for i in range(zahl):
+            w = (1.15 + i * 0.31) if reihe == 0 else (1.3 + i * 0.36)
+            a = k(reihe * 0.28, 0.42 + 0.3 * math.sin(w), 0.6 * math.cos(w) - 0.1)
+            l = (0.36 + 0.14 * math.sin(i / (zahl - 1) * math.pi) + (0.06 if i > zahl - 4 else 0)) * (1 if reihe == 0 else 0.84)
+            aus = reihe * (0.62 - 0.05 * i)
+            r1, r2, r3 = (V((aus * g, math.sin(q), math.cos(q))) for g, q in ((0.7, w - 0.3), (1.0, w), (1.15, w + 0.14)))
+            weg = [a, a + r1 * 0.5 * l, a + r2 * l, a + r3 * 1.22 * l]
+            quer = V((1.3 * reihe, math.cos(w), -math.sin(w))) * (-1 if reihe > 0 else 1)  # beide Seiten zeigen außen Rot
+            fa = (TUCH, '#e0621c')[i % 2] if reihe == 0 else ('#8e2430', TUCH)[i % 2]
+            feder = band(weg[:3], [0.03, 0.062, 0.05], fa, '#f0a040', quer=quer, first=0.32, je=2)
+            feder += band(weg[2:], [0.05, 0.001], '#f0e4c8', '#f0e4c8', quer=quer, first=0.32)
+            f.r += wehen(feder, a, 0.4)
     # Gurt, Schädelschnalle, plissierter Schurz
-    f.r.append(rohr([(0, 0.64, -0.03), (0, 0.7, -0.03), (0, 0.76, -0.025)], [(0.205, 0.15), (0.225, 0.17), (0.205, 0.155)], LED, n=10, achse=(1, 0, 0)))
-    f.r += rosette((0, 0.7, 0.132), 0.08, GOLD, TUCH, 8)
-    f.r += raster(lambda u, t: V(((u - 0.5) * (0.2 + 0.07 * t), 0.66 - 0.36 * t, 0.15 + 0.05 * math.sin(t * 2.4))), 6, 2, TUCH, ORANGE, (0.008, 0.02), GOLD, 0.14)
+    f.r.append(rohr([(0, 0.64, -0.03), (0, 0.7, -0.03), (0, 0.76, -0.025)], [(0.235, 0.16), (0.255, 0.18), (0.225, 0.16)], LED, n=10, achse=(1, 0, 0)))
+    f.r += rosette((0, 0.7, 0.142), 0.08, GOLD, TUCH, 8)
+    for s in (-1, 1):  # Trophäen am Gurt
+        f.r += totenkopf((s * 0.165, 0.665, 0.125), 0.05, (0, s * 0.75, s * 0.1))
+    f.r += wehen(raster(lambda u, t: V(((u - 0.5) * (0.2 + 0.07 * t), 0.66 - 0.36 * t, 0.165 + 0.05 * math.sin(t * 2.4))), 6, 5, TUCH, ORANGE, (0.008, 0.02), GOLD, 0.14, muster=wappen(['.dxxb.', '.xqpx.', '.qbdp.', '..qp..'], '#f0a040', j0=1)), [(-0.08, 0.66, 0.16), (0, 0.66, 0.16), (0.08, 0.66, 0.16)], 0.35)
     for s in (-1, 1):
-        f.r += raster(lambda u, t, s=s: V((s * (0.2 + 0.07 * t) * math.cos((0.5 - u) * s * 1.5), 0.68 - 0.24 * t, -0.03 + (0.16 + 0.05 * t) * math.sin((0.5 - u) * s * 1.5))), 4, 1, EISEN, LED, 0.012, GOLD, 0.1, glanz=0.4)
+        f.r += raster(lambda u, t, s=s: V((s * (0.278 + 0.08 * t) * math.cos((0.5 - u) * s * 1.9), 0.7 - 0.24 * t, -0.03 + (0.185 + 0.13 * t) * math.sin((0.5 - u) * s * 1.9))), 6, 1, EISEN, LED, 0.012, GOLD, 0.1, glanz=0.4)
     # Umhang
-    f.r += raster(lambda u, t: V(((0.5 - u) * (0.5 + 0.22 * t) + 0.05 * t * t, 1.25 - 1.02 * t - 0.12 * abs(u - 0.5) * t, -0.13 - 0.2 * math.sin(t * 1.9) - 0.12 * t * t + 0.35 * (u - 0.5) ** 2)), 12, 4, '#a83026', '#e08a3a', (0.012, 0.035), GOLD, 0.1, saumbreite=0.07)
+    maul = ['.b........d.', '.xb......dx.', '.qxbdxxbdxp.', '...xxxxxx...', '...XbxxdX...', '.d.qxxxxp.b.', '.x..xXXx..x.', '.xb.xXXx.dx.', '.qxxxxxxxxp.', '..qxxxxxxp..']  # Hauerfratze der Sippe
+    f.r += wehen(raster(lambda u, t: V(((0.5 - u) * (0.5 + 0.22 * t) + 0.05 * t * t, 1.25 - 1.02 * t - 0.12 * abs(u - 0.5) * t, -0.2 - 0.14 * math.sin(t * 1.9) - 0.12 * t * t + 0.16 * (u - 0.5) ** 2)), 12, 12, '#a83026', '#e08a3a', (0.012, 0.035), GOLD, 0.1, saumbreite=0.07,
+                        muster=wappen(maul, '#f0a040', '#5c1a24', 1, uebergang(['#a83026'] * 10 + ['#74202c'] * 2))), [(x, 1.24, -0.19) for x in (-0.25, -0.12, 0, 0.12, 0.25)], 0.6)
     f.r.append(rohr([(-0.3, 1.24, 0.0), (-0.16, 1.32, -0.13), (0.0, 1.34, -0.17), (0.16, 1.32, -0.13), (0.3, 1.24, 0.0)], [0.05, 0.075, 0.085, 0.075, 0.05], '#d8c4a4', n=6, je=2, ring=0.16, ton=(1.14, 0.84)))
     # Arme
     def pranke(l, s):
@@ -450,10 +508,11 @@ def haeuptling():
     links = []
     pranke(links, -1)
     links.append(fleisch([(-0.17, -0.27, 0.0), (-0.21, -0.4, 0.05), (-0.212, -0.61, 0.13)], [0.075, 0.115, 0.075], H, n=7))
-    links.append(rohr([(-0.2, -0.38, 0.04), (-0.21, -0.45, 0.07), (-0.21, -0.55, 0.115)], [0.12, 0.118, 0.09], EISEN, n=8, c2=GOLD, glanz=0.5))
+    links.append(rohr([(-0.2, -0.38, 0.04), (-0.21, -0.45, 0.07), (-0.21, -0.55, 0.115)], [0.142, 0.146, 0.112], EISEN, n=8, glanz=0.5))
+    links.append(rohr([(-0.21, -0.53, 0.105), (-0.211, -0.552, 0.114), (-0.212, -0.575, 0.122)], [0.106, 0.122, 0.098], GOLD, n=8, glanz=0.8))
     for i in range(4):
         w = i * 1.05 + 1.6
-        links.append(zacke((-0.21 + math.cos(w) * 0.1, -0.45, 0.07 + math.sin(w) * 0.1), (-0.21 + math.cos(w) * 0.2, -0.42, 0.07 + math.sin(w) * 0.2), 0.03, BEIN))
+        links.append(zacke((-0.21 + math.cos(w) * 0.12, -0.45, 0.07 + math.sin(w) * 0.12), (-0.21 + math.cos(w) * 0.235, -0.42, 0.07 + math.sin(w) * 0.235), 0.03, BEIN))
     faust(links, (-0.215, -0.69, 0.15), 0.135, H, None, vor=(0, -1, 0.3), hoch=(-0.6, 0.2, 1), daumen=-1)
     links += schulter((-0.03, -0.02, 0), -1, 0.21, 3, EISEN, GOLD, LED, nu=8, weit=0.56, kipp=-0.25)
     for i in range(3):
@@ -466,8 +525,9 @@ def haeuptling():
     ach = V((0.24, 1, 0.1)).normalized()
     w = griff(a, p, ach, (-0.5, -0.1, -0.8), 0.03, H, g=0.17, zahl=4)
     a.append(fleisch([(0.17, -0.29, 0.0), (0.21, -0.32, 0.12), w], [0.08, 0.115, 0.07], H, n=7))
-    a.append(rohr([(0.195, -0.31, 0.09), (0.215, -0.315, 0.15), (0.235, -0.305, 0.2)], [0.115, 0.115, 0.09], LED, n=8))
-    a += raster(lambda u, t: V((0.03, -0.02, 0)) + V((math.sin(u * TAU) * (0.1 + 0.08 * t), 0.14 - 0.1 * t, math.cos(u * TAU) * (0.1 + 0.08 * t))), 12, 1, '#d8c4a4', '#a88a70', 0.014, None, 0.35, zu=True)
+    a.append(rohr([(0.195, -0.31, 0.08), (0.213, -0.318, 0.13), (0.23, -0.31, 0.18), (0.24, -0.305, 0.205)], [0.13, 0.142, 0.115, 0.1], LED, n=8, je=2))
+    a.append(rohr([(0.226, -0.311, 0.17), (0.234, -0.308, 0.19), (0.243, -0.304, 0.21)], [0.112, 0.124, 0.1], GOLD, n=8, glanz=0.8))
+    a += raster(lambda u, t: V((0.088, -0.02, -0.01)) + V((math.sin(u * TAU) * (0.115 + 0.08 * t) * (1 if u < 0.5 else 0.7), 0.155 - 0.1 * t, math.cos(u * TAU) * (0.1 + 0.08 * t))), 12, 1, '#d8c4a4', '#a88a70', 0.014, None, 0.35, zu=True)
     # Spaltaxt: ein gefalteter Halbmond
     a.append(stab([p - ach * 0.42, p, p + ach * 0.78], [0.022, 0.028, 0.026], '#6e4630', n=6))
     for t in (0.18, 0.24, 0.3):
@@ -478,14 +538,14 @@ def haeuptling():
     ax.append(rohr([(0, -0.12, 0), (0, -0.06, 0), (0, 0.07, 0), (0, 0.13, 0)], [0.036, 0.052, 0.052, 0.03], GOLD, n=6, glanz=0.8))
     ax += setz(rosette((0, 0, 0), 0.055, GOLD, TUCH, 6), (0.16, 0.02, 0.043)) + setz(rosette((0, 0, 0), 0.055, GOLD, TUCH, 6), (0.16, 0.02, -0.043), (0, math.pi, 0))
     a += setz(ax, p + ach * 0.62, (0.1, -0.5, -0.24))
-    a += band([p + ach * 0.42, p + ach * 0.42 + V((0.1, -0.1, -0.08)), p + ach * 0.42 + V((0.12, -0.3, -0.12))], [0.02, 0.045, 0.001], TUCH, ORANGE, quer=(1, 0, 0.4), je=2)
+    a += wehen(band([p + ach * 0.42, p + ach * 0.42 + V((0.1, -0.1, -0.08)), p + ach * 0.42 + V((0.12, -0.3, -0.12))], [0.02, 0.045, 0.001], TUCH, ORANGE, quer=(1, 0, 0.4), je=2), p + ach * 0.42, 0.8)
     return f
 
 
 # ---------- 2. Kriegsfürst Morgax: die Schwingen ----------
 def drachenork():
     f = Figur(gross=1.75, schwung=0.45)
-    H, P, PD, K = '#a05a44', '#6a2c38', '#4a222e', BRONZE
+    H, P, PD, K = '#b0664a', '#5a2a44', '#3c1e34', BRONZE
     HAUTV, HAUTR = '#c8321f', '#ee7a22'
     stelze(f, 0.14, 0.68, PD, P, GOLD, PD, r=0.062, aus=0.05, knie=0.06, krallen=BEIN)
     f.r.append(rohr([(0, 0.6, -0.01), (0, 0.72, -0.01), (0, 0.84, 0.0), (0, 0.98, 0.03), (0, 1.12, 0.02), (0, 1.22, 0.0), (0, 1.32, 0.05)],
@@ -496,10 +556,10 @@ def drachenork():
         y = 1.12 - 0.4 * t
         bx = 0.232 - 0.115 * max(0, t) ** 0.9 + 0.035 * math.sin(max(0, t - 0.72) * 5.5)
         return V((math.sin(w) * bx, y, 0.01 + math.cos(w) * (bx * 0.6 + 0.02)))
-    f.r += schuppen(bauch, 14, 6, [P, '#82384a'], 0.022, 1.7, spitz='#a8503c', glanz=0.35)
+    f.r += schuppen(bauch, 14, 6, [P, '#6e3450'], 0.022, 1.7, spitz='#c87838', glanz=0.35)
     for s in (-1, 1):  # Brustplatte: große ruhige Falze
         v = [(0, 1.27, 0.1), (0, 1.13, 0.225), (0, 0.95, 0.19), (s * 0.12, 1.3, 0.07), (s * 0.13, 1.12, 0.215), (s * 0.13, 0.985, 0.165), (s * 0.27, 1.26, 0.03), (s * 0.275, 1.08, 0.1)]
-        f.r += papier(v, [q if s > 0 else q[::-1] for q in ([0, 1, 4, 3], [1, 2, 5, 4], [3, 4, 7, 6], [4, 5, 7])], ['#7c3040', P, '#7c3040', P], PD, 0.02, [1.02, 0.86, 0.9, 0.78], glanz=0.5, randfarbe=GOLD)
+        f.r += papier(v, [q if s > 0 else q[::-1] for q in ([0, 1, 4, 3], [1, 2, 5, 4], [3, 4, 7, 6], [4, 5, 7])], ['#74344e', P, '#74344e', P], PD, 0.02, [1.02, 0.86, 0.9, 0.78], glanz=0.5, randfarbe=GOLD)
         f.r.append(stab([(0, 0.945, 0.2), (s * 0.13, 0.98, 0.178), (s * 0.275, 1.075, 0.108)], [0.016, 0.013, 0.008], GOLD, n=4, glanz=0.8))
         f.r.append(stab([(s * 0.03, 1.275, 0.1), (s * 0.12, 1.305, 0.08), (s * 0.27, 1.265, 0.035)], 0.012, GOLD, n=4, glanz=0.8))
         f.r += band([(s * 0.03, 1.24, -0.14), (s * 0.24, 1.2, -0.1), (s * 0.24, 1.02, -0.09), (s * 0.03, 0.86, -0.13)], [0.05, 0.075, 0.06, 0.004], P, None, quer=(0, 1, 0), first=-0.2 * s)
@@ -540,11 +600,12 @@ def drachenork():
     for s in (-1, 1):
         wurzel, buge = V((s * 0.1, 1.12, -0.13)), V((s * 0.66, 1.8, -0.42))
         enden = [V((s * 1.3, 2.36, -0.44)), V((s * 1.72, 1.66, -0.62)), V((s * 1.42, 0.92, -0.62)), V((s * 0.9, 0.5, -0.5)), V((s * 0.18, 0.6, -0.3))]
-        f.r.append(rohr([wurzel, V((s * 0.4, 1.36, -0.36)), buge], [0.05, 0.042, 0.04], PD, n=5, je=2))
-        f.r += dorn(buge, buge + V((s * -0.08, 0.26, 0.06)), 0.035, B, BD, quer=(1, 0, 0.2), first=0.6)
+        w = []  # die ganze Schwinge atmet gemeinsam
+        w.append(rohr([wurzel, V((s * 0.4, 1.36, -0.36)), buge], [0.05, 0.042, 0.04], PD, n=5, je=2))
+        w += dorn(buge, buge + V((s * -0.08, 0.26, 0.06)), 0.035, B, BD, quer=(1, 0, 0.2), first=0.6)
         for i, e in enumerate(enden[:4]):
             m = buge.lerp(e, 0.5) + V((s * 0.05, 0.05 - 0.01 * i, -0.05))
-            f.r.append(rohr([buge, m, e], [0.034, 0.022, 0.003], PD, n=4, je=2))
+            w.append(rohr([buge, m, e], [0.034, 0.022, 0.003], PD, n=4, je=2))
         for i in range(4):
             a, b = enden[i], enden[i + 1]
 
@@ -555,15 +616,19 @@ def drachenork():
                 e = a.lerp(b, x)
                 p = g0.lerp(g0 + (e - g0) * bogen, 0.02 + 0.98 * t)
                 return p + V((0, 0, -0.07 * math.sin(x * math.pi) * t))
-            f.r += raster(feld, 6, 3, [HAUTV, '#b02a20', '#8e2224'], HAUTR, (0.002, 0.026), HAUTR, 0.0, 0.01, ton=(1.14, 0.8), saumbreite=0.035)
+            glut = ['#5e1826', '#7e1e26', '#a82822', '#d8401f', '#f07424']  # zum Rand hin züngelt die Glut
+            w += raster(feld, 8, 5, glut, HAUTR, (0.002, 0.022), '#ffb848', 0.0, 0.01, ton=(1.12, 0.84), saumbreite=0.035, muster=uebergang(glut))
+        ast = [wurzel, V((s * 0.25, 1.24, -0.27)), V((s * 0.4, 1.38, -0.36)), V((s * 0.54, 1.58, -0.4)), buge]
+        f.r += wehen(w, ast, 0.5)
     # Schuppenschwanz
     schwanz = [(0, 0.76, -0.1), (0.04, 0.6, -0.34), (0.16, 0.36, -0.5), (0.4, 0.2, -0.52), (0.62, 0.26, -0.4), (0.68, 0.44, -0.3)]
-    f.r.append(rohr(schwanz, [0.075, 0.065, 0.05, 0.038, 0.024, 0.01], P, n=6, je=3, ton=(1.14, 0.84)))
-    f.r += dorn((0.67, 0.4, -0.31), (0.62, 0.68, -0.22), 0.07, HAUTV, HAUTR, quer=(1, 0.2, 0.3))
+    f.r += wehen([rohr(schwanz, [0.075, 0.065, 0.05, 0.038, 0.024, 0.01], P, n=6, je=3, ton=(1.14, 0.84))] + dorn((0.67, 0.4, -0.31), (0.62, 0.68, -0.22), 0.07, HAUTV, HAUTR, quer=(1, 0.2, 0.3)) +
+                 [z for i in range(5) for z in dorn(V(schwanz[1]).lerp(V(schwanz[2]), i / 5) + V((0, 0.045, 0)), V(schwanz[1]).lerp(V(schwanz[2]), i / 5) + V((0, 0.13 - i * 0.008, -0.05)), 0.024, BEIN, '#b89a80', quer=(0, 0.3, 1), first=0.5)], schwanz[0], 0.45)
     # Gurt und Schurz
     f.r.append(rohr([(0, 0.68, -0.01), (0, 0.72, -0.01), (0, 0.77, -0.005)], [(0.16, 0.12), (0.175, 0.135), (0.15, 0.115)], '#3e2226', n=10, achse=(1, 0, 0)))
     f.r += rosette((0, 0.72, 0.125), 0.06, GOLD, HAUTV, 6)
-    f.r += raster(lambda u, t: V(((u - 0.5) * (0.15 + 0.08 * t), 0.69 - 0.42 * t, 0.12 + 0.05 * math.sin(t * 2.4))), 6, 2, HAUTV, HAUTR, (0.006, 0.018), GOLD, 0.2)
+    f.r += wehen(raster(lambda u, t: V(((u - 0.5) * (0.15 + 0.08 * t), 0.69 - 0.42 * t, 0.135 + 0.05 * math.sin(t * 2.4))), 6, 5, HAUTV, HAUTR, (0.006, 0.018), GOLD, 0.2,
+                        muster=wappen(['..db..', '.dxxb.', '.qxxp.', '..qp..'], '#f8a83c', j0=1)), [(-0.07, 0.69, 0.13), (0, 0.69, 0.13), (0.07, 0.69, 0.13)], 0.35)
     for s in (-1, 1):
         f.r += schuppen(lambda u, t, s=s: V((s * (0.15 + 0.1 * t) * math.cos((0.5 - u) * s * 2.0), 0.72 - 0.26 * t, -0.01 + (0.12 + 0.13 * t) * math.sin((0.5 - u) * s * 2.0))), 4, 3, P, 0.02, 1.5, spitz=K, glanz=0.35, rueck=PD)
 
@@ -597,9 +662,9 @@ def drachenork():
 
 # ---------- 3. Hrimla: der Eissturm auf der Schulter ----------
 def frostriesin():
-    f = Figur(gross=1.7, schwung=0.3)
+    f = Figur(gross=1.7, schwung=0.2)
     H, KL, KD, W, T = '#98bcec', '#4a86cc', '#365fa4', '#a6ceff', '#70b4f0'
-    stelze(f, 0.09, 0.74, '#7fa6d4', '#7cb0ec', '#a6d8ff', '#3f74ba', r=0.045, aus=0.02, knie=0.05)
+    trippel(f, 0.085, 0.3, '#3f74ba', '#c4e8ff', '#2c5296', vor=0.13)
     m = f.r
     # Leib in S-Linie, Mieder aus Faltschuppen
     leib2 = [(0.0, 0.72, 0.0), (0.02, 0.8, -0.005), (0.015, 0.93, 0.0), (-0.005, 1.07, 0.025), (-0.01, 1.18, 0.02), (0.0, 1.25, 0.0), (0.0, 1.43, 0.03)]
@@ -619,29 +684,36 @@ def frostriesin():
     for s in (-1, 1):
         m.append(gefalzt(huelle([(s * 0.015 - 0.01, 1.14, 0.09), (s * 0.02 - 0.01, 1.04, 0.11), (s * 0.115 - 0.01, 1.05, 0.085), (s * 0.13 - 0.01, 1.13, 0.05), (s * 0.064 - 0.01, 1.085, 0.142), (s * 0.06, 1.09, 0.0)], '#3a68b0', glanz=0.5), 0.1))
     f.g.append(gefalzt(kristall_k(0.02, 0.075, '#48c0f4', (-0.01, 1.155, 0.125), n=4), 0.3))
-    # Rock: drei Bahnen Plissee, vorn geschlitzt, hinten Schleppe
+    # Rock: drei geschlossene Bahnen Plissee, hinten Schleppe, vorn für die Schuhspitzen gelüpft
     def rock(u, t, r0, r1, y0, y1, schlepp):
-        w = (0.09 + u * 0.82) * TAU
+        w = u * TAU
         r = r0 + (r1 - r0) * max(0, t) ** 1.35
-        c = -math.cos(w)
-        return V((math.sin(w) * r + 0.015 * (1 - t), y0 + (y1 - y0) * t, math.cos(w) * r * 0.86 - schlepp * t * t * max(0, c)))
-    m += raster(lambda u, t: rock(u, t, 0.13, 0.36, 0.8, 0.03, 0.34), 26, 4, ['#2c5296', KD, KD, KL], T, (0.006, 0.024), '#9cd0ff', 0.0, saumbreite=0.035)
-    m += raster(lambda u, t: rock(u, t, 0.135, 0.27, 0.82, 0.36, 0.12), 20, 2, ['#3f74ba', KL], W, (0.006, 0.02), '#9cd0ff', 0.1, saumbreite=0.06)
-    m += raster(lambda u, t: rock(u, t, 0.142, 0.2, 0.84, 0.62, 0.02), 14, 1, '#5c9ae0', W, (0.006, 0.014), W, 0.16, saumbreite=0.12)
+        c = math.cos(w)
+        return V((math.sin(w) * r + 0.015 * (1 - t), y0 + (y1 - y0) * t + 0.035 * max(0, c) ** 3 * t * t, c * r * 0.88 - schlepp * t * t * max(0, -c)))
+    eis = ['#2c5296', '#2c5296', KD, KD, KL, '#6aa8e4']
+    kleid = raster(lambda u, t: rock(u, t, 0.13, 0.37, 0.8, 0.03, 0.34), 32, 6, eis, T, (0.006, 0.02), '#d4f0ff', 0.0, zu=True, saumbreite=0.035, muster=uebergang(eis))
+    kleid += raster(lambda u, t: rock(u, t, 0.14, 0.29, 0.82, 0.36, 0.13), 24, 3, ['#3f74ba', '#3f74ba', KL], W, (0.006, 0.018), '#c4e8ff', 0.12, zu=True, saumbreite=0.06, muster=uebergang(['#3f74ba', '#3f74ba', KL]))
+    kleid += raster(lambda u, t: rock(u, t, 0.147, 0.215, 0.84, 0.62, 0.03), 18, 1, '#5c9ae0', W, (0.006, 0.014), W, 0.16, zu=True, saumbreite=0.12)
+    # Vorderbahn mit Schneestern
+    stern = ['....db....', '....qp....', '....db....', '...dxxb...', '..dxXXxb..', '..qxXXxp..', '...qxxp...', '....qp....', '....db....', '....qp....']
+    kleid += raster(lambda u, t: rock((u - 0.5) * (0.17 + 0.05 * t), t, 0.165, 0.375, 0.8, 0.12, 0) + V((0, 0, 0.012)), 10, 16, '#5f9fe4', W, (0.003, 0.008), '#c4e8ff', 0.06, saumbreite=0.05, ton=(1.06, 0.93), muster=wappen(stern, '#b4e2ff', '#2c5296', 3))
+    taille = [V((math.sin(i / 10 * TAU) * 0.15, 0.82, math.cos(i / 10 * TAU) * 0.13)) for i in range(10)]
+    m += wehen(kleid, taille, 0.4)
     m.append(rohr([(0.02, 0.8, 0), (0.02, 0.825, 0), (0.02, 0.85, 0)], [(0.148, 0.118), (0.158, 0.128), (0.142, 0.114)], '#8cccff', n=12, achse=(1, 0, 0), glanz=0.8, ton=(1.12, 0.88)))
     m += rosette((0.018, 0.83, 0.13), 0.06, '#8cccff', '#48c0f4', 6)
-    # Schärpe
-    m += band([(0.02, 0.82, 0.12), (0.03, 0.6, 0.2), (0.0, 0.38, 0.22), (0.05, 0.16, 0.3)], [0.02, 0.045, 0.05, 0.001], T, W, first=0.35, je=2)
+    for s in (-1, 1):  # Schärpenenden links und rechts der Vorderbahn
+        m += wehen(band([(0.02 + s * 0.05, 0.83, 0.13), (0.02 + s * 0.13, 0.62, 0.2), (0.02 + s * 0.17, 0.42, 0.27), (0.02 + s * 0.24, 0.2, 0.34)], [0.014, 0.034, 0.038, 0.001], T, W, first=0.35, je=2), (0.02 + s * 0.05, 0.83, 0.13), 0.6)
     # Gesicht
     form = dict(n0=(0, -0.2, 1.0), nw=(0.11, -0.28, 0.79), c0=(0, -1.12, 0.8), c1=(0, -1.0, 0.36), j1=(0.15, -1.04, 0.7), j2=(0.46, -0.6, 0.3), w1=(0.68, -0.06, 0.42), w2=(0.34, -0.3, 0.66), m1=(0.2, -0.56, 0.68), b2=(0.42, 0.36, 0.72), b3=(0.74, 0.46, 0.3), e3=(0.64, 0.24, 0.38), l0=(0, -0.47, 0.87))
     k = maske(m, f.g, (0, 1.47, 0.06), 0.125, '#b8d4fa', '#28b8f0', neige=-0.04, form=form, lippe='#5a7cc0', schatten='#7c9ccc', strich='#3c5a94')
     # Haar: Strähnen nach hinten, eine lange nach vorn über die rechte Schulter
-    m += raster(lambda u, t: k((0.5 - u) * (1.3 + 1.2 * t), 0.95 - 5.6 * t - 0.6 * math.cos((u - 0.5) * 3) * t, -0.35 - 1.1 * math.sin(t * 1.7) + 1.1 * (u - 0.5) ** 2 * (1 - t)), 10, 4, W, T, (0.005, 0.02), None, 0.1)
+    haar = ['#dcecff', W, W, W, T, T]
+    m += wehen(raster(lambda u, t: k((0.5 - u) * (1.3 + 1.2 * t), 0.95 - 5.6 * t - 0.6 * math.cos((u - 0.5) * 3) * t, -0.3 - 0.62 * min(1, max(0, t) * 6) ** 0.6 - 0.75 * math.sin(t * 1.7) + 1.1 * (u - 0.5) ** 2 * (1 - t)), 12, 6, haar, T, (0.005, 0.02), None, 0.1, muster=uebergang(haar)), [k(x, 0.4, -0.5) for x in (-0.6, 0, 0.6)], 0.45)
     m += band([k(-0.6, 0.72, 0.3), k(-0.84, 0.3, 0.14), k(-0.92, -0.9, -0.1), k(-1.05, -1.9, 0.0)], [0.03, 0.042, 0.034, 0.001], W, T, quer=(0, 0, 1), first=0.35, je=2)
     zopf = [k(0.75, 0.3, 0.2), k(0.95, -0.7, 0.35), (0.12, 1.26, 0.12), (0.105, 1.08, 0.17), (0.1, 0.9, 0.16), (0.12, 0.72, 0.2)]
-    m.append(rohr(zopf, [0.03, 0.036, 0.036, 0.034, 0.028, 0.012], W, n=5, je=3, ring=0.16, ton=(1.08, 0.86)))
-    m.append(rohr([(0.112, 0.8, 0.178), (0.117, 0.76, 0.188), (0.12, 0.72, 0.2)], [0.024, 0.032, 0.022], '#7cc8f0', n=6, glanz=0.8))
-    m += dorn((0.12, 0.73, 0.2), (0.13, 0.58, 0.22), 0.032, W, T)
+    flechte = [rohr(zopf, [0.03, 0.036, 0.036, 0.034, 0.028, 0.012], W, n=5, je=3, ring=0.16, ton=(1.08, 0.86))]
+    flechte.append(rohr([(0.112, 0.8, 0.178), (0.117, 0.76, 0.188), (0.12, 0.72, 0.2)], [0.024, 0.032, 0.022], '#7cc8f0', n=6, glanz=0.8))
+    m += wehen(flechte + dorn((0.12, 0.73, 0.2), (0.13, 0.58, 0.22), 0.032, W, T), zopf[:3], 0.18)
     # Stirnreif und Krone aus Eisnadeln
     m += raster(lambda u, t: k(math.sin((u - 0.5) * 4) * 0.8, 0.62 + 0.2 * (1 - t) - 0.12 * math.cos((u - 0.5) * 4), 0.05 + math.cos((u - 0.5) * 4) * 0.72), 10, 1, '#8fd0f4', T, 0.006, glanz=0.8)
     for i in range(9):
@@ -653,11 +725,13 @@ def frostriesin():
     m += raster(lambda u, t: V((0, 1.24, 0)) + V((math.sin(u * TAU) * (0.075 + 0.12 * t), 0.05 - 0.05 * t + 0.05 * max(0, -math.cos(u * TAU)) * t, math.cos(u * TAU) * (0.06 + 0.085 * t))), 18, 1, W, T, 0.012, T, 0.2, zu=True)
     # Der Eissturm: Kristalle brechen aus der linken Schulter
     o = V((-0.16, 1.2, -0.06))
-    for i, (w, l, r, z) in enumerate(((78, 0.5, 0.06, -0.24), (96, 0.8, 0.085, -0.2), (113, 1.16, 0.12, -0.16), (131, 0.92, 0.1, -0.06), (147, 1.02, 0.105, -0.2), (163, 0.72, 0.085, 0.0), (180, 0.78, 0.085, -0.16), (198, 0.5, 0.065, -0.05),
-                                        (122, 0.56, 0.08, 0.16), (155, 0.48, 0.075, 0.2), (105, 0.42, 0.06, 0.12), (218, 0.36, 0.05, -0.1))):
+    # drei Fächer hintereinander: auch von der Seite eine Woge aus Eis
+    for i, (w, l, r, z) in enumerate(((84, 0.62, 0.075, -0.75), (102, 0.86, 0.09, -0.8), (124, 0.96, 0.1, -0.85), (148, 0.82, 0.09, -0.8), (174, 0.6, 0.075, -0.75),
+                                      (96, 0.82, 0.085, -0.3), (113, 1.18, 0.125, -0.26), (131, 1.0, 0.11, -0.2), (149, 1.04, 0.11, -0.28), (168, 0.76, 0.09, -0.2), (190, 0.58, 0.07, -0.2),
+                                      (143, 0.56, 0.075, 0.3), (163, 0.6, 0.08, 0.36), (184, 0.44, 0.06, 0.3), (108, 0.42, 0.055, 0.08), (218, 0.36, 0.05, -0.1))):
         d = V((math.cos(math.radians(w)), math.sin(math.radians(w)), z)).normalized()
         q = o + d * 0.03
-        m.append(splitter(q, o + d * l, r, ('#74b8f4', '#8cccff', '#4c90e0')[i % 3], n=6, platt=0.6, glanz=0.95, stark=0.3))
+        m.append(splitter(q, o + d * l, r, ('#74b8f4', '#a4dcff', '#4c90e0')[i % 3], n=6, platt=0.85, glanz=0.95, stark=0.3))
     for w, l, z in ((118, 0.62, 0.02), (150, 0.55, 0.05), (90, 0.4, 0.0)):
         d = V((math.cos(math.radians(w)), math.sin(math.radians(w)), z + 0.22)).normalized()
         f.g.append(splitter(o + d * 0.1, o + d * l, 0.03, '#48c0f4', n=4))
@@ -667,7 +741,7 @@ def frostriesin():
     links = [fleisch([(0, 0, 0), (-0.1, -0.2, -0.01), (-0.16, -0.32, 0.02), (-0.25, -0.38, 0.14), (-0.33, -0.36, 0.26)], [0.042, 0.042, 0.03, 0.036, 0.02], H, n=6)]
     links.append(rohr([(-0.2, -0.35, 0.08), (-0.25, -0.38, 0.14), (-0.31, -0.37, 0.225)], [0.036, 0.044, 0.034], '#8fd0f4', n=6, glanz=0.8))
     hand(links, (-0.33, -0.36, 0.26), (-0.4, 0.2, 1), (0.2, 1, 0), H, g=0.09, kruemm=0.2, zahl=4, daumen=-1, spreiz=1.3, nagel='#e8f8ff')
-    links += raster(lambda u, t: V((-0.02, 0.02, 0)) + V((math.sin(u * TAU) * (0.05 + 0.05 * t), 0.02 - 0.15 * t, math.cos(u * TAU) * (0.05 + 0.05 * t))), 12, 1, '#3a68b0', W, 0.01, T, 0.2, zu=True, saumbreite=0.16)
+    links += raster(lambda u, t: V((-0.035, 0.02, 0)) + V((math.sin(u * TAU) * (0.05 + 0.05 * t), 0.02 - 0.15 * t, math.cos(u * TAU) * (0.05 + 0.05 * t))), 12, 1, '#3a68b0', W, 0.01, T, 0.2, zu=True, saumbreite=0.16)
     m += [x.um((-0.16, 1.2, 0)) for x in links]
     f.g.append(gefalzt(kristall_k(0.05, 0.17, '#48c0f4', (-0.56, 1.03, 0.4), (0.2, 0, 0.2), n=6), 0.3))
     for i in range(4):
@@ -680,7 +754,7 @@ def frostriesin():
     w = griff(a, p, ach, (-0.6, 0.2, -0.7), 0.018, H, g=0.09, zahl=4, nagel='#e8f8ff')
     a.append(fleisch([(0, 0, 0), (0.1, -0.18, -0.03), (0.16, -0.33, -0.01), (0.2, -0.38, 0.08), w], [0.042, 0.042, 0.03, 0.036, 0.02], H, n=6))
     a.append(rohr([(0.17, -0.345, 0.02), (0.195, -0.375, 0.07), (0.21, -0.39, 0.12)], [0.034, 0.044, 0.034], '#8fd0f4', n=6, glanz=0.8))
-    a += raster(lambda u, t: V((0.02, 0.02, 0)) + V((math.sin(u * TAU) * (0.05 + 0.05 * t), 0.02 - 0.15 * t, math.cos(u * TAU) * (0.05 + 0.05 * t))), 12, 1, '#3a68b0', W, 0.01, T, 0.2, zu=True, saumbreite=0.16)
+    a += raster(lambda u, t: V((0.04, 0.02, 0)) + V((math.sin(u * TAU) * (0.05 + 0.05 * t) * (1 if u < 0.5 else 0.8), 0.02 - 0.15 * t, math.cos(u * TAU) * (0.05 + 0.035 * t))), 12, 1, '#3a68b0', W, 0.01, T, 0.2, zu=True, saumbreite=0.16)
     a.append(rohr([p - ach * 0.74, p - ach * 0.3, p, p + ach * 0.5, p + ach * 0.82], [0.004, 0.016, 0.017, 0.016, 0.02], '#a4d0f8', n=5, je=2, glanz=0.8))
     sp = p + ach * 0.8
     a.append(splitter(sp - ach * 0.04, sp + ach * 0.5, 0.075, '#7cc0f8', n=6, glanz=0.95, bauch=0.3))
@@ -688,16 +762,19 @@ def frostriesin():
         a.append(splitter(sp, sp + V((s * 0.17, 0.17, 0)), 0.034, '#94d0fc', n=5))
         a.append(splitter(sp, sp + V((s * 0.12, -0.12, 0)), 0.026, '#7fbcf0', n=5))
     f.ga.append(splitter(sp + ach * 0.02 + V((0.16, 1.2, 0.06)), sp + ach * 0.32 + V((0.16, 1.2, 0.06)), 0.026, '#48c0f4', n=4))
-    a += band([sp - ach * 0.08, sp + V((0.08, -0.2, -0.06)), sp + V((0.06, -0.38, -0.02)), sp + V((0.14, -0.56, -0.1))], [0.012, 0.035, 0.03, 0.001], KL, W, je=2)
+    a += wehen(band([sp - ach * 0.08, sp + V((0.08, -0.2, -0.06)), sp + V((0.06, -0.38, -0.02)), sp + V((0.14, -0.56, -0.1))], [0.012, 0.035, 0.03, 0.001], KL, W, je=2), sp - ach * 0.08, 0.9)
     return f
 
 
 # ---------- 4. Sturmtitan Aeron: der Hammer ----------
 def titan():
-    f = Figur(gross=1.7, schwung=0.4)
+    f = Figur(gross=1.7, schwung=0.32)
     P, PD, B, BD, H = '#dcd8f0', '#a8a2d0', '#4c58a8', '#353c7c', '#8e9ad4'
     BL = '#e8a020'
-    stelze(f, 0.17, 0.7, BD, P, GOLD, B, r=0.075, aus=0.05, knie=0.05)
+    f.r.append(kugel(0.13, BD, (0, 0.69, 0), (1.6, 0.85, 1.0), stufe=2))  # Becken: die Schenkel drehen in seiner Pfanne
+    for s in (-1, 1):  # Schulterpfanne: gepolsterter Kragen vom Hals bis unter die Schulterbahnen
+        f.r.append(rohr([(s * 0.08, 1.27, -0.01), (s * 0.18, 1.265, -0.01), (s * 0.27, 1.23, 0), (s * 0.35, 1.2, 0)], [0.085, 0.118, 0.14, 0.13], B, n=8, je=2))
+    stelze(f, 0.152, 0.7, BD, P, GOLD, B, r=0.075, aus=0.05, knie=0.05)
     m = f.r
     m.append(rohr([(0, 0.62, 0), (0, 0.74, 0), (0, 0.88, 0.0), (0, 1.04, 0.03), (0, 1.2, 0.02), (0, 1.3, 0.0), (0, 1.4, 0.03)],
                   [(0.13, 0.1), (0.18, 0.13), (0.15, 0.115), (0.24, 0.145), (0.28, 0.13), (0.16, 0.12), (0.07, 0.07)], B, n=8, achse=(1, 0, 0)))
@@ -711,26 +788,30 @@ def titan():
         m.append(stab([(s * 0.045, 1.09, 0.262), (s * 0.17, 1.12, 0.26), (s * 0.31, 1.065, 0.16)], [0.004, 0.012, 0.004], GOLD, n=4, glanz=0.8))
     f.g.append(gefalzt(kristall_k(0.055, 0.2, BL, (0, 1.09, 0.275), n=4), 0.3))
     # Kusazuri: hängende Panzerbahnen
-    m.append(rohr([(0, 0.77, 0), (0, 0.81, 0), (0, 0.86, 0)], [(0.18, 0.135), (0.195, 0.15), (0.17, 0.13)], '#40315c', n=10, achse=(1, 0, 0)))
-    m += rosette((0, 0.81, 0.145), 0.07, GOLD, BL, 8)
-    for i in range(7):
-        w = (i - 3) * 0.72
+    m.append(rohr([(0, 0.77, 0), (0, 0.81, 0), (0, 0.86, 0)], [(0.245, 0.195), (0.262, 0.212), (0.2, 0.155)], '#40315c', n=10, achse=(1, 0, 0)))
+    m += rosette((0, 0.81, 0.205), 0.07, GOLD, BL, 8)
+    for i in range(9):  # neun Bahnen rundum, jede zweite liegt über den Nachbarn
+        w = (i - 4) * TAU / 9
         for j in range(3):
-            def Q(u, t, w=w, j=j):
-                a2 = w + (u - 0.5) * 0.62
-                r = 0.19 + 0.034 * j + 0.055 * t
-                return V((math.sin(a2) * r * 1.05, 0.79 - 0.095 * j - 0.115 * t, math.cos(a2) * r * 0.86))
+            def Q(u, t, w=w, j=j, i=i):
+                a2 = w + (u - 0.5) * 0.76
+                r = 0.225 + 0.031 * j + 0.062 * t + 0.012 * (i % 2)
+                return V((math.sin(a2) * r * 1.1, 0.79 - 0.095 * j - 0.115 * t, math.cos(a2) * r * 0.88))
             m += raster(Q, 2, 1, (P, B, P)[j], BD, 0.008, GOLD, 0.0, 0.01, saumbreite=0.22, glanz=0.4)
     # Kopf
     form = dict(c0=(0, -0.96, 0.86), j1=(0.36, -0.9, 0.72), j2=(0.64, -0.6, 0.3), b2=(0.42, 0.32, 0.8), b3=(0.74, 0.44, 0.38), b1=(0.13, 0.12, 0.9), nw=(0.2, -0.32, 0.8), n0=(0, -0.26, 1.12))
-    k = maske(m, f.g, (0, 1.5, 0.07), 0.135, H, '#f0b030', neige=0.03, form=form, lippe='#5a62a0', strich=P)
+    k = maske(m, f.g, (0, 1.5, 0.07), 0.135, H, '#f0b030', neige=0.03, form=form, lippe='#5a62a0', strich=P, schaedel=BD)
     # Wolkenbart in Locken aus gefalzten Bahnen
-    for i, (x, l, b) in enumerate(((0, 0.46, 0.05), (-0.3, 0.38, 0.045), (0.3, 0.36, 0.045), (-0.55, 0.26, 0.036), (0.55, 0.28, 0.036))):
+    bart = []
+    for i, (x, l, b) in enumerate(((-0.16, 0.42, 0.05), (0.16, 0.44, 0.05), (0, 0.42, 0.058), (-0.34, 0.4, 0.05), (0.34, 0.37, 0.05), (-0.58, 0.28, 0.04), (0.58, 0.3, 0.04), (-0.74, 0.18, 0.03), (0.74, 0.19, 0.03))):
         a0 = k(x, -0.62 + 0.25 * abs(x), 0.86 - 0.5 * abs(x))
         s = 1 if x > 0 else -1 if x < 0 else 0.4
-        m += band([a0, a0 + V((s * 0.02, -l * 0.35, 0.07)), a0 + V((s * 0.05, -l * 0.75, 0.05)), a0 + V((s * 0.02 + 0.03, -l, 0.11))], [b * 0.7, b, b * 0.75, 0.001], '#f4f0ff', PD, first=0.5, je=2)
+        vor = 0.018 if i == 2 else 0.0
+        bart += band([a0, a0 + V((s * 0.02, -l * 0.35, 0.07 + vor)), a0 + V((s * 0.05, -l * 0.75, 0.06 + vor)), a0 + V((s * 0.02 + 0.03, -l, 0.12 + vor))], [b * 0.7, b, b * 0.75, 0.001], ('#f4f0ff', '#dcd6f4')[i < 2], PD, first=0.5, je=2)
     for s in (-1, 1):  # Schnurrbart
-        m += band([k(s * 0.05, -0.4, 0.98), k(s * 0.5, -0.5, 0.95), k(s * 0.95, -0.95, 0.8), k(s * 1.25, -0.7, 0.7)], [0.016, 0.026, 0.02, 0.001], '#f4f0ff', PD, quer=(0, 1, 0), first=0.5, je=2)
+        bart += band([k(s * 0.05, -0.4, 0.98), k(s * 0.5, -0.5, 0.95), k(s * 0.95, -0.95, 0.8), k(s * 1.25, -0.7, 0.7)], [0.016, 0.026, 0.02, 0.001], '#f4f0ff', PD, quer=(0, 1, 0), first=0.5, je=2)
+    m += wehen(bart, [k(x, -0.6, 0.8) for x in (-0.6, -0.3, 0, 0.3, 0.6)], 0.25)
+    for s in (-1, 1):
         # Helmflügel (Fukigaeshi) und Nackenschutz
         m += raster(lambda u, t, s=s: k(s * (0.72 + 0.6 * (u if s > 0 else 1 - u)), 0.7 - 0.9 * t + 0.35 * (u if s > 0 else 1 - u), 0.35 - 0.45 * (u if s > 0 else 1 - u)), 2, 1, P, GOLD, 0.006, GOLD, 0.0, 0.012, saumbreite=0.18, glanz=0.5)
     m += raster(lambda u, t: k(math.sin((u - 0.5) * 6.0) * (0.72 + 0.02 * t), 1.12 - 0.55 * t, -0.06 + math.cos((u - 0.5) * 6.0) * (0.74 + 0.04 * t) if t > 0 else 0), 12, 1, B, BD, 0.008, GOLD, 0.0, 0.012, saumbreite=0.25)
@@ -740,11 +821,13 @@ def titan():
     # Stirnzier: Blitzgeweih
     for s in (-1, 1):
         weg = [k(s * 0.1, 0.98, 0.72), k(s * 0.7, 1.5, 0.62), k(s * 0.62, 1.95, 0.55), k(s * 1.35, 2.6, 0.45), k(s * 1.3, 3.5, 0.3)]
-        m += band(weg, [0.035, 0.062, 0.052, 0.045, 0.001], '#ffd048', '#d8902c', quer=(1, -s * 0.6, 0), first=0.35, glanz=0.9)
+        m.append(rohr(weg, [(0.035, 0.03), (0.062, 0.042), (0.054, 0.04), (0.046, 0.034), (0.001, 0.001)], '#ffc840', n=4, achse=(1, -s * 0.6, 0), ton=(1.12, 0.86), glanz=0.9))
     f.g.append(gefalzt(kristall_k(0.032, 0.12, BL, k(0, 1.08, 0.78), n=4), 0.3))
     # Umhang
     m.append(rohr([(-0.25, 1.25, -0.06), (-0.12, 1.31, -0.13), (0.12, 1.31, -0.13), (0.25, 1.25, -0.06)], [0.03, 0.042, 0.042, 0.03], GOLD, n=6, je=2, glanz=0.7))
-    m += raster(lambda u, t: V(((0.5 - u) * (0.46 + 0.34 * t) - 0.08 * t * t, 1.3 - 1.16 * t - 0.1 * abs(u - 0.5) * t, -0.14 - 0.24 * math.sin(t * 1.8) - 0.16 * t * t + 0.35 * (u - 0.5) ** 2)), 14, 4, [B, B, '#434e9a', BD], '#e4b04a', (0.012, 0.036), GOLD, 0.08, saumbreite=0.06)
+    blitz = ['.....dxxxp....', '....dxxxp.....', '...dxxxp......', '...xxxxxxp....', '.....dxxp.....', '....dxxp......', '....xxp.......', '....xp........', '....p.........']
+    wolke = uebergang([B] * 10 + ['#6c78c8', '#a8a2d0'])
+    m += wehen(raster(lambda u, t: V(((0.5 - u) * (0.46 + 0.34 * t) - 0.08 * t * t, 1.3 - 1.16 * t - 0.1 * abs(u - 0.5) * t, -0.14 - 0.24 * math.sin(t * 1.8) - 0.16 * t * t + 0.35 * (u - 0.5) ** 2)), 14, 12, B, '#e4b04a', (0.012, 0.034), GOLD, 0.08, saumbreite=0.06, muster=wappen(blitz, '#ffc840', None, 1, wolke)), [(x, 1.29, -0.14) for x in (-0.22, -0.11, 0, 0.11, 0.22)], 0.6)
 
     def arm2(l, s):
         l += schulter((s * 0.02, -0.02, 0), s, 0.24, 3, P, GOLD, B, nu=8, weit=0.56, kipp=-0.2, c2=B, glanz=0.5)
@@ -815,10 +898,9 @@ def hammerkopf(P, PD, BL):
             f2 = [q[::-1] for q in f2]
         a.append(gefalzt(Form(v, f2, P, glanz=0.7), 0.16))
         g.append(gefalzt(kristall_k(0.06, 0.12, BL, (s * (B + 0.03), 0, 0), (0, 0, math.pi / 2), n=4), 0.3))
-        # Blitz-Runen auf den Breitseiten
+        # Lichtrauten auf den Breitseiten
         for sz in (-1, 1):
-            x0 = s * 0.25
-            g += band([(x0 + 0.03, 0.13, sz * (T - 0.018)), (x0 - 0.035, 0.01, sz * (T - 0.012)), (x0 + 0.035, 0.0, sz * (T - 0.012)), (x0 - 0.03, -0.13, sz * (T - 0.018))], [0.003, 0.02, 0.02, 0.002], BL, quer=(1, 0, 0), first=0.2, rand=0)
+            g.append(gefalzt(huelle([(s * 0.25 + x, y, sz * z) for x, y, z in ((0, 0.12, T - 0.03), (0, -0.12, T - 0.03), (0.055, 0, T - 0.03), (-0.055, 0, T - 0.03), (0, 0, T + 0.005))], BL, weich=1), 0.3))
     a.append(gefalzt(dreh_profil([(0.085, 0.0), (0.07, 0.03), (0.035, 0.05), (0.05, 0.08), (0.003, 0.17)], 6, GOLD, glanz=0.8), 0.16).um((0, HO * 0.82, 0)))
     a.append(rohr([(0, -HO - 0.06, 0), (0, -HO + 0.02, 0), (0, -HO + 0.08, 0)], [0.06, 0.08, 0.06], GOLD, n=6, glanz=0.8))
     return a, g
@@ -826,9 +908,9 @@ def hammerkopf(P, PD, BL):
 
 # ---------- 5. Nachtkönigin Vyrr: die Mondsichel ----------
 def koenigin():
-    f = Figur(gross=1.45, schwung=0.22)
+    f = Figur(gross=1.45, schwung=0.18)
     N, L, M, R, H = '#3f2a68', '#6c3a94', '#a8489c', '#e088c8', '#dcc8dc'
-    stelze(f, 0.08, 0.7, N, L, GOLD, N, r=0.036, aus=0.01, knie=0.03)
+    trippel(f, 0.085, 0.28, L, GOLD, N, vor=0.17)
     m = f.r
     le = [(0.0, 0.7, 0.0), (0.02, 0.78, 0.0), (0.012, 0.9, 0.005), (-0.004, 1.02, 0.03), (-0.008, 1.11, 0.02), (0, 1.17, 0.0), (0, 1.3, 0.03)]
     ra = [(0.1, 0.09), (0.115, 0.09), (0.062, 0.052), (0.098, 0.08), (0.108, 0.068), (0.045, 0.04), (0.03, 0.03)]
@@ -844,18 +926,23 @@ def koenigin():
     def rock(u, t, r0, r1, y0, y1, sch=0.0, w0=0.0, wb=1.0):
         w = (w0 + u * wb) * TAU
         r = r0 + (r1 - r0) * (0.25 * t + 0.75 * max(0, t) ** 2.2)
-        return V((math.sin(w) * r + 0.02 * (1 - t), y0 + (y1 - y0) * t, math.cos(w) * r * 0.9 - sch * t ** 2 * max(0, -math.cos(w))))
-    m += raster(lambda u, t: rock(u, t, 0.1, 0.4, 0.79, 0.02, 0.22), 28, 5, [N, N, '#4a2f78', L, M], M, (0.005, 0.026), GOLD, 0.0, zu=True, saumbreite=0.045)
-    m += raster(lambda u, t: rock(u, 0.6 * t, 0.112, 0.43, 0.8, 0.02, 0.22) + V((math.sin(u * TAU), 0, math.cos(u * TAU))) * (0.012 + 0.02 * t), 20, 3, [L, L, '#7e429e'], R, (0.004, 0.022), R, 0.3, zu=True, saumbreite=0.07)
+        return V((math.sin(w) * r + 0.02 * (1 - t), y0 + (y1 - y0) * t + 0.035 * max(0, math.cos(w)) ** 3 * t ** 4, math.cos(w) * r * 0.9 - sch * t ** 2 * max(0, -math.cos(w))))
+    nacht = ['#34225a', N, N, '#54307e', L, '#8a3e9a', M]
+    kleid = raster(lambda u, t: rock(u, t, 0.1, 0.4, 0.79, 0.02, 0.22), 32, 7, nacht, M, (0.005, 0.024), GOLD, 0.0, zu=True, saumbreite=0.045, muster=uebergang(nacht))
+
+    def sterne(i, j):  # Rautensterne im Überwurf
+        return wappen(['.db.', '.qp.'], '#ffc860', None, 2 if (i // 4) % 2 else 1)(i % 4, j) if j < 5 else None
+    kleid += raster(lambda u, t: rock(u, 0.6 * t, 0.112, 0.43, 0.8, 0.02, 0.22) + V((math.sin(u * TAU), 0, math.cos(u * TAU))) * (0.012 + 0.02 * t), 24, 6, [L, L, L, '#7e429e'], R, (0.004, 0.02), R, 0.3, zu=True, saumbreite=0.07, muster=sterne)
+    m += wehen(kleid, [V((0.02 + math.sin(i / 10 * TAU) * 0.11, 0.8, math.cos(i / 10 * TAU) * 0.1)) for i in range(10)], 0.4)
     # Obi mit großer Schleife im Rücken
     m.append(rohr([(0.02, 0.76, 0), (0.02, 0.79, 0), (0.016, 0.85, 0), (0.013, 0.89, 0.004)], [(0.118, 0.096), (0.13, 0.106), (0.106, 0.088), (0.078, 0.066)], M, n=12, achse=(1, 0, 0), ton=(1.1, 0.9)))
     m.append(rohr([(0.018, 0.812, 0), (0.018, 0.824, 0), (0.017, 0.838, 0)], [(0.12, 0.1), (0.128, 0.108), (0.114, 0.096)], GOLD, n=12, achse=(1, 0, 0), glanz=0.8))
     for s in (-1, 1):
         m += raster(lambda u, t, s=s: V((0.02 + s * (0.02 + 0.2 * (u if s < 0 else 1 - u)), 0.84 + (0.03 + 0.12 * (u if s < 0 else 1 - u)) * (1 - 2 * t), -0.1 - 0.05 * math.sin(math.pi * t) - 0.03 * (u if s < 0 else 1 - u))), 3, 4, M, R, 0.006, None, ton=(1.12, 0.88))
-        m += band([(0.02, 0.82, -0.11), (0.02 + s * 0.06, 0.62, -0.24), (0.02 + s * 0.11, 0.36, -0.36)], [0.025, 0.05, 0.06], M, R, quer=(-1, 0, 0), first=0.3, je=2)
+        m += wehen(band([(0.02, 0.82, -0.11), (0.02 + s * 0.06, 0.62, -0.26), (0.02 + s * 0.11, 0.36, -0.4), (0.02 + s * 0.13, 0.26, -0.5)], [0.025, 0.05, 0.06, 0.002], M, R, quer=(-1, 0, 0), first=0.3, je=2), (0.02, 0.82, -0.11), 0.7)
     m.append(gefalzt(brocken(0.04, GOLD, (0.02, 0.84, -0.125), n=10, rau=0.05, glanz=0.8), 0.15))
     m += rosette((0.018, 0.825, 0.108), 0.045, GOLD, M, 8)
-    m += band([(0.02, 0.8, 0.11), (0.02, 0.56, 0.2), (0.03, 0.3, 0.29), (0.02, 0.09, 0.42)], [0.018, 0.034, 0.05, 0.001], M, R, first=0.3, je=2)
+    m += wehen(band([(0.02, 0.8, 0.115), (0.02, 0.56, 0.22), (0.03, 0.32, 0.33), (0.02, 0.12, 0.45)], [0.018, 0.034, 0.05, 0.001], M, R, first=0.3, je=2), (0.02, 0.8, 0.115), 0.55)
     # Gesicht
     form = dict(n0=(0, -0.22, 0.98), nw=(0.1, -0.29, 0.78), c0=(0, -1.16, 0.78), c1=(0, -1.0, 0.36), j1=(0.13, -1.06, 0.68), j2=(0.44, -0.62, 0.3), w1=(0.68, -0.02, 0.42), w2=(0.33, -0.3, 0.66), m1=(0.2, -0.55, 0.68),
                 b1=(0.12, 0.16, 0.82), b2=(0.4, 0.38, 0.74), b3=(0.78, 0.6, 0.3), e3=(0.68, 0.32, 0.36), e2=(0.4, 0.2, 0.62), l0=(0, -0.46, 0.88), l2=(0, -0.64, 0.85))
@@ -863,34 +950,37 @@ def koenigin():
     # Haar: glatter Rabenflügel
     HA, HR = '#46285e', '#8a4a9c'
     for s in (-1, 1):
-        m += band([k(s * 0.05, 1.0, 0.35), k(s * 0.7, 0.72, 0.3), k(s * 0.92, 0.0, 0.05), k(s * 0.9, -0.9, -0.2), k(s * 1.05, -2.0, -0.3)], [0.03, 0.045, 0.042, 0.034, 0.001], HA, HR, quer=(0, 0, -s), first=0.35, je=2)
-    m += raster(lambda u, t: k((0.5 - u) * (1.35 + 0.7 * t), 0.95 - 3.6 * t, -0.35 - 0.6 * math.sin(t * 1.7) + 1.1 * (u - 0.5) ** 2 * (1 - t)), 8, 3, HA, HR, (0.006, 0.014), None, 0.16)
-    # Mondsichel: riesiger gefalteter Bogen hinter dem Haupt
-    mi = V((0, 1.68, -0.1))
-    R0, n = 0.52, 16
-    v, fl, to = [], [], []
+        m += wehen(band([k(s * 0.05, 1.0, 0.35), k(s * 0.7, 0.72, 0.3), k(s * 0.92, 0.0, 0.05), k(s * 0.9, -0.9, -0.2), k(s * 1.05, -2.0, -0.3)], [0.03, 0.045, 0.042, 0.034, 0.001], HA, HR, quer=(0, 0, -s), first=0.35, je=2), [k(s * 0.05, 1.0, 0.35), k(s * 0.7, 0.72, 0.3), k(s * 0.92, 0.0, 0.05)], 0.25)
+    m += wehen(raster(lambda u, t: k((0.5 - u) * (1.35 + 0.7 * t), 0.95 - 3.6 * t, -0.3 - 0.6 * min(1, max(0, t) * 4) ** 0.6 - 0.35 * math.sin(t * 1.7) + 1.1 * (u - 0.5) ** 2 * (1 - t)), 8, 5, HA, HR, (0.006, 0.014), None, 0.16, muster=uebergang([HA, HA, HA, HA, '#6a3a80'])), [k(x, 0.5, -0.5) for x in (-0.5, 0, 0.5)], 0.22)
+    # Mondsichel: riesiger geschliffener Bogen hinter dem Haupt, vierkantig im Schnitt, die Spitzen neigen sich nach vorn
+    mi, R0, n = V((0, 1.68, -0.26)), 0.52, 20
+
+    def bogen_(t):
+        w = math.radians(-248 + 316 * t)
+        q = math.sin(max(0, min(1, t)) * math.pi)
+        return V((math.cos(w), math.sin(w), 0)), 0.2 * q ** 0.8 + 0.004, 0.115 * q ** 0.7 + 0.004, V((0, 0, 0.5 * (2 * abs(t - 0.5)) ** 2.4))
+    v, fl, fa = [], [], []
     for i in range(n + 1):
-        w = math.radians(-248 + 316 * i / n)
-        d = V((math.cos(w), math.sin(w), 0))
-        t = i / n
-        b = 0.17 * math.sin(t * math.pi) ** 0.8 + 0.002
-        v += [mi + d * (R0 + 0.02), mi + d * (R0 - b * 0.45) + V((0, 0, 0.05 * math.sin(t * math.pi))), mi + d * (R0 - b)]
+        d, b, dick, vor = bogen_(i / n)
+        o = mi + vor
+        v += [o + d * (R0 + 0.02), o + d * (R0 - b * 0.4) + V((0, 0, dick)), o + d * (R0 - b), o + d * (R0 - b * 0.4) - V((0, 0, dick))]
     for i in range(n):
-        a0 = i * 3
-        fl += [[a0, a0 + 3, a0 + 4, a0 + 1], [a0 + 1, a0 + 4, a0 + 5, a0 + 2]]
-        to += [1.12 if i % 2 else 0.98, 0.88 if i % 2 else 0.78]
-    m += papier(v, fl, [GOLD if i % 2 == 0 else '#6a3c98' for i in range(2 * n)], BRONZE, 0.02, to, glanz=0.8, randfarbe='#ffd878')
-    for i in range(1, 12):  # Sterne auf der Emaille
-        w = math.radians(-248 + 316 * (0.16 + 0.68 * i / 12))
-        b = 0.17 * math.sin((0.16 + 0.68 * i / 12) * math.pi) ** 0.8
-        d = V((math.cos(w), math.sin(w), 0))
-        m += rosette(mi + d * (R0 - b * 0.74) + V((0, 0, 0.038)), 0.016 + 0.012 * (i % 2), '#ffe49a', '#ffe49a', 4, tief=0.2)[:1]
+        for j in range(4):
+            a0, b0 = i * 4 + j, i * 4 + (j + 1) % 4
+            fl.append([a0, a0 + 4, b0 + 4, b0])
+            fa.append((GOLD, '#6a3c98', '#532e80', BRONZE)[j])
+    if _newell([v[z] for z in fl[0]]).z < 0:
+        fl = [q[::-1] for q in fl]
+    for farb in dict.fromkeys(fa):
+        m.append(gefalzt(Form(v, [q for q, z in zip(fl, fa) if z == farb], farb, glanz=0.8), 0.2))
+    for i in range(1, 14):  # Sterne auf der Emaille
+        d, b, dick, vor = bogen_(0.12 + 0.76 * i / 14)
+        m += rosette(mi + vor + d * (R0 - b * 0.68) + V((0, 0, dick * 0.53 + 0.004)), 0.017 + 0.013 * (i % 2), '#ffe49a', '#ffe49a', 4, dreh=(d.y * 0.8, -d.x * 0.8, 0), tief=0.2)[:1]
     for s in (-1, 1):  # Halterung
-        m.append(stab([(s * 0.03, 1.05, -0.03), (s * 0.05, 1.16, -0.09), (s * 0.05, 1.27, -0.085)], [0.014, 0.018, 0.01], GOLD, n=4, glanz=0.8))
-    for i in range(7):  # Strahlen an der Sichel
-        w = math.radians(-90 + (i - 3) * 38)
-        d = V((math.cos(w), math.sin(w), 0))
-        m += dorn(mi + d * (R0 + 0.01), mi + d * (R0 + 0.12 + 0.04 * (i % 2)), 0.028, R, M, quer=(-d.y, d.x, 0))
+        m.append(stab([(s * 0.03, 1.05, -0.03), (s * 0.05, 1.13, -0.13), (s * 0.05, 1.22, -0.2)], [0.014, 0.018, 0.012], GOLD, n=4, glanz=0.8))
+    for i in range(9):  # Strahlen an der Sichel
+        d, b, dick, vor = bogen_(0.5 + (i - 4) * 0.105)
+        m += dorn(mi + vor + d * (R0 + 0.01), mi + vor + d * (R0 + 0.13 + 0.05 * (i % 2)), 0.028, R, M, quer=(0, 0, 1) if i % 2 else (-d.y, d.x, 0))
     # Mond im Bogen und Sterntropfen
     f.g.append(gefalzt(brocken(0.085, '#d848c0', k(0, 2.9, -0.6), n=22, rau=0.02), 0.35))
     for s in (-1, 1):
@@ -899,7 +989,7 @@ def koenigin():
     m += dorn(k(0, 0.92, 0.55), k(0, 2.15, 0.4), 0.034, GOLD, BRONZE, glanz=0.8)
     f.g.append(gefalzt(kristall_k(0.022, 0.075, '#e850d0', k(0, 1.0, 0.72), n=4), 0.3))
     # Kragenfächer
-    m += raster(lambda u, t: V((0, 1.14, -0.05)) + V((math.sin((0.5 - u) * 3.3) * (0.06 + 0.3 * t), math.cos((0.5 - u) * 3.3) * (0.03 + 0.26 * t) + 0.02, -0.03 - 0.1 * t + 0.09 * abs(math.sin((0.5 - u) * 3.3)) * t)), 16, 2, [M, L], R, (0.003, 0.016), GOLD, 0.12, saumbreite=0.1)
+    m += raster(lambda u, t: V((0, 1.14, -0.05)) + V((math.sin((0.5 - u) * 3.3) * (0.06 + 0.3 * t), math.cos((0.5 - u) * 3.3) * (0.03 + 0.17 * t) + 0.02, -0.03 - 0.06 * t + 0.09 * abs(math.sin((0.5 - u) * 3.3)) * t)), 16, 2, [M, L], R, (0.003, 0.016), GOLD, 0.12, saumbreite=0.1)
 
     def aermel(s):
         """Furisode: weiter Ärmel, der bis zum Boden fällt."""
@@ -911,7 +1001,9 @@ def koenigin():
             o2 = V((s * 0.09, -0.12, 0.0)).lerp(V((s * 0.28, -0.32, 0.2)), x)
             un = V((s * 0.3, -0.82, -0.2)).lerp(V((s * 0.52, -0.92, 0.12)), x)
             return o2.lerp(un, t) + V((s * 0.07 * math.sin(t * math.pi), 0, -0.03 * math.sin(t * math.pi)))
-        aus += raster(P, 8, 4, [L, L, M, M], R, (0.004, 0.024), GOLD, 0.06, saumbreite=0.06)
+        lagen = ['#54307e', L, L, '#8a3e9a', M, M, '#c05aac']
+        aus += wehen(raster(P, 8, 7, lagen, R, (0.004, 0.022), GOLD, 0.06, saumbreite=0.06, muster=wappen(['...db...', '..dxxb..', '..qxxp..', '...qp...'], '#ffc860', None, 2, uebergang(lagen))), [P(x, 0) for x in (0, 0.25, 0.5, 0.75, 1)], 0.5)
+        aus.append(rohr([(s * 0.19, -0.26, 0.09), (s * 0.235, -0.293, 0.15), (s * 0.262, -0.312, 0.196)], [0.05, 0.05, 0.036], N, n=8))  # Futter: der Ärmel ist innen nicht leer
         # Stulpe: gefächerter Trichter am Handgelenk
         a0, b0 = V((s * 0.205, -0.272, 0.115)), V((s * 0.262, -0.312, 0.2))
         d = (b0 - a0).normalized()
@@ -928,10 +1020,10 @@ def koenigin():
     f.meta['arm'] = [0.11, 1.1, 0.0]
     a = f.a
     a += aermel(1)
-    p, ach = V((0.34, -0.31, 0.27)), V((0.06, 1, 0.05)).normalized()
+    p, ach = V((0.36, -0.31, 0.28)), V((0.24, 1, 0.07)).normalized()
     w = griff(a, p, ach, (-0.6, 0.0, -0.7), 0.015, H, g=0.075, zahl=4, nagel='#a02468')
     a.append(rohr([(0.22, -0.29, 0.14), w], [0.026, 0.017], H, n=6))
-    a.append(stab([p - ach * 0.76, p, p + ach * 0.5], [0.01, 0.015, 0.016], '#5a3450', n=6))
+    a.append(stab([p - ach * 0.6, p, p + ach * 0.5], [0.01, 0.015, 0.016], '#5a3450', n=6))
     kz = p + ach * 0.7
     for s in (-1, 1):
         a += band([p + ach * 0.44, p + ach * 0.54 + V((s * 0.12, 0, 0)), p + ach * 0.72 + V((s * 0.15, 0, 0)), p + ach * 0.92 + V((s * 0.05, 0, 0))], [0.012, 0.028, 0.026, 0.001], GOLD, BRONZE, quer=[(s * 0.3, 1, 0), (-s, 1, 0), (-1, 0.1, 0), (-1, -s, 0)] if s < 0 else [(0.3, 1, 0), (-1, 1, 0), (-1, 0.1, 0), (-1, -1, 0)], first=0.3, je=2, glanz=0.8)
@@ -943,7 +1035,7 @@ def koenigin():
 # ---------- 6. Der Namenlose: das Auge ----------
 def namenlos():
     f = Figur(gross=1.75, schwung=0.25)
-    S, SH, L, M, R = '#553474', '#6a4090', '#743890', '#a8408c', '#e884b4'
+    S, SH, L, M, R = '#5a4696', '#7658b0', '#8a40a4', '#c04a98', '#f490bc'
     stelze(f, 0.15, 0.84, S, SH, M, S, r=0.052, aus=0.09, knie=0.12, krallen='#c8a0c0', reif=False)
     m = f.r
     m.append(rohr([(0, 0.78, 0.0), (0, 0.9, -0.01), (0, 1.03, -0.02), (0, 1.18, -0.01), (0, 1.3, -0.02), (0, 1.44, -0.04)], [(0.12, 0.09), (0.15, 0.11), (0.1, 0.08), (0.21, 0.14), (0.25, 0.13), (0.1, 0.1)], S, n=8, je=2, achse=(1, 0, 0)))
@@ -973,6 +1065,7 @@ def namenlos():
         x = Form(v, fl, farb[q - 1], weich=1)
         x.toene = to
         f.g.append(x)
+    m.append(gefalzt(huelle([o + V((math.cos(i / n * TAU) * 0.155, math.sin(i / n * TAU) * 0.155, 0.315)) for i in range(n)] + [o + V((0, 0, 0.2))], '#2a0c30'), 0.05))  # dunkler Grund: kein Loch hinter der Pupille
     # Schlitzpupille, scharf gefalzt
     pz = o + V((0, 0, 0.36))
     m.append(gefalzt(huelle([pz + V(q) for q in ((0, 0.24, -0.02), (0, -0.24, -0.02), (0.055, 0.02, 0.0), (-0.055, 0.02, 0.0), (0, 0.02, 0.03), (0, 0, -0.04))], '#220a2c', glanz=0.8), 0.4))
@@ -1016,8 +1109,11 @@ def namenlos():
         m.append(rohr([o + V((s * 0.3, 0.26, -0.1)), o + V((s * 0.56, 0.42, -0.2)), o + V((s * 0.66, 0.68, -0.18)), o + V((s * 0.5, 0.92, -0.06))], [0.075, 0.06, 0.04, 0.001], '#8a5a86', n=6, je=3, ring=0.1, ton=(1.12, 0.84)))
         m.append(rohr([o + V((s * 0.36, -0.02, -0.14)), o + V((s * 0.68, 0.0, -0.26)), o + V((s * 0.9, 0.16, -0.24))], [0.06, 0.042, 0.001], '#8a5a86', n=5, je=3, ring=0.1, ton=(1.12, 0.84)))
         # Mantelschwingen
-        m += raster(lambda u, t, s=s: V((s * (0.13 + 0.62 * t * (0.55 + 0.45 * (u if s < 0 else 1 - u)) + 0.02), 1.36 - 0.98 * t + 0.2 * t * (u if s < 0 else 1 - u), -0.08 - 0.3 * math.sin(t * 1.6) * (0.4 + 0.6 * (1 - (u if s < 0 else 1 - u))))), 8, 4, [S, L, L, M], R, (0.006, 0.034), None, 0.2)
-    m += raster(lambda u, t: V(((0.5 - u) * (0.36 + 0.3 * t) + 0.08 * t * t, 1.4 - 1.3 * t, -0.14 - 0.34 * math.sin(t * 1.7) - 0.12 * t * t)), 10, 4, [S, S, L, L], M, (0.01, 0.036), None, 0.12)
+        glut = [S, S, L, L, M, '#e8609c', '#f8a070']
+        m += wehen(raster(lambda u, t, s=s: V((s * (0.13 + 0.62 * t * (0.55 + 0.45 * (u if s < 0 else 1 - u)) + 0.02), 1.36 - 0.98 * t + 0.2 * t * (u if s < 0 else 1 - u), -0.115 - 0.3 * math.sin(t * 1.6) * (0.4 + 0.6 * (1 - (u if s < 0 else 1 - u))))), 8, 7, glut, R, (0.006, 0.03), None, 0.2, muster=uebergang(glut)), [(s * 0.15, 1.36, -0.1), (s * 0.22, 1.25, -0.14)], 0.7)
+    auge = ['.....db.....', '....dxxb....', '...dxXXxb...', '...qxXXxp...', '....qxxp....', '.....qp.....']  # das Mal des Auges
+    m += wehen(raster(lambda u, t: V(((0.5 - u) * (0.36 + 0.3 * t) + 0.08 * t * t, 1.4 - 1.3 * t, -0.14 - 0.34 * math.sin(t * 1.7) - 0.12 * t * t)), 12, 14, S, M, (0.01, 0.032), None, 0.12,
+                      muster=wappen(auge, M, '#f0ac38', 4, uebergang([S] * 11 + [L, M, '#e8609c']))), [(x, 1.4, -0.15) for x in (-0.16, -0.08, 0, 0.08, 0.16)], 0.6)
     m += raster(lambda u, t: V((0, 1.36, -0.02)) + V((math.sin(u * TAU) * (0.1 + 0.2 * t), 0.08 - 0.12 * t, math.cos(u * TAU) * (0.1 + 0.1 * t))), 18, 1, L, R, 0.016, M, 0.3, zu=True, saumbreite=0.2)
     m += raster(lambda u, t: V(((u - 0.5) * (0.2 - 0.04 * t), 0.88 - (0.5 - 0.5 * abs(u - 0.5)) * t, 0.11 + 0.05 * math.sin(t * 2.5))), 6, 2, L, R, (0.006, 0.016), M, 0.2)
     f.g.append(gefalzt(kristall_k(0.03, 0.11, '#e050ff', (0, 0.93, 0.13), n=4), 0.3))

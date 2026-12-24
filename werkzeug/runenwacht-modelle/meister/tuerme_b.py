@@ -1,7 +1,9 @@
 """Frost, Blitz und Chaos als Meister-Origami: Falzbalken mit heller Gratlinie, Plissee, zweifarbige Bänder.
 
-Leitbilder: Frost = Eisbündel im Plisseekragen, Blitz = Kristall im Geweih mit Shide (Papierblitzen) und Tempelglocke,
-Chaos = Papierballon voller Gift, Fluch = Auge zwischen Fächerlidern.
+Jede Stufe hat ihr eigenes Zeichen:
+Frost  Eissplitter, Eisbündel | Gletscher: Eisberg, Kryodom: Kuppel auf Schneestern | Eislanze: Speer, Kryokanone: Eisrohr
+Blitz  kleiner Kristall, Kristall mit Blitzkrone | Tesla-Spule: Wicklung mit Ring, Koloss: Rüstungsriese | Donnerglocke im Torii, EMP-Obelisk
+Chaos  Hexenkessel, Giftballon | Seuchenturm: Pestmaske, Leerenportal: Trichterschlund | Fluchaltar: Flamme im Zettelkranz, Schattenauge
 Alle Köpfe sind in echter Größe gezeichnet, auf_mass() rechnet die Vergrößerung aus baue.py heraus.
 """
 from tuerme import *
@@ -11,6 +13,42 @@ LICHT = Vector((-0.38, 0.66, 0.65)).normalized()
 
 
 # ---------- Papier-Werkbank ----------
+def weht(liste, ab, anker, staerke, reich=None):
+    """Alles, was seit Nummer ab dazukam, schwingt gemeinsam am Anker."""
+    wehen(liste[ab:], anker, staerke, reich)
+
+
+def achse(ort, richt):
+    """Lage, die die y-Achse nach richt dreht (ohne eigene Rolle um richt)."""
+    return Matrix.Translation(Vector(ort)) @ Vector((0, 1, 0)).rotation_difference(Vector(richt).normalized()).to_matrix().to_4x4()
+
+
+def schale(liste, profil, n, farben, m=None, dreh=0.0, stark=0.26, spiel=0.05, glanz=0.0, zu=(True, True)):
+    """Drehkörper aus farbigen Bändern: profil (Radius, Höhe), je Band eine Farbe. Läuft das Profil zurück, entsteht ein Hohlraum."""
+    m = m or Matrix()
+    v = [m @ Vector(polar(rr, i / n * TAU + dreh, y)) for rr, y in profil for i in range(n)]
+    toepfe = {}
+    for k, c in enumerate(farben):
+        toepfe.setdefault(c, []).extend([k * n + i, k * n + n + i, k * n + n + (i + 1) % n, k * n + (i + 1) % n] for i in range(n))
+    if zu[0]:
+        toepfe[farben[0]].append(list(range(n)))
+    if zu[1]:
+        toepfe[farben[-1]].append([(len(profil) - 1) * n + i for i in reversed(range(n))])
+    for c, fl in toepfe.items():
+        nutz = sorted({i for x in fl for i in x})
+        wo = {a: b for b, a in enumerate(nutz)}
+        liste.append(tonen(Form([v[i] for i in nutz], [[wo[i] for i in x] for x in fl], c, glanz=glanz), stark, spiel))
+
+
+def marke(liste, umriss, m, c, dicke=0.012):
+    """Aufgemaltes Zeichen: flache Form, Vorderseite nach +z der Lage m."""
+    o = flach(umriss, dicke, c, fase=0)
+    o.v = [m @ p for p in o.v]
+    liste.append(tonen(o, 0.05, 0.0))
+
+
+
+
 def tonen(o, stark=0.26, spiel=0.1, unten=0.0):
     """Jeder Fläche ihren festen Ton: zum Licht hell, abgewandt dunkel, dazu etwas Zufall je Falte."""
     ys = [p.y for p in o.v]
@@ -274,6 +312,7 @@ def shide(liste, ort, quer, h, b, c=CREME, c2='#e8c46a', zahl=4, vor=(0, 0, 0)):
     """Papierblitz am Seil: Zickzack aus schrägen Feldern, wie an japanischen Schreinen."""
     o, q = Vector(ort), Vector(quer).normalized()
     n = q.cross(Vector((0, 1, 0)))
+    ab = len(liste)
     for i in range(zahl):
         s = (i % 2) * 2 - 1
         x = -b * 0.45 * (i % 2) + b * 0.1 * i
@@ -284,6 +323,7 @@ def shide(liste, ort, quer, h, b, c=CREME, c2='#e8c46a', zahl=4, vor=(0, 0, 0)):
         v = [o + q * (x - w / 2) + Vector((0, y0 - h * 0.05, 0)) + z, o + q * (x - w / 2) + Vector((0, y1 - h * 0.05, 0)) + z1,
              o + q * (x + w / 2) + Vector((0, y1 + h * 0.05, 0)) + z1, o + q * (x + w / 2) + Vector((0, y0 + h * 0.05, 0)) + z]
         papier(liste, v, [([0, 1, 2, 3], 1.12 if i % 2 else 0.86, c, c2)], 0.012, '#fffaf0')
+    weht(liste, ab, o, 0.6)
 
 
 def blitz(liste, a, b, r, c, striche=3, aus=0.08, quer=(1, 0, 0)):
@@ -408,8 +448,10 @@ def geruest(t, h, st, c, grat, seide, seide2, dick=1.0, dreh=0.0, gold=None, tel
     kn = Vector((-0.15, y0, 0.0))
     knoten(b, kn, 0.05, schmuck)
     g = 0.92 + st * 0.07
+    ab = len(b)
     seidenband(b, kn, g, [(0, 0, -0.02), (-0.14, -0.05, -0.1), (-0.27, -0.17, -0.12), (-0.42, -0.24, -0.2), (-0.56, -0.38, -0.19), (-0.78, -0.45, -0.28)], [0.035, 0.085, 0.12, 0.14, 0.15, 0.12], (0.62, -0.5, -0.5), seide, seide2)
     seidenband(b, kn, g, [(0.01, 0, -0.03), (-0.07, -0.12, -0.12), (-0.12, -0.28, -0.15), (-0.24, -0.42, -0.24), (-0.28, -0.58, -0.24)], [0.03, 0.065, 0.085, 0.09, 0.075], (0.85, -0.2, -0.3), misch(seide, '#200818', 0.3), seide2)
+    weht(b, ab, kn, 0.95)
 
 
 def seidenband(liste, kn, g, weg, breit, quer, c, c2):
@@ -461,7 +503,7 @@ def eisbuendel(k, glut, g, zahl, breit=1.0):
         ll = {0.74: 1.16, 0.2: 0.86, 0.12: 0.7}[d[1]]
         p = Vector((0, 0.06, 0)) + Vector(d).normalized() * ll * g * t
         zapfen(k, (p.x, p.y - 0.02 * g, p.z), l * g, 0.045 * g, EISB[(i + 1) % 4])
-    juwel(glut, 0.13 * g, 0.4 * g, '#8fe0ff', (0.1 * g, 0.2 * g, 0.1 * g), dreh=(0.3, 0, -0.6), n=5)
+    juwel(glut, 0.085 * g, 0.32 * g, '#6fd8ff', (0.12 * g, 0.2 * g, 0.16 * g), dreh=(0.5, 0, -0.6), n=5)
 
 
 def eis_am_fuss(t, h, st):
@@ -477,35 +519,165 @@ def eis_am_fuss(t, h, st):
         zapfen(t.basis, polar(r, a, h - 0.0), 0.16 + 0.1 * ((i * 3) % 4) / 3 + 0.05 * st, 0.03, EISB[i % 4])
 
 
+def eisberg(k, ort, r, hoch, neig=(0, 0), n=7, schnee=0.52, dreh=0.0):
+    """Gefalteter Gipfel: breite Eisflanken, darüber die Schneehaube mit gezacktem Rand."""
+    o, q = Vector(ort), Vector((neig[0], 0, neig[1]))
+
+    def rund(f, rr, versatz, zack=0.0):
+        return [o + q * f ** 1.3 + Vector(polar(r * rr * (1 + 0.09 * math.sin(i * 2.4 + dreh * 3)), (i + versatz) / n * TAU + dreh, hoch * (f + (zack if i % 2 else -zack)))) for i in range(n)]
+    fuss, mitte, rand, hals = rund(0, 1.0, 0), rund(0.26, 0.74, 0.5), rund(schnee, 0.43, 0, 0.1), rund(schnee + 0.24, 0.2, 0.5, 0.02)
+    spitze = o + q + Vector((0, hoch, 0))
+    v = fuss + mitte + rand + hals + [spitze]
+    eis, tief, weiss = [], [], []
+    for i in range(n):
+        j = (i + 1) % n
+        eis += [[i, n + i, j], [n + i, 2 * n + j, n + j]]
+        tief += [[j, n + i, n + j], [n + i, 2 * n + i, 2 * n + j]]
+        weiss += [[2 * n + i, 3 * n + i, 2 * n + j], [2 * n + j, 3 * n + i, 3 * n + j], [3 * n + i, 4 * n, 3 * n + j]]
+    tief.append(list(range(n)))
+    for fl, c, s_ in ((eis, '#58a4fa', 0.34), (tief, '#3f86ee', 0.34), (weiss, '#dcefff', 0.2)):
+        nutz = sorted({i for x in fl for i in x})
+        wo = {a: b for b, a in enumerate(nutz)}
+        k.append(tonen(Form([v[i] for i in nutz], [[wo[i] for i in x] for x in fl], c, glanz=0.5), s_, 0.05))
+
+
+def gletscher(t, h, st):
+    """Der Turm trägt einen ganzen Berg; über die Kante gefriert ein Wasserfall."""
+    k = t.kopf
+    schale(k, [(0.1, -0.1), (0.3, -0.03), (0.66, 0.03), (0.72, 0.1), (0.6, 0.16)], 14, [F_HOLZ, '#3a78e0', '#a8d8ff', '#e6f5ff'], stark=0.3)
+    eisberg(k, (-0.04, 0.12, 0), 0.5, 1.28, (0.12, 0.02), 8, 0.5)
+    for a, x, r_, hh in ((0.35, 0.4, 0.3, 0.74), (2.3, 0.38, 0.3, 0.6), (3.7, 0.4, 0.27, 0.68), (5.1, 0.38, 0.29, 0.5)):
+        p = polar(x, a, 0.1)
+        eisberg(k, p, r_, hh, (math.cos(a) * 0.1, math.sin(a) * 0.1), 5, 0.6, a)
+    for i in range(14):  # gefrorener Fall, in Schüben lang und kurz
+        a = i / 14 * TAU
+        zapfen(k, polar(0.68, a, 0.07), (0.5, 0.2, 0.34, 0.14, 0.28)[i % 5], 0.055 if i % 5 in (0, 2) else 0.04, EISB[i % 4])
+    for i, a in enumerate((0.35 + TAU / 8, 3.0, 4.4)):  # Kern glimmt in den Schluchten
+        juwel(t.kopfGlut, 0.09, 0.4, '#5cd0ff', polar(0.46, a, 0.26), n=5)
+    eis_am_fuss(t, h, 1)
+
+
+def kryodom(t, h, st):
+    """Kuppel aus Dreiecksfenstern mitten auf einem sechsarmigen Schneestern: von oben das Zeichen, von der Seite die Haube."""
+    k, gl = t.kopf, t.kopfGlut
+    schale(k, [(0.1, -0.1), (0.3, -0.05), (0.62, 0.0), (0.68, 0.07), (0.6, 0.13)], 12, [F_HOLZ, '#3a66c8', '#b9c4e8', '#e6f5ff'], stark=0.3, dreh=TAU / 24)
+    n, R = 12, 0.6
+    ringe = [(0.0, 1.0, 0.0), (0.44, 0.93, 0.5), (0.86, 0.68, 0.0), (1.22, 0.36, 0.5)]
+    v = [Vector(polar(R * c_, (i + vs) / n * TAU, 0.12 + R * 1.06 * math.sin(w))) for w, c_, vs in ringe for i in range(n)] + [Vector((0, 0.12 + R * 1.12, 0))]
+    platte, fenster, kanten = [], [], set()
+    for z in range(3):
+        for i in range(n):
+            j, a, b = (i + 1) % n, z * n, z * n + n
+            f1, f2 = ([a + i, b + i, a + j], [b + i, b + j, a + j]) if z % 2 == 0 else ([a + i, b + i, b + j], [a + i, b + j, a + j])
+            auf, ab = (f1, f2) if z % 2 == 0 else (f2, f1)
+            platte.append(auf)
+            fenster.append(ab)
+            for x in (f1, f2):
+                kanten |= {tuple(sorted((x[q], x[(q + 1) % 3]))) for q in range(3)}
+    for i in range(n):
+        platte.append([3 * n + i, 4 * n, 3 * n + (i + 1) % n])
+    for fl, c, wo_ in ((platte, '#4d98f6', k), (fenster, '#7fe2ff', gl)):
+        wo_.append(tonen(Form(v, fl, c, glanz=0.7), 0.3 if wo_ is k else 0.22, 0.08))
+    m = Vector((0, 0.12, 0))
+    for a, b in sorted(kanten):  # weiße Falzgrate
+        if a < n and b < n:
+            continue
+        p, q = m + (v[a] - m) * 1.006, m + (v[b] - m) * 1.006
+        s = stab([p, q], 0.014, '#eef9ff', n=3)
+        s.f = s.f[:3]
+        k.append(tonen(s, 0.12, 0.0))
+    for i in range(6):  # Schneestern: Arme mit Fiederung, dazwischen kurze Spitzen
+        a = i * TAU / 6
+        e, q = Vector(polar(1, a)), Vector(polar(1, a + TAU / 4))
+        splitter(k, e * 0.56 + Vector((0, 0.06, 0)), e + Vector((0, 0.16, 0)), 0.66, 0.11, EISG[i % 3], dick=0.5, roll=0.0, hell=1.05, versatz=0.0)
+        for s in (-1, 1):
+            splitter(k, e * 0.82 + Vector((0, 0.1, 0)), e * 0.6 + q * s * 0.8 + Vector((0, 0.12, 0)), 0.29, 0.055, EISB[1], dick=0.5, versatz=0.0)
+        a += TAU / 12
+        splitter(k, polar(0.56, a, 0.05), Vector(polar(1, a)) + Vector((0, 0.1, 0)), 0.26, 0.09, EISB[2], dick=0.5, versatz=0.0)
+        zapfen(k, polar(0.6, a, 0.03), 0.2 + 0.1 * (i % 2), 0.04, EISB[i % 4])
+    for i in range(5):  # Krone
+        a = i / 5 * TAU
+        splitter(k, Vector((0, 0.68, 0)) + Vector(polar(0.06, a)), Vector(polar(0.55, a)) + Vector((0, 1, 0)), 0.3, 0.06, EISB[1])
+    splitter(k, (0, 0.7, 0), (0, 1, 0), 0.62, 0.1, EISG[0], versatz=0.1)
+    eis_am_fuss(t, h, 2)
+
+
+def kryokanone(t, h):
+    """Sechskantrohr aus Eis: weit offener Trichter, darin steckt glühend die nächste Lanze."""
+    k, gl = t.kopf, t.kopfGlut
+    mitte = Vector((0, 0.56, -0.02))
+    r_ = Vector((0, 0.24, 1)).normalized()
+    m = achse(mitte, r_)
+    silber, dunkel = '#c4d2f4', '#3c4c8e'
+    schale(k, [(0.1, -0.68), (0.27, -0.58), (0.31, -0.42), (0.26, -0.38), (0.24, 0.12), (0.28, 0.15), (0.29, 0.25), (0.25, 0.28), (0.3, 0.52), (0.45, 0.86), (0.5, 0.92), (0.47, 1.0), (0.38, 0.95), (0.23, 0.62)], 8,
+           [dunkel, '#5a9cf4', silber, '#4488ee', silber, '#e8f2ff', silber, '#5fa8fa', '#7cbcff', silber, '#f2faff', '#a8dcff', '#2c62cc'], m, dreh=TAU / 16, stark=0.34, glanz=0.6)
+    faecher(gl, m @ Vector((0, 0.7, 0)), m.to_3x3() @ Vector((1, 0, 0)), m.to_3x3() @ Vector((0, 0, -1)), 0, TAU, 0.04, 0.35, 16, 0.02, '#38b4ff', '#38b4ff', '#1f7cf0', saumbreit=0.3, nach=0.05, kante=None)
+    A = lambda x, y, z: m @ Vector((x, z, y))
+    gl.append(spitz(A(0, 0, 0.7), A(0, 0, 1.42), 0.15, '#8ae6ff', n=4, stark=0.5))
+    for i in range(8):  # Rohr: helle Grate, auf dem Trichter aufgelegte Falzpfeile
+        w = (i + 0.5) / 8 * TAU
+        for (r0, z0), (r1, z1) in (((0.262, -0.37), (0.242, 0.11)), ((0.302, 0.53), (0.452, 0.85))):
+            k.append(tonen(stab([m @ Vector(polar(r0, w, z0)), m @ Vector(polar(r1, w, z1))], 0.014, '#d8efff', n=3), 0.15, 0))
+        w = i / 8 * TAU
+        c = math.cos(TAU / 16)
+        for z0, z1, r0, r1, br in ((0.57, 0.8, 0.322 * c, 0.42 * c, 0.09), (-0.3, 0.04, 0.257 * c, 0.243 * c, 0.055)):
+            q = Vector(polar(1, w + TAU / 4))
+            o0, o1 = Vector(polar(r0 + 0.004, w, z0)), Vector(polar(r1 + 0.004, w, z1))
+            mi = o0.lerp(o1, 0.45)
+            k.append(form_huelle([m @ x for x in (o0, o1, mi + q * br, mi - q * br, mi + Vector(polar(0.022, w)))], '#a4d6ff', 0.3, glanz=0.5))
+    for i in range(8):  # Kranz aus Eiszähnen um die Mündung
+        w = (i + 0.5) / 8 * TAU
+        a = m @ Vector(polar(0.45, w, 0.88))
+        d = (m @ Vector(polar(0.8, w, 1.0)) - m @ Vector(polar(0.45, w, 0.42))).normalized()
+        splitter(k, a, d, 0.68 if i % 2 else 0.4, 0.105, EISG[i % 3], dick=0.6, roll=w)
+    for i in range(5):  # Kühlrippen im Nacken
+        w = math.pi * (0.1 + 0.2 * i)
+        q = Vector((math.cos(w), math.sin(w), -0.9))
+        splitter(k, mitte - r_ * 0.44 + Vector((math.cos(w), math.sin(w), 0)) * 0.2, q, 0.44 if i % 2 == 0 else 0.34, 0.085, EISB[i % 4], roll=0.3, dick=0.4)
+    # Lafette: Drehkranz und zwei Wangen
+    schale(k, [(0.2, -0.03), (0.33, 0.02), (0.3, 0.1), (0.16, 0.13)], 8, [F_HOLZ, F_GRAT, F_HOLZ], dreh=TAU / 16)
+    for s in (-1, 1):
+        balken(k, [(s * 0.12, 0.06, -0.02), (s * 0.31, 0.16, -0.02), (s * 0.35, 0.4, 0.0), (s * 0.34, 0.66, 0.06)], [0.07, 0.085, 0.08, 0.05], (s, -0.3, 0), F_HOLZ, F_GRAT)
+        schale(k, [(0.11, 0.0), (0.12, 0.05), (0.06, 0.1)], 6, [silber, '#e8f2ff'], achse((s * 0.32, 0.54, -0.0), (s, 0, 0)), glanz=0.7)
+    for z, l in ((0.86, 0.34), (0.5, 0.2), (0.2, 0.26)):
+        rr = 0.44 if z > 0.8 else 0.26
+        for x in (-0.12, 0.1):
+            p = A(x, 0, z) - Vector((0, rr * 0.94, 0))
+            zapfen(k, tuple(p), l * (1 if x < 0 else 0.6), 0.045, EISB[1])
+    eis_am_fuss(t, h, 2)
+
+
 def frost_turm(t, st, zw):
     k = t.kopf
     seide, seide2 = '#4a4796', '#9cc4f0'
-    if st < 2 or zw == 'gletscher':
-        h = (1.24, 1.42, 1.5, 1.58)[st]
-        geruest(t, h, st, F_HOLZ, F_GRAT, seide, seide2, dick=(0.9, 1.0, 1.12, 1.2)[st], gold='#b9c4e8' if st > 1 else None, horn_=0.62)
-        g = (0.8, 1.02, 1.22, 1.44)[st]
-        eisbuendel(k, t.kopfGlut, g, (8, 11, 14, 16)[st])
+    if st > 1 and zw == 'gletscher':
+        h = 1.44
+        geruest(t, h, st, F_HOLZ, F_GRAT, seide, seide2, dick=1.16, gold='#b9c4e8', horn_=0.3)
+        (gletscher if st == 2 else kryodom)(t, h, st)
+        t.meta = dict(kopfY=h + 0.2, muendung=h + (0.95, 0.75)[st - 2], kreist=0.35, schwebt=0.02)
+        return auf_mass(t, st)
+    if st == 3:
+        h = 1.46
+        geruest(t, h, st, F_HOLZ, F_GRAT, seide, seide2, dick=1.2, gold='#b9c4e8', horn_=0.35)
+        kryokanone(t, h)
+        t.meta = dict(kopfY=h + 0.08, muendung=h + 0.72, dreht=True)
+        return auf_mass(t, st)
+    if st < 2:
+        h = (1.2, 1.42)[st]
+        geruest(t, h, st, F_HOLZ, F_GRAT, seide, seide2, dick=(0.9, 1.0)[st], horn_=0.62)
+        g = (0.84, 1.1)[st]
+        eisbuendel(k, t.kopfGlut, g, (4, 13)[st], (1.15, 1.0)[st])
         # Halterung dreht mit: Nabe und Hornklaue im Rücken
         k.append(form_huelle([Vector(polar(r, i * TAU / 6, y)) for y, r in ((-0.09, 0.1), (0.0, 0.17), (0.07, 0.1)) for i in range(6)], F_HOLZ))
         for a, s in ((TAU / 2, 1.0), (TAU / 2 + 0.95, 0.7)):
             geweih(k, a, 0.0, 0.26 * s * (0.8 + g * 0.3), 0.52 * s * (0.7 + g * 0.4), F_HOLZ, F_GRAT, 0.95, sporn=0, ein=0.75)
         # Plisseekragen aus Reifpapier
-        n = (16, 18, 20, 24)[st]
+        n = (12, 18)[st]
         R = 0.34 * g + 0.08
         faecher(k, (0, 0.02, 0), (1, 0, 0), (0, 0, -1), 0, TAU, 0.1, R, n, 0.028 * g, '#bfe2ff', '#5f8fdc', '#4a7ee0', nach=0.12 * g)
-        if st > 2:
-            faecher(k, (0, 0.0, 0), (1, 0, 0), (0, 0, -1), 0, TAU, 0.1, R * 1.42, n, 0.03 * g, '#66aef6', '#4060b8', '#b4deff', nach=0.06 * g)
         if st:
             eis_am_fuss(t, h, st)
-        if st > 1:
-            zeichen(t.glut, h, 0, '#8fe4ff', [(0, 1.6), (0, -1.6)], g=0.05)
-            zeichen(t.glut, h, 0, '#8fe4ff', [(-0.8, 0.9), (0.8, -0.9)], g=0.04)
-            zeichen(t.glut, h, 0, '#8fe4ff', [(0.8, 0.9), (-0.8, -0.9)], g=0.04)
-        if st > 2:
-            for i in range(6):
-                a = i * TAU / 6 + 0.3
-                fetzen(k, polar(0.95, a, 0.75 + 0.25 * (i % 2)), polar(1, a + 1.8, 0.5), 0.24, 0.075, '#8ed2ff')
-        t.meta = dict(kopfY=h + 0.17, muendung=h + (0.6, 0.75, 1.0, 1.1)[st], kreist=(0.5, 0.5, 0.35, 0.35)[st], schwebt=0.03)
+        t.meta = dict(kopfY=h + 0.17, muendung=h + (0.6, 0.75)[st], kreist=0.5, schwebt=0.03)
         return auf_mass(t, st)
     # Lanze: riesiger Speer mit Trichterkragen und Pfauenrad aus Eis im Rücken
     h = (0, 0, 1.46, 1.54)[st]
@@ -514,7 +686,7 @@ def frost_turm(t, st, zw):
     zeichen(t.glut, h, 0, '#8fe4ff', [(0, 1.8), (0.7, 0.4), (-0.7, -0.4), (0, -1.8)])
     g = 1.0 if st == 2 else 1.22
     y = 0.44 * g
-    neig = Vector((0, 0.1, 1)).normalized()
+    neig = Vector((0, 0.24, 1)).normalized()
     A = lambda z: Vector((0, y, 0)) + neig * z
     k.append(form_huelle([Vector(polar(r, i * TAU / 6, yy)) for yy, r in ((-0.04, 0.16), (0.04, 0.2), (0.12, 0.1)) for i in range(6)], F_HOLZ))
     for s in (-1, 1):  # Gabel, in der der Speer liegt
@@ -537,11 +709,6 @@ def frost_turm(t, st, zw):
     faecher(k, A(-0.26 * g), (1, 0, 0.0), (0, 1, -0.5), -0.25, math.pi + 0.25, 0.06, 0.42 * g, 14, 0.022, '#6f9cec', '#4a62b8', '#e6f6ff', nach=-0.05)
     juwel(t.kopfGlut, 0.1 * g, 0.3 * g, '#8fe8ff', A(-0.12 * g) + Vector((0, 0.22 * g, 0)), n=5)
     t.kopfGlut.append(spitz(A(lang - 0.42 * g - 0.4 * g), A(lang - 0.42 * g + 0.05), 0.075 * g, '#b8f4ff'))
-    if st > 2:
-        for s in (-1, 1):
-            splitter(k, (s * 0.36, y - 0.02, -0.1), (s * 0.12, 0.08, 1), 1.15, 0.1, EISB[1], dick=0.8, roll=0.5)
-            t.kopfGlut.append(spitz((s * 0.36 + s * 0.094, y + 0.05, 0.72), (s * 0.36 + s * 0.13, y + 0.08, 1.07), 0.035, '#b8f4ff'))
-            zapfen(k, (s * 0.4, y - 0.05, 0.25), 0.17, 0.04, EISB[1])
     zapfen(k, tuple(A(0.35 * g) - Vector((0.03, 0.09 * g, 0))), 0.2 * g, 0.05, EISB[0])
     zapfen(k, tuple(A(0.62 * g) - Vector((-0.03, 0.07 * g, 0))), 0.24 * g, 0.04, EISB[1])
     t.meta = dict(kopfY=h + 0.06, muendung=h + 0.56 * g, dreht=True)
@@ -567,69 +734,209 @@ def schreinseil(t, h, st, r=0.44):
                 shide(t.basis, p[j] + Vector(polar(0.02, (a + b) / 2)), q, 0.17, 0.07, zahl=3, vor=polar(0.04, (a + b) / 2))
 
 
+KUPFER, KUPFERH = '#b8602c', '#f0a050'
+
+
+def tesla_spule(t, h):
+    """Hohe Kupferwicklung, darauf der große Goldring; aus ihm fahren vier Blitze nach außen."""
+    b, k, gl = t.basis, t.kopf, t.kopfGlut
+    profil, farben = [(0.3, h + 0.02), (0.34, h + 0.09)], ['#5a3430', '#5a3430']
+    for i in range(6):
+        y, r_ = h + 0.13 + i * 0.105, 0.27 - i * 0.022
+        profil += [(r_, y), (r_ + 0.055, y + 0.04), (r_, y + 0.08)]
+        farben += [KUPFER, KUPFERH, '#5a2a24']
+    schale(b, profil, 10, farben[:len(profil) - 1], stark=0.3, glanz=0.6)
+    for i in range(4):  # Streben halten die Wicklung
+        a = i * TAU / 4
+        balken(b, [polar(0.33, a, h + 0.05), polar(0.38, a, h + 0.36), polar(0.2, a, h + 0.76)], [0.045, 0.04, 0.03], polar(1, a), B_HOLZ, GOLD)
+    m, w = [], 12  # Goldring: vier Bänder um den Kristall
+    schale(k, [(0.3, -0.1), (0.46, -0.13), (0.62, 0.0), (0.5, 0.13), (0.32, 0.1), (0.3, -0.1)], w, ['#8a4a1c', '#c87c24', '#ffd45a', GOLD, '#a05a20'], zu=(False, False), glanz=0.8, stark=0.24)
+    for i in range(4):  # Speichen zum Kern
+        a = i * TAU / 4 + TAU / 8
+        k.append(tonen(stab([polar(0.08, a, -0.12), polar(0.36, a, -0.04)], [0.05, 0.04], KUPFER), 0.24, 0))
+    schale(k, [(0.13, -0.24), (0.2, -0.16), (0.14, -0.06)], 8, [KUPFER, KUPFERH], stark=0.3)
+    juwel(gl, 0.27, 0.8, '#ffc81e', (0, 0.26, 0), n=5, kanten=GELBH, tief='#ff9c2c', matt=k)
+    for i in range(4):
+        a = i * TAU / 4
+        e = Vector(polar(1, a))
+        blitz(k, e * 0.52 + Vector((0, 0.04, 0)), e * 1.12 + Vector((0, 0.42 if i % 2 else 0.2, 0)), 0.085, '#ffe04a', 3, 0.075, quer=(-e.x * 0.4, 1, -e.z * 0.4))
+    schreinseil(t, h, 0)
+
+
+def tesla_koloss(t, h):
+    """Riese in Samurairüstung stemmt den Sturmkristall; die Helmzier sind zwei Blitze."""
+    k, gl = t.kopf, t.kopfGlut
+    lack, lackd, eisen = '#a8322a', '#6e2028', '#4a2a34'
+    # Rumpf: Schurz, geschnürter Bauch, Brust
+    schale(k, [(0.2, -0.02), (0.44, 0.1), (0.4, 0.2), (0.24, 0.3)], 8, [eisen, GOLD, lack], dreh=TAU / 16, stark=0.3)
+    for i in range(3):
+        schale(k, [(0.24 + i * 0.03, 0.26 + i * 0.1), (0.29 + i * 0.035, 0.3 + i * 0.1), (0.25 + i * 0.03, 0.37 + i * 0.1)], 8, [lackd, eisen], dreh=TAU / 16, stark=0.3)
+    k.append(form_huelle([(x * s, y, z) for s in (-1, 1) for x, y, z in ((0.27, 0.54, 0.18), (0.27, 0.54, -0.18), (0.42, 0.78, 0.2), (0.42, 0.8, -0.2), (0.24, 0.96, 0.14), (0.24, 0.96, -0.2), (0.1, 0.8, 0.34), (0.08, 0.58, 0.28))], lack, 0.3))
+    for s in (-1, 1):
+        k.append(form_huelle([(s * 0.04, 0.88, 0.31), (s * 0.4, 0.86, 0.2), (s * 0.38, 0.79, 0.225), (s * 0.05, 0.78, 0.355), (s * 0.2, 0.84, 0.33)], GOLD, 0.3, glanz=0.8))
+    juwel(gl, 0.12, 0.3, '#ffd83a', (0, 0.72, 0.32), n=5)
+    for s in (-1, 1):
+        # Schulterschild: drei Lagen, jede mit Goldsaum
+        for j in range(3):
+            o = Vector((s * (0.44 + j * 0.12), 1.02 - j * 0.15, 0))
+            q = Vector((s * 0.5, -0.86, 0)).normalized()
+            z = Vector((0, 0, 1))
+            tt = 0.24 + 0.04 * j
+            for l0, l1, c, d in ((0.0, 0.2, lack if j % 2 == 0 else lackd, 0.035), (0.18, 0.225, GOLD, 0.05)):
+                n = Vector((s * 0.86, 0.5, 0)).normalized()
+                k.append(form_huelle([o + q * l + z * zz * tt + n * (d + (0.05 if not zz else 0)) for l in (l0, l1) for zz in (-1, 0, 1)] + [o + q * l + z * zz * tt - n * 0.02 for l in (l0, l1) for zz in (-1, 1)], c, 0.3))
+        # Arm: hinauf zum Kristall, der Handschuh maßlos
+        P = [Vector((s * 0.4, 0.86, 0)), Vector((s * 0.86, 1.1, 0.0)), Vector((s * 0.78, 1.42, 0.0)), Vector((s * 0.54, 1.76, 0.0))]
+        balken(k, P[:2], [0.1, 0.1], (0, 0, 1), eisen, B_GRAT)
+        balken(k, [P[1] - Vector((s * 0.03, 0.06, 0)), P[2], P[3]], [0.12, 0.19, 0.12], (s, 0.2, 0.6), lack, GOLD)
+        k.append(form_huelle([P[1] + Vector((s * x, y, z)) for x, y, z in ((0.2, 0.0, 0), (0, 0.1, 0.12), (0, 0.1, -0.12), (0, -0.12, 0.1), (0, -0.12, -0.1), (0.05, -0.16, 0))], GOLD, 0.3, glanz=0.8))
+        hand = P[3] + Vector((-s * 0.02, 0.09, 0))
+        k.append(form_huelle([hand + Vector((s * x, y, z)) for x, y, z in ((0.13, -0.08, 0.12), (0.13, -0.08, -0.12), (0.12, 0.1, 0.12), (0.12, 0.1, -0.12), (-0.08, 0.13, 0.1), (-0.08, 0.13, -0.1), (-0.09, -0.08, 0.1), (-0.09, -0.08, -0.1), (0.17, 0.02, 0))], eisen, 0.3))
+        for z in (-0.09, 0.0, 0.09):  # Finger
+            k.append(tonen(stab([hand + Vector((s * 0.08, 0.1, z)), hand + Vector((-s * 0.05, 0.17, z)), hand + Vector((-s * 0.15, 0.1, z))], [0.045, 0.045, 0.02], B_GRAT), 0.26, 0))
+    # Kopf: Maske mit Glutaugen, Helm mit Nackenschirm
+    y, ab_k, ab_g = 1.06, len(k), len(gl)
+    k.append(form_huelle([(0, y - 0.17, 0.24), (-0.12, y - 0.1, 0.15), (0.12, y - 0.1, 0.15), (-0.16, y + 0.08, 0.12), (0.16, y + 0.08, 0.12), (0, y + 0.02, 0.27), (0, y + 0.12, 0.2), (0, y - 0.05, -0.12)], eisen, 0.3))
+    for s in (-1, 1):
+        gl.append(tonen(huelle([(s * 0.03, y - 0.0, 0.262), (s * 0.13, y + 0.055, 0.2), (s * 0.12, y + 0.01, 0.2), (s * 0.05, y - 0.03, 0.25), (s * 0.08, y + 0.01, 0.255)], '#fff07a'), 0.1, 0))
+        k.append(tonen(stab([(s * 0.02, y - 0.09, 0.27), (s * 0.09, y - 0.12, 0.23), (s * 0.12, y - 0.04, 0.2)], [0.02, 0.018, 0.002], CREME), 0.2, 0))
+    schale(k, [(0.27, y + 0.06), (0.24, y + 0.17), (0.15, y + 0.26), (0.04, y + 0.3)], 8, [GOLD, lack, lackd], dreh=TAU / 16, stark=0.3)
+    faecher(k, (0, y + 0.1, -0.02), (1, 0, 0), (0, 0, -1), -0.35, math.pi + 0.35, 0.2, 0.4, 12, 0.02, lack, lackd, GOLD, nach=-0.15, kante=None)
+    k.append(form_huelle([(0, y + 0.1, 0.32), (-0.2, y + 0.07, 0.24), (0.2, y + 0.07, 0.24), (-0.14, y + 0.13, 0.2), (0.14, y + 0.13, 0.2), (0, y + 0.16, 0.22)], GOLD, 0.3, glanz=0.8))
+    for s in (-1, 1):
+        blitz(k, (s * 0.05, y + 0.13, 0.25), (s * 0.44, y + 0.44, 0.42), 0.075, '#ffe04a', 2, 0.07, quer=(-0.6, s * 0.7, 0))
+    for o in k[ab_k:] + gl[ab_g:]:  # Kopf maßlos groß und vorgereckt
+        o.v = [Vector((p.x * 1.32, 0.98 + (p.y - 0.94) * 1.32, 0.05 + p.z * 1.32)) for p in o.v]
+    R = 0.38
+    juwel(gl, R, R * 2.6, '#ffc81e', (0, 2.06, -0.02), n=5, kanten=GELBH, tief='#ff9c2c', matt=k)
+    for i in range(3):
+        w = (i - 1) * 0.95
+        e = Vector((math.sin(w), math.cos(w) * 0.9, 0.0)).normalized()
+        f = Vector((math.sin(w) * 0.12, 2.28, 0.0))
+        blitz(k, f, f + e * 0.72, 0.09, '#ffe04a', 3, 0.08, quer=(e.y, -e.x, 0.3))
+
+
+def emp_obelisk(t, h):
+    """Dunkler Obelisk wächst aus einem Glockenmantel; der Stoßring kreist um den Schaft. Vier gleiche Seiten."""
+    b, g = t.basis, t.glut
+    stein, steind = '#4c3a5c', '#33263f'
+    y = h + 0.02
+    schale(b, [(0.2, y), (0.5, y + 0.02), (0.64, y - 0.06), (0.66, y + 0.02), (0.57, y + 0.1), (0.52, y + 0.26), (0.53, y + 0.31), (0.48, y + 0.35), (0.42, y + 0.5), (0.3, y + 0.6), (0.24, y + 0.62)], 12,
+           ['#5a2c14', '#8a4a1c', '#fff0a8', GOLD, '#c88428', '#fff0a8', '#b06a24', GOLD, '#d8962e', '#8a4a1c'], stark=0.24, glanz=0.8, dreh=TAU / 24)
+    for i in range(12):
+        a = i * TAU / 12
+        b.append(spitz(polar(0.43, a, y + 0.42), polar(0.52, a, y + 0.45), 0.034, '#fff0a8', glanz=0.8))
+    e = TAU / 8
+    s0, s1, y0, y1 = 0.38, 0.26, y + 0.52, y + 1.8
+    schale(b, [(s0 * 1.18, y0), (s0 * 1.18, y0 + 0.08), (s0, y0 + 0.13), (s1, y1), (s1 * 1.22, y1 + 0.04), (s1 * 1.1, y1 + 0.1)], 4, [GOLD, '#c88428', stein, GOLD, '#fff0a8'], dreh=e, stark=0.36, spiel=0.0)
+    schale(g, [(s1 * 1.06, y1 + 0.09), (0.005, y1 + 0.46)], 4, ['#ffb820'], dreh=e, stark=0.42, spiel=0.0)
+    for i in range(4):
+        a = i * TAU / 4
+        p, q = Vector(polar(s0 * 0.995, a + e, y0 + 0.13)), Vector(polar(s1 * 0.995, a + e, y1))
+        b.append(tonen(stab([p, q], [0.026, 0.02], GOLD, glanz=0.7), 0.2, 0))  # Goldkanten
+        # Seitenfläche: vertieftes Feld, darin vier aufsteigende Stoßwellen
+        n = Vector(polar(1, a))
+        c0, c1 = n * s0 * 0.7071 + Vector((0, y0 + 0.13, 0)), n * s1 * 0.7071 + Vector((0, y1, 0))
+        hoch = (c1 - c0).normalized()
+        x = hoch.cross(n).normalized()
+        z = x.cross(hoch)
+
+        def tafel(f):
+            o = c0.lerp(c1, f) + z * 0.006
+            return Matrix(((x.x, hoch.x, z.x, o.x), (x.y, hoch.y, z.y, o.y), (x.z, hoch.z, z.z, o.z), (0, 0, 0, 1)))
+        marke(b, [(-0.17, -0.44), (0.17, -0.44), (0.125, 0.46), (-0.125, 0.46)], tafel(0.5), steind)
+        for j in range(4):
+            w, dk = 0.125 - j * 0.017, 0.062 - j * 0.007
+            for s in (-1, 1):
+                marke(g, [(0, w * 0.5), (s * w, -w * 0.5), (s * w, -w * 0.5 - dk), (0, w * 0.5 - dk)], tafel(0.2 + j * 0.19), ('#ff9a14', '#ffb41e', '#ffcc2c', '#ffe24a')[j], 0.028)
+        b.append(tonen(stab([Vector(polar(s1 * 1.06, a + e, y1 + 0.09)), Vector((0, y1 + 0.465, 0))], [0.016, 0.006], '#fff0a8', n=3), 0.15, 0))
+    k = t.kopf
+    m = Matrix.Rotation(0.3, 4, 'X')
+    schale(k, [(0.63, -0.02), (0.72, -0.035), (0.78, 0.0), (0.72, 0.035), (0.63, 0.02), (0.63, -0.02)], 16, ['#b06a24', '#8a4a1c', '#fff0a8', GOLD, '#8a4a1c'], m, zu=(False, False), glanz=0.8, stark=0.2)
+    schale(t.kopfGlut, [(0.56, 0.0), (0.635, -0.014), (0.635, 0.014), (0.56, 0.0)], 16, ['#ffa018', '#ffa018', '#ffc030'], m, zu=(False, False), stark=0.14)  # glühender Innenrand
+    for i in range(6):  # Blitzzacken stehen vom Stoßring ab
+        a = i / 6 * TAU
+        e_ = Vector(polar(1, a))
+        p = [m @ v for v in (e_ * 0.73, e_ * 1.08 + Vector((0, 0.05, 0)))]
+        blitz(k, p[0], p[1], 0.06, '#ffe04a', 2, 0.055, quer=polar(1, a + TAU / 4))
+
+
 def blitz_turm(t, st, zw):
     k = t.kopf
     seide, seide2 = '#b02e2a', '#f0b83c'
-    if st < 2 or zw == 'tesla':
-        h = (1.24, 1.4, 1.42, 1.5)[st]
-        geruest(t, h, st, B_HOLZ, B_GRAT, seide, seide2, dick=(0.9, 1.0, 1.1, 1.18)[st], gold=GOLD if st else None)
-        R = (0.23, 0.31, 0.36, 0.44)[st]
+    if st < 2:
+        h = (1.2, 1.4)[st]
+        geruest(t, h, st, B_HOLZ, B_GRAT, seide, seide2, dick=(0.9, 1.0)[st], gold=GOLD if st else None)
+        R = (0.22, 0.33)[st]
         H = R * 2.8
-        mitte = (0.5, 0.62, 0.87, 1.05)[st]
-        n = (2, 3, 3, 4)[st]
-        c, gr = (B_HOLZ, B_GRAT) if st < 2 else ('#8a4c26', GOLD)
+        mitte = (0.48, 0.66)[st]
+        n = (2, 3)[st]
         for i in range(n):
-            geweih(t.basis, i * TAU / n + (0 if n == 2 else -TAU / 4 if n == 3 else TAU / 8), h + 0.02, R * 1.5 + 0.06, mitte + H * 0.33, c, gr, (0.95, 1.05, 1.15, 1.25)[st], sporn=1 if st < 2 else 2)
+            geweih(t.basis, i * TAU / n + (0 if n == 2 else -TAU / 4), h + 0.02, R * 1.5 + 0.06, mitte + H * 0.33, B_HOLZ, B_GRAT, (0.95, 1.1)[st], sporn=1 + st)
         juwel(t.kopfGlut, R, H, '#ffc81e', n=5, kanten=GELBH, tief='#ff9c2c', matt=t.kopf)
-        for i in range((3, 4, 6, 8)[st]):  # abgesprungene Papiersplitter
-            a = i / (3, 4, 6, 8)[st] * TAU + 0.5
-            fetzen(k, polar(R * 2.1 + 0.12, a, H * (0.42 if i % 2 else -0.2)), polar(1, a + 1.9, 0.9), 0.17 + 0.02 * st, 0.05 + 0.006 * st, '#ffcc2a')
         if st:
-            schreinseil(t, h, st - 1)
-        if st > 1:  # Spule aus Plisseescheiben unter dem Kristall
-            for j in range(st + 1):
-                faecher(t.basis, (0, h + 0.09 + j * 0.075, 0), (1, 0, 0), (0, 0, -1), 0, TAU, 0.05, 0.31 - j * 0.05, 14, 0.022, GOLD if j % 2 == 0 else '#c06a2c', '#8a4420', '#ffe08a', kante=None)
-            zeichen(t.glut, h, 0, '#ffb81e', [(0.5, 2.0), (-0.5, 0.3), (0.5, 0.0), (-0.5, -2.0)], g=0.055)
-            for i in range(2 * st - 1):  # Blitzkrone: schlägt aus der Spitze des Kristalls
-                w = (i / (2 * st - 2) - 0.5) * 2
-                e = Vector((w * 1.02, 1.0 - abs(w) * 0.42 + 0.1 * (i % 2), 0.2 * (-1) ** i)).normalized()
-                lang = (0.62 if st == 2 else 0.74) * (1.0 if i % 2 == 0 else 0.78)
-                f = Vector((w * R * 0.45, H * 0.3, 0))
-                blitz(k, f, f + e * (lang + R * 0.5), 0.085, '#ffd440', 3, 0.075, quer=(e.y, -e.x, 0.25))
-        if st > 2:
-            for i in range(4):  # Blitzbanner an den Tellerecken
-                a = i * TAU / 4
-                balken(t.basis, [polar(0.24, a, h * 0.93), polar(0.5, a, h * 0.97), polar(0.62, a, h * 1.08)], [0.04, 0.036, 0.002], Vector(polar(1, a)) - Vector((0, 0.6, 0)), c, gr)
-                blitz(t.basis, polar(0.56, a, h * 0.99), polar(0.6, a, h * 0.99 - 0.55), 0.06, '#ffd440', 3, 0.05, quer=polar(1, a + TAU / 4))
-        t.meta = dict(kopfY=h + mitte, muendung=h + mitte + 0.12, kreist=(1.2, 1.2, 1.6, 1.6)[st], schwebt=(0.05, 0.06, 0.06, 0.06)[st])
+            schreinseil(t, h, 0)
+            for i in range(3):  # Blitzkrone schlägt aus der Spitze
+                w = (i - 1) * 0.95
+                e = Vector((math.sin(w), math.cos(w), 0.0))
+                f = Vector((math.sin(w) * R * 0.4, H * 0.26, 0))
+                blitz(k, f, f + e * 0.68, 0.085, '#ffe04a', 3, 0.075, quer=(e.y, -e.x, 0.25))
+        else:
+            for i in range(3):  # abgesprungene Splitter
+                fetzen(t.kopfGlut, polar(R * 2.1 + 0.12, i / 3 * TAU + 0.5, H * (0.42 if i % 2 else -0.2)), polar(1, i / 3 * TAU + 2.4, 0.9), 0.2, 0.06, '#ffcc2a')
+        t.meta = dict(kopfY=h + mitte, muendung=h + mitte + 0.12, kreist=1.2, schwebt=(0.05, 0.06)[st])
         return auf_mass(t, st)
-    # Donner: Tempelglocke im Torii, auf der Endstufe dahinter der Trommelkranz des Donnergotts
-    h = (0, 0, 1.4, 1.42)[st]
+    if zw == 'tesla':
+        h = (1.3, 1.2)[st - 2]
+        geruest(t, h, st, B_HOLZ, B_GRAT, seide, seide2, dick=(1.1, 1.3)[st - 2], gold=GOLD, horn_=(0.7, 0.35)[st - 2])
+        zeichen(t.glut, h, 0, '#ffb81e', [(0.5, 2.0), (-0.5, 1.2), (0.5, 0.4), (-0.5, -0.4), (0.5, -1.2), (-0.5, -2.0)], g=0.055)
+        if st == 2:
+            tesla_spule(t, h)
+            t.meta = dict(kopfY=h + 1.0, muendung=h + 1.3, kreist=1.6, schwebt=0.02)
+        else:
+            tesla_koloss(t, h)
+            t.meta = dict(kopfY=h + 0.06, muendung=h + 2.12, dreht=True)
+        return auf_mass(t, st)
+    if st == 3:
+        h = 1.3
+        geruest(t, h, st, B_HOLZ, B_GRAT, seide, seide2, dick=1.25, gold=GOLD, horn_=0.2)
+        emp_obelisk(t, h)
+        t.meta = dict(kopfY=h + 0.9, muendung=h + 2.1, kreist=1.1, schwebt=0.05)
+        return auf_mass(t, st)
+    # Donner: Tempelglocke im Torii
+    h = 1.4
     b = t.basis
     geruest(t, h, st, B_HOLZ, B_GRAT, seide, seide2, dick=1.15, gold=GOLD, horn_=0.55)
-    zeichen(t.glut, h, 0, '#ffb81e', [(0.5, 2.0), (-0.5, 0.3), (0.5, 0.0), (-0.5, -2.0)], g=0.055)
-    g = 1.0 if st == 2 else 1.16
+    zeichen(t.glut, h, 0, '#ffb81e', [(0.5, 2.0), (-0.5, 1.2), (0.5, 0.4), (-0.5, -0.4), (0.5, -1.2), (-0.5, -2.0)], g=0.055)
+    g = 1.06
     oben = h + 1.22 * g
-    rot = '#a8322a'
+    rot, tor = '#a8322a', len(b)
     for s in (-1, 1):
-        balken(b, [(s * 0.1, h + 0.02, 0), (s * 0.44, h + 0.1, 0), (s * 0.7 * g, h + 0.32, 0), (s * 0.71 * g, h + 0.6 * g, 0), (s * 0.62 * g, oben + 0.12 * g, 0)], [0.07, 0.078, 0.085, 0.066, 0.055], (s, -0.5, 0), rot, GOLD)
-        balken(b, [(s * 0.62 * g, h + 0.26, 0), (s * 0.92 * g, h + 0.34, 0), (s * 1.0 * g, h + 0.56, 0)], [0.055, 0.045, 0.002], (s, -0.5, 0), rot, GOLD)
+        balken(b, [(s * 0.1, h + 0.02, 0), (s * 0.44, h + 0.1, 0), (s * 0.78 * g, h + 0.32, 0), (s * 0.79 * g, h + 0.6 * g, 0), (s * 0.7 * g, oben + 0.12 * g, 0)], [0.07, 0.078, 0.085, 0.066, 0.055], (s, -0.5, 0), rot, GOLD)
+        balken(b, [(s * 0.7 * g, h + 0.26, 0), (s * 0.98 * g, h + 0.34, 0), (s * 1.06 * g, h + 0.56, 0)], [0.055, 0.045, 0.002], (s, -0.5, 0), rot, GOLD)
         ringel_ = []
         ringel(ringel_, 0, 0.1, 0.07, GOLD, n=6)
-        b += [o.um((s * 0.655 * g, h + 0.86 * g, 0)) for o in ringel_]
+        b += [o.um((s * 0.745 * g, h + 0.86 * g, 0)) for o in ringel_]
+        for z in (-1, 1):  # Vor- und Hinterpfosten: so steht das Tor auch von der Schmalseite als Gestalt da
+            balken(b, [(s * 0.76 * g, h + 0.24, z * 0.04), (s * 0.8 * g, h + 0.3, z * 0.42), (s * 0.8 * g, h + 0.84, z * 0.4)], [0.05, 0.058, 0.046], (s * 0.4, 0, z), rot, GOLD)
+            balken(b, [(s * 0.8 * g, h + 0.72, z * 0.44), (s * 0.77 * g, h + 0.74, 0)], [0.034, 0.034], (s, 0, 0), rot, GOLD)
+            b.append(form_huelle([(s * 0.8 * g + x, h + 0.84 + y, z * 0.4 + zz) for x, y, zz in ((-0.1, 0, -0.1), (0.1, 0, -0.1), (-0.1, 0, 0.1), (0.1, 0, 0.1), (-0.13, 0.03, 0), (0.13, 0.03, 0), (0, 0.12, -0.04), (0, 0.12, 0.04))], '#4a2430', 0.3))
+            b.append(spitz((s * 0.8 * g, h + 0.93, z * 0.4), (s * 0.8 * g, h + 1.06, z * 0.4), 0.035, GOLD, glanz=0.8))
     # Querriegel, Mittelpfosten und geschwungener Dachbalken
     b.append(klotz(rot, (0, oben - 0.1 * g, 0, 0.045, 0.03), (0, oben + 0.06 * g, 0, 0.055, 0.035)))
     balken(b, [(-0.78 * g, oben - 0.1 * g, 0), (0, oben - 0.1 * g, 0), (0.78 * g, oben - 0.1 * g, 0)], [0.036, 0.036, 0.036], (0, 0, 1), rot, GOLD)
-    for dy, w, br, cc in ((0.04, 0.86, 0.07, rot), (0.13, 1.0, 0.075, '#4a2430')):
+    for dy, w, br, cc in ((0.04, 0.92, 0.075, rot), (0.13, 1.06, 0.1, '#4a2430')):
         balken(b, [(x * w * g, oben + dy * g + 0.17 * abs(x) ** 2.2 * g, 0) for x in (-1, -0.7, -0.35, 0, 0.35, 0.7, 1)], [br * z for z in (0.75, 1, 1, 1, 1, 1, 0.75)], (0, 1, 0), cc, GOLD if cc != rot else B_GRAT)
     for s in (-1, 1):
-        b.append(spitz((s * 0.98 * g, oben + 0.29 * g, 0), (s * 1.16 * g, oben + 0.5 * g, 0), 0.05, GOLD, glanz=0.8))
+        b.append(spitz((s * 1.04 * g, oben + 0.29 * g, 0), (s * 1.24 * g, oben + 0.52 * g, 0), 0.06, GOLD, glanz=0.8))
     b.append(form_huelle([(0, oben + 0.02, 0.1), (-0.1, oben + 0.1, 0.085), (0.1, oben + 0.1, 0.085), (0, oben + 0.22, 0.09), (0, oben + 0.1, 0.13), (0, oben + 0.1, 0)], GOLD, 0.3, glanz=0.8))
-    for x in (-0.42, 0.42):
+    for x in (-0.5, 0.5):
         for z in (1, -1):
             shide(b, (x * g, oben - 0.12 * g, z * 0.05), (z, 0, 0), 0.34 * g, 0.12 * g, vor=(0, 0, 0.05 * z))
+    for o in b[tor:]:  # übereck gestellt: aus Quer- und Hochformat gleich gut zu lesen
+        o.um(dreh=(0, -0.72, 0))
     # Glocke (hängt am Drehpunkt)
-    ec, g = 12, g * 0.9
+    ec, g = 12, g * 0.96
     prof = [(0.02, 0.0), (0.12, -0.035), (0.215, -0.12), (0.25, -0.24), (0.262, -0.27), (0.262, -0.33), (0.255, -0.36), (0.285, -0.6), (0.31, -0.64), (0.33, -0.72), (0.37, -0.8), (0.31, -0.8), (0.24, -0.6)]
     prof = [(r * g, y * 0.95 * g - 0.04) for r, y in prof]
     farben = ['#c88428', '#d8962e', GOLD, '#fff0a8', GOLD, '#fff0a8', '#b06a24', '#fff0a8', GOLD, GOLD, '#8a4a1c', '#5a2c14']
@@ -646,27 +953,7 @@ def blitz_turm(t, st, zw):
     t.kopf += [o for o in [tonen(ring(0.055, 0.022, '#8a4a1c', (0, 0.03, 0), (math.pi / 2, 0, 0), n=10, m=4), 0.2, 0)]]
     juwel(t.kopfGlut, 0.11 * g, 0.36 * g, GELB, (0, -0.84 * g, 0), n=5, kanten=GELBH)
     t.kopfGlut.append(tonen(dreh_profil([(0.25 * g, -0.68 * g), (0.27 * g, -0.7 * g)], ec, '#ffb81e'), 0.1, 0.05))
-    g /= 0.9
-    if st > 2:
-        for i in range(9):
-            w = math.pi * (-0.12 + 1.24 * i / 8)
-            m = Vector((math.cos(w) * 1.12, h + 0.9 + math.sin(w) * 1.12, -0.34))
-            r = 0.13 + 0.035 * math.sin(max(0, min(1, i / 8)) * math.pi)
-            q = lage(m, (math.pi / 2, 0, 0))
-            for pr, c in (([(r * 0.94, 0.07), (r, 0.0), (r * 0.86, -0.075)], '#8a2a28'), ([(r * 1.04, 0.045), (r * 1.08, 0.065), (r * 0.8, 0.085)], GOLD)):
-                o = dreh_profil(pr, 8, c, glanz=0.4)
-                o.v = [q @ x for x in o.v]
-                b.append(tonen(o, 0.26, 0.05))
-            fell = dreh_profil([(r * 0.8, 0.08), (r * 0.78, 0.092)], 8, CREME)
-            fell.v = [q @ x for x in fell.v]
-            b.append(tonen(fell, 0.1, 0.02))
-            for s in (0, math.pi):  # Kommazeichen im Fell
-                b.append(tonen(stab([m + Vector((math.cos(s + x) * r * y, math.sin(s + x) * r * y, 0.094)) for x, y in ((0.2, 0.3), (1.2, 0.42), (2.4, 0.58))], [r * 0.24, r * 0.15, 0.002], '#a02a24', n=3), 0.1, 0))
-        bog = [(math.cos(math.pi * (-0.12 + 1.24 * i / 10)) * 1.12, h + 0.9 + math.sin(math.pi * (-0.12 + 1.24 * i / 10)) * 1.12, -0.4) for i in range(11)]
-        balken(b, bog, [0.034] * 11, (0, 0, 1), '#4a2430', GOLD)
-        for s in (-1, 1):
-            balken(b, [(s * 0.2, h * 0.94, -0.12), (s * 0.7, h + 0.16, -0.3), bog[0 if s > 0 else -1]], [0.05, 0.05, 0.034], (s, -0.6, 0), '#4a2430', GOLD)
-            blitz(b, (s * 1.02, h + 0.28, -0.2), (s * 0.86, h - 0.42, -0.05), 0.075, '#ffd440', 3, 0.07, quer=(s, 0, 0.3))
+    g /= 0.96
     t.meta = dict(kopfY=oben - 0.16 * g, muendung=h + 0.3, laeutet=True)
     auf_mass(t, st)
 
@@ -738,10 +1025,148 @@ def pilz(liste, glut, ort, richt, g, c='#8a3a56'):
     faecher(liste, k + Vector((0, g * 0.36, 0)), (1, 0, 0), (0, 0, -1), 0, TAU, 0.0, g * 0.62, 10, g * 0.05, c, GIFTT, '#d8c070', nach=-g * 0.4, dicke=0.01, kante=None)
 
 
+def dampf(liste, a, weg, breit, c, c2, staerke=0.8):
+    """Aufsteigende Papierschwade, unten fest."""
+    ab, o = len(liste), Vector(a)
+    band(liste, [o + Vector(p) for p in weg], breit, [(1, 0, 0.3 * (-1) ** i) for i in range(len(weg))], c, c2, gabel=-0.08)
+    weht(liste, ab, o, staerke)
+
+
+def hexenkessel(t):
+    """Bauchiger Eisenkessel, randvoll, die Brühe läuft über."""
+    k, gl = t.kopf, t.kopfGlut
+    eisen, eisend, gr = '#5a4664', '#3c2c46', '#f0c060'
+    for i in range(3):
+        a = i * TAU / 3 + TAU / 4
+        balken(k, [polar(0.26, a, 0.2), polar(0.4, a, 0.14), polar(0.33, a, -0.05)], [0.06, 0.055, 0.03], polar(1, a), eisend, gr)
+    schale(k, [(0.12, 0.05), (0.32, 0.11), (0.47, 0.28), (0.5, 0.42), (0.43, 0.58), (0.41, 0.63), (0.49, 0.68), (0.5, 0.74), (0.41, 0.74), (0.38, 0.66)], 12,
+           [eisend, eisend, eisen, eisen, eisend, gr, '#ffe0a0', gr, '#6a7a1a'], stark=0.34, glanz=0.4, dreh=TAU / 24)
+    schale(gl, [(0.4, 0.69), (0.24, 0.73), (0.01, 0.75)], 12, ['#a8d020', '#d8ee50'], stark=0.2, spiel=0.12, zu=(False, True))
+    for a, x, r_ in ((0.6, 0.2, 0.12), (2.5, 0.22, 0.09), (4.2, 0.16, 0.14), (5.4, 0.28, 0.06)):
+        gl.append(tonen(brocken(r_, '#e2f27a', polar(x, a, 0.74 + r_ * 0.3), n=12, rau=0.02), 0.26, 0.03))
+    for a, l in ((TAU / 4 + 0.75, 0.42), (TAU / 4 - 0.8, 0.26), (3.7, 0.34), (5.4, 0.3)):  # Überlauf
+        schleim(gl, [polar(0.38, a, 0.735), polar(0.52, a, 0.75), polar(0.54, a, 0.68 - l * 0.4), polar(0.545, a, 0.7 - l)], [0.06, 0.07, 0.045, 0.028], tropfen=0.055)
+    for s in (-1, 1):  # Henkelringe
+        o = tonen(ring(0.1, 0.022, gr, (s * 0.53, 0.4, 0), (math.pi / 2, 0, 0.0), n=8, m=4), 0.24, 0)
+        k += [o, form_huelle([(s * 0.46, 0.47, 0.05), (s * 0.46, 0.47, -0.05), (s * 0.55, 0.5, 0.03), (s * 0.55, 0.5, -0.03), (s * 0.47, 0.54, 0)], gr, 0.3)]
+    # Kelle
+    k.append(tonen(stab([(-0.1, 0.62, -0.12), (-0.3, 1.02, -0.3), (-0.36, 1.2, -0.35)], [0.026, 0.03, 0.022], '#8a5a3c', n=5), 0.24, 0))
+    k.append(form_huelle([(-0.36, 1.18, -0.35), (-0.43, 1.25, -0.33), (-0.31, 1.27, -0.35), (-0.4, 1.33, -0.39), (-0.37, 1.24, -0.43)], gr, 0.3))
+    # Drei Tropfen als Zeichen auf dem Bauch
+    m = Matrix.Translation((0, 0.35, 0.482)) @ Matrix.Rotation(0.12, 4, 'X')
+    for x, y, g in ((0, 0.05, 1.0), (-0.13, -0.05, 0.7), (0.13, -0.05, 0.7)):
+        marke(gl, [(x + u * g * 0.1, y + v * g * 0.1) for u, v in ((0, 1.2), (0.62, -0.1), (0.45, -0.75), (-0.45, -0.75), (-0.62, -0.1))], m, '#cfee3a', 0.05)
+    dampf(gl, (0.05, 0.72, -0.05), [(0, 0, 0), (0.08, 0.16, 0), (-0.06, 0.34, 0.02), (0.08, 0.52, 0), (0.02, 0.72, -0.03)], [0.07, 0.1, 0.09, 0.07, 0.03], '#b8d838', '#e6f29a')
+
+
+def leerenportal(t):
+    """Riesige Trichterblüte, deren Schlund ins Leere führt: der Wirbel zeigt schräg nach oben, von hinten steht der Blütenkelch."""
+    k, gl = t.kopf, t.kopfGlut
+    r_ = Vector((0, 0.8, 0.6)).normalized()
+    c0 = Vector((0, 0.8, 0.02))
+    m = achse(c0, r_)
+    R, n = 0.74, 16
+    kelch, kelchd, gr = '#5c2a6e', '#3a1c4c', '#d8b04a'
+    innen = [(R, 0.02), (0.56, -0.12), (0.36, -0.26), (0.18, -0.36), (0.01, -0.4)]
+    # Kelch außen mit gezackter Goldnaht, innen immer dunkler
+    schale(k, [(0.07, -0.78), (0.14, -0.62), (0.24, -0.44), (0.46, -0.22), (0.76, -0.08), (0.84, 0.0), (0.8, 0.08), (R, 0.02)], n, ['#6f8a24', '#7f9e2a', kelchd, kelch, '#7c3c8c', gr, '#ffe49a'], m, stark=0.32, zu=(True, False))
+    schale(k, innen, n, ['#4a1c66', '#321048', '#200830', '#12041c'], m, stark=0.1, spiel=0.04, zu=(False, True))
+    for i in range(8):  # Kelchrippen
+        a = i / 8 * TAU
+        s = tonen(stab([m @ Vector(polar(x, a, y)) for x, y in ((0.13, -0.66), (0.25, -0.45), (0.47, -0.23), (0.77, -0.085))], [0.012, 0.024, 0.024, 0.012], '#a868b0', n=3), 0.2, 0)
+        k.append(s)
+    # Wirbel: fünf Falzarme, die sich in den Schlund drehen
+    def tiefe(x):
+        for (r0, y0), (r1, y1) in zip(innen, innen[1:]):
+            if x >= r1:
+                return y0 + (y1 - y0) * (r0 - x) / (r0 - r1)
+        return innen[-1][1]
+    for i in range(5):
+        v, felder, z = [], [], 8
+        for j in range(z + 1):
+            f = j / z
+            x = 0.7 * (1 - f) ** 0.9 + 0.05
+            a = i / 5 * TAU + 2.7 * f
+            w = (0.5 if j else 0.03) * (1 - f * 0.2)
+            for da, hub in ((-w * 0.5, 0.012), (0.0, 0.05), (w * 0.5, 0.012)):
+                v.append(m @ Vector(polar(x, a + da, tiefe(x) + hub + 0.01)))
+        for j in range(z):
+            q = j * 3
+            felder += [([q, q + 3, q + 4, q + 1], 1.12 - 0.03 * j, '#b6e026', '#b6e026'), ([q + 1, q + 4, q + 5, q + 2], 0.84, '#7fc01e', '#7fc01e')]
+        papier(gl, v, felder, 0.008, None)
+    gl.append(form_huelle([m @ Vector(polar(0.11, i / 6 * TAU, -0.33)) for i in range(6)] + [m @ Vector((0, -0.22, 0))], '#f4ffb0', 0.1))
+    for i in range(8):  # Blütenzipfel wie Reißzähne, nach innen gekrallt
+        a = (i + 0.5) / 8 * TAU
+        P = [m @ Vector(polar(x, a, y)) for x, y in ((0.83, -0.03), (1.0, 0.08), (1.04, 0.34), (0.8, 0.56))]
+        balken(k, P, [0.095, 0.085, 0.055, 0.002], lambda j, a=a: (m.to_3x3() @ (Vector(polar(1, a)) + Vector((0, (-0.8, -0.2, 0.6, 1)[j], 0)))), '#7c3c8c', gr)
+    # Stiel und zwei Ranken tragen den Kelch
+    fuss = m @ Vector((0, -0.74, 0))
+    schale(k, [(0.16, -0.02), (0.3, 0.03), (0.26, 0.1), (0.12, 0.13)], 8, [C_HOLZ, gr, C_HOLZ], dreh=TAU / 16)
+    k.append(tonen(stab([(0, 0.06, 0), (0, 0.16, -0.2), fuss + Vector((0, -0.05, -0.05)), fuss + r_ * 0.08], [0.1, 0.09, 0.08, 0.075], '#6f8a24', n=6), 0.3, 0.04))
+    for s in (-1, 1):
+        balken(k, [(s * 0.1, 0.06, 0), (s * 0.46, 0.12, 0.02), (s * 0.68, 0.38, 0.0), (s * 0.82, 0.72, 0.03)], [0.06, 0.07, 0.065, 0.045], (s, -0.6, 0), C_HOLZ, gr)
+        balken(k, [(s * 0.6, 0.26, 0.0), (s * 0.86, 0.3, -0.04), (s * 0.98, 0.48, -0.06)], [0.05, 0.04, 0.002], (s, -0.5, 0), C_HOLZ, gr)
+    for i in range(6):  # Splitter stürzen in den Schlund
+        a = i / 6 * TAU + 0.3
+        fetzen(gl, m @ Vector(polar(0.62 - 0.12 * (i % 3), a, 0.34 + 0.13 * (i % 3))), m.to_3x3() @ Vector(polar(1, a + 1.9, -0.6)), 0.2, 0.06, '#c8f03a')
+
+
+def fluchaltar(t, h, bann):
+    """Schwerer Opferstein mit hochgezogenen Ecken; vier Hörner halten den Goldreif mit den Bannzetteln, darin lodert die Fluchflamme."""
+    b, k, gl = t.basis, t.kopf, t.kopfGlut
+    stein, steind, gr, dorn, dgr = '#6a4a72', '#46304e', '#e0a04a', '#5c3856', '#d08ab8'
+    e = TAU / 8
+    schale(b, [(0.3, h + 0.0), (0.56, h + 0.06), (0.52, h + 0.13), (0.36, h + 0.17), (0.34, h + 0.28), (0.72, h + 0.36), (0.78, h + 0.44), (0.7, h + 0.47)], 4, [steind, stein, steind, '#8a5c90', steind, gr, stein], dreh=e, stark=0.36, spiel=0.0)
+    for i in range(4):
+        a = i * TAU / 4 + e
+        n = Vector(polar(1, a))
+        balken(b, [n * 0.64 + Vector((0, h + 0.4, 0)), n * 0.86 + Vector((0, h + 0.52, 0)), n * 0.84 + Vector((0, h + 0.86, 0)), n * 0.66 + Vector((0, h + 1.12, 0)), n * 0.72 + Vector((0, h + 1.36, 0))], [0.075, 0.085, 0.07, 0.045, 0.002], n - Vector((0, 0.4, 0)), dorn, dgr)
+        # Tuch über der Kante, Auge darauf
+        a -= e
+        n, q = Vector(polar(1, a)), Vector(polar(1, a - TAU / 4))
+        ab, v = len(b), []
+        for x, y, w in ((0.36, 0.478, 0.15), (0.548, 0.462, 0.155), (0.56, 0.3, 0.16), (0.55, 0.12, 0.165), (0.57, -0.02, 0.0)):
+            v += [n * x + q * s * w + Vector((0, h + y, 0)) for s in (-1, 1)]
+        papier(b, v, [([j * 2, j * 2 + 2, j * 2 + 3, j * 2 + 1], (1.15, 1.0, 0.92, 1.04)[j], '#7a2a8c', '#4a1858') for j in range(4)], 0.014, gr)
+        m = Matrix(((q.x, 0, n.x, n.x * 0.568), (q.y, 1, n.y, h + 0.21), (q.z, 0, n.z, n.z * 0.568), (0, 0, 0, 1)))
+        marke(t.glut, [(-0.1, 0), (0, 0.055), (0.1, 0), (0, -0.055)], m, '#f08cff', 0.012)
+        wehen(b[ab:] + t.glut[-1:], [n * 0.36 + Vector((0, h + 0.48, 0)), n * 0.55 + Vector((0, h + 0.46, 0))], 0.35)  # Raute klebt am Tuch
+    # Goldreif mit acht Zetteln, Lücke in jeder Seitenmitte
+    y, R = h + 1.1, 0.66
+    schale(b, [(R - 0.03, y - 0.025), (R + 0.03, y - 0.03), (R + 0.05, y), (R + 0.02, y + 0.03), (R - 0.03, y + 0.025), (R - 0.03, y - 0.025)], 16, ['#a06a2c', gr, '#ffe49a', gr, '#a06a2c'], zu=(False, False), glanz=0.7)
+    for i in range(8):
+        a = i * TAU / 8 + TAU / 16
+        ab = len(b)
+        o = Vector(polar(R + 0.055, a, y))
+        bann(b, o, polar(1, a - TAU / 4), 0.46, 0.17, vor=polar(0.05, a))
+        weht(b, ab, o, 0.6)
+    # Schale und Flamme
+    schale(b, [(0.14, h + 0.45), (0.12, h + 0.52), (0.3, h + 0.64), (0.33, h + 0.7), (0.24, h + 0.68)], 8, [gr, dorn, gr, '#ffe49a'], stark=0.3, glanz=0.5)
+    ab = len(gl)
+    for i in range(5):
+        a = i / 5 * TAU
+        P = [polar(0.13, a, -0.1), polar(0.23, a + 0.35, 0.12), polar(0.2, a + 0.9, 0.36), polar(0.27, a + 1.35, 0.56 + 0.09 * (i % 2))]
+        gl.append(tonen(stab(P, [0.09, 0.115, 0.07, 0.002], '#a83cf0' if i % 2 else '#8a2ce0', n=4), 0.24, 0.05))
+    gl.append(tonen(stab([(0, -0.12, 0), (0.05, 0.16, 0.02), (-0.06, 0.48, 0), (0.05, 0.78, 0), (0.0, 1.06, 0)], [0.12, 0.23, 0.18, 0.09, 0.002], '#c868ff', n=5), 0.3, 0.05))
+    gl.append(tonen(stab([(0.02, 0.0, 0.14), (0.05, 0.2, 0.2), (-0.03, 0.46, 0.15), (0.02, 0.64, 0.06)], [0.06, 0.1, 0.06, 0.002], '#f4b8ff', n=4), 0.2, 0.03))
+    weht(gl, ab, [(0, -0.1, 0), (0, 0.05, 0)], 0.6)
+
+
 def chaos_turm(t, st, zw):
     k, gl, b = t.kopf, t.kopfGlut, t.basis
-    if st < 2 or zw == 'seuche':
-        h = (1.22, 1.36, 1.4, 1.48)[st]
+    if st == 0 or st == 3 and zw == 'seuche':
+        h = 1.2 if st == 0 else 1.36
+        geruest(t, h, st, C_HOLZ, C_GRAT, '#7a8a2a', '#d2e04a', dick=0.92 if st == 0 else 1.2, dreh=0.75, gold=BRONZE if st else None, horn_=0.35 if st else 0.5)
+        if st == 0:
+            hexenkessel(t)
+            t.meta = dict(kopfY=h + 0.06, muendung=h + 0.85, dreht=True)
+        else:
+            zeichen(t.glut, h, 0.75, '#d8f03a', [(0, 1.7), (0.6, 0.6), (-0.5, -0.4), (0, -1.6)], f=0.44)
+            leerenportal(t)
+            t.meta = dict(kopfY=h + 0.07, muendung=h + 1.0, dreht=True)
+        return auf_mass(t, st)
+    if st == 1 or zw == 'seuche':
+        h = (0, 1.36, 1.4)[st]
         geruest(t, h, st, C_HOLZ, C_GRAT, '#7a8a2a', '#d2e04a', dick=(0.92, 1.0, 1.12, 1.2)[st], dreh=0.75, gold=BRONZE if st else None)
         R = (0.36, 0.46, 0.55, 0.68)[st]
         m = Vector((0, 0.17 + R, 0.05))
@@ -758,8 +1183,8 @@ def chaos_turm(t, st, zw):
             balken(k, [P(w) for w in (-1.35, -0.95, -0.55, -0.15, 0.2)], [0.036, 0.05, 0.05, 0.04, 0.002], lambda i, P=P: P((-1.35, -0.95, -0.55, -0.15, 0.2)[i]) - m, c, gr)
         # Deckel mit Plissee, Knauf und peitschender Giftschlange
         d = m + Vector((0, R * 0.96, 0))
-        hut = (0.5, 0.5, 0.66, 0.98)[st]  # auf der Endstufe die breite Krempe des Pestdoktors
-        faecher(k, d + Vector((0, R * 0.13, 0)), (1, 0, 0), (0, 0, -1), 0, TAU, 0.02, R * hut, 14 if st < 3 else 18, R * 0.035, c if st < 2 else '#5a3a34', '#6a3a24', gr, nach=-R * 0.2 * hut / 0.6, kante=None, saumbreit=0.12)
+        hut = 0.5 if st < 2 else 1.02  # breite Krempe des Pestdoktors
+        faecher(k, d + Vector((0, R * 0.13, 0)), (1, 0, 0), (0, 0, -1), 0, TAU, 0.02, R * hut, 14 if st < 2 else 18, R * 0.035, c if st < 2 else '#5a3a34', '#6a3a24', gr, nach=-R * 0.2 * hut / 0.6, kante=None, saumbreit=0.12)
         for y, r, ho in ((0.12, 0.26, 0.1), (0.21, 0.19, 0.09), (0.31, 0.25, 0.1)):
             x = []
             ringel(x, 0, r * R, ho * R, gr if y > 0.3 else c)
@@ -767,8 +1192,10 @@ def chaos_turm(t, st, zw):
         s = d + Vector((0, R * 0.34, 0))
         f = R / 0.5
         weg = [(0, -0.03, 0), (-0.03, 0.08, 0), (-0.17, 0.12, 0.02), (-0.33, 0.03, 0.05), (-0.46, -0.13, 0.04), (-0.6, -0.22, -0.02), (-0.78, -0.16, -0.06), (-0.93, -0.22, -0.02)]
+        ab = len(gl)
         band(gl, [s + Vector(x) * f for x in weg], [x * f for x in (0.06, 0.08, 0.1, 0.115, 0.115, 0.1, 0.08, 0.05)],
              [(0.7, 0, 0.7), (0.6, 0, 0.8), (0.3, 0.6, 0.8), (0.2, 0.8, 0.6), (0, 0.9, 0.5), (0, 0.8, 0.6), (0.2, 0.9, 0.4), (0.3, 0.8, 0.5)], '#b4d41e', '#e0f05a', gabel=0.1 * f)
+        weht(gl, ab, s, 0.9)
         # Ausguss nach vorn: das zielt
         q = Vector((0, 0.12, 1)).normalized()
         o = m + q * R * 0.9
@@ -801,69 +1228,42 @@ def chaos_turm(t, st, zw):
             z = P[2] - Vector((0, R * 0.14, 0))
             schleim(gl, [z, z + Vector((0.01, -R * 0.25, 0)), z + Vector((-0.01, -R * 0.5, 0.01)), z + Vector((0, -R * 0.75, 0))], [R * 0.1, R * 0.07, R * 0.045, R * 0.03], tropfen=R * 0.11)
         if st:  # Pilze an den Beinen
-            for i in range((0, 2, 4, 4)[st]):
+            for i in range(2):
                 a = i * TAU / 4 + TAU / 8
                 f = 0.3 if i < 4 else 0.16
-                pilz(b, t.glut, turmbein(h, a, f, 0.75, 0.03), polar(1, a + 0.9 * (1 if i % 2 else -0.6)), (0.12, 0.13, 0.15, 0.17)[st] * (1 if i < 4 else 0.8))
+                pilz(b, t.glut, turmbein(h, a, f, 0.75, 0.03), polar(1, a + 0.9 * (1 if i % 2 else -0.6)), 0.15 * (1 if i < 4 else 0.8))
         if st > 1:
-            for i in range(2 if st == 2 else 4):  # Laternen: kleine Papierballons
-                a = (i * TAU / 2 if st == 2 else i * TAU / 4)
-                e = Vector(polar(1, a))
-                balken(b, [e * 0.2 + Vector((0, h * 0.86, 0)), e * 0.52 + Vector((0, h * 0.95, 0)), e * 0.74 + Vector((0, h * 0.9, 0))], [0.04, 0.04, 0.02], (0, 1, 0), C_HOLZ, gr)
-                p = e * 0.72 + Vector((0, h * 0.9 - 0.25, 0))
-                x = []
-                ringel(x, 0.115, 0.075, 0.05, gr, 6)
-                ringel(x, -0.12, 0.06, 0.04, gr, 6)
-                b += [z.um(tuple(p)) for z in x]
-                b.append(stab([p + Vector((0, 0.13, 0)), p + Vector((0, 0.25, 0))], 0.01, gr, n=3))
-                l_ = dreh_profil([(0.055, -0.11), (0.115, -0.05), (0.09, -0.015), (0.125, 0.03), (0.06, 0.11)], 8, GIFTT)
-                t.glut.append(tonen(l_.um(tuple(p)), 0.26, 0.08))
-                b.append(spitz(p - Vector((0, 0.13, 0)), p - Vector((0, 0.32, 0)), 0.03, '#d2e04a'))
             zeichen(t.glut, h, 0.75, '#d8f03a', [(0, 1.7), (0.6, 0.6), (-0.5, -0.4), (0, -1.6)], f=0.44)
-        if st > 2:
-            for i in range(4):  # Überlauf am Teller
-                a = i * TAU / 4 + 0.4
-                schleim(t.glut, [polar(0.25, a, h + 0.05), polar(0.34, a, h + 0.05), polar(0.36, a, h - 0.1), polar(0.35, a, h - 0.24 - 0.07 * (i % 2))], [0.05, 0.06, 0.04, 0.02], tropfen=0.05)
         t.meta = dict(kopfY=h + 0.05, muendung=h + 0.05 + m.y + 0.05, dreht=True)
         return auf_mass(t, st)
     # Fluch
     h = (0, 0, 1.4, 1.42)[st]
     seide, seide2 = '#6a2a78', '#d070d8'
     dorn, dgr = '#5c3856', '#d08ab8'
-    geruest(t, h, st, dorn, dgr, seide, seide2, dick=1.12, dreh=-0.9, gold='#c89a4a')
+    geruest(t, h, st, dorn, dgr, seide, seide2, dick=1.12, dreh=-0.9, gold='#c89a4a', horn_=0.3 if st == 2 else 1.0)
     zeichen(t.glut, h, -0.9, '#d86aff', [(-0.7, 1.4), (0.6, 0.8), (-0.6, -0.2), (0.7, -0.8), (0, -1.6)], f=0.42)
 
     def bann(liste, ort, quer, hh, bb, vor=(0, 0, 0)):
-        """Bannzettel mit Siegel."""
+        """Bannzettel: Auge, drei Striche, Siegel. Bewusst keine echte Schrift."""
         o, q = Vector(ort), Vector(quer).normalized()
         n = q.cross(Vector((0, 1, 0)))
         v = []
         for y, z in ((0, 0), (-0.33, 0.12), (-0.68, -0.06), (-1, 0.14)):
             v += [o + q * s * bb / 2 + Vector((0, y * hh, 0)) + n * z * bb * 1.4 - Vector(vor) * y for s in (-1, 1)]
         papier(liste, v, [([i * 2, i * 2 + 2, i * 2 + 3, i * 2 + 1], (1.1, 0.86, 1.08)[i], '#e8d8b8', '#b06ab8') for i in range(3)], 0.01, '#fff4dc')
-        for i, zug in enumerate(((((-0.3, -0.26), (0.3, -0.32)), ((-0.34, 0.06), (0.34, 0.0)), ((0.02, -0.3), (-0.05, 0.42))), (((-0.3, -0.3), (0.26, -0.36)), ((0.2, -0.3), (-0.26, 0.34)), ((-0.1, 0.0), (0.3, 0.32))), (((-0.13, 0.0), (0.13, 0.0)),))):
+        for i, zug in enumerate(((((-0.36, 0.0), (0.0, -0.24)), ((0.0, -0.24), (0.36, 0.0)), ((0.36, 0.0), (0.0, 0.24)), ((0.0, 0.24), (-0.36, 0.0))), (((-0.3, -0.2), (0.3, -0.26)), ((-0.2, 0.06), (0.2, 0.02)), ((-0.3, 0.32), (0.3, 0.26))), (((-0.13, 0.0), (0.13, 0.0)),))):
             a_, b_ = (v[i * 2] + v[i * 2 + 1]) / 2, (v[i * 2 + 2] + v[i * 2 + 3]) / 2
             ab = b_ - a_
             for (x0, y0), (x1, y1) in zug:  # Pinselstriche, zuletzt das Siegel
-                p0, p1 = (a_.lerp(b_, 0.5 + y) + q * bb * x + n * 0.014 for x, y in ((x0, y0), (x1, y1)))
+                p0, p1 = (a_.lerp(b_, 0.5 + y) + q * bb * x + n * 0.0125 for x, y in ((x0, y0), (x1, y1)))
                 w = n.cross(p1 - p0).normalized() * (0.014 if i < 2 else 0.022)
                 x = Form([p0 - w, p1 - w * 0.5, p1 + w * 0.5, p0 + w] if i < 2 else [p0 - w, p1 - w, p1 + w, p0 + w], [[0, 1, 2, 3], [3, 2, 1, 0]], '#5a1030' if i < 2 else '#d02a30', weich=1)
                 x.toene = [1.0, 1.0]
                 liste.append(x)
 
     if st == 2:
-        for i in range(3):
-            geweih(b, i * TAU / 3 - TAU / 4, h + 0.02, 0.58, 1.12, dorn, dgr, 1.15, sporn=2, ein=0.4)
-        R = 0.34
-        juwel(t.kopfGlut, R, 1.12, '#c868ff', n=5, kanten='#f0c0ff', tief='#8a2ce0', matt=k)
-        for i in range(7):
-            a = i / 7 * TAU
-            fetzen(k, polar(0.86, a, (-0.3, 0.45, 0.1)[i % 3]), polar(1, a + 1.9, 0.8), 0.27, 0.075, '#b84cf4')
-        for i in range(3):
-            a = i * TAU / 3 - TAU / 4 + TAU / 6
-            e = polar(1, a)
-            bann(b, polar(0.4, a, h + 0.0), polar(1, a - TAU / 4), 0.42, 0.15, vor=polar(0.05, a))
-        t.meta = dict(kopfY=h + 0.76, muendung=h + 0.88, kreist=0.9, schwebt=0.07)
+        fluchaltar(t, h, bann)
+        t.meta = dict(kopfY=h + 0.7, muendung=h + 1.2, kreist=0.9, schwebt=0.02)
         return auf_mass(t, st)
     # Endstufe: das große Auge zwischen Fächerlidern
     for i in range(3):
@@ -882,24 +1282,36 @@ def chaos_turm(t, st, zw):
     k.append(tonen(leib_schale(R * 1.1, dorn), 0.28, 0.08))
     # Lider: drei Lagen Plissee, oben groß und weit, unten schmal
     c1, c2, c3 = '#5a2266', '#8a3490', '#c050b8'
-    faecher(k, (0, 0, -0.08), X, Y, -0.2, math.pi + 0.2, R * 0.98, lambda x: R * (1.7 + 0.62 * math.sin(x * math.pi) ** 1.5), 22, 0.045, c1, '#34143e', '#e0a04a', saumbreit=0.1, nach=-0.16)
-    faecher(k, (0, 0, 0.0), X, Y, -0.08, math.pi + 0.08, R * 1.0, lambda x: R * (1.38 + 0.34 * math.sin(x * math.pi)), 18, 0.038, c2, '#34143e', '#f0a8e8', saumbreit=0.12, nach=-0.02, kante=None)
-    faecher(k, (0, 0, 0.0), X, Y, math.pi + 0.0, TAU - 0.0, R * 1.0, lambda x: R * (1.24 + 0.3 * math.sin(x * math.pi)), 14, 0.036, c2, '#34143e', '#f0a8e8', saumbreit=0.14, nach=-0.05, kante=None)
+    faecher(k, (0, 0, -0.08), X, Y, -0.2, math.pi + 0.2, R * 0.98, lambda x: R * (1.7 + 0.62 * math.sin(x * math.pi) ** 1.5), 22, 0.045, c1, '#34143e', '#e0a04a', saumbreit=0.1, nach=-0.4)
+    faecher(k, (0, 0, 0.0), X, Y, -0.08, math.pi + 0.08, R * 1.0, lambda x: R * (1.38 + 0.34 * math.sin(x * math.pi)), 18, 0.038, c2, '#34143e', '#f0a8e8', saumbreit=0.12, nach=-0.16, kante=None)
+    faecher(k, (0, 0, 0.0), X, Y, math.pi + 0.0, TAU - 0.0, R * 1.0, lambda x: R * (1.24 + 0.3 * math.sin(x * math.pi)), 14, 0.036, c2, '#34143e', '#f0a8e8', saumbreit=0.14, nach=-0.2, kante=None)
     k.append(form_huelle([Vector((math.cos(w) * R * 1.01, math.sin(w) * R * 1.01, 0)) for w in (0.35, 0.8, 1.2, 1.57, 1.94, 2.34, 2.79)] +
                          [Vector((x * R, y * R, z * R)) for x, y, z in ((0, 0.6, 0.86), (-0.5, 0.72, 0.66), (0.5, 0.72, 0.66), (-0.9, 0.62, 0.2), (0.9, 0.62, 0.2), (0, 0.98, 0.5), (-0.36, 0.92, 0.5), (0.36, 0.92, 0.5), (0, 0.76, 0.76))], c2, 0.3))
+    k.append(form_huelle([Vector((math.cos(w) * R * 1.01, -math.sin(w) * R * 1.01, 0)) for w in (0.3, 0.8, 1.2, 1.57, 1.94, 2.34, 2.84)] +
+                         [Vector((x * R, y * R, z * R)) for x, y, z in ((0, -0.72, 0.72), (-0.5, -0.66, 0.6), (0.5, -0.66, 0.6), (-0.92, -0.34, 0.2), (0.92, -0.34, 0.2), (0, -0.98, 0.4), (-0.4, -0.9, 0.36), (0.4, -0.9, 0.36))], c2, 0.3))
     # Lidkanten: schräg, damit das Auge zornig blickt
     for s in (-1, 1):
         balken(k, [(0, R * 0.62, R * 0.86), (s * R * 0.5, R * 0.8, R * 0.62), (s * R * 0.98, R * 0.72, R * 0.2), (s * R * 1.55, R * 0.98, -0.1)], [0.05, 0.085, 0.07, 0.002], (0, 0.5, 1), c1, '#e0a04a')
-        balken(k, [(0, -R * 0.8, R * 0.5), (s * R * 0.6, -R * 0.68, R * 0.42), (s * R * 1.08, -R * 0.1, R * 0.1)], [0.04, 0.055, 0.03], (0, -0.5, 1), c1, c3)
+        balken(k, [(0, -R * 0.73, R * 0.76), (s * R * 0.52, -R * 0.65, R * 0.62), (s * R * 0.94, -R * 0.33, R * 0.24), (s * R * 1.08, -R * 0.05, R * 0.08)], [0.045, 0.055, 0.045, 0.03], (0, -0.5, 1), c1, c3)
         # Hörner
-        balken(k, [(s * R * 0.85, R * 0.5, -0.12), (s * R * 1.9, R * 0.9, -0.2), (s * R * 2.35, R * 1.7, -0.18), (s * R * 2.05, R * 2.5, -0.1)], [0.08, 0.095, 0.065, 0.002], (s * 0.5, -0.3, 1), '#7a4c72', dgr)
-        balken(k, [(s * R * 1.8, R * 0.85, -0.2), (s * R * 2.6, R * 0.8, -0.26), (s * R * 3.0, R * 1.2, -0.26)], [0.06, 0.055, 0.002], (s * 0.3, 0.3, 1), '#7a4c72', dgr)
+        balken(k, [(s * R * 0.85, R * 0.5, -0.12), (s * R * 1.9, R * 0.9, -0.3), (s * R * 2.35, R * 1.7, -0.36), (s * R * 2.05, R * 2.5, -0.2)], [0.08, 0.095, 0.065, 0.002], (s * 0.5, -0.3, 1), '#7a4c72', dgr)
+        balken(k, [(s * R * 1.8, R * 0.85, -0.28), (s * R * 2.6, R * 0.8, -0.34), (s * R * 3.0, R * 1.2, -0.34)], [0.06, 0.055, 0.002], (s * 0.3, 0.3, 1), '#7a4c72', dgr)
         # Bänder und Bannzettel
+        ab = len(k)
         band(k, [(s * R * 1.0, -R * 0.45, -0.12), (s * R * 1.5, -R * 0.75, -0.16), (s * R * 1.62, -R * 1.3, -0.22), (s * R * 2.05, -R * 1.65, -0.3), (s * R * 2.1, -R * 2.15, -0.34)], [0.04, 0.08, 0.1, 0.075, 0.05], (1, 0.35 * s, 0.4), c3, c1)
-        bann(k, (s * R * 2.42, R * 0.78, -0.2), (1, 0, 0), 0.44, 0.16, vor=(0, 0, 0.05))
+        weht(k, ab, (s * R, -R * 0.45, -0.12), 0.8)
+        ab, o = len(k), (s * R * 2.42, R * 0.78, -0.33)
+        bann(k, o, (1, 0, 0), 0.44, 0.16, vor=(0, 0, 0.05))
+        weht(k, ab, o, 0.7)
+    # Hinterkopf: geschlossenes zweites Auge
+    hinten = Matrix.Translation((0, 0, -R * 0.97)) @ Matrix.Rotation(math.pi, 4, 'Y')
+    k.append(form_huelle([hinten @ Vector((x * R, y * R, z)) for x, y, z in ((-0.62, 0.1, -0.1), (0.62, 0.1, -0.1), (-0.3, 0.34, -0.04), (0.3, 0.34, -0.04), (-0.3, -0.3, -0.04), (0.3, -0.3, -0.04), (0, 0.06, 0.06))], c2, 0.3))
+    marke(t.kopfGlut, [(x * R, y * R) for x, y in ((-0.66, 0.12), (-0.3, -0.1), (0, -0.17), (0.3, -0.1), (0.66, 0.12), (0.3, 0.04), (0, -0.02), (-0.3, 0.04))], hinten @ Matrix.Translation((0, 0, 0.05)), '#f08cff', 0.05)
+    for o in k + t.kopfGlut:  # der Augapfel steht weit vor, das Ganze lehnt sich zurück
+        o.v = [Matrix.Rotation(-0.46, 4, 'X') @ Vector((p.x, p.y, p.z * 1.3 if p.z > 0 else p.z)) for p in o.v]
     for i in range(6):
         a = i / 6 * TAU + 0.26
-        fetzen(b, polar(1.0, a, h + 0.24 + 0.2 * (i % 2)), polar(1, a + 1.9, 0.9), 0.24, 0.07, '#b84cf4')
+        fetzen(t.glut, polar(0.95, a, h + 0.24 + 0.2 * (i % 2)), polar(1, a + 1.9, 0.9), 0.24, 0.07, '#b84cf4')
     t.meta = dict(kopfY=h + 1.06, muendung=h + 1.08, dreht=True, schwebt=0.07)
     auf_mass(t, st)
 

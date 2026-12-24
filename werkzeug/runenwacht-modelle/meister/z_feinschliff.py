@@ -3,6 +3,7 @@ Dazu der gemeinsame Schmuck der Türme: gefaltete Steinlaternen und der Meisterk
 """
 import formen
 from meister.tuerme_a import GOLDH, balken, band, hu, papier, quaste
+from formen import wehen
 from tuerme import *
 
 NAH, STRENG = 0.006, ('g', 'glut', 'kopfGlut')
@@ -183,14 +184,10 @@ def laterne(s, ort, dreh, licht, g=1.0):
     e = dreh + TAU / 8
     b = s.basis
     b.append(hu(_eckig(0.15 * g, 0, e, ort) + _eckig(0.13 * g, 0.045 * g, e, ort), sd))
-    b.append(hu(_eckig(0.105 * g, 0.045 * g, e, ort) + _eckig(0.055 * g, 0.12 * g, e, ort), st))
-    b.append(hu(_eckig(0.052 * g, 0.11 * g, dreh, ort) + _eckig(0.044 * g, 0.25 * g, dreh, ort), sd))
+    b.append(hu(_eckig(0.09 * g, 0.04 * g, e, ort) + _eckig(0.05 * g, 0.25 * g, e, ort), st))
     b.append(hu(_eckig(0.05 * g, 0.24 * g, e, ort) + _eckig(0.12 * g, 0.29 * g, e, ort) + _eckig(0.11 * g, 0.305 * g, e, ort), st))
     s.glut.append(hu(_eckig(0.082 * g, 0.3 * g, e, ort) + _eckig(0.098 * g, 0.43 * g, e, ort), licht))
     o = Vector(ort)
-    for i in range(4):  # Eckpfosten und Sprosse
-        p, q = o + Vector(polar(0.088 * g, e + i * TAU / 4, 0.3 * g)), o + Vector(polar(0.104 * g, e + i * TAU / 4, 0.435 * g))
-        b.append(stab([p, q], 0.013 * g, sd, n=3, weich=1))
     # Dach: vier Kehlen, hochgezogene Ecken, goldene Schnittkante
     v, f, ton = [o + Vector((0, 0.56 * g, 0))], [], []
     for i in range(4):
@@ -205,10 +202,10 @@ def laterne(s, ort, dreh, licht, g=1.0):
 
 
 def pfosten(licht):
-    """Vier Laternen zwischen den Füßen (ab dem dritten Ausbau)."""
+    """Zwei Steinlaternen vor und hinter dem Turm, je unter einem Bogen (ab dem dritten Ausbau)."""
     s = Schmuck()
-    for i in range(4):
-        laterne(s, polar(0.86, i * TAU / 4), i * TAU / 4, licht, 0.92)
+    for w in (TAU / 4, -TAU / 4):
+        laterne(s, polar(0.84, w), w, licht, 1.12)
     return s
 
 
@@ -221,48 +218,45 @@ def _schmuck_fein(fn):
 
 
 def meister(licht):
-    """Meisterstufe: gefalteter Strahlenkranz am Boden, vier Standarten, kreisender Kristallkranz."""
+    """Meisterstufe: ein geschlossener Goldreif mit Lichtnut am Boden, zwei schmale Standarten, vier kreisende Splitter."""
     s = Schmuck()
-    n = 32
-    v, f, ton = [], [], []
-    for i in range(n):  # Kranz: Strahlen mit Grat, dazwischen Täler
-        w = i / n * TAU
-        spitz_ = i % 2 == 0
-        v += [polar(0.76, w, 0.012), polar(0.87, w, 0.06 if spitz_ else 0.028), polar((1.08 if i % 4 == 0 else 1.0) if spitz_ else 0.9, w, 0.008)]
-    for i in range(n):
-        a, b = i * 3, (i + 1) % n * 3
-        for k in (0, 1):
-            f.append([a + k, b + k, b + k + 1, a + k + 1])
-            ton.append((1.16 if i % 2 else 0.8) * (0.86 if k == 0 else 1.0))
+    n = 24
+    profil = [(1.05, 0.0), (1.02, 0.045), (0.94, 0.045), (0.91, 0.0)]
+    v = [polar(r, (i + 0.5) / n * TAU, y) for r, y in profil for i in range(n)]
+    f = [[k * n + i, (k + 1) * n + i, (k + 1) * n + (i + 1) % n, k * n + (i + 1) % n] for k in range(3) for i in range(n)]
     o = Form(v, f, GOLD, weich=1, glanz=0.8)
-    if formen._newell([o.v[k] for k in f[0]]).y < 0:
+    if formen._newell([o.v[k] for k in f[n]]).y < 0:
         o.f = [list(reversed(q)) for q in f]
-    o.toene = ton
+    o.toene = [(0.86, 1.04, 0.7)[k] * (1.05 if i % 2 else 0.95) for k in range(3) for i in range(n)]
     s.basis.append(o)
-    for i in range(16):  # Runensteine in den Tälern
-        w = (i + 0.5) / 16 * TAU
-        if i % 2:
-            s.glut.append(hu([polar(0.79, w, 0.02), polar(0.87, w - 0.035, 0.03), polar(0.87, w + 0.035, 0.03), polar(0.94, w, 0.02), polar(0.865, w, 0.055)], licht))
+    for i in range(4):  # Lichtnut im Reif, vor den Füßen von einem Goldblatt unterbrochen
+        e = i * TAU / 4
+        w = [e + (j / 4 - 0.5) * 1.18 for j in range(5)]
+        v = [polar(r, x, 0.049) for x in w for r in (0.968, 0.992)]
+        q = Form(v, [[2 * j, 2 * j + 2, 2 * j + 3, 2 * j + 1] for j in range(4)], licht, weich=1)
+        if formen._newell([q.v[k] for k in q.f[0]]).y < 0:
+            q.f = [list(reversed(x)) for x in q.f]
+        q.toene = [1.0] * 4
+        s.glut.append(q)
+        e += TAU / 8
+        s.basis.append(hu([polar(0.86, e, 0.0), polar(1.17, e, 0.0), polar(1.0, e - 0.085, 0.0), polar(1.0, e + 0.085, 0.0), polar(0.99, e, 0.085)], '#ffd36a', glanz=0.8))
     tuch, tuch2 = misch(licht, '#5a1230', 0.72), misch(licht, '#ffffff', 0.35)
+    for x in (-1, 1):  # Standarte: Mast wächst aus dem Reif, ein ruhiges Tuch mit einem Zeichen
+        fuss, q, z = Vector((x * 0.94, 0, 0.28)), Vector((1, 0, 0)), Vector((0, 0, 1))  # etwas vor der Mitte: frei von Seidenband und Kopf
+        kopf_ = fuss + Vector((x * 0.06, 0.98, 0))
+        s.basis += balken([fuss, kopf_], [0.036, 0.022], '#5a3430', GOLDH, 1.0, z, kappen=False)
+        s.basis.append(hu([fuss + p for p in (q * 0.075, q * -0.075, z * 0.075, z * -0.075)] + [fuss + Vector((0, 0.13, 0))], GOLD, glanz=0.8))
+        s.basis.append(hu([kopf_ + p for p in (Vector((0, 0.2, 0)), q * 0.045 + Vector((0, 0.05, 0)), q * -0.045 + Vector((0, 0.05, 0)), z * 0.03 + Vector((0, 0.05, 0)), z * -0.03 + Vector((0, 0.05, 0)), Vector((0, -0.03, 0)))], GOLD, glanz=0.8))
+        h = kopf_ - Vector((0, 0.05, 0)) + z * 0.035
+        s.basis.append(stab([h - q * 0.15, h + q * 0.15], 0.016, GOLD, n=3, weich=1, glanz=0.8))
+        fahne = band([h, h + Vector((0, -0.27, 0.02)), h + Vector((0, -0.55, 0.05))], [0.125, 0.125, 0.115], q, tuch, tuch2, knick=0.12, schwanz=0.12)
+        zeichen = hu([h + Vector((a, b, 0.05)) for a, b in ((0, -0.14), (0.05, -0.24), (-0.05, -0.24), (0, -0.34))] + [h + Vector((0, -0.24, 0.062))], licht)
+        s.glut.append(zeichen)
+        wehen(fahne + [zeichen], [h - q * 0.12, h, h + q * 0.12], 0.6, 0.7)
+        s.basis += fahne
     for i in range(4):
-        a = i * TAU / 4 + 0.2
-        d, q = Vector(polar(1, a)), Vector((-math.sin(a), 0, math.cos(a)))
-        fuss, kopf_ = d * 0.94, d * 1.0 + Vector((0, 1.34, 0))
-        s.basis += balken([fuss, fuss.lerp(kopf_, 0.5), kopf_], [0.034, 0.026, 0.02], '#5a3430', GOLDH, 1.0, d, kappen=False)
-        s.basis.append(hu([fuss + p for p in (d * 0.08, d * -0.08, q * 0.08, q * -0.08)] + [fuss + Vector((0, 0.12, 0)) + p for p in (d * 0.045, d * -0.045, q * 0.045, q * -0.045)], GOLD, glanz=0.8))
-        s.basis.append(hu([kopf_ + p for p in (Vector((0, 0.24, 0)), q * 0.055 + Vector((0, 0.06, 0)), q * -0.055 + Vector((0, 0.06, 0)), d * 0.02 + Vector((0, 0.07, 0)), d * -0.02 + Vector((0, 0.07, 0)), Vector((0, -0.03, 0)))], GOLD, glanz=0.8))
-        # Querholz und zweifarbige Fahne mit Schwalbenschwanz
-        h = kopf_ - Vector((0, 0.07, 0))
-        s.basis.append(stab([h - q * 0.17, h + q * 0.17], 0.015, GOLD, n=4, weich=1, glanz=0.8))
-        z = d * 0.03
-        s.basis += band([h + z, h + z * 1.8 - Vector((0, 0.2, 0)), h + z * 1.2 - Vector((0, 0.4, 0)), h + z * 2.6 - Vector((0, 0.6, 0))], [0.145, 0.15, 0.14, 0.12], q, tuch2, tuch, schwanz=0.15)
-        s.glut.append(hu([h + z * 2.2 + Vector((0, y, 0)) + q * x for x, y in ((0, -0.18), (0.055, -0.27), (-0.055, -0.27), (0, -0.36))] + [h + z * 3.0 + Vector((0, -0.27, 0))], licht))
-        for k in (-1, 1):
-            s.basis += quaste(h + q * k * 0.165, 0.15, tuch2)
-    for i in range(5):
-        x, _, z = polar(1.02, i / 5 * TAU)
-        y = math.sin(i / 5 * TAU * 2) * 0.1
-        s.krone.append(hu([(x, y + 0.19, z), (x, y - 0.17, z)] + [Vector((x, y + 0.02, z)) + Vector(polar(0.075, k * TAU / 4 + i)) for k in range(4)], licht))
+        x, _, z = polar(1.0, i / 4 * TAU)
+        s.krone.append(hu([(x, 0.17, z), (x, -0.15, z)] + [Vector((x, 0.02, z)) + Vector(polar(0.062, k * TAU / 4 + i)) for k in range(4)], licht))
     return s
 
 
