@@ -43,7 +43,7 @@ def gestell(t, h, c=HOLZ, wimpel=ROT, dick=1.0, stein=STEIN):
     for i in range(4):
         a = i * 1.571 + 0.785
         b += [stab([polar(0.66, a, 0.0), polar(0.34, a, h * 0.22), polar(0.19, a, h * 0.44), polar(0.085, a, h * 0.66), polar(0.075, a, h * 0.82), polar(0.3, a, h + 0.02)],
-                   [0.05 * dick, 0.062 * dick, 0.055 * dick, 0.042 * dick, 0.04 * dick, 0.035 * dick], c, n=4),
+                   [0.05 * dick, 0.062 * dick, 0.055 * dick, 0.042 * dick, 0.04 * dick, 0.035 * dick], c, n=6),
               zacke(polar(0.6, a, 0.1), polar(0.86, a, 0.0), 0.075 * dick, HOLZD),
               zacke(polar(0.28, a, h * 0.3), polar(0.44, a, h * 0.44), 0.035, c)]
         j = a + 1.571
@@ -52,6 +52,17 @@ def gestell(t, h, c=HOLZ, wimpel=ROT, dick=1.0, stein=STEIN):
               stab([(mitte.x, h * 0.45, mitte.z), polar(0.34, j, h * 0.22)], [0.02 * dick, 0.03 * dick], c)]
     b += [leib(HOLZD, [(h * 0.62, 0.09, 0.09, 0), (h * 0.66, 0.16, 0.16, 0), (h * 0.71, 0.1, 0.1, 0)], n=6),
           leib(HOLZH, [(h - 0.07, 0.12, 0.12, 0), (h + 0.01, 0.34, 0.34, 0), (h + 0.06, 0.3, 0.3, 0)], n=6)]
+    for k, y in enumerate((h * 0.55, h * 0.585, h * 0.8, h * 0.835, h * 0.87)):  # Seilwicklungen
+        r_ = 0.135 if k < 2 else 0.108
+        b.append(leib('#c8a070', [(y - 0.013, r_ * 0.86, r_ * 0.86, 0), (y, r_, r_, 0), (y + 0.013, r_ * 0.86, r_ * 0.86, 0)], n=10))
+    for i in range(6):  # Bohlen auf der Plattform, dazu Nägel
+        x = (i - 2.5) * 0.095
+        t_ = math.sqrt(max(0.01, 0.3 ** 2 - x * x))
+        b.append(klotz(HOLZH if i % 2 else HOLZ, (x, h + 0.055, 0, 0.043, t_), (x, h + 0.08, 0, 0.04, t_ - 0.012)))
+        b += [brocken(0.012, EISEN, (x, h + 0.085, s * (t_ - 0.05)), n=8, rau=0.0) for s in (-1, 1)]
+    for i in range(4):
+        a = i * 1.571 + 0.785
+        b.append(brocken(0.034, BRONZE, polar(0.36, a, h + 0.015), n=10, rau=0.0, glanz=0.8))
     for i in range(4):
         a = i * 1.571 + 0.785
         b.append(stab([polar(0.3, a, h + 0.02), polar(0.48, a, h + 0.1), polar(0.5, a, h + 0.3)], [0.04, 0.03, 0.002], c))

@@ -262,7 +262,7 @@ def huelle(punkte, c, **kw):
     return Form(v, f, c, **kw)
 
 
-FASE = 0.017  # so breit ist der gebrochene Grat an scharfen Kanten
+FASE = 0.012  # so breit ist der gebrochene Grat an scharfen Kanten
 LICHTRICHTUNG = Vector((0.35, 0.8, 0.45)).normalized()
 
 
@@ -303,29 +303,41 @@ def facette(netz, form, hell=1.0, leucht=False):
     c = farbe(form.c)
     unten = min(p.y for p in form.v)
     hoch = max(1e-6, max(p.y for p in form.v) - unten)
-    for p, grat in fasen(form):
-        nr = _newell(p)
-        if nr.length < 1e-10:
+    rund = form.weich >= 55  # runde Formen bleiben ganz ohne Grat und werden über die Kanten weich
+    flaechen = [([form.v[i] for i in q], False) for q in form.f] if rund else fasen(form)
+    normalen = [_newell(p) for p, _ in flaechen]  # Länge = doppelte Fläche, gewichtet gleich mit
+    an = {}
+    for i, (p, _) in enumerate(flaechen):
+        for v in p:
+            an.setdefault((round(v.x, 5), round(v.y, 5), round(v.z, 5)), []).append(i)
+    grenze = math.cos(math.radians(form.weich))
+    for i, (p, grat) in enumerate(flaechen):
+        if normalen[i].length < 1e-10:
             continue
-        nr.normalize()
-        licht = max(0.0, min(1.0, (nr.dot(LICHTRICHTUNG) + 0.65) / 1.55))
-        ton = tuple(k + (w - k) * licht for k, w in zip((0.72, 0.62, 0.84), (1.17, 1.09, 0.97)))  # kalt -> warm
-        zart = 1 + (zufall.random() - 0.5) * 0.09
+        eigen = normalen[i].normalized()
+        zart = 1 + (zufall.random() - 0.5) * (0.02 if rund else 0.05)
         idx = []
         for v in p:
+            summe = Vector((0, 0, 0))
+            for k in an[(round(v.x, 5), round(v.y, 5), round(v.z, 5))]:
+                if normalen[k].length > 1e-10 and normalen[k].normalized().dot(eigen) >= grenze:
+                    summe += normalen[k]
+            nr = summe.normalized() if summe.length > 1e-10 else eigen
+            licht = max(0.0, min(1.0, (nr.dot(LICHTRICHTUNG) + 0.65) / 1.55))
+            ton = tuple(a + (b - a) * licht for a, b in zip((0.74, 0.65, 0.85), (1.15, 1.08, 0.98)))  # kalt -> warm
             t = (v.y - unten) / hoch
-            verlauf = 0.84 + 0.3 * t
+            verlauf = 0.86 + 0.27 * t
             if leucht:  # Glut, Augen, Kristallkerne: satt statt schattiert
                 ton, verlauf, t = (1.04, 1.02, 1.0), 0.94 + 0.14 * t, 1.0
             cf = [x * m * verlauf * zart * hell for x, m in zip(c, ton)]
-            cf = [x + (w - x) * 0.16 * (1 - t) for x, w in zip(cf, (0.30, 0.10, 0.24))]  # unten ins Pflaumenrot
+            cf = [x + (w - x) * 0.14 * (1 - t) for x, w in zip(cf, (0.30, 0.10, 0.24))]  # unten ins Pflaumenrot
             if grat:
-                k = 0.3 + 0.7 * max(0.0, nr.dot(LICHTRICHTUNG))
-                cf = [x * (1 + 0.22 * k) + w * k for x, w in zip(cf, (0.13, 0.095, 0.05))]
+                k = 0.25 + 0.75 * max(0.0, nr.dot(LICHTRICHTUNG))
+                cf = [x * (1 + 0.1 * k) + w * k for x, w in zip(cf, (0.06, 0.042, 0.022))]
             idx.append(netz.ecke(v, nr, tuple(max(0, min(1, x)) for x in cf), form.glanz))
-        for i in range(1, len(idx) - 1):
-            if len({idx[0], idx[i], idx[i + 1]}) == 3:
-                netz.tris.append([idx[0], idx[i], idx[i + 1]])
+        for j in range(1, len(idx) - 1):
+            if len({idx[0], idx[j], idx[j + 1]}) == 3:
+                netz.tris.append([idx[0], idx[j], idx[j + 1]])
 
 
 # ---------- Gebackene Schatten ----------
