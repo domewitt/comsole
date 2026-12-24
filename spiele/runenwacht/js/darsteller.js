@@ -92,7 +92,7 @@ export class Darsteller {
   gruppe(art) {
     if (!this.gruppen[art]) {
       const m = wesenModell(art), n = GEGNER[art].boss ? 8 : MAXG;
-      const g = { m, r: this.inst(m.r, FIGUR, n, true), b: this.inst(m.b || LEER, FIGUR, n * 2, true), a: this.inst(m.a || LEER, FIGUR, n, true), g: this.inst(m.g || LEER, GLUT, n), b2: m.b2 ? this.inst(m.b2, MATT, n, true) : null, ag: m.ag ? this.inst(m.ag, GLUT, n) : null, max: n, i: 0 };
+      const g = { m, r: this.inst(m.r, FIGUR, n, true), b: this.inst(m.b || LEER, FIGUR, n * 2, true), a: this.inst(m.a || LEER, FIGUR, n, true), g: this.inst(m.g || LEER, GLUT, n), b2: m.b2 ? this.inst(m.b2, FIGUR, n, true) : null, ag: m.ag ? this.inst(m.ag, GLUT, n) : null, max: n, i: 0 };
       if (g.b2) g.b2.setColorAt(0, F.set('#fff'));
       for (const k of ['r', 'b', 'a']) g[k].setColorAt(0, F.set('#fff'));
       this.gruppen[art] = g;
