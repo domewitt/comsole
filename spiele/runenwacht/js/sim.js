@@ -170,8 +170,33 @@ function erscheine(sp, art, weg = 0, s = 0) {
   sp.gegner.push({
     nr: sp.nr++, art, weg, s, x: p.x, z: p.z, dx: p.dx, dz: p.dz, versatz: (Math.random() - 0.5) * (g.boss ? 0.2 : 0.7), rest: 99,
     leben, max: leben, brand: null, blutung: null, gift: [], kalt: null, frost: 0, gefroren: 0, frostRuhe: 0,
-    betaeubt: 0, standRuhe: 0, schock: null, bruch: null, fluch: null, puffRuhe: 0, heilZeit: 3,
+    betaeubt: 0, standRuhe: 0, schock: null, bruch: null, fluch: null, puffRuhe: 0, heilZeit: 3, stau: 1,
   });
+}
+
+/** Steht der Vordermann noch im Tor, wartet der nächste, bis Platz ist. */
+function torBesetzt(sp, n) {
+  const a = GEGNER[n.art];
+  return sp.gegner.some((g) => { const b = GEGNER[g.art]; return g.weg === n.weg && g.leben > 0 && !a.flug === !b.flug && g.s < (a.platz + b.platz) * 0.95; });
+}
+/** Gegner halten Abstand: Sie weichen zur Seite aus, und wer dicht hinter einem Großen läuft, bremst etwas. Ganz stehen bleibt dabei keiner. */
+const WEGRAND = 0.6;
+function draengeln(sp, dt) {
+  const alle = sp.gegner;
+  for (const g of alle) g.stau = 1;
+  for (let i = 0; i < alle.length; i++) for (let k = i + 1; k < alle.length; k++) {
+    const a = alle[i], b = alle[k]; if (a.weg !== b.weg) continue;
+    const da = GEGNER[a.art], db = GEGNER[b.art]; if (!da.flug !== !db.flug) continue;
+    const raum = da.platz + db.platz, ds = Math.abs(a.s - b.s); if (ds >= raum) continue;
+    const quer = a.versatz - b.versatz, frei = Math.sqrt(raum * raum - ds * ds) - Math.abs(quer); if (frei <= 0) continue;
+    // Der Kleinere weicht weiter aus als der Große
+    const seite = quer >= 0 ? 1 : -1, zug = Math.min(frei, 1) * dt * 2.2;
+    a.versatz += seite * zug * db.platz / raum; b.versatz -= seite * zug * da.platz / raum;
+    // Bremsen nur hinter etwa Gleichschnellen: Wer deutlich schneller ist, überholt
+    const [hinten, vorn] = a.s < b.s ? [a, b] : [b, a];
+    if (raum > 1.2 && GEGNER[hinten.art].tempo < GEGNER[vorn.art].tempo * 1.2) hinten.stau = Math.min(hinten.stau, 0.55 + 0.45 * ds / raum);
+  }
+  for (const g of alle) { const rand = Math.max(0.12, WEGRAND - GEGNER[g.art].platz * 0.2); g.versatz = Math.max(-rand, Math.min(rand, g.versatz)); }
 }
 
 // ---------- Schaden ----------
@@ -466,7 +491,14 @@ export function schritt(sp, dt, eingabe = { x: 0, z: 0 }) {
   if (sp.phase === 'ende') return;
   sp.zeit += dt;
   if (sp.phase === 'bauen' && sp.countdown > 0) { sp.countdown -= dt; if (sp.countdown <= 0) { sp.countdown = 0; welleRufen(sp); } }
-  while (sp.schlange.length && sp.schlange[0].ab <= sp.zeit) { const n = sp.schlange.shift(); erscheine(sp, n.art, n.weg); }
+  while (sp.schlange.length && sp.schlange[0].ab <= sp.zeit) {
+    const n = sp.schlange[0];
+    if (torBesetzt(sp, n) && sp.zeit - n.ab < 4) break;
+    // Wer warten musste, schiebt alle hinter sich mit nach hinten: Die Abstände der Welle bleiben erhalten
+    const zuSpaet = sp.zeit - n.ab; if (zuSpaet > 0.1) for (const q of sp.schlange) q.ab += zuSpaet;
+    sp.schlange.shift(); erscheine(sp, n.art, n.weg);
+  }
+  draengeln(sp, dt);
 
   const held = heldWerte(sp.held, sp.klasse), heiler = [], kart = karte(sp.welt);
   const sturm = sp.effektRest > 0 && WELTEN[sp.welt].id === 'wasser' ? 0.7 : 1;
@@ -484,7 +516,7 @@ export function schritt(sp, dt, eingabe = { x: 0, z: 0 }) {
     if (g.leben <= 0) continue;
     if (def.regen && !g.brand) g.leben = Math.min(g.max, g.leben + g.max * def.regen * dt);
     if (def.heilt && (g.heilZeit -= dt) <= 0) { g.heilZeit = 3; if (g.gefroren <= 0 && g.betaeubt <= 0) heiler.push(g); }
-    let v = def.tempo * sturm;
+    let v = def.tempo * sturm * g.stau;
     if (g.kalt) v *= 1 - g.kalt.bremse;
     if (held.haelt && !def.flug && Math.hypot(g.x - sp.held.x, g.z - sp.held.z) < Math.max(1.6, held.weite)) v *= 1 - held.haelt * (def.boss ? 0.4 : 1);
     if (g.gefroren > 0) { g.gefroren -= dt; v = 0; }

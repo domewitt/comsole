@@ -349,7 +349,7 @@ def eisbluete(liste, ort, h, farben, seite=1, voll=1.0):
 # ---------- Seraphine ----------
 def magierin(rang, weg):
     """Seraphine: ein Kragen aus Flammenblättern, der mit jedem Rang weiter aufblüht."""
-    f = Figur(gross=1.0, schwung=0.5, beinSpiegel=True, wucht=True)  # zum Schlag stößt sie mit dem ganzen Leib vor: beide Flammen bleiben neben Hut und Kragen
+    f = Figur(gross=1.0, schwung=0.5, beinSpiegel=True, wucht=True, zauber=True)  # zum Zaubern richtet sie sich auf und lehnt sich zurück: Das Gesicht bleibt unter der Krempe frei, die Flammen bleiben neben Hut und Kragen
     kryo = weg == 'kryo'
     t = (rang - 1) / 4
     gr = (0, 0.4, 0.66, 0.88, 1.02, 1.18)[rang]  # so weit ist die Blüte offen

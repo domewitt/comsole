@@ -321,18 +321,18 @@ export class Darsteller {
     if (h.geht) d.gang += spielDt * 13; else d.gang = winkelZu(d.gang, 0, dt * 10);
     d.schlag = Math.max(0, d.schlag - dt * 4);
     beine[0].rotation.x = Math.sin(d.gang) * 0.8; beine[1].rotation.x = -Math.sin(d.gang) * 0.8;
-    // Wer die Arme verschränkt hat (wucht), rammt mit dem ganzen Körper: kurz zurück, dann nach vorn
-    const wucht = d.f.userData.m.wucht, stoss = Math.sin(d.schlag * Math.PI);
+    // wucht: Arme bleiben ruhig, der ganze Körper rammt, kurz zurück und dann nach vorn. zauber: Sie richtet sich auf, lehnt sich zurück, die Glut flammt auf
+    const { wucht, zauber } = d.f.userData.m, stoss = Math.sin(d.schlag * Math.PI);
     arm.rotation.x = wucht ? Math.sin(d.gang) * 0.03 : Math.sin(d.gang) * 0.3 - stoss * 1.7;
-    if (wucht) { const vor = stoss - Math.max(0, d.schlag - 0.7) * 1.6; leib.rotation.x = vor * 0.42; leib.position.z = vor * 0.38; }
-    leib.position.y = Math.abs(Math.sin(d.gang)) * 0.06 + (h.geht ? 0 : Math.sin(this.zeit * 2) * 0.008);
+    if (wucht) { const vor = stoss - Math.max(0, d.schlag - 0.7) * 1.6; if (zauber) { leib.rotation.x = -stoss * 0.24; leib.rotation.y = stoss * 0.22; leib.position.z = stoss * 0.16; } else { leib.rotation.x = vor * 0.42; leib.position.z = vor * 0.38; } }
+    leib.position.y = (zauber ? stoss * 0.14 : 0) + Math.abs(Math.sin(d.gang)) * 0.06 + (h.geht ? 0 : Math.sin(this.zeit * 2) * 0.008);
     const { krone } = d.f.userData; if (krone) { krone.rotation.y += dt * 2.2; krone.position.y = 0.85 + Math.sin(this.zeit * 2.4) * 0.12; }
     if (sp.held.rang >= 3) this.funken.setze(h.x, d.y + 0.35, h.z, 0.8 + sp.held.rang * 0.14, farbe(d.licht), 0.12 + sp.held.rang * 0.03);
     if (sp.held.rang >= 5 && Math.random() < dt * 12) this.funken.neu({ x: h.x + wuerfel(-0.5, 0.5), y: d.y + 0.1, z: h.z + wuerfel(-0.5, 0.5), vy: wuerfel(0.8, 1.6), c: farbe(d.licht), g: 0.08, dauer: 0.9 });
     this.heldkreis.visible = true; this.heldkreis.position.y = d.y + 0.07; this.heldkreis.position.x = h.x; this.heldkreis.position.z = h.z;
     this.gehziel.visible = !!h.ziel; if (h.ziel) { this.gehziel.position.y = hoehe(h.ziel.x, h.ziel.z) + 0.1; this.gehziel.position.x = h.ziel.x; this.gehziel.position.z = h.ziel.z; this.gehziel.scale.setScalar(1 + Math.sin(this.zeit * 8) * 0.12); }
     const q = d.f.userData.m.funke; // Glut in der Hand, Licht in der Stabkugel
-    if (q) { const k = d.f.scale.x, c = Math.cos(d.blick), si = Math.sin(d.blick); this.funken.setze(h.x + (q[0] * c + q[2] * si) * k, d.y + q[1] * k, h.z + (q[2] * c - q[0] * si) * k, 0.45, farbe(sp.klasse === 'magierin' ? (sp.held.weg === 'kryo' ? '#7ad0ff' : '#ff9a3a') : (sp.held.weg ? d.licht : '#c060ff')), 0.45); }
+    if (q) { const k = d.f.scale.x, c = Math.cos(d.blick), si = Math.sin(d.blick); this.funken.setze(h.x + (q[0] * c + q[2] * si) * k, d.y + q[1] * k, h.z + (q[2] * c - q[0] * si) * k, 0.45 + (zauber ? stoss * 0.7 : 0), farbe(sp.klasse === 'magierin' ? (sp.held.weg === 'kryo' ? '#7ad0ff' : '#ff9a3a') : (sp.held.weg ? d.licht : '#c060ff')), 0.45); }
   }
   zeigeWahl(platz, weite) {
     this.wahl.visible = platz >= 0; this.weite.visible = this.weiteFlaeche.visible = platz >= 0 && weite > 0; if (platz < 0) return;
