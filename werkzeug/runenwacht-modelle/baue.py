@@ -8,7 +8,9 @@ Oder mit installiertem Blender:   blender -b -P werkzeug/runenwacht-modelle/baue
 Format je Teil (little endian): Orte int16 (1/6000), Normalen int8, Farbe und Glanz uint8 ×4, Dreiecke uint16.
 """
 import base64
+import importlib
 import json
+import os
 import pathlib
 import pickle
 import struct
@@ -26,8 +28,17 @@ import figuren  # noqa: E402
 import formen  # noqa: E402
 import tuerme  # noqa: E402
 
-ZIEL = HIER.parent.parent / 'spiele' / 'runenwacht' / 'js' / 'modelle.js'
-LAGER = pathlib.Path(__import__('tempfile').gettempdir()) / 'runenwacht-modelle.pickle'
+# Die Umgebungsvariablen lenken Probebauten in ein eigenes Verzeichnis
+ZIEL = pathlib.Path(os.environ.get('RW_ZIEL') or HIER.parent.parent / 'spiele' / 'runenwacht' / 'js' / 'modelle.js')
+LAGER = pathlib.Path(os.environ.get('RW_LAGER') or pathlib.Path(__import__('tempfile').gettempdir()) / 'runenwacht-modelle.pickle')
+
+
+def meisterwerke():
+    """Die ausgearbeiteten Fassungen aus meister/ ersetzen die Grundbauten. RW_MEISTER=a,b lädt nur diese."""
+    wahl = os.environ.get('RW_MEISTER')
+    namen = wahl.split(',') if wahl is not None else sorted(p.stem for p in (HIER / 'meister').glob('*.py') if p.stem != '__init__')
+    for n in filter(None, namen):
+        importlib.import_module(f'meister.{n}').anwenden(figuren, tuerme)
 MASS = 6000  # Ecken je Längeneinheit: reicht bis ±5,4
 
 
@@ -152,6 +163,7 @@ def schreibe(lager, reihenfolge):
 def main():
     nur = [a for a in sys.argv[sys.argv.index('--') + 1:]] if '--' in sys.argv else sys.argv[1:]
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    meisterwerke()
     liste = alles()
     lager = pickle.loads(LAGER.read_bytes()) if nur and LAGER.exists() else {}
     for name, los in liste:

@@ -321,7 +321,11 @@ export class Darsteller {
     if (h.geht) d.gang += spielDt * 13; else d.gang = winkelZu(d.gang, 0, dt * 10);
     d.schlag = Math.max(0, d.schlag - dt * 4);
     beine[0].rotation.x = Math.sin(d.gang) * 0.8; beine[1].rotation.x = -Math.sin(d.gang) * 0.8;
-    arm.rotation.x = Math.sin(d.gang) * 0.3 - Math.sin(d.schlag * Math.PI) * 1.7; leib.position.y = Math.abs(Math.sin(d.gang)) * 0.06 + (h.geht ? 0 : Math.sin(this.zeit * 2) * 0.008);
+    // Wer die Arme verschränkt hat (wucht), rammt mit dem ganzen Körper: kurz zurück, dann nach vorn
+    const wucht = d.f.userData.m.wucht, stoss = Math.sin(d.schlag * Math.PI);
+    arm.rotation.x = wucht ? Math.sin(d.gang) * 0.03 : Math.sin(d.gang) * 0.3 - stoss * 1.7;
+    if (wucht) { const vor = stoss - Math.max(0, d.schlag - 0.7) * 1.6; leib.rotation.x = vor * 0.42; leib.position.z = vor * 0.38; }
+    leib.position.y = Math.abs(Math.sin(d.gang)) * 0.06 + (h.geht ? 0 : Math.sin(this.zeit * 2) * 0.008);
     const { krone } = d.f.userData; if (krone) { krone.rotation.y += dt * 2.2; krone.position.y = 0.85 + Math.sin(this.zeit * 2.4) * 0.12; }
     if (sp.held.rang >= 3) this.funken.setze(h.x, d.y + 0.35, h.z, 0.8 + sp.held.rang * 0.14, farbe(d.licht), 0.12 + sp.held.rang * 0.03);
     if (sp.held.rang >= 5 && Math.random() < dt * 12) this.funken.neu({ x: h.x + wuerfel(-0.5, 0.5), y: d.y + 0.1, z: h.z + wuerfel(-0.5, 0.5), vy: wuerfel(0.8, 1.6), c: farbe(d.licht), g: 0.08, dauer: 0.9 });
