@@ -32,7 +32,7 @@ export class Welt {
   // Ein blaues Ding. Liefert Gruppe und wie sie sich bewegt
   ding(d) {
     const m = new THREE.Group(), b = new Bogen((d.x || d.x1) * 3 + 7 | 0), blau = n => { const q = n.netz(this.blau, this.kante); m.add(q); return q; }; this.g.add(m); let bild = () => {}; const L = d.x2 - d.x1;
-    if (d.typ === 'tor') { if (d.gitter) { for (let i = 0; i < 7; i++) kiste(b, .04, L - .04, .08 + i * .43, .17 + i * .43, .6, -1.2); kiste(b, .02, L, 0, d.h, -1.1, -1.25); } else for (let i = 0, n = Math.max(1, Math.round(L / 1.8)); i < n; i++) kiste(b, L * i / n, L * (i + 1) / n, 0, d.h, .6 - (i % 2) * .08, -1.6); blau(b); m.position.x = d.x1; bild = q => m.position.y = q.y + q.p; }
+    if (d.typ === 'tor') { if (d.gitter) { for (let i = 0; .17 + i * .43 < d.h; i++) kiste(b, .04, L - .04, .08 + i * .43, .17 + i * .43, .6, -1.2); kiste(b, .02, L, 0, d.h, -1.1, -1.25); } else for (let i = 0, n = Math.max(1, Math.round(L / 1.8)); i < n; i++) kiste(b, L * i / n, L * (i + 1) / n, 0, d.h, .6 - (i % 2) * .08, -1.6); blau(b); m.position.x = d.x1; bild = q => m.position.y = q.y + q.p; }
     if (d.typ === 'kolben') { for (let i = 0; i < 3; i++) kiste(b, L * i / 3 + .02, L * (i + 1) / 3 - .02, -4, 0, 1.45 - (i % 2) * .15, -2.6); blau(b); m.position.x = d.x1; bild = q => m.position.y = q.y + q.top; }
     if (d.typ === 'gitter') { for (let i = 0; i <= 5; i++) kiste(b, i * L / 5 - .04, i * L / 5 + .04, 0, .14, .6, -1.2); blau(b); m.position.set(d.x1, d.y1, 0); }
     if (d.typ === 'block') { kiste(b, -d.b, d.b, 0, d.h, .7, -.9); blau(b); bild = q => m.position.set(q.x, q.y + (q.rad ? .17 : 0), 0); }
@@ -64,7 +64,7 @@ export class Welt {
   bild(dt, k, gelernt, ende) {
     this.zeit += dt; const t = this.zeit; this.stellen.forEach((m, i) => { m.visible = i >= gelernt - this.strecke.start; m.rotation.set(0, Math.sin(t * .7 + i) * .55, .08 * Math.sin(t * .9)); m.position.y = this.strecke.STELLEN[i].y + .85 + Math.sin(t * 1.3) * .05; });
     const D = k.dinge; D.l.forEach((d, i) => this.dinge[i](d, D.an, k.g, D, dt));
-    const z = k.zunge; this.zunge.visible = !!z; if (z) { const x = z.kugel ? z.kugel.x : z.x, y = z.kugel ? z.kugel.y + .4 : z.y, a = k.x + k.blick * .4, b = k.y + .36, l = Math.hypot(x - a, y - b); this.zunge.position.set((x + a) / 2, (y + b) / 2, 0); this.zunge.scale.x = l; this.zunge.rotation.z = Math.atan2(y - b, x - a); }
+    const z = k.zunge; this.zunge.visible = !!z; if (z) { const x = z.kugel ? z.kugel.x : z.x, y = z.kugel ? z.kugel.y + .4 : z.y, w = Math.atan2(y - k.y - .32, x - k.x), a = k.x + Math.cos(w) * .5, b = k.y + .32 + Math.sin(w) * .5, l = Math.hypot(x - a, y - b); this.zunge.position.set((x + a) / 2, (y + b) / 2, 0); this.zunge.scale.x = l; this.zunge.rotation.z = Math.atan2(y - b, x - a); }
     this.wellen.forEach((q, i) => { const w = D.knalle[i]; q.visible = !!w; if (w) { const f = w.t / .7; q.position.set(w.x, w.y, .3); q.scale.setScalar(w.r * (1 - (1 - f) ** 3) + .05); q.rotation.z = w.x + f; q.material.opacity = (1 - f) * .9; } });
     this.zielFigur?.bewege(dt, { vx: 0, vy: 0, boden: true, blick: 1, roll: 0 });
     const s = k.schnipsel, R = this.rahmen; R.visible = s.zu === 'hand' && s.kette.length > 0 && !/pfeil|nagel|flieger|harpune|granate|zwillinge|fern|klebe|quatsch/.test(s.g); if (R.visible) { const p = s.platz(k, D); R.visible = p.ok; R.position.set(p.x, p.y + s.h / 2, 0); R.scale.set(s.b * 2, s.h, s.g === 's_brett' ? 1 : .5); }
