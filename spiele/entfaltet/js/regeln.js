@@ -12,6 +12,7 @@ export const DING = {
   sensor: { name: 'Fächer', text: 'Geht auf, wenn es neben ihm knallt.', bild: '<path d="M15 25L4 12l5-5zM15 25L9 7l6-3zM15 25V4l6 3zM15 25l6-18 5 5z"/>' },
   wind: { name: 'Wind', text: 'Weht zurück, was Flügel hat. Ein Segel nutzt ihn, und Aufwind trägt den Drehflügel.', bild: '<path d="M3 10h15a4 4 0 1 0-4-4M3 15h21a3 3 0 1 1-3 4M3 20h10a3 3 0 1 1-3 4"/>' },
   bruch: { name: 'Dünnes Papier', text: 'Reißt bei einem Knall oder wenn eine geschossene Kugel es trifft.', bild: '<path d="M10 3h10v24H10zM10 3l10 12-10 12M20 3L10 15l10 12"/>' },
+  hauch: { name: 'Hauchdünner Steg', text: 'Trägt nur, wer ganz leicht ist: du, wenn zwei Stücke von dir unterwegs sind.', bild: '<path d="M2 13h26M2 13l5 4 5-4 5 4 5-4 6 4"/>' },
   latte: { name: 'Lose Platte', text: 'Trägt dich, kippt aber, wenn außen zu viel Gewicht liegt. Ein Nagel hält sie am Boden.', bild: '<path d="M2 11h26v4H2zM2 15v12h13V15M8 8v14M5 8h6"/>' },
   getriebe: { name: 'Räder', text: 'Drehen sich, wenn du als Zahnrad dazwischen sitzt.', bild: '<circle cx="10" cy="11" r="6"/><circle cx="21" cy="20" r="6"/><path d="M10 2v3M1 11h3M27 20h3M21 26v3"/>' }
 };

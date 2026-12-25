@@ -13,7 +13,7 @@ export const TECHNIK = {
   verdrehen: { name: 'Verdrehen', text: 'Macht einen Drehflügel aus dir.' },
   schere: { name: 'Scherenschnitt', kurz: 'Schere', text: 'Macht aus einem Männchen fünf.' },
   knaller: { name: 'Knaller', text: 'Macht eine Druckwelle.' },
-  zerreissen: { name: 'Zerreißen', text: 'Reiß ein Stück von dir ab, falte es und drück noch einmal, um es zu benutzen.' }
+  zerreissen: { name: 'Zerreißen', text: 'Reiß ein Stück von dir ab, falte es und drück noch einmal, um es zu benutzen. Fehlen dir zwei Stücke, reicht das Papier nur noch für eine Falte, aber du bist leicht.' }
 };
 // Reihenfolge der Tasten. Zerreißen hat eine eigene
 export const FOLGE = Object.keys(TECHNIK).filter(t => t !== 'zerreissen');

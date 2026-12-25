@@ -108,6 +108,8 @@ export class Figur {
     this.netz = new THREE.Mesh(g, papier('#b5301f')); this.netz.castShadow = this.netz.receiveShadow = true; this.netz.frustumCulled = false; this.netz.material.polygonOffset = true; this.netz.material.polygonOffsetFactor = this.netz.material.polygonOffsetUnits = 1;
     const l = new THREE.BufferGeometry(); l.setAttribute('position', g.attributes.position); l.setIndex(Array.from({ length: N }, (_, i) => [0, 1, 1, 2, 2, 0].map(k => i * 3 + k)).flat()); const kante = new THREE.LineSegments(l, new THREE.LineBasicMaterial({ color: '#ffe9dc', transparent: true, opacity: .26 })); kante.frustumCulled = false; this.netz.add(kante); this.wurzel.add(this.netz); this.alt = null; this.t = 1; this.dauer = .36; this.gier = 0; this.p = { g: 0, l: 0, duck: 0, h: false, zeit: 0, roll: 0, fl: .3, fest: 0, saat: 5, q: 0, wipp: 0, knall: 0, hoch: 1.6 }; this.neig = 0; this.schlag = 0;
   }
+  // Fehlt Papier, klaffen Löcher: Einzelne Dreiecke schrumpfen zu schmalen Resten
+  loecher(n) { this.loch = n; }
   setze(g) { this.g = g; this.t = 1; }
   verwandle(g) { this.alt = Float32Array.from(this.pos); this.g = g; this.t = 0; this.dauer = g === 'quatsch' ? .3 : .46; this.p.saat = 3 + (Math.random() * 900 | 0); this.p.q = 0; }
   bewege(dt, k, dreh = 0) {
@@ -128,6 +130,8 @@ export class Figur {
     this.neig = mische(this.neig, soll, 1 - Math.exp(-dt * (z ? 18 : 12))); N0.rotation.z = this.neig; this.dreht = mische(this.dreht || 0, dreht, 1 - Math.exp(-dt * 18)); N0.position.set(sin(this.neig) * this.dreht, (1 - cos(this.neig)) * this.dreht, 0);
     const F = FORM[this.g](p), P = this.pos; this.t = Math.min(1, this.t + dt / this.dauer); const m = F.length;
     for (let i = 0; i < N; i++) { const z = F[i % m], b = BLATT[i], B = this.mass; let s = 1; if (this.t < 1) s = klemme((this.t * 1.35 - (i % 8) / 8 * .35)); for (let c = 0; c < 3; c++) for (let a = 0; a < 3; a++) { const o = i * 9 + c * 3 + a; if (this.t >= 1) P[o] = z[c][a]; else if (s < .4) P[o] = mische(this.alt[o], b[c][a] * B, sanft(s / .4)); else P[o] = mische(b[c][a] * B, z[c][a], federn((s - .4) / .6)); } }
+    // Fehlende Stücke sind echte Löcher: Diese Dreiecke schrumpfen auf einen Zipfel zusammen
+    this.riss = mische(this.riss || 0, this.loch || 0, 1 - Math.exp(-dt * 12)); if (this.riss > .02) for (let i = 0; i < N; i++) { const q = this.g === 'mensch' ? klemme(this.riss - (i % 11 === 1 ? 0 : i % 11 === 8 || i % 11 === 9 ? 1 : 9)) * .62 : klemme(this.riss * 2.7 - 1 - (i * 11 + 4) % 23) * .8; if (q > 0) for (let c = 1; c < 3; c++) for (let a = 0; a < 3; a++) P[i * 9 + c * 3 + a] = mische(P[i * 9 + c * 3 + a], P[i * 9 + a], q); }
     const g = this.geo.attributes.normal.array; for (let i = 0; i < N; i++) { const o = i * 9, ux = P[o + 3] - P[o], uy = P[o + 4] - P[o + 1], uz = P[o + 5] - P[o + 2], vx = P[o + 6] - P[o], vy = P[o + 7] - P[o + 1], vz = P[o + 8] - P[o + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.hypot(x, y, z) || 1; for (let c = 0; c < 3; c++) { g[o + c * 3] = x / l; g[o + c * 3 + 1] = y / l; g[o + c * 3 + 2] = z / l; } }
     this.geo.attributes.position.needsUpdate = this.geo.attributes.normal.needsUpdate = true;
   }
