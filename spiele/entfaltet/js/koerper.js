@@ -23,8 +23,8 @@ export class Koerper {
   }
   // Was der Greifer gerade im Maul hat oder gleich schnappen will. Nur fürs Bild
   get greift() {
-    if (this.g !== 'himmel') return null; if (this.last) return { was: 'kugel', x: 0, y: 1 }; const X = this.x, Y = this.y + .1; let n = null, w = 2.1;
-    for (const d of this.dinge.l) if (d.typ === 'griff' || d.typ === 'kugel') { const l = Math.hypot(d.x - X, d.y - Y); if (l < w) { w = l; n = d; } } return n && { was: n.typ === 'griff' && this.dinge.an[n.id] && w < .8 ? 'griff' : 'sucht', x: (n.x - X) * this.blick, y: n.y + (n.typ === 'kugel' ? .4 : 0) - this.y, nah: 1 - w / 2.1 };
+    if (this.g !== 'himmel') return null; if (this.last) return { was: 'kugel', x: 0, y: 1 }; if (this.zunge) return { was: 'griff', x: (this.zunge.x - this.x) * this.blick, y: this.zunge.y - this.y }; const X = this.x, Y = this.y + .1; let n = null, w = 2.1;
+    for (const d of this.dinge.l) if (d.typ === 'griff' || d.typ === 'kugel' || d.typ === 'ring') { const l = Math.hypot(d.x - X, d.y - Y); if (l < w) { w = l; n = d; } } return n && { was: n.typ === 'griff' && this.dinge.an[n.id] && w < .8 ? 'griff' : 'sucht', x: (n.x - X) * this.blick, y: n.y + (n.typ === 'kugel' ? .4 : 0) - this.y, nah: 1 - w / 2.1 };
   }
   entfalte() { return this.quatsch > 0 || this.g === 'mensch' ? false : this.werde('mensch', []); }
   werde(g, kette) {
@@ -53,6 +53,8 @@ export class Koerper {
       const z = this.zunge; if (z?.kugel) { const q = z.kugel, d = this.x + this.blick * .75 - q.x; q.gezogen = true; q.vx = Math.max(-9, Math.min(9, d * 8)); q.vy = Math.max(q.vy, Math.min(5, (this.y - q.y) * 6)); if ((z.t -= dt) < 0 || Math.abs(d) < .15) { this.zunge = null; q.vx *= .1; } }
       else if (z) { if (e.sprungNeu) { this.zunge = null; if (Math.abs(this.vx) > .5) this.blick = Math.sign(this.vx); this.vy = Math.max(this.vy, 0) + 5.5; this.hopp = true; this.ereignis.push('sprung'); this.puffer = 0; } else { z.l = Math.max(2.4, z.l - 2.2 * dt); this.vx += e.x * 7 * dt; } } else if (!this.boden && this.luft > .1 && e.sprungNeu) { this.lecke(); this.puffer = 0; }
     }
+    // Auch der Greifer hält sich an jedem Ring fest, wenn er im Flug nah genug herankommt
+    if (g === 'himmel') { if (this.zunge) { if (e.sprungNeu) { this.zunge = null; this.ruhe = .5; this.puffer = 0; this.vy = 6; this.hopp = true; this.ereignis.push('sprung'); } } else if (!this.boden && !this.last && !this.ruhe) { const r = this.dinge.alle('ring').find(d => Math.hypot(d.x - this.x, d.y - this.y - .4) < .85); if (r) { this.zunge = { x: r.x, y: r.y, l: .25, hand: true }; this.ereignis.push('klick'); } } }
     if (g === 'aufziehreifen') { this.vx = zu(this.vx, e.x ? e.x * 6 : 0, (Math.abs(this.vx) > 6.2 ? 2.2 : e.x ? 10 : 1.4) * dt * (this.boden ? 1 : .2)); this.roll -= this.vx * dt / .4; if (kann && this.gespannt) { this.gespannt = false; this.puffer = 0; this.vx = this.blick * 17; this.ereignis.push('zuendung'); } }
     if (g === 'zahnrad') {
       const s = this.dinge.alle('getriebe').find(d => Math.abs(d.x - this.x) < .14 && Math.abs(d.y - this.y) < .1); if (this.sitzt) { this.x = this.sitzt.x; this.vx = 0; this.roll -= e.x * dt * 3; if (kann) { this.sitzt = null; this.frei_ = .8; los(5.6); } } else { if ((this.frei_ = Math.max(0, (this.frei_ || 0) - dt)) === 0 && s && this.boden) { this.sitzt = s; this.ereignis.push('klemmt'); }
@@ -71,12 +73,12 @@ export class Koerper {
     if (FLUG.test(g)) { if (this.benommen > 0) this.benommen -= dt; if (this.boden) { this.vx = zu(this.vx, 0, 12 * dt); if (e.x) this.blick = Math.sign(e.x); }
       else if (this.benommen <= 0) { const v = 7 + (e.x * this.blick > 0 ? 1.2 : 0); if (e.x * this.blick < 0) { this.vx = zu(this.vx, -this.blick * v, 11 * dt); if (this.vx * this.blick < 0) this.blick *= -1; } else this.vx = zu(this.vx, this.blick * v, 9 * dt); if (this.vy < -1.6) { this.vy = zu(this.vy, -1.6, 34 * dt); fall = 0; } else fall = this.vy > 0 ? 16 : Math.min(8, (this.vy + 1.6) / dt); } }
     if (g === 'kranich' || g === 'kranichklein') { if (e.x) this.blick = Math.sign(e.x); if (this.boden) { this.vx = zu(this.vx, e.x * 2.2, 20 * dt); if (kann) los(4.6); }
-      else { this.vx = zu(this.vx, e.x ? e.x * 5.2 : this.blick * 2, 9 * dt); const steigt = e.sprung && Math.abs(this.vx) > 2.6; this.flattert = e.sprung; this.vy = zu(this.vy, steigt ? 2.4 : e.sprung ? -.6 : -1.2, (this.vy > 2.4 ? 14 : 11) * dt); fall = 0; } }
+      else { this.vx = zu(this.vx, e.x ? e.x * 5.2 : this.blick * 2, 9 * dt); const steigt = e.sprung && Math.abs(this.vx) > 2.6 && wx > -.5; this.flattert = e.sprung; this.vy = zu(this.vy, steigt ? 2.4 : e.sprung ? -.6 : -1.2, (this.vy > 2.4 ? 14 : 11) * dt); fall = 0; } }
     if (RAKETE.test(g)) { if (this.last && (e.sprungNeu && !this.boden || !this.boden && this.vy < -2)) { const q = this.last; this.last = null; Object.assign(q, { pause: 1, vx: this.blick * 2.2, vy: 1, x: this.x, y: this.y + .1 }); this.ereignis.push('klack'); } this.vx = zu(this.vx, this.boden ? 0 : e.x * 3, (this.boden ? 30 : 9) * dt); if (this.boden && !this.zuend && !this.brennt && this.munter && e.sprungNeu) this.zuend = .28;
       if (this.zuend > 0) { this.vx = 0; if ((this.zuend -= dt) <= 0) { this.zuend = 0; this.brennt = .32; this.munter = false; this.boden = false; this.ereignis.push('zuendung'); } else if (!this.boden) this.vy = Math.max(this.vy, -1); } if (this.brennt > 0) { this.brennt -= dt; this.vy = this.last ? 10.5 : 13; fall = 0; } }
     if (g === 'pfeil') { if (this.schuss > 0) { this.schuss -= dt; this.vy = -.5; fall = 0; } else { this.vx = zu(this.vx, 0, (this.boden ? 26 : 5) * dt); if (this.boden && e.x) this.blick = Math.sign(e.x); if (this.boden && e.sprungNeu) this.schiesse(); } }
     // Gegenwind drückt zurück, was Flügel hat
-    if (wx && !this.boden && /^(flieger|kranich|kranichklein|pfeil)$/.test(g)) this.vx = zu(this.vx, wx * 5, 26 * dt);
+    if (wx && !this.boden && /^(flieger|kranich|kranichklein|pfeil|rakete)$/.test(g)) { this.vx = zu(this.vx, wx * 5, 26 * dt); if (wx * this.blick < 0 && (this.weht = (this.weht || 0) + dt) > .35) { this.weht = -6; this.ereignis.push('weht'); } }
     // Die Harpune zieht mich hinterher
     const zug = this.schnipsel; if (zug.zieht) { const X = zug.x - zug.f * .45 - this.x, Y = zug.y - .5 - this.y, l = Math.hypot(X, Y) || 1; fall = 0; this.vx = X / l * 15; this.vy = Y / l * 15; this.boden = false; if (l < .5 || (zug.zieht += dt) > 1.6 || (zug.zieht > 1.15 && Math.abs(this.x - this.zx) < .02)) { this.vy = 6.5; this.vx = zug.f * 7; this.flug = .25; this.hopp = true; zug.hol(this); this.ereignis.push('sprung'); } this.zx = this.x; }
     this.vy = Math.max(this.vy - fall * dt, -17);

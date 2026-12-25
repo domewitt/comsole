@@ -1,4 +1,4 @@
-// Die blauen Dinge: Kugeln, Blöcke, Tore, Platten, Kolben, Räder, dazu Wind, Wasser und Stege.
+// Die beweglichen Dinge: Kugeln, Blöcke, Tore, Platten, Kolben, Räder, dazu Wind, Wasser und Stege.
 // Jedes hat feste Regeln, die immer gelten. Lösungen sind nirgends einprogrammiert. Kein Zeichnen hier.
 const zu = (a, b, d) => a + Math.sign(b - a) * Math.min(Math.abs(b - a), d);
 export const trifft = (o, b, x = o.x, y = o.y) => x + o.b > b[0] + .001 && x - o.b < b[1] - .001 && y + o.h > b[2] + .001 && y < b[3] - .001;

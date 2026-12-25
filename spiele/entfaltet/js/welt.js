@@ -1,4 +1,4 @@
-// Die Welt: weißes, gefaltetes Papier und viel Ruhe. Rot ist nur die Figur und was zu ihr gehört, blau ist, was sich bewegt.
+// Die Welt: weißes, gefaltetes Papier und viel Ruhe. Rot ist nur die Figur und was zu ihr gehört, graublau ist, was sich bewegt oder benutzen lässt.
 import * as THREE from '../three.module.min.js';
 import { Figur } from './figur.js';
 import { Bogen, papier, mische, zufall } from './papier.js';
@@ -8,7 +8,7 @@ function kiste(b, x1, x2, y1, y2, z1, z2) { b.vier([x1, y2, z1], [x2, y2, z1], [
 function radnetz(b, r, n, t) { const P = (i, q, z) => [Math.cos(i / n * Math.PI * 2) * q, Math.sin(i / n * Math.PI * 2) * q, z]; for (let i = 0; i < n; i++) { const d = P(i + .5, 1, 0); b.vier(P(i, r * .45, t), P(i + 1, r * .45, t), P(i + 1, r, t), P(i, r, t), [0, 0, 1], .008).vier(P(i, r, t), P(i + 1, r, t), P(i + 1, r, -t), P(i, r, -t), d, .004); if (i % 2) b.vier(P(i + .1, r, t), P(i + .9, r, t), P(i + .7, r + .16, t * .8), P(i + .3, r + .16, t * .8), [0, 0, 1], .004); } return b; }
 export class Welt {
   constructor(szene) {
-    this.szene = szene; this.zeit = 0; this.weiss = papier('#d9d7cf', '#cfcdc6'); this.blau = papier('#2c4a7c', '#ebe8df'); this.rot = papier('#b5301f'); this.kante = new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: .35 }); const hauch = (f, o) => new THREE.MeshStandardMaterial({ color: f, transparent: true, opacity: o, side: THREE.DoubleSide, roughness: 1, depthWrite: false }); this.rotBlass = hauch('#b5301f', .2); this.weissBlass = hauch('#ffffff', .34); this.wasser = hauch('#2c4a7c', .34); this.streif = hauch('#ffffff', .75); this.duenn = hauch('#5b7bb0', .62);
+    this.szene = szene; this.zeit = 0; this.weiss = papier('#d9d7cf', '#cfcdc6'); this.blau = papier('#7286a0', '#ebe8df'); this.rot = papier('#b5301f'); this.kante = new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: .35 }); const hauch = (f, o) => new THREE.MeshStandardMaterial({ color: f, transparent: true, opacity: o, side: THREE.DoubleSide, roughness: 1, depthWrite: false }); this.rotBlass = hauch('#b5301f', .2); this.weissBlass = hauch('#ffffff', .34); this.wasser = hauch('#5d7694', .36); this.streif = hauch('#ffffff', .75); this.duenn = hauch('#8ea3bd', .62); this.aus = new THREE.MeshBasicMaterial({ color: '#4d607b', side: THREE.DoubleSide }); this.an = new THREE.MeshBasicMaterial({ color: '#fffdf6', side: THREE.DoubleSide });
   }
   // Eine Strecke aufbauen. Die vorige wird weggeräumt
   lade(strecke, dinge) {
@@ -29,10 +29,16 @@ export class Welt {
       for (const [x, d, i] of [[x1, -1, 0], [x2, 1, n]]) b.vier([x, y2, Z(i)], [x, y2, H], [x, unten, H], [x, unten, Z(i)], [d, 0, 0], .006);
     } this.g.add(b.netz(this.weiss, this.kante)); if (zahn.p.length) this.g.add(zahn.netz(this.blau, this.kante));
   }
-  // Ein blaues Ding. Liefert Gruppe und wie sie sich bewegt
+  // Zeichen auf dem Tor: je Auslöser eines, in seiner Form. Es wird hell, sobald er an ist
+  zeichen(d, m) {
+    const l = (d.auf || []).map(id => [id, this.strecke.DINGE.find(q => q.id === id)]).filter(q => q[1]), viele = l.length > 3; if (!l.length) return () => {}; const L = d.x2 - d.x1, z = l.map(([id, q], i) => {
+      const r = viele ? .09 : .15, g = q.typ === 'griff' || q.typ === 'getriebe' ? new THREE.RingGeometry(r * .5, r, 12) : q.typ === 'platte' ? new THREE.CircleGeometry(r, 12) : q.typ === 'sensor' ? new THREE.CircleGeometry(r * 1.1, 3, Math.PI / 6) : new THREE.CircleGeometry(r * 1.1, 4), e = new THREE.Mesh(g, this.aus); e.position.set(L / 2, d.h * .5 + ((l.length - 1) / 2 - i) * r * 2.7, .66); m.add(e); return [id, e];
+    }); return an => z.forEach(([id, e]) => { e.material = an[id] ? this.an : this.aus; });
+  }
+  // Ein bewegliches Ding. Liefert Gruppe und wie sie sich bewegt
   ding(d) {
     const m = new THREE.Group(), b = new Bogen((d.x || d.x1) * 3 + 7 | 0), blau = n => { const q = n.netz(this.blau, this.kante); m.add(q); return q; }; this.g.add(m); let bild = () => {}; const L = d.x2 - d.x1;
-    if (d.typ === 'tor') { if (d.gitter) { for (let i = 0; .17 + i * .43 < d.h; i++) kiste(b, .04, L - .04, .08 + i * .43, .17 + i * .43, .6, -1.2); kiste(b, .02, L, 0, d.h, -1.1, -1.25); } else for (let i = 0, n = Math.max(1, Math.round(L / 1.8)); i < n; i++) kiste(b, L * i / n, L * (i + 1) / n, 0, d.h, .6 - (i % 2) * .08, -1.6); blau(b); m.position.x = d.x1; bild = q => m.position.y = q.y + q.p; }
+    if (d.typ === 'tor') { if (d.gitter) { for (let i = 0; .17 + i * .43 < d.h; i++) kiste(b, .04, L - .04, .08 + i * .43, .17 + i * .43, .6, -1.2); kiste(b, .02, L, 0, d.h, -1.1, -1.25); } else for (let i = 0, n = Math.max(1, Math.round(L / 1.8)); i < n; i++) kiste(b, L * i / n, L * (i + 1) / n, 0, d.h, .6 - (i % 2) * .08, -1.6); blau(b); m.position.x = d.x1; const z = this.zeichen(d, m); bild = (q, an) => { m.position.y = q.y + q.p; z(an); }; }
     if (d.typ === 'kolben') { for (let i = 0; i < 3; i++) kiste(b, L * i / 3 + .02, L * (i + 1) / 3 - .02, -4, 0, 1.45 - (i % 2) * .15, -2.6); blau(b); m.position.x = d.x1; bild = q => m.position.y = q.y + q.top; }
     if (d.typ === 'gitter') { for (let i = 0; i <= 5; i++) kiste(b, i * L / 5 - .04, i * L / 5 + .04, 0, .14, .6, -1.2); blau(b); m.position.set(d.x1, d.y1, 0); }
     if (d.typ === 'block') { kiste(b, -d.b, d.b, 0, d.h, .7, -.9); blau(b); bild = q => m.position.set(q.x, q.y + (q.rad ? .17 : 0), 0); }
@@ -52,7 +58,7 @@ export class Welt {
     // Griff: eine Schlaufe an einem Ständer
     if (d.typ === 'griff') { kiste(b, -.06, .06, -.55, -.16, -.24, -.36); blau(b); const q = new THREE.Mesh(new THREE.TorusGeometry(.17, .05, 4, 6), this.blau); q.castShadow = true; q.position.z = -.3; m.add(q); m.position.set(d.x, d.y, 0); bild = (k, an) => q.rotation.x = mische(q.rotation.x, an[k.id] ? 1.1 : 0, .2); }
     if (d.typ === 'klappe') { for (let i = 0; i < 3; i++) kiste(b, -.08, .08, d.l * i / 3, d.l * (i + 1) / 3 - .03, .6 - (i % 2) * .06, -1.4); if (d.schwer) kiste(b, -.2, .2, d.l - .5, d.l, .7, -1.5); blau(b); m.position.set(d.x, d.y - .08, 0); bild = q => m.rotation.z = -(1 - q.w) * Math.PI / 2; }
-    if (d.typ === 'wind') { const n = d.vy ? 12 : 26, q = new THREE.InstancedMesh(new THREE.PlaneGeometry(d.vy ? .03 : .9, d.vy ? .9 : .03), this.streif, n), o = new THREE.Object3D(), r = zufall(9), s = Array.from({ length: n }, () => [r(), r(), r()]); q.frustumCulled = false; m.add(q); let t = 0; bild = (k, an, g, D, dt) => { const v = d.vy ? 1 : D.richtung(d), H = d.y2 - d.y1; t += dt * (d.vy ? 3.4 : v * 5); s.forEach(([a, b, c], i) => { const f = (x, L) => ((x % L) + L) % L; o.position.set(d.x1 + (d.vy ? a * L : f(a * L + t * (1 + c * .3), L)), d.y1 + (d.vy ? f(b * H + t * (1 + c * .3), H) : b * H), .7 - c * 2); o.scale.set(d.vy ? 1 : Math.abs(v) + .01, 1, 1); o.updateMatrix(); q.setMatrixAt(i, o.matrix); }); q.instanceMatrix.needsUpdate = true; }; }
+    if (d.typ === 'wind') { const n = d.vy ? 14 : Math.round(Math.max(30, Math.min(100, L * (d.y2 - d.y1) / 4))), q = new THREE.InstancedMesh(new THREE.PlaneGeometry(d.vy ? .03 : 1.3, d.vy ? .9 : .04), this.streif, n), o = new THREE.Object3D(), r = zufall(9), s = Array.from({ length: n }, () => [r(), r(), r()]); q.frustumCulled = false; m.add(q); let t = 0; bild = (k, an, g, D, dt) => { const v = d.vy ? 1 : D.richtung(d), H = d.y2 - d.y1; t += dt * (d.vy ? 3.4 : v * 9); s.forEach(([a, b, c], i) => { const f = (x, L) => ((x % L) + L) % L; o.position.set(d.x1 + (d.vy ? a * L : f(a * L + t * (1 + c * .3), L)), d.y1 + (d.vy ? f(b * H + t * (1 + c * .3), H) : b * H), .7 - c * 2); o.scale.set(d.vy ? 1 : Math.abs(v) + .01, 1, 1); o.updateMatrix(); q.setMatrixAt(i, o.matrix); }); q.instanceMatrix.needsUpdate = true; }; }
     return bild;
   }
   // Zunge des Froschs und der gestrichelte Rahmen, der zeigt, wohin der Schnipsel käme
@@ -64,7 +70,7 @@ export class Welt {
   bild(dt, k, gelernt, ende) {
     this.zeit += dt; const t = this.zeit; this.stellen.forEach((m, i) => { m.visible = i >= gelernt - this.strecke.start; m.rotation.set(0, Math.sin(t * .7 + i) * .55, .08 * Math.sin(t * .9)); m.position.y = this.strecke.STELLEN[i].y + .85 + Math.sin(t * 1.3) * .05; });
     const D = k.dinge; D.l.forEach((d, i) => this.dinge[i](d, D.an, k.g, D, dt));
-    const z = k.zunge; this.zunge.visible = !!z; if (z) { const x = z.kugel ? z.kugel.x : z.x, y = z.kugel ? z.kugel.y + .4 : z.y, w = Math.atan2(y - k.y - .32, x - k.x), a = k.x + Math.cos(w) * .5, b = k.y + .32 + Math.sin(w) * .5, l = Math.hypot(x - a, y - b); this.zunge.position.set((x + a) / 2, (y + b) / 2, 0); this.zunge.scale.x = l; this.zunge.rotation.z = Math.atan2(y - b, x - a); }
+    const z = k.zunge; this.zunge.visible = !!z && !z.hand; if (z) { const x = z.kugel ? z.kugel.x : z.x, y = z.kugel ? z.kugel.y + .4 : z.y, w = Math.atan2(y - k.y - .32, x - k.x), a = k.x + Math.cos(w) * .5, b = k.y + .32 + Math.sin(w) * .5, l = Math.hypot(x - a, y - b); this.zunge.position.set((x + a) / 2, (y + b) / 2, 0); this.zunge.scale.x = l; this.zunge.rotation.z = Math.atan2(y - b, x - a); }
     this.wellen.forEach((q, i) => { const w = D.knalle[i]; q.visible = !!w; if (w) { const f = w.t / .7; q.position.set(w.x, w.y, .3); q.scale.setScalar(w.r * (1 - (1 - f) ** 3) + .05); q.rotation.z = w.x + f; q.material.opacity = (1 - f) * .9; } });
     this.zielFigur?.bewege(dt, { vx: 0, vy: 0, boden: true, blick: 1, roll: 0 });
     const s = k.schnipsel, R = this.rahmen; R.visible = s.zu === 'hand' && s.kette.length > 0 && !/pfeil|nagel|flieger|harpune|granate|zwillinge|fern|klebe|quatsch/.test(s.g); if (R.visible) { const p = s.platz(k, D); R.visible = p.ok; R.position.set(p.x, p.y + s.h / 2, 0); R.scale.set(s.b * 2, s.h, s.g === 's_brett' ? 1 : .5); }
