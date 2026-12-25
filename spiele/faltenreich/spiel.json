@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "id": "faltenreich",
+  "titel": "Faltenreich",
+  "version": "0.1",
+  "von": "Dominik",
+  "spieler": [1, 1],
+  "art": "Strategie",
+  "controller": true,
+  "touch": true,
+  "farbe": "#12665f",
+  "abgeleitet_von": null,
+  "datum": "2026-12-24"
+}

@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Faltenreich</title>
+<meta name="claude:search" content="Rundenbasiertes Taktik-Roguelike mit Origami-Wesen. Drei Papierblätter kämpfen auf einer Schneidematte gegen Scheren, Briefbeschwerer und ein Bügeleisen. Nach jedem Kampf wählt man Berg- oder Talfalten, die neue Figuren öffnen und andere Wege schließen. Spielbar mit Finger, Maus, Tastatur und Controller.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/* Untergrund ist eine Schneidematte, darauf liegt helles Papier. Gilt in hell und dunkel gleich. */
+:root{color-scheme:light;--matte:#12665f;--tief:#0b4742;--papier:#fbfaf5;--tinte:#14302d;--leise:#4f6b67;--rot:#e2344c;--tal:#1f6fd1;--berg:#c4327a}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--matte);color:var(--tinte);font:16px/1.4 "Avenir Next",Avenir,"Nunito Sans","Segoe UI",system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button{font:inherit;font-weight:600;color:var(--tinte);background:var(--papier);border:0;border-radius:4px;min-height:44px;padding:8px 14px;cursor:pointer;box-shadow:0 2px 0 #0003}
+button:focus-visible,button.fokus{outline:3px solid #ffd23e;outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+button.haupt{background:var(--tinte);color:#fff}
+h1,h2,p{margin:0}
+h2{font-size:22px;line-height:1.15}
+#bild{position:fixed;inset:0;width:100%;height:100%;display:block}
+/* Kampf */
+#kampf{position:fixed;inset:0;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);pointer-events:none}
+#kopf{display:flex;align-items:center;gap:12px;padding:8px 12px;color:#fff;pointer-events:auto}
+#kopf b{font-size:18px}#kopf span{flex:1;opacity:.85;font-size:15px}
+#tafel{background:var(--papier);padding:12px 16px;pointer-events:auto;display:grid;gap:8px;align-content:start;min-height:212px}
+#wer{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}#wer b{font-size:19px}#wer span{color:var(--leise);font-size:15px}
+#rat{font-size:15px;min-height:42px}
+#figuren,#tasten{display:flex;gap:8px;flex-wrap:wrap}
+#figuren button{display:flex;align-items:center;gap:4px;padding:2px 12px 2px 4px;background:#e4ece8}
+#figuren button.an{background:#cfe0fa;box-shadow:inset 0 0 0 2px var(--tal)}
+#figuren canvas{width:42px;height:42px}
+#tasten button{flex:1;background:#e4ece8}#tasten .haupt{background:var(--tinte)}
+#hilfe{font-size:13px;color:var(--leise);display:none}.pad #hilfe{display:block}
+@media(orientation:landscape){
+ #kampf{grid-template:auto minmax(0,1fr)/minmax(0,1fr) clamp(260px,32vw,360px)}
+ #kopf{grid-column:1}#feld{grid-column:1}#tafel{grid-area:1/2/3/3;align-content:center}
+}
+@media(orientation:landscape) and (max-height:480px){#rat{font-size:14px}#tafel{padding:8px 12px;gap:6px}}
+/* Überlagerungen */
+.lage{position:fixed;inset:0;display:grid;place-items:center;padding:12px}
+.zettel{background:var(--papier);padding:20px;width:min(100%,420px);display:grid;gap:10px;max-height:100%;border-radius:3px;box-shadow:0 8px 0 #0003}
+#menue{background:#062c29b8}
+#titel{place-items:end center;padding-bottom:max(20px,5vh)}
+#titel>div{display:grid;gap:10px;width:min(100%,360px);text-align:center;color:#fff}
+#titel h1{font-size:clamp(40px,12vmin,68px);line-height:1;letter-spacing:-.02em}
+@media(orientation:landscape){#titel{place-items:center end;padding:24px 6vw}#titel>div{width:min(42vw,360px)}}
+/* Falten */
+#falten{background:var(--matte);place-items:stretch center}
+#fbox{width:min(100%,980px);height:100%;display:grid;gap:10px;grid-template:auto auto minmax(0,1fr) auto/minmax(0,1fr)}
+#fkopf{display:flex;gap:10px;align-items:center;color:#fff}#fkopf div{flex:1}#fkopf p{font-size:15px;opacity:.9}
+#reiter{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#reiter button{display:flex;align-items:center;gap:4px;padding:2px 8px 2px 2px;background:#d5e3de;text-align:left;line-height:1.15;min-height:50px}
+#reiter button.an{background:var(--papier);box-shadow:inset 0 -4px 0 var(--f)}
+#reiter canvas{width:40px;height:40px;flex:none}#reiter small{display:block;font-weight:400;font-size:13px;color:var(--leise)}
+#fmitte{display:grid;gap:10px;grid-template:minmax(110px,1fr) auto/minmax(0,2fr) minmax(0,3fr)}
+#blatt,#baum{width:100%;height:100%;min-height:0;position:relative}
+#blatt canvas,#baum canvas{position:absolute;inset:0;width:100%;height:100%}
+#karten{grid-column:1/-1;display:grid;gap:8px;align-content:start}
+#karten button{text-align:left;padding:8px 12px;font-weight:400;font-size:15px;line-height:1.3;display:grid;gap:1px}
+#karten button.an{box-shadow:inset 0 0 0 3px var(--k,var(--tinte))}
+#karten b{font-size:17px}#karten i{font-style:normal;color:var(--k,var(--leise));font-weight:600;font-size:14px;margin-left:6px}
+#karten em{font-style:normal;font-size:14px;color:var(--leise)}
+#karten p{font-size:16px;padding:12px;color:#fff}
+@media(orientation:landscape){#fmitte{grid-template:minmax(0,1fr) minmax(0,1fr)/minmax(0,2fr) minmax(0,3fr)}#karten{grid-area:1/2/3/3;align-content:center}}
+@media(orientation:landscape) and (max-height:480px){#fmitte{grid-template:minmax(0,1fr)/minmax(0,2fr) minmax(0,5fr) minmax(0,6fr)}#karten{grid-area:1/3/2/4}#fbox{gap:6px}#fkopf p{display:none}#reiter button{min-height:44px}#reiter canvas{width:34px;height:34px}#karten{gap:5px}#karten button{padding:4px 10px;font-size:14px}#karten button{grid-template-columns:auto minmax(0,1fr)}#karten em{grid-area:1/2;text-align:right;font-size:13px}#karten span{grid-column:1/-1}}
+/* Faltbuch und Ende */
+#buch,#ende{background:#062c29b8}
+#bliste{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;text-align:center;font-size:14px}
+#bliste canvas{width:64px;height:64px;max-width:100%}#bliste .zu{opacity:.4}
+#erben{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#erben button{background:#e4ece8;display:grid;justify-items:center;padding:6px;font-size:14px}#erben button.an{box-shadow:inset 0 0 0 3px var(--tal)}
+#erben canvas{width:60px;height:60px}
+</style>
+</head>
+<body>
+<canvas id="bild"></canvas>
+
+<div id="kampf" hidden>
+  <div id="kopf"><b id="ort"></b><span id="runde"></span><button id="bmenue" aria-label="Menü">☰</button></div>
+  <div id="feld"></div>
+  <div id="tafel">
+    <div id="wer"></div><p id="rat"></p><div id="figuren"></div>
+    <div id="tasten"><button id="bzurueck">Schritt zurück</button><button id="bzug" class="haupt">Runde beenden</button></div>
+    <p id="hilfe">A wählen · B zurück · X umfalten · Y Runde beenden · L/R Blatt wechseln</p>
+  </div>
+</div>
+
+<div id="falten" class="lage" hidden><div id="fbox">
+  <div id="fkopf"><div><h2 id="ftitel"></h2><p id="funter"></p></div><button id="fmenue" aria-label="Menü">☰</button></div>
+  <div id="reiter"></div>
+  <div id="fmitte"><div id="blatt"><canvas></canvas></div><div id="baum"><canvas></canvas></div><div id="karten"></div></div>
+  <button id="bfalten"></button>
+</div></div>
+
+<div id="titel" class="lage" hidden><div>
+  <h1>Faltenreich</h1><p>Drei Blätter Papier. Jede Falte macht sie mehr.</p>
+  <button id="tweiter">Weiterspielen</button><button id="tneu">Neuer Lauf</button><button id="tbuch">Faltbuch</button>
+</div></div>
+
+<div id="menue" class="lage" hidden><div class="zettel">
+  <h2>Pause</h2><button id="mweiter" class="haupt">Weiterspielen</button><button id="mneu">Kampf neu beginnen</button><button id="mtitel">Zum Hauptmenü</button>
+</div></div>
+
+<div id="buch" class="lage" hidden><div class="zettel"><h2>Faltbuch</h2><p id="btext"></p><div id="bliste"></div><button id="bzu" class="haupt">Schließen</button></div></div>
+
+<div id="ende" class="lage" hidden><div class="zettel">
+  <h2 id="etitel"></h2><p id="etext"></p><div id="erben"></div>
+  <button id="enochmal" class="haupt">Nochmal</button><button id="etitelknopf">Zum Hauptmenü</button>
+</div></div>
+
+<script>
+{
+'use strict';
+// ============================================================ Helfer
+const $ = id => document.getElementById(id);
+const PARAM = new URLSearchParams(location.search);
+const NUR_BILD = PARAM.has('bild'), STUMM = PARAM.has('stumm');
+const merke = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const lies = (k, sonst) => { try { return JSON.parse(localStorage.getItem(k)) ?? sonst; } catch (e) { return sonst; } };
+const vergiss = k => { try { localStorage.removeItem(k); } catch (e) {} };
+const RICHT = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+const N = 6;                                   // Feld ist 6 × 6
+const drin = (x, y) => x >= 0 && y >= 0 && x < N && y < N;
+const weit = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+
+// ============================================================ Regeln: Figuren, Falten, Gegner
+const FIGUREN = {
+  pfeil:   { name: 'Pfeil',   schritt: 3, art: 'lauf',   schaden: 2, reich: 4, text: 'Stich: trifft alle Gegner in einer Linie, 4 Felder weit.' },
+  speer:   { name: 'Speer',   schritt: 3, art: 'lauf',   schaden: 3, reich: 6, text: 'Stich: trifft alle Gegner in einer Linie, quer übers Feld.' },
+  kranich: { name: 'Kranich', schritt: 4, art: 'flug',   schaden: 2, text: 'Fliegt über alles. Trifft nebenan oder tauscht den Platz mit einem Freund.' },
+  frosch:  { name: 'Frosch',  schritt: 2, art: 'sprung', schaden: 1, text: 'Springt über alles. Stößt Gegner 2 Felder weg. Prallen sie an: 1 Schaden extra.' },
+  kroete:  { name: 'Kröte',   schritt: 3, art: 'sprung', schaden: 2, text: 'Springt weit. Stößt Gegner 2 Felder weg. Prallen sie an: 1 Schaden extra.' },
+  fuchs:   { name: 'Fuchs',   schritt: 3, art: 'schleich', schaden: 2, text: 'Schleicht an Gegnern vorbei. Von hinten doppelter Schaden.' },
+};
+// typ: tal/berg = spitze Falte (öffnet und schließt), breit = passt überall, frei = Meisterschaft oder Verbindung
+// linien: Knicke auf dem Blatt, Koordinaten 0..1
+const FALTEN = {
+  luft:    { name: 'Diagonale ins Tal', typ: 'tal',  text: 'Der Weg der Luft. Du lernst den Pfeil.', auf: ['pfeil', 'speer', 'kranich'], zu: ['frosch', 'kroete', 'fuchs'], linien: [[0, 0, 1, 1]] },
+  erde:    { name: 'Diagonale zum Berg', typ: 'berg', text: 'Der Weg der Erde. Du lernst den Frosch.', auf: ['frosch', 'kroete', 'fuchs'], zu: ['pfeil', 'speer', 'kranich'], linien: [[0, 0, 1, 1]] },
+  kranich: { name: 'Flügelfalz', typ: 'tal',  text: 'Du lernst den Kranich dazu und kannst wechseln.', auf: ['kranich'], zu: ['speer'], linien: [[1, 0, 0, 1], [.5, 0, .5, 1]] },
+  speer:   { name: 'Schliff', typ: 'berg', text: 'Aus dem Pfeil wird der Speer: 3 Schaden, volle Reichweite.', auf: ['speer'], zu: ['kranich'], linien: [[1, 0, 0, 1], [0, .5, .5, 1]] },
+  fuchs:   { name: 'Ohrenfalz', typ: 'tal',  text: 'Du lernst den Fuchs dazu und kannst wechseln.', auf: ['fuchs'], zu: ['kroete'], linien: [[1, 0, 0, 1], [.5, 0, .5, 1]] },
+  kroete:  { name: 'Buckelfalz', typ: 'berg', text: 'Aus dem Frosch wird die Kröte: 2 Schaden, springt 3, 2 Leben mehr.', auf: ['kroete'], zu: ['fuchs'], linien: [[1, 0, 0, 1], [0, .5, .5, 1]] },
+  fliess:  { name: 'Fließfalz', typ: 'frei', text: 'Umfalten kostet dich keine Aktion mehr.', linien: [[.5, 0, 0, .5], [1, .5, .5, 1]] },
+  haken:   { name: 'Widerhaken', typ: 'frei', text: 'Besiegt dein Speer einen Gegner, darfst du noch mal handeln.', linien: [[.5, 0, 1, .5], [0, 0, .5, 1]] },
+  beben:   { name: 'Bebenfalz', typ: 'frei', text: 'Deine Kröte stößt alle Gegner rundum auf einmal.', linien: [[.5, 0, 1, .5], [0, 0, .5, 1]] },
+  bruecke: { name: 'Verbindungsfalz', typ: 'frei', text: '', linien: [[.25, .25, .75, .25], [.75, .25, .75, .75], [.75, .75, .25, .75], [.25, .75, .25, .25]] },
+  quer:    { name: 'Querfalz', typ: 'breit', text: 'Jede deiner Figuren kommt 1 Feld weiter.', linien: [[0, .5, 1, .5]] },
+  kante:   { name: 'Kantenfalz', typ: 'breit', text: '2 Leben mehr, in jeder Figur.', linien: [[.12, 0, .12, 1], [.88, 0, .88, 1]] },
+  spitz:   { name: 'Spitzenfalz', typ: 'breit', text: 'Jede deiner Figuren macht 1 Schaden mehr.', linien: [[0, 0, 1, .42], [0, 0, .42, 1]] },
+};
+const TYPNAME = { tal: 'Talfalte', berg: 'Bergfalte', breit: 'breit', frei: 'Meisterfalte' };
+const GEGNER = {
+  schere: { name: 'Schere', leben: 3, schritt: 2, schaden: 2, reich: 3, text: 'Schneidet 3 Felder weit und trifft das Erste im Weg.' },
+  brief:  { name: 'Briefbeschwerer', leben: 6, schritt: 1, schaden: 3, reich: 1, schwer: true, text: 'Zu schwer zum Wegstoßen. Haut auf das Feld vor sich.' },
+  eisen:  { name: 'Reisebügeleisen', leben: 14, schritt: 1, schaden: 2, reich: 6, schwer: true, durch: true, text: 'Bügelt die ganze Bahn entlang und trifft alles darauf.' },
+};
+// S Schere, B Briefbeschwerer, I Bügeleisen, L Laterne, # Radiergummi, 1-3 Blätter
+const KAEMPFE = [
+  { ort: 'Bastelecke', karte: ['S...S.', '.#..S.', '..L..#', '....L.', '#.....', '.1.2.3'] },
+  { ort: 'Schublade', karte: ['S..B.S', '....S.', '#.L..#', '...L..', '..#...', '.1.2.3'] },
+  { ort: 'Bügelbrett', karte: ['S..I.S', '....#.', '.L..B.', '...#L.', '#.....', '1.2..3'] },
+];
+const BLAETTER = [{ name: 'Mira', farbe: '#f7bd2f' }, { name: 'Olm', farbe: '#9068dc' }, { name: 'Tibo', farbe: '#3a8df0' }];
+
+const hat = (b, f) => b.falten.includes(f);
+// Welche Figuren beherrscht ein Blatt?
+function kann(b) {
+  const r = [];
+  if (hat(b, 'luft')) r.push(hat(b, 'speer') ? 'speer' : 'pfeil');
+  if (hat(b, 'kranich')) r.push('kranich');
+  if (hat(b, 'erde')) r.push(hat(b, 'kroete') ? 'kroete' : 'frosch');
+  if (hat(b, 'fuchs')) r.push('fuchs');
+  if (hat(b, 'bruecke')) r.push(hat(b, 'luft') ? 'frosch' : 'pfeil');
+  return r;
+}
+const maxLeben = b => 5 + (hat(b, 'kante') ? 2 : 0) + (hat(b, 'kroete') ? 2 : 0);
+// Was wird dem Blatt als Nächstes angeboten? Höchstens drei Falten.
+function angebot(b, i) {
+  if (!hat(b, 'luft') && !hat(b, 'erde')) return ['luft', 'erde'];
+  const r = [], luft = hat(b, 'luft'), paar = luft ? ['kranich', 'speer'] : ['fuchs', 'kroete'];
+  const wahl = paar.find(f => hat(b, f));
+  if (!wahl) r.push(...paar);
+  else { const m = wahl === 'speer' ? 'haken' : wahl === 'kroete' ? 'beben' : 'fliess'; if (!hat(b, m)) r.push(m); }
+  if (L.kampf >= 2 && L.bruecke === i && !hat(b, 'bruecke')) r.push('bruecke');
+  const breit = ['quer', 'kante', 'spitz'];
+  for (let k = 0; k < 3 && r.length < 3; k++) { const f = breit[(k + i) % 3]; if (!hat(b, f)) r.push(f); }
+  return r;
+}
+const faltText = (f, b) => f === 'bruecke' ? `Selten: führt die Wege zusammen. Du lernst den ${hat(b, 'luft') ? 'Frosch' : 'Pfeil'} dazu.` : FALTEN[f].text;
+
+// ============================================================ Zustand
+let L = null;       // der Lauf: { phase, kampf, blaetter, bonus, bruecke }
+let K = null;       // der Kampf: { runde, blatt[], gegner[], laterne[], wand[] }
+let wahl = null;    // gewähltes Blatt im Kampf
+let schau = null;   // angetippter Gegner oder Laterne
+let zeiger = { x: 2, y: 5 }, sperre = false, wege = null, ziele = null;
+let faltBlatt = 0, faltWahl = null, schritte = [];
+let buch = new Set(lies('faltbuch', []));
+
+// ============================================================ Bewegung der Bilder: läuft nur über requestAnimationFrame
+let tweens = [], zahlen = [], uhr = 0, schnell = false;
+function tw(ms, f) {
+  if (schnell) { f(1); return Promise.resolve(); }
+  return new Promise(fertig => tweens.push({ t: 0, ms, f, fertig }));
+}
+const sanft = t => t * t * (3 - 2 * t);
+function takt(dt) {
+  uhr += dt;
+  for (const t of [...tweens]) {
+    t.t += dt; const p = Math.min(1, t.t / t.ms); t.f(p);
+    if (p === 1) { tweens = tweens.filter(x => x !== t); t.fertig(); }
+  }
+  zahlen = zahlen.filter(z => (z.t += dt) < 1000);
+}
+
+// ============================================================ Töne, im Code erzeugt
+let ac = null;
+function weckTon() { if (STUMM) return; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) {} }
+function rausch(dauer, hoehe, laut) {            // Papierrascheln, Schnitt, Aufprall: gefiltertes Rauschen
+  if (!ac || schnell) return;
+  const n = ac.sampleRate * dauer | 0, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2 * (Math.random() < .3 ? 1 : .35);
+  const q = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  q.buffer = b; f.type = 'bandpass'; f.frequency.value = hoehe; f.Q.value = .8; g.gain.value = laut;
+  q.connect(f).connect(g).connect(ac.destination); q.start();
+}
+function klang(freqs, abstand = .09) {
+  if (!ac || schnell) return;
+  freqs.forEach((h, i) => {
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * abstand;
+    o.type = 'triangle'; o.frequency.value = h; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.12, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + .4);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .45);
+  });
+}
+const ton = { knick: () => rausch(.22, 3200, .5), schritt: () => rausch(.08, 1800, .25), schnitt: () => { rausch(.07, 5200, .5); setTimeout(() => rausch(.06, 4200, .5), 70); }, treffer: () => rausch(.16, 500, .9), sieg: () => klang([523, 659, 784, 1047]), aus: () => klang([392, 330, 262], .16) };
+
+// ============================================================ Zeichnen: Papierfiguren aus Flächen
+function misch(hex, f) {                         // f > 0 heller, f < 0 dunkler
+  const n = parseInt(hex.slice(1), 16), z = f > 0 ? [255, 255, 255] : [20, 24, 60], a = Math.abs(f);
+  return 'rgb(' + [n >> 16, n >> 8 & 255, n & 255].map((v, i) => Math.round(v + (z[i] - v) * a)).join() + ')';
+}
+// Jede Fläche: [Helligkeit, x, y, x, y, …], Füße bei y = 0, oben ist negativ, Breite etwa -1..1
+const FORM = {
+  blatt: [[.12, -.7, -.12, -.5, -1.4, .75, -1.25, .6, .0]],
+  pfeil: [[.42, 1, -.95, -.8, -1.4, -.4, -.88], [-.3, 1, -.95, -.4, -.88, -.32, -.3], [.1, 1, -.95, -.98, -.62, -.36, -.76]],
+  speer: [[.42, 1.15, -1.05, -.95, -1.5, -.4, -.95], [-.32, 1.15, -1.05, -.4, -.95, -.3, -.2], [.1, 1.15, -1.05, -1.1, -.62, -.36, -.82], [-.14, -.1, -.92, -.75, -1.75, -.55, -.98], [.55, 1.15, -1.05, .5, -1.17, .55, -.96]],
+  kranich: [[-.3, .05, -.72, .42, -1.72, .38, -.66], [-.18, -.25, -.62, -1, -1.25, -.38, -.4], [.0, -.42, -.55, 0, -.82, .42, -.62, .0, -.12], [-.22, .0, -.12, .0, -.82, .42, -.62], [.45, -.38, -.62, -.42, -1.85, .16, -.72], [.2, -.42, -1.85, .16, -.72, -.05, -.66], [.25, .22, -.68, .8, -1.5, .44, -.55], [-.1, .8, -1.5, 1.08, -1.22, .7, -1.34]],
+  frosch: [[-.3, -1, 0, -.72, -.62, -.25, -.08], [-.3, 1, 0, .72, -.62, .25, -.08], [.02, -.62, -.12, 0, -.95, 0, 0], [-.16, .62, -.12, 0, -.95, 0, 0], [.4, -.6, -.72, 0, -1.12, 0, -.42], [.16, .6, -.72, 0, -1.12, 0, -.42], [.3, -.58, -.72, -.46, -1.2, -.18, -.98], [.05, .58, -.72, .46, -1.2, .18, -.98]],
+  kroete: [[-.34, -1.18, 0, -.86, -.8, -.25, -.08], [-.34, 1.18, 0, .86, -.8, .25, -.08], [.02, -.82, -.12, -.5, -1.0, 0, -1.2, 0, 0], [-.16, .82, -.12, .5, -1.0, 0, -1.2, 0, 0], [.4, -.74, -.8, 0, -1.34, 0, -.44], [.16, .74, -.8, 0, -1.34, 0, -.44], [.3, -.7, -.82, -.56, -1.42, -.2, -1.18], [.05, .7, -.82, .56, -1.42, .2, -1.18]],
+  fuchs: [[-.3, .3, -.04, 1.08, -.85, .92, -.04], [.6, 1.08, -.85, .82, -.6, 1.0, -.45], [.0, -.35, 0, .02, -.95, .58, 0], [-.18, .02, -.95, .58, 0, .12, 0], [-.12, -.72, -1.72, -.66, -1.05, -.3, -1.2], [-.24, .34, -1.72, -.08, -1.2, .28, -1.05], [.3, -.68, -1.1, -.2, -1.24, -.2, -.5], [.08, .3, -1.1, -.2, -1.24, -.2, -.5], [.75, -.68, -1.1, -.34, -.92, -.2, -.5], [.65, .3, -1.1, -.06, -.92, -.2, -.5]],
+};
+const AUGEN = { kranich: [[.84, -1.38]], frosch: [[-.42, -.98], [.42, -.98]], kroete: [[-.5, -1.12], [.5, -1.12]], fuchs: [[-.4, -1.02], [.02, -1.02]] };
+function flaeche(g, p, farbe) { g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.closePath(); g.fillStyle = g.strokeStyle = farbe; g.lineWidth = .015; g.lineJoin = 'round'; g.fill(); g.stroke(); }
+// Zeichnet eine Figur mit Füßen bei (x, y). s = halbe Breite. falten = Zahl der sichtbaren Knicke
+function figur(g, art, x, y, s, farbe, falten = 0, spiegel = 1) {
+  g.save(); g.translate(x, y); g.scale(s * spiegel, s);
+  FORM[art].forEach(([hell, ...p], i) => {
+    flaeche(g, p, misch(farbe, hell));
+    if (i % 3 === 0 || falten > i) {             // Falten bleiben sichtbar: von einer Ecke zur Mitte der Gegenseite
+      const zahl = Math.min(3, Math.ceil(falten / 2)); g.strokeStyle = '#ffffff8c'; g.lineWidth = .022;
+      for (let k = 1; k <= zahl; k++) { const t = k / (zahl + 1); g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(p[2] + (p[4] - p[2]) * t, p[3] + (p[5] - p[3]) * t); g.stroke(); }
+    }
+  });
+  g.fillStyle = '#1a2140'; for (const [ax, ay] of AUGEN[art] || []) { g.beginPath(); g.arc(ax, ay, .055, 0, 7); g.fill(); }
+  g.restore();
+}
+function schatten(g, x, y, s) { g.fillStyle = '#04302b55'; g.beginPath(); g.ellipse(x + s * .12, y, s * .85, s * .26, 0, 0, 7); g.fill(); }
+// Schere und Bügeleisen liegen auf der Matte und zeigen dorthin, wo sie angreifen
+function schere(g, x, y, s, dir, auf = .22) {
+  g.save(); g.translate(x, y); g.scale(1, .86); g.rotate(dir * Math.PI / 2); g.scale(s, s);
+  for (const [dx, dy, dunkel] of [[.06, .09, 1], [0, 0, 0]]) for (const k of [1, -1]) {
+    g.save(); g.translate(dx, dy); g.rotate(auf * k);
+    if (dunkel) { g.fillStyle = '#04302b55'; g.strokeStyle = '#04302b55'; } else { g.fillStyle = k > 0 ? '#c9d3da' : '#eef3f6'; g.strokeStyle = '#e2344c'; }
+    g.beginPath(); g.moveTo(-.12, -.1); g.lineTo(.95, k * -.02); g.lineTo(-.12, .1); g.fill();
+    g.lineWidth = .15; g.beginPath(); g.moveTo(-.1, 0); g.lineTo(-.32, k * .06); g.stroke(); g.beginPath(); g.ellipse(-.58, k * .1, .27, .2, 0, 0, 7); g.stroke();
+    g.restore();
+  }
+  g.fillStyle = '#5b6a74'; g.beginPath(); g.arc(0, 0, .07, 0, 7); g.fill(); g.restore();
+}
+function eisen(g, x, y, s, dir) {
+  g.save(); g.translate(x, y); g.scale(1, .86); g.rotate(dir * Math.PI / 2); g.scale(s, s);
+  const sohle = (r) => { g.beginPath(); g.moveTo(1 * r, 0); g.quadraticCurveTo(.4 * r, -.62 * r, -.55 * r, -.62 * r); g.lineTo(-.9 * r, -.5 * r); g.lineTo(-.9 * r, .5 * r); g.lineTo(-.55 * r, .62 * r); g.quadraticCurveTo(.4 * r, .62 * r, 1 * r, 0); g.fill(); };
+  g.save(); g.translate(.08, .12); g.fillStyle = '#04302b66'; sohle(1.05); g.restore();
+  g.fillStyle = '#dfe7ec'; sohle(1.05); g.fillStyle = '#e2344c'; sohle(.86); g.fillStyle = '#f2697b'; g.beginPath(); g.moveTo(.8, 0); g.quadraticCurveTo(.3, -.5, -.5, -.52); g.lineTo(-.5, -.3); g.quadraticCurveTo(.2, -.3, .8, 0); g.fill();
+  g.lineCap = 'round'; g.strokeStyle = '#2b2230'; g.lineWidth = .24; g.beginPath(); g.moveTo(-.6, 0); g.lineTo(.25, 0); g.stroke(); g.strokeStyle = '#5a4b62'; g.lineWidth = .07; g.beginPath(); g.moveTo(-.58, -.05); g.lineTo(.22, -.05); g.stroke(); g.restore();
+}
+function brief(g, x, y, s) {                     // Messinggewicht mit Knauf
+  schatten(g, x, y, s * 1.05); g.save(); g.translate(x, y); g.scale(s, s);
+  const m = g.createLinearGradient(-.75, 0, .75, 0); m.addColorStop(0, '#8d9aa3'); m.addColorStop(.35, '#e6edf1'); m.addColorStop(1, '#6b7a85');
+  g.fillStyle = m; g.beginPath(); g.moveTo(-.75, -.1); g.quadraticCurveTo(0, .22, .75, -.1); g.lineTo(.62, -.85); g.quadraticCurveTo(0, -1.12, -.62, -.85); g.fill();
+  g.fillStyle = '#f4f8fa'; g.beginPath(); g.ellipse(0, -.87, .62, .17, 0, 0, 7); g.fill(); g.fillStyle = m; g.fillRect(-.12, -1.2, .24, .35); g.beginPath(); g.arc(0, -1.3, .24, 0, 7); g.fill();
+  g.fillStyle = '#33424c'; g.beginPath(); g.moveTo(-.4, -.6); g.lineTo(-.12, -.5); g.lineTo(-.38, -.42); g.moveTo(.4, -.6); g.lineTo(.12, -.5); g.lineTo(.38, -.42); g.fill(); g.restore();
+}
+function laterne(g, x, y, s, leben) {
+  schatten(g, x, y, s * .8); g.save(); g.translate(x, y); g.scale(s, s);
+  if (leben > 0) {
+    const m = g.createRadialGradient(0, -.65, .05, 0, -.65, 1.3); m.addColorStop(0, '#fff3b0aa'); m.addColorStop(1, '#fff3b000'); g.fillStyle = m; g.fillRect(-1.3, -1.95, 2.6, 2.6);
+    g.fillStyle = '#fffbe8'; g.beginPath(); g.ellipse(0, -.65, .55, .6, 0, 0, 7); g.fill(); g.fillStyle = '#ffe27a'; g.beginPath(); g.ellipse(.05, -.6, .28, .36, 0, 0, 7); g.fill();
+    g.strokeStyle = '#d8a64599'; g.lineWidth = .035; for (const h of [-.95, -.75, -.55, -.35]) { const w = .55 * Math.sqrt(1 - ((h + .65) / .6) ** 2); g.beginPath(); g.ellipse(0, h, w, .07, 0, 0, Math.PI); g.stroke(); }
+    g.fillStyle = '#7b4a2b'; g.fillRect(-.24, -1.3, .48, .12); g.fillRect(-.24, -.1, .48, .12);
+  } else { g.fillStyle = '#cfd6cf'; g.beginPath(); g.ellipse(0, -.05, .7, .16, 0, 0, 7); g.fill(); }
+  g.restore();
+}
+function radierer(g, x, y, w, h) {               // Radiergummi als Hindernis
+  const b = w * .78, t = h * .5, o = h * .42, l = x - b / 2, u = y + h * .22;
+  g.fillStyle = '#04302b55'; g.fillRect(l + w * .07, u - t * .7, b, t);
+  g.fillStyle = '#f4f1f4'; g.fillRect(l, u - t - o, b * .5, t + o); g.fillStyle = '#ef8fa4'; g.fillRect(l + b * .5, u - t - o, b * .5, t + o);
+  g.fillStyle = '#cfc8d2'; g.fillRect(l, u - o, b * .5, o); g.fillStyle = '#cf6a82'; g.fillRect(l + b * .5, u - o, b * .5, o);
+}
+
+// ============================================================ Leinwand und Spielfeld
+const cv = $('bild'), G = cv.getContext('2d');
+let W = 0, H = 0, dpr = 1, F = { x: 0, y: 0, w: 60, h: 52 };
+function vermiss() {
+  dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr;
+  const r = $('feld').getBoundingClientRect();
+  if (r.width) { const w = Math.floor(Math.min((r.width - 20) / N, (r.height - 12) / (N * .86 + .75))), h = Math.round(w * .86); F = { w, h, x: r.left + (r.width - w * N) / 2, y: r.top + (r.height - h * N + w * .7) / 2 }; }
+  if (!$('falten').hidden) maleFalten();
+  if (NUR_BILD) { G.setTransform(dpr, 0, 0, dpr, 0, 0); maleTitel(G); }
+}
+const mitte = (x, y) => [F.x + (x + .5) * F.w, F.y + (y + .5) * F.h];
+function matte(g) {                              // Schneidematte mit feinem Raster bis an den Rand
+  g.fillStyle = '#12665f'; g.fillRect(0, 0, W, H); g.strokeStyle = '#ffffff12'; g.lineWidth = 1; g.beginPath();
+  const s = 26; for (let x = s / 2; x < W; x += s) { g.moveTo(x, 0); g.lineTo(x, H); } for (let y = s / 2; y < H; y += s) { g.moveTo(0, y); g.lineTo(W, y); } g.stroke();
+}
+function maleTitel(g) {                          // Titelbild und Kartenbild
+  matte(g); const quer = W > H * 1.1 && !NUR_BILD, m = quer ? H * .9 : Math.min(W, H * .72), x0 = quer ? W * .3 : W / 2, y0 = quer ? H * .56 : NUR_BILD ? H * .47 : H * .36;
+  g.save(); g.translate(x0, y0); g.rotate(-.14); g.scale(m * .84, m * .84); g.translate(-.5, -.5);
+  g.fillStyle = '#04302b55'; g.fillRect(.03, .04, 1, 1); g.fillStyle = '#fbfaf5'; g.fillRect(0, 0, 1, 1);
+  for (const f of ['luft', 'kranich', 'quer', 'kante', 'fliess', 'spitz']) knicke(g, FALTEN[f], 1, .005); g.restore();
+  schatten(g, x0, y0 + m * .3, m * .33); figur(g, 'kranich', x0 - m * .01, y0 + m * .3, m * .34, '#f7bd2f', 5);
+  schatten(g, x0 + m * .34, y0 + m * .4, m * .14); figur(g, 'fuchs', x0 + m * .33, y0 + m * .4, m * .15, '#9068dc', 4, -1);
+  schatten(g, x0 - m * .33, y0 + m * .4, m * .15); figur(g, 'frosch', x0 - m * .33, y0 + m * .4, m * .15, '#3a8df0', 3);
+  schere(g, x0 + m * .36, y0 - m * .37, m * .17, 2.45, .3);
+}
+
+function maleKampf(g) {
+  matte(g); const { w, h } = F;
+  g.fillStyle = '#04302b40'; g.fillRect(F.x - 5, F.y - 5, w * N + 10, h * N + 14);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { g.fillStyle = (x + y) % 2 ? '#1d8177' : '#23897e'; g.fillRect(F.x + x * w + 1, F.y + y * h + 1, w - 2, h - 2); }
+  const zelle = (x, y, r = 3) => [F.x + x * w + r, F.y + y * h + r, w - 2 * r, h - 2 * r];
+  // Bewegungsfelder
+  if (wahl && wege && !sperre) for (const k of wege.keys()) { const [x, y] = k.split(',').map(Number); if (x === wahl.x && y === wahl.y) continue; g.fillStyle = '#d6f5ea66'; g.fillRect(...zelle(x, y, 5)); }
+  // Vorhaben der Gegner: schraffiert, voll dort, wo sie wirklich treffen
+  for (const e of K.gegner) if (e.leben > 0 && e.dir != null) {
+    const { felder, treffer } = angriff(e, e, e.dir);
+    for (const f of felder) {
+      const voll = treffer.length ? treffer.some(t => t.x === f.x && t.y === f.y) : false, z = zelle(f.x, f.y, 2);
+      g.save(); g.beginPath(); g.rect(...z); g.clip(); g.fillStyle = voll ? '#e2344c99' : '#e2344c38'; g.fillRect(...z);
+      g.strokeStyle = voll ? '#ff8092' : '#ff809288'; g.lineWidth = 2; g.beginPath(); for (let k = -h; k < w; k += 11) { g.moveTo(z[0] + k, z[1] + h); g.lineTo(z[0] + k + h, z[1]); } g.stroke(); g.restore();
+    }
+  }
+  if (wahl) { g.strokeStyle = '#fff'; g.lineWidth = 3; g.strokeRect(...zelle(wahl.x, wahl.y, 3)); }
+  if (schau && schau.leben > 0) { g.strokeStyle = '#ffd0d8'; g.lineWidth = 2; g.strokeRect(...zelle(schau.x, schau.y, 3)); }
+  // Alles, was steht, von hinten nach vorne
+  const alle = [...K.wand.map(o => ({ o, m: 'w', y: o.y })), ...K.laterne.map(o => ({ o, m: 'l', y: o.y })), ...K.blatt.map(o => ({ o, m: 'b', y: o.py })), ...K.gegner.filter(e => e.leben > 0 || e.weg < 1).map(o => ({ o, m: 'g', y: o.py }))].sort((a, b) => a.y - b.y);
+  for (const { o, m } of alle) {
+    const [x, y] = m === 'w' || m === 'l' ? mitte(o.x, o.y) : mitte(o.px, o.py), s = w * .4, fuss = y + h * .28;
+    if (m === 'w') radierer(g, x, y, w, h);
+    if (m === 'l') laterne(g, x, fuss, s, o.leben);
+    if (m === 'b') {
+      if (o.leben <= 0) { g.save(); g.translate(x, y); g.scale(s, s * .7); g.rotate(.4); g.fillStyle = misch(o.farbe, .35); g.fillRect(-.7, -.7, 1.4, 1.4); g.strokeStyle = '#ffffffaa'; g.lineWidth = .04; g.beginPath(); g.moveTo(-.7, -.7); g.lineTo(.7, .7); g.moveTo(.7, -.7); g.lineTo(-.7, .7); g.stroke(); g.restore(); continue; }
+      schatten(g, x, fuss, s * (1 - (o.hoch || 0) * .4)); g.save(); g.translate(x, fuss - (o.hoch || 0) * w); g.scale(Math.max(.03, Math.abs(o.dreh ?? 1)), 1);
+      const wippe = K.dran && !(o.bewegt && o.gehandelt) ? Math.sin(uhr / 300 + o.nr) * .012 : 0;
+      if (o.bewegt && o.gehandelt) g.globalAlpha = .62;
+      figur(g, o.figur, 0, 0, s * (1 + wippe), o.blitz > 0 ? '#ffffff' : o.farbe, o.falten.length, o.seite); g.restore();
+    }
+    if (m === 'g') {
+      g.save(); g.globalAlpha = o.leben > 0 ? 1 : 1 - o.weg; if (o.blitz > 0) g.translate(Math.sin(uhr / 14) * 4, 0);
+      const d = o.zeigt ?? 1; if (o.art === 'schere') schere(g, x, y, s, d, o.auf ?? .24); else if (o.art === 'eisen') eisen(g, x, y, s * 1.12, d); else brief(g, x, fuss, s); g.restore();
+    }
+    if (o.leben > 0) herzen(g, x, F.y + (m === 'l' ? o.y : o.py) * h + h - 7, o.leben, m === 'b' ? o.max : m === 'l' ? 3 : GEGNER[o.art].leben, m === 'g', o.schutz);
+  }
+  // Ziele mit Schadenszahl
+  if (wahl && ziele && !sperre) for (const [k, z] of ziele) {
+    const [zx, zy] = k.split(',').map(Number), [x, y] = mitte(zx, zy); g.strokeStyle = '#ffd23e'; g.lineWidth = 4; g.strokeRect(...zelle(zx, zy, 3));
+    const r = Math.max(12, w * .22), bx = x + w * .3, by = y - h * .34; g.fillStyle = '#ffd23e'; g.beginPath(); g.arc(bx, by, r, 0, 7); g.fill(); g.fillStyle = '#14302d'; g.font = `700 ${r * 1.15}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(z.tausch ? '⇄' : '−' + z.schaden, bx, by + 1);
+  }
+  if (document.body.classList.contains('pad') && K.dran) { g.strokeStyle = '#ffd23e'; g.lineWidth = 3; g.setLineDash([8, 5]); g.strokeRect(...zelle(zeiger.x, zeiger.y, 0)); g.setLineDash([]); }
+  for (const z of zahlen) { const [x, y] = mitte(z.x, z.y), p = z.t / 1000; g.globalAlpha = 1 - p ** 3; g.font = `800 ${w * .36}px system-ui`; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = '#0b4742'; g.fillStyle = z.farbe; const yy = y - h * .5 - p * h * .5; g.strokeText(z.text, x, yy); g.fillText(z.text, x, yy); g.globalAlpha = 1; }
+}
+function herzen(g, x, y, n, max, feind, schutz) { // Leben als Balken aus kleinen Papierstreifen
+  const b = Math.min(7, F.w * .8 / max), l = x - b * max / 2; g.fillStyle = '#062c29'; g.fillRect(l - 2, y - 2, b * max + 3, 8);
+  for (let i = 0; i < max; i++) { g.fillStyle = i < n ? feind ? '#ff7488' : '#ffffff' : '#ffffff2e'; g.fillRect(l + i * b, y, b - 1.5, 4); }
+  if (schutz) { g.fillStyle = '#8fd0ff'; g.fillRect(l - 2, y - 5, b * max + 3, 2.5); }
+}
+
+// ============================================================ Kampfregeln
+const lebt = o => o.leben > 0;
+const wer = (x, y) => K.blatt.find(o => lebt(o) && o.x === x && o.y === y) || K.gegner.find(o => lebt(o) && o.x === x && o.y === y) || K.laterne.find(o => lebt(o) && o.x === x && o.y === y);
+const wandAn = (x, y) => K.wand.some(o => o.x === x && o.y === y);
+const frei = (x, y) => drin(x, y) && !wandAn(x, y) && !wer(x, y);
+const istGegner = o => o && K.gegner.includes(o), istBlatt = o => o && K.blatt.includes(o);
+
+function wegeVon(o, schritt, art) {              // erreichbare Felder als Map "x,y" → Schritte
+  const r = new Map([[o.x + ',' + o.y, 0]]);
+  if (art === 'flug' || art === 'sprung') { for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const d = weit(o, { x, y }); if (d && d <= schritt && frei(x, y)) r.set(x + ',' + y, d); } return r; }
+  const rand = [[o.x, o.y, 0]], gesehen = new Set([o.x + ',' + o.y]);
+  while (rand.length) {
+    const [x, y, d] = rand.shift(); if (d === schritt) continue;
+    for (const [dx, dy] of RICHT) {
+      const nx = x + dx, ny = y + dy, k = nx + ',' + ny; if (!drin(nx, ny) || gesehen.has(k) || wandAn(nx, ny)) continue;
+      const da = wer(nx, ny); if (da && !(art === 'schleich' && istGegner(da)) && !(istBlatt(da) && istBlatt(o))) continue;
+      gesehen.add(k); if (!da) r.set(k, d + 1); rand.push([nx, ny, d + 1]);
+    }
+  }
+  return r;
+}
+function zieleVon(b) {                           // angreifbare Felder als Map "x,y" → Wirkung
+  const f = FIGUREN[b.figur], plus = hat(b, 'spitz') ? 1 : 0, r = new Map();
+  if (f.reich) {
+    RICHT.forEach(([dx, dy]) => {
+      const reihe = []; for (let i = 1; i <= f.reich; i++) { const x = b.x + dx * i, y = b.y + dy * i; if (!drin(x, y) || wandAn(x, y)) break; const o = wer(x, y); if (istGegner(o)) reihe.push(o); }
+      for (const o of reihe) r.set(o.x + ',' + o.y, { schaden: f.schaden + plus, opfer: reihe, dx, dy });
+    }); return r;
+  }
+  RICHT.forEach(([dx, dy], i) => {
+    const o = wer(b.x + dx, b.y + dy); if (!istGegner(o)) return;
+    const hinten = b.figur === 'fuchs' && o.dir === i;      // Gegner schaut in dieselbe Richtung, in die ich angreife
+    r.set(o.x + ',' + o.y, { schaden: (f.schaden + plus) * (hinten ? 2 : 1), opfer: [o], dx, dy, stoss: f.art === 'sprung', hinten });
+  });
+  if (b.figur === 'kranich') for (const o of K.blatt) if (o !== b && lebt(o)) r.set(o.x + ',' + o.y, { tausch: o });
+  return r;
+}
+// Welche Felder bedroht ein Gegner von pos aus in Richtung d, und wen trifft er?
+function angriff(e, pos, d) {
+  const a = GEGNER[e.art], [dx, dy] = RICHT[d], felder = [], treffer = [];
+  for (let i = 1; i <= a.reich; i++) {
+    const x = pos.x + dx * i, y = pos.y + dy * i; if (!drin(x, y) || wandAn(x, y)) break; felder.push({ x, y });
+    const o = wer(x, y); if (o && o !== e) { treffer.push(o); if (!a.durch) break; }
+  }
+  return { felder, treffer };
+}
+function plane(e) {                              // Gegner sucht sich Platz und Richtung
+  const a = GEGNER[e.art]; let best = null; const opfer = [...K.blatt.filter(lebt), ...K.laterne.filter(lebt)];
+  const bahn = new Set(); for (const o of K.gegner) if (o !== e && lebt(o) && o.dir != null) for (const f of angriff(o, o, o.dir).felder) bahn.add(f.x + ',' + f.y);
+  for (const [k, d] of wegeVon(e, a.schritt, 'lauf')) {
+    const [x, y] = k.split(',').map(Number);
+    for (let r = 0; r < 4; r++) {
+      const { felder, treffer } = angriff(e, { x, y }, r); let p = Math.random() * .8 - d * .05 + (felder.length ? 0 : -3) - (bahn.has(k) ? 4 : 0);
+      for (const t of treffer) p += istGegner(t) ? -5 : istBlatt(t) ? (t.figur === 'fuchs' ? 2 : 4) : 5;
+      if (opfer.length) p -= Math.min(...opfer.map(o => weit(o, { x, y }))) * .4;
+      if (!best || p > best.p) best = { p, x, y, r };
+    }
+  }
+  return best;
+}
+
+async function schade(o, n) {
+  if (!lebt(o)) return; if (o.schutz) { n = Math.max(0, n - 1); o.schutz = false; }
+  o.leben = Math.max(0, o.leben - n); o.blitz = 1; zahlen.push({ x: o.x, y: o.y, t: 0, text: n ? '−' + n : 'Schutz', farbe: istGegner(o) ? '#ffd23e' : '#ff9aa8' }); ton.treffer();
+  await tw(220, p => o.blitz = p < 1 ? 1 : 0);
+  if (!lebt(o) && istGegner(o)) await tw(200, p => o.weg = p); if (schau === o && !lebt(o)) schau = null;
+}
+async function gleite(o, x, y, hoch = 0, ms = 240) {
+  const ax = o.px, ay = o.py; o.x = x; o.y = y; if (x !== Math.round(ax) && o.seite) o.seite = x > ax ? 1 : -1;
+  await tw(ms, p => { const q = sanft(p); o.px = ax + (x - ax) * q; o.py = ay + (y - ay) * q; if (hoch) o.hoch = Math.sin(p * Math.PI) * hoch; });
+}
+async function stosse(o, dx, dy, schaden) {
+  let x = o.x, y = o.y, prall = null, hart = false;
+  if (GEGNER[o.art].schwer) hart = true;
+  else for (let i = 0; i < 2; i++) { const nx = x + dx, ny = y + dy; if (!frei(nx, ny)) { hart = true; prall = drin(nx, ny) ? wer(nx, ny) : null; break; } x = nx; y = ny; }
+  await gleite(o, x, y, 0, 160); await schade(o, schaden + (hart ? 1 : 0)); if (istGegner(prall)) await schade(prall, 1);
+}
+
+// ---------- Züge der Spieler
+function rechne() { wege = wahl && lebt(wahl) && !wahl.bewegt ? wegeVon(wahl, FIGUREN[wahl.figur].schritt + (hat(wahl, 'quer') ? 1 : 0), FIGUREN[wahl.figur].art) : null; ziele = wahl && lebt(wahl) && !wahl.gehandelt ? zieleVon(wahl) : null; tafel(); }
+function waehle(b) { wahl = b; schau = null; if (b) zeiger = { x: b.x, y: b.y }; rechne(); }
+async function tippe(x, y) {
+  if (sperre || !K || !K.dran || !drin(x, y)) return; zeiger = { x, y }; const k = x + ',' + y, o = wer(x, y);
+  if (wahl && ziele && ziele.has(k)) return handle(ziele.get(k));
+  if (istBlatt(o)) return waehle(o === wahl ? null : o);
+  if (o) { schau = o; return tafel(); }
+  if (wahl && wege && wege.has(k)) {
+    const b = wahl, art = FIGUREN[b.figur].art; schritte.push({ b, x: b.x, y: b.y, seite: b.seite }); b.bewegt = true; sperre = true; ton.schritt();
+    await gleite(b, x, y, art === 'sprung' ? .7 : art === 'flug' ? .9 : .12); sperre = false; schau = null; return naechstes();
+  }
+  waehle(null);
+}
+async function handle(z) {
+  const b = wahl; sperre = true; schritte = []; b.gehandelt = true;
+  if (z.tausch) { const o = z.tausch, a = { x: b.x, y: b.y }, c = { x: o.x, y: o.y }; ton.knick(); await Promise.all([gleite(b, c.x, c.y, .9, 360), gleite(o, a.x, a.y, .3, 360)]); }
+  else {
+    const vorher = K.gegner.filter(lebt).length, { dx, dy } = z; if (dx) b.seite = dx;
+    const weg = FIGUREN[b.figur].reich ? 1.1 : .5; ton.schnitt();
+    await tw(110, p => { b.px = b.x + dx * weg * p; b.py = b.y + dy * weg * p; });
+    if (z.stoss) {
+      const runde = hat(b, 'beben') && b.figur === 'kroete' ? RICHT.map(([x, y]) => [wer(b.x + x, b.y + y), x, y]).filter(t => istGegner(t[0])) : [[z.opfer[0], dx, dy]];
+      for (const [o, x, y] of runde) if (lebt(o)) await stosse(o, x, y, z.schaden);
+    } else await Promise.all(z.opfer.map(o => schade(o, z.schaden)));
+    await tw(140, p => { b.px = b.x + dx * weg * (1 - p); b.py = b.y + dy * weg * (1 - p); });
+    if (hat(b, 'haken') && b.figur === 'speer' && K.gegner.filter(lebt).length < vorher) b.gehandelt = false;
+  }
+  sperre = false; if (!await vorbei()) naechstes();
+}
+async function falteUm(art) {
+  const b = wahl; if (sperre || !K.dran || !b || art === b.figur || (b.gehandelt && !hat(b, 'fliess'))) return;
+  sperre = true; schritte = []; if (!hat(b, 'fliess')) b.gehandelt = true; ton.knick();
+  await tw(150, p => b.dreh = 1 - p); b.figur = art; b.schutz = true; await tw(180, p => b.dreh = p);
+  sperre = false; naechstes();
+}
+function naechstes() {                           // Blatt fertig? Dann gleich das nächste wählen
+  const offen = K.blatt.filter(b => lebt(b) && !(b.bewegt && b.gehandelt));
+  if (wahl && !offen.includes(wahl) && offen.length) waehle(offen[0]); else rechne();
+}
+function schrittZurueck() { if (sperre || !schritte.length) return false; const s = schritte.pop(); Object.assign(s.b, { x: s.x, y: s.y, px: s.x, py: s.y, seite: s.seite, bewegt: false }); waehle(s.b); return true; }
+
+// ---------- Zug der Gegner
+async function rundeEnde() {
+  if (sperre || !K || !K.dran) return; sperre = true; K.dran = false; wahl = schau = wege = ziele = null; schritte = []; tafel();
+  for (const e of K.gegner) {
+    if (!lebt(e) || e.dir == null) continue; const { felder, treffer } = angriff(e, e, e.dir), [dx, dy] = RICHT[e.dir], a = GEGNER[e.art];
+    if (e.art === 'schere') { ton.schnitt(); await tw(200, p => e.auf = .24 + .3 * Math.sin(p * Math.PI)); }
+    if (e.art === 'eisen') {                     // bügelt die Bahn und bleibt am letzten freien Feld stehen
+      const ziel = [...felder].reverse().find(f => frei(f.x, f.y)); rausch(.6, 900, .5);
+      if (ziel) { const l = felder[felder.length - 1], sx = e.x, sy = e.y; await tw(420, p => { e.px = sx + (l.x - sx) * sanft(p); e.py = sy + (l.y - sy) * sanft(p); }); }
+      await Promise.all(treffer.map(t => schade(t, a.schaden))); const z = [...felder].reverse().find(f => frei(f.x, f.y)); await gleite(e, z ? z.x : e.x, z ? z.y : e.y, 0, 200);
+    } else {
+      if (e.art === 'brief') { await tw(160, p => { e.px = e.x + dx * .4 * p; e.py = e.y + dy * .4 * p; }); }
+      for (const t of treffer) await schade(t, a.schaden); if (e.art === 'brief') await gleite(e, e.x, e.y, 0, 120);
+    }
+    e.dir = null; if (await vorbei()) return;
+  }
+  await gegnerPlanen(); K.runde++; for (const b of K.blatt) b.bewegt = b.gehandelt = false;
+  K.dran = true; sperre = false; waehle(K.blatt.find(lebt));
+}
+async function gegnerPlanen() {
+  for (const e of K.gegner) if (lebt(e)) { const p = plane(e); if (p.x !== e.x || p.y !== e.y) { ton.schritt(); await gleite(e, p.x, p.y); } e.dir = e.zeigt = p.r; await tw(90, () => {}); }
+}
+async function vorbei() {
+  const sieg = !K.gegner.some(lebt), aus = !K.blatt.some(lebt) || !K.laterne.some(lebt); if (!sieg && !aus) return false;
+  sperre = true; K.dran = false; wahl = wege = ziele = null; tafel(); await tw(500, () => {});
+  if (sieg) {
+    ton.sieg(); L.kampf++;
+    if (L.kampf >= KAEMPFE.length) ende(true);
+    else { L.licht = K.laterne.filter(lebt).length; L.bonus = L.licht; L.blaetter.forEach(b => b.frei = 1); L.phase = 'falten'; faltBlatt = 0; faltWahl = null; sichere(); zeig('falten'); }
+  } else { ton.aus(); ende(false); }
+  return true;
+}
+async function starteKampf() {
+  L.phase = 'kampf'; sichere(); tweens = []; zahlen = []; schritte = []; const kampf = KAEMPFE[L.kampf];
+  K = { runde: 1, dran: false, blatt: [], gegner: [], laterne: [], wand: [] };
+  kampf.karte.forEach((z, y) => [...z].forEach((c, x) => {
+    if (c === '#') K.wand.push({ x, y }); if (c === 'L') K.laterne.push({ x, y, leben: 3 });
+    const art = { S: 'schere', B: 'brief', I: 'eisen' }[c]; if (art) K.gegner.push({ art, x, y, px: x, py: y, leben: GEGNER[art].leben, dir: null, zeigt: 1, weg: 0 });
+    if (+c) { const b = L.blaetter[c - 1], m = maxLeben(b); K.blatt.push({ nr: +c, name: b.name, farbe: b.farbe, falten: b.falten, figur: kann(b)[0], x, y, px: x, py: y, leben: m, max: m, seite: x < 3 ? 1 : -1 }); }
+  }));
+  wahl = schau = wege = ziele = null; sperre = true; zeig('kampf'); tafel(); await tw(350, () => {}); await gegnerPlanen(); K.dran = true; sperre = false; waehle(K.blatt[0]);
+}
+
+// ============================================================ Anzeige im Kampf
+function setzeText(el, t) { if (el.textContent !== t) el.textContent = t; }
+function bildchen(art, farbe, falten = 0) {       // kleine Figur für Knöpfe
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); figur(g, art, 64, 114, 50, farbe, falten); return c;
+}
+function tafel() {
+  if (!K) return; setzeText($('ort'), KAEMPFE[Math.min(L.kampf, KAEMPFE.length - 1)].ort); setzeText($('runde'), `Kampf ${Math.min(L.kampf + 1, KAEMPFE.length)} von ${KAEMPFE.length}, Runde ${K.runde}`);
+  const w = $('wer'), f = $('figuren'); w.textContent = ''; f.textContent = '';
+  const kopf = (a, b) => { const x = document.createElement('b'), y = document.createElement('span'); x.textContent = a; y.textContent = b; w.append(x, y); };
+  let rat = '';
+  if (!K.dran) { kopf('Die Glätte ist dran', ''); rat = 'Mindestens eine Laterne muss leuchten.'; }
+  else if (schau) {
+    const g = GEGNER[schau.art]; kopf(g ? g.name : 'Laterne', `${schau.leben} von ${g ? g.leben : 3} Leben`);
+    rat = g ? `${g.text} ${g.schaden} Schaden.` : 'Beschütze sie: Gehen alle Laternen aus, endet der Lauf. Jede, die stehen bleibt, schenkt dir eine Falte extra.';
+  } else if (wahl) {
+    const b = wahl, fi = FIGUREN[b.figur]; kopf(`${b.name}, ${fi.name}`, `${b.leben} von ${b.max} Leben${b.schutz ? ', geschützt' : ''}`); rat = fi.text;
+    if (L.kampf === 0 && K.runde === 1 && !b.bewegt) rat = 'Beschütze die Laternen! Helles Feld antippen: ziehen. Gelb umrandetes Ziel antippen: angreifen.';
+    if (b.bewegt && !b.gehandelt && !ziele?.size) rat = 'Kein Ziel in Reichweite. ' + fi.text;
+    if (b.bewegt && b.gehandelt) rat = 'Alle fertig. Beende die Runde.';
+    for (const art of kann(b)) {
+      const k = document.createElement('button'); k.append(bildchen(art, b.farbe, b.falten.length), FIGUREN[art].name); k.className = art === b.figur ? 'an' : ''; k.disabled = art !== b.figur && b.gehandelt && !hat(b, 'fliess'); k.onclick = () => falteUm(art); f.append(k);
+    }
+    if (kann(b).length > 1 && !b.gehandelt && !(L.kampf === 0 && K.runde === 1)) rat += hat(b, 'fliess') ? ' Umfalten ist frei und schützt.' : ' Umfalten kostet die Aktion, schützt aber vor 1 Schaden.';
+  } else { kopf('Wähle ein Blatt', ''); rat = 'Beschütze die Laternen. Rot schraffiert ist, was die Gegner gleich treffen. Stell dich dazwischen oder stoß sie weg.'; }
+  setzeText($('rat'), rat); $('bzurueck').disabled = !schritte.length; $('bzug').disabled = !K.dran;
+}
+
+// ============================================================ Faltbildschirm
+const LINIE = { tal: '#1f6fd1', berg: '#c4327a', breit: '#5d6f6c', frei: '#c98a00' };
+function knicke(g, f, fort = 1, dick = .012, vor = false) {
+  g.save(); g.strokeStyle = LINIE[f.typ]; g.lineWidth = dick; g.globalAlpha = vor ? .4 : 1; g.lineCap = 'butt';
+  g.setLineDash(vor ? [.015, .03] : f.typ === 'tal' ? [.06, .03] : f.typ === 'berg' ? [.08, .025, .015, .025] : []);
+  for (const [a, b, c, d] of f.linien) { g.beginPath(); g.moveTo(a, b); g.lineTo(a + (c - a) * fort, b + (d - b) * fort); g.stroke(); } g.restore();
+}
+function leinwand(id) { const c = $(id).firstElementChild, r = $(id).getBoundingClientRect(); c.width = r.width * dpr; c.height = r.height * dpr; const g = c.getContext('2d'); g.scale(dpr, dpr); return [g, r.width, r.height]; }
+let knickWinkel = 0;                             // 0 flach … 1 ganz umgeschlagen
+function maleBlatt() {
+  const [g, w, h] = leinwand('blatt'), b = L.blaetter[faltBlatt], s = Math.min(w, h) * .86; if (!s) return;
+  g.translate((w - s) / 2, (h - s) / 2); g.scale(s, s); g.fillStyle = '#04302b55'; g.fillRect(.03, .04, 1, 1);
+  const papier = misch(b.farbe, .62), eck = [[0, 0], [1, 0], [1, 1], [0, 1]], pfad = p => { g.beginPath(); p.forEach(q => g.lineTo(q[0], q[1])); g.closePath(); };
+  const alles = () => { for (const f of b.vorfalz || []) if (!hat(b, f)) knicke(g, FALTEN[f], 1, .012, true); if (faltWahl && !hat(b, faltWahl)) { if (FALTEN[faltWahl].typ !== 'breit') knicke(g, FALTEN[faltWahl], 1, .02, true); knicke(g, FALTEN[faltWahl], .5 + .5 * Math.sin(uhr / 350) ** 2, .02); } for (const f of b.falten) knicke(g, FALTEN[f]); };
+  if (!knickWinkel || !faltWahl) { g.fillStyle = papier; g.fillRect(0, 0, 1, 1); alles(); return; }
+  // Umschlagen entlang der ersten Linie: eine Hälfte bleibt liegen, die andere klappt über den Knick
+  const [ax, ay, cx, cy] = FALTEN[faltWahl].linien[0], l = Math.hypot(cx - ax, cy - ay), nx = -(cy - ay) / l, ny = (cx - ax) / l, ab = p => (p[0] - ax) * nx + (p[1] - ay) * ny;
+  const teil = v => { const r = []; eck.forEach((p, i) => { const q = eck[(i + 1) % 4], a = ab(p) * v, c = ab(q) * v; if (a >= 0) r.push(p); if (a * c < 0) { const t = a / (a - c); r.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } }); return r; };
+  g.fillStyle = papier; pfad(teil(1)); g.fill(); g.save(); pfad(teil(1)); g.clip(); alles(); g.restore();
+  const c = Math.cos(knickWinkel * Math.PI * .92); g.fillStyle = c > 0 ? misch(b.farbe, .62 - knickWinkel * .3) : misch(b.farbe, .1); pfad(teil(-1).map(p => { const d = ab(p); return [p[0] - nx * d * (1 - c), p[1] - ny * d * (1 - c)]; })); g.fill();
+}
+const BAUM = { blatt: [.5, .13], pfeil: [.25, .46], frosch: [.75, .46], kranich: [.12, .82], speer: [.38, .82], fuchs: [.62, .82], kroete: [.88, .82] };
+const ELTERN = { pfeil: 'blatt', frosch: 'blatt', kranich: 'pfeil', speer: 'pfeil', fuchs: 'frosch', kroete: 'frosch' };
+function status(b, n) {                          // hat, offen oder zu. Berücksichtigt auch die gerade gewählte Falte
+  const f = [...b.falten, ...(faltWahl ? [faltWahl] : [])], da = x => f.includes(x);
+  if (n === 'blatt') return 'hat'; if (n === 'pfeil') return da('luft') || (da('bruecke') && da('erde')) ? 'hat' : da('erde') ? 'zu' : 'offen'; if (n === 'frosch') return da('erde') || (da('bruecke') && da('luft')) ? 'hat' : da('luft') ? 'zu' : 'offen';
+  if (da(n)) return 'hat'; const luft = n === 'kranich' || n === 'speer', bruder = { kranich: 'speer', speer: 'kranich', fuchs: 'kroete', kroete: 'fuchs' }[n]; return da(luft ? 'erde' : 'luft') || da(bruder) ? 'zu' : 'offen';
+}
+function maleBaum() {
+  const [g, w, h] = leinwand('baum'), b = L.blaetter[faltBlatt], P = n => [BAUM[n][0] * w, BAUM[n][1] * h], s = Math.min(w / 11.5, h / 10), neu = n => faltWahl && ((FALTEN[faltWahl].auf || [])[0] === n || (faltWahl === 'bruecke' && n === (hat(b, 'luft') ? 'frosch' : 'pfeil')));
+  for (const n in ELTERN) { const st = status(b, n), [x, y] = P(n), [ex, ey] = P(ELTERN[n]); g.strokeStyle = st === 'hat' ? '#fff' : st === 'offen' ? '#ffffff88' : '#ffffff26'; g.lineWidth = st === 'hat' ? 4 : 2; g.setLineDash(st === 'hat' ? [] : [6, 5]); g.beginPath(); g.moveTo(ex, ey + (ELTERN[n] === 'blatt' ? 0 : s * 1.12 + 17)); g.lineTo(x, y); g.stroke(); } g.setLineDash([]);
+  g.textAlign = 'center'; g.font = `600 ${Math.max(12, Math.min(15, w / 19))}px system-ui`;
+  for (const n in BAUM) {
+    const st = status(b, n), [x, y] = P(n), r = s * 1.12; g.fillStyle = st === 'hat' ? '#fbfaf5' : st === 'offen' ? '#2f8f85' : '#0e554f'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    if (neu(n)) { g.strokeStyle = '#ffd23e'; g.lineWidth = 4; g.stroke(); }
+    g.save(); g.globalAlpha = st === 'zu' ? .22 : st === 'offen' ? .75 : 1; figur(g, n, x, y + s * .62, s * .74, st === 'hat' ? b.farbe : '#dfeee9'); g.restore();
+    if (n !== 'blatt') { g.fillStyle = st === 'zu' ? '#ffffff66' : '#fff'; g.fillText(FIGUREN[n].name, x, y + r + 13); if (st === 'zu') { g.strokeStyle = '#ffffff66'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - r * .6, y + r * .6); g.lineTo(x + r * .6, y - r * .6); g.stroke(); } }
+  }
+}
+const maleFalten = () => { maleBlatt(); maleBaum(); };
+const darf = b => (b.frei > 0 || L.bonus > 0) && angebot(b, L.blaetter.indexOf(b)).length > 0;
+const faltenOffen = () => L.blaetter.some(b => b.frei > 0 && darf(b)) || (L.bonus > 0 && L.blaetter.some(darf));
+function tafelFalten() {
+  const halt = document.activeElement?.dataset?.k, b = L.blaetter[faltBlatt], n = L.blaetter.reduce((s, x) => s + x.frei, 0) + L.bonus;
+  setzeText($('ftitel'), L.kampf ? 'Neue Falten' : 'Die erste Falte'); setzeText($('funter'), !faltenOffen() ? 'Alles gefaltet.' : L.kampf ? `Noch ${n}${L.licht ? `, davon ${L.bonus} aus Laternen für ein Blatt deiner Wahl` : ''}` : 'Berg oder Tal? Das bleibt für diesen Lauf.');
+  const r = $('reiter'); r.textContent = ''; L.blaetter.forEach((x, i) => {
+    const k = document.createElement('button'), t = document.createElement('span'), s = document.createElement('small'); k.dataset.k = 'r' + i; k.style.setProperty('--f', x.farbe); k.className = i === faltBlatt ? 'an' : ''; s.textContent = x.frei ? x.frei > 1 ? x.frei + ' frei' : '1 frei' : 'gefaltet'; t.append(x.name, s); k.append(bildchen(kann(x).at(-1) || 'blatt', x.farbe, x.falten.length), t); k.onclick = () => { faltBlatt = i; faltWahl = null; tafelFalten(); }; r.append(k);
+  });
+  const ka = $('karten'); ka.textContent = '';
+  if (darf(b)) for (const f of angebot(b, faltBlatt)) {
+    const d = FALTEN[f], k = document.createElement('button'), z = document.createElement('div'), n = document.createElement('b'), i = document.createElement('i'), t = document.createElement('span'); k.dataset.k = f; k.className = faltWahl === f ? 'an' : ''; if (d.typ !== 'breit') k.style.setProperty('--k', LINIE[d.typ] === '#c98a00' ? '#8a5c00' : LINIE[d.typ]);
+    n.textContent = d.name; i.textContent = TYPNAME[d.typ]; z.append(n, i); t.textContent = faltText(f, b); k.append(z, t);
+    const zu = (d.zu || []).map(x => FIGUREN[x].name), e = document.createElement('em'); e.textContent = zu.length ? 'Schließt: ' + zu.join(', ') : 'Verbaut nichts'; k.append(e);
+    k.onclick = () => { if (sperre) return; if (faltWahl === f) return falteJetzt(); faltWahl = f; tafelFalten(); }; ka.append(k);
+  } else { const p = document.createElement('p'); p.textContent = `${b.name} hat gerade keine Falte frei.${faltenOffen() ? ' Wähle ein anderes Blatt.' : ''}`; ka.append(p); }
+  const go = $('bfalten'), fertig = !faltenOffen(); go.className = ''; go.textContent = fertig ? `Weiter: ${KAEMPFE[L.kampf].ort}` : faltWahl ? 'Falten' : 'Wähle eine Falte'; go.disabled = !fertig && !faltWahl;
+  if (halt) document.querySelector(`#falten [data-k="${halt}"]`)?.focus({ preventScroll: true }); maleFalten();
+}
+async function falteJetzt() {
+  if (sperre) return; if (!faltenOffen()) return starteKampf(); const b = L.blaetter[faltBlatt]; if (!faltWahl || !darf(b)) return; sperre = true;
+  ton.knick(); await tw(330, p => knickWinkel = sanft(p)); ton.knick(); await tw(330, p => knickWinkel = 1 - sanft(p)); knickWinkel = 0;
+  b.falten.push(faltWahl); if (b.frei > 0) b.frei--; else L.bonus--; for (const f of [faltWahl, ...kann(b)]) buch.add(f); merke('faltbuch', [...buch]); faltWahl = null; sperre = false;
+  if (b.frei <= 0) { const n = L.blaetter.findIndex(x => x.frei > 0 && darf(x)); if (n >= 0) faltBlatt = n; } sichere(); tafelFalten();
+  if (padAn) (faltenOffen() ? document.querySelector('#karten button') : $('bfalten'))?.focus();
+}
+
+// ============================================================ Lauf, Speichern, Bildschirme
+const sichere = () => merke('stand', L);
+function neuerLauf() {
+  const erbe = lies('erbe', null); L = { phase: 'falten', kampf: 0, bonus: 0, licht: 0, bruecke: Math.random() * 3 | 0, blaetter: BLAETTER.map(b => ({ ...b, falten: [], frei: 1, vorfalz: [] })) };
+  // Erbe: Das Kind trägt die Knicke seines Vorgängers als Vorfalz und startet mit einer Falte mehr
+  if (erbe && L.blaetter[erbe.nr]) { L.blaetter[erbe.nr].vorfalz = erbe.falten; L.blaetter[erbe.nr].frei = 2; }
+  faltBlatt = 0; faltWahl = null; sichere(); zeig('falten');
+}
+function weiter() { L = lies('stand', null); if (!L) return neuerLauf(); faltBlatt = Math.max(0, L.blaetter.findIndex(b => b.frei > 0)); faltWahl = null; if (L.phase === 'kampf') starteKampf(); else zeig('falten'); }
+function ende(sieg) {
+  vergiss('stand'); L.phase = 'ende'; const erbe = nr => { merke('erbe', { nr, falten: L.blaetter[nr].falten }); [...$('erben').children].forEach((k, i) => k.className = i === nr ? 'an' : ''); };
+  setzeText($('etitel'), sieg ? 'Das Bügeleisen ist kalt' : K.laterne.some(lebt) ? 'Flach gebügelt' : 'Es ist dunkel geworden'); setzeText($('etext'), (sieg ? 'Deine Blätter haben ihre Falten behalten. ' : (K.laterne.some(lebt) ? '' : 'Das letzte Licht ist aus. ') + `Ihr seid bis zum ${L.kampf + 1}. Kampf gekommen. `) + 'Wer gibt sein Muster weiter? Das Kind startet den nächsten Lauf mit einer Falte mehr.');
+  const box = $('erben'); box.textContent = ''; L.blaetter.forEach((b, i) => { const k = document.createElement('button'), t = document.createElement('span'); t.textContent = `${b.name}, ${b.falten.length} ${b.falten.length === 1 ? 'Falte' : 'Falten'}`; k.append(bildchen(kann(b).at(-1), b.farbe, b.falten.length), t); k.onclick = () => erbe(i); box.append(k); });
+  erbe(L.blaetter.reduce((m, b, i, a) => b.falten.length > a[m].falten.length ? i : m, 0)); $('ende').hidden = false; fokusErster();
+}
+let ansicht = '';
+function zeig(was) {
+  ansicht = was; sperre = was === 'kampf'; if (was !== 'kampf') { tweens = []; knickWinkel = 0; } for (const i of ['kampf', 'falten', 'titel', 'menue', 'buch', 'ende']) $(i).hidden = i !== was;
+  if (was === 'titel') { K = null; $('tweiter').hidden = !lies('stand', null); scharf(null); } vermiss(); if (was === 'falten') tafelFalten(); fokusErster();
+}
+function oeffneMenue() { if (ansicht === 'titel' || !$('ende').hidden) return; scharf(null); $('mneu').hidden = ansicht !== 'kampf'; $('menue').hidden = false; fokusErster(); }
+const schliesse = () => { $('menue').hidden = $('buch').hidden = true; fokusErster(); };
+function oeffneBuch() {
+  const n = Object.keys(FIGUREN).filter(f => buch.has(f)).length, m = Object.keys(FALTEN).filter(f => !FIGUREN[f] && buch.has(f)).length, alle = Object.keys(FALTEN).filter(f => !FIGUREN[f]).length;
+  setzeText($('btext'), `${n} von 6 Figuren und ${m} von ${alle} übrigen Falten entdeckt.`); const l = $('bliste'); l.textContent = '';
+  for (const f in FIGUREN) { const d = document.createElement('div'), t = document.createElement('div'), da = buch.has(f); d.className = da ? '' : 'zu'; t.textContent = da ? FIGUREN[f].name : 'Unbekannt'; d.append(bildchen(da ? f : 'blatt', da ? '#f7bd2f' : '#9fb3ae', da ? 3 : 0), t); l.append(d); } $('buch').hidden = false; fokusErster();
+}
+// Rückfrage: Was etwas verwirft, braucht einen zweiten Druck
+let scharfer = null;
+function scharf(k) { if (scharfer) scharfer.textContent = scharfer.dataset.alt; scharfer = k; if (k) { k.dataset.alt = k.textContent; k.textContent = 'Wirklich? Noch mal drücken'; } }
+const zweimal = (k, f) => { if (scharfer === k) { scharf(null); f(); } else scharf(k); };
+$('tneu').onclick = () => lies('stand', null) ? zweimal($('tneu'), neuerLauf) : neuerLauf(); $('tweiter').onclick = weiter; $('tbuch').onclick = oeffneBuch; $('bzu').onclick = schliesse;
+$('bmenue').onclick = $('fmenue').onclick = oeffneMenue; $('mweiter').onclick = schliesse; $('mneu').onclick = () => zweimal($('mneu'), starteKampf); $('mtitel').onclick = () => zeig('titel');
+$('enochmal').onclick = neuerLauf; $('etitelknopf').onclick = () => zeig('titel'); $('bfalten').onclick = falteJetzt; $('bzug').onclick = rundeEnde; $('bzurueck').onclick = schrittZurueck;
+
+// ============================================================ Eingabe: Finger, Maus, Tastatur, Controller
+let padAn = false;
+const lage = () => ['menue', 'buch', 'ende', 'titel', 'falten'].map($).find(e => !e.hidden);
+const knoepfe = e => [...e.querySelectorAll('button')].filter(k => !k.disabled && k.offsetParent);
+function fokusErster() { if (!padAn) return; const e = lage(); if (!e) return document.activeElement?.blur(); (e.id === 'falten' ? e.querySelector('#karten button') || $('bfalten') : knoepfe(e)[0])?.focus(); }
+function benutzePad() { if (padAn) return; padAn = true; document.body.classList.add('pad'); vermiss(); if (!lage()?.contains(document.activeElement)) fokusErster(); }
+cv.addEventListener('pointerdown', e => { weckTon(); if (padAn) { padAn = false; document.body.classList.remove('pad'); vermiss(); } if (ansicht === 'kampf' && !lage()) tippe(Math.floor((e.clientX - F.x) / F.w), Math.floor((e.clientY - F.y) / F.h)); });
+addEventListener('pointerdown', weckTon);
+function richtung(dx, dy) {
+  const e = lage(); if (!e) { if (K?.dran) zeiger = { x: Math.max(0, Math.min(N - 1, zeiger.x + dx)), y: Math.max(0, Math.min(N - 1, zeiger.y + dy)) }; return; }
+  const a = document.activeElement, alle = knoepfe(e); if (!alle.includes(a)) return alle[0]?.focus(); const r = a.getBoundingClientRect(), mx = r.left + r.width / 2, my = r.top + r.height / 2; let best = null, wert = 1e9;
+  for (const k of alle) { if (k === a) continue; const q = k.getBoundingClientRect(), x = q.left + q.width / 2 - mx, y = q.top + q.height / 2 - my, vor = x * dx + y * dy, quer = Math.abs(x * dy) + Math.abs(y * dx); if (vor > 4 && vor + quer * (dy ? .4 : 2) < wert) { wert = vor + quer * (dy ? .4 : 2); best = k; } } best?.focus();
+}
+function druck(was) {
+  weckTon(); const erst = !padAn; benutzePad(); const e = lage(), R = { links: [-1, 0], rechts: [1, 0], hoch: [0, -1], runter: [0, 1] }[was]; if (R) return erst && e ? undefined : richtung(...R);
+  if (e) {
+    if (was === 'a') { const k = document.activeElement; return knoepfe(e).includes(k) ? k.click() : fokusErster(); }
+    if (was === 'b' || was === 'start') { if (e.id === 'menue' || e.id === 'buch') return schliesse(); if (e.id === 'falten') return was === 'b' && faltWahl && !sperre ? (faltWahl = null, tafelFalten()) : oeffneMenue(); }
+    if ((was === 'l' || was === 'r') && e.id === 'falten' && !sperre) { faltBlatt = (faltBlatt + (was === 'r' ? 1 : 2)) % 3; faltWahl = null; tafelFalten(); fokusErster(); } return;
+  }
+  if (!K) return; if (was === 'start') return oeffneMenue(); if (was === 'a') return tippe(zeiger.x, zeiger.y);
+  if (was === 'b') { if (schau) { schau = null; return tafel(); } if (schrittZurueck()) return; if (wahl && !sperre) return waehle(null); return oeffneMenue(); }
+  if (sperre) return; if (was === 'y') return rundeEnde(); if (was === 'x' && wahl) { const a = kann(wahl); return falteUm(a[(a.indexOf(wahl.figur) + 1) % a.length]); }
+  if (was === 'l' || was === 'r') { const a = K.blatt.filter(lebt), i = a.indexOf(wahl); waehle(a[(i + (was === 'r' ? 1 : a.length - 1) + (i < 0 && was === 'l' ? 1 : 0)) % a.length]); }
+}
+const TASTEN = { ArrowLeft: 'links', ArrowRight: 'rechts', ArrowUp: 'hoch', ArrowDown: 'runter', KeyA: 'links', KeyD: 'rechts', KeyW: 'hoch', KeyS: 'runter', Space: 'a', Enter: 'a', KeyX: 'b', KeyF: 'x', KeyR: 'y', KeyQ: 'l', KeyE: 'r', Escape: 'start' };
+addEventListener('keydown', e => { if (e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return; const t = TASTEN[e.code]; if (!t) return; e.preventDefault(); if (!e.repeat || ['links', 'rechts', 'hoch', 'runter'].includes(t)) druck(t); });
+let gedrueckt = {}, halten = 0;
+function padLesen(dt) {
+  const j = {}; for (const p of navigator.getGamepads?.() || []) { if (!p) continue; const b = i => p.buttons[i]?.pressed, [x = 0, y = 0] = p.axes; if (b(8)) continue;   // Select gehört der CoMsole
+    if (b(0)) j.a = 1; if (b(1)) j.b = 1; if (b(2)) j.x = 1; if (b(3)) j.y = 1; if (b(4)) j.l = 1; if (b(5)) j.r = 1; if (b(9)) j.start = 1;
+    if (b(14) || x < -.55) j.links = 1; else if (b(15) || x > .55) j.rechts = 1; else if (b(12) || y < -.55) j.hoch = 1; else if (b(13) || y > .55) j.runter = 1; }
+  const lenkt = ['links', 'rechts', 'hoch', 'runter'].find(k => j[k]); halten = lenkt && gedrueckt[lenkt] ? halten + dt : 0; const alt = gedrueckt; gedrueckt = j; for (const k in j) if (!alt[k]) druck(k); if (halten > 380) { halten = 250; druck(lenkt); }
+}
+
+// ============================================================ Bildschleife
+let zuletzt = 0;
+function bild(t) {
+  const dt = Math.min(50, t - zuletzt || 0); zuletzt = t; padLesen(dt); if ($('menue').hidden) takt(dt);   // offenes Menü hält das Spiel an
+  G.setTransform(dpr, 0, 0, dpr, 0, 0); if (ansicht === 'kampf') maleKampf(G); else if (ansicht === 'titel') maleTitel(G); else if (faltWahl) maleBlatt(); requestAnimationFrame(bild);
+}
+addEventListener('resize', vermiss); new ResizeObserver(vermiss).observe($('feld'));
+if (NUR_BILD) vermiss();
+else {
+  if (PARAM.has('test')) {                       // ?test: ohne Titelbild ins Spiel, mit Zugriff für Prüfprogramme
+    neuerLauf(); window.pruef = { get L() { return L; }, get K() { return K; }, get wahl() { return wahl; }, get sperre() { return sperre; }, get F() { return F; }, set schnell(v) { schnell = v; }, FIGUREN, KAEMPFE, angebot, darf, kann, wegeVon, zieleVon, angriff, waehle, tippe, falteUm, rundeEnde, starteKampf, neuerLauf, faltenOffen, falteJetzt, setFalte(i, f) { faltBlatt = i; faltWahl = f; tafelFalten(); }, druck };
+  } else zeig('titel');
+  requestAnimationFrame(bild);
+}
+}
+</script>
+</body>
+</html>

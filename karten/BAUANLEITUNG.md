@@ -41,8 +41,8 @@ Das Spiel füllt das ganze Fenster: Fernseher, Computer, Handy hoch und quer. Ni
 ### 2. Steuerung: Controller und Touch, nie nur Tastatur
 - **Controller** über die Gamepad-API in Standard-Belegung. Taste 0 bestätigt, Taste 1 geht zurück. Steuerkreuz und linker Stick lenken. PlayStation-, Xbox- und Nintendo-Controller kommen gleich belegt an.
 - **Touch** ist Pflicht. Es gibt zwei Wege:
-  - Nichts tun: Die CoMsole blendet auf Handys einen Stick mit A, B, X, Y und START ein. Im Spiel kommt das als normaler Controller an, der Stick als linker Stick und als Steuerkreuz zugleich.
-  - Eigene Touch-Steuerung bauen (tippen, wischen, ziehen) und `"touch": true` in die `spiel.json` schreiben. Dann bleiben Stick und Knöpfe der CoMsole aus.
+  - Notnagel, nichts tun: Die CoMsole blendet auf Handys einen Stick mit A, B, X, Y, START und den Schultertasten L1, R1, L2, R2 (Tasten 4 bis 7) ein. Im Spiel kommt das als normaler Controller an, der Stick als linker Stick und als Steuerkreuz zugleich.
+  - Besser, wo immer es geht: eigene Touch-Steuerung bauen (Knöpfe im Spiel, tippen, wischen, ziehen) und `"touch": true` in die `spiel.json` schreiben. Dann bleiben Stick und Knöpfe der CoMsole aus.
 - **Tastatur und Maus** sind willkommen (Pfeiltasten oder WASD, Leertaste für A, X für B), dürfen aber nie der einzige Weg sein.
 - Das Spiel muss sich ganz mit dem Controller bedienen lassen, auch Menüs, Neustart und Zurück.
 
@@ -101,7 +101,7 @@ runde.beiDaten = (daten, von) => { };
 runde.beiSpielern = (spieler) => { };   // jemand ist gekommen oder gegangen
 ```
 
-  `daten` ist alles, was JSON kann, etwa 20 Funksprüche pro Sekunde reichen. Ein Rundenspiel muss auch allein laufen. Wer später einsteigt, braucht den Stand noch einmal. Die Pause hält nur das eigene Gerät an.
+  `daten` ist alles, was JSON kann, etwa 20 Funksprüche pro Sekunde reichen. Ein Rundenspiel muss auch allein laufen. Handys, die nur Controller sind, erscheinen beim Gastgeber als gewöhnliche Gamepads. Mit `"handy": "handy.html"` in der `spiel.json` zeigen sie eine eigene Steuerung im Stil des Spiels (siehe `REGELN.md`, „Eigene Handy-Steuerung“). Wer später einsteigt, braucht den Stand noch einmal. Die Pause hält nur das eigene Gerät an.
 
 ## spiel.json
 
@@ -131,6 +131,7 @@ runde.beiSpielern = (spieler) => { };   // jemand ist gekommen oder gegangen
 | `spieler` | [wenigste, meiste] |
 | `art` | ein Wort, z. B. Geschick, Puzzle, Rennen, Party, Sport, Kampf, Wortspiel |
 | `touch` | `true` nur mit eigener Touch-Steuerung |
+| `handy` | Seite für Handys, die nur Controller sind, z. B. `handy.html` |
 | `runde` | `true` nur bei Spielen für Runden |
 | `internet` | `true` nur, wenn das Spiel ohne Netz nicht spielbar ist |
 | `farbe` | Hauptfarbe des Spiels |

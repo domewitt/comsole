@@ -237,7 +237,36 @@ button, label { font: inherit; }
 #knoepfe .taste { position: absolute; width: 58px; height: 58px; }
 #knoepfe [data-k="0"] { left: 56px; bottom: 6px; } #knoepfe [data-k="1"] { right: 0; top: 56px; }
 #knoepfe [data-k="2"] { left: 0; top: 56px; } #knoepfe [data-k="3"] { left: 56px; top: 0; }
+/* Schultertasten wie am Controller: L2 L1 über dem Stick, R1 R2 über den Knöpfen */
+#kreuz .schulter { display: flex; gap: 10px; bottom: calc(var(--sicher-u) + 200px); } .schulter.li { left: calc(var(--sicher-l) + 18px); } .schulter.re { right: calc(var(--sicher-r) + 18px); }
+#kreuz .schulter .taste { min-width: 62px; min-height: 44px; }
 #startknopf { left: 50%; transform: translateX(-50%); bottom: calc(var(--sicher-u) + 18px); }
+
+/* Schmales Handy im Hochformat: START rückt zwischen die Schultertasten nach oben, sonst liegt er unter Stick und Knöpfen */
+@media (max-width: 519px) and (orientation: portrait) {
+  #kreuz .schulter { gap: 6px; } #kreuz .schulter .taste { min-width: 54px; padding-inline: 6px; }
+  #kreuz #startknopf { bottom: calc(var(--sicher-u) + 254px); }
+  #steuer:not(.film) #kreuz #startknopf { bottom: calc(var(--sicher-u) + 18px); }
+}
+@media (max-width: 359px) { #stick { width: 120px; height: 120px; } #stick .knauf { left: 34px; top: 34px; width: 52px; height: 52px; } #kreuz #stick { left: calc(var(--sicher-l) + 8px); } #kreuz #knoepfe { right: calc(var(--sicher-r) + 8px); } }
+
+/* Nur Controller: das ganze Handy ist Stick und Knöpfe */
+#steuer { position: fixed; inset: 0; z-index: 6; background: linear-gradient(#e9e6dc, #cfcbc0); touch-action: none; }
+#fernbild { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+#steuer.film .steuerKopf { opacity: .55; right: auto; } #steuer.film .steuerKopf .lcd-rahmen { width: 210px; flex: none; height: 52px; }
+#steuer.film #kreuz .feld { opacity: .62; } #steuer.film #stick, #steuer.film #knoepfe { bottom: calc(var(--sicher-u) + 18px); }
+/* Bringt das Spiel eine eigene Handy-Seite mit, gehört ihr der ganze Bildschirm */
+#handySeite { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; z-index: 4; }
+#steuer.eigen .steuerKopf, #steuer.eigen #kreuz { display: none; }
+#kreuz .nurSteuer { display: none; } #steuer #kreuz .nurSteuer { display: flex; gap: 10px; }
+#steuer:not(.film) #kreuz .schulter { bottom: calc(50vh + 66px); }
+@media (max-height: 420px) { #steuer #kreuz .schulter, #steuer.film #kreuz .schulter { bottom: calc(100vh - var(--sicher-o) - 134px); } #steuer:not(.film) #stick, #steuer:not(.film) #knoepfe { bottom: calc(var(--sicher-u) + 14px); transform: none !important; } }
+.steuerKopf { position: absolute; left: calc(var(--sicher-l) + 12px); right: calc(var(--sicher-r) + 12px); top: calc(var(--sicher-o) + 12px); display: flex; gap: 10px; align-items: center; }
+.steuerKopf .lcd-rahmen { flex: 1; min-width: 0; height: 68px; }
+.steuerKopf .taste { flex: none; min-width: 52px; min-height: 52px; }
+#steuer:not(.film) #kreuz .feld { opacity: 1; } #steuer #startknopf { display: flex; gap: 10px; }
+#steuer:not(.film) #stick, #steuer:not(.film) #knoepfe { bottom: calc(50vh - 130px); }
+@media (min-width: 520px) and (min-height: 421px) { #steuer:not(.film) #stick { transform: scale(1.3); transform-origin: left center; } #steuer:not(.film) #knoepfe { transform: scale(1.3); transform-origin: right center; } }
 
 /* Notausgang, falls das Handy doch hineingezoomt hat: sitzt immer oben rechts im sichtbaren Ausschnitt */
 #allesZeigen { position: fixed; left: 0; top: 0; z-index: 40; transform-origin: 0 0; padding: 10px 14px; font-weight: 800; font-size: 13px; letter-spacing: .08em; border: 0; border-radius: 10px; background: var(--tinte); color: #fff; box-shadow: 0 4px 14px #0008; }
@@ -306,7 +335,9 @@ body.zieht #schacht { box-shadow: inset 0 0 0 4px var(--akzent), inset 0 4px 14p
   <button class="taste klein" id="tonKnopf" hidden>🔈 Ton an: hier tippen</button>
   <div id="kreuz" hidden>
     <div class="feld" id="stick"><span class="knauf"></span></div>
-    <div class="feld" id="startknopf"><button class="taste klein" data-k="9" tabindex="-1">START</button></div>
+    <div class="feld schulter li"><button class="taste klein" data-k="6" tabindex="-1">L2</button><button class="taste klein" data-k="4" tabindex="-1">L1</button></div>
+    <div class="feld schulter re"><button class="taste klein" data-k="5" tabindex="-1">R1</button><button class="taste klein" data-k="7" tabindex="-1">R2</button></div>
+    <div class="feld" id="startknopf"><button class="taste klein" data-k="9" tabindex="-1">START</button><button class="taste klein nurSteuer" data-k="11" tabindex="-1">R3</button></div>
     <div class="feld" id="knoepfe">
       <button class="taste rund grau" data-k="3" tabindex="-1">Y</button><button class="taste rund grau" data-k="2" tabindex="-1">X</button>
       <button class="taste rund blau" data-k="1" tabindex="-1">B</button><button class="taste rund rot" data-k="0" tabindex="-1">A</button>
@@ -328,6 +359,17 @@ body.zieht #schacht { box-shadow: inset 0 0 0 4px var(--akzent), inset 0 4px 14p
     </div>
   </div>
   <input id="stand-datei" type="file" accept=".json,application/json" hidden>
+</div>
+
+<!-- Dieses Gerät ist nur Controller: Stick und Knöpfe (#kreuz) ziehen hierher um -->
+<div id="steuer" hidden>
+  <video id="fernbild" playsinline muted autoplay hidden></video>
+  <iframe id="handySeite" sandbox="allow-scripts" title="Steuerung des Spiels" hidden></iframe>
+  <div class="steuerKopf">
+    <button class="taste klein" id="steuerZu" aria-label="Multiplayer: Gerät umstellen oder verlassen">⚙</button>
+    <span class="lcd-rahmen"><canvas id="steuer-lcd"></canvas></span>
+    <button class="taste klein dunkel" id="steuerPause" aria-label="Pause">❚❚</button>
+  </div>
 </div>
 
 <div id="treff" hidden>
@@ -1266,9 +1308,9 @@ async function spiele(id) {
   $('#buehne').replaceChildren(f);
   $('#geraet').hidden = true; $('#spiel').hidden = false; $('#pause').hidden = true;
   // Bringt das Spiel eine eigene Touch-Steuerung mit (spiel.json "touch": true), bleibt die Touch-Steuerung der CoMsole aus
-  const kreuz = einst.kreuz[id] ?? (!k?.info?.touch && matchMedia('(pointer: coarse)').matches && !echtePads().length);
+  const kreuz = einst.kreuz[id] ?? (!k?.info?.touch && matchMedia('(pointer: coarse)').matches && !eigenePads().length && !(Runde.drin() && Runde.meineArt() === 'schirm'));
   zeigeKreuz(kreuz);
-  lcd($('#spiel-lcd'), 1, () => titel(k));
+  lcd($('#spiel-lcd'), 1, () => titel(k)); Runde.zeigt(titel(k)); holeHandySeite(k);
   document.documentElement.requestFullscreen?.().catch(() => {});
   f.addEventListener('load', () => { f.focus(); spielFenster()?.CoMsoleSpiel?.stumm(STUMM || !einst.ton); }, { once: true });
   if (schema !== 'touch') { const h = $('#hinweis'); h.style.opacity = 1; lcd(h.querySelector('canvas'), 1, (n) => mitte(SCHEMA[schema].pause, n)); setTimeout(() => (h.style.opacity = 0), 3500); }
@@ -1283,7 +1325,7 @@ function beende() {
   try { spielFenster()?.CoMsoleSpiel?.schliessen?.(); } catch { /* egal */ }
   drehsperre(null);
   $('#buehne').replaceChildren(); spielId = null; pausiert = false; mikroAn = false; $('#tonKnopf').hidden = true; tonSitzung();
-  rundenSpielId = null; Runde.da(null); // als Gastgeber endet damit das Spiel für alle
+  rundenSpielId = null; Runde.setzeSeite(null); Runde.zeigt(null); Runde.da(null); // als Gastgeber endet damit das Spiel für alle
   $('#spiel').hidden = true; $('#geraet').hidden = false; $('#hinweis').style.opacity = 0;
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   requestAnimationFrame(() => { baueRegal(); zeigeAnzeige(); $('#tasteA').focus(); });
@@ -1325,7 +1367,7 @@ function pause(an = !pausiert) {
   haltAn(an);
 }
 function haltAn(an) {
-  pausiert = an; loeschFrage = false;
+  pausiert = an; loeschFrage = false; { const k = karten.find((x) => x.id === spielId); Runde.zeigt(k ? titel(k) : null, an); }
   spielFenster()?.CoMsoleSpiel?.anhalten(pausiert);
   $('#pause').hidden = !pausiert;
   if (pausiert) { zeigePause(); $('#pauseListe .taste').focus(); } else rahmen()?.focus();
@@ -1370,6 +1412,8 @@ $('#stand-datei').onchange = async (e) => {
 // ---------- Runde: gemeinsam spielen, jeder auf seinem Gerät (Netz und Ablauf in runde.js) ----------
 // Der Gastgeber zeigt eine Einladung als QR-Code, der Gast scannt sie und zeigt seine Antwort, der Gastgeber scannt die.
 // Danach wählt der Gastgeber eine Karte für Runden (spiel.json "runde": true) und startet sie mit A für alle.
+const ARTNAME = { beides: 'Bild + Steuern', steuer: 'Nur Controller', schirm: 'Nur Bildschirm' };
+const ARTTEXT = { beides: 'Dieses Gerät zeigt das Bild und steuert', steuer: 'Dieses Gerät ist nur ein Controller', schirm: 'Dieses Gerät zeigt nur das Bild' };
 let treff = null, strom = null, scanAus = null, kameraFehlt = false, treffHinweis = null, gezeigt = '', eingabe = '';
 // Übers Internet: Der Gastgeber zeigt statt der Einladung einen Link mit sechsstelliger Zahl (als QR-Code und zum
 // Verschicken). Wer ihn öffnet, gibt seinen Namen ein und ist drin. Gekoppelt wird über den Vermittler.
@@ -1381,9 +1425,11 @@ let vorDerTuer = null; // { name, antworte(ja) } solange ein Gast wartet
 const imRundenspiel = () => { const r = Runde.stand(); return !!(r && spielId && r.laeuft === spielId); };
 // Was das Spiel von der Runde sieht. Allein gespielt (oder in einer Karte außerhalb der Runde) ist man Platz 0 und einziger Spieler.
 function rundenStand() {
-  if (!imRundenspiel()) return '{"ich":0,"spieler":[0]}';
+  const geraet = Runde.drin() ? Runde.meineArt() : 'beides';
+  const handys = Runde.rolle() === 'gastgeber' ? Runde.stand().plaetze.filter((x) => x.p && x.art === 'steuer').map((x) => x.p) : [];
+  if (!imRundenspiel()) return JSON.stringify({ ich: 0, spieler: [0], geraet, handys });
   const r = Runde.stand();
-  return JSON.stringify({ ich: Runde.ich(), spieler: r.plaetze.filter((x) => x.da === spielId).map((x) => x.p), namen: Object.fromEntries(r.plaetze.map((x) => [x.p, Runde.name(x.p)])) });
+  return JSON.stringify({ ich: Runde.ich(), geraet, spieler: r.plaetze.filter((x) => x.da === spielId).map((x) => x.p), namen: Object.fromEntries(r.plaetze.map((x) => [x.p, Runde.name(x.p)])) });
 }
 function starte(k) {
   const r = Runde.stand(), u = update(k);
@@ -1403,7 +1449,7 @@ function zeigeLade(text) {
   if (text) lcd(lade.querySelector('canvas'), 1, (n) => mitte(text, n), { mindest: Math.max(20, text.length) });
 }
 $('#lade').addEventListener('click', () => { if (Runde.brichAb()) melde('Start abgebrochen'); });
-Runde.setzeName(einst.name || '');
+Runde.setzeName(einst.name || ''); Runde.setzeArt(einst.geraet);
 Object.assign(Runde.bei, {
   aenderung() {
     $('.led').classList.toggle('gruen', Runde.drin());
@@ -1411,10 +1457,11 @@ Object.assign(Runde.bei, {
     $('#tasteRunde').classList.toggle('an', !!r);
     $('#rundeName').textContent = r ? `MULTIPLAYER · ${r.plaetze.length}` : 'MULTIPLAYER';
     if (!Runde.drin() && rundenSicht) { rundenSicht = false; ordne(); }
-    if ((treff === 'antwort' || treff === 'verbindet') && Runde.drin()) { schliesseTreff(); zeigeRundenKarten(); ton('start'); melde(`Du bist dabei als ${Runde.name(Runde.ich())}. ${Runde.name(0)} wählt das Spiel`); }
+    if ((treff === 'antwort' || treff === 'verbindet') && Runde.drin()) { schliesseTreff(); zeigeRundenKarten(); ton('start'); if (Runde.meineArt() === 'beides') melde(`Du bist dabei als ${Runde.name(Runde.ich())}. ${Runde.name(0)} wählt das Spiel`); }
     else if (treff && !['name', 'wahl', 'zahl', 'verbindet'].includes(treff) && !Runde.rolle()) schliesseTreff();
     else if (treff) zeigeTreff();
     if (!$('#geraet').hidden) zeigeAnzeige();
+    zeigeSteuer();
     if (spielId) spielFenster()?.CoMsoleSpiel?.rundeStand?.(rundenStand());
     // Gemeinsame Pause: Hat jemand anderes angehalten oder weitergespielt, hier genauso
     if (imRundenspiel() && (Runde.stand().pause != null) !== pausiert) haltAn(Runde.stand().pause != null);
@@ -1432,6 +1479,13 @@ Object.assign(Runde.bei, {
   beende(grund, immer) { zeigeLade(null); const war = imRundenspielWar(); if (war) beende(); if (war || immer) melde(grund); },
   daten(text, von) { if (imRundenspiel()) spielFenster()?.CoMsoleSpiel?.rundeDaten?.(text, von); },
   frage: (name) => frageTuer(name),
+  taste(was) { if (was === 'pause') pause(); },
+  vonHandy(text, platz) { if (spielId) spielFenster()?.CoMsoleSpiel?.handyDaten?.(text, platz); },
+  seite: (html) => setzeHandySeite(html),
+  anSeite: (text) => $('#handySeite').contentWindow?.postMessage({ comsole: 'daten', d: text }, '*'),
+  // Die größte Zeichenfläche ist das Spielbild
+  leinwand() { try { return [...rahmen().contentDocument.querySelectorAll('canvas')].filter((c) => c.width * c.height > 1e4 && c.getClientRects().length).sort((a, b) => b.width * b.height - a.width * a.height)[0] || null; } catch { return null; } },
+  film(strom) { const v = $('#fernbild'); v.srcObject = strom; v.play().catch(() => {}); zeigeSteuer(); },
   nameVorDerTuer(name) { // der Name des wartenden Gastes kam erst jetzt
     if (!vorDerTuer) return;
     vorDerTuer.name = name;
@@ -1477,26 +1531,28 @@ function zeigeTreff() {
     drin: [`MULTIPLAYER: ${n} SP.`, `DU BIST ${Runde.name(Runde.ich()).toUpperCase()}`, r && r.laeuft ? 'SPIEL LÄUFT SCHON' : 'GASTGEBER STARTET'],
   }[treff];
   lcd($('#treff-lcd'), 3, (sp) => (treffHinweis ? treffHinweis.split('\n').flatMap((z) => umbrechen(z, sp)).slice(0, 3) : text).map((t) => mitte(t, sp)), { mindest: 22 });
+  // Was dieses Gerät tut. Jeder Druck schaltet weiter.
+  const geraet = ['art', 'Dieses Gerät', ARTNAME[Runde.meineArt()]];
   const zuFuss = kameraFehlt || matchMedia('(pointer: fine)').matches; // ohne Kamera geht der Code auch über die Zwischenablage
   const tasten = {
-    name: [['nameOk', 'Weiter', '', 'dunkel'], ['zu', 'Zurück zum Regal']],
+    name: [['nameOk', 'Weiter', '', 'dunkel'], linkRunde && geraet, ['zu', 'Zurück zum Regal']],
     wahl: [['einladen', 'Freunde einladen', 'ich bin Gastgeber', 'dunkel'], ['mitmachen', 'Bei Freunden mitmachen', 'mit Code'], ['zu', 'Zurück zum Regal']],
     einladen: [['eroeffnen', 'Hier bei mir', 'gleiches WLAN', 'dunkel'], Runde.mitZahl() && ['internet', 'Woanders', 'Link übers Internet'], ['wahl', 'Zurück']],
-    mitmachen: [['beitreten', 'QR-Code scannen', 'Kamera', 'dunkel'], Runde.mitZahl() && ['zahl', 'Code eintippen', '4 oder 6 Ziffern'], ['wahl', 'Zurück']],
+    mitmachen: [['beitreten', 'QR-Code scannen', 'Kamera', 'dunkel'], Runde.mitZahl() && ['zahl', 'Code eintippen', '4 oder 6 Ziffern'], geraet, ['wahl', 'Zurück']],
     // Ist jemand dabei, ist „Spiel wählen“ der nächste Schritt; weitere einladen geht trotzdem
     einladung: [n > 1 && ['spielWaehlen', 'Spiel wählen', 'startet für alle', 'dunkel'],
       ...(Runde.fern() ? [zahl && (n > 1 ? ['linkTeilen', 'Weitere einladen', 'Link schicken'] : ['linkTeilen', 'Link schicken', 'WhatsApp & Co.', 'dunkel'])]
         : [!kameraFehlt && ['antwortScan', 'Antwort scannen', 'Kamera', n > 1 ? '' : 'dunkel'], zuFuss && !zahl && ['kopieren', 'Einladung kopieren'], zuFuss && !zahl && ['einfuegen', 'Antwort einfügen']]),
-      n <= 1 && ['zu', 'Zurück zum Regal', 'bleibt offen'], ['verlassen', 'Multiplayer beenden', '', 'warn']],
+      geraet, n <= 1 && ['zu', 'Zurück zum Regal', 'bleibt offen'], ['verlassen', 'Multiplayer beenden', '', 'warn']],
     antwortScan: [zuFuss && ['einfuegen', 'Antwort einfügen'], ['einladung', 'Zurück zur Einladung']],
     scan: [zuFuss && ['einfuegen', 'Einladung einfügen'], ['abbrechen', 'Abbrechen']],
     antwort: [zuFuss && ['kopieren', 'Antwort kopieren'], ['abbrechen', 'Abbrechen']],
     zahl: [['abbrechen', 'Abbrechen']], verbindet: [['abbrechen', 'Abbrechen']],
     reinlassen: [['rein', 'Reinlassen', vorDerTuer?.name || '', 'dunkel'], ['draussen', 'Nicht reinlassen', '', 'warn']],
-    drin: [['zu', 'Zurück zum Regal', 'Gastgeber wählt', 'dunkel'], ['verlassen', 'Multiplayer verlassen', '', 'warn']],
+    drin: [['zu', Runde.meineArt() === 'steuer' ? 'Zum Controller' : Runde.meineArt() === 'schirm' ? 'Zum Bildschirm' : 'Zurück zum Regal', 'Gastgeber wählt', 'dunkel'], geraet, ['verlassen', 'Multiplayer verlassen', '', 'warn']],
   }[treff].filter(Boolean);
   const wahl = document.activeElement?.closest('#treffListe')?.dataset.tun, liste = $('#treffListe');
-  const art = [treff, zuFuss, n, !!zahl, kameraFehlt, Runde.fern()].join();
+  const art = [treff, zuFuss, n, !!zahl, kameraFehlt, Runde.fern(), Runde.meineArt()].join();
   if (liste.dataset.art !== art) {
     liste.dataset.art = art;
     liste.innerHTML = tasten.map(([tun, name, wert = '', klasse = '']) => `<button class="taste ${klasse}" data-tun="${tun}"><span>${name}</span><span class="wert">${wert}</span></button>`).join('');
@@ -1512,7 +1568,7 @@ function zeigeTreff() {
   if (!feld.hidden && warVersteckt) { feld.value = einst.name || ''; feld.focus(); feld.select(); }
   const namen = $('#treffNamen');
   namen.hidden = !r || !['einladung', 'antwortScan', 'drin'].includes(treff);
-  if (!namen.hidden) namen.textContent = r.plaetze.map((x) => Runde.name(x.p) + (x.p === 0 ? ' (Gastgeber)' : '') + (x.p === Runde.ich() ? ' · du' : '')).join('  ·  ');
+  if (!namen.hidden) namen.textContent = r.plaetze.map((x) => Runde.name(x.p) + (x.p === 0 ? ' (Gastgeber)' : '') + ({ steuer: ' (Controller)', schirm: ' (Bildschirm)' }[x.art] || '') + (x.p === Runde.ich() ? ' · du' : '')).join('  ·  ');
 }
 function nameFertig() {
   const n = $('#nameFeld').value.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 12);
@@ -1537,6 +1593,7 @@ function treffZurueck() { if (treff === 'einladen' || treff === 'mitmachen') set
 function zeigeRundenKarten() { rundenSicht = true; ordne(); }
 function oeffneTreff() {
   if (treff || spielId) return;
+  zeigeSteuer(false);
   if (menue) schliesseMenue();
   if (!Runde.geht()) return melde('Dieser Browser kann keinen Multiplayer aufbauen');
   frage = null; treffHinweis = null;
@@ -1553,7 +1610,7 @@ function schliesseTreff() {
   clearTimeout(betrittMitZahl.t); // horcheZahl läuft weiter: Der Multiplayer bleibt für weitere Gäste offen
   kameraAus(); $('#treff').hidden = true; $('#treffListe').dataset.art = '';
   if (['scan', 'antwort', 'zahl', 'verbindet'].includes(war) && !Runde.drin()) { Runde.lassZahl(); Runde.verlasse(); } // halb beigetreten: wieder raus
-  zeigeAnzeige(); $('#tasteA').focus({ preventScroll: true });
+  zeigeAnzeige(); $('#tasteA').focus({ preventScroll: true }); zeigeSteuer();
 }
 // Gastgeber: Einladung für den nächsten Gast zeigen. Die Kamera läuft schon vorher an: Erst mit erlaubter Kamera
 // geben Browser die echte Adresse im WLAN heraus, sonst nur einen Decknamen, den nicht jedes Gerät auflösen kann.
@@ -1684,6 +1741,11 @@ $('#treffListe').addEventListener('click', async (e) => {
   const tun = e.target.closest('[data-tun]')?.dataset.tun; if (!tun) return;
   if (tun === 'zu' || tun === 'abbrechen') schliesseTreff();
   if (tun === 'nameOk') nameFertig();
+  if (tun === 'art') {
+    const l = Runde.rolle() === 'gastgeber' ? ['beides', 'schirm'] : ['beides', 'steuer', 'schirm'];
+    einst.geraet = l[(l.indexOf(Runde.meineArt()) + 1) % l.length]; merke(); Runde.setzeArt(einst.geraet); zeigeTreff();
+    return hinweis(ARTTEXT[einst.geraet]);
+  }
   if (tun === 'rein' || tun === 'draussen') return antworteTuer(tun === 'rein');
   if (tun === 'wahl' || tun === 'einladen' || tun === 'mitmachen') setzeTreff(tun);
   if (tun === 'spielWaehlen') { schliesseTreff(); zeigeRundenKarten(); melde('Spiel wählen: A startet für alle'); }
@@ -1702,6 +1764,67 @@ $('#treffListe').addEventListener('click', async (e) => {
   if (tun === 'kopieren') { try { await navigator.clipboard.writeText(gezeigt); hinweis('Kopiert'); } catch { prompt('Code kopieren:', gezeigt); } }
   if (tun === 'verlassen') { const gast = Runde.rolle() === 'gast'; Runde.verlasse(); schliesseTreff(); melde(gast ? 'Multiplayer verlassen' : 'Multiplayer beendet'); }
 });
+
+// ---------- Dieses Gerät ist nur Controller, nur Bildschirm oder sieht beim Gastgeber mit ----------
+// Stick und Knöpfe aus dem Spiel, groß auf dem ganzen Bildschirm. Ein angeschlossener Controller zählt mit.
+// Wer mitsieht, bekommt das Spielbild des Gastgebers als Video. Der Ton kommt vom Gerät des Gastgebers.
+let wachBleiben = null;
+function zeigeSteuer(darf = !treff && !spielId) {
+  const s = $('#steuer'), r = Runde.stand(), a = Runde.meineArt(), mit = Runde.siehtMit();
+  const an = darf && Runde.drin() && Runde.rolle() === 'gast' && (a !== 'beides' || mit), pad = an && a !== 'schirm', war = !s.hidden;
+  s.hidden = !an; s.classList.toggle('film', an && mit); $('#steuerPause').hidden = !pad;
+  if (pad !== ($('#kreuz').parentNode === s)) { (pad ? s : $('#spiel')).append($('#kreuz')); zeigeKreuz(pad); if (!pad) Runde.sendePad(0, [0, 0, 0, 0]); }
+  if (an !== war) {
+    if (an) navigator.wakeLock?.request('screen').then((w) => { if ($('#steuer').hidden) w.release(); else wachBleiben = w; }, () => {});
+    else { wachBleiben?.release().catch(() => {}); wachBleiben = null; }
+  }
+  // Hält die CoMsole das Spiel an, wird ihr Pause-Menü bedient: dann wieder mit ihren Knöpfen
+  const eigen = pad && a === 'steuer' && seiteDa && !!r.bild && !r.haelt && r.pause == null;
+  if (s.classList.contains('eigen') !== eigen) { s.classList.toggle('eigen', eigen); $('#handySeite').hidden = !eigen; knopf.fill(false); achse = [0, 0]; }
+  $('#fernbild').hidden = !(an && mit); if (an && mit && $('#fernbild').paused) $('#fernbild').play().catch(() => {});
+  if (an) lcd($('#steuer-lcd'), 2, (n) => [mitte(`${a === 'schirm' ? 'BILDSCHIRM' : a === 'steuer' ? 'CONTROLLER' : 'MITSPIELER'}: ${Runde.name(Runde.ich()).toUpperCase()}`, n), mitte(r.haelt || r.pause != null ? 'PAUSE' : (r.bild || `${Runde.name(0)} WÄHLT DAS SPIEL`).toUpperCase(), n)], { mindest: 26 });
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#steuer').hidden) navigator.wakeLock?.request('screen').then((w) => { wachBleiben = w; }, () => {}); });
+// Eigene Handy-Seite: Der Gastgeber liest sie aus der Karte und schickt sie. Hier läuft sie abgeschottet (sandbox ohne
+// allow-same-origin): Sie kommt an nichts heran, was der CoMsole gehört, und spricht nur über Nachrichten.
+async function holeHandySeite(k) {
+  const datei = k?.info?.handy; if (typeof datei !== 'string' || !/^[\w./-]+\.html$/.test(datei)) return Runde.setzeSeite(null);
+  try { const r = await fetch(`spiel/${encodeURIComponent(k.id)}/${datei}`), t = r.ok ? await r.text() : null; if (spielId === k.id) Runde.setzeSeite(t && t.replace(/<script src="[^"]*im-spiel\.js[^"]*"><\/script>/, '')); } catch { /* dann eben mit den Knöpfen der CoMsole */ }
+}
+const HANDYKOPF = `<script>(()=>{const s=(t,m)=>parent.postMessage({comsole:t,...m},'*');let f=false;const H=window.CoMsoleHandy={name:NAME,beiDaten:null,sende:d=>s('daten',{d:JSON.stringify(d)}),taste:(n,an)=>s('taste',{n,an:!!an}),stick:(x,y)=>s('stick',{x,y}),pause:()=>s('pause'),einstellungen:()=>s('einstellungen')};addEventListener('message',e=>{if(e.source!==parent||e.data?.comsole!=='daten')return;if(typeof H.beiDaten==='function')H.beiDaten(JSON.parse(e.data.d))});addEventListener('error',()=>{if(!f)s('fehler')});addEventListener('load',()=>{f=true;s('bereit')});for(const g of ['gesturestart','gesturechange'])document.addEventListener(g,e=>e.preventDefault(),{passive:false});document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false})})()<\/script>`;
+const seiteDruck = [], seiteLos = [];
+let seiteDa = false; // Bis die Seite läuft (oder wenn sie einen Fehler hat), bleiben die Knöpfe der CoMsole stehen
+function setzeHandySeite(html) {
+  const f = $('#handySeite'); seiteDa = false; f.hidden = true;
+  if (html) { const kopf = HANDYKOPF.replace('NAME', () => JSON.stringify(Runde.name(Runde.ich())).replace(/</g, '\\u003c')); f.srcdoc = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + kopf) : kopf + html; } else f.removeAttribute('srcdoc');
+  zeigeSteuer();
+}
+addEventListener('message', (e) => {
+  const f = $('#handySeite'), m = e.data; if (!f.contentWindow || e.source !== f.contentWindow || !f.hasAttribute('srcdoc') || !m) return;
+  if (m.comsole === 'bereit') { seiteDa = true; zeigeSteuer(); }
+  if (m.comsole === 'fehler') setzeHandySeite(null);
+  if (m.comsole === 'daten') Runde.sendeHandy(m.d);
+  if (!$('#steuer').classList.contains('eigen')) return;
+  // Sofort weiterschicken. Ein kurzer Tipp zählt mindestens 90 ms, sonst übersieht ihn ein langsames Gerät
+  if (m.comsole === 'taste' && m.n >= 0 && m.n < 17) {
+    const n = m.n | 0, seit = performance.now() - (seiteDruck[n] || 0); clearTimeout(seiteLos[n]);
+    if (m.an) { knopf[n] = true; seiteDruck[n] = performance.now(); } else if (seit < 90) seiteLos[n] = setTimeout(() => { knopf[n] = false; }, 90 - seit); else knopf[n] = false;
+    steuerSchritt();
+  }
+  if (m.comsole === 'stick') achse = [m.x, m.y].map((x) => Math.max(-1, Math.min(1, +x || 0)));
+  if (m.comsole === 'pause') Runde.steuerTaste('pause');
+  if (m.comsole === 'einstellungen') oeffneTreff();
+});
+let steuerBits = 0, steuerZeit = 0;
+function steuerSchritt() {
+  const jetzt = performance.now(), b = knopf.slice(), a = [achse[0], achse[1], 0, 0];
+  for (const p of eigenePads()) { p.buttons.forEach((t, i) => { if (t.pressed && i < 17) b[i] = true; }); p.axes.slice(0, 4).forEach((x, i) => { if (Math.abs(x) > Math.abs(a[i])) a[i] = x; }); }
+  if (b[16] && !(steuerBits >> 16 & 1)) Runde.steuerTaste('pause'); // Home am angeschlossenen Controller
+  const bits = b.reduce((s, an, i) => s | (an ? 1 << i : 0), 0);
+  if (bits !== steuerBits || jetzt - steuerZeit > 30) { steuerZeit = jetzt; steuerBits = bits; Runde.sendePad(bits, a); }
+}
+$('#steuerPause').onclick = () => Runde.steuerTaste('pause');
+$('#steuerZu').onclick = () => oeffneTreff();
 
 // ---------- Drehsperre: Ein Spiel hält das Bild fest (das Handy wird geneigt, z. B. als Lenkrad) ----------
 // winkel: wie das Bild stehen soll (0, 90, 180, 270, so wie screen.orientation.angle zählt), null gibt die Drehung frei.
@@ -1841,12 +1964,15 @@ const tonWecken = () => {
 };
 for (const art of ['pointerdown', 'touchend', 'keydown', 'click']) addEventListener(art, tonWecken, true);
 $('#tonKnopf').onclick = () => { tonWecken(); $('#tonKnopf').hidden = true; rahmen()?.focus(); };
-window.CoMsole = { pause: () => pause(), virtuellesPad, drehsperre, mikrofon: (an) => { mikroAn = !!an; tonArt(); tonSitzung(); }, tonSitzung: () => { tonSitzung(); if (tonwerk && tonwerk.state !== 'running') tonwerk.resume().catch(() => {}); }, tonAus: () => STUMM || !einst.ton, tonBlockiert: (an) => { $('#tonKnopf').hidden = !an || !spielId || pausiert; }, rundeStand: () => rundenStand(), rundeSende: (text, an, schnell) => { if (imRundenspiel()) Runde.sende(String(text), an, schnell); } };
+window.CoMsole = { pause: () => pause(), virtuellesPad, fernPads: () => Runde.pads(), drehsperre, mikrofon: (an) => { mikroAn = !!an; tonArt(); tonSitzung(); }, tonSitzung: () => { tonSitzung(); if (tonwerk && tonwerk.state !== 'running') tonwerk.resume().catch(() => {}); }, tonAus: () => STUMM || !einst.ton, tonBlockiert: (an) => { $('#tonKnopf').hidden = !an || !spielId || pausiert; }, rundeStand: () => rundenStand(), handySende: (text, platz) => Runde.sendeHandy(text, platz), rundeSende: (text, an, schnell) => { if (imRundenspiel()) Runde.sende(String(text), an, schnell); } };
 
 // ---------- Controller und Tastatur ----------
-const echtePads = () => { try { return [...(navigator.getGamepads?.() || [])].filter(Boolean); } catch { return []; } };
+// eigenePads: an diesem Gerät. echtePads: dazu die Geräte im Multiplayer, die nur Controller sind.
+const eigenePads = () => { try { return [...(navigator.getGamepads?.() || [])].filter(Boolean); } catch { return []; } };
+const echtePads = () => [...eigenePads(), ...Runde.pads()];
 let vorher = {};
 function schleife() {
+  if (!$('#steuer').hidden) { if ($('#kreuz').parentNode.id === 'steuer') steuerSchritt(); vorher = {}; return requestAnimationFrame(schleife); }
   const pads = echtePads(), jetzt = {};
   for (const p of pads) {
     p.buttons.forEach((t, i) => { if (t.pressed) { jetzt[i] = true; if (!vorher[i]) setzeSchema(schemaVon(p)); } });
@@ -1898,7 +2024,7 @@ function fokusLauf(wo, schritt) {
 }
 requestAnimationFrame(schleife);
 addEventListener('keydown', (e) => {
-  if (e.target.matches('input')) return;
+  if (e.target.matches('input') || !$('#steuer').hidden) return;
   if (spielId) {
     if (e.key === 'Home' || (e.key === 'Escape' && (e.shiftKey || pausiert))) { e.preventDefault(); pause(); }
     else if (pausiert && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); fokusLauf('#pauseListe', e.key === 'ArrowDown' ? 1 : -1); }
