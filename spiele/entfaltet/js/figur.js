@@ -6,12 +6,14 @@ const N = 64, { sin, cos, PI, abs } = Math;
 // Dreieck mit Richtung, in die die rote Seite zeigt. weiss dreht es um
 const T = (l, a, b, c, d, weiss) => { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], s = n[0] * d[0] + n[1] * d[1] + n[2] * d[2] < 0; l.push(s !== !!weiss ? [a, c, b] : [a, b, c]); };
 const V = (l, a, b, c, d, r, w) => { T(l, a, b, c, r, w); T(l, a, c, d, r, w); }, M = (l, k, w = [1, 1, 1]) => l.map(t => t.map(p => [p[0] * k * w[0], p[1] * k * w[1], p[2] * k * w[2]]));
+// Wo beide Hände das Band halten: eine Armlänge von den Schultern in Richtung des Zugs
+const griffPunkt = (p, s = 0) => [.05 + (p.zugX || 0) * .37, .69 + s + (p.zugY || 0) * (p.zugY > 0 ? .48 : .37), Math.max(0, p.zugY || 0) ** 2 * .22 * (p.seite || 1)];
 const FORM = {
   // Männchen: spitzer Mantel, gefalteter Kopf mit weißem Gesicht, dünne Arme und Beine. p.g Gang, p.l wie viel es läuft, p.h in der Luft
   mensch(p) {
     const l = [], w = p.g, a = p.l, wipp = abs(sin(w)) * .03 * a, s = -p.duck * .16 + wipp, nei = .06 * a + .04, Nn = [.02 + nei, .79 + s, 0], F = [.15, .33 + s * .6, 0], B = [-.14 - .06 * a, .35 + s * .6, 0]; for (const z of [1, -1]) {
       const S = [.01, .29 + s * .6, .15 * z]; T(l, Nn, F, S, [1, .2, z]); T(l, Nn, B, S, [-1, .2, z]); T(l, F, S, B, [0, -1, 0], true);
-      const sw = sin(w + (z > 0 ? PI : 0)) * a, arm = p.h ? 1.1 + sin(p.zeit * 18) * .12 : 0, sh = [.03 + nei * .8, .7 + s, .07 * z], ha = [.05 + sw * .24 + (p.h ? -.05 : 0), .42 + s + arm * .38, (.2 + arm * .12) * z]; T(l, [sh[0] + .05, sh[1] - .04, sh[2]], [sh[0] - .05, sh[1] - .02, sh[2]], ha, [0, .3, z]);
+      const sw = sin(w + (z > 0 ? PI : 0)) * a, arm = p.h ? 1.1 + sin(p.zeit * 18) * .12 : 0, sh = [.03 + nei * .8, .7 + s, .07 * z], frei = [.05 + sw * .24 + (p.h ? -.05 : 0), .42 + s + arm * .38, (.2 + arm * .12) * z], G = griffPunkt(p, s), ha = p.halt > .01 ? frei.map((q, i) => mische(q, [G[0], G[1], G[2] + .04 * z][i], p.halt)) : frei; const hl = p.halt || 0, qx = mische(.05, -(p.zugY || 0) * .055, hl), qy = mische(-.01, (p.zugX || 0) * .055, hl); T(l, [sh[0] + qx, sh[1] - .03 + qy, sh[2]], [sh[0] - qx, sh[1] - .03 - qy, sh[2]], ha, [0, .3 * (1 - hl), z]);
       const b = sin(w + (z > 0 ? 0 : PI)) * a, heb = Math.max(0, cos(w + (z > 0 ? 0 : PI))) * a, f = [b * .24 + (p.h ? -.08 * z : 0), heb * .1 + (p.h ? .06 : 0), .075 * z], hu = [0, .36 + s * .6, .07 * z]; T(l, [hu[0] - .055, hu[1], hu[2]], [hu[0] + .055, hu[1], hu[2]], [f[0], f[1] + .01, f[2]], [0, 0, z]); T(l, [f[0] - .03, f[1], f[2]], [f[0] + .13, f[1] + .005, f[2]], [f[0], f[1] + .075, f[2]], [0, 0, z]);
       const K = [nei + .02, .75 + s, 0], O = [nei - .1 - .03 * a, 1.05 + s, 0], V0 = [nei + .15, .9 + s, 0], H = [nei - .17, .87 + s, 0], O2 = [nei + .07, 1.0 + s, 0], E = [nei, .89 + s, .135 * z]; T(l, V0, K, E, [1, -.3, z], true); T(l, V0, O2, E, [1, .6, z]); T(l, O2, O, E, [.2, 1, z]); T(l, O, H, E, [-1, .4, z]); T(l, H, K, E, [-1, -1, z]);
     } return l;
@@ -112,6 +114,10 @@ export class Figur {
   }
   // Fehlt Papier, klaffen Löcher: Einzelne Dreiecke schrumpfen zu schmalen Resten
   loecher(n) { this.loch = n; }
+  // Zieht ein Band an der Figur? x, y zeigen in der Welt dahin, wo es hingeht
+  haelt(x, y) { this.zug = x === undefined ? null : [x, y]; }
+  // Der Punkt in der Welt, an dem das Band festgemacht ist, mit der Größe der Schlaufe
+  haltepunkt() { const h = griffPunkt(this.p, -this.p.duck * .16), klein = this.g === 'klein'; if (klein) { h[0] *= .32; h[1] *= .4; h[2] *= .32; } this.wurzel.updateWorldMatrix(true, true); const v = this.netz.localToWorld(new THREE.Vector3(...h)); return { x: v.x, y: v.y, z: v.z, r: klein ? .032 : .05 }; }
   setze(g) { this.g = g; this.t = 1; }
   verwandle(g) { this.alt = Float32Array.from(this.pos); this.g = g; this.t = 0; this.dauer = g === 'quatsch' ? .3 : .46; this.p.saat = 3 + (Math.random() * 900 | 0); this.p.q = 0; }
   bewege(dt, k, dreh = 0) {
@@ -130,6 +136,7 @@ export class Figur {
       N0.scale.set(1 + p.schnapp * .16, 1 - p.schnapp * .2, 1 + p.schnapp * .16);
     } else N0.scale.set(1, 1, 1);
     this.neig = mische(this.neig, soll, 1 - Math.exp(-dt * (z ? 18 : 12))); N0.rotation.z = this.neig; this.dreht = mische(this.dreht || 0, dreht, 1 - Math.exp(-dt * 18)); N0.position.set(sin(this.neig) * this.dreht, (1 - cos(this.neig)) * this.dreht, 0);
+    { const m = 1 - Math.exp(-dt * 14), Z = this.zug; p.halt = mische(p.halt || 0, Z ? 1 : 0, m); p.seite = cos(this.gier) < 0 ? -1 : 1; if (Z) { const l = Math.hypot(...Z) || 1, x = Z[0] / l * (cos(this.gier) < 0 ? -1 : 1), y = Z[1] / l; if (p.halt < .1) { p.zugX = x; p.zugY = y; } p.zugX = mische(p.zugX || 0, x, m); p.zugY = mische(p.zugY || 0, y, m); } }
     const F = FORM[this.g](p), P = this.pos; this.t = Math.min(1, this.t + dt / this.dauer); const m = F.length;
     for (let i = 0; i < N; i++) { const z = F[i % m], b = BLATT[i], B = this.mass; let s = 1; if (this.t < 1) s = klemme((this.t * 1.35 - (i % 8) / 8 * .35)); for (let c = 0; c < 3; c++) for (let a = 0; a < 3; a++) { const o = i * 9 + c * 3 + a; if (this.t >= 1) P[o] = z[c][a]; else if (s < .4) P[o] = mische(this.alt[o], b[c][a] * B, sanft(s / .4)); else P[o] = mische(b[c][a] * B, z[c][a], federn((s - .4) / .6)); } }
     // Fehlende Stücke sind echte Löcher: Diese Dreiecke schrumpfen auf einen Zipfel zusammen

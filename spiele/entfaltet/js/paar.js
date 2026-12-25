@@ -4,6 +4,8 @@ import { Koerper } from './koerper.js';
 import { Band, LANG, NAH } from './band.js';
 // Wer schon so gefaltet ist + womit der andere dazukommt = gemeinsame Gestalt
 export const GEMEINSAM = { flieger: { sicke: 'grosskranich' } };
+// Das Band braucht Hände: Nur wer Mensch ist, auch klein oder mit der weißen Seite, kann es halten
+const HAENDE = /^(mensch|klein|weiss)$/;
 const RUHE = { x: 0, sprung: false, sprungNeu: false };
 export class Paar {
   constructor(strecke) {
@@ -15,16 +17,17 @@ export class Paar {
   // Was jeder bis hierher gelernt hat. Rot und Gelb lernen Verschiedenes
   kann(i, gelernt) { return this.strecke.folge.slice(0, gelernt).map(q => Array.isArray(q) ? q[i] : q).filter(Boolean); }
   get abstand() { const [a, b] = this.leute; return Math.hypot(a.x - b.x, a.y - b.y); }
+  get haende() { return this.leute.every(k => HAENDE.test(k.g)); }
   // Was die Band-Taste gerade tut
-  get bandTut() { return this.vorn ? '' : !this.band ? 'Verbinden' : this.abstand < NAH ? 'Lösen' : 'Holen'; }
+  get bandTut() { return this.vorn || !this.haende ? '' : !this.band ? 'Verbinden' : this.abstand < NAH ? 'Lösen' : 'Holen'; }
   // Beieinander: verbinden oder lösen. Auseinander: den anderen heranholen
   ziehe(i) {
-    const k = this.leute[i], f = k.freund, tut = this.bandTut; if (!tut || k.quatsch > 0) return; if (!this.band) { if (this.abstand > NAH) k.ereignis.push('fern'); else { this.band = new Band(this); k.ereignis.push('band'); } return; } if (this.band.zug) return; if (tut === 'Lösen') { this.band = null; k.ereignis.push('los'); return; }
+    const k = this.leute[i], f = k.freund, tut = this.bandTut; if (this.vorn || k.quatsch > 0) return; if (!tut) { k.ereignis.push('haende'); return; } if (!this.band) { if (this.abstand > NAH) k.ereignis.push('fern'); else { this.band = new Band(this); k.ereignis.push('band'); } return; } if (this.band.zug) return; if (tut === 'Lösen') { this.band = null; k.ereignis.push('los'); return; }
     // Der Leichtere fliegt zum Schwereren, und wer sich festhält, bleibt. Bei Gleichstand kommt der andere zu mir
     const fest = k => k.zunge || k.sitzt || k.steckt ? 9 : k.gewicht, wer = fest(f) > fest(k) ? k : f; if (fest(wer) === 9) return; this.band.zug = { i: this.leute.indexOf(wer), t: 0, schwung: this.abstand > LANG * .68 && !wer.boden && !this.band.weg.length }; k.ereignis.push('zieh');
   }
   bandSchritt(dt) {
-    const [a, b] = this.leute, B = this.band; a.seil = b.seil = null; if (!B) return; B.lege(a, b); if (B.l > LANG + 5) { this.band = null; a.ereignis.push('los'); return; } const z = B.zug;
+    const [a, b] = this.leute, B = this.band; a.seil = b.seil = null; if (!B) return; if (!this.haende) { this.band = null; (HAENDE.test(a.g) ? b : a).ereignis.push('los', 'handlos'); return; } B.lege(a, b); if (B.l > LANG + 5) { this.band = null; a.ereignis.push('los'); return; } const z = B.zug;
     if (z) {
       const q = this.leute[z.i], h = q.freund, c = B.ende(z.i), X = c.x - q.x, Y = c.y - q.y - .4, l = Math.hypot(X, Y) || 1; z.t += dt; q.zunge = null; q.steckt = false; q.auf = null; q.boden = false; q.hopp = true; q.flug = .06; q.boden0 = Math.max(q.y, h.y);
       if (z.schwung && !c.ecke && l < 1.1) { q.vx = Math.sign(X || q.vx) * 11; q.vy = 7.5; q.flug = .5; B.zug = null; return; }
