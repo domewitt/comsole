@@ -1,23 +1,23 @@
 // Der Schnipsel: abreißen, falten, benutzen, zurückholen. Eine Taste führt durch alle Schritte.
 import { GESTALT, s_gestalt } from './falten.js';
 import { schiebe, trifft } from './dinge.js';
-const SCHUSS = /pfeil|nagel|flieger|harpune/, WURF = /granate|zwillinge|fern|klebe/, BRETT = /brett/, BOOT = /faehre|schlepper/;
+const SCHUSS = /pfeil|flieger|harpune/, WURF = /granate|zwillinge|fern|klebe/, BRETT = /brett/, BOOT = /faehre|schlepper/;
 export { SCHUSS, WURF };
 export class Schnipsel {
   constructor() { this.weg(); }
   weg() { Object.assign(this, { zu: 'weg', g: 's_blatt', kette: [], x: 0, y: 0, vx: 0, vy: 0, f: 1, boden: false, zeit: 0, roll: 0, an: null, block: null, quatsch: 0, kippt: 0, zieht: 0, klebt: null, zw: null, hoch: 1.6, wipp: 0, fahrt: 0, lade: 0 }); }
   get b() { return GESTALT[this.g].b; } get h() { return this.g === 's_treppe' ? this.hoch : GESTALT[this.g].h; }
-  get tut() { return this.zu === 'liegt' && this.g === 's_fern' ? 'Zünden' : this.zu === 'weg' ? 'Abreißen' : this.zu !== 'hand' ? 'Holen' : !this.kette.length ? 'Einstecken' : WURF.test(this.g) ? 'Werfen' : SCHUSS.test(this.g) ? 'Schießen' : 'Hinlegen'; }
+  get tut() { return this.zu === 'liegt' && this.g === 's_fern' ? 'Zünden' : this.zu === 'weg' ? 'Abreißen' : this.zu !== 'hand' ? 'Holen' : !this.kette.length ? 'Einstecken' : WURF.test(this.g) ? 'Werfen' : SCHUSS.test(this.g) ? 'Schießen' : this.g === 's_nagel' ? 'Nageln' : 'Hinlegen'; }
   // Feste Kästen, auf denen man stehen kann
   kaesten() {
     if (this.g === 's_brett' || this.g === 's_sprungbrett') return [[this.x - this.b, this.x + this.b, this.y, this.y + this.h, this.g === 's_brett' ? 'brett' : 'sprung', this]]; if (BOOT.test(this.g)) return [[this.x - this.b, this.x + this.b, this.y, this.y + this.h, 'boot', this]];
     if (this.g === 's_treppe') return Array.from({ length: 5 }, (_, i) => { const w = this.b * 2 / 5, l = this.f > 0 ? this.x - this.b + i * w : this.x + this.b - (i + 1) * w; return [l, l + w, this.y, this.y + this.hoch * (i + 1) / 5, 'stufe', this]; });
-    return [[this.x - .42, this.x + .42, this.y, this.y + .1, 'nagel', this]];
+    return [];
   }
-  traegt() { return this.zu === 'liegt' && (BRETT.test(this.g) || BOOT.test(this.g) || this.g === 's_treppe' || this.g === 's_nagel' && !!this.an); }
+  traegt() { return this.zu === 'liegt' && (BRETT.test(this.g) || BOOT.test(this.g) || this.g === 's_treppe'); }
   falte(t, k) { if (this.zu !== 'hand' || this.quatsch > 0) return; this.kette = this.kette.at(-1) === t ? this.kette.slice(0, -1) : [...this.kette, t]; this.g = s_gestalt(this.kette); if (this.g === 's_quatsch') { this.quatsch = 1; this.kette = []; k.ereignis.push('s_quatsch'); } else k.ereignis.push('s_falten'); }
   zurueckfalten(k) { if (this.quatsch > 0) return; if (this.kette.length) { this.kette = []; this.g = 's_blatt'; k.ereignis.push('s_falten'); } else this.weg(); }
-  hol(k) { if (this.zu === 'weg' || this.zu === 'hand') return; if (this.block) { this.block.rad = false; this.block.motor = 0; } this.zieht = 0; this.klebt = this.zw = null; if (this.an?.typ === 'kolben') this.an.fest = false; this.block = this.an = null; this.zu = 'zurueck'; this.zeit = 0; k.ereignis.push('s_hol'); }
+  hol(k) { if (this.zu === 'weg' || this.zu === 'hand') return; if (this.block) { this.block.rad = false; this.block.motor = 0; } this.zieht = 0; this.klebt = this.zw = null; this.block = this.an = null; this.zu = 'zurueck'; this.zeit = 0; k.ereignis.push('s_hol'); }
   // Wohin er käme: x, y und ob dort Platz ist
   platz(k, D) {
     const m = k.m, f = k.blick, w = D.waende(this), y = k.y; if (this.g === 's_klammer') { const q = [...D.alle('griff'), ...D.alle('kugel')].find(q => (q.typ === 'griff' || q.typ === 'kugel' && q !== k.last && !q.rollt) && Math.abs(q.x - k.x) < 1.6 && Math.abs(q.y - y - .3) < 1.2); if (q) return { x: q.x, y: q.typ === 'griff' ? q.y - .5 : q.y + 1.16, ok: true, an: q }; }
@@ -33,7 +33,13 @@ export class Schnipsel {
     if (WURF.test(this.g)) { this.zu = 'fliegt'; this.x = k.x; this.y = k.y + k.m.h * .6; this.vx = this.f * 7.5 + k.vx * .3; this.vy = 5.5; this.lunte = this.g === 's_klebe' ? 3.2 : 1.5; if (this.g === 's_zwillinge') this.zw = { x: k.x, y: this.y, vx: -this.f * 7.5, vy: 5.5, b: this.b, h: this.h }; k.ereignis.push('sprung'); return; }
     if (SCHUSS.test(this.g)) { this.zu = 'fliegt'; this.ring = this.g === 's_harpune' && D.alle('ring').filter(q => (q.x - k.x) * this.f > .5 && Math.hypot(q.x - k.x, q.y - k.y) < 13).sort((a, b) => Math.abs(a.x - k.x) - Math.abs(b.x - k.x))[0]; this.x = k.x; this.y = k.y + k.m.h * .55; this.vx = this.f * (this.g === 's_flieger' ? 6 : 20); if (this.ring) { const l = Math.hypot(this.ring.x - this.x, this.ring.y - this.y); this.vx = (this.ring.x - this.x) / l * 20; this.vy = (this.ring.y - this.y) / l * 20; } k.ereignis.push('schuss'); return; }
     if (/s_(feder)?rad$/.test(this.g)) { const b = D.alle('block').find(b => (b.x - k.x) * this.f > 0 && Math.abs(b.x - k.x) < b.b + k.m.b + 1 && Math.abs(b.y - k.y) < .3); if (b) { b.rad = true; if (this.g === 's_federrad') { b.motor = 6; b.f = this.f; } this.block = b; this.zu = 'liegt'; k.ereignis.push('klemmt'); return; } }
+    if (this.g === 's_nagel') return this.nagle(k, D);
     const p = this.platz(k, D); if (!p.ok) { k.ereignis.push('eng'); return; } this.x = p.x; this.y = p.y; this.an = p.an || null; this.fahrt = 10; this.zu = 'liegt'; if (/s_(feder)?rad$/.test(this.g)) this.vx = this.f * 2.5; k.ereignis.push('s_legen');
+  }
+  // Der Nagel wird dort eingeschlagen, wo man steht: von oben durch eine lose Platte in den Boden darunter
+  nagle(k, D) {
+    if (!k.boden) return k.ereignis.push('eng'); const x = k.x + k.blick * (k.m.b + .28), d = D.alle('latte').find(d => d.w < .1 && x > d.x1 + .08 && x < d.x2 - .08 && Math.abs(k.y - d.y) < .3), y = d ? d.y : k.y;
+    if (!D.grund(x, y)) return k.ereignis.push(d ? 'leer' : 'eng'); this.x = x; this.y = d ? d.y + d.h : y; this.an = d || null; this.zeit = this.tief = 0; this.zu = 'liegt'; if (!d) k.ereignis.push('bloss');
   }
   zuende(k, D) { const q = this.zw; D.knall(this.x, this.y + .15, this.g === 's_zwillinge' ? 2.4 : 3, k, this); if (q) D.knall(q.x, q.y + .15, 2.4, k, this); this.hol(k); }
   // Geworfenes fliegt im Bogen, prallt ab und knallt. Klebendes bleibt an allem hängen
@@ -53,10 +59,11 @@ export class Schnipsel {
       if (this.ring && Math.hypot(this.ring.x - this.x, this.ring.y - this.y) < .5) { this.an = this.ring; this.zu = 'liegt'; this.zieht = .01; k.ereignis.push('s_steckt'); return; }
       if (this.g === 's_flieger') this.vy = -.7; else this.vy -= (this.zeit > .9 ? 14 : 0) * dt; const w = D.waende(), n = Math.max(1, Math.ceil(Math.abs(this.vx) * dt / .1));
       for (let i = 0; i < n && this.zu === 'fliegt'; i++) { this.x += this.vx * dt / n; this.y += this.vy * dt / n; const z = this.g !== 's_flieger' && D.alle('ziel').find(z => Math.hypot(z.x - this.x - this.f * .25, z.y - this.y) < z.r); if (z) { this.zu = 'liegt'; this.an = z; D.schalte(z.id, true, k); k.ereignis.push('s_steckt'); if (this.g === 's_sprengpfeil') this.zuende(k, D); break; }
-        const b = w.find(b => this.x + this.f * .3 > b[0] && this.x + this.f * .3 < b[1] && this.y + .06 > b[2] && this.y + .06 < b[3]); if (b) { this.zu = 'liegt'; if (this.g === 's_flieger') { this.x -= this.f * .1; break; } this.an = b[5] || b; this.dy = this.y - (b[5]?.typ === 'kolben' ? b[3] : 0); if (b[5]?.typ === 'kolben' && this.g === 's_nagel') b[5].fest = true; k.ereignis.push('s_steckt'); if (this.g === 's_sprengpfeil') this.zuende(k, D); if (this.g === 's_harpune') this.zieht = .01; } }
+        const b = w.find(b => this.x + this.f * .3 > b[0] && this.x + this.f * .3 < b[1] && this.y + .06 > b[2] && this.y + .06 < b[3]); if (b) { this.zu = 'liegt'; if (this.g === 's_flieger') { this.x -= this.f * .1; break; } this.an = b[5] || b; k.ereignis.push('s_steckt'); if (this.g === 's_sprengpfeil') this.zuende(k, D); if (this.g === 's_harpune') this.zieht = .01; } }
       if (this.zeit > 4) this.hol(k);
     } else if (this.zu === 'liegt') {
-      if (this.block) { this.x = this.block.x; this.y = this.block.y; } else if (this.an) { if (this.an.typ === 'kugel') { this.x = this.an.x; this.y = this.an.y + 1.16; } if (this.an.typ === 'kolben') this.y = this.an.y + this.an.top + this.dy; }
+      if (this.g === 's_nagel') { const alt = this.tief; this.tief = [.1, .3, .5].reduce((s, t) => s + Math.max(0, Math.min(1, (this.zeit - t) / .05)), 0) / 3; if (Math.floor(alt * 3 + .01) < Math.floor(this.tief * 3 + .01)) k.ereignis.push('schlag'); return D.brett = null; }
+      if (this.block) { this.x = this.block.x; this.y = this.block.y; } else if (this.an) { if (this.an.typ === 'kugel') { this.x = this.an.x; this.y = this.an.y + 1.16; } }
       else if (BOOT.test(this.g)) this.schwimm(dt, k, D);
       else if (BRETT.test(this.g)) { const w = D.waende(this).filter(b => Math.abs(b[3] - this.y) < .02 && b[1] > this.x - this.b && b[0] < this.x + this.b), li = w.some(b => b[0] < this.x), re = w.some(b => b[1] > this.x); if (this.kippt || (this.g === 's_brett' && w.length && !(li && re))) { this.kippt = (this.kippt || 0) + dt; this.vy -= 18 * dt; this.y += this.vy * dt; if (this.kippt > .45) { this.hol(k); k.ereignis.push('kippt'); } } else if (w.length) this.vy = 0; else { this.vy -= 18 * dt; schiebe(this, dt, D.waende(this)); } }
       else { this.vy -= 18 * dt; if (/rad$/.test(this.g)) this.roll -= this.vx * dt / .28; else this.vx = 0; schiebe(this, dt, D.waende(this)); }

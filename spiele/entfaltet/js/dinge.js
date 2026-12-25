@@ -1,4 +1,4 @@
-// Die beweglichen Dinge: Kugeln, Blöcke, Tore, Platten, Kolben, Räder, dazu Wind, Wasser und Stege.
+// Die beweglichen Dinge: Kugeln, Blöcke, Tore, Platten, lose Platten, Räder, dazu Wind, Wasser und Stege.
 // Jedes hat feste Regeln, die immer gelten. Lösungen sind nirgends einprogrammiert. Kein Zeichnen hier.
 const zu = (a, b, d) => a + Math.sign(b - a) * Math.min(Math.abs(b - a), d);
 export const trifft = (o, b, x = o.x, y = o.y) => x + o.b > b[0] + .001 && x - o.b < b[1] - .001 && y + o.h > b[2] + .001 && y < b[3] - .001;
@@ -9,11 +9,11 @@ export function schiebe(o, dt, bl) {
 }
 export class Dinge {
   constructor(strecke) { this.plan = strecke.DINGE; this.bloecke = strecke.BLOECKE; this.zurueck(); }
-  zurueck() { this.zeit = 0; this.knalle = []; this.an = {}; this.l = this.plan.map(p => { const d = { ...p }; if (d.typ === 'kugel') Object.assign(d, { b: .4, h: .8, vx: 0, vy: 0, x0: d.x, y0: d.y, roll: 0, ruhe: 0 }); if (d.typ === 'block') Object.assign(d, { vx: 0, vy: 0, rad: false }); if (d.typ === 'tor') Object.assign(d, { p: 0, offen: d.offen ?? d.h - .1 }); if (d.typ === 'kolben') Object.assign(d, { t: 0, top: d.lo, fest: false }); if (d.typ === 'getriebe') d.dreh = 0; if (d.typ === 'klappe') Object.assign(d, { w: 1, v: 0, t: 0, gelenk: 0 }); if (d.typ === 'sensor' || d.typ === 'platte') d.t = 0; return d; }); }
+  zurueck() { this.zeit = 0; this.knalle = []; this.an = {}; this.l = this.plan.map(p => { const d = { ...p }; if (d.typ === 'kugel') Object.assign(d, { b: .4, h: .8, vx: 0, vy: 0, x0: d.x, y0: d.y, roll: 0, ruhe: 0 }); if (d.typ === 'block') Object.assign(d, { vx: 0, vy: 0, rad: false }); if (d.typ === 'tor') Object.assign(d, { p: 0, offen: d.offen ?? d.h - .1 }); if (d.typ === 'latte') Object.assign(d, { h: .12, w: 0, v: 0, f: 1, dreh: d.x2, t: 0 }); if (d.typ === 'getriebe') d.dreh = 0; if (d.typ === 'klappe') Object.assign(d, { w: 1, v: 0, t: 0, gelenk: 0 }); if (d.typ === 'sensor' || d.typ === 'platte') d.t = 0; return d; }); }
   alle(typ) { return this.l.filter(d => d.typ === typ); }
   // Feste Kästen. wer: 'ding' passt durch Gitter und kennt keine Stege, sonst die Gestalt
   fest(wer, ohne) {
-    const r = []; for (const d of this.l) { if (d === ohne) continue; if (d.typ === 'tor' && !(d.gitter && wer === 'ding')) r.push([d.x1, d.x2, d.y + d.p, d.y + d.h + 1, 'tor', d]); else if (d.typ === 'kolben') r.push([d.x1, d.x2, d.y - 4, d.y + d.top, 'kolben', d]); else if (d.typ === 'block') r.push([d.x - d.b, d.x + d.b, d.y, d.y + d.h, 'block', d]); else if (d.typ === 'gitter' && wer !== 'ding') r.push([d.x1, d.x2, d.y1, d.y2, 'gitter', d]); else if (d.typ === 'steg' && wer !== 'ding' && (d.farbe === 'weiss') === (wer === 'weiss')) r.push([d.x1, d.x2, d.y - .16, d.y + (d.h || 0), 'steg', d]); else if (d.typ === 'bruch' && !d.weg) r.push([d.x1, d.x2, d.y, d.y + d.h, 'bruch', d]); else if (d.typ === 'klappe') { if (d.w > .35) r.push([d.x - .12, d.x + .12, d.y, d.y + d.l, 'klappe', d]); else r.push([d.x, d.x + d.l, d.y - .16, d.y, 'klappe', d]); } }
+    const r = []; for (const d of this.l) { if (d === ohne) continue; if (d.typ === 'tor' && !(d.gitter && wer === 'ding')) r.push([d.x1, d.x2, d.y + d.p, d.y + d.h + 1, 'tor', d]); else if (d.typ === 'latte') { if (d.w < .07) r.push([d.x1, d.x2, d.y, d.y + d.h, 'latte', d]); } else if (d.typ === 'block') r.push([d.x - d.b, d.x + d.b, d.y, d.y + d.h, 'block', d]); else if (d.typ === 'gitter' && wer !== 'ding') r.push([d.x1, d.x2, d.y1, d.y2, 'gitter', d]); else if (d.typ === 'steg' && wer !== 'ding' && (d.farbe === 'weiss') === (wer === 'weiss')) r.push([d.x1, d.x2, d.y - .16, d.y + (d.h || 0), 'steg', d]); else if (d.typ === 'bruch' && !d.weg) r.push([d.x1, d.x2, d.y, d.y + d.h, 'bruch', d]); else if (d.typ === 'klappe') { if (d.w > .35) r.push([d.x - .12, d.x + .12, d.y, d.y + d.l, 'klappe', d]); else r.push([d.x, d.x + d.l, d.y - .16, d.y, 'klappe', d]); } }
     if (this.brett && this.brett !== ohne) r.push(...this.brett.kaesten()); return r;
   }
   // Alles, wogegen ein Ding stößt
@@ -47,10 +47,22 @@ export class Dinge {
         // Was darunter klemmt, hält es offen
         let halt = 0; if (liegt && (sn.g === 's_keil' || sn.g === 's_saeule') && Math.abs(sn.y - d.y) < .1 && sn.x > d.x1 - 1 && sn.x < d.x2 + 1) { const H = sn.h, unter = sn.x > d.x1 && sn.x < d.x2; if (unter && d.p >= H - .06) { halt = H; if (d.schwer && sn.g === 's_keil' && d.p <= H + .02 && !auf) { sn.hol(k); k.ereignis.push('schwach'); halt = 0; } } else if (!unter && sn.g === 's_keil' && d.p >= H + .03) { sn.x = sn.x < d.x1 ? d.x1 + sn.b + .02 : d.x2 - sn.b - .02; halt = H; k.ereignis.push('klemmt'); } }
         d.p = z > d.p ? Math.min(z, d.p + rauf * dt) : Math.max(z, halt, d.p - runter * dt); if (drin(d) && k.y < d.y + d.h && k.y + m.h > d.y + d.p + .001 && k.y >= d.y - .3) { if (d.hart) k.ereignis.push('platt'); else d.p = Math.min(d.offen, k.y + m.h - d.y); }
-      } else if (d.typ === 'kolben') { const alt = d.top, steht = k.boden && drin(d) && Math.abs(k.y - d.y - alt) < .05; if (!d.fest) { d.t += dt; d.top = d.lo + (d.hi - d.lo) * (.5 - .5 * Math.cos(d.t / d.per * Math.PI * 2)); } if (steht || (drin(d) && k.y < d.y + d.top && k.y > d.y - .5 && k.y + m.h > d.y)) { k.y = d.y + d.top; if (k.vy < 0) k.vy = 0; if (this.bloecke.some(b => trifft({ x: k.x, y: k.y, b: m.b, h: m.h }, b))) k.ereignis.push('platt'); } }
+      } else if (d.typ === 'latte') this.latte(d, dt, k, sn, liegt);
       else if (d.typ === 'getriebe') { const j = k.g === 'zahnrad' && k.sitzt === d && e.x !== 0; if (j) d.dreh += e.x * dt * 2.4; this.schalte(d.id, j, k); }
       else if (d.typ === 'kugel') this.kugel(d, dt, k, sn, liegt); else if (d.typ === 'block') this.block(d, dt, e, k, sn);
     }
+  }
+  // Fester Boden unter einer Stelle: dort hinein kann ein Nagel
+  grund(x, y) { return this.bloecke.some(b => Math.abs(b[3] - y) < .02 && x > b[0] + .05 && x < b[1] - .05); }
+  // Eine lose Platte kippt über die Kante, sobald außen mehr Gewicht liegt als innen. Ein Nagel verbindet sie mit dem Boden darunter
+  latte(d, dt, k, sn, liegt) {
+    const auf = this.bloecke.filter(b => Math.abs(b[3] - d.y) < .02 && b[1] > d.x1 && b[0] < d.x2), li = Math.max(d.x1, Math.min(...auf.map(b => b[0]))), re = Math.min(d.x2, Math.max(...auf.map(b => b[1]))), L = d.x2 - d.x1, oben = d.y + d.h, drauf = o => Math.abs(o.y - oben) < .08 && o.x > d.x1 - .1 && o.x < d.x2 + .1;
+    d.fest = liegt && sn.an === d && sn.tief >= 1;
+    if (!d.kippt) {
+      if (d.w > 0) { if (d.w > .15 || !(k.x + k.m.b > d.x1 && k.x - k.m.b < d.x2 && k.y < oben && k.y + k.m.h > d.y)) d.w = Math.max(0, d.w - 1.6 * dt); return; } if (d.fest) return;
+      const last = [[d.x1 + L / 2, L * .12]]; if (k.boden && drauf(k)) last.push([k.x, /klein/.test(k.g) ? .5 : 1]); for (const o of this.l) if ((o.typ === 'kugel' || o.typ === 'block') && o !== k.last && drauf(o)) last.push([o.x, o.typ === 'block' ? 4 : .8]);
+      const M = r => last.reduce((s, [x, m]) => s + m * (x - r), 0), r = M(re), l = -M(li); if (r > 0 || l > 0) { d.kippt = true; d.f = r > 0 ? 1 : -1; d.dreh = r > 0 ? re : li; d.v = .5 + Math.max(r, l) * 2.5; d.t = 0; k.ereignis.push('latte'); }
+    } else { d.v += (14 + 110 * Math.max(0, d.w < .1 ? (k.x - d.dreh) * d.f : 0)) * dt; d.w = Math.min(1.15, d.w + d.v * dt); if ((d.t += dt) > 1.1) { d.kippt = false; d.v = 0; } }
   }
   kugel(d, dt, k, sn, liegt) {
     if (k.last === d) { d.x = k.x; d.y = k.y + (k.g === 'kanone' ? .1 : k.g === 'lastrakete' ? .85 : -.02) + (k.g === 'himmel' ? .3 : 0); d.vx = k.vx; d.vy = k.vy; return; } const m = k.m; d.ruhe = Math.max(0, d.ruhe - dt); d.pause = Math.max(0, (d.pause || 0) - dt);

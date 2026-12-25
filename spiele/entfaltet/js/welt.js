@@ -39,7 +39,7 @@ export class Welt {
   ding(d) {
     const m = new THREE.Group(), b = new Bogen((d.x || d.x1) * 3 + 7 | 0), blau = n => { const q = n.netz(this.blau, this.kante); m.add(q); return q; }; this.g.add(m); let bild = () => {}; const L = d.x2 - d.x1;
     if (d.typ === 'tor') { if (d.gitter) { for (let i = 0; .17 + i * .43 < d.h; i++) kiste(b, .04, L - .04, .08 + i * .43, .17 + i * .43, .6, -1.2); kiste(b, .02, L, 0, d.h, -1.1, -1.25); } else for (let i = 0, n = Math.max(1, Math.round(L / 1.8)); i < n; i++) kiste(b, L * i / n, L * (i + 1) / n, 0, d.h, .6 - (i % 2) * .08, -1.6); blau(b); m.position.x = d.x1; const z = this.zeichen(d, m); bild = (q, an) => { m.position.y = q.y + q.p; z(an); }; }
-    if (d.typ === 'kolben') { for (let i = 0; i < 3; i++) kiste(b, L * i / 3 + .02, L * (i + 1) / 3 - .02, -4, 0, 1.45 - (i % 2) * .15, -2.6); blau(b); m.position.x = d.x1; bild = q => m.position.y = q.y + q.top; }
+    if (d.typ === 'latte') { const n = Math.max(2, Math.round(L / 1.6)); for (let i = 0; i < n; i++) kiste(b, L * i / n, L * (i + 1) / n - .015, 0, .12, 1.98 - (i % 2) * .04, -1.5); const q = blau(b), a = new THREE.Group(); m.add(a); a.add(q); bild = o => { a.position.set(o.dreh, o.y, 0); q.position.x = o.x1 - o.dreh; a.rotation.z = -o.f * o.w; }; }
     if (d.typ === 'gitter') { for (let i = 0; i <= 5; i++) kiste(b, i * L / 5 - .04, i * L / 5 + .04, 0, .14, .6, -1.2); blau(b); m.position.set(d.x1, d.y1, 0); }
     if (d.typ === 'block') { kiste(b, -d.b, d.b, 0, d.h, .7, -.9); blau(b); bild = q => m.position.set(q.x, q.y + (q.rad ? .17 : 0), 0); }
     if (d.typ === 'platte') { kiste(b, 0, L, -.02, .07, .55, -.55); blau(b); bild = (q, an) => m.position.set(q.x1, q.y - (an[q.id] ? .05 : 0), 0); }
