@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "id": "entfaltet",
+  "titel": "Entfaltet",
+  "version": "0.17",
+  "von": "Dominik",
+  "spieler": [1, 2],
+  "runde": true,
+  "art": "Abenteuer",
+  "controller": true,
+  "touch": true,
+  "handy": "handy.html",
+  "farbe": "#b5301f",
+  "abgeleitet_von": null,
+  "datum": "2026-12-25"
+}

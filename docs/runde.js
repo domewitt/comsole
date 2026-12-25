@@ -12,7 +12,16 @@
 // Was über die Leitung geht:
 //   K{…}                 Steuerung zwischen den CoMsolen (wer ist da, welches Spiel startet, Karte kommt …)
 //   D<von>,<an>|<text>   Daten eines Spiels. <an> leer = an alle. Den Platz <von> setzt der Gastgeber, nicht der Absender.
+//   P<knöpfe>,<x>,<y>,<x2>,<y2>   ein Gerät, das nur Controller ist: gedrückte Knöpfe als Bits, Sticks in Hundertsteln
 //   (Bytes)              Stücke einer Karte, zwischen „karte“ und „karteEnde“
+//
+// Jedes Gerät hat eine Aufgabe: „beides“ (Bildschirm und Steuern), „steuer“ (nur Controller) oder „schirm“ (nur
+// Bildschirm). Ein Controller bekommt keine Karte. Seine Knöpfe kommen beim Gastgeber als ganz normales Gamepad an,
+// darum geht das mit jedem Spiel, das mehrere Controller kennt. Der Gastgeber selbst kann nicht nur Controller sein.
+// Bringt das Spiel eine eigene Handy-Seite mit (spiel.json „handy“), bekommt der Controller diese Seite und zeigt sie
+// statt der Knöpfe der CoMsole. Seite und Spiel können sich dann Daten schicken (K mit k: 'seite' und k: 'handy').
+// Ein Bildschirm bekommt das Spielbild des Gastgebers als Video über dieselbe Verbindung, auch er braucht keine Karte.
+// Startet der Gastgeber ein Spiel, das keine Runden kennt, sehen und steuern alle anderen genauso mit.
 //
 // Wer über den Zahlencode oder den Link kommt, muss der Gastgeber erst hereinlassen: Die Verbindung steht schon,
 // der Gastgeber schickt K{k:'warte'}, der Gast nennt seinen Namen, der Gastgeber sieht „<Name> will mitspielen“ und
@@ -48,6 +57,8 @@ const Runde = (() => {
   let fern = false;          // läuft die Runde übers Internet?
   let eisListe = null;       // Verbindungshelfer vom Vermittler (STUN/TURN), nur übers Internet
   let meinName = '';         // so heiße ich in der Runde (index.html fragt danach, bevor es losgeht)
+  let meineArt = 'beides';   // was dieses Gerät tut: 'beides' | 'steuer' | 'schirm'
+  const fremdePads = new Map(); // beim Gastgeber: Platz -> { zeit, achsen, seit: [wann jeder Knopf zuletzt gedrückt war] }
   let wartet = false;        // beim Gast: verbunden, aber der Gastgeber hat mich noch nicht hereingelassen
 
   // Was die CoMsole dazu tut, trägt index.html hier ein
@@ -55,6 +66,12 @@ const Runde = (() => {
     aenderung() {}, melde() {}, fortschritt() {}, nameVorDerTuer() {},
     hatKarte: () => false, nimmKarte: async () => {}, starte() {}, beende() {}, daten() {},
     frage: async () => false, // frage(name): beim Gastgeber, lässt er diesen Gast herein? (true/false)
+    leinwand: () => null,     // leinwand() -> die Zeichenfläche des laufenden Spiels (Gastgeber)
+    film() {},                // film(strom): das Bild des Gastgebers ist da
+    seite() {},               // seite(html): beim Controller, das Spiel des Gastgebers bringt eine eigene Seite mit (null = keine mehr)
+    vonHandy() {},            // vonHandy(text, platz): beim Gastgeber, eine Handy-Seite schickt dem Spiel etwas
+    anSeite() {},             // anSeite(text): beim Controller, das Spiel schickt der Handy-Seite etwas
+    taste() {},               // taste(was): ein Controller-Gerät hat bei der CoMsole etwas gedrückt ('pause')
     draussen() {},            // draussen(grund): beim Gast, der Gastgeber hat ihn nicht hereingelassen
     // beende(grund, immer): das Spiel der Runde ist aus; „immer“ = auch melden, wenn hier gerade keins lief
   };
@@ -67,10 +84,102 @@ const Runde = (() => {
   const gastgeberName = () => (stand && stand.plaetze.find((x) => x.p === 0)?.name) || 'Der Gastgeber';
   function setzeName(n) {
     meinName = sauber(n);
-    if (rolle === 'gast' && leitung && (drin || wartet)) return steuere(leitung, { k: 'name', name: meinName }); // auch vor der Tür
+    if (rolle === 'gast' && leitung && (drin || wartet)) return steuere(leitung, { k: 'name', name: meinName, art: meineArt }); // auch vor der Tür
     if (!drin || !stand) return;
     stand.plaetze[0].name = meinName; verkuende();
   }
+  const ARTEN = ['beides', 'steuer', 'schirm'], gueltig = (a) => (ARTEN.includes(a) ? a : 'beides');
+  const art = (p) => gueltig(stand && stand.plaetze.find((x) => x.p === p)?.art);
+  const eigeneArt = () => (rolle === 'gastgeber' && meineArt === 'steuer' ? 'beides' : meineArt);
+  function setzeArt(a) {
+    meineArt = gueltig(a);
+    if (rolle === 'gast' && leitung && drin) return steuere(leitung, { k: 'name', name: meinName, art: meineArt });
+    if (!drin || !stand) return;
+    stand.plaetze[0].art = eigeneArt(); verkuende();
+  }
+
+  // ---------- Geräte, die nur Controller sind ----------
+  // Gast: den Stand der Knöpfe schicken. Der Kanal darf Pakete verlieren, darum schickt index.html ihn ständig neu.
+  function sendePad(bits, achsen) {
+    if (rolle === 'gast' && drin) schicke(leitung.schnell, 'P' + [bits, ...achsen.map((a) => Math.round(a * 100))].join());
+  }
+  // Gastgeber: Ein kurzer Druck zählt mindestens 60 ms, sonst fiele er zwischen zwei Bildern unter den Tisch
+  function nimmPad(v, text) {
+    if (art(v.platz) === 'schirm') return;
+    const z = text.slice(1).split(',').map(Number); if (z.length !== 5 || !z.every(Number.isFinite)) return;
+    const p = fremdePads.get(v.platz) || { seit: new Array(17).fill(-1e9) }, jetzt = performance.now();
+    p.zeit = jetzt; p.bits = z[0]; p.achsen = z.slice(1).map((a) => Math.max(-1, Math.min(1, a / 100)));
+    p.seit = p.seit.map((s, i) => (z[0] >> i & 1 ? jetzt : s)); fremdePads.set(v.platz, p);
+  }
+  // Alle Controller-Geräte als Gamepads. Meldet sich eins kurz nicht, lässt es alles los.
+  function pads() {
+    if (rolle !== 'gastgeber' || !stand) return [];
+    const jetzt = performance.now();
+    return stand.plaetze.filter((x) => x.art === 'steuer' || (x.p && x.art === 'beides' && stand.bild && !stand.laeuft)).map((x) => {
+      const p = fremdePads.get(x.p), da = p && jetzt - p.zeit < 500;
+      return { id: `CoMsole Handy: ${name(x.p)} (STANDARD GAMEPAD)`, platz: x.p, index: 0, connected: true, mapping: 'standard', timestamp: p ? p.zeit : 0,
+        axes: da ? p.achsen : [0, 0, 0, 0],
+        buttons: Array.from({ length: 17 }, (_, i) => { const an = !!da && (!!(p.bits >> i & 1) || jetzt - p.seit[i] < 60); return { pressed: an, touched: an, value: an ? 1 : 0 }; }) };
+    });
+  }
+  // ---------- Eigene Handy-Seite des Spiels ----------
+  // Der Gastgeber gibt sie jedem Controller, auch wer später dazukommt oder sein Gerät umstellt.
+  let handySeite = null;
+  function setzeSeite(html) { handySeite = html && new Blob([html]).size <= 180000 ? html : null; pflegeSeiten(); }
+  function pflegeSeiten() {
+    if (rolle !== 'gastgeber') return;
+    for (const v of gaeste.values()) { const soll = art(v.platz) === 'steuer' ? handySeite : null; if ((v.seite || null) !== soll) { v.seite = soll; steuere(v, { k: 'seite', html: soll }); } }
+  }
+  function sendeHandy(text, platz) {
+    if (!drin || String(text).length > 100000) return;
+    if (rolle === 'gast') return steuere(leitung, { k: 'handy', d: String(text) });
+    const v = gaeste.get(+platz); if (v && v.seite) steuere(v, { k: 'handy', d: String(text) });
+  }
+  // ---------- Das Spielbild als Video ----------
+  // Gastgeber: Wer nur Bildschirm ist, sieht immer mit. Alle anderen nur bei Spielen, die nicht selbst für Runden gemacht sind.
+  const siehtMit = (p) => p !== 0 && !!stand?.bild && (art(p) === 'schirm' || (art(p) === 'beides' && !stand.laeuft));
+  let filmUhr = 0, film = null, flaeche = null;
+  function zeigt(titel, haelt = false) {
+    if (rolle !== 'gastgeber' || !stand) return;
+    if ((stand.bild || null) !== titel || !!stand.haelt !== haelt) { stand.bild = titel; stand.haelt = haelt; verkuende(); }
+    clearInterval(filmUhr); filmUhr = 0;
+    if (titel) filmUhr = setInterval(pflegeFilm, 500);
+    else { film?.getTracks().forEach((t) => t.stop()); film = flaeche = null; }
+    pflegeFilm();
+  }
+  function pflegeFilm() {
+    if (rolle !== 'gastgeber' || !stand) return clearInterval(filmUhr);
+    const wer = [...gaeste.values()].filter((v) => siehtMit(v.platz));
+    if (wer.length) {
+      const l = bei.leinwand();
+      if (l && l !== flaeche) {
+        film?.getTracks().forEach((t) => t.stop());
+        try { film = l.captureStream(30); flaeche = l; film.getVideoTracks()[0].contentHint = 'motion'; } catch { film = null; }
+      }
+    }
+    const spur = film?.getVideoTracks()[0] || null;
+    for (const v of gaeste.values()) {
+      const soll = wer.includes(v) ? spur : null;
+      if (soll && !v.sender) { v.sender = v.pc.addTrack(soll, film); handleAus(v); } else if (v.sender && v.sender.track !== soll) v.sender.replaceTrack(soll).catch(() => {});
+    }
+  }
+  // Das Video kommt zur bestehenden Verbindung dazu. Ausgehandelt wird es über den sicheren Kanal
+  async function handleAus(v) {
+    try { await v.pc.setLocalDescription(await v.pc.createOffer()); steuere(v, { k: 'film', d: { type: 'offer', sdp: v.pc.localDescription.sdp } }); } catch { v.sender = null; }
+  }
+  async function nimmFilm(v, d) {
+    try {
+      if (d.type === 'answer') {
+        await v.pc.setRemoteDescription(d);
+        const p = v.sender.getParameters(); if (p.encodings?.[0]) { p.encodings[0].maxBitrate = 8e6; p.degradationPreference = 'maintain-framerate'; await v.sender.setParameters(p); }
+        return;
+      }
+      v.pc.ontrack = (e) => { v.film = e.streams[0] || new MediaStream([e.track]); bei.film(v.film); };
+      await v.pc.setRemoteDescription(d); await v.pc.setLocalDescription(await v.pc.createAnswer());
+      steuere(v, { k: 'film', d: { type: 'answer', sdp: v.pc.localDescription.sdp } });
+    } catch { /* dieses Gerät kann kein Video */ }
+  }
+  const steuerTaste = (was) => { if (rolle === 'gast') steuere(leitung, { k: 'taste', was }); };
 
   // ---------- Einladung und Antwort als kurzer Text ----------
   // Aus der langen Beschreibung der Verbindung (SDP) reisen nur die Teile, die sich ändern:
@@ -190,7 +299,7 @@ const Runde = (() => {
   function eroeffne(ueberNetz = false) {
     if (rolle) verlasse();
     rolle = 'gastgeber'; ich = 0; drin = true; fern = !!ueberNetz && !!VERMITTLER;
-    stand = { plaetze: [{ p: 0, da: null, name: meinName }], laeuft: null };
+    stand = { plaetze: [{ p: 0, da: null, name: meinName, art: eigeneArt() }], laeuft: null };
     bei.aenderung();
   }
   // Der Text der Einladung für den nächsten Gast. Bleibt gleich, bis jemand darüber hereingekommen ist.
@@ -262,7 +371,7 @@ const Runde = (() => {
   const antwortPasst = (code) => !!offen && /^CR1\|a/.test(code) && String(code).trim().split('|')[6] === offen.code.split('|')[2];
   function gastWeg(v) {
     if (gaeste.get(v.platz) !== v) return;
-    gaeste.delete(v.platz); schliesse(v);
+    gaeste.delete(v.platz); fremdePads.delete(v.platz); schliesse(v);
     stand.plaetze = stand.plaetze.filter((x) => x.p !== v.platz);
     verkuende();
     if (anlauf) { anlauf.fehlt.delete(v.platz); pruefeAnlauf(); }
@@ -290,6 +399,7 @@ const Runde = (() => {
   function vomGast(v, kanal, text) {
     if (typeof text !== 'string' || gaeste.get(v.platz) !== v) return;
     if (text[0] === 'K') { let k; try { k = JSON.parse(text.slice(1)); } catch { return; } return steuerungVomGast(v, k || {}); }
+    if (text[0] === 'P') return nimmPad(v, text);
     if (text[0] !== 'D') return;
     const strich = text.indexOf('|'), an = text.slice(text.indexOf(',') + 1, strich);
     if (strich < 0) return;
@@ -302,7 +412,10 @@ const Runde = (() => {
     const platz = stand.plaetze.find((x) => x.p === v.platz);
     if (k.k === 'da') { platz.da = stand.laeuft && k.id === stand.laeuft ? k.id : null; verkuende(); }
     else if (k.k === 'pause') pausiere(!!k.an, v.platz);
-    else if (k.k === 'name') { const neu = !platz.name; platz.name = sauber(k.name); verkuende(); if (neu && platz.name) bei.melde(`${platz.name} ist dabei`); }
+    else if (k.k === 'name') { const neu = !platz.name; platz.name = sauber(k.name); platz.art = gueltig(k.art); if (platz.art !== 'beides') platz.da = null; verkuende(); pflegeFilm(); pflegeSeiten(); if (neu && platz.name) bei.melde(`${platz.name} ist dabei`); }
+    else if (k.k === 'taste') { if (platz.art !== 'schirm') bei.taste(String(k.was)); }
+    else if (k.k === 'film' && k.d) nimmFilm(v, k.d);
+    else if (k.k === 'handy') { if (v.seite && platz.art === 'steuer') bei.vonHandy(String(k.d), v.platz); }
     else if (k.k === 'tschuess') gastWeg(v);
     else if (anlauf && k.id === anlauf.id) {
       if (k.k === 'brauche') sendeKarte(v, anlauf);
@@ -313,8 +426,8 @@ const Runde = (() => {
   // Ein Spiel für alle starten: Wer die Karte nicht (in dieser Version) hat, bekommt sie vorher geschickt
   function starteFuerAlle(id, version, datei) {
     if (rolle !== 'gastgeber' || anlauf) return;
-    anlauf = { id, version: String(version ?? ''), datei, fehlt: new Set(gaeste.keys()) };
-    for (const v of gaeste.values()) steuere(v, { k: 'start', id, version: anlauf.version });
+    anlauf = { id, version: String(version ?? ''), datei, fehlt: new Set([...gaeste.keys()].filter((p) => art(p) === 'beides')) }; // Controller und Bildschirme brauchen keine Karte
+    for (const v of gaeste.values()) if (anlauf.fehlt.has(v.platz)) steuere(v, { k: 'start', id, version: anlauf.version });
     pruefeAnlauf();
   }
   function pruefeAnlauf() {
@@ -388,12 +501,12 @@ const Runde = (() => {
     if (was[0] !== 'K') return;
     let k; try { k = JSON.parse(was.slice(1)) || {}; } catch { return; }
     if (k.k === 'warte') { // den Namen schicken, sobald die eigene Leitung offen ist (sonst ginge er verloren)
-      wartet = true; const sag = () => steuere(v, { k: 'name', name: meinName });
+      wartet = true; const sag = () => steuere(v, { k: 'name', name: meinName, art: meineArt });
       if (v.sicher.readyState === 'open') sag(); else v.sicher.addEventListener('open', sag, { once: true });
       bei.aenderung();
     }
     else if (k.k === 'abgelehnt') { const wer = gastgeberName(); raeumeAuf(); bei.draussen(`${wer} hat dich nicht reingelassen`); bei.aenderung(); }
-    else if (k.k === 'hallo') { ich = +k.platz; drin = true; wartet = false; steuere(v, { k: 'name', name: meinName }); }
+    else if (k.k === 'hallo') { ich = +k.platz; drin = true; wartet = false; steuere(v, { k: 'name', name: meinName, art: meineArt }); }
     else if (k.k === 'stand' && k.stand && Array.isArray(k.stand.plaetze)) { stand = k.stand; meldeAbgaenge(stand); bei.aenderung(); }
     else if (k.k === 'start') {
       if (bei.hatKarte(k.id, k.version)) steuere(v, { k: 'habe', id: k.id });
@@ -405,7 +518,10 @@ const Runde = (() => {
       bei.nimmKarte(new File(e.stuecke, e.id + '.spiel.png'), e.id)
         .then(() => steuere(v, { k: 'habe', id: e.id }), (f) => { bei.fortschritt(null); bei.melde(f.message); steuere(v, { k: 'kannNicht', id: e.id, grund: f.message }); });
     }
-    else if (k.k === 'los') { bei.fortschritt(null); if (stand) stand.laeuft = k.id; if (bei.hatKarte(k.id)) bei.starte(k.id); }
+    else if (k.k === 'los') { bei.fortschritt(null); if (stand) stand.laeuft = k.id; if (meineArt === 'beides' && bei.hatKarte(k.id)) bei.starte(k.id); }
+    else if (k.k === 'film' && k.d) nimmFilm(v, k.d);
+    else if (k.k === 'seite') bei.seite(typeof k.html === 'string' ? k.html : null);
+    else if (k.k === 'handy') bei.anSeite(String(k.d));
     else if (k.k === 'abbruch') { empfang = null; bei.fortschritt(null); }
     else if (k.k === 'ende') { if (stand) stand.laeuft = null; bei.beende(`${gastgeberName()} hat das Spiel beendet`, false); bei.aenderung(); }
     else if (k.k === 'aus') { const wer = gastgeberName(); raeumeAuf(); bei.beende(`${wer} hat den Multiplayer beendet`, true); bei.aenderung(); }
@@ -522,7 +638,8 @@ const Runde = (() => {
   function raeumeAuf() {
     vergissZahl();
     for (const v of gaeste.values()) schliesse(v);
-    gaeste.clear(); schliesse(offen); schliesse(leitung);
+    if (rolle === 'gast') bei.seite(null);
+    gaeste.clear(); fremdePads.clear(); schliesse(offen); schliesse(leitung);
     offen = leitung = anlauf = empfang = stand = zuletzt = null; rolle = null; drin = false; wartet = false; ich = 0; fern = false;
     bei.fortschritt(null);
   }
@@ -603,7 +720,7 @@ const Runde = (() => {
   }
 
   return {
-    bei, eroeffne, einladung, nimmAntwort, tritBei, verlasse, starteFuerAlle, brichAb, da, pausiere, sende, setzeName, name,
+    bei, eroeffne, einladung, nimmAntwort, tritBei, verlasse, starteFuerAlle, brichAb, da, pausiere, sende, setzeName, name, setzeArt, art, meineArt: () => eigeneArt(), sendePad, pads, setzeSeite, sendeHandy, steuerTaste, zeigt, siehtMit: () => rolle === 'gast' && drin && siehtMit(ich),
     meinName: () => meinName, maleQr, scanne, antwortPasst,
     zahlcode, holeAntwort, tritBeiMitZahl, lassZahl: () => { zahlLauf++; }, mitZahl: () => !!VERMITTLER, zahl: () => (nummer ? nummer.zahl : null),
     hatEinladung: () => !!offen, ansteht: () => ansteht,
