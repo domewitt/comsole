@@ -28,7 +28,7 @@ button, label { font: inherit; }
 [hidden] { display: none !important; }
 
 /* Gerät */
-#geraet { position: fixed; inset: 0; display: flex; flex-direction: column; gap: clamp(10px, 2vh, 18px);
+#geraet { position: fixed; inset: 0 0 calc(-1 * var(--rest, 0px)); display: flex; flex-direction: column; gap: clamp(10px, 2vh, 18px);
   padding: calc(var(--sicher-o) + clamp(10px, 2vh, 22px)) calc(var(--sicher-r) + clamp(12px, 3vw, 34px)) calc(var(--sicher-u) + clamp(10px, 2vh, 22px)) calc(var(--sicher-l) + clamp(12px, 3vw, 34px));
   isolation: isolate;
   /* hinter der Scheibe: Platine mit Chips, Batterien, Lautsprecher, Kabel (platine.svg) */
@@ -169,7 +169,7 @@ button, label { font: inherit; }
 }
 
 /* Im Spiel */
-#spiel { position: fixed; inset: 0; background: #000; display: flex; flex-direction: column; }
+#spiel { position: fixed; inset: 0 0 calc(-1 * var(--rest, 0px)); background: #000; display: flex; flex-direction: column; }
 /* Drehsperre: Das Handy hat das Bild gedreht, die Spielansicht dreht sich dagegen (Größe und Winkel setzt richteSpiel).
    Was fest im Fenster sitzt (Stick, Knöpfe, Pause), hängt dann an der Spielansicht. Die Ränder für Kerbe und Balken wandern mit. */
 #spiel.dreh { inset: auto; left: 50%; top: 50%; }
@@ -181,7 +181,7 @@ button, label { font: inherit; }
 .leiste .lcd-rahmen { flex: 1; height: 40px; padding: 4px; border-radius: 8px; }
 #buehne { flex: 1; position: relative; margin: 0 var(--sicher-r) 0 var(--sicher-l); }
 #buehne iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: #000; }
-#spiel .fuss { flex: none; height: var(--sicher-u); background: #000; }
+#spiel .fuss { flex: none; height: var(--sicher-u); background: var(--fuss, #000); }
 #schwebe { position: fixed; z-index: 3; top: calc(var(--sicher-o) + 10px); left: calc(var(--sicher-l) + 10px); opacity: .28; transition: opacity .2s; }
 #schwebe:hover, #schwebe:focus-visible { opacity: 1; }
 @media (hover: hover) and (pointer: fine) { .leiste { display: none; } }
@@ -189,7 +189,7 @@ button, label { font: inherit; }
 #tonKnopf { position: fixed; z-index: 4; left: 50%; bottom: calc(var(--sicher-u) + 18px); transform: translateX(-50%); white-space: nowrap; }
 #hinweis { position: fixed; z-index: 4; left: 50%; top: calc(var(--sicher-o) + 14px); transform: translateX(-50%); width: min(440px, 86vw); height: 44px; opacity: 0; transition: opacity .6s; pointer-events: none; }
 
-#pause, #treff, #menue { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; padding: calc(var(--sicher-o) + 12px) 12px calc(var(--sicher-u) + 12px); background: #000000a6; }
+#pause, #treff, #menue { position: fixed; inset: 0 0 calc(-1 * var(--rest, 0px)); z-index: 5; display: flex; align-items: center; justify-content: center; padding: calc(var(--sicher-o) + 12px) 12px calc(var(--sicher-u) + 12px); background: #000000a6; }
 .pult { width: min(520px, 100%); max-height: 100%; overflow: auto; padding: 20px; border-radius: 24px; display: flex; flex-direction: column; gap: 14px;
   background: radial-gradient(circle at 30% 40%, #0000000d .5px, transparent 1px) 0 0 / 3px 3px, linear-gradient(#eef3f5e6, #d6dfe4e0); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 30px 60px #000a, inset 0 2px 0 #fffa; }
 .pult .lcd-rahmen { height: 104px; }
@@ -251,7 +251,7 @@ button, label { font: inherit; }
 @media (max-width: 359px) { #stick { width: 120px; height: 120px; } #stick .knauf { left: 34px; top: 34px; width: 52px; height: 52px; } #kreuz #stick { left: calc(var(--sicher-l) + 8px); } #kreuz #knoepfe { right: calc(var(--sicher-r) + 8px); } }
 
 /* Nur Controller: das ganze Handy ist Stick und Knöpfe */
-#steuer { position: fixed; inset: 0; z-index: 6; background: linear-gradient(#e9e6dc, #cfcbc0); touch-action: none; }
+#steuer { position: fixed; inset: 0 0 calc(-1 * var(--rest, 0px)); z-index: 6; background: linear-gradient(#e9e6dc, #cfcbc0); touch-action: none; }
 #fernbild { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
 #steuer.film .steuerKopf { opacity: .55; right: auto; } #steuer.film .steuerKopf .lcd-rahmen { width: 210px; flex: none; height: 52px; }
 #steuer.film #kreuz .feld { opacity: .62; } #steuer.film #stick, #steuer.film #knoepfe { bottom: calc(var(--sicher-u) + 18px); }
@@ -271,7 +271,7 @@ button, label { font: inherit; }
 /* Notausgang, falls das Handy doch hineingezoomt hat: sitzt immer oben rechts im sichtbaren Ausschnitt */
 #allesZeigen { position: fixed; left: 0; top: 0; z-index: 40; transform-origin: 0 0; padding: 10px 14px; font-weight: 800; font-size: 13px; letter-spacing: .08em; border: 0; border-radius: 10px; background: var(--tinte); color: #fff; box-shadow: 0 4px 14px #0008; }
 #meldung { position: fixed; left: 50%; bottom: calc(var(--sicher-u) + 20px); transform: translateX(-50%); z-index: 30; width: min(520px, 92vw); height: 52px; display: none; }
-.lade { position: fixed; inset: 0; z-index: 20; display: none; place-items: center; background: #000a; }
+.lade { position: fixed; inset: 0 0 calc(-1 * var(--rest, 0px)); z-index: 20; display: none; place-items: center; background: #000a; }
 .lade.an { display: grid; }
 .lade .lcd-rahmen { width: min(420px, 86vw); height: 56px; }
 body.zieht #schacht { box-shadow: inset 0 0 0 4px var(--akzent), inset 0 4px 14px #000a; }
@@ -1312,6 +1312,8 @@ async function spiele(id) {
   zeigeKreuz(kreuz);
   lcd($('#spiel-lcd'), 1, () => titel(k)); Runde.zeigt(titel(k)); holeHandySeite(k);
   document.documentElement.requestFullscreen?.().catch(() => {});
+  // Der Rand unter dem Spiel (iPhone-Balken) bekommt die Hintergrundfarbe des Spiels
+  $('#spiel').style.removeProperty('--fuss'); f.addEventListener('load', () => { try { const c = f.contentWindow.getComputedStyle(f.contentDocument.body).backgroundColor; if (!/, 0\)$|transparent/.test(c)) $('#spiel').style.setProperty('--fuss', c); } catch { /* fremde Seite */ } });
   f.addEventListener('load', () => { f.focus(); spielFenster()?.CoMsoleSpiel?.stumm(STUMM || !einst.ton); }, { once: true });
   if (schema !== 'touch') { const h = $('#hinweis'); h.style.opacity = 1; lcd(h.querySelector('canvas'), 1, (n) => mitte(SCHEMA[schema].pause, n)); setTimeout(() => (h.style.opacity = 0), 3500); }
 }
@@ -1846,6 +1848,10 @@ function drehsperre(winkel) {
   } catch { /* geht hier nicht */ }
   richteSpiel();
 }
+// Vom Home-Bildschirm gestartet, rechnet iOS die Fläche um die Statusleiste zu klein: Unten bliebe ein leerer Streifen.
+// --rest ist das fehlende Stück, alle Vollbild-Flächen reichen so weit hinunter
+function messeRest() { const r = navigator.standalone && innerHeight > innerWidth ? Math.max(screen.height, screen.width) - innerHeight : 0; document.documentElement.style.setProperty('--rest', (r > 0 && r <= 80 ? r : 0) + 'px'); }
+messeRest(); addEventListener('resize', messeRest); addEventListener('orientationchange', () => setTimeout(messeRest, 300));
 function richteSpiel() {
   const s = $('#spiel');
   const d = sperrWinkel === null || s.hidden ? 0 : (sperrWinkel - bildWinkel() + 360) % 360;
