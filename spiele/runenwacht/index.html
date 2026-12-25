@@ -21,10 +21,11 @@
     <button id="tempo" class="stein" type="button" aria-label="Spieltempo">1×</button>
     <button id="menueKnopf" class="stein" type="button" aria-label="Menü">☰</button>
   </div>
+  <button id="sicht" class="stein" type="button" aria-label="Heldensicht"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
   <div id="boss" hidden><b></b><div><i></i></div></div>
-  <div id="heldTafel" class="platte"><img alt=""><div><b></b><i>Stufe <span></span></i><div class="leiste"><em></em></div></div></div>
+  <button id="heldTafel" class="platte" type="button" aria-label="Held ausbauen"><img alt=""><span><b></b><i></i><span class="leiste"><em></em></span></span><u hidden></u></button>
   <button id="welle" class="stein" type="button"><span class="zeile"></span><span class="wer"></span><i class="uhr"></i></button>
-  <div id="kraefte"><button type="button" class="kraft"></button><button type="button" class="kraft"></button></div>
+  <div id="kraefte"><button type="button" class="kraft"></button><button type="button" class="kraft"></button><button type="button" class="kraft"></button></div>
   <div id="hinweis" hidden></div>
   <div id="ruf" hidden></div>
   <div id="texte"></div>
@@ -33,8 +34,10 @@
 </div>
 
 <section id="titel" class="schirm" hidden>
-  <div class="kopf"><h1>Runenwacht</h1><p>Halte den alten Steinweg. Zwanzig Wellen, eine Festung.</p></div>
+  <div class="kopf"><h1>Runenwacht</h1><p>Fünf Elemente, fünf Welten. Je vierzig Wellen und eine Festung.</p></div>
   <div class="wahl">
+    <div id="weltWahl"></div>
+    <p id="weltText"></p>
     <div id="heldenWahl"></div>
     <p id="heldText"></p>
     <div id="stufenWahl"></div>
@@ -48,13 +51,20 @@
 
 <section id="wissen" class="schirm" hidden>
   <div class="kopfzeile"><h2>Runenkunde</h2><button id="wissenZu" class="stein" type="button">Zurück</button></div>
+  <div id="reiter"></div>
   <div id="wissenText"></div>
+</section>
+
+<section id="blatt" class="schirm" hidden>
+  <div class="kopfzeile"><h2></h2><span id="blattGold"></span><button id="blattZu" class="stein" type="button">Zurück</button></div>
+  <div id="blattText"></div>
 </section>
 
 <section id="menue" class="schirm" hidden>
   <div class="platte tafel">
     <h2>Pause</h2><p id="menueText"></p>
     <button class="stein erst" data-tun="weiter" type="button">Weiterspielen</button>
+    <button class="stein" data-tun="held" type="button">Held ausbauen</button>
     <button class="stein" data-tun="kunde" type="button">Runenkunde</button>
     <div class="reihe"><button class="stein" data-schalter="ton" type="button"></button><button class="stein" data-schalter="musik" type="button"></button></div>
     <button class="stein" data-tun="neu" data-frage="Wirklich neu beginnen?" type="button">Neu beginnen</button>
