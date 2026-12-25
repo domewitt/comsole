@@ -1,6 +1,7 @@
 // Zu zweit: zwei Papiermännchen in derselben Welt. Jeder lernt eigene Falten, und jeder kann den anderen benutzen:
 // auf ihm stehen, sich tragen, ziehen oder hochwerfen lassen. Manche Gestalten entstehen nur aus zwei Blättern.
 import { Koerper } from './koerper.js';
+import { geht } from './falten.js';
 import { Band, LANG, NAH } from './band.js';
 // Wer schon so gefaltet ist + womit der andere dazukommt = gemeinsame Gestalt
 export const GEMEINSAM = { flieger: { sicke: 'grosskranich' } };
@@ -39,6 +40,8 @@ export class Paar {
     // Straff: Wer steht oder sich festhält, hält den anderen. Sonst zieht es beide
     if (B.l < LANG) return; const haelt = (k, f) => (k.boden || k.zunge || k.steckt) && !f.boden && (k.zunge || k.steckt || k.gewicht >= f.gewicht); [a, b].forEach((k, i) => { if (!haelt(k, k.freund)) { k.seil = B.ende(i); if (!k.boden) k.boden0 = Math.max(k.boden0, k.y + 1); } });
   }
+  // Führt diese Technik gerade weiter, allein oder mit dem anderen zusammen?
+  geht(i, t) { const k = this.leute[i], f = k.freund; if (this.vorn) return false; return geht(k.kette, t) || !!GEMEINSAM[f.g]?.[t] && k.g === 'mensch' && Math.hypot(k.x - f.x, k.y - f.y) < 1.5; }
   falte(i, t) {
     const k = this.leute[i], f = k.freund; if (this.vorn || k.quatsch > 0) return; const z = GEMEINSAM[f.g]?.[t], nah = Math.hypot(k.x - f.x, k.y - f.y) < 1.5;
     if (z && k.g === 'mensch' && nah) return this.verbinde(f, k, z); return k.falte(t);

@@ -60,4 +60,6 @@ export const weiter = (g, gelernt) => Object.entries(REZEPT[g] || {}).filter(([t
 export const herkunft = g => { const l = Object.entries({ ...REZEPT, ...S_REZEPT }).flatMap(([v, r]) => Object.entries(r).filter(([, z]) => z === g).map(([t]) => [v, t])); return l.find(([v]) => v !== 'klein' && v !== 's_keil') || l[0]; };
 // Kette von Techniken ergibt eine Gestalt, oder Quatsch
 export function gestalt(kette) { let g = 'mensch'; for (const t of kette) { g = REZEPT[g]?.[t]; if (!g) return 'quatsch'; } return g; }
+// Führt diese Technik von hier aus weiter? Die letzte noch einmal nimmt sie zurück. Nur solche Falten werden angeboten
+export const geht = (kette, t, grenze = 9, fuer = gestalt) => kette.at(-1) === t || (kette.length < grenze && !/quatsch/.test(fuer([...kette, t])));
 export function s_gestalt(kette) { let g = 's_blatt'; for (const t of kette) { g = S_REZEPT[g]?.[t]; if (!g) return 's_quatsch'; } return g; }

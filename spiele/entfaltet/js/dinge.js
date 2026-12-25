@@ -21,8 +21,8 @@ export class Dinge {
   }
   // Alles, wogegen ein Ding stößt
   waende(ohne) { return this.bloecke.concat(this.fest('ding', ohne)); }
-  wind(x, y) { let vx = 0, vy = 0; for (const w of this.l) if (w.typ === 'wind' && x > w.x1 && x < w.x2 && y > w.y1 && y < w.y2) { vy += w.vy || 0; vx += (w.vx || 0) * this.richtung(w); } return [vx, vy]; }
-  richtung(w) { return w.per ? Math.max(-1, Math.min(1, Math.sin(this.zeit / w.per * Math.PI * 2 + .9) * 4)) : 1; }
+  wind(x, y) { let vx = 0, vy = 0; for (const w of this.l) if (w.typ === 'wind' && x > w.x1 && x < w.x2 && y > w.y1 && y < w.y2) { vy += w.aus?.some(i => this.an[i]) ? 0 : w.vy || 0; vx += (w.vx || 0) * this.richtung(w); } return [vx, vy]; }
+  richtung(w) { return w.aus?.some(i => this.an[i]) ? 0 : w.per ? Math.max(-1, Math.min(1, Math.sin(this.zeit / w.per * Math.PI * 2 + .9) * 4)) : 1; }
   wasser(x, y) { return this.l.find(w => w.typ === 'wasser' && x > w.x1 && x < w.x2 && y < w.y + .02 && y > w.unten - .1); }
   schalte(id, j, k) { if (!!this.an[id] !== j) { this.an[id] = j; k.ereignis.push(j ? 'klick' : 'klack'); } }
   // Ein Knall schiebt alles in der Nähe. Dünnes Papier reißt, Sensoren und Klappen spüren ihn
@@ -57,7 +57,7 @@ export class Dinge {
         const da = k.x + m.b > d.x1 && k.x - m.b < d.x2 && k.y < d.y + .03 && k.y + m.h > d.y - .3; if (d.t > 0) { if ((d.t -= dt) <= 0 && da) d.t = .1; } else if (da && k.gewicht > .45) { d.t = 1.6; d.riss = k.x; k.boden = false; k.ereignis.push('bruch', 'hauch'); }
       } else if (d.typ === 'latte') this.latte(d, dt, k, L);
       else if (d.typ === 'getriebe') { const q = ein.find(([k, e]) => k.g === 'zahnrad' && k.sitzt === d && e.x !== 0), j = !!q; if (j) d.dreh += q[1].x * dt * 2.4; this.schalte(d.id, j, k); }
-      else if (d.typ === 'kugel') this.kugel(d, dt, k, L); else if (d.typ === 'block') this.block(d, dt, e, k);
+      else if (d.typ === 'kugel') this.kugel(d, dt, k, L); else if (d.typ === 'block') this.block(d, dt, e, k, ein);
     }
   }
   // Fester Boden unter einer Stelle: dort hinein kann ein Nagel
@@ -92,8 +92,9 @@ export class Dinge {
     if (nah && !d.gelenk) k.klemmt = .2; if (d.gelenk === 1 && (nah || d.stoss) && !d.schwer && d.t <= 0) d.t = 2.5; d.stoss = false; if (d.gelenk === 1 && nah && d.schwer) k.klemmt = .2; d.t -= dt;
     const zuBoden = d.gelenk === 2 || (d.gelenk && d.t > 0), alt = d.w; d.w = Math.max(0, Math.min(1, d.w + (zuBoden ? -2.4 : 1.2) * dt)); if (alt > 0 && !d.w) k.ereignis.push('wumm'); if (alt < 1 && d.w === 1) k.ereignis.push('klack');
   }
-  block(d, dt, e, k) {
-    const m = k.m, w = this.waende(d), s = Math.sign(d.x - k.x), nah = Math.abs(Math.abs(d.x - k.x) - d.b - m.b) < .07 && k.y < d.y + d.h - .05 && k.y + m.h > d.y + .1; if (d.rad && d.motor > 0) { d.motor -= dt; if (d.motor < 4.6) d.vx = d.f * 3; } else if (d.rad) d.vx = nah && e.x === s ? zu(d.vx, s * 2.4, 9 * dt) : zu(d.vx, 0, 1.6 * dt); else d.vx = 0;
-    if (nah && e.x === s && !d.rad && k.boden) k.stemmt = .2; d.vy = Math.max(d.vy - 20 * dt, -14); const war = d.boden, y = d.vy; schiebe(d, dt, w); if (!war && d.boden && y < -3) { k.ereignis.push('wumm'); if (d.rad) { d.rad = false; this.stuecke.find(s => s.block === d)?.hol(k); } }
+  // Zu schwer für einen. Zu zweit lässt er sich auch ohne Räder schieben
+  block(d, dt, e, k, ein = []) {
+    const m = k.m, w = this.waende(d), s = Math.sign(d.x - k.x), nah = Math.abs(Math.abs(d.x - k.x) - d.b - m.b) < .07 && k.y < d.y + d.h - .05 && k.y + m.h > d.y + .1; if (d.rad && d.motor > 0) { d.motor -= dt; if (d.motor < 4.6) d.vx = d.f * 3; } else if (d.rad) d.vx = nah && e.x === s ? zu(d.vx, s * 2.4, 9 * dt) : zu(d.vx, 0, 1.6 * dt); else { const wer = ein.filter(([q, f]) => q.boden && f.x === s && /^(mensch|weiss)$/.test(q.g) && Math.abs(Math.abs(d.x - q.x) - d.b - q.m.b) < .09 && Math.sign(d.x - q.x) === s && Math.abs(q.y - d.y) < .3); d.vx = wer.length > 1 ? zu(d.vx, s * 1.7, 9 * dt) : 0; }
+    if (nah && e.x === s && !d.rad && !d.vx && k.boden) k.stemmt = .2; d.vy = Math.max(d.vy - 20 * dt, -14); const war = d.boden, y = d.vy; schiebe(d, dt, w); if (!war && d.boden && y < -3) { k.ereignis.push('wumm'); if (d.rad) { d.rad = false; this.stuecke.find(s => s.block === d)?.hol(k); } }
   }
 }

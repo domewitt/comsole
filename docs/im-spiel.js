@@ -136,14 +136,15 @@
     for (const m of document.querySelectorAll('audio,video')) { if (angehalten && !m.paused) { m.dataset.comsoleWeiter = ''; m.pause(); } else if (!angehalten && m.dataset.comsoleWeiter !== undefined) { delete m.dataset.comsoleWeiter; echtesPlay.call(m).catch(() => {}); } }
   };
 
-  // 3. Controller: echte Controller plus die Touch-Steuerung der CoMsole
+  // 3. Controller: echte Controller, die Touch-Steuerung der CoMsole und Handys, die nur Controller sind
   const echteGamepads = navigator.getGamepads ? navigator.getGamepads.bind(navigator) : () => [];
   const leer = (p) => p && ({ id: p.id, index: p.index, connected: p.connected, mapping: p.mapping, timestamp: p.timestamp,
     axes: p.axes.map(() => 0), buttons: p.buttons.map(() => ({ pressed: false, touched: false, value: 0 })) });
   navigator.getGamepads = () => {
     const liste = [...echteGamepads()];
     const v = konsole && konsole.virtuellesPad && konsole.virtuellesPad();
-    if (v) { let i = liste.findIndex((p) => !p); if (i < 0) i = liste.length; v.index = i; liste[i] = v; }
+    let fern = []; try { fern = konsole && konsole.fernPads ? konsole.fernPads() : []; } catch { /* ältere CoMsole */ }
+    for (const p of [v, ...fern]) { if (!p) continue; let i = liste.findIndex((q) => !q); if (i < 0) i = liste.length; p.index = i; liste[i] = p; }
     return angehalten ? liste.map((p) => leer(p)) : liste;
   };
 
@@ -165,6 +166,7 @@
   const runde = {
     ich: 0,          // mein Platz. Platz 0 ist der Gastgeber und immer dabei
     spieler: [0],    // die Plätze aller, die gerade mitspielen, mich eingeschlossen
+    geraet: 'beides', // 'schirm': Dieses Gerät ist nur Bildschirm, gesteuert wird mit anderen Geräten
     namen: {},       // Platz -> Name, den sich der Spieler gegeben hat (fehlt bei älteren CoMsolen)
     // Daten (alles, was JSON kann) an alle anderen oder nur an einen Platz. sende kommt sicher und in der richtigen
     // Reihenfolge an. funke ist für Dinge, die ständig neu kommen (Positionen): schneller, darf aber verloren gehen.
@@ -173,7 +175,7 @@
     beiDaten: null,    // (daten, von) => …   von = Platz des Absenders
     beiSpielern: null, // (spieler) => …      jemand ist dazugekommen oder gegangen
   };
-  const setzeRunde = (text) => { const s = JSON.parse(text); runde.ich = s.ich; runde.spieler = s.spieler; runde.namen = s.namen || {}; };
+  const setzeRunde = (text) => { const s = JSON.parse(text); runde.ich = s.ich; runde.spieler = s.spieler; runde.namen = s.namen || {}; runde.geraet = s.geraet || 'beides'; };
   try { if (konsole && konsole.rundeStand) setzeRunde(konsole.rundeStand()); } catch { /* ältere CoMsole */ }
   window.CoMsoleRunde = runde;
 

@@ -45,6 +45,7 @@ const runde = window.CoMsoleRunde || { ich: 0, spieler: [0], sende() {}, funke()
 runde.ich                 // mein Platz. Platz 0 ist der Gastgeber und immer dabei
 runde.spieler             // die Plätze aller, die gerade mitspielen, z. B. [0, 1, 3]
 runde.namen               // Platz -> Name, den sich jeder Spieler gegeben hat, z. B. { 0: 'Anna', 1: 'Ben' }
+runde.geraet              // 'beides', 'steuer' (nur Controller) oder 'schirm' (nur Bildschirm). Fehlt in älteren CoMsolen
 runde.sende(daten)        // an alle anderen. Kommt sicher und in der richtigen Reihenfolge an
 runde.sende(daten, platz) // nur an einen Platz
 runde.funke(daten)        // für Dinge, die ständig neu kommen (Positionen): schnell, darf verloren gehen
@@ -57,6 +58,8 @@ runde.beiSpielern = (spieler) => { };   // jemand ist dazugekommen oder gegangen
 - Bis zu 8 Spieler. Jedes Gerät rechnet sein eigenes Bild. Wer was entscheidet (z. B. den Start), legt das Spiel fest, am einfachsten Platz 0.
 - Wer später einsteigt, hat nichts von vorher mitbekommen: bei `beiSpielern` den Stand noch einmal schicken, wenn er ihn braucht.
 - Die Pause hält nur das eigene Gerät an, die anderen spielen weiter.
+- Geräte, die nur Controller sind, kommen beim Gastgeber als gewöhnliche Gamepads über `navigator.getGamepads()` an. Geräte, die nur Bildschirm sind, zeigen das Bild des Gastgebers. Beides macht die CoMsole.
+- Übertragen wird die größte Leinwand des Spiels. Text und Knöpfe aus HTML sind auf reinen Bildschirmen nicht zu sehen.
 - Ein Beispiel ist die Karte „Luftkissen“ (`spiele/luftkissen`).
 
 ## Drehsperre: das Handy wird geneigt

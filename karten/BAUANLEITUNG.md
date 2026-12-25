@@ -101,7 +101,7 @@ runde.beiDaten = (daten, von) => { };
 runde.beiSpielern = (spieler) => { };   // jemand ist gekommen oder gegangen
 ```
 
-  `daten` ist alles, was JSON kann, etwa 20 Funksprüche pro Sekunde reichen. Ein Rundenspiel muss auch allein laufen. Wer später einsteigt, braucht den Stand noch einmal. Die Pause hält nur das eigene Gerät an.
+  `daten` ist alles, was JSON kann, etwa 20 Funksprüche pro Sekunde reichen. Ein Rundenspiel muss auch allein laufen. Handys, die nur Controller sind, erscheinen beim Gastgeber als gewöhnliche Gamepads. Wer später einsteigt, braucht den Stand noch einmal. Die Pause hält nur das eigene Gerät an.
 
 ## spiel.json
 
