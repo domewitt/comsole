@@ -237,7 +237,18 @@ button, label { font: inherit; }
 #knoepfe .taste { position: absolute; width: 58px; height: 58px; }
 #knoepfe [data-k="0"] { left: 56px; bottom: 6px; } #knoepfe [data-k="1"] { right: 0; top: 56px; }
 #knoepfe [data-k="2"] { left: 0; top: 56px; } #knoepfe [data-k="3"] { left: 56px; top: 0; }
+/* Schultertasten wie am Controller: L2 L1 über dem Stick, R1 R2 über den Knöpfen */
+#kreuz .schulter { display: flex; gap: 10px; bottom: calc(var(--sicher-u) + 200px); } .schulter.li { left: calc(var(--sicher-l) + 18px); } .schulter.re { right: calc(var(--sicher-r) + 18px); }
+#kreuz .schulter .taste { min-width: 62px; min-height: 44px; }
 #startknopf { left: 50%; transform: translateX(-50%); bottom: calc(var(--sicher-u) + 18px); }
+
+/* Schmales Handy im Hochformat: START rückt zwischen die Schultertasten nach oben, sonst liegt er unter Stick und Knöpfen */
+@media (max-width: 519px) and (orientation: portrait) {
+  #kreuz .schulter { gap: 6px; } #kreuz .schulter .taste { min-width: 54px; padding-inline: 6px; }
+  #kreuz #startknopf { bottom: calc(var(--sicher-u) + 254px); }
+  #steuer:not(.film) #kreuz #startknopf { bottom: calc(var(--sicher-u) + 18px); }
+}
+@media (max-width: 359px) { #stick { width: 120px; height: 120px; } #stick .knauf { left: 34px; top: 34px; width: 52px; height: 52px; } #kreuz #stick { left: calc(var(--sicher-l) + 8px); } #kreuz #knoepfe { right: calc(var(--sicher-r) + 8px); } }
 
 /* Nur Controller: das ganze Handy ist Stick und Knöpfe */
 #steuer { position: fixed; inset: 0; z-index: 6; background: linear-gradient(#e9e6dc, #cfcbc0); touch-action: none; }
@@ -245,9 +256,8 @@ button, label { font: inherit; }
 #steuer.film .steuerKopf { opacity: .55; right: auto; } #steuer.film .steuerKopf .lcd-rahmen { width: 210px; flex: none; height: 52px; }
 #steuer.film #kreuz .feld { opacity: .62; } #steuer.film #stick, #steuer.film #knoepfe { bottom: calc(var(--sicher-u) + 18px); }
 #kreuz .nurSteuer { display: none; } #steuer #kreuz .nurSteuer { display: flex; gap: 10px; }
-#steuer .schulter { bottom: calc(50vh + 66px); } #steuer .schulter.li { left: calc(var(--sicher-l) + 18px); } #steuer .schulter.re { right: calc(var(--sicher-r) + 18px); }
-#steuer .schulter .taste { min-width: 62px; min-height: 44px; } #steuer.film .schulter { bottom: calc(var(--sicher-u) + 200px); }
-@media (max-height: 420px) { #steuer .schulter, #steuer.film .schulter { bottom: calc(100vh - var(--sicher-o) - 134px); } #steuer:not(.film) #stick, #steuer:not(.film) #knoepfe { bottom: calc(var(--sicher-u) + 14px); transform: none !important; } }
+#steuer:not(.film) #kreuz .schulter { bottom: calc(50vh + 66px); }
+@media (max-height: 420px) { #steuer #kreuz .schulter, #steuer.film #kreuz .schulter { bottom: calc(100vh - var(--sicher-o) - 134px); } #steuer:not(.film) #stick, #steuer:not(.film) #knoepfe { bottom: calc(var(--sicher-u) + 14px); transform: none !important; } }
 .steuerKopf { position: absolute; left: calc(var(--sicher-l) + 12px); right: calc(var(--sicher-r) + 12px); top: calc(var(--sicher-o) + 12px); display: flex; gap: 10px; align-items: center; }
 .steuerKopf .lcd-rahmen { flex: 1; min-width: 0; height: 68px; }
 .steuerKopf .taste { flex: none; min-width: 52px; min-height: 52px; }
@@ -322,8 +332,8 @@ body.zieht #schacht { box-shadow: inset 0 0 0 4px var(--akzent), inset 0 4px 14p
   <button class="taste klein" id="tonKnopf" hidden>🔈 Ton an: hier tippen</button>
   <div id="kreuz" hidden>
     <div class="feld" id="stick"><span class="knauf"></span></div>
-    <div class="feld schulter li nurSteuer"><button class="taste klein" data-k="6" tabindex="-1">L2</button><button class="taste klein" data-k="4" tabindex="-1">L1</button></div>
-    <div class="feld schulter re nurSteuer"><button class="taste klein" data-k="5" tabindex="-1">R1</button><button class="taste klein" data-k="7" tabindex="-1">R2</button></div>
+    <div class="feld schulter li"><button class="taste klein" data-k="6" tabindex="-1">L2</button><button class="taste klein" data-k="4" tabindex="-1">L1</button></div>
+    <div class="feld schulter re"><button class="taste klein" data-k="5" tabindex="-1">R1</button><button class="taste klein" data-k="7" tabindex="-1">R2</button></div>
     <div class="feld" id="startknopf"><button class="taste klein" data-k="9" tabindex="-1">START</button><button class="taste klein nurSteuer" data-k="11" tabindex="-1">R3</button></div>
     <div class="feld" id="knoepfe">
       <button class="taste rund grau" data-k="3" tabindex="-1">Y</button><button class="taste rund grau" data-k="2" tabindex="-1">X</button>
