@@ -87,14 +87,27 @@ export const TEILE = [
     { n: 'Turm', b: 26, y: 9, H: 'Neun Meter hoch. Wie viele Wege findest du hinauf?', B: [boden(0, 12), boden(12, 14, 3), boden(16, 26, 9)], D: [{ typ: 'wind', x1: 14, x2: 16, y1: -4, y2: 11, vy: 3.4 }, { typ: 'ring', x: 9, y: 6 }, { typ: 'steg', x1: 5, x2: 7, y: 2.4, farbe: 'weiss' }, { typ: 'steg', x1: 7.6, x2: 9.6, y: 4.4, farbe: 'rot' }, { typ: 'kugel', x: 3, y: 0 }] } ] }
 ];
 // Stationen aneinanderreihen und nummerieren
-function baue({ name, kann, ziel, st, frei, stuecke, auftakt }) {
-  const s = { name, stuecke, auftakt, BLOECKE: [[-16, -9, U, 9], [-9, 0, U, 0]], FLIESEN: [], STELLEN: [], RAST: [[0, 0]], HILFE: [], DINGE: [], folge: [...kann, ...st.filter(q => q.S).map(q => q.S)], start: kann.length, steigt: .7, sofort: !!frei, orte: [] }; let x = 0, y = 0;
+function baue({ name, kann, ziel, st, frei, stuecke, auftakt, duo }) {
+  const s = { name, stuecke, auftakt, duo, BLOECKE: [[-16, -9, U, 9], [-9, 0, U, 0]], FLIESEN: [], STELLEN: [], RAST: [[0, 0]], HILFE: [], DINGE: [], folge: [...kann, ...st.filter(q => q.S).map(q => q.S)], start: kann.length, steigt: .7, sofort: !!frei, orte: [] }; let x = 0, y = 0;
   st.forEach((q, i) => {
     s.orte.push([q.n, x, y]); if (i) s.RAST.push([x + 1, y]); if (q.S) s.STELLEN.push({ x: x + 2, y, t: q.S }); s.HILFE.push([x + (q.S ? 2 : 0), x + q.b, q.H]);
     for (const [a, b, u, o, art] of q.B) s.BLOECKE.push([x + a, x + b, u === U ? U : u + y, o === T ? T : o + y, art]);
-    for (const d of q.D) { const n = { ...d }; for (const k of ['x', 'x1', 'x2']) if (k in n) n[k] += x; for (const k of ['y', 'y1', 'y2', 'unten']) if (k in n) n[k] += y; if (n.id) n.id = i + n.id; if (n.auf) n.auf = n.auf.map(a => i + a); s.DINGE.push(n); }
+    for (const d of q.D) { const n = { ...d }; for (const k of ['x', 'x1', 'x2']) if (k in n) n[k] += x; for (const k of ['y', 'y1', 'y2', 'unten', 'oben']) if (k in n) n[k] += y; if (n.id) n.id = i + n.id; if (n.auf) n.auf = n.auf.map(a => i + a); if (n.oder) n.oder = i + n.oder; s.DINGE.push(n); }
     x += q.b; y += q.y || 0;
   });
   if (frei) s.BLOECKE.push([x, x + 6, U, y + 14]); else { s.BLOECKE.push([x, x + 9, U, y], [x + 8, x + 14, y, y + 14]); s.RAST.push([x + 1, y]); } s.ziel = frei ? null : { x: x + 5, y, art: ziel }; return s;
 }
 export const NEUE = TEILE.map(baue);
+// ZU ZWEIT: Jeder lernt eigene Falten, Rot zuerst, dann Gelb. Allein kommt hier niemand weiter.
+// Erst aufeinander steigen, dann füreinander halten, tragen, fahren, ziehen, werfen. Und am Ende ein Blatt werden.
+const beide = t => [t, t];
+export const DUO = baue({ name: 'Zu zweit', kann: [], ziel: 'paar', duo: true, auftakt: 'Allein ist die Kante zu hoch. Stellt euch aufeinander.', st: [
+  { n: 'Räuberleiter', b: 24, H: 'Einer springt dem anderen auf den Kopf und von dort hinauf. Der Schalter oben öffnet unten das Tor.', B: [boden(0, 24), [9, 18, 1.35, 1.75]], D: [{ typ: 'platte', x1: 13, x2: 14.6, y: 1.75, id: 'a' }, tor(11, ['a'], { h: 1.35, bleibt: true, oben: 1.75 })] },
+  { n: 'Türsteher', b: 26, S: beide('halbieren'), H: 'Einer hält den Schalter, der andere schlüpft klein hindurch und hält drüben den nächsten.', B: [boden(0, 26), dach(8, 13, .55)], D: [{ typ: 'platte', x1: 4, x2: 5.6, y: 0, id: 'a' }, { typ: 'platte', x1: 15.5, x2: 17.1, y: 0, id: 'b' }, tor(10, ['a'], { oder: 'b', h: .55, offen: .5 })] },
+  { n: 'Huckepack', b: 20, y: 3, S: ['frosch', null], H: 'Rot springt als Frosch. Gelb macht sich klein und steigt vorher auf.', B: [boden(0, 11), boden(11, 20, 3)], D: [] },
+  { n: 'Überfahrt', b: 36, S: [null, 'boot'], H: 'Gelb wird das Boot, Rot steigt ein. Unter dem Balken muss der Kopf runter.', B: [boden(0, 7), boden(7, 27, -6), boden(27, 36), dach(14, 19, .85)], D: [see(7, 27, -.3, -6)] },
+  { n: 'An der Zunge', b: 27, S: ['himmel', null], H: 'Frosch und Greifer geben Rot eine Zunge. Erst am Ring hinüber, dann den kleinen Gelben holen.', B: [boden(0, 9), boden(16, 27)], D: [{ typ: 'ring', x: 12.6, y: 4.4 }] },
+  { n: 'Rückstoß', b: 22, y: 4.8, S: [null, 'knaller'], H: 'Gelb wird der Knaller, Rot stellt sich darauf. Danach holt die Zunge den kleinen Gelben nach.', B: [boden(0, 12), boden(12, 22, 4.8)], D: [] },
+  { n: 'Ein Blatt aus zweien', b: 54, y: 9, S: ['flieger', 'sicke'], H: 'Stellt euch zusammen. Rot faltet den Flieger, Gelb gibt die Sicke dazu. Rot lenkt, Gelb schlägt mit Springen.', B: [boden(0, 10), boden(44, 54, 9)], D: [] },
+  { n: 'Alles zusammen', b: 92, y: 13, H: 'Fahren, werfen, ziehen, halten und zum Schluss fliegen. Ihr könnt das alles schon.', B: [boden(0, 6), boden(6, 20, -6), boden(20, 30), boden(30, 52, 4.8), boden(80, 92, 13), dach(11, 15, .85), dach(36, 41, 5.35)], D: [see(6, 20, -.3, -6), { typ: 'platte', x1: 32.6, x2: 34.2, y: 4.8, id: 'a' }, { typ: 'platte', x1: 43, x2: 44.6, y: 4.8, id: 'b' }, tor(38, ['a'], { oder: 'b', y: 4.8, h: .55, offen: .5 })] }
+] });
