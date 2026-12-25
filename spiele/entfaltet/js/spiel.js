@@ -11,7 +11,8 @@ import { Netz, runde, inRunde, istGast, mitspieler } from './netz.js';
 import { Spiegel } from './spiegel.js';
 import { Handys } from './handy.js';
 import { Klang } from './klang.js';
-import { Faltvideo, videoFuer, VIDEOS } from './faltvideo.js';
+import { Faltvideo, VIDEOS } from './faltvideo.js';
+import { videoFuer, videoTechnik } from './faltfilme.js';
 import { DING, art } from './regeln.js';
 import { buehne } from './buehne.js';
 import { mische, klemme } from './papier.js';
@@ -61,9 +62,13 @@ function strecken() {
   const wahl = document.createElement('p'), da = M === 'allein' || zweiter(); wahl.id = 'twer'; wahl.append(...[['teins', 'Allein', 'allein'], ['tzwei', 'Zu zweit', 'zuzweit'], ['tgeteilt', 'Geteilt', 'geteilt']].map(([i, t, m]) => nimm(i, t, M === m, () => merke('modus', m))));
   $('tweiter').hidden = M === 'zuzweit' || !s || !da; if (s) $('tweiter').textContent = `Weiter: ${STRECKEN[s.nr | 0].name}`;
   const erklaert = !da ? 'Dafür fehlt noch jemand. Verbindet ein zweites Gerät über MULTIPLAYER in der CoMsole oder steckt einen zweiten Controller an.' : M === 'geteilt' ? 'Ein Männchen für zwei: Einer läuft und springt, der andere faltet.' : M === 'zuzweit' ? 'Zwei Männchen, Rot und Gelb, in derselben Welt.' : '';
-  $('tstrecken').classList.remove('eng'); if (!da) return $('tstrecken').replaceChildren(wahl, satz(erklaert)); if (M === 'zuzweit') return $('tstrecken').replaceChildren(wahl, satz(erklaert), ...[...DUOWELT.keys()].sort((a, b) => (a === 1 ? 99 : a) - (b === 1 ? 99 : b)).map(duoKnopf));
+  $('tstrecken').classList.remove('eng'); if (!da) return $('tstrecken').replaceChildren(wahl, satz(erklaert)); if (M === 'zuzweit') return $('tstrecken').replaceChildren(wahl, satz(erklaert), ...weltWahl([...DUOWELT.keys()], w => DUOWELT[w]).sort((a, b) => (a === 1 ? 99 : a) - (b === 1 ? 99 : b)).map(duoKnopf), weltKnopf());
   const t = lies('tausch', false), dazu = M === 'geteilt' ? [satz(erklaert), zeile(nimm('ttausch', t ? `${WERN(0)} faltet, ${WERN(1)} läuft. Tauschen` : `${WERN(0)} läuft, ${WERN(1)} faltet. Tauschen`, null, () => merke('tausch', !t)))] : []; $('tstrecken').classList.toggle('eng', M === 'geteilt');
-  $('tstrecken').replaceChildren(wahl, ...dazu, ...STRECKEN.map((q, i) => { const b = document.createElement('button'); b.textContent = q.sofort ? q.name : `${i + 1}. ${q.name}`; if (!s && !i) b.className = 'haupt'; b.onclick = () => s && (s.rast || s.nr) ? zweimal(b, () => start(true, i)) : start(true, i); return b; })); }
+  $('tstrecken').replaceChildren(wahl, ...dazu, ...weltWahl([...STRECKEN.keys()], i => STRECKEN[i]).map(i => { const q = STRECKEN[i], b = document.createElement('button'); b.textContent = q.sofort ? q.name : `${q.gross || i + 1}. ${q.name}`; if (!s && !i) b.className = 'haupt'; b.onclick = () => s && (s.rast || s.nr) ? zweimal(b, () => start(true, i)) : start(true, i); return b; }), weltKnopf()); }
+// Der Titel zeigt entweder die Strecken zum Lernen oder die fünf Kapitel der großen Welt, damit es übersichtlich bleibt
+let grosseWelt = null;
+const weltWahl = (l, q) => { grosseWelt ??= !!STRECKEN[lies(SK(), null)?.nr | 0]?.gross; return l.filter(i => !!q(i).gross === grosseWelt); };
+function weltKnopf() { const b = document.createElement('button'); b.id = 'tgross'; b.textContent = grosseWelt ? 'Zu den ersten Strecken' : 'Die große Welt'; b.onclick = () => { grosseWelt = !grosseWelt; strecken(); $('tgross').focus({ preventScroll: true }); }; return b; }
 const WERN = i => runde.namen?.[i ? mitspieler() : 0] || (i ? 'Spieler 2' : 'Spieler 1');
 // Kommt oder geht der zweite Spieler, ändert sich die Auswahl
 function pruefeZweiten() { const z = zweiter(); if (z === zweiterAlt) return; const weg = zweiterAlt && !z; zweiterAlt = z; if (ansicht === 'titel') { const f = document.activeElement?.id; strecken(); if (f) $(f)?.focus(); } else if (weg && ansicht === 'spiel' && (paar || geteilt)) sag('Der zweite Spieler ist weg. Ihr könnt ihn wieder verbinden.', 5); }
@@ -75,7 +80,7 @@ function halt() { if (paar) return duoHalt(); koerper.setze(...strecke.RAST[koer
 function sterben() { if (!tot) { tot = .5; $('blende').style.opacity = 1; } }
 function oeffneMenue() { if (ansicht !== 'spiel') return; menueOpen(true); } function schliesse() { menueOpen(false); }
 function menueOpen(j) { menueOffen = j; $('menue').hidden = !j; $('buch').hidden = true; scharf(null); fokus(); }
-function ende() { const naechste = STRECKEN[nr + 1]; vergiss(SK()); zeig('ende'); $('etitel').textContent = strecke.finale ? 'Ganz entfaltet' : nr ? `${strecke.name}: geschafft` : 'Da ist ein Schnipsel von dir'; $('eweiter').textContent = `Weiter: ${naechste.name}`; const g = lies('gestalten', []).length, m = Math.floor(dauer / 60), s = Math.floor(dauer % 60); $('etext').textContent = `Du hast ${m ? `${m} ${m === 1 ? "Minute" : "Minuten"} und ` : ''}${s} Sekunden gebraucht. ${g} von ${ENTDECKBAR.length} Gestalten stehen auf deinem Faltblatt.`; if (spiegel) { runde.sende({ a: 'wende', t: $('etitel').textContent, x: $('etext').textContent }); spiegel = null; } }
+function ende() { const naechste = STRECKEN[nr + 1]; vergiss(SK()); zeig('ende'); $('etitel').textContent = strecke.finale ? 'Ganz entfaltet' : nr ? `${strecke.name}: geschafft` : 'Da ist ein Schnipsel von dir'; $('eweiter').textContent = `Weiter: ${naechste.name}`; const da = lies('gestalten', []), g = ENTDECKBAR.filter(x => da.includes(x)).length, sg = S_ENTDECKBAR.filter(x => da.includes(x)).length, m = Math.floor(dauer / 60), s = Math.floor(dauer % 60); $('etext').textContent = `Du hast ${m ? `${m} ${m === 1 ? "Minute" : "Minuten"} und ` : ''}${s} Sekunden gebraucht. Auf deinem Faltblatt stehen ${g} von ${ENTDECKBAR.length} Gestalten${sg ? ` und ${sg} von ${S_ENTDECKBAR.length} Schnipsel-Faltungen` : ''}.`; if (spiegel) { runde.sende({ a: 'wende', t: $('etitel').textContent, x: $('etext').textContent }); spiegel = null; } }
 // ---------- Faltblatt: alles Gelernte und Gefundene zum Nachsehen, auch mitten im Spiel
 let blattWahl = '';
 function blatt() { blattWahl = ''; video = null; $('video').hidden = true; $('blattteil').hidden = false; if (ansicht === 'spiel') { menueOffen = true; $('menue').hidden = true; $('buch').hidden = false; $('bblatt').classList.remove('neu'); } else zeig('buch'); klang?.knister(0, .4, 900, 2400, 1, .5); blattTafel(); fokus(); }
@@ -89,9 +94,9 @@ function blattTafel() {
   $('btitel').textContent = k; $('btext').textContent = x; $('bvideo').hidden = !filmGestalt();
 }
 // ---------- Falt-Video: zeigt, wie man die Gestalt aus echtem Papier faltet
-let video = null; const filmGestalt = () => { const n = blattWahl && !/^[td]-/.test(blattWahl) && lies('gestalten', []).includes(blattWahl) ? videoFuer(blattWahl) : ''; return blattWahl.startsWith('t-') ? { 't-frosch': 'frosch', 't-flieger': 'flieger', 't-boot': 'boot', 't-himmel': 'greifer' }[$('btitel').textContent === 'Noch leer' ? '' : blattWahl] || '' : n; };
+let video = null; const filmGestalt = () => { const n = blattWahl && !/^[td]-/.test(blattWahl) && lies('gestalten', []).includes(blattWahl) ? videoFuer(blattWahl) : ''; return blattWahl.startsWith('t-') ? $('btitel').textContent === 'Noch leer' ? '' : videoTechnik(blattWahl.slice(2)) : n; };
 function film(n) { video = new Faltvideo($('vbild'), o => { if (klang && ac.state === 'running') o.art === 'lege' ? klang.falten(2) : klang.knick(0, .9); }).lade(n); $('video').hidden = false; $('blattteil').hidden = true; $('vfertig').innerHTML = zeichnung(VIDEOS[n].ende); filmText(); $('vweiter').focus({ preventScroll: true }); }
-function filmText() { $('vtitel').textContent = `${VIDEOS[Object.keys(VIDEOS).find(k => VIDEOS[k] === video.v)].name} falten`; $('vtext').textContent = video.text; $('vpause').textContent = video.pause ? 'Abspielen' : 'Pause'; $('vpunkte').replaceChildren(...video.s.map((_, i) => { const e = document.createElement('i'); if (i <= video.i) e.className = 'an'; return e; })); video.zeigt = video.i; $('vzurueck').disabled = !video.i; $('vweiter').textContent = video.i < video.anzahl - 1 ? 'Weiter' : 'Von vorn'; }
+function filmText() { $('vtitel').textContent = `${video.v.name} falten`; $('vtext').textContent = video.text; $('vpause').textContent = video.pause ? 'Abspielen' : 'Pause'; $('vpunkte').replaceChildren(...video.s.map((_, i) => { const e = document.createElement('i'); if (i <= video.i) e.className = 'an'; return e; })); video.zeigt = video.i; $('vzurueck').disabled = !video.i; $('vweiter').textContent = video.i < video.anzahl - 1 ? 'Weiter' : 'Von vorn'; }
 function filmBild(dt) { if (!video) return; video.bild(dt); if (video.i !== video.zeigt) filmText(); $('vfertig').classList.toggle('da', video.fertig); }
 const filmZu = () => { video = null; $('video').hidden = true; $('blattteil').hidden = false; fokus(); $('bvideo').focus({ preventScroll: true }); };
 $('bvideo').onclick = () => film(filmGestalt()); $('vzu').onclick = filmZu; $('vzurueck').onclick = () => { video.geh(-1); filmText(); }; $('vweiter').onclick = () => { if (video.i < video.anzahl - 1) video.geh(1); else { video.i = 0; video.t = 0; } filmText(); }; $('vpause').onclick = () => { video.pause = !video.pause; filmText(); };
@@ -212,7 +217,7 @@ const duoEingabe = i => { const E = duoEin[i], h = t => !!(E.taste[t] || E.pad[t
 // Beide sind immer ganz im Bild: die Mitte zwischen ihnen, bei Bedarf mit mehr Abstand
 function duoMitte() { const [a, b] = paar.leute, k = a, X = Math.min(Math.abs(a.x - b.x), 24), Y = Math.min(Math.abs(a.y - b.y), 12), w = B.k.aspect < 1 ? 4 : 7, z = (p, q, r) => klemme((p + q) / 2, k[r] - 12, k[r] + 12); return { x: z(a.x, b.x, 'x'), y: z(a.y, b.y, 'y'), vx: (a.vx + b.vx) / 2, vy: Math.max(a.vy, b.vy), blick: 0, boden: a.boden && b.boden, breit: X + w, hoch_: Y + 5 }; }
 const zeile = b => { const e = document.createElement('div'); e.className = 'lz'; e.append(b); return e; };
-function duoKnopf(w) { const b = document.createElement('button'), s = lies(DUOSTAND[w], null); b.id = w === 1 ? 'tduo' : 'tduo' + (w + 1); b.textContent = istGast ? 'Zu zweit mitspielen' : (s?.rast ? 'Weiter: ' : '') + (w === 1 ? 'Nur für zwei' : `${w || 1}. ${DUOWELT[w].name}`); b.onclick = () => duoStart(false, null, w); return b; }
+function duoKnopf(w) { const b = document.createElement('button'), s = lies(DUOSTAND[w], null); b.id = w === 1 ? 'tduo' : 'tduo' + (w + 1); b.textContent = istGast ? 'Zu zweit mitspielen' : (s?.rast ? 'Weiter: ' : '') + (w === 1 ? 'Nur für zwei' : `${DUOWELT[w].gross || w || 1}. ${DUOWELT[w].name}`); b.onclick = () => duoStart(false, null, w); return b; }
 function duoStart(neu, s, w = duoNr) {
   spiegel = null; geteilt = false; rollenBild();
   if (istGast && !s) { if (runde.ich !== mitspielerPlatz()) return; raus = false; if (neu) { runde.sende({ a: 'neu' }, 0); return; } runde.sende({ a: 'da' }, 0); wartet = true; $('tduo') && ($('tduo').textContent = 'Warte auf Rot …'); return; }
