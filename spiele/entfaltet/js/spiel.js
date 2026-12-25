@@ -11,7 +11,8 @@ import { Netz, runde, inRunde, istGast, mitspieler } from './netz.js';
 import { Spiegel } from './spiegel.js';
 import { Handys } from './handy.js';
 import { Klang } from './klang.js';
-import { Faltvideo, videoFuer, VIDEOS } from './faltvideo.js';
+import { Faltvideo, VIDEOS } from './faltvideo.js';
+import { videoFuer, videoTechnik } from './faltfilme.js';
 import { DING, art } from './regeln.js';
 import { buehne } from './buehne.js';
 import { mische, klemme } from './papier.js';
@@ -93,9 +94,9 @@ function blattTafel() {
   $('btitel').textContent = k; $('btext').textContent = x; $('bvideo').hidden = !filmGestalt();
 }
 // ---------- Falt-Video: zeigt, wie man die Gestalt aus echtem Papier faltet
-let video = null; const filmGestalt = () => { const n = blattWahl && !/^[td]-/.test(blattWahl) && lies('gestalten', []).includes(blattWahl) ? videoFuer(blattWahl) : ''; return blattWahl.startsWith('t-') ? { 't-frosch': 'frosch', 't-flieger': 'flieger', 't-boot': 'boot', 't-himmel': 'greifer' }[$('btitel').textContent === 'Noch leer' ? '' : blattWahl] || '' : n; };
+let video = null; const filmGestalt = () => { const n = blattWahl && !/^[td]-/.test(blattWahl) && lies('gestalten', []).includes(blattWahl) ? videoFuer(blattWahl) : ''; return blattWahl.startsWith('t-') ? $('btitel').textContent === 'Noch leer' ? '' : videoTechnik(blattWahl.slice(2)) : n; };
 function film(n) { video = new Faltvideo($('vbild'), o => { if (klang && ac.state === 'running') o.art === 'lege' ? klang.falten(2) : klang.knick(0, .9); }).lade(n); $('video').hidden = false; $('blattteil').hidden = true; $('vfertig').innerHTML = zeichnung(VIDEOS[n].ende); filmText(); $('vweiter').focus({ preventScroll: true }); }
-function filmText() { $('vtitel').textContent = `${VIDEOS[Object.keys(VIDEOS).find(k => VIDEOS[k] === video.v)].name} falten`; $('vtext').textContent = video.text; $('vpause').textContent = video.pause ? 'Abspielen' : 'Pause'; $('vpunkte').replaceChildren(...video.s.map((_, i) => { const e = document.createElement('i'); if (i <= video.i) e.className = 'an'; return e; })); video.zeigt = video.i; $('vzurueck').disabled = !video.i; $('vweiter').textContent = video.i < video.anzahl - 1 ? 'Weiter' : 'Von vorn'; }
+function filmText() { $('vtitel').textContent = `${video.v.name} falten`; $('vtext').textContent = video.text; $('vpause').textContent = video.pause ? 'Abspielen' : 'Pause'; $('vpunkte').replaceChildren(...video.s.map((_, i) => { const e = document.createElement('i'); if (i <= video.i) e.className = 'an'; return e; })); video.zeigt = video.i; $('vzurueck').disabled = !video.i; $('vweiter').textContent = video.i < video.anzahl - 1 ? 'Weiter' : 'Von vorn'; }
 function filmBild(dt) { if (!video) return; video.bild(dt); if (video.i !== video.zeigt) filmText(); $('vfertig').classList.toggle('da', video.fertig); }
 const filmZu = () => { video = null; $('video').hidden = true; $('blattteil').hidden = false; fokus(); $('bvideo').focus({ preventScroll: true }); };
 $('bvideo').onclick = () => film(filmGestalt()); $('vzu').onclick = filmZu; $('vzurueck').onclick = () => { video.geh(-1); filmText(); }; $('vweiter').onclick = () => { if (video.i < video.anzahl - 1) video.geh(1); else { video.i = 0; video.t = 0; } filmText(); }; $('vpause').onclick = () => { video.pause = !video.pause; filmText(); };
