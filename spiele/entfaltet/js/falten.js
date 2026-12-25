@@ -28,7 +28,7 @@ const REZEPT = {
 // Der Schnipsel hat seinen eigenen Baum. Einen Frosch gibt es hier nicht
 const S_REZEPT = {
   s_blatt: { sicke: 's_brett', halbieren: 's_keil', aufrollen: 's_rad', flieger: 's_flieger', himmel: 's_klammer', zieh: 's_feder', boot: 's_faehre', knaller: 's_granate' },
-  s_keil: { flieger: 's_pfeil' }, s_rad: { sicke: 's_saeule', zieh: 's_federrad' }, s_flieger: { halbieren: 's_pfeil' }, s_pfeil: { sicke: 's_nagel', zieh: 's_harpune', knaller: 's_sprengpfeil' },
+  s_keil: { flieger: 's_pfeil' }, s_rad: { sicke: 's_saeule', zieh: 's_federrad' }, s_saeule: { halbieren: 's_nagel' }, s_flieger: { halbieren: 's_pfeil' }, s_pfeil: { zieh: 's_harpune', knaller: 's_sprengpfeil' },
   s_brett: { zieh: 's_sprungbrett' }, s_feder: { sicke: 's_treppe' }, s_klammer: { sicke: 's_scharnier' }, s_scharnier: { zieh: 's_antrieb' }, s_faehre: { zieh: 's_schlepper' },
   s_granate: { halbieren: 's_zwillinge', aufrollen: 's_kanone', sicke: 's_fern', himmel: 's_klebe' }
 };
