@@ -131,7 +131,7 @@ function groesse() { const w = innerWidth, h = innerHeight; B.r.setPixelRatio(Ma
 const blick = { i: -1, zeit: 0, still: 0, u: 0 };
 function ausschnitt(k) {
   const l = strecke.orte?.map(q => [q[1], q[2]]) || strecke.RAST; let i = l.findLastIndex(q => q[0] <= k.x + .01); if (i < 0) i = 0; const [x, y] = l[i], [zx, zy] = l[i + 1] || [strecke.ziel?.x || x + 26, strecke.ziel?.y ?? y]; let o = Math.max(y, zy) + 3, u = Math.min(y, zy) - 1.2;
-  for (const d of strecke.DINGE) { const a = d.x ?? d.x1; if (a >= x && a < zx && !/wind|wasser/.test(d.typ)) { o = Math.max(o, d.y + 1.2); u = Math.min(u, d.y - .8); } } return { i, x1: Math.min(x, k.x - 1), x2: Math.max(zx - .5, k.x + 1), u: Math.min(u, k.y - 1), o: Math.max(o, k.y + 1.6) };
+  for (const d of strecke.DINGE) { const a = d.x ?? d.x1; if (a >= x && a < zx && !/wind|wasser/.test(d.typ)) { const h = d.y ?? d.y1 ?? y; o = Math.max(o, h + 1.2); u = Math.min(u, h - .8); } } return { i, x1: Math.min(x, k.x - 1), x2: Math.max(zx - .5, k.x + 1), u: Math.min(u, k.y - 1), o: Math.max(o, k.y + 1.6) };
 }
 // Welche Dinge gibt es hier, und ist eines davon neu? Dann kommt die Hilfe früher, sonst erst spät
 let neuHier = true;

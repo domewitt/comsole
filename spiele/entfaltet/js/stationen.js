@@ -1,4 +1,4 @@
-// Die Strecken 3 bis 7 und der Spielplatz, zusammengesetzt aus Stationen.
+// Die Strecken 2 bis 7 und der Spielplatz, zusammengesetzt aus Stationen.
 // Jede Strecke hat einen Gedanken: zeigen, abwandeln, verbinden, und am Ende eine Aufgabe, die alles davor braucht.
 // Alle Zahlen einer Station gelten ab ihrem Anfang. b Breite, y Höhe am Ausgang, B Blöcke, D bewegliche Dinge,
 // R Rastpunkt, S gelernte Technik, H Hilfe, wenn jemand hängt. Gebaut wird daraus eine lange Strecke.
@@ -8,6 +8,18 @@ const see = (x1, x2, y = -.3, unten = -5, strom = 0) => ({ typ: 'wasser', x1, x2
 const sturm = b => ({ typ: 'wind', x1: 0, x2: b - .5, y1: -4, y2: 13, vx: -1 });
 const F5 = ['halbieren', 'frosch', 'flieger', 'aufrollen', 'sicke'];
 export const TEILE = [
+  // DER SCHNIPSEL: Ein Stück von dir arbeitet dort, wo du gerade nicht sein kannst. Immer eine Faltung, dann dieselbe weitergedacht:
+  // Keil hält und lenkt, Rad wird Säule, Pfeil wird Nagel. Im Finale rufst du ihn von einer Aufgabe zur nächsten.
+  { name: 'Der Schnipsel', kann: F5, ziel: 'greifer', st: [
+    { n: 'Brett', b: 25, S: 'zerreissen', H: 'Die Kugel gehört auf den Schalter. Gib deinem Schnipsel eine Sicke, dann ist er ein Brett.', B: [boden(0, 9), boden(11.4, 16), boden(16, 17.8, -.45), boden(17.8, 25), dach(19, 25, 3)], D: [{ typ: 'kugel', x: 5, y: 0 }, { typ: 'platte', x1: 16.2, x2: 17.6, y: -.45, id: 'a' }, tor(21, ['a'])] },
+    { n: 'Keil', b: 14, H: 'Die Presse geht nur kurz auf. Ein halbierter Schnipsel ist ein Keil. Lege ihn direkt davor und mach dich klein.', B: [boden(0, 14), dach(4, 13, 3)], D: [{ typ: 'tor', x1: 6, x2: 9.2, y: 0, h: 3, takt: true, hart: true }] },
+    { n: 'Kugelbahn', b: 28, H: 'Die Kugel soll in den Schacht hinauf. Ein Keil hält nicht nur, er lenkt auch um. Lege ihn genau darunter.', B: [boden(0, 16), boden(18.2, 28), dach(2, 10.4, 3), dach(10.4, 13.2, 5.2), dach(13.2, 27, 3)], D: [{ typ: 'kugel', x: 4.5, y: 2, rollt: 8.5 }, { typ: 'gitter', x1: 10.4, x2: 13.2, y1: 3, y2: 3.14 }, { typ: 'ziel', x: 11.8, y: 4.3, r: .75, id: 'g' }, tor(23, ['g'])] },
+    { n: 'Rad', b: 24, H: 'Der Block ist zu schwer. Rolle deinen Schnipsel auf, dann kommt ein Rad darunter.', B: [boden(0, 14), boden(14, 15.9, -1.6), boden(15.9, 24), dach(5, 17.4, 1.85), dach(19, 23, 3)], D: [{ typ: 'block', x: 7, y: 0, b: .8, h: 1.6 }, { typ: 'platte', x1: 14.1, x2: 15.8, y: -1.6, id: 'c' }, tor(21, ['c'])] },
+    { n: 'Säule', b: 17, H: 'Nur solange du auf dem Schalter stehst, ist oben. Ein Rad mit Sicke wird eine Säule.', B: [boden(0, 17), dach(3, 16, 3.2)], D: [{ typ: 'platte', x1: 4.2, x2: 5.8, y: 0, id: 'd' }, { typ: 'tor', x1: 6, x2: 13.4, y: 0, h: 3.2, auf: ['d'], offen: 2.4, rauf: 2.6, runter: 5, hart: true, schwer: true }] },
+    { n: 'Pfeil', b: 14, H: 'Durch das Gitter passt nur Kleines. Falte den Schnipsel zum Pfeil und schieß auf die Scheibe.', B: [boden(0, 14), dach(4, 13, 3)], D: [{ typ: 'ziel', x: 10.5, y: .65, r: .4, id: 'e' }, gitter(6, ['e'], { h: 3 })] },
+    { n: 'Nagel', b: 15, H: 'Gib dem Pfeil eine Sicke. Als Nagel hält er den Kolben fest, wenn du ihn unten erwischst.', B: [boden(0, 6), boden(6, 11, -4), boden(11, 15), dach(3, 14, 2.5)], D: [{ typ: 'kolben', x1: 6, x2: 11, y: 0, lo: .35, hi: 2.3, per: 1.7 }] },
+    { n: 'Zahnrad', b: 26, y: 10, H: 'Die Wand hat Zähne, und oben fehlt ein Rad. Ein Reifen mit Sicke passt in beides.', B: [boden(0, 8), [8, 26, U, 10, 'zahn'], dach(2, 6.4, 3), dach(12, 25, 13)], D: [{ typ: 'getriebe', x: 15.5, y: 10, id: 'h' }, tor(21, ['h'], { y: 10, offen: 1.6, rauf: 1.1, bleibt: true })] },
+    { n: 'Von Ort zu Ort', b: 39, y: 10, H: 'Du hast nur einen Schnipsel. Erst hält er den Kolben, dann holst du ihn und klemmst ihn vor das Tor.', B: [boden(0, 6), boden(6, 11, -4), boden(11, 18), [18, 39, U, 10, 'zahn'], dach(3, 16.4, 2.5), dach(22, 38, 13)], D: [{ typ: 'kolben', x1: 6, x2: 11, y: 0, lo: .35, hi: 2.3, per: 1.7 }, { typ: 'getriebe', x: 25.5, y: 10, id: 'h' }, tor(32, ['h'], { y: 10, offen: 1.6, rauf: 1.1, runter: 4 })] } ] },
   // FESTHALTEN: Du hast nur zwei Hände. Tragen, dann halten, während du trägst, dann hinlangen, dann alles zugleich.
   // Wo Fliegen die Aufgabe überspringen würde, weht starker Wind.
   { name: 'Festhalten', kann: [...F5, 'zerreissen'], ziel: 'zickzack', st: [
