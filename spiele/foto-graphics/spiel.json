@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "id": "foto-graphics",
+  "titel": "Foto Graphics",
+  "version": "0.1",
+  "von": "Dominik",
+  "spieler": [1, 2],
+  "runde": true,
+  "art": "Puzzle",
+  "controller": true,
+  "touch": true,
+  "handy": "handy.html",
+  "farbe": "#e0a800",
+  "abgeleitet_von": null,
+  "datum": "2026-12-25"
+}
