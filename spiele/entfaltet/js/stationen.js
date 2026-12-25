@@ -88,9 +88,10 @@ export const TEILE = [
 ];
 // Stationen aneinanderreihen und nummerieren
 function baue({ name, kann, ziel, st, frei, stuecke, auftakt, duo }) {
-  const s = { name, stuecke, auftakt, duo, BLOECKE: [[-16, -9, U, 9], [-9, 0, U, 0]], FLIESEN: [], STELLEN: [], RAST: [[0, 0]], HILFE: [], DINGE: [], folge: [...kann, ...st.filter(q => q.S).map(q => q.S)], start: kann.length, steigt: .7, sofort: !!frei, orte: [] }; let x = 0, y = 0;
+  const s = { name, stuecke, auftakt, duo, BLOECKE: [[-16, -9, U, 9], [-9, 0, U, 0]], FLIESEN: [], STELLEN: [], RAST: [[0, 0]], HILFE: [], DINGE: [], GRUBEN: [], folge: [...kann, ...st.filter(q => q.S).map(q => q.S)], start: kann.length, steigt: .7, sofort: !!frei, orte: [] }; let x = 0, y = 0;
   st.forEach((q, i) => {
     s.orte.push([q.n, x, y]); if (i) s.RAST.push([x + 1, y]); if (q.S) s.STELLEN.push({ x: x + 2, y, t: q.S }); s.HILFE.push([x + (q.S ? 2 : 0), x + q.b, q.H]);
+    if (q.grube) s.GRUBEN.push([x + q.grube[0], x + q.grube[1], y + q.grube[2]]);
     for (const [a, b, u, o, art] of q.B) s.BLOECKE.push([x + a, x + b, u === U ? U : u + y, o === T ? T : o + y, art]);
     for (const d of q.D) { const n = { ...d }; for (const k of ['x', 'x1', 'x2']) if (k in n) n[k] += x; for (const k of ['y', 'y1', 'y2', 'unten', 'oben']) if (k in n) n[k] += y; if (n.id) n.id = i + n.id; if (n.auf) n.auf = n.auf.map(a => i + a); if (n.oder) n.oder = i + n.oder; s.DINGE.push(n); }
     x += q.b; y += q.y || 0;
@@ -106,7 +107,7 @@ export const DUO = baue({ name: 'Zu zweit', kann: [], ziel: 'paar', duo: true, a
   { n: 'Türsteher', b: 26, S: beide('halbieren'), H: 'Einer hält den Schalter, der andere schlüpft klein hindurch und hält drüben den nächsten.', B: [boden(0, 26), dach(8, 13, .55)], D: [{ typ: 'platte', x1: 4, x2: 5.6, y: 0, id: 'a' }, { typ: 'platte', x1: 15.5, x2: 17.1, y: 0, id: 'b' }, tor(10, ['a'], { oder: 'b', h: .55, offen: .5 })] },
   { n: 'Huckepack', b: 20, y: 3, S: ['frosch', null], H: 'Rot springt als Frosch. Gelb macht sich klein und steigt vorher auf.', B: [boden(0, 11), boden(11, 20, 3)], D: [] },
   { n: 'Überfahrt', b: 36, S: [null, 'boot'], H: 'Gelb wird das Boot, Rot steigt ein. Unter dem Balken muss der Kopf runter.', B: [boden(0, 7), boden(7, 27, -6), boden(27, 36), dach(14, 19, .85)], D: [see(7, 27, -.3, -6)] },
-  { n: 'Abseilen', b: 24, H: 'Einer springt am Band hinunter auf den Schalter, der andere holt ihn wieder hoch.', B: [boden(0, 8), boden(8, 10.6, -5.4), boden(10.6, 24)], D: [{ typ: 'platte', x1: 8.5, x2: 10.1, y: -5.4, id: 'a' }, tor(14, ['a'], { bleibt: true })] },
+  { n: 'Abseilen', b: 24, grube: [8, 10.6, -2], H: 'Einer springt am Band hinunter auf den Schalter, der andere holt ihn wieder hoch.', B: [boden(0, 8), boden(8, 10.6, -5.4), boden(10.6, 24)], D: [{ typ: 'platte', x1: 8.5, x2: 10.1, y: -5.4, id: 'a' }, tor(14, ['a'], { bleibt: true })] },
   { n: 'An der Zunge', b: 27, S: ['himmel', null], H: 'Frosch und Greifer geben Rot eine Zunge. Erst am Ring hinüber, dann den kleinen Gelben holen.', B: [boden(0, 9), boden(16, 27)], D: [{ typ: 'ring', x: 12.6, y: 4.4 }] },
   { n: 'Schleudern', b: 28, H: 'Einer steht an der Kante. Der andere läuft zurück, bis das Band straff ist, und springt. Genau dann ziehen.', B: [boden(0, 12), boden(18, 28)], D: [] },
   { n: 'Drei Farben', b: 24, S: beide('umdrehen'), H: 'Rot trägt nur Rot, Gelb nur Gelb, Weiß jeden mit weißer Seite. Wer den anderen trägt, bestimmt die Farbe.', B: [boden(0, 5), boden(17.8, 24)], D: [{ typ: 'steg', x1: 6.2, x2: 9, y: 0, farbe: 'rot' }, { typ: 'steg', x1: 10.2, x2: 12.6, y: 0, farbe: 'weiss' }, { typ: 'steg', x1: 13.8, x2: 16.6, y: 0, farbe: 'gelb' }] },

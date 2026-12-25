@@ -31,7 +31,7 @@ export class Paar {
       // Angekommen ist es erst, wenn die Füße auf der Höhe des anderen sind, sonst fiele es an der Kante zurück
       if ((!c.ecke && l < .75 && ((Y < .05 && !(z.hoch > 0)) || !h.boden)) || z.t > 2.2) { q.vx *= .1; q.vy = Math.min(3, Math.max(q.vy, 0)); B.zug = null; return; }
       // Es geht dem Band nach. An einer Wand erst senkrecht, dann um die Ecke
-      const klebt = Math.abs(q.x - z.x) < .02 && Math.abs(X) > .05; z.x = q.x; if (klebt) { z.hoch = .1; z.r = Y > -.45 ? 1 : -1; } if ((z.hoch = (z.hoch || 0) - dt) > 0) { q.vy = 10 * z.r; q.vx = Math.sign(X) * 2; } else { q.vx = X / l * 13; q.vy = Y / l * 13 + .2; } return;
+      const klebt = Math.abs(q.x - z.x) < .02 && Math.abs(X) > .05; z.x = q.x; if (klebt) { z.hoch = .1; z.r = Y > -.45 ? 1 : -1; } if (z.r > 0 && q.y > c.y - .1) z.hoch = 0; if ((z.hoch = (z.hoch || 0) - dt) > 0) { q.vy = 10 * z.r; q.vx = Math.sign(X) * 2; } else { q.vx = X / l * 13; q.vy = Y / l * 13 + .2; } return;
     }
     // Straff: Wer steht oder sich festhält, hält den anderen. Sonst zieht es beide
     if (B.l < LANG) return; const haelt = (k, f) => (k.boden || k.zunge || k.steckt) && !f.boden && (k.zunge || k.steckt || k.gewicht >= f.gewicht); [a, b].forEach((k, i) => { if (!haelt(k, k.freund)) { k.seil = B.ende(i); if (!k.boden) k.boden0 = Math.max(k.boden0, k.y + 1); } });
@@ -58,6 +58,8 @@ export class Paar {
         const x = k.x; k.schritt(dt, ein[L.indexOf(k)] || RUHE); const r = k.freund; if (r.auf === k) { const nx = r.x + k.x - x, ny = k.y + k.m.h; if (r.frei(nx, ny)) { r.x = nx; r.y = ny; } else if (r.frei(r.x, ny)) r.y = ny; r.boden0 = Math.min(r.boden0, r.y); }
       }
     }
+    // Sitzen beide in einer Grube, aus der nur der andere helfen könnte, geht es am letzten Halt weiter
+    const G = this.strecke.GRUBEN?.find(([a, b, o]) => L.every(k => k.boden && k.x > a && k.x < b && k.y < o)); if ((this.fest = G ? (this.fest || 0) + dt : 0) > 2) { this.fest = 0; for (const k of L) k.ereignis.push('sturz'); }
     this.rast = Math.max(this.rast, Math.min(L[0].rast, L[1].rast));
   }
   get amZiel() { const Z = this.strecke.ziel; return this.leute.every(k => k.x > Z.x - 1.2 && k.y > Z.y - .5 && k.boden); }
