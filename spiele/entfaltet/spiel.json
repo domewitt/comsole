@@ -2,7 +2,7 @@
   "format": 1,
   "id": "entfaltet",
   "titel": "Entfaltet",
-  "version": "0.3",
+  "version": "0.4",
   "von": "Dominik",
   "spieler": [1, 1],
   "art": "Abenteuer",
@@ -10,5 +10,5 @@
   "touch": true,
   "farbe": "#b5301f",
   "abgeleitet_von": null,
-  "datum": "2026-12-24"
+  "datum": "2026-12-25"
 }

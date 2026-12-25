@@ -9,12 +9,12 @@ export function schiebe(o, dt, bl) {
 }
 export class Dinge {
   constructor(strecke) { this.plan = strecke.DINGE; this.bloecke = strecke.BLOECKE; this.zurueck(); }
-  zurueck() { this.zeit = 0; this.an = {}; this.l = this.plan.map(p => { const d = { ...p }; if (d.typ === 'kugel') Object.assign(d, { b: .4, h: .8, vx: 0, vy: 0, x0: d.x, y0: d.y, roll: 0, ruhe: 0 }); if (d.typ === 'block') Object.assign(d, { vx: 0, vy: 0, rad: false }); if (d.typ === 'tor') Object.assign(d, { p: 0, offen: d.offen ?? d.h - .1 }); if (d.typ === 'kolben') Object.assign(d, { t: 0, top: d.lo, fest: false }); if (d.typ === 'getriebe') d.dreh = 0; return d; }); }
+  zurueck() { this.zeit = 0; this.knalle = []; this.an = {}; this.l = this.plan.map(p => { const d = { ...p }; if (d.typ === 'kugel') Object.assign(d, { b: .4, h: .8, vx: 0, vy: 0, x0: d.x, y0: d.y, roll: 0, ruhe: 0 }); if (d.typ === 'block') Object.assign(d, { vx: 0, vy: 0, rad: false }); if (d.typ === 'tor') Object.assign(d, { p: 0, offen: d.offen ?? d.h - .1 }); if (d.typ === 'kolben') Object.assign(d, { t: 0, top: d.lo, fest: false }); if (d.typ === 'getriebe') d.dreh = 0; if (d.typ === 'klappe') Object.assign(d, { w: 1, v: 0, t: 0, gelenk: 0 }); if (d.typ === 'sensor' || d.typ === 'platte') d.t = 0; return d; }); }
   alle(typ) { return this.l.filter(d => d.typ === typ); }
   // Feste Kästen. wer: 'ding' passt durch Gitter und kennt keine Stege, sonst die Gestalt
   fest(wer, ohne) {
-    const r = []; for (const d of this.l) { if (d === ohne) continue; if (d.typ === 'tor' && !(d.gitter && wer === 'ding')) r.push([d.x1, d.x2, d.y + d.p, d.y + d.h + 1, 'tor', d]); else if (d.typ === 'kolben') r.push([d.x1, d.x2, d.y - 4, d.y + d.top, 'kolben', d]); else if (d.typ === 'block') r.push([d.x - d.b, d.x + d.b, d.y, d.y + d.h, 'block', d]); else if (d.typ === 'gitter' && wer !== 'ding') r.push([d.x1, d.x2, d.y1, d.y2, 'gitter', d]); else if (d.typ === 'steg' && wer !== 'ding' && (d.farbe === 'weiss') === (wer === 'weiss')) r.push([d.x1, d.x2, d.y - .16, d.y, 'steg', d]); }
-    if (this.brett && this.brett !== ohne) r.push(this.brett.kasten()); return r;
+    const r = []; for (const d of this.l) { if (d === ohne) continue; if (d.typ === 'tor' && !(d.gitter && wer === 'ding')) r.push([d.x1, d.x2, d.y + d.p, d.y + d.h + 1, 'tor', d]); else if (d.typ === 'kolben') r.push([d.x1, d.x2, d.y - 4, d.y + d.top, 'kolben', d]); else if (d.typ === 'block') r.push([d.x - d.b, d.x + d.b, d.y, d.y + d.h, 'block', d]); else if (d.typ === 'gitter' && wer !== 'ding') r.push([d.x1, d.x2, d.y1, d.y2, 'gitter', d]); else if (d.typ === 'steg' && wer !== 'ding' && (d.farbe === 'weiss') === (wer === 'weiss')) r.push([d.x1, d.x2, d.y - .16, d.y + (d.h || 0), 'steg', d]); else if (d.typ === 'bruch' && !d.weg) r.push([d.x1, d.x2, d.y, d.y + d.h, 'bruch', d]); else if (d.typ === 'klappe') { if (d.w > .35) r.push([d.x - .12, d.x + .12, d.y, d.y + d.l, 'klappe', d]); else r.push([d.x, d.x + d.l, d.y - .16, d.y, 'klappe', d]); } }
+    if (this.brett && this.brett !== ohne) r.push(...this.brett.kaesten()); return r;
   }
   // Alles, wogegen ein Ding stößt
   waende(ohne) { return this.bloecke.concat(this.fest('ding', ohne)); }
@@ -22,13 +22,28 @@ export class Dinge {
   richtung(w) { return w.per ? Math.max(-1, Math.min(1, Math.sin(this.zeit / w.per * Math.PI * 2 + .9) * 4)) : 1; }
   wasser(x, y) { return this.l.find(w => w.typ === 'wasser' && x > w.x1 && x < w.x2 && y < w.y + .02 && y > w.unten - .1); }
   schalte(id, j, k) { if (!!this.an[id] !== j) { this.an[id] = j; k.ereignis.push(j ? 'klick' : 'klack'); } }
-  schritt(dt, e, k, sn) {
-    this.zeit += dt; const m = k.m, liegt = sn.zu === 'liegt', drin = d => k.x + m.b > d.x1 + .01 && k.x - m.b < d.x2 - .01;
+  // Ein Knall schiebt alles in der Nähe. Dünnes Papier reißt, Sensoren und Klappen spüren ihn
+  knall(x, y, r, k, sn) {
+    this.knalle.push({ x, y, r, t: 0 }); k.ereignis.push('knall');
     for (const d of this.l) {
-      if (d.typ === 'platte') { const druck = (o, b = o.b) => o.x + b * .6 > d.x1 && o.x - b * .6 < d.x2 && Math.abs(o.y - d.y) < .35; this.schalte(d.id, druck(k, k.g === 'kette' ? 3 : m.b) && k.boden || this.l.some(o => (o.typ === 'kugel' || o.typ === 'block') && o !== k.last && druck(o)), k); }
+      if (d.typ === 'bruch' && !d.weg && Math.hypot(Math.max(d.x1 - x, 0, x - d.x2), Math.max(d.y - y, 0, y - d.y - d.h)) < r * .5) { d.weg = true; k.ereignis.push('bruch'); }
+      if (d.typ === 'sensor' && Math.hypot(d.x - x, d.y - y) < r) d.t = d.nach || .9; if (d.typ === 'klappe' && d.gelenk && Math.hypot(d.x - x, d.y + 1 - y) < r + 1) d.stoss = true;
+      if (d.typ === 'kugel' && k.last !== d) { const X = d.x - x, Y = d.y + .4 - y, l = Math.hypot(X, Y); if (l < r) { const s = 1.4 - l / r; d.vx += (X >= 0 ? 1 : -1) * 8 * s; d.vy += 4 * s; } }
+      if (d.typ === 'block' && d.rad && Math.abs(d.x - x) < r + d.b) d.vx += Math.sign(d.x - x) * 5;
+    }
+    if (sn.zu === 'liegt' && /faehre|schlepper/.test(sn.g) && Math.abs(sn.x - x) < r) sn.vx += Math.sign(sn.x - x) * 3;
+    const X = k.x - x, Y = k.y + .5 - y, l = Math.hypot(X, Y); if (k.g !== 'knaller' && l < r * .8 && l > .05) { const s = 13 * (1.1 - l / r); k.vx += X / l * s; k.vy = Math.max(k.vy, Y / l * s * .6 + 3); k.boden = false; k.flug = .3; k.hopp = true; }
+  }
+  schritt(dt, e, k, sn) {
+    this.zeit += dt; for (const q of this.knalle) q.t += dt; this.knalle = this.knalle.filter(q => q.t < .7); const m = k.m, liegt = sn.zu === 'liegt', drin = d => k.x + m.b > d.x1 + .01 && k.x - m.b < d.x2 - .01;
+    for (const d of this.l) {
+      if (d.typ === 'platte') { const druck = (o, b = o.b) => o.x + b * .6 > d.x1 && o.x - b * .6 < d.x2 && Math.abs(o.y - d.y) < .35; const an = druck(k, k.g === 'kette' ? 3 : m.b) && (k.boden || d.see && k.see) || this.l.some(o => (o.typ === 'kugel' || o.typ === 'block') && o !== k.last && druck(o)); d.t = an ? d.nach || 0 : d.t - dt; this.schalte(d.id, an || d.t > 0, k); }
+      else if (d.typ === 'sensor') { d.t -= dt; this.schalte(d.id, d.t > 0, k); }
+      else if (d.typ === 'griff') this.schalte(d.id, k.g === 'himmel' && Math.hypot(k.x - d.x, k.y + .3 - d.y) < .8 || liegt && sn.an === d, k);
+      else if (d.typ === 'klappe') this.klappe(d, dt, e, k, sn, liegt);
       else if (d.typ === 'ziel') { if (!this.an[d.id] && this.l.some(o => o.typ === 'kugel' && Math.hypot(o.x - d.x, o.y + o.b - d.y) < d.r + o.b)) this.schalte(d.id, true, k); }
       else if (d.typ === 'tor') {
-        let auf = d.auf?.every(i => this.an[i]), z = auf ? d.offen : 0, rauf = d.rauf || 6, runter = d.runter || 9; if (d.bleibt && auf) d.immer = true; if (d.immer) z = d.offen; if (d.takt) { const t = this.zeit % 2.1; z = t > 1.2 && t < 1.85 ? .62 : 0; rauf = 4; runter = 7; }
+        let auf = d.auf?.every(i => this.an[i]) || !!d.oder && this.an[d.oder], z = auf ? d.offen : 0, rauf = d.rauf || 6, runter = d.runter || 9; if (d.bleibt && auf) d.immer = true; if (d.immer) z = d.offen; if (d.takt) { const t = this.zeit % 2.1; z = t > 1.2 && t < 1.85 ? .62 : 0; rauf = 4; runter = 7; }
         // Was darunter klemmt, hält es offen
         let halt = 0; if (liegt && (sn.g === 's_keil' || sn.g === 's_saeule') && Math.abs(sn.y - d.y) < .1 && sn.x > d.x1 - 1 && sn.x < d.x2 + 1) { const H = sn.h, unter = sn.x > d.x1 && sn.x < d.x2; if (unter && d.p >= H - .06) { halt = H; if (d.schwer && sn.g === 's_keil' && d.p <= H + .02 && !auf) { sn.hol(k); k.ereignis.push('schwach'); halt = 0; } } else if (!unter && sn.g === 's_keil' && d.p >= H + .03) { sn.x = sn.x < d.x1 ? d.x1 + sn.b + .02 : d.x2 - sn.b - .02; halt = H; k.ereignis.push('klemmt'); } }
         d.p = z > d.p ? Math.min(z, d.p + rauf * dt) : Math.max(z, halt, d.p - runter * dt); if (drin(d) && k.y < d.y + d.h && k.y + m.h > d.y + d.p + .001 && k.y >= d.y - .3) { if (d.hart) k.ereignis.push('platt'); else d.p = Math.min(d.offen, k.y + m.h - d.y); }
@@ -38,17 +53,26 @@ export class Dinge {
     }
   }
   kugel(d, dt, k, sn, liegt) {
-    if (k.last === d) { d.x = k.x; d.y = k.y - .62; d.vx = k.vx; d.vy = k.vy; return; } const m = k.m; d.ruhe = Math.max(0, d.ruhe - dt); d.pause = Math.max(0, (d.pause || 0) - dt);
-    if ((k.g === 'fracht' || k.g === 'himmel') && !k.last && !d.rollt && !d.pause && Math.hypot(d.x - k.x, d.y + .4 - k.y - .1) < .85) { k.last = d; k.ereignis.push('klick'); return; }
+    if (k.last === d) { d.x = k.x; d.y = k.y + (k.g === 'kanone' ? .1 : k.g === 'lastrakete' ? .85 : -.02) + (k.g === 'himmel' ? .3 : 0); d.vx = k.vx; d.vy = k.vy; return; } const m = k.m; d.ruhe = Math.max(0, d.ruhe - dt); d.pause = Math.max(0, (d.pause || 0) - dt);
+    if ((k.g === 'himmel' || k.g === 'kanone' || k.g === 'lastrakete' && k.zuend > 0) && !k.last && !d.rollt && !d.pause && Math.hypot(d.x - k.x, d.y + .4 - k.y - .1) < (k.g === 'himmel' ? .85 : 1.2)) { k.last = d; k.ereignis.push('klick'); return; }
     d.vy = Math.max(d.vy - 10 * dt, -12); if (d.rollt && d.boden && !d.ruhe) d.vx = zu(d.vx, d.rollt, 30 * dt); else if (d.boden && !d.rollt) d.vx = zu(d.vx, 0, 1.1 * dt);
     // Anschubsen
     if (!d.rollt && !d.gezogen && Math.abs(d.x - k.x) < d.b + m.b && k.y < d.y + d.h - .1 && k.y + m.h > d.y + .05) { const s = Math.sign(d.x - k.x) || 1; if (k.vx * s > .2) d.vx = s * Math.max(d.vx * s, Math.abs(k.vx) * 1.12); }
-    // Ein Winkel lenkt nach oben, was schnell genug ankommt
-    if (liegt && sn.g === 's_winkel' && !d.ruhe && Math.abs(d.vx) > 1.5 && (d.vx > 0) === (sn.f > 0) && Math.abs(d.x - sn.x) < .3 && Math.abs(d.y - sn.y) < .4) { d.x = sn.x; d.vy = Math.abs(d.vx); d.vx = 0; d.ruhe = 2.2; d.boden = false; k.ereignis.push('klick'); }
+    if (liegt && sn.an === d) { d.vx = d.vy = 0; return; } if ((d.scharf = (d.scharf || 0) - dt) > 0) for (const q of this.l) if (q.typ === 'bruch' && !q.weg && d.x + .55 > q.x1 && d.x - .55 < q.x2 && d.y < q.y + q.h && d.y + .8 > q.y) { q.weg = true; k.ereignis.push('bruch'); }
+    // Ein Keil lenkt nach oben, was schnell genug ankommt
+    if (liegt && sn.g === 's_keil' && !d.ruhe && Math.abs(d.vx) > 1.5 && (d.vx > 0) === (sn.f > 0) && Math.abs(d.x - sn.x) < .3 && Math.abs(d.y - sn.y) < .4) { d.x = sn.x; d.vy = Math.abs(d.vx); d.vx = 0; d.ruhe = 2.2; d.boden = false; k.ereignis.push('klick'); }
+    // Kugeln schwimmen, kommen aber allein nicht wieder heraus
+    const see = this.wasser(d.x, d.y); if (see && !(this.brett && Math.abs(d.x - this.brett.x) < 1.2 && d.y > see.y - .2)) { d.vy += ((see.y - .35 - d.y) * 30 - d.vy * 6 + 10) * dt; if ((d.nass = (d.nass || 0) + dt) > 3.5) { Object.assign(d, { x: d.x0, y: d.y0 + .5, vx: 0, vy: 0, nass: 0 }); k.ereignis.push('platsch'); return; } } else d.nass = 0;
     const v = d.x; schiebe(d, dt, this.waende(d)); d.roll -= (d.x - v) / d.b; d.gezogen = false; if (d.y < -8 || d.y < d.y0 - 11) Object.assign(d, { x: d.x0, y: d.y0, vx: 0, vy: 0, ruhe: 0 });
   }
+  // Eine Klappe steht hoch. Mit Scharnier fällt sie um, wenn man sie anstößt, und schwingt zurück. Der Antrieb hält sie unten
+  klappe(d, dt, e, k, sn, liegt) {
+    d.gelenk = liegt && /scharnier|antrieb/.test(sn.g) && Math.abs(sn.x - d.x) < 1.1 && Math.abs(sn.y - d.y) < .4 ? sn.g === 's_antrieb' ? 2 : 1 : 0; const nah = Math.abs(d.x - k.x) < k.m.b + .2 && e.x > 0 && k.y < d.y + d.l && k.y > d.y - .2 && d.w > .9;
+    if (nah && !d.gelenk) k.klemmt = .2; if (d.gelenk === 1 && (nah || d.stoss) && !d.schwer && d.t <= 0) d.t = 2.5; d.stoss = false; if (d.gelenk === 1 && nah && d.schwer) k.klemmt = .2; d.t -= dt;
+    const zuBoden = d.gelenk === 2 || (d.gelenk && d.t > 0), alt = d.w; d.w = Math.max(0, Math.min(1, d.w + (zuBoden ? -2.4 : 1.2) * dt)); if (alt > 0 && !d.w) k.ereignis.push('wumm'); if (alt < 1 && d.w === 1) k.ereignis.push('klack');
+  }
   block(d, dt, e, k, sn) {
-    const m = k.m, w = this.waende(d), s = Math.sign(d.x - k.x), nah = Math.abs(Math.abs(d.x - k.x) - d.b - m.b) < .07 && k.y < d.y + d.h - .05 && k.y + m.h > d.y + .1; if (d.rad) d.vx = nah && e.x === s ? zu(d.vx, s * 2.4, 9 * dt) : zu(d.vx, 0, 1.6 * dt); else d.vx = 0;
+    const m = k.m, w = this.waende(d), s = Math.sign(d.x - k.x), nah = Math.abs(Math.abs(d.x - k.x) - d.b - m.b) < .07 && k.y < d.y + d.h - .05 && k.y + m.h > d.y + .1; if (d.rad && d.motor > 0) { d.motor -= dt; if (d.motor < 4.6) d.vx = d.f * 3; } else if (d.rad) d.vx = nah && e.x === s ? zu(d.vx, s * 2.4, 9 * dt) : zu(d.vx, 0, 1.6 * dt); else d.vx = 0;
     if (nah && e.x === s && !d.rad && k.boden) k.stemmt = .2; d.vy = Math.max(d.vy - 20 * dt, -14); const war = d.boden, y = d.vy; schiebe(d, dt, w); if (!war && d.boden && y < -3) { k.ereignis.push('wumm'); if (d.rad) { d.rad = false; sn.hol(k); } }
   }
 }
