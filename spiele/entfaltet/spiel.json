@@ -2,7 +2,7 @@
   "format": 1,
   "id": "entfaltet",
   "titel": "Entfaltet",
-  "version": "0.13",
+  "version": "0.14",
   "von": "Dominik",
   "spieler": [1, 2],
   "runde": true,

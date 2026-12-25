@@ -10,10 +10,10 @@ const BOOT = { boot: 1.3, bootklein: 1.1, motorboot: 5, segelboot: 1, uboot: 1 }
 // Dinge haben keine Beine: Am Boden bleiben sie liegen und rutschen nur aus
 export const LAHM = /^(flieger|rakete|lastrakete|pfeil|propeller|boot|bootklein|motorboot|segelboot|uboot|knaller|kanone)$/;
 export class Koerper {
-  constructor(strecke = STRECKEN[0], dinge = null) { this.strecke = strecke; this.gast = !!dinge; this.dinge = dinge || new Dinge(strecke); if (!dinge) this.dinge.leute = [this]; this.freund = this.auf = null; this.stuecke = Array.from({ length: strecke.stuecke || 1 }, () => new Schnipsel()); if (!dinge) this.dinge.stuecke = this.stuecke; this.wahl = 0; this.folgeNr = 0; this.fliesen = strecke.FLIESEN.map(f => ({ ...f, t: 0, vy: 0, dy: 0 })); this.rast = 0; this.kette = []; this.g = 'mensch'; this.setze(...strecke.RAST[0]); }
+  constructor(strecke = STRECKEN[0], dinge = null) { this.strecke = strecke; this.gast = !!dinge; this.dinge = dinge || new Dinge(strecke); if (!dinge) this.dinge.leute = [this]; this.farbe = 'rot'; this.freund = this.auf = null; this.stuecke = Array.from({ length: strecke.stuecke || 1 }, () => new Schnipsel()); if (!dinge) this.dinge.stuecke = this.stuecke; this.wahl = 0; this.folgeNr = 0; this.fliesen = strecke.FLIESEN.map(f => ({ ...f, t: 0, vy: 0, dy: 0 })); this.rast = 0; this.kette = []; this.g = 'mensch'; this.setze(...strecke.RAST[0]); }
   // Nur ich zurück zum Halt, die Welt bleibt, wie sie ist (zu zweit)
   heim(x, y) { const g = this.gast; this.gast = true; this.setze(x, y); this.gast = g; this.auf = null; }
-  setze(x, y) { Object.assign(this, { x, y, vx: 0, vy: 0, boden: true, luft: 0, puffer: 0, blick: 1, roll: 0, steckt: false, schuss: 0, munter: true, brennt: 0, zuend: 0, benommen: 0, quatsch: 0, boden0: y, ereignis: [], zeit: this.zeit || 0, flattert: false, last: null, zunge: null, sitzt: null, nass: false, nassZeit: 0, triefend: false, flug: 0, ruhe: 0, stemmt: 0, gespannt: false, wucht: 0 }); if (!this.gast) this.dinge.zurueck(); this.stuecke.forEach(s => s.weg()); this.halb = null; this.kette = []; this.g = 'mensch'; this.fliesen.forEach(f => { f.t = f.vy = f.dy = 0; }); }
+  setze(x, y) { Object.assign(this, { x, y, vx: 0, vy: 0, boden: true, luft: 0, puffer: 0, blick: 1, roll: 0, steckt: false, schuss: 0, munter: true, brennt: 0, zuend: 0, benommen: 0, quatsch: 0, boden0: y, ereignis: [], zeit: this.zeit || 0, flattert: false, last: null, zunge: null, sitzt: null, nass: false, nassZeit: 0, triefend: false, flug: 0, ruhe: 0, stemmt: 0, gespannt: false, wucht: 0 }); this.seil = null; if (!this.gast) this.dinge.zurueck(); this.stuecke.forEach(s => s.weg()); this.halb = null; this.kette = []; this.g = 'mensch'; this.fliesen.forEach(f => { f.t = f.vy = f.dy = 0; }); }
   get m() { return GESTALT[this.g]; }
   get klein() { return /klein/.test(this.g); }
   // Der Schnipsel, um den es gerade geht: der in der Hand, sonst der zuletzt benutzte
@@ -29,7 +29,7 @@ export class Koerper {
   }
   // Einen bestimmten Schnipsel zurückholen. Der Fernzünder zündet dabei erst
   ruf(i) { const s = this.stuecke[i]; if (s && s.zu !== 'weg' && s.zu !== 'hand') { this.wahl = i; s.druck(this, this.dinge); } }
-  alle() { const BLOECKE = this.strecke.BLOECKE.concat(this.dinge.fest(this.g)); return this.fliesen.some(f => f.t < .16) ? BLOECKE.concat(this.fliesen.filter(f => f.t < .16).map(f => [f.x, f.x + 1, f.y - .12, f.y, 'fliese', f])) : BLOECKE; }
+  alle() { const BLOECKE = this.strecke.BLOECKE.concat(this.dinge.fest(this.g, null, this.farbe)); return this.fliesen.some(f => f.t < .16) ? BLOECKE.concat(this.fliesen.filter(f => f.t < .16).map(f => [f.x, f.x + 1, f.y - .12, f.y, 'fliese', f])) : BLOECKE; }
   frei(x, y, m = this.m) { return !this.alle().some(b => x + m.b > b[0] + .001 && x - m.b < b[1] - .001 && y + m.h > b[2] + .001 && y < b[3] - .001); }
   // Platz für eine neue Gestalt suchen, notfalls ein Stück rücken
   platz(g) { const m = GESTALT[g], alt = this.m, r = Math.max(0, m.b - alt.b) + .02; for (const dy of [0, alt.h - m.h, .15, .3]) for (const dx of [0, r, -r]) if (this.frei(this.x + dx, this.y + dy, m)) return [this.x + dx, this.y + dy]; return null; }
@@ -65,7 +65,8 @@ export class Koerper {
     if (LAHM.test(g) && this.boden && e.x && !(BOOT[g] && this.dinge.wasser(this.x, this.y))) { if ((this.lahm = (this.lahm || 0) + dt) > .5) { this.lahm = -5; this.ereignis.push('lahm'); } } else if (this.lahm > 0) this.lahm = 0;
     const see = this.dinge.wasser(this.x, this.y), [wx, wy] = this.dinge.wind(this.x, this.y + .3); this.nass = !!see && !BOOT[g]; this.see = !!see; this.segel = wx;
     if (e.x && !this.zunge && !FLUG.test(g) && g !== 'pfeil' && g !== 'kranich' && g !== 'kranichklein') this.blick = Math.sign(e.x);
-    if (LAUF[g]) { const [v, s, z] = LAUF[g]; if (!this.flug) this.vx = zu(this.vx, e.x * v, (this.boden ? z : z * .5) * dt); if (kann && s) los(s); if (this.vy > 3 && !e.sprung && !FROSCH.test(g) && !this.hopp && !this.flug) this.vy -= 22 * dt; }
+    if (LAUF[g]) { const [v, s, z] = LAUF[g]; // Wer am Band hängt, pendelt und kann Schwung holen
+      this.haengt = this.seil && !this.boden ? .15 : Math.max(0, (this.haengt || 0) - dt); if (this.haengt && !this.boden) this.vx = this.vx * (1 - .4 * dt) + e.x * 7 * dt; else if (!this.flug) this.vx = zu(this.vx, e.x * v, (this.boden ? z : z * .5) * dt); if (kann && s) los(s); if (this.vy > 3 && !e.sprung && !FROSCH.test(g) && !this.hopp && !this.flug) this.vy -= 22 * dt; }
     if (g === 'zungenfrosch') {
       const z = this.zunge; if (z?.freund) { // Den kleinen Mitspieler heranziehen, auch über eine Kante hinauf
         const q = z.kugel, X = this.x - q.x, Y = this.y + .55 - q.y, l = Math.hypot(X, Y) || 1; if (l < .5 || (z.t -= dt) < 0 || q.g !== 'klein') { this.zunge = null; q.vx = 0; q.vy = Math.min(q.vy, 2); } else { q.auf = null; q.boden = false; q.flug = .06; q.hopp = true; q.vx = X / l * 9; q.vy = Y / l * 9 + .4; if (Y > .3 && Math.abs(X) < 1.2) q.vy = 7; } }
@@ -101,7 +102,7 @@ export class Koerper {
     // Die Harpune zieht mich hinterher
     const zug = this.stuecke.find(s => s.zieht); if (zug) { const X = zug.x - zug.f * .45 - this.x, Y = zug.y - .5 - this.y, l = Math.hypot(X, Y) || 1; fall = 0; this.vx = X / l * 15; this.vy = Y / l * 15; this.boden = false; if (l < .5 || (zug.zieht += dt) > 1.6 || (zug.zieht > 1.15 && Math.abs(this.x - this.zx) < .02)) { this.vy = 6.5; this.vx = zug.f * 7; this.flug = .25; this.hopp = true; zug.hol(this); this.ereignis.push('sprung'); } this.zx = this.x; }
     this.vy = Math.max(this.vy - fall * dt, -17);
-    if (this.zunge?.l) { const z = this.zunge, X = this.x + this.vx * dt - z.x, Y = this.y + .4 + this.vy * dt - z.y, l = Math.hypot(X, Y); if (l > z.l) { const nx = X / l, ny = Y / l, v = this.vx * nx + this.vy * ny; if (v > 0) { this.vx -= v * nx; this.vy -= v * ny; } const zug = Math.min(6, (l - z.l) * 20); this.vx -= nx * zug * dt * 8; this.vy -= ny * zug * dt * 8; } }
+    for (const z of [this.zunge, this.seil]) if (z?.l) { const X = this.x + this.vx * dt - z.x, Y = this.y + .4 + this.vy * dt - z.y, l = Math.hypot(X, Y); if (l > z.l) { const nx = X / l, ny = Y / l, v = this.vx * nx + this.vy * ny; if (v > 0) { this.vx -= v * nx; this.vy -= v * ny; } const zug = Math.min(6, (l - z.l) * 20); this.vx -= nx * zug * dt * 8; this.vy -= ny * zug * dt * 8; } }
     // Erst seitlich, dann senkrecht
     const m = this.m, bl = this.alle(), nx = this.x + this.vx * dt, stoss = bl.find(b => nx + m.b > b[0] + .001 && nx - m.b < b[1] - .001 && this.y + m.h > b[2] + .001 && this.y < b[3] - .001);
     if (!stoss) this.x = nx; else if ((this.boden || stoss[4] === 'stufe') && stoss[3] - this.y < (stoss[4] === 'stufe' && !LAHM.test(g) ? .75 : .13) && this.frei(nx, stoss[3])) { this.y = stoss[3]; this.x = nx; }
@@ -111,7 +112,7 @@ export class Koerper {
     if (F && F.auf !== this && F.g !== 'quatsch' && this.vy <= 0 && Math.abs(F.x - this.x) < Math.max(.3, F.m.b) + m.b * .6) { const o = F.y + F.m.h; t.push([F.x - .3, F.x + .3, F.y, o > this.y && o - this.y < .22 ? this.y : o, 'freund', F]); }
     if (this.vy <= 0) { const u = t.filter(b => b[3] <= this.y + .03 && b[3] >= ny - .001).sort((a, b) => b[3] - a[3])[0]; const sn = this.vy < -1 && this.stuecke.find(s => s.zu === 'liegt' && s.g === 's_feder' && Math.abs(this.x - s.x) < .6 && this.y >= s.y + .3 && ny <= s.y + .45), feder = !!sn; if (feder) { this.y = Math.max(this.y, sn.y + .45); this.vy = 9 + .75 * (LAUF[g]?.[1] || 4); this.hopp = true; this.munter = true; sn.wipp = 1; this.ereignis.push('feder'); } else if (u && u[4] === 'sprung' && this.puffer > 0 && this.vy < -3) { this.y = u[3]; this.vy = Math.min(17, 2.6 - this.vy); this.hopp = true; this.puffer = 0; this.munter = true; u[5].wipp = 1; this.ereignis.push('feder'); } else if (u) { this.schuss = 0; if (!war && this.vy < -3.5) this.ereignis.push('landung'); this.y = u[3]; if (u[4] === 'freund') this.auf = F; this.wucht = -this.vy; this.vy = 0; this.boden = true; this.munter = true; if (u[4] !== 'freund') this.boden0 = this.y; for (const b of t) if (b[5] && b[3] === u[3] && b[4] === 'fliese' && !b[5].t) { b[5].t = .0001; this.ereignis.push('bricht'); } } else this.y = ny; }
     else { const d = t.find(b => b[2] >= this.y + m.h - .03 && b[2] <= ny + m.h); if (d) { this.y = d[2] - m.h; this.vy = 0; this.brennt = 0; } else this.y = ny; }
-    for (const f of this.fliesen) if (f.t) { f.t += dt; if (f.t > .16) { f.vy -= 16 * dt; f.dy += f.vy * dt; } }
+    if (!this.gast) for (const f of this.fliesen) if (f.t) { f.t += dt; if (f.t > .16) { f.vy -= 16 * dt; f.dy += f.vy * dt; } }
     if (this.boden && !this.auf) this.strecke.RAST.forEach(([x, y], i) => { if (i > this.rast && this.x > x - .8 && this.x < x + 7 && Math.abs(this.y - y) < .4) this.rast = i; }); if (this.y < this.boden0 - 10 || this.y < -7) this.ereignis.push('sturz');
   }
 }

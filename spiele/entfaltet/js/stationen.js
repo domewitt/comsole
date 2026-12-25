@@ -99,14 +99,17 @@ function baue({ name, kann, ziel, st, frei, stuecke, auftakt, duo }) {
 }
 export const NEUE = TEILE.map(baue);
 // ZU ZWEIT: Jeder lernt eigene Falten, Rot zuerst, dann Gelb. Allein kommt hier niemand weiter.
-// Erst aufeinander steigen, dann füreinander halten, tragen, fahren, ziehen, werfen. Und am Ende ein Blatt werden.
+// Erst aufeinander steigen, dann füreinander halten, tragen, fahren, ziehen, abseilen, schleudern, umdrehen. Und am Ende ein Blatt werden.
 const beide = t => [t, t];
 export const DUO = baue({ name: 'Zu zweit', kann: [], ziel: 'paar', duo: true, auftakt: 'Allein ist die Kante zu hoch. Stellt euch aufeinander.', st: [
   { n: 'Räuberleiter', b: 24, H: 'Einer springt dem anderen auf den Kopf und von dort hinauf. Der Schalter oben öffnet unten das Tor.', B: [boden(0, 24), [9, 18, 1.35, 1.75]], D: [{ typ: 'platte', x1: 13, x2: 14.6, y: 1.75, id: 'a' }, tor(11, ['a'], { h: 1.35, bleibt: true, oben: 1.75 })] },
   { n: 'Türsteher', b: 26, S: beide('halbieren'), H: 'Einer hält den Schalter, der andere schlüpft klein hindurch und hält drüben den nächsten.', B: [boden(0, 26), dach(8, 13, .55)], D: [{ typ: 'platte', x1: 4, x2: 5.6, y: 0, id: 'a' }, { typ: 'platte', x1: 15.5, x2: 17.1, y: 0, id: 'b' }, tor(10, ['a'], { oder: 'b', h: .55, offen: .5 })] },
   { n: 'Huckepack', b: 20, y: 3, S: ['frosch', null], H: 'Rot springt als Frosch. Gelb macht sich klein und steigt vorher auf.', B: [boden(0, 11), boden(11, 20, 3)], D: [] },
   { n: 'Überfahrt', b: 36, S: [null, 'boot'], H: 'Gelb wird das Boot, Rot steigt ein. Unter dem Balken muss der Kopf runter.', B: [boden(0, 7), boden(7, 27, -6), boden(27, 36), dach(14, 19, .85)], D: [see(7, 27, -.3, -6)] },
+  { n: 'Abseilen', b: 24, H: 'Einer springt am Band hinunter auf den Schalter, der andere holt ihn wieder hoch.', B: [boden(0, 8), boden(8, 10.6, -5.4), boden(10.6, 24)], D: [{ typ: 'platte', x1: 8.5, x2: 10.1, y: -5.4, id: 'a' }, tor(14, ['a'], { bleibt: true })] },
   { n: 'An der Zunge', b: 27, S: ['himmel', null], H: 'Frosch und Greifer geben Rot eine Zunge. Erst am Ring hinüber, dann den kleinen Gelben holen.', B: [boden(0, 9), boden(16, 27)], D: [{ typ: 'ring', x: 12.6, y: 4.4 }] },
+  { n: 'Schleudern', b: 28, H: 'Einer steht an der Kante. Der andere läuft zurück, bis das Band straff ist, und springt. Genau dann ziehen.', B: [boden(0, 12), boden(18, 28)], D: [] },
+  { n: 'Drei Farben', b: 24, S: beide('umdrehen'), H: 'Rot trägt nur Rot, Gelb nur Gelb, Weiß jeden mit weißer Seite. Wer den anderen trägt, bestimmt die Farbe.', B: [boden(0, 5), boden(17.8, 24)], D: [{ typ: 'steg', x1: 6.2, x2: 9, y: 0, farbe: 'rot' }, { typ: 'steg', x1: 10.2, x2: 12.6, y: 0, farbe: 'weiss' }, { typ: 'steg', x1: 13.8, x2: 16.6, y: 0, farbe: 'gelb' }] },
   { n: 'Rückstoß', b: 22, y: 4.8, S: [null, 'knaller'], H: 'Gelb wird der Knaller, Rot stellt sich darauf. Danach holt die Zunge den kleinen Gelben nach.', B: [boden(0, 12), boden(12, 22, 4.8)], D: [] },
   { n: 'Ein Blatt aus zweien', b: 54, y: 9, S: ['flieger', 'sicke'], H: 'Stellt euch zusammen. Rot faltet den Flieger, Gelb gibt die Sicke dazu. Rot lenkt, Gelb schlägt mit Springen.', B: [boden(0, 10), boden(44, 54, 9)], D: [] },
   { n: 'Alles zusammen', b: 92, y: 13, H: 'Fahren, werfen, ziehen, halten und zum Schluss fliegen. Ihr könnt das alles schon.', B: [boden(0, 6), boden(6, 20, -6), boden(20, 30), boden(30, 52, 4.8), boden(80, 92, 13), dach(11, 15, .85), dach(36, 41, 5.35)], D: [see(6, 20, -.3, -6), { typ: 'platte', x1: 32.6, x2: 34.2, y: 4.8, id: 'a' }, { typ: 'platte', x1: 43, x2: 44.6, y: 4.8, id: 'b' }, tor(38, ['a'], { oder: 'b', y: 4.8, h: .55, offen: .5 })] }
