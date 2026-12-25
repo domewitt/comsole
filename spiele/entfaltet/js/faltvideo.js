@@ -72,33 +72,25 @@ const ecken = r => [[r, r], [-r, r], [-r, -r], [r, -r]], greifer = { name: 'Grei
   ['Falte die vier neuen Ecken wieder zur Mitte.', falte([.5, -2], [.5, 2], [1, 0]), falte([-2, .5], [2, .5], [0, 1]), falte([-.5, -2], [-.5, 2], [-1, 0]), falte([-2, -.5], [2, -.5], [0, -1])],
   ['Knicke es einmal längs und einmal quer, damit es beweglich wird.', knick([0, -2], [0, 2], [1, 0], { hinten: true }), knick([-2, 0], [2, 0], [0, 1], { hinten: true })],
   ['Schieb deine Finger von hinten in die vier Taschen und drück sie zusammen. Jetzt schnappt er.', { ...raum([...beide([[[[0, 0], [.5, 0], [.5, .5], [0, .5]], [[0, -.42], [.42, -.02], [.17, .56], [0, .16]], 1, 'innen']]), ...beide([[[[0, 0], [.5, 0], [.5, -.5], [0, -.5]], [[0, -.42], [.42, -.02], [.24, .4], [0, -.06]], 1, 'aussen']])]), dunkel: 'innen' }] ], ende: 'himmel' };
-// Alle Videos nach Gestalt. Die Gegenstände kommen in faltfilme.js dazu
-export const VIDEOS = { kranich, frosch, flieger, boot, himmel: greifer };
-export { raum, rechteck, falte, knick, wende, lege, beide };
 
-// Papier biegen: ein Streifen aus geraden Stücken (stuecke: Längen), der sich an jedem Knick dreht (von, nach: Winkel in Grad).
-// seite: 1 rot oben, -1 weiß oben, 2 beide Seiten rot (doppelt gelegter Streifen), innen etwas dunkler.
-// So entstehen Ringe, Röhren, Federn und Treppen. Das Papier wird dabei nie gedehnt. Der Blick kippt langsam zur Seite
-function biege(o, t) {
-  const B = o.breite / 2, kipp = (o.kippVon || 0) + ((o.kipp ?? 1.1) - (o.kippVon || 0)) * t, W = o.nach.map((n, i) => ((o.von?.[i] ?? 0) * (1 - t) + n * t) * PI / 180), P = [[0, 0]]; let w = -W.reduce((s, q) => s + q, 0) / 2; if (o.start != null) w += (o.start * PI / 180 - w) * t; o.stuecke.forEach((s, i) => { const [x, z] = P[i]; P.push([x + cos(w) * s, z + sin(w) * s]); w += W[i] || 0; });
-  const mx = (min(...P.map(p => p[0])) + max(...P.map(p => p[0]))) / 2, mz = (min(...P.map(p => p[1])) + max(...P.map(p => p[1]))) / 2, X = ([x, z], b) => [x - mx + b * sin(kipp) * (o.schraeg ?? .45), b * cos(kipp) + (z - mz) * sin(kipp)], tief = [], v = o.seite || -1;
-  o.stuecke.forEach((_, i) => { const a = P[i], b = P[i + 1], p = [X(a, -B), X(b, -B), X(b, B), X(a, B)]; const vorn = flaeche(p) >= 0; tief.push({ f: { p, v: v === 2 ? 1 : vorn ? v : -v, e: 'form', dunkel: v === 2 && vorn ? 9 * min(1, t * 2) : 0 }, t: ((a[1] + b[1]) / 2 - mz) * cos(kipp) }); });
-  return tief.sort((a, b) => a.t - b.t).map(q => q.f);
-}
-const form = (stuecke, nach, breite, mehr = {}) => ({ art: 'form', stuecke, nach, breite, dauer: 2.6, ...mehr }), neu = l => ({ art: 'neu', l, dauer: 1.1 }), schnitt = (a, b, namen) => ({ art: 'schnitt', a, b, namen, dauer: .9 });
-// Eine Figur aus dem Blatt schneiden, und fertige Teile zusammensetzen. teile: [welches Teil, x, y, Größe, Drehung in Grad, gespiegelt]
-// Teil: 'n' das eben gefaltete, 'v' das davor, sonst die Nummer
-const ausschnitt = p => ({ art: 'ausschnitt', p, dauer: 2 }), setze = (...teile) => ({ art: 'setze', teile, dauer: 1.8 });
-export { form, neu, schnitt, ausschnitt, setze };
+// ---- Knaller, Kahn und Papierballon
+const senk = x => [[x, -3], [x, 3]], waag = y => [[-3, y], [3, y]], film = (name, start, ...schritte) => ({ name, blatt: start, schritte });
+const knaller = film('Knaller', () => rechteck(1.4, 1), ['Nimm ein Rechteck. Knicke es längs und quer und öffne es wieder.', knick(...waag(0), [0, 1]), knick(...senk(0), [1, 0])], ['Falte alle vier Ecken zur Mittellinie.', ...[[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([a, b]) => falte([a * 1.4, 0], [a * .4, b], [a * 1.4, b], { dauer: .9 }))], ['Falte es längs in der Mitte zusammen.', falte(...waag(0), [0, -1])], ['Falte die beiden langen Spitzen zur Mitte, bis sie sich an der Mittellinie treffen.', falte([0, 0], [1, 1], [1.4, 0]), falte([0, 0], [-1, 1], [-1.4, 0])], ['Klapp ihn in der Mitte nach hinten zusammen.', falte(...senk(0), [-1, 0], { hinten: true })], ['Fass ihn an den beiden langen Spitzen und schlag ihn schnell nach unten. Knall!']);
+const kahn = film('Kahn', () => rechteck(1.5, .9), ['Nimm ein Rechteck. Knicke es längs in der Mitte und öffne es wieder.', knick(...waag(0), [0, 1])], ['Falte beide langen Kanten zur Mitte.', falte(...waag(-.45), [0, -.9]), falte(...waag(.45), [0, .9])], ['Falte alle vier Ecken schräg nach innen.', ...[[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([a, b]) => falte([a * 1.5, 0], [a * 1.05, b * .45], [a * 1.5, b * .45], { dauer: .8 }))], ['Falte die langen Kanten noch einmal zur Mitte.', falte(...waag(-.225), [0, -.45]), falte(...waag(.225), [0, .45])], ['Öffne die Mitte mit den Daumen und stülp alles um. So entsteht ein flacher Kahn, der viel trägt.', { ...raum([[[[-1.5, 0], [1.5, 0], [1.05, .225], [-1.05, .225]], [[-1.4, .12], [1.4, .12], [.95, .3], [-.95, .3]], 1, 'innen'], [[[-1.5, 0], [1.5, 0], [1.05, .0], [-1.05, .0]], [[-1.4, .12], [1.4, .12], [.95, -.06], [-.95, -.06]], 1, 'innen'], [[[-1.5, 0], [-1.05, 0], [1.05, 0], [1.5, 0], [1.05, -.225], [-1.05, -.225]], [[-1.4, .12], [-.95, -.06], [.95, -.06], [1.4, .12], [1, -.3], [-1, -.3]], 1, 'wand']]), dunkel: 'innen' }]);
+const hinauf = [falte([.5, -.5], [0, -1], [1, -1], { wer: ['vr', 'v'], aussen: true, dauer: 1 }), falte([-.5, -.5], [0, -1], [-1, -1], { wer: ['vl', 'v'], aussen: true, dauer: 1 })];
+const ballon = film('Papierballon', () => rechteck(1, 1), ['Knicke ein Quadrat über beide Diagonalen und einmal quer. Öffne es wieder.', knick([-1, -1], [1, 1], [-1, 1]), knick([-1, 1], [1, -1], [1, 1]), knick(...waag(0), [0, 1], { hinten: true })],
+  ['Drück die Seiten nach innen und leg es flach. Es wird ein Dreieck.', lege(null, [[[[0, 0], [-1, -1], [1, -1]], [[0, 0], [-1, -1], [1, -1]], -1, 'h'], ...beide([[[[0, 0], [1, 0], [1, -1]], [[0, 0], [0, -1], [1, -1]], -1, 'h'], [[[0, 0], [1, 0], [1, 1]], [[0, 0], [0, -1], [1, -1]], -1, 'v']]), [[[0, 0], [-1, 1], [0, 1]], [[0, 0], [-1, -1], [0, -1]], -1, 'vl'], [[[0, 0], [1, 1], [0, 1]], [[0, 0], [1, -1], [0, -1]], -1, 'vr']])],
+  ['Falte die beiden vorderen Spitzen nach oben.', ...hinauf],
+  ['Dreh es um und falte auch dort die Spitzen nach oben.', wende, falte([.5, -.5], [0, -1], [1, -1], { wer: ['h', 'v'], aussen: true, dauer: 1 }), falte([-.5, -.5], [0, -1], [-1, -1], { wer: ['h', 'v'], aussen: true, dauer: 1 })],
+  ['Falte die Seitenecken zur Mitte und steck die losen Zipfel in die Taschen.', falte(...senk(.25), [1, 0], { aussen: true }), falte(...senk(-.25), [-1, 0], { aussen: true })],
+  ['Blas in das kleine Loch. Er geht auf wie ein Würfel.', { ...raum([[[[0, 0], [.25, -.25], [0, -.5], [-.25, -.25]], [[0, -.09], [.354, -.29], [0, -.5], [-.354, -.29]], 1, 'oben'], [[[-.25, -.25], [0, -.5], [0, -1], [-.25, -.75]], [[-.354, -.29], [0, -.5], [0, -.91], [-.354, -.7]], 1, 'links'], [[[.25, -.25], [0, -.5], [0, -1], [.25, -.75]], [[.354, -.29], [0, -.5], [0, -.91], [.354, -.7]], 1, 'rechts']]), dunkel: 'rechts' }]);
+export const VIDEOS = { kranich, frosch, flieger, boot, greifer, knaller, kahn, ballon };
+// Nur klassisches Origami hat ein Video. Kleine Ausgaben werden genauso gefaltet, nur aus einem kleineren Blatt
+const ZU = { kranich: 'kranich', kranichklein: 'kranich', grosskranich: 'kranich', frosch: 'frosch', froschklein: 'frosch', flieger: 'flieger', s_flieger: 'flieger', boot: 'boot', bootklein: 'boot', himmel: 'greifer', s_klammer: 'greifer', knaller: 'knaller', s_faehre: 'kahn', s_granate: 'ballon' };
+export const videoFuer = g => ZU[g] || '', videoTechnik = t => /^(frosch|flieger|himmel|boot|knaller)$/.test(t) ? ZU[t] : '';
 
 // ---- Einen Handgriff ausrechnen: Flächen vorher, nachher und was sich dabei bewegt
-function rechne(l, o, lager = []) {
-  if (o.art === 'ausschnitt') { const f = { p: o.p, v: l[l.length - 1].v, e: 'k' }; return { bild: t => ({ l: t < .6 ? [...l, f] : [f], schere: true }), nach: [f] }; }
-  if (o.art === 'setze') { const T = t => o.teile.flatMap(([w, x, y, g, d = 0, sp], i) => { const q = w === 'n' ? l : w === 'v' ? lager[lager.length - 1] : lager[w], a = q.flatMap(f => f.p), X = a.map(p => p[0]), Y = a.map(p => p[1]), mx = (min(...X) + max(...X)) / 2, my = (min(...Y) + max(...Y)) / 2, s = g / max(max(...X) - min(...X), max(...Y) - min(...Y)), c = cos(d * PI / 180), n = sin(d * PI / 180), weit = w === 'n' ? 0 : (1 - t) * (i % 2 ? 5 : -5); return q.map(f => ({ ...f, p: f.p.map(([u, v]) => { u = (u - mx) * s; v = (v - my) * s; const r = u * c - v * n; return [(sp ? -r : r) + x * (w === 'n' ? t : 1) + weit, u * n + v * c + y * (w === 'n' ? t : 1)]; }) })); }); return { bild: t => ({ l: T(t) }), nach: T(1) }; }
-  if (o.art === 'form') return { bild: t => ({ l: biege(o, t) }), nach: biege(o, 1) };
-  // Ein neues Blatt kommt dazu, das fertige Teil rückt zur Seite
-  if (o.art === 'neu') { lager.push(l); const n = o.l(), schieb = (l, x) => l.map(f => ({ ...f, p: f.p.map(([a, b]) => [a + x, b]) })); return { bild: t => ({ l: [...(t < .5 ? schieb(l, -t * 7) : []), ...(t >= .5 ? schieb(n, (1 - t) * 7) : [])] }), nach: n }; }
-  if (o.art === 'schnitt') { const nach = l.flatMap(f => { if (o.namen[2] && f.e !== o.namen[2]) return [f]; const [u, v] = teile(f.p, o.a, o.b); return [u && { ...f, p: u, e: o.namen[0] }, v && { ...f, p: v, e: o.namen[1] }].filter(Boolean); }); return { bild: () => ({ l: nach, linie: [o.a, o.b], weg: [], schere: true }), nach }; }
+function rechne(l, o) {
   if (o.art === 'wende') return { bild: t => ({ l, sx: cos(t * PI) }), nach: l.map(f => ({ ...f, p: spiegle(f.p), v: -f.v })).reverse() };
   if (o.art === 'dreh') { const D = w => l.map(f => ({ ...f, p: f.p.map(([x, y]) => [x * cos(w) - y * sin(w), x * sin(w) + y * cos(w)]) })); return { bild: t => ({ l: D(o.w * t) }), nach: D(o.w) }; }
   if (o.art === 'lege') {
@@ -114,7 +106,7 @@ const weich = t => t * t * (3 - 2 * t);
 export class Faltvideo {
   // knack wird bei jedem Knick gerufen und macht den Ton dazu
   constructor(leinwand, knack) { this.c = leinwand; this.g = leinwand.getContext('2d'); this.knack = knack || (() => {}); }
-  lade(name) { const v = this.v = VIDEOS[name]; let l = v.blatt(); const lager = []; this.s = v.schritte.map(([text, ...o]) => { const vor = l, z = o.map(q => { const r = rechne(l, q, lager); l = r.nach; return { ...r, o: q, dauer: q.dauer ? q.dauer : q.art === 'lege' ? 1.9 : q.knick ? 1.7 : q.art === 'dreh' ? q.w ? .7 : .01 : 1.25 }; }); return { text, vor, z, nach: l, lang: .7 + z.reduce((s, q) => s + q.dauer, 0) + 1 }; }); this.i = 0; this.t = 0; this.pause = false; this.kam = null; return this; }
+  lade(name) { const v = this.v = VIDEOS[name]; let l = v.blatt(); this.s = v.schritte.map(([text, ...o]) => { const vor = l, z = o.map(q => { const r = rechne(l, q); l = r.nach; return { ...r, o: q, dauer: q.dauer ? q.dauer : q.art === 'lege' ? 1.9 : q.knick ? 1.7 : q.art === 'dreh' ? q.w ? .7 : .01 : 1.25 }; }); return { text, vor, z, nach: l, lang: .7 + z.reduce((s, q) => s + q.dauer, 0) + 1 }; }); this.i = 0; this.t = 0; this.pause = false; this.kam = null; return this; }
   get text() { return this.s[this.i].text; } get anzahl() { return this.s.length; }
   // Ist die letzte Faltung vorgeführt?
   get fertig() { return this.i === this.s.length - 1 && this.t > this.s[this.i].lang - .9; }
