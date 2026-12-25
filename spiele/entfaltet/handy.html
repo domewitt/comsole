@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Entfaltet: Handy</title>
+<!-- Diese Seite läuft auf einem Handy, das in der CoMsole „Nur Controller“ ist. Die CoMsole schickt sie dorthin, darum steckt
+     alles in dieser einen Datei. Was gerade geht, sagt das Spiel (js/handy.js), gedrückt wird über window.CoMsoleHandy. -->
+<style>
+:root{color-scheme:light;--tinte:#25282a;--rolle:#a82c1c;--blatt:#f4f3ef;--rand:max(12px,env(safe-area-inset-left))}
+.gelb{--rolle:#8a5a00}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden}
+body{color:var(--tinte);font:500 16px/1.25 "Avenir Next",Avenir,"Helvetica Neue","Segoe UI",system-ui,sans-serif;background:#d3d4d0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+#papier{stroke:none;position:fixed;inset:0;width:100%;height:100%}
+main{position:fixed;inset:0;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) var(--rand);display:grid;gap:10px}
+button{font:inherit;color:inherit;border:0;border-radius:2px;background:var(--blatt);box-shadow:0 1px 3px #0003;padding:6px 10px;min-height:46px;touch-action:none;position:relative}
+button.druck{background:#fff;box-shadow:none;transform:translateY(1px)}
+button:disabled{opacity:.35}
+svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+/* Spiel */
+#spiel{grid-template:"kopf" auto "falten" 1fr "tun" auto "wege" minmax(120px,26vh)/1fr}
+header{grid-area:kopf;display:flex;gap:8px;align-items:center}header div{flex:1}
+#wer{color:var(--rolle);font-size:14px}#gestalt{font-size:23px;line-height:1.1}header button{padding:0 14px;font-size:15px}
+#falten{grid-area:falten;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:minmax(0,104px);gap:8px;align-content:center}
+#falten.viele{grid-auto-rows:minmax(0,92px)}
+#falten button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:14px;overflow:hidden;min-height:0;height:100%}
+/* umgeknickte Ecke */
+#falten button::after{content:"";position:absolute;right:0;top:0;width:15px;height:15px;background:linear-gradient(to top right,#dcdad2 50%,#d3d4d0 51%)}
+#falten svg{width:34px;height:34px;flex:0 1 auto;min-height:18px}
+#falten .an{background:var(--rolle);color:#fff}#falten .an::after{background:linear-gradient(to top right,#ffffff80 50%,#d3d4d0 51%)}
+#falten p{grid-column:1/-1;margin:0;text-align:center}
+#hand{color:var(--rolle)}
+#tun{grid-area:tun;display:flex;gap:8px}#tun button{flex:1;font-size:15px;min-height:52px}
+#riss{outline:1.5px dashed var(--rolle);outline-offset:-5px;color:var(--rolle)}#riss.an{background:var(--rolle);color:#fff;outline-color:#ffffffa0}
+#wege{grid-area:wege;display:grid;grid-template-columns:3fr 2fr;gap:10px}
+#lauf{display:grid;grid-template-columns:1fr 1fr;gap:2px;touch-action:none;position:relative}
+#lauf span{background:var(--blatt);display:grid;place-items:center;box-shadow:0 1px 3px #0003}#lauf span:first-child{clip-path:polygon(0 50%,24% 0,100% 0,100% 100%,24% 100%)}#lauf span:last-child{clip-path:polygon(0 0,76% 0,100% 50%,76% 100%,0 100%)}
+#lauf .druck{background:var(--rolle);color:#fff}#lauf svg{width:38px;height:38px}
+#sprung{font-size:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}#sprung svg{width:36px;height:36px}#sprung.druck{background:var(--rolle);color:#fff}
+.nurfalten #wege{display:none}.nurfalten #spiel{grid-template:"kopf" auto "falten" 1fr "tun" auto/1fr}.nurfalten #falten{grid-auto-rows:minmax(0,130px)}
+.nurlaufen #falten,.nurlaufen #tun{display:none}.nurlaufen #spiel{grid-template:"kopf" auto "wege" 1fr/1fr}.nurlaufen #wege{height:min(300px,100%);align-self:end}
+/* Menüs vom großen Bildschirm */
+#menue{grid-template:auto auto 1fr auto/minmax(0,520px);justify-content:center}
+#menue h1{margin:6px 0 0;font-weight:500;font-size:28px;line-height:1.1}#mtext{margin:0}
+#liste{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;align-content:start;overflow:auto;padding:2px;touch-action:pan-y}#liste button{touch-action:pan-y;font-size:15px}#liste .breit{grid-column:1/-1}
+#liste .haupt{background:var(--tinte);color:#fff}
+#nav{display:grid;grid-template-columns:repeat(3,minmax(0,96px));grid-auto-rows:minmax(0,76px);gap:8px;place-content:center}#nav svg{width:32px;height:32px}#nav button{display:grid;place-items:center;min-height:0}
+#geraet{display:flex;gap:8px}#geraet button{flex:1;background:none;box-shadow:none;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+@media(orientation:landscape){
+ #spiel{grid-template:"kopf kopf kopf" auto "lauf falten sprung" minmax(0,1fr) "lauf tun sprung" auto/minmax(150px,27%) minmax(0,1fr) minmax(104px,18%);column-gap:14px}
+ #wege{display:contents}#lauf{grid-area:lauf;align-self:end;height:min(190px,100%)}#sprung{grid-area:sprung;align-self:end;height:min(190px,100%)}
+ #falten,#falten.viele{grid-template-columns:repeat(4,1fr);grid-auto-rows:minmax(0,96px);gap:6px}#falten button{font-size:12.5px;gap:2px;padding:4px 2px}#falten svg{width:28px;height:28px}
+ #gestalt{font-size:19px}header div{display:flex;gap:10px;align-items:baseline}#tun button{min-height:44px}
+ .nurfalten #spiel{grid-template:"kopf" auto "falten" minmax(0,1fr) "tun" auto/1fr}.nurfalten #falten{grid-template-columns:repeat(5,1fr)}
+ .nurlaufen #spiel{grid-template:"kopf kopf" auto "lauf sprung" minmax(0,1fr)/3fr 2fr}.nurlaufen #lauf,.nurlaufen #sprung{height:100%}
+ #menue{grid-template-columns:minmax(0,760px);gap:6px}#liste{grid-template-columns:repeat(3,1fr)}#menue h1{font-size:22px;margin:0}
+ #nav{grid-template-columns:repeat(3,96px);grid-auto-rows:minmax(0,60px)}
+}
+</style>
+</head>
+<body>
+<svg id="papier" preserveAspectRatio="none" viewBox="0 0 100 100" aria-hidden="true" stroke="none"><path fill="#dddcd6" d="M0 0h62L28 41 0 30z"/><path fill="#d6d6d1" d="M62 0h38v36L28 41z"/><path fill="#cecfcb" d="M0 30l28 11-9 59H0z"/><path fill="#d9d8d2" d="M28 41l72-5v28L19 100z"/><path fill="#c9cac6" d="M100 64v36H19z"/></svg>
+<main id="spiel" hidden>
+  <header><div><span id="wer"></span><br class="hoch"><span id="gestalt"></span></div><button id="blatt">Faltblatt</button><button id="zumenue" aria-label="Menü">☰</button></header>
+  <div id="falten"></div>
+  <div id="tun"><button id="riss"></button><button id="auf">Entfalten</button></div>
+  <div id="wege"><div id="lauf" role="group" aria-label="Laufen"><span><svg viewBox="0 0 30 30"><path d="M19 5L8 15l11 10"/></svg></span><span><svg viewBox="0 0 30 30"><path d="M11 5l11 10-11 10"/></svg></span></div><button id="sprung"><svg viewBox="0 0 30 30"><path d="M5 17L15 6l10 11M15 6v19"/></svg>Springen</button></div>
+</main>
+<main id="menue"><h1 id="mtitel">Entfaltet</h1><p id="mtext">Gleich geht es los.</p><div id="liste"></div>
+  <div id="nav" hidden><button data-n="1" style="font-size:15px">Zurück</button><button data-n="12" aria-label="Hoch"><svg viewBox="0 0 30 30"><path d="M5 19L15 9l10 10"/></svg></button><button data-n="0" style="background:var(--tinte);color:#fff">OK</button><button data-n="14" aria-label="Links"><svg viewBox="0 0 30 30"><path d="M19 5L9 15l10 10"/></svg></button><button data-n="13" aria-label="Runter"><svg viewBox="0 0 30 30"><path d="M5 11l10 10 10-10"/></svg></button><button data-n="15" aria-label="Rechts"><svg viewBox="0 0 30 30"><path d="M11 5l10 10-10 10"/></svg></button></div>
+  <div id="geraet"><button id="einst">Gerät umstellen</button><button id="pause">CoMsole-Pause</button></div>
+</main>
+<script>
+const H = window.CoMsoleHandy, $ = i => document.getElementById(i);
+let Z = {}, alt = {}, lauf = 0;
+const tippt = () => { try { navigator.vibrate?.(8); } catch (e) {} };
+// Sofort beim Aufsetzen, nicht erst beim Loslassen
+function knopf(b, an, aus) {
+  b.addEventListener('pointerdown', e => { if (b.disabled) return; e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) {} b.classList.add('druck'); tippt(); an(); });
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, () => { if (!b.classList.contains('druck')) return; b.classList.remove('druck'); aus?.(); });
+  b.addEventListener('contextmenu', e => e.preventDefault());
+}
+const setze = x => { if (x === lauf) return; if (x) tippt(); lauf = x; H.stick(x, 0); const [l, r] = $('lauf').children; l.classList.toggle('druck', x < 0); r.classList.toggle('druck', x > 0); };
+const seite = e => { const r = $('lauf').getBoundingClientRect(); setze(e.clientX < r.left + r.width / 2 ? -1 : 1); };
+let finger = null;
+$('lauf').addEventListener('pointerdown', e => { e.preventDefault(); finger = e.pointerId; try { $('lauf').setPointerCapture(finger); } catch (x) {} seite(e); });
+$('lauf').addEventListener('pointermove', e => { if (e.pointerId === finger) seite(e); });
+for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) $('lauf').addEventListener(t, e => { if (e.pointerId === finger) { finger = null; setze(0); } });
+knopf($('sprung'), () => H.taste(0, true), () => H.taste(0, false));
+knopf($('auf'), () => H.sende({ auf: 1 })); knopf($('riss'), () => H.sende({ riss: 1 })); knopf($('blatt'), () => H.sende({ blatt: 1 })); knopf($('zumenue'), () => H.sende({ menue: 1 }));
+for (const b of $('nav').children) knopf(b, () => H.taste(+b.dataset.n, true), () => H.taste(+b.dataset.n, false));
+$('einst').onclick = () => H.einstellungen(); $('pause').onclick = () => H.pause();
+const los = () => { finger = null; setze(0); for (const n of [0, 1, 12, 13, 14, 15]) H.taste(n, false); for (const b of document.querySelectorAll('.druck')) b.classList.remove('druck'); };
+addEventListener('blur', los); document.addEventListener('visibilitychange', () => document.hidden && los());
+
+H.beiDaten = d => {
+  if (d.neu) { if (kennt) { kennt = false; hallo(); } return; } kennt = true;
+  if (d.Z) Z = d.Z;
+  document.body.className = [d.gelb && 'gelb', d.rolle === 'falten' && 'nurfalten', d.rolle === 'laufen' && 'nurlaufen'].filter(Boolean).join(' ');
+  const spielt = !!d.spiel; if (spielt !== !$('spiel').hidden) los(); $('spiel').hidden = !spielt; $('menue').hidden = spielt;
+  if (spielt) {
+    $('wer').textContent = d.wer; $('gestalt').textContent = d.name;
+    const f = JSON.stringify([d.falten, d.hand, d.knapp]);
+    if (f !== alt.f) { alt.f = f; const l = d.falten.map(([t, n, an]) => { const b = document.createElement('button'), s = document.createElement('span'); b.innerHTML = `<svg viewBox="0 0 30 30" aria-hidden="true">${Z[t] || ''}</svg>`; s.textContent = n; b.append(s); b.classList.toggle('an', !!an); knopf(b, () => H.sende({ f: t })); return b; }); const p = document.createElement('p'); p.textContent = d.hand || d.knapp || ''; p.id = 'hand'; $('falten').replaceChildren(...(p.textContent ? [p] : []), ...l); $('falten').classList.toggle('viele', l.length > 9); }
+    $('riss').hidden = !d.riss; $('riss').textContent = d.riss || ''; $('riss').classList.toggle('an', !!d.rissan); $('auf').disabled = !d.auf;
+    const h = JSON.stringify(d.holen || []); if (h !== alt.h) { alt.h = h; for (const b of document.querySelectorAll('.holen')) b.remove(); for (const [i, t] of d.holen || []) { const b = document.createElement('button'); b.className = 'holen'; b.textContent = t; knopf(b, () => H.sende({ hol: i })); $('tun').append(b); } }
+  } else {
+    $('mtitel').textContent = d.titel; $('mtext').textContent = d.text || ''; $('nav').hidden = !d.nav; $('liste').hidden = !!d.nav;
+    const k = JSON.stringify(d.knoepfe || []); if (k !== alt.k) { alt.k = k; $('liste').replaceChildren(...(d.knoepfe || []).map(([i, t, haupt], n, l) => { const b = document.createElement('button'); b.textContent = t; if (haupt) b.className = 'haupt'; if (haupt || l.length < 7) b.classList.add('breit'); b.onclick = () => { tippt(); H.sende({ klick: [i, t] }); }; return b; })); }
+  }
+};
+// Lädt das Spiel noch, hört es das erste Hallo nicht. Fängt es neu an, fragt es mit „neu“ nach
+let kennt = false; const hallo = () => { if (!kennt) { H.sende({ hallo: 1 }); setTimeout(hallo, 600); } }; hallo();
+</script>
+</body>
+</html>

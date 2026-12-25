@@ -49,6 +49,8 @@ button:focus-visible{outline:2px solid var(--rot);outline-offset:3px}button.haup
 @media(max-height:460px){#titel #tstrecken.eng{grid-template-columns:repeat(3,1fr);width:min(54vw,480px);gap:6px}.eng button{font-size:13px!important}#titel #tsatz{font-size:14px;max-width:none!important}#ttausch{min-height:30px!important}}
 @media(max-width:1000px) and (min-width:561px){#duo .dfalten.viele{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))}#duo .dfalten.viele button{max-width:none;width:auto;min-width:0;padding-inline:0;height:40px;font-size:10px;gap:0}.dfalten.viele svg{height:18px}}
 @media(max-height:460px) and (min-width:561px){.mittouch:not(.duo) #falten.viele{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.mittouch:not(.duo) #falten.viele button{width:auto;height:42px}}
+/* Wer mit dem Handy steuert, hat seine Knöpfe dort. Hier bleibt die Welt frei */
+.perhandy:not(.duo) #unten,.perhandy:not(.duo) #kstuecke,.perhandy #duo>div:first-child>:not(.dname),.perhandy2 #duo>div:last-child>:not(.dname){display:none!important}
 #ende.finale{background:none;justify-content:flex-end;align-items:center}@media(orientation:portrait){#ende.finale{justify-content:center;align-items:flex-end}}
 </style>
 </head>

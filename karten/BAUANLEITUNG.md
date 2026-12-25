@@ -101,7 +101,7 @@ runde.beiDaten = (daten, von) => { };
 runde.beiSpielern = (spieler) => { };   // jemand ist gekommen oder gegangen
 ```
 
-  `daten` ist alles, was JSON kann, etwa 20 Funksprüche pro Sekunde reichen. Ein Rundenspiel muss auch allein laufen. Handys, die nur Controller sind, erscheinen beim Gastgeber als gewöhnliche Gamepads. Wer später einsteigt, braucht den Stand noch einmal. Die Pause hält nur das eigene Gerät an.
+  `daten` ist alles, was JSON kann, etwa 20 Funksprüche pro Sekunde reichen. Ein Rundenspiel muss auch allein laufen. Handys, die nur Controller sind, erscheinen beim Gastgeber als gewöhnliche Gamepads. Mit `"handy": "handy.html"` in der `spiel.json` zeigen sie eine eigene Steuerung im Stil des Spiels (siehe `REGELN.md`, „Eigene Handy-Steuerung“). Wer später einsteigt, braucht den Stand noch einmal. Die Pause hält nur das eigene Gerät an.
 
 ## spiel.json
 
@@ -131,6 +131,7 @@ runde.beiSpielern = (spieler) => { };   // jemand ist gekommen oder gegangen
 | `spieler` | [wenigste, meiste] |
 | `art` | ein Wort, z. B. Geschick, Puzzle, Rennen, Party, Sport, Kampf, Wortspiel |
 | `touch` | `true` nur mit eigener Touch-Steuerung |
+| `handy` | Seite für Handys, die nur Controller sind, z. B. `handy.html` |
 | `runde` | `true` nur bei Spielen für Runden |
 | `internet` | `true` nur, wenn das Spiel ohne Netz nicht spielbar ist |
 | `farbe` | Hauptfarbe des Spiels |

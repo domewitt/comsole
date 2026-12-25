@@ -63,6 +63,17 @@ runde.beiSpielern = (spieler) => { };   // jemand ist dazugekommen oder gegangen
 - Übertragen wird die größte Leinwand des Spiels. Text und Knöpfe aus HTML sind auf reinen Bildschirmen nicht zu sehen.
 - Ein Beispiel ist die Karte „Luftkissen“ (`spiele/luftkissen`).
 
+## Eigene Handy-Steuerung
+Ist ein Handy in der Runde „Nur Controller“, zeigt es sonst Stick und Knöpfe der CoMsole. Schöner ist eine eigene Steuerung im Stil des Spiels: eine Seite in der Karte, in der `spiel.json` als `"handy": "handy.html"` eingetragen. Die CoMsole schickt sie an das Handy, die Karte braucht es nicht.
+
+- **Eine Datei, höchstens 180 KB:** Stil, Skript und Bilder stecken in der Seite. Sie läuft abgeschottet, ohne Speicher und ohne andere Dateien der Karte.
+- In der Seite: `CoMsoleHandy.taste(nr, an)` und `CoMsoleHandy.stick(x, y)` kommen im Spiel als gewöhnliches Gamepad an (mit `pad.platz`). `CoMsoleHandy.sende(daten)` schickt dem Spiel etwas, `CoMsoleHandy.beiDaten = (daten) => …` empfängt. `CoMsoleHandy.name` ist der Name des Spielers.
+- Im Spiel: `CoMsoleRunde.handys` sind die Plätze dieser Handys, `CoMsoleRunde.anHandy(platz, daten)` schickt, `CoMsoleRunde.beiHandy = (daten, platz) => …` empfängt.
+- **Pflicht:** Der Seite gehört der ganze Bildschirm. Sie braucht darum je einen Knopf für `CoMsoleHandy.pause()` und `CoMsoleHandy.einstellungen()`, sonst sitzt man fest. Auch die Menüs des Spiels müssen sich vom Handy bedienen lassen.
+- Das Spiel lädt oft länger als die Seite: Die Seite meldet sich so lange, bis eine Antwort kommt.
+- In der Pause der CoMsole und bei einem Fehler in der Seite kommen Stick und Knöpfe der CoMsole zurück.
+- Ein Beispiel ist „Entfaltet“ (`spiele/entfaltet/handy.html` und `js/handy.js`).
+
 ## Drehsperre: das Handy wird geneigt
 
 Wird das Handy im Spiel geneigt (Lenkrad, Kugel-Labyrinth), darf sich das Bild nicht mitdrehen. Das Spiel sagt der CoMsole, wie das Bild stehen soll:
@@ -89,7 +100,7 @@ Ein Spiel darf das Internet benutzen, z. B. für Videos, Musik, Songtexte oder B
 - Code verschleiern: lesbar lassen, damit andere remixen können
 
 ## spiel.json
-`id`, `titel`, `version`, `von`, `spieler` ([min, max]), gern `art` (z. B. „Kampf“, „Rennen“, „Puzzle“), `touch: true`, wenn das Spiel eine eigene Touch-Steuerung hat, `runde: true`, wenn es für Runden gebaut ist, und `internet: true`, wenn es ohne Netz nicht spielbar ist.
+`id`, `titel`, `version`, `von`, `spieler` ([min, max]), gern `art` (z. B. „Kampf“, „Rennen“, „Puzzle“), `touch: true`, wenn das Spiel eine eigene Touch-Steuerung hat, `runde: true`, wenn es für Runden gebaut ist, `handy`, wenn es eine eigene Handy-Steuerung mitbringt, und `internet: true`, wenn es ohne Netz nicht spielbar ist.
 Spieler, Art und Größe stehen unten auf der Kassette und in der Anzeige der CoMsole.
 
 ## Karte ändern

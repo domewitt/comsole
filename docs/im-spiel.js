@@ -173,9 +173,14 @@
     sende(daten, an) { konsole && konsole.rundeSende && konsole.rundeSende(JSON.stringify(daten), an, false); },
     funke(daten, an) { konsole && konsole.rundeSende && konsole.rundeSende(JSON.stringify(daten), an, true); },
     beiDaten: null,    // (daten, von) => …   von = Platz des Absenders
+    // Handys, die nur Controller sind: Bringt das Spiel eine eigene Handy-Seite mit (spiel.json „handy“), können sich beide
+    // Daten schicken. Stick und Tasten der Seite kommen zusätzlich als ganz normales Gamepad an (mit pad.platz).
+    handys: [],        // die Plätze dieser Handys
+    anHandy(platz, daten) { konsole && konsole.handySende && konsole.handySende(JSON.stringify(daten), platz); },
+    beiHandy: null,    // (daten, platz) => …
     beiSpielern: null, // (spieler) => …      jemand ist dazugekommen oder gegangen
   };
-  const setzeRunde = (text) => { const s = JSON.parse(text); runde.ich = s.ich; runde.spieler = s.spieler; runde.namen = s.namen || {}; runde.geraet = s.geraet || 'beides'; };
+  const setzeRunde = (text) => { const s = JSON.parse(text); runde.ich = s.ich; runde.spieler = s.spieler; runde.namen = s.namen || {}; runde.geraet = s.geraet || 'beides'; runde.handys = s.handys || []; };
   try { if (konsole && konsole.rundeStand) setzeRunde(konsole.rundeStand()); } catch { /* ältere CoMsole */ }
   window.CoMsoleRunde = runde;
 
@@ -189,6 +194,7 @@
     id,
     rundeStand(text) { setzeRunde(text); if (typeof runde.beiSpielern === 'function') runde.beiSpielern(runde.spieler); },
     rundeDaten(text, von) { if (typeof runde.beiDaten === 'function') runde.beiDaten(JSON.parse(text), von); },
+    handyDaten(text, platz) { if (typeof runde.beiHandy === 'function') runde.beiHandy(JSON.parse(text), platz); },
     anhalten(an) {
       angehalten = !!an;
       toene();

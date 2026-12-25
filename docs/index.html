@@ -255,6 +255,9 @@ button, label { font: inherit; }
 #fernbild { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
 #steuer.film .steuerKopf { opacity: .55; right: auto; } #steuer.film .steuerKopf .lcd-rahmen { width: 210px; flex: none; height: 52px; }
 #steuer.film #kreuz .feld { opacity: .62; } #steuer.film #stick, #steuer.film #knoepfe { bottom: calc(var(--sicher-u) + 18px); }
+/* Bringt das Spiel eine eigene Handy-Seite mit, gehört ihr der ganze Bildschirm */
+#handySeite { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; z-index: 4; }
+#steuer.eigen .steuerKopf, #steuer.eigen #kreuz { display: none; }
 #kreuz .nurSteuer { display: none; } #steuer #kreuz .nurSteuer { display: flex; gap: 10px; }
 #steuer:not(.film) #kreuz .schulter { bottom: calc(50vh + 66px); }
 @media (max-height: 420px) { #steuer #kreuz .schulter, #steuer.film #kreuz .schulter { bottom: calc(100vh - var(--sicher-o) - 134px); } #steuer:not(.film) #stick, #steuer:not(.film) #knoepfe { bottom: calc(var(--sicher-u) + 14px); transform: none !important; } }
@@ -361,6 +364,7 @@ body.zieht #schacht { box-shadow: inset 0 0 0 4px var(--akzent), inset 0 4px 14p
 <!-- Dieses Gerät ist nur Controller: Stick und Knöpfe (#kreuz) ziehen hierher um -->
 <div id="steuer" hidden>
   <video id="fernbild" playsinline muted autoplay hidden></video>
+  <iframe id="handySeite" sandbox="allow-scripts" title="Steuerung des Spiels" hidden></iframe>
   <div class="steuerKopf">
     <button class="taste klein" id="steuerZu" aria-label="Multiplayer: Gerät umstellen oder verlassen">⚙</button>
     <span class="lcd-rahmen"><canvas id="steuer-lcd"></canvas></span>
@@ -1306,7 +1310,7 @@ async function spiele(id) {
   // Bringt das Spiel eine eigene Touch-Steuerung mit (spiel.json "touch": true), bleibt die Touch-Steuerung der CoMsole aus
   const kreuz = einst.kreuz[id] ?? (!k?.info?.touch && matchMedia('(pointer: coarse)').matches && !eigenePads().length && !(Runde.drin() && Runde.meineArt() === 'schirm'));
   zeigeKreuz(kreuz);
-  lcd($('#spiel-lcd'), 1, () => titel(k)); Runde.zeigt(titel(k));
+  lcd($('#spiel-lcd'), 1, () => titel(k)); Runde.zeigt(titel(k)); holeHandySeite(k);
   document.documentElement.requestFullscreen?.().catch(() => {});
   f.addEventListener('load', () => { f.focus(); spielFenster()?.CoMsoleSpiel?.stumm(STUMM || !einst.ton); }, { once: true });
   if (schema !== 'touch') { const h = $('#hinweis'); h.style.opacity = 1; lcd(h.querySelector('canvas'), 1, (n) => mitte(SCHEMA[schema].pause, n)); setTimeout(() => (h.style.opacity = 0), 3500); }
@@ -1321,7 +1325,7 @@ function beende() {
   try { spielFenster()?.CoMsoleSpiel?.schliessen?.(); } catch { /* egal */ }
   drehsperre(null);
   $('#buehne').replaceChildren(); spielId = null; pausiert = false; mikroAn = false; $('#tonKnopf').hidden = true; tonSitzung();
-  rundenSpielId = null; Runde.zeigt(null); Runde.da(null); // als Gastgeber endet damit das Spiel für alle
+  rundenSpielId = null; Runde.setzeSeite(null); Runde.zeigt(null); Runde.da(null); // als Gastgeber endet damit das Spiel für alle
   $('#spiel').hidden = true; $('#geraet').hidden = false; $('#hinweis').style.opacity = 0;
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   requestAnimationFrame(() => { baueRegal(); zeigeAnzeige(); $('#tasteA').focus(); });
@@ -1422,7 +1426,8 @@ const imRundenspiel = () => { const r = Runde.stand(); return !!(r && spielId &&
 // Was das Spiel von der Runde sieht. Allein gespielt (oder in einer Karte außerhalb der Runde) ist man Platz 0 und einziger Spieler.
 function rundenStand() {
   const geraet = Runde.drin() ? Runde.meineArt() : 'beides';
-  if (!imRundenspiel()) return JSON.stringify({ ich: 0, spieler: [0], geraet });
+  const handys = Runde.rolle() === 'gastgeber' ? Runde.stand().plaetze.filter((x) => x.p && x.art === 'steuer').map((x) => x.p) : [];
+  if (!imRundenspiel()) return JSON.stringify({ ich: 0, spieler: [0], geraet, handys });
   const r = Runde.stand();
   return JSON.stringify({ ich: Runde.ich(), geraet, spieler: r.plaetze.filter((x) => x.da === spielId).map((x) => x.p), namen: Object.fromEntries(r.plaetze.map((x) => [x.p, Runde.name(x.p)])) });
 }
@@ -1475,6 +1480,9 @@ Object.assign(Runde.bei, {
   daten(text, von) { if (imRundenspiel()) spielFenster()?.CoMsoleSpiel?.rundeDaten?.(text, von); },
   frage: (name) => frageTuer(name),
   taste(was) { if (was === 'pause') pause(); },
+  vonHandy(text, platz) { if (spielId) spielFenster()?.CoMsoleSpiel?.handyDaten?.(text, platz); },
+  seite: (html) => setzeHandySeite(html),
+  anSeite: (text) => $('#handySeite').contentWindow?.postMessage({ comsole: 'daten', d: text }, '*'),
   // Die größte Zeichenfläche ist das Spielbild
   leinwand() { try { return [...rahmen().contentDocument.querySelectorAll('canvas')].filter((c) => c.width * c.height > 1e4 && c.getClientRects().length).sort((a, b) => b.width * b.height - a.width * a.height)[0] || null; } catch { return null; } },
   film(strom) { const v = $('#fernbild'); v.srcObject = strom; v.play().catch(() => {}); zeigeSteuer(); },
@@ -1770,10 +1778,43 @@ function zeigeSteuer(darf = !treff && !spielId) {
     if (an) navigator.wakeLock?.request('screen').then((w) => { if ($('#steuer').hidden) w.release(); else wachBleiben = w; }, () => {});
     else { wachBleiben?.release().catch(() => {}); wachBleiben = null; }
   }
+  // Hält die CoMsole das Spiel an, wird ihr Pause-Menü bedient: dann wieder mit ihren Knöpfen
+  const eigen = pad && a === 'steuer' && seiteDa && !!r.bild && !r.haelt && r.pause == null;
+  if (s.classList.contains('eigen') !== eigen) { s.classList.toggle('eigen', eigen); $('#handySeite').hidden = !eigen; knopf.fill(false); achse = [0, 0]; }
   $('#fernbild').hidden = !(an && mit); if (an && mit && $('#fernbild').paused) $('#fernbild').play().catch(() => {});
   if (an) lcd($('#steuer-lcd'), 2, (n) => [mitte(`${a === 'schirm' ? 'BILDSCHIRM' : a === 'steuer' ? 'CONTROLLER' : 'MITSPIELER'}: ${Runde.name(Runde.ich()).toUpperCase()}`, n), mitte(r.haelt || r.pause != null ? 'PAUSE' : (r.bild || `${Runde.name(0)} WÄHLT DAS SPIEL`).toUpperCase(), n)], { mindest: 26 });
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#steuer').hidden) navigator.wakeLock?.request('screen').then((w) => { wachBleiben = w; }, () => {}); });
+// Eigene Handy-Seite: Der Gastgeber liest sie aus der Karte und schickt sie. Hier läuft sie abgeschottet (sandbox ohne
+// allow-same-origin): Sie kommt an nichts heran, was der CoMsole gehört, und spricht nur über Nachrichten.
+async function holeHandySeite(k) {
+  const datei = k?.info?.handy; if (typeof datei !== 'string' || !/^[\w./-]+\.html$/.test(datei)) return Runde.setzeSeite(null);
+  try { const r = await fetch(`spiel/${encodeURIComponent(k.id)}/${datei}`), t = r.ok ? await r.text() : null; if (spielId === k.id) Runde.setzeSeite(t && t.replace(/<script src="[^"]*im-spiel\.js[^"]*"><\/script>/, '')); } catch { /* dann eben mit den Knöpfen der CoMsole */ }
+}
+const HANDYKOPF = `<script>(()=>{const s=(t,m)=>parent.postMessage({comsole:t,...m},'*');let f=false;const H=window.CoMsoleHandy={name:NAME,beiDaten:null,sende:d=>s('daten',{d:JSON.stringify(d)}),taste:(n,an)=>s('taste',{n,an:!!an}),stick:(x,y)=>s('stick',{x,y}),pause:()=>s('pause'),einstellungen:()=>s('einstellungen')};addEventListener('message',e=>{if(e.source!==parent||e.data?.comsole!=='daten')return;if(typeof H.beiDaten==='function')H.beiDaten(JSON.parse(e.data.d))});addEventListener('error',()=>{if(!f)s('fehler')});addEventListener('load',()=>{f=true;s('bereit')});for(const g of ['gesturestart','gesturechange'])document.addEventListener(g,e=>e.preventDefault(),{passive:false});document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false})})()<\/script>`;
+const seiteDruck = [], seiteLos = [];
+let seiteDa = false; // Bis die Seite läuft (oder wenn sie einen Fehler hat), bleiben die Knöpfe der CoMsole stehen
+function setzeHandySeite(html) {
+  const f = $('#handySeite'); seiteDa = false; f.hidden = true;
+  if (html) { const kopf = HANDYKOPF.replace('NAME', () => JSON.stringify(Runde.name(Runde.ich())).replace(/</g, '\\u003c')); f.srcdoc = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + kopf) : kopf + html; } else f.removeAttribute('srcdoc');
+  zeigeSteuer();
+}
+addEventListener('message', (e) => {
+  const f = $('#handySeite'), m = e.data; if (!f.contentWindow || e.source !== f.contentWindow || !f.hasAttribute('srcdoc') || !m) return;
+  if (m.comsole === 'bereit') { seiteDa = true; zeigeSteuer(); }
+  if (m.comsole === 'fehler') setzeHandySeite(null);
+  if (m.comsole === 'daten') Runde.sendeHandy(m.d);
+  if (!$('#steuer').classList.contains('eigen')) return;
+  // Sofort weiterschicken. Ein kurzer Tipp zählt mindestens 90 ms, sonst übersieht ihn ein langsames Gerät
+  if (m.comsole === 'taste' && m.n >= 0 && m.n < 17) {
+    const n = m.n | 0, seit = performance.now() - (seiteDruck[n] || 0); clearTimeout(seiteLos[n]);
+    if (m.an) { knopf[n] = true; seiteDruck[n] = performance.now(); } else if (seit < 90) seiteLos[n] = setTimeout(() => { knopf[n] = false; }, 90 - seit); else knopf[n] = false;
+    steuerSchritt();
+  }
+  if (m.comsole === 'stick') achse = [m.x, m.y].map((x) => Math.max(-1, Math.min(1, +x || 0)));
+  if (m.comsole === 'pause') Runde.steuerTaste('pause');
+  if (m.comsole === 'einstellungen') oeffneTreff();
+});
 let steuerBits = 0, steuerZeit = 0;
 function steuerSchritt() {
   const jetzt = performance.now(), b = knopf.slice(), a = [achse[0], achse[1], 0, 0];
@@ -1923,7 +1964,7 @@ const tonWecken = () => {
 };
 for (const art of ['pointerdown', 'touchend', 'keydown', 'click']) addEventListener(art, tonWecken, true);
 $('#tonKnopf').onclick = () => { tonWecken(); $('#tonKnopf').hidden = true; rahmen()?.focus(); };
-window.CoMsole = { pause: () => pause(), virtuellesPad, fernPads: () => Runde.pads(), drehsperre, mikrofon: (an) => { mikroAn = !!an; tonArt(); tonSitzung(); }, tonSitzung: () => { tonSitzung(); if (tonwerk && tonwerk.state !== 'running') tonwerk.resume().catch(() => {}); }, tonAus: () => STUMM || !einst.ton, tonBlockiert: (an) => { $('#tonKnopf').hidden = !an || !spielId || pausiert; }, rundeStand: () => rundenStand(), rundeSende: (text, an, schnell) => { if (imRundenspiel()) Runde.sende(String(text), an, schnell); } };
+window.CoMsole = { pause: () => pause(), virtuellesPad, fernPads: () => Runde.pads(), drehsperre, mikrofon: (an) => { mikroAn = !!an; tonArt(); tonSitzung(); }, tonSitzung: () => { tonSitzung(); if (tonwerk && tonwerk.state !== 'running') tonwerk.resume().catch(() => {}); }, tonAus: () => STUMM || !einst.ton, tonBlockiert: (an) => { $('#tonKnopf').hidden = !an || !spielId || pausiert; }, rundeStand: () => rundenStand(), handySende: (text, platz) => Runde.sendeHandy(text, platz), rundeSende: (text, an, schnell) => { if (imRundenspiel()) Runde.sende(String(text), an, schnell); } };
 
 // ---------- Controller und Tastatur ----------
 // eigenePads: an diesem Gerät. echtePads: dazu die Geräte im Multiplayer, die nur Controller sind.

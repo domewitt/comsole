@@ -18,6 +18,8 @@
 // Jedes Gerät hat eine Aufgabe: „beides“ (Bildschirm und Steuern), „steuer“ (nur Controller) oder „schirm“ (nur
 // Bildschirm). Ein Controller bekommt keine Karte. Seine Knöpfe kommen beim Gastgeber als ganz normales Gamepad an,
 // darum geht das mit jedem Spiel, das mehrere Controller kennt. Der Gastgeber selbst kann nicht nur Controller sein.
+// Bringt das Spiel eine eigene Handy-Seite mit (spiel.json „handy“), bekommt der Controller diese Seite und zeigt sie
+// statt der Knöpfe der CoMsole. Seite und Spiel können sich dann Daten schicken (K mit k: 'seite' und k: 'handy').
 // Ein Bildschirm bekommt das Spielbild des Gastgebers als Video über dieselbe Verbindung, auch er braucht keine Karte.
 // Startet der Gastgeber ein Spiel, das keine Runden kennt, sehen und steuern alle anderen genauso mit.
 //
@@ -66,6 +68,9 @@ const Runde = (() => {
     frage: async () => false, // frage(name): beim Gastgeber, lässt er diesen Gast herein? (true/false)
     leinwand: () => null,     // leinwand() -> die Zeichenfläche des laufenden Spiels (Gastgeber)
     film() {},                // film(strom): das Bild des Gastgebers ist da
+    seite() {},               // seite(html): beim Controller, das Spiel des Gastgebers bringt eine eigene Seite mit (null = keine mehr)
+    vonHandy() {},            // vonHandy(text, platz): beim Gastgeber, eine Handy-Seite schickt dem Spiel etwas
+    anSeite() {},             // anSeite(text): beim Controller, das Spiel schickt der Handy-Seite etwas
     taste() {},               // taste(was): ein Controller-Gerät hat bei der CoMsole etwas gedrückt ('pause')
     draussen() {},            // draussen(grund): beim Gast, der Gastgeber hat ihn nicht hereingelassen
     // beende(grund, immer): das Spiel der Runde ist aus; „immer“ = auch melden, wenn hier gerade keins lief
@@ -112,10 +117,23 @@ const Runde = (() => {
     const jetzt = performance.now();
     return stand.plaetze.filter((x) => x.art === 'steuer' || (x.p && x.art === 'beides' && stand.bild && !stand.laeuft)).map((x) => {
       const p = fremdePads.get(x.p), da = p && jetzt - p.zeit < 500;
-      return { id: `CoMsole Handy: ${name(x.p)} (STANDARD GAMEPAD)`, index: 0, connected: true, mapping: 'standard', timestamp: p ? p.zeit : 0,
+      return { id: `CoMsole Handy: ${name(x.p)} (STANDARD GAMEPAD)`, platz: x.p, index: 0, connected: true, mapping: 'standard', timestamp: p ? p.zeit : 0,
         axes: da ? p.achsen : [0, 0, 0, 0],
         buttons: Array.from({ length: 17 }, (_, i) => { const an = !!da && (!!(p.bits >> i & 1) || jetzt - p.seit[i] < 60); return { pressed: an, touched: an, value: an ? 1 : 0 }; }) };
     });
+  }
+  // ---------- Eigene Handy-Seite des Spiels ----------
+  // Der Gastgeber gibt sie jedem Controller, auch wer später dazukommt oder sein Gerät umstellt.
+  let handySeite = null;
+  function setzeSeite(html) { handySeite = html && new Blob([html]).size <= 180000 ? html : null; pflegeSeiten(); }
+  function pflegeSeiten() {
+    if (rolle !== 'gastgeber') return;
+    for (const v of gaeste.values()) { const soll = art(v.platz) === 'steuer' ? handySeite : null; if ((v.seite || null) !== soll) { v.seite = soll; steuere(v, { k: 'seite', html: soll }); } }
+  }
+  function sendeHandy(text, platz) {
+    if (!drin || String(text).length > 100000) return;
+    if (rolle === 'gast') return steuere(leitung, { k: 'handy', d: String(text) });
+    const v = gaeste.get(+platz); if (v && v.seite) steuere(v, { k: 'handy', d: String(text) });
   }
   // ---------- Das Spielbild als Video ----------
   // Gastgeber: Wer nur Bildschirm ist, sieht immer mit. Alle anderen nur bei Spielen, die nicht selbst für Runden gemacht sind.
@@ -394,9 +412,10 @@ const Runde = (() => {
     const platz = stand.plaetze.find((x) => x.p === v.platz);
     if (k.k === 'da') { platz.da = stand.laeuft && k.id === stand.laeuft ? k.id : null; verkuende(); }
     else if (k.k === 'pause') pausiere(!!k.an, v.platz);
-    else if (k.k === 'name') { const neu = !platz.name; platz.name = sauber(k.name); platz.art = gueltig(k.art); if (platz.art !== 'beides') platz.da = null; verkuende(); pflegeFilm(); if (neu && platz.name) bei.melde(`${platz.name} ist dabei`); }
+    else if (k.k === 'name') { const neu = !platz.name; platz.name = sauber(k.name); platz.art = gueltig(k.art); if (platz.art !== 'beides') platz.da = null; verkuende(); pflegeFilm(); pflegeSeiten(); if (neu && platz.name) bei.melde(`${platz.name} ist dabei`); }
     else if (k.k === 'taste') { if (platz.art !== 'schirm') bei.taste(String(k.was)); }
     else if (k.k === 'film' && k.d) nimmFilm(v, k.d);
+    else if (k.k === 'handy') { if (v.seite && platz.art === 'steuer') bei.vonHandy(String(k.d), v.platz); }
     else if (k.k === 'tschuess') gastWeg(v);
     else if (anlauf && k.id === anlauf.id) {
       if (k.k === 'brauche') sendeKarte(v, anlauf);
@@ -501,6 +520,8 @@ const Runde = (() => {
     }
     else if (k.k === 'los') { bei.fortschritt(null); if (stand) stand.laeuft = k.id; if (meineArt === 'beides' && bei.hatKarte(k.id)) bei.starte(k.id); }
     else if (k.k === 'film' && k.d) nimmFilm(v, k.d);
+    else if (k.k === 'seite') bei.seite(typeof k.html === 'string' ? k.html : null);
+    else if (k.k === 'handy') bei.anSeite(String(k.d));
     else if (k.k === 'abbruch') { empfang = null; bei.fortschritt(null); }
     else if (k.k === 'ende') { if (stand) stand.laeuft = null; bei.beende(`${gastgeberName()} hat das Spiel beendet`, false); bei.aenderung(); }
     else if (k.k === 'aus') { const wer = gastgeberName(); raeumeAuf(); bei.beende(`${wer} hat den Multiplayer beendet`, true); bei.aenderung(); }
@@ -617,6 +638,7 @@ const Runde = (() => {
   function raeumeAuf() {
     vergissZahl();
     for (const v of gaeste.values()) schliesse(v);
+    if (rolle === 'gast') bei.seite(null);
     gaeste.clear(); fremdePads.clear(); schliesse(offen); schliesse(leitung);
     offen = leitung = anlauf = empfang = stand = zuletzt = null; rolle = null; drin = false; wartet = false; ich = 0; fern = false;
     bei.fortschritt(null);
@@ -698,7 +720,7 @@ const Runde = (() => {
   }
 
   return {
-    bei, eroeffne, einladung, nimmAntwort, tritBei, verlasse, starteFuerAlle, brichAb, da, pausiere, sende, setzeName, name, setzeArt, art, meineArt: () => eigeneArt(), sendePad, pads, steuerTaste, zeigt, siehtMit: () => rolle === 'gast' && drin && siehtMit(ich),
+    bei, eroeffne, einladung, nimmAntwort, tritBei, verlasse, starteFuerAlle, brichAb, da, pausiere, sende, setzeName, name, setzeArt, art, meineArt: () => eigeneArt(), sendePad, pads, setzeSeite, sendeHandy, steuerTaste, zeigt, siehtMit: () => rolle === 'gast' && drin && siehtMit(ich),
     meinName: () => meinName, maleQr, scanne, antwortPasst,
     zahlcode, holeAntwort, tritBeiMitZahl, lassZahl: () => { zahlLauf++; }, mitZahl: () => !!VERMITTLER, zahl: () => (nummer ? nummer.zahl : null),
     hatEinladung: () => !!offen, ansteht: () => ansteht,
