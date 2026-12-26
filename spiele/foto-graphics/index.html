@@ -117,14 +117,19 @@ function baue(plan) {
     // Laufen bis x, auf dem Boden y0 oder auf einer Oberfläche
     lauf(x, pts, o = {}) {
       const a = pos[0], grund = pos[1], h = q => (pts ? hoehe(pts, q) : null) ?? grund, weit = Math.max(1, x - a), start = d, v = o.v || 390;
-      neu(o.name || 'Sprint', weit / v, u => {
-        const hx = a + weit * u, gy = h(hx), c = sprintBild(start + weit * u), hy = c[0][1];
+      const sanft = q => (h(q - 16) + h(q - 8) + h(q) * 2 + h(q + 8) + h(q + 16)) / 6; // an Kanten rasten die Füße sonst schlagartig um
+      // Tempo entlang des Weges: bergauf kommt er waagrecht langsamer voran
+      const weg = [0], n = Math.max(1, Math.ceil(weit / 6)), dx = weit / n;
+      for (let i = 1; i <= n; i++) weg.push(weg[i - 1] + Math.hypot(dx, (sanft(a + i * dx) - sanft(a + (i - 1) * dx)) * .8));
+      const lang = weg[n], bei = l => { let i = 1; while (i < n && weg[i] < l) i++; return a + dx * (i - 1 + klemm((l - weg[i - 1]) / (weg[i] - weg[i - 1] || 1))); };
+      neu(o.name || 'Sprint', lang / v, u => {
+        const hx = bei(lang * u), gy = sanft(hx), c = sprintBild(start + lang * u), hy = c[0][1];
         const neig = Math.atan2(h(hx + 14) - h(hx - 14), 28);
         let p = drehe(an(c.map(q => [q[0] - c[0][0], q[1] - hy]), hx, gy + hy), .16 + neig * .35, hx, gy + hy);
-        for (const [knie, fuss] of [[11, 12], [14, 15]]) { const soll = h(p[fuss][0]) + Math.min(0, c[fuss][1]); const k = knick(p[0], [p[fuss][0], soll], LANG.os, LANG.us, 1); p[knie] = k[0]; p[fuss] = k[1]; }
+        for (const [knie, fuss] of [[11, 12], [14, 15]]) { const soll = sanft(p[fuss][0]) + Math.min(0, c[fuss][1]); const k = knick(p[0], [p[fuss][0], soll], LANG.os, LANG.us, 1); p[knie] = k[0]; p[fuss] = k[1]; }
         return p;
       }, { boden: true, ...o });
-      d += weit; pos = [x, h(x)];
+      d += lang; pos = [x, h(x)];
     },
     // Flug von hier nach ziel (Punkt unter den Füßen), Scheitel h darüber
     sprung(ziel, h, stil, o = {}) {
@@ -151,6 +156,11 @@ function baue(plan) {
     wand(kante, o = {}) {
       const [ax, ay] = pos, bx = kante[0] + 14, by = kante[1], kx = kante[0], eng = x => x > 0 ? x * .3 : x;
       const HOCH = [[0, -22, 34, .05, -3, 66, -6, 56], [.14, -17, 46, -.05, -3, 80, -12, 74], [.34, -16, 8, .45, -3, 38, -9, 48], [.5, -8, -20, .85, -14, 18, -20, 22], [.66, 2, -24, 1, 14, -1, -18, 12], [.82, 22, -32, .55, 27, 0, 2, -16], [1, 28, -STAND, .3, 40, -2, 16, -2]];
+      // Ab hier: Hände an der Kante, hochziehen, drüber
+      const oben = v => {
+        const [hx, hy, w, x1, y1, x2, y2] = bahn(HOCH, v), los = weich(klemm((v - .66) / .3)), hand = n => [misch(kx, kx + eng(hx) + n, los), misch(by, by + hy - 4, los)];
+        return figur([kx + eng(hx), by + hy], w, hand(10), hand(-12), [kx + eng(x1), by + y1], [kx + eng(x2), by + y2]);
+      };
       neu(o.name || 'Wallrun', o.dauer || .85 + Math.max(0, ay - by - 120) / 500, u => {
         if (u < .45) {
           const v = u / .45, [cx, cy, lehne] = bahn([[0, ax, ay - STAND, 0], [.3, kx - 36, Math.min(ay - 52, by + 104), -.75], [.65, kx - 27, by + 60, -.6], [1, kx - 22, by + 34, -.05]], v), greif = weich(klemm((v - .62) / .38));
@@ -158,11 +168,10 @@ function baue(plan) {
           for (const i of [6, 9]) p[i] = [misch(p[i][0], kx - 1, greif), misch(p[i][1], by, greif)];
           for (const i of [12, 15]) p[i] = [Math.min(p[i][0], kx - 2), p[i][1]];
           for (const [a, b] of [[4, 6], [7, 9]]) p[a + 1] = knick(p[a], p[b], LANG.o, LANG.u, -1)[0];
-          return p;
+          const an1 = weich(klemm((v - .66) / .34)), z = oben(0); // die letzten Schritte gehen weich ins Hochziehen über
+          return p.map((q, i) => [misch(q[0], z[i][0], an1), misch(q[1], z[i][1], an1)]);
         }
-        const v = (u - .45) / .55, [hx, hy, w, x1, y1, x2, y2] = bahn(HOCH, v), los = weich(klemm((v - .66) / .3));
-        const hand = n => [misch(kx, kx + eng(hx) + n, los), misch(by, by + hy - 4, los)];
-        return figur([kx + eng(hx), by + hy], w, hand(10), hand(-12), [kx + eng(x1), by + y1], [kx + eng(x2), by + y2]);
+        return oben((u - .45) / .55);
       }, { funken: [.45, kx, by], staubAn: [[.14, kx, by + 100], [.3, kx, by + 56]], zoom: 1.25, ...o });
       pos = [bx + 0, by];
     },
@@ -693,9 +702,11 @@ function sichern() { const a = document.createElement('a'); a.href = fertigesBil
 
 // ---------- Bedienung ----------
 const regler = $('regler'), schieber = $('kontrast');
+// Kostet es Fortschritt, fragt der Knopf erst einmal nach
+function sicher(e, tu) { let gefragt = !fotos.length; e.onclick = () => { if (gefragt) return tu(); gefragt = true; e.textContent = 'Wirklich? Fotos weg'; }; return e; }
 function knoepfe() {
   const b = (t, f, haupt) => { const e = document.createElement('button'); e.textContent = t; e.onclick = f; if (haupt) e.className = 'haupt'; return e; };
-  const l = phase === 'titel' ? (fotos.length ? [b(`Weiterspielen (${fotos.length}/${N})`, weiter, 1), b('Neu beginnen', neu)] : [b('Los geht’s', neu, 1)])
+  const l = phase === 'titel' ? (fotos.length ? [b(`Weiterspielen (${fotos.length}/${N})`, weiter, 1), sicher(b('Neu beginnen'), neu)] : [b('Los geht’s', neu, 1)])
     : phase === 'warte' ? [b('📷 Foto wählen', () => $('datei').click(), 1), ...(letztes ? [b('Letztes Foto', () => setzeTeil(letztes))] : [])]
     : phase === 'schieben' ? [b('Los, Lux!', freigeben, 1), regler, b('⟲', () => dreh(-.1)), b('⟳', () => dreh(.1)), b('Neues Foto', verwerfen)]
     : phase === 'film' ? [b('Überspringen', zeigeBild)]
@@ -703,10 +714,10 @@ function knoepfe() {
   $('leiste').replaceChildren(...l);
 }
 const dreh = a => forme(0, 0, 1, a), zoom = f => forme(0, 0, f);
-function titel() { phase = 'titel'; teil = stunt = geist = null; zeit = 0; meldung = ''; lux = { farbe: 'gelb' }; knoepfe(); }
+function titel() { if (schreiber?.state === 'recording') schreiber.stop(); phase = 'titel'; teil = stunt = geist = null; zeit = 0; meldung = ''; lux = { farbe: 'gelb' }; knoepfe(); }
 function menue(an) {
   offen = an; const m = $('menue'); m.hidden = !an; if (!an) return;
-  m.replaceChildren(...[['Weiterspielen', () => {}], ['Stück überspringen (Test)', schenken], ['Neu beginnen', neu], ['Zum Titel', titel]].map(([t, f]) => { const e = document.createElement('button'); e.textContent = t; e.onclick = () => { menue(false); f(); }; return e; }));
+  m.replaceChildren(...[['Weiterspielen', () => {}], ['Stück überspringen (Test)', schenken], ['Neu beginnen', neu], ['Zum Titel', titel]].map(([t, f]) => { const e = document.createElement('button'); e.textContent = t; e.onclick = () => { menue(false); f(); }; return f === neu ? sicher(e, () => { menue(false); neu(); }) : e; }));
 }
 $('zumenue').onclick = () => menue(!offen);
 addEventListener('keydown', e => { if (e.key === 'Escape') menue(!offen); });
@@ -749,7 +760,7 @@ if (runde) {
     if (typeof d.foto === 'string' && d.foto.startsWith('data:image/')) nimmDatei(d.foto);
     if (d.form) forme(...d.form.slice(0, 4).map(v => +v || 0));
     if (d.kontrast) kontrast(d.kontrast);
-    if (d.los) phase === 'schieben' ? freigeben() : phase === 'titel' || phase === 'bild' ? (fotos.length && fotos.length < N ? weiter() : neu()) : 0;
+    if (d.los) phase === 'schieben' ? freigeben() : phase === 'titel' || phase === 'bild' ? (fotos.length ? weiter() : neu()) : 0;
     if (d.weg) verwerfen();
   };
   for (const p of runde.handys || []) runde.anHandy(p, { neu: 1 });
