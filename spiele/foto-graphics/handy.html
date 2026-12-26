@@ -14,14 +14,16 @@ button,label{font:inherit;border:0;border-radius:12px;padding:12px;min-height:30
 #text{text-align:center;margin:0}
 #feld{flex:1;border:2px dashed #ffffff40;border-radius:16px;display:grid;place-items:center;text-align:center;touch-action:none}
 .reihe{display:flex;gap:8px}.reihe button{flex:1}
-input{display:none}
+input[type=file]{display:none}
+#regler{display:flex;gap:10px;align-items:center}#regler input{flex:1;accent-color:#e0a800}
 </style>
 </head>
 <body>
 <main>
   <div id="lampe"></div><p id="text">Gleich geht es los.</p>
   <label id="knips" class="haupt" hidden>📷 Foto machen<input type="file" accept="image/*" capture="environment" id="datei"></label>
-  <div id="feld" hidden>Schieben mit einem Finger<br>Zwei Finger: drehen und Größe</div>
+  <div id="feld" hidden>Foto verschieben<br>Zwei Finger: Größe und Drehen</div>
+  <label id="regler" hidden>Kontrast <input type="range" id="kontrast" min="10" max="220"></label>
   <button id="los" class="haupt" hidden></button>
   <button id="weg" hidden>Neues Foto</button>
   <div style="flex:1" id="luft"></div>
@@ -32,23 +34,24 @@ const H = window.CoMsoleHandy, $ = i => document.getElementById(i);
 $('datei').onchange = e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   const r = new FileReader(); r.onload = () => { const i = new Image(); i.onload = () => {
-    const k = 360 / Math.max(i.width, i.height), l = document.createElement('canvas'); l.width = i.width * k; l.height = i.height * k;
+    const k = 480 / Math.max(i.width, i.height), l = document.createElement('canvas'); l.width = i.width * k; l.height = i.height * k;
     l.getContext('2d').drawImage(i, 0, 0, l.width, l.height); H.sende({ foto: l.toDataURL('image/jpeg', .8) });
   }; i.src = r.result; }; r.readAsDataURL(f);
 };
-const finger = new Map(); let summe = [0, 0], wann = 0;
+const finger = new Map(); let summe = [0, 0, 1, 0], wann = 0;
 const feld = $('feld');
+const schick = () => { if (summe.join() !== '0,0,1,0') H.sende({ form: summe }); summe = [0, 0, 1, 0]; wann = performance.now(); };
 feld.onpointerdown = e => { feld.setPointerCapture(e.pointerId); finger.set(e.pointerId, [e.clientX, e.clientY]); };
 feld.onpointermove = e => {
   if (!finger.has(e.pointerId)) return;
-  const alt = [...finger.values()], p = finger.get(e.pointerId), dx = e.clientX - p[0], dy = e.clientY - p[1];
-  finger.set(e.pointerId, [e.clientX, e.clientY]);
-  if (finger.size === 1) { summe[0] += dx * 1.5; summe[1] += dy * 1.5; if (performance.now() - wann > 33) { H.sende({ schieb: summe }); summe = [0, 0]; wann = performance.now(); } return; }
-  const neu = [...finger.values()], w = a => Math.atan2(a[1][1] - a[0][1], a[1][0] - a[0][0]), l = a => Math.hypot(a[1][1] - a[0][1], a[1][0] - a[0][0]) || 1;
-  let d = w(neu) - w(alt); d = Math.atan2(Math.sin(d), Math.cos(d));
-  H.sende({ dreh: d, zoom: l(neu) / l(alt) });
+  const alt = [...finger.values()].slice(0, 2); finger.set(e.pointerId, [e.clientX, e.clientY]); const neu = [...finger.values()].slice(0, 2);
+  const m = p => p.reduce((s, q) => [s[0] + q[0] / p.length, s[1] + q[1] / p.length], [0, 0]), v = p => [p[1][0] - p[0][0], p[1][1] - p[0][1]];
+  summe[0] += (m(neu)[0] - m(alt)[0]) * 1.8; summe[1] += (m(neu)[1] - m(alt)[1]) * 1.8;
+  if (neu.length === 2) { const p = v(alt), q = v(neu); summe[2] *= Math.hypot(...q) / (Math.hypot(...p) || 1); summe[3] += Math.atan2(p[0] * q[1] - p[1] * q[0], p[0] * q[0] + p[1] * q[1]); }
+  if (performance.now() - wann > 33) schick();
 };
-feld.onpointerup = feld.onpointercancel = e => { finger.delete(e.pointerId); };
+feld.onpointerup = feld.onpointercancel = e => { finger.delete(e.pointerId); schick(); };
+$('kontrast').oninput = e => H.sende({ kontrast: +e.target.value });
 $('los').onclick = () => H.sende({ los: 1 }); $('weg').onclick = () => H.sende({ weg: 1 }); $('menue').onclick = () => H.sende({ menue: 1 });
 $('pause').onclick = () => H.pause(); $('einst').onclick = () => H.einstellungen();
 let kennt = false; const hallo = () => { if (!kennt) { H.sende({ hallo: 1 }); setTimeout(hallo, 600); } };
@@ -56,7 +59,7 @@ H.beiDaten = d => {
   if (d.neu) { if (kennt) { kennt = false; hallo(); } return; }
   kennt = true; const p = d.phase;
   $('text').textContent = d.text; $('lampe').style.color = { gelb: '#ffd21f', gruen: '#3ee06a', rot: '#ff3b30' }[d.farbe];
-  $('knips').hidden = p !== 'warte'; feld.hidden = $('weg').hidden = p !== 'schieben'; $('luft').hidden = p === 'schieben';
+  $('knips').hidden = p !== 'warte'; $('regler').hidden = p !== 'schieben'; if (d.kontrast) $('kontrast').value = d.kontrast; feld.hidden = $('weg').hidden = p !== 'schieben'; $('luft').hidden = p === 'schieben';
   $('los').hidden = !['titel', 'schieben', 'bild'].includes(p); $('los').textContent = p === 'schieben' ? 'Los, Lux!' : p === 'bild' ? 'Nochmal' : 'Los geht’s';
 };
 hallo();

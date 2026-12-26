@@ -2,7 +2,7 @@
   "format": 1,
   "id": "foto-graphics",
   "titel": "Foto Graphics",
-  "version": "0.1",
+  "version": "0.3",
   "von": "Dominik",
   "spieler": [1, 2],
   "runde": true,

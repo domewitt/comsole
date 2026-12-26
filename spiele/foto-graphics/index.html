@@ -11,6 +11,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%}
 button{font:inherit;border:0;border-radius:10px;padding:10px 16px;min-height:46px;background:#2a2e3a;color:#fff}
 button.haupt{background:#e0a800;color:#111;font-weight:600}
 [hidden]{display:none!important}
+#regler{display:flex;gap:10px;align-items:center;background:#2a2e3a;border-radius:10px;padding:0 14px;min-height:46px;flex:1 1 220px;max-width:340px}
+#regler input{flex:1;accent-color:#e0a800}
 #menue{position:fixed;inset:0;background:#000c;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center}
 #menue button{width:240px}
 #zumenue{position:fixed;right:12px;top:max(12px,env(safe-area-inset-top))}
@@ -22,20 +24,29 @@ button.haupt{background:#e0a800;color:#111;font-weight:600}
 <div id="hinweis"></div>
 <button id="zumenue" aria-label="Menü">☰</button>
 <div id="leiste"></div>
+<div hidden><label id="regler">Kontrast <input type="range" id="kontrast" min="10" max="220"></label></div>
 <div id="menue" hidden></div>
 <input type="file" accept="image/*" capture="environment" id="datei" hidden>
 <script>
 'use strict';
 const $ = i => document.getElementById(i), C = $('c'), g = C.getContext('2d');
 const runde = window.CoMsoleRunde;
-const BODEN = 900, MAXWEIT = 70, MAXHOCH = 160;
-const KANTEN = [[-200, 320, 500], [660, 900, 500], [1200, 1440, 270], [1860, 2400, 270]]; // x von, x bis, Höhe
+const MAXWEIT = 70, MAXHOCH = 160;
+const TOLERANZ = .10, MINDEST = 24; // so weit darf die Kontur von der Vorgabe abweichen: Anteil der Lückenlänge
+// Die Strecke ist die Sonnenblume: Blatt, Stiel hinauf, drei Blütenblätter oben herum, Blatt hinunter
+const bogen = (a, b, hoch) => Array.from({ length: 21 }, (_, i) => { const u = i / 20, dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy), h = Math.sin(u * Math.PI) * hoch; return [a[0] + dx * u + dy / l * h, a[1] + dy * u - dx / l * h]; });
+const luecke = (name, text, a, b, hilfe, dreh) => ({ name, text, a, b, dreh, hilfe: hilfe || [a, b] });
 const LUECKEN = [
-  { name: 'Planke', text: 'Etwas Langes, Flaches', a: [320, 500], b: [660, 500], hilfe: [[320, 505], [660, 505]] },
-  { name: 'Treppe', text: 'Etwas mit Stufen, das nach rechts oben führt', a: [900, 500], b: [1200, 270], hilfe: [[900, 500], [900, 430], [1000, 430], [1000, 355], [1100, 355], [1100, 280], [1200, 280]] },
-  { name: 'Bogen', text: 'Etwas Rundes, hoch über die Dornen', a: [1440, 270], b: [1860, 270], dorn: [1615, 1685, 175], hilfe: Array.from({ length: 21 }, (_, i) => [1440 + i * 21, 270 - Math.sin(i / 20 * Math.PI) * 150]) },
+  luecke('Blatt', 'Etwas sanft Gewölbtes', [-790, 130], [-490, 130], bogen([-790, 130], [-490, 130], 55), true),
+  luecke('Stiel', 'Etwas mit Stufen', [-470, 130], [-320, -120], [[-470, 130], [-470, 5], [-395, 5], [-395, -120], [-320, -120]]),
+  luecke('Blütenblatt', 'Etwas Rundes, schräg hinauf', [-320, -120], [-170, -290], bogen([-320, -120], [-170, -290], 60), true),
+  luecke('Blütenblatt', 'Etwas Rundes, ganz oben', [-110, -290], [110, -290], bogen([-110, -290], [110, -290], 80), true),
+  luecke('Blütenblatt', 'Etwas Rundes, schräg hinab', [170, -290], [320, -120], bogen([170, -290], [320, -120], 60), true),
+  luecke('Blatt', 'Etwas Langes für die Rutschpartie', [380, -120], [550, 130], null, true),
 ];
-let phase, nr, teil, teile, geist, lux, weg, zeit, kamera = 300, meldung = '';
+const ZIEL = [850, 130];
+const KANTEN = [[-1150, -790, 130], [-490, -470, 130], [-320, -320, -120], [-170, -110, -290], [110, 170, -290], [320, 380, -120], [550, 900, 130]];
+let phase, nr, teil, teile, geist, lux, weg, zeit, meldung = '', letztes = null, kam = [-640, 0];
 
 // ---------- Ton ----------
 let ac;
@@ -45,50 +56,71 @@ function ton(f, d = .1, art = 'triangle', v = .12) {
 
 // ---------- Foto -> ausgestanztes Teil ----------
 const leinwand = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
-function stanze(bild) {
-  const k = 360 / Math.max(bild.width, bild.height), w = Math.round(bild.width * k), h = Math.round(bild.height * k);
-  const l = leinwand(w, h), x = l.getContext('2d', { willReadFrequently: true }); x.drawImage(bild, 0, 0, w, h);
-  const d = x.getImageData(0, 0, w, h), p = d.data, n = w * h;
-  // Hintergrund = mittlere Farbe des Bildrands, Kante = deutlicher Abstand davon (Schwelle nach Otsu)
-  const rand = [[], [], []];
-  for (let i = 0; i < n; i++) { const X = i % w, Y = i / w | 0; if (X < 4 || Y < 4 || X >= w - 4 || Y >= h - 4) for (let f = 0; f < 3; f++) rand[f].push(p[i * 4 + f]); }
+// Foto verkleinern und je Pixel den Abstand zur Randfarbe messen. Die Schwelle (Otsu) ist der Startwert des Reglers
+function lies(bild) {
+  const k = 480 / Math.max(bild.width, bild.height), w = Math.round(bild.width * k), h = Math.round(bild.height * k), n = w * h;
+  const foto = leinwand(w, h), x = foto.getContext('2d', { willReadFrequently: true }); x.drawImage(bild, 0, 0, w, h);
+  const p = x.getImageData(0, 0, w, h).data, rand = [[], [], []];
+  for (let i = 0; i < n; i++) { const X = i % w, Y = i / w | 0; if (X < 5 || Y < 5 || X >= w - 5 || Y >= h - 5) for (let f = 0; f < 3; f++) rand[f].push(p[i * 4 + f]); }
   const hg = rand.map(a => a.sort((q, r) => q - r)[a.length >> 1]);
   const ab = new Uint8Array(n), hist = new Array(256).fill(0);
   for (let i = 0; i < n; i++) { ab[i] = Math.min(255, Math.hypot(p[i * 4] - hg[0], p[i * 4 + 1] - hg[1], p[i * 4 + 2] - hg[2])); hist[ab[i]]++; }
   let summe = 0; for (let t = 0; t < 256; t++) summe += t * hist[t];
   let wb = 0, sb = 0, best = 0, schwelle = 40;
   for (let t = 0; t < 256; t++) { wb += hist[t]; if (!wb || wb === n) continue; sb += t * hist[t]; const z = wb * (n - wb) * (sb / wb - (summe - sb) / (n - wb)) ** 2; if (z > best) { best = z; schwelle = t; } }
-  schwelle = Math.max(35, schwelle);
-  // größtes zusammenhängendes Stück
-  const marke = new Int32Array(n), stapel = []; let groesste = 0, menge = 0, m = 0;
-  for (let s = 0; s < n; s++) {
-    if (marke[s] || ab[s] <= schwelle) continue;
-    let z = 0; m++; marke[s] = m; stapel.push(s);
+  return { foto, ab, w, h, schwelle: Math.min(180, Math.max(30, schwelle)) };
+}
+// Größtes zusammenhängendes Stück über der Schwelle: ausgestanzt (bild), sein Umriss und wo es im Foto sitzt
+function stanze({ foto, ab, w, h }, schwelle) {
+  const n = w * h, marke = new Int32Array(n), stapel = []; let groesste = 0, menge = 0, m = 0;
+  for (let q = 0; q < n; q++) {
+    if (marke[q] || ab[q] <= schwelle) continue;
+    let z = 0; m++; marke[q] = m; stapel.push(q);
     while (stapel.length) { const i = stapel.pop(), X = i % w; z++; for (const j of [X ? i - 1 : -1, X < w - 1 ? i + 1 : -1, i - w, i + w]) if (j >= 0 && j < n && !marke[j] && ab[j] > schwelle) { marke[j] = m; stapel.push(j); } }
     if (z > menge) { menge = z; groesste = m; }
   }
-  if (menge < n * .01 || menge > n * .85) return null;
+  if (menge < n * .004) return null;
+  const d = foto.getContext('2d').getImageData(0, 0, w, h), p = d.data, umriss = leinwand(w, h), u = umriss.getContext('2d'), e = u.createImageData(w, h);
   let x0 = w, y0 = h, x1 = 0, y1 = 0;
-  for (let i = 0; i < n; i++) { if (marke[i] !== groesste) { p[i * 4 + 3] = 0; continue; } const X = i % w, Y = i / w | 0; x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y); }
-  x.putImageData(d, 0, 0);
-  const aus = leinwand(x1 - x0 + 1, y1 - y0 + 1); aus.getContext('2d').drawImage(l, -x0, -y0);
-  return aus;
+  const drin = (X, Y) => X >= 0 && Y >= 0 && X < w && Y < h && marke[Y * w + X] === groesste;
+  for (let i = 0; i < n; i++) {
+    if (marke[i] !== groesste) { p[i * 4 + 3] = 0; continue; }
+    const X = i % w, Y = i / w | 0; x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y);
+    if (!drin(X - 2, Y) || !drin(X + 2, Y) || !drin(X, Y - 2) || !drin(X, Y + 2)) e.data.set([80, 250, 255, 255], i * 4);
+  }
+  u.putImageData(e, 0, 0);
+  const ganz = leinwand(w, h); ganz.getContext('2d').putImageData(d, 0, 0);
+  const bild = leinwand(x1 - x0 + 1, y1 - y0 + 1); bild.getContext('2d').drawImage(ganz, -x0, -y0);
+  return { bild, umriss, ox: (x0 + x1 + 1 - w) / 2, oy: (y0 + y1 + 1 - h) / 2 };
 }
 
 // ---------- Teil in der Welt ----------
+// teil.x/y ist die Mitte des ganzen Fotos, das Ausgestanzte sitzt um ox/oy daneben
+function mitte(t) { const c = Math.cos(t.w), s = Math.sin(t.w); return [t.x + (t.ox * c - t.oy * s) * t.s, t.y + (t.ox * s + t.oy * c) * t.s]; }
 function setzeTeil(bild) {
-  const L = LUECKEN[nr], breite = L.b[0] - L.a[0] + 50;
-  const stueck = stanze(bild);
-  if (!stueck) { meldung = 'Kein klarer Kontrast. Leg es auf einen einfarbigen Untergrund.'; ton(150, .3, 'square'); return; }
-  const s = Math.min(breite / stueck.width, 340 / stueck.height);
-  teil = { bild: stueck, s, w: 0, x: (L.a[0] + L.b[0]) / 2, y: 0 };
-  // Grob einpassen: linkes Ende der Oberkante an die linke Kante
-  const o = oberkante(); if (o.length) teil.y += L.a[1] - o[0][1];
-  meldung = ''; phase = 'schieben'; knoepfe(); ton(700);
+  letztes = bild; const L = LUECKEN[nr], daten = lies(bild), stueck = stanze(daten, daten.schwelle);
+  teil = { daten, schwelle: daten.schwelle, bild: null, umriss: null, ox: 0, oy: 0, s: 1, w: 0, x: (L.a[0] + L.b[0]) / 2, y: (L.a[1] + L.b[1]) / 2, ...stueck };
+  if (L.dreh) teil.w = Math.atan2(L.b[1] - L.a[1], L.b[0] - L.a[0]);
+  teil.s = Math.min(1.6, (Math.hypot(L.b[0] - L.a[0], L.b[1] - L.a[1]) + 180) / daten.w, 420 / daten.h);
+  // Das Gefundene mittig über die Lücke legen, eingepasst wird selbst
+  const [mx, my] = mitte(teil); teil.x += teil.x - mx; teil.y += teil.y - my;
+  meldung = stueck ? '' : 'Noch keine Kante. Zieh am Kontrast.'; phase = 'schieben'; schieber.value = teil.schwelle; knoepfe(); ton(700);
+}
+let neuStanzen = 0;
+function kontrast(v) {
+  if (!teil || phase !== 'schieben') return; teil.schwelle = Math.max(10, Math.min(220, +v || 0)); schieber.value = teil.schwelle;
+  neuStanzen ||= setTimeout(() => { neuStanzen = 0; if (!teil || phase !== 'schieben') return; const st = stanze(teil.daten, teil.schwelle); Object.assign(teil, st || { bild: null, umriss: null }); meldung = st ? '' : 'Keine Kante bei diesem Kontrast.'; }, 30);
+}
+// Verschieben, Größe, Drehen um den Punkt (px, py) in der Welt
+function forme(dx, dy, z = 1, w = 0, px, py) {
+  const t = teil; if (!t || phase !== 'schieben') return;
+  z = Math.max(.15, Math.min(4, t.s * z)) / t.s; px ??= mitte(t)[0]; py ??= mitte(t)[1];
+  const c = Math.cos(w), s = Math.sin(w), x = (t.x - px) * z, y = (t.y - py) * z;
+  t.x = px + x * c - y * s + dx; t.y = py + x * s + y * c + dy; t.s *= z; t.w += w;
 }
 // Oberste sichtbare Pixel je Spalte: darauf läuft Lux
 function oberkante() {
-  const { bild, s, w, x, y } = teil, r = Math.ceil(Math.hypot(bild.width, bild.height) * s / 2) + 2;
+  const { bild, s, w } = teil, [x, y] = mitte(teil), r = Math.ceil(Math.hypot(bild.width, bild.height) * s / 2) + 2;
   const l = leinwand(r * 2, r * 2), c = l.getContext('2d', { willReadFrequently: true });
   c.translate(r, r); c.rotate(w); c.scale(s, s); c.drawImage(bild, -bild.width / 2, -bild.height / 2);
   const p = c.getImageData(0, 0, r * 2, r * 2).data, o = [];
@@ -96,144 +128,340 @@ function oberkante() {
   return o;
 }
 function freigeben() {
-  if (phase !== 'schieben') return;
+  if (phase !== 'schieben' || !teil.bild) return;
   const L = LUECKEN[nr], o = oberkante();
   const punkte = [L.a, ...o.filter(q => q[0] > L.a[0] && q[0] < L.b[0]), L.b];
-  weg = { punkte, kontur: o, plan: plane(punkte, L), gemalt: 0 };
+  const ab = bruch(punkte, L);
+  // Bis zur ersten Abweichung geht es gut, dort stürzt er
+  const gut = ab === null ? punkte : punkte.filter(q => q[0] < ab);
+  const plan = [...anlauf([lux.x, lux.y], L.a), ...ketten(plane(gut.length ? gut : [L.a]))];
+  if (ab !== null && plan.at(-1)?.art !== 'sturz') { const a = gut.at(-1) || L.a; plan.push({ art: 'sturz', a, b: [a[0] + 80, a[1]], d: .5 }); }
+  if (plan.at(-1).art !== 'sturz') { plan.push({ art: 'jubel', a: L.b, b: L.b, d: .55 }); if (LUECKEN[nr + 1]) plan.push(...anlauf(L.b, [LUECKEN[nr + 1].a[0] - 25, L.b[1]])); }
+  const boden = [[L.a[0] - 400, L.a[1]], ...gut, [L.b[0] + 500, L.b[1]]];
+  weg = { kontur: o, plan, boden, gemalt: 0, geschafft: false, bilder: [] };
   lux.i = 0; lux.t = 0; phase = 'turnen'; knoepfe(); ton(440, .15); ton(880, .25);
 }
-function plane(p, L) {
-  const plan = [];
+const P = (hx, hy, t, f1x, f1y, f2x, f2y, a1x, a1y, a2x, a2y) => [hx, hy, t, f1x, f1y, f2x, f2y, a1x, a1y, a2x, a2y];
+const STEHT = P(0, -37, .05, 9, 0, -7, 0, 6, 29, -5, 29), HOCKE = P(-4, -23, .65, 10, 0, -8, 0, -14, 20, -22, 14);
+// ---------- Trick-Baukasten: Absprung × Flugfigur × Salto × Schraube × Landung ----------
+// Flugfiguren als Haltung in der Luft
+const ABSPRUNG = [
+  ['', HOCKE],
+  ['Einbein-', P(3, -34, .3, 16, 0, -22, -14, 24, -14, -20, 6)],
+  ['Hecht-', P(8, -28, 1.05, -6, 0, -18, -2, 28, -8, 24, -4)],
+  ['Schwung-', P(-6, -30, -.3, 12, 0, -2, 0, -22, 12, -26, 2)],
+];
+const FIGUR = [
+  ['Strecksprung', P(0, -38, 0, 3, -1, -4, -2, 6, -30, -4, -30)],
+  ['Hocke', P(0, -30, .7, 12, -28, 4, -24, 17, 14, 13, 16)],
+  ['Bücke', P(-4, -32, 1.1, 32, -30, 28, -27, 22, 14, 20, 12)],
+  ['Grätsche', P(0, -34, .45, 32, -28, -32, -26, 20, 8, -20, 6)],
+  ['Spagatsprung', P(0, -36, .15, 36, -30, -36, -26, 14, -26, -18, -10)],
+  ['Stern', P(0, -36, 0, 26, -8, -26, -8, 24, -18, -24, -18)],
+  ['Flieger', P(4, -34, 1.35, -26, -30, -34, -24, 31, -2, -26, 2)],
+  ['Grab', P(0, -32, .55, 2, -24, -24, -14, 4, 30, -22, -16)],
+  ['Hohlkreuz', P(6, -36, -.45, -16, -12, -22, -20, -16, -26, -22, -18)],
+  ['Tritt', P(-4, -36, -.3, 36, -34, -12, -12, -22, 4, -16, 14)],
+  ['Läufer', P(0, -36, .25, 27, -22, -26, -14, 24, -12, -22, -4)],
+  ['Kniehang', P(0, -34, .1, 14, -22, -16, -6, -8, -30, 16, -20)],
+];
+const SALTO = [['', 0], ['Frontsalto ', 1], ['Rückwärtssalto ', -1], ['Doppelsalto ', 2], ['Gainer ', -2]];
+const SCHRAUBE = [['', 0], [' mit halber Schraube', 1], [' mit ganzer Schraube', 2], [' mit Doppelschraube', 4]];
+const LANDUNG = [['', HOCKE], [' in die Präzisionslandung', P(-8, -20, .5, 6, 0, 0, 0, 26, 0, 24, 2)], [' in den Ausfallschritt', P(6, -25, .4, 24, 0, -24, -3, -10, 18, 16, 8)], [' auf drei Punkte', P(-4, -16, .9, 20, 0, -24, -2, 16, 32, -26, -6)]];
+const gezeigt = new Set();
+const eins = (l, n = l.length) => l[Math.floor(Math.random() * n)];
+// Je weiter der Flug, desto wilder. Nie zweimal dieselbe Kombination
+function trick(a, b) {
+  const weit = Math.hypot(b[0] - a[0], b[1] - a[1]), gross = weit > 120, mittel = weit > 75;
+  let t, key, n = 0;
+  do {
+    const ab = eins(ABSPRUNG), fi = eins(FIGUR), sa = eins(SALTO, gross ? 5 : mittel ? 3 : 1), sc = eins(SCHRAUBE, gross ? 4 : mittel ? 3 : 2), la = eins(LANDUNG);
+    key = ab[0] + fi[0] + sa[0] + sc[0] + la[0];
+    const zweit = eins(FIGUR)[1];
+    t = { name: sa[0] + ab[0] + fi[0] + sc[0] + la[0], rot: sa[1], schraube: sc[1], hoehe: (gross ? 80 : mittel ? 55 : 30) + Math.abs(sa[1]) * 14,
+      K: [[0, ab[1]], [.2, fi[1]], [.5, fi[1]], [.72, zweit], [.86, P(0, -36, .15, 12, -7, 0, -9, 20, -6, -20, -4)], [1, la[1]]] };
+  } while (gezeigt.has(key) && ++n < 20);
+  gezeigt.add(key);
+  return { art: 'trick', a, b, trick: t, d: .42 + weit / 500 + Math.abs(t.rot) * .12 };
+}
+// Lange Laufstrecken werden zu Trickketten: alle paar Schritte hebt er entlang der Kontur ab
+function ketten(plan) {
+  return plan.flatMap(s => {
+    if (s.art !== 'lauf' || s.len.at(-1) < 130) return [s];
+    const L = s.len.at(-1), punkt = l => ort(s, Math.max(0, Math.min(1, l / L))), stueck = (von, bis) => lauf([punkt(von), ...s.pts.filter((_, i) => s.len[i] > von && s.len[i] < bis), punkt(bis)]);
+    const aus = []; let l = 0;
+    while (L - l > 120) { const start = l + 30, ende = Math.min(L - 8, start + 80 + Math.random() * 70); aus.push(stueck(l, start), trick(punkt(start), punkt(ende))); l = ende; }
+    aus.push(stueck(l, L)); return aus;
+  });
+}
+// Laufen über ebenen Grund, bei genug Platz mit Kunststück
+const lauf = pts => { let l = 0; const len = [0]; for (let i = 1; i < pts.length; i++) len.push(l += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return { art: 'lauf', a: pts[0], b: pts.at(-1), pts, len, d: Math.max(.05, l / 310) }; };
+function anlauf(a, b) {
+  const weit = b[0] - a[0]; if (weit < 2) return [];
+  if (weit < 190) return [lauf([a, b])];
+  const p = [a[0] + 45, a[1]], q = [a[0] + 155, a[1]];
+  return [lauf([a, p]), trick(p, q), lauf([q, b])];
+}
+// Punkte einer Linie in gleichmäßig kleinen Schritten
+const dicht = l => l.flatMap((b, i) => { if (!i) return [b]; const a = l[i - 1], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 8)); return Array.from({ length: n }, (_, k) => [a[0] + (b[0] - a[0]) * (k + 1) / n, a[1] + (b[1] - a[1]) * (k + 1) / n]); });
+// Erste Stelle (x), an der Kontur und Vorgabe weiter auseinanderliegen als erlaubt, sonst null. Geprüft in beide Richtungen
+function bruch(punkte, L) {
+  const tol = Math.max(MINDEST, TOLERANZ * Math.hypot(L.b[0] - L.a[0], L.b[1] - L.a[1]));
+  // Wo waagrecht ein Stück fehlt, wird nichts dazugedacht (senkrechte Stufen schon)
+  const ist = punkte.flatMap((b, i) => !i || Math.abs(b[0] - punkte[i - 1][0]) > tol ? [b] : dicht([punkte[i - 1], b]).slice(1)), soll = dicht(L.hilfe), fern = (p, l) => l.every(q => Math.hypot(p[0] - q[0], p[1] - q[1]) > tol);
+  const x = [...ist.filter(p => fern(p, soll)), ...soll.filter(p => fern(p, ist))].map(p => p[0]);
+  return x.length ? Math.min(...x) : null;
+}
+function plane(p) {
+  const plan = []; let pts = [p[0]];
+  const ab = () => { if (pts.length > 1) plan.push(lauf(pts)); };
   for (let i = 0; i < p.length - 1;) {
     const a = p[i]; let j = i + 1;
     // Wand: was in den nächsten paar Spalten am höchsten ist, zählt als eine Kletterstelle
     let top = j; for (let k = j; k < p.length && p[k][0] - a[0] <= 30; k++) if (p[k][1] < p[top][1]) top = k;
-    if (a[1] - p[top][1] > 40) j = top;
-    const b = p[j], dx = b[0] - a[0], hoch = a[1] - b[1];
-    const dorn = L.dorn && b[0] > L.dorn[0] && a[0] < L.dorn[1] && Math.max(a[1], b[1]) > L.dorn[2];
-    if (dx > MAXWEIT || hoch > MAXHOCH || dorn) { plan.push({ art: 'sturz', a, b: [a[0] + Math.min(Math.max(dx, 60), 110), a[1]], d: .5 }); return plan; }
-    const art = hoch > 40 ? 'klettern' : dx > 22 || hoch < -40 ? (dx > 45 || hoch < -90 ? 'salto' : 'sprung') : 'lauf';
-    const d = art === 'klettern' ? .75 : art === 'salto' ? .6 : art === 'sprung' ? .35 : Math.hypot(dx, hoch) / 250;
-    plan.push({ art, a, b, d }); i = j;
+    if (a[1] - p[top][1] > 46) j = top;
+    let b = p[j], dx = b[0] - a[0], hoch = a[1] - b[1];
+    if (dx > MAXWEIT || hoch > MAXHOCH) { ab(); plan.push({ art: 'sturz', a, b: [a[0] + Math.min(Math.max(dx, 60), 110), a[1]], d: .5 }); return plan; }
+    if (dx <= 22 && hoch <= 46 && hoch >= -50) { pts.push(b); i = j; continue; }
+    ab();
+    if (hoch > 70) plan.push({ art: 'klettern', a, b, d: .95 });
+    else if (hoch > 46) plan.push({ art: 'kong', a, b, d: .42 });
+    else { plan.push(trick(a, b)); if (hoch < -80) plan.push({ art: 'rolle', a: b, b, d: .4 }); }
+    pts = [b]; i = j;
   }
-  return plan;
+  ab(); return plan;
 }
 
 // ---------- Ablauf ----------
-function neu() { teile = []; nr = 0; kamera = 300; naechste(); }
+function neu() { teile = []; film = []; nr = 0; lux = null; naechste(); }
+let film = [], schnitt = null, video = null, schreiber = null;
+function dreheFilm() {
+  phase = 'film'; zeit = 0; let t = 0; schnitt = film.map(f => ({ ...f, bei: t += f.dt })); video = null;
+  lux = { ...lux, farbe: 'gruen', spur: [], staub: [], squash: 0, name: '' };
+  if (window.MediaRecorder && C.captureStream) try {
+    const stuecke = []; schreiber = new MediaRecorder(C.captureStream(30));
+    schreiber.ondataavailable = e => stuecke.push(e.data);
+    schreiber.onstop = () => { video = new Blob(stuecke, { type: schreiber.mimeType }); schreiber = null; if (phase === 'bild') knoepfe(); };
+    schreiber.start();
+  } catch (e) { schreiber = null; }
+  knoepfe();
+}
+function zeigeBild() { phase = 'bild'; zeit = 0; knoepfe(); }
+function videoSichern() { const a = document.createElement('a'); a.href = URL.createObjectURL(video); a.download = 'foto-graphics-film.' + (video.type.includes('mp4') ? 'mp4' : 'webm'); a.click(); }
 function naechste() {
   geist = null; teil = null; weg = null; meldung = ''; zeit = 0;
-  lux = { x: LUECKEN[nr].a[0] - 40, y: LUECKEN[nr].a[1], farbe: 'gelb', art: 'warte', u: 0 };
+  const x = LUECKEN[nr].a[0] - 25, y = LUECKEN[nr].a[1];
+  lux = { x, y, farbe: 'gelb', art: 'warte', u: 0, rot: 0, pose: lux?.pose, spur: [], staub: lux?.staub || [], squash: 0, dist: 0 };
   phase = 'warte'; knoepfe();
 }
-function verwerfen() { if (phase === 'schieben') { teil = null; phase = 'warte'; knoepfe(); } }
+function verwerfen() { if (phase === 'schieben') { teil = null; meldung = ''; phase = 'warte'; knoepfe(); } }
+const weich = u => u * u * (3 - 2 * u), misch = (a, b, u) => a + (b - a) * u;
+function staub(x, y, n = 7) { for (let i = 0; i < n; i++) lux.staub.push({ x, y, vx: (Math.random() - .6) * 130, vy: -Math.random() * 70, t: .5 }); }
+// Wo Lux in einem Abschnitt gerade ist
+function ort(s, u) {
+  const [ax, ay] = s.a, [bx, by] = s.b;
+  if (s.art === 'lauf') { const l = s.len.at(-1) * u; let i = 1; while (i < s.len.length - 1 && s.len[i] < l) i++; const v = (l - s.len[i - 1]) / (s.len[i] - s.len[i - 1] || 1); return [misch(s.pts[i - 1][0], s.pts[i][0], v), misch(s.pts[i - 1][1], s.pts[i][1], v)]; }
+  if (s.art === 'klettern') { // anlaufen, an die Wand springen, hängen, hochdrücken, stehen
+    const K = [[0, ax, ay], [.22, Math.max(ax, bx - 16), Math.min(ay, by + 66)], [.45, bx - 12, by + 62], [.72, bx - 6, by + 22], [1, bx, by]];
+    let i = 1; while (K[i][0] < u) i++; const v = weich((u - K[i - 1][0]) / (K[i][0] - K[i - 1][0])); return [misch(K[i - 1][1], K[i][1], v), misch(K[i - 1][2], K[i][2], v)];
+  }
+  const hoehe = s.trick?.hoehe ?? { sprung: 42, salto: 95, kong: 30, sturz: 70, jubel: 50 }[s.art] ?? 0;
+  return [misch(ax, bx, u), misch(ay, by, u) - 4 * hoehe * u * (1 - u)];
+}
 function schritt(dt) {
   zeit += dt;
+  if (phase === 'bild' && zeit > 6 && schreiber?.state === 'recording') schreiber.stop();
+  if (phase === 'film') { // abspielen, was aufgezeichnet wurde
+    const f = schnitt.find(q => q.bei >= zeit);
+    if (!f) return zeigeBild();
+    Object.assign(lux, f); return;
+  }
+  lux.staub = lux.staub.filter(q => (q.t -= dt) > 0); for (const q of lux.staub) { q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 200 * dt; }
+  lux.squash = Math.max(0, lux.squash - dt * 4);
   if (phase === 'turnen') {
     lux.farbe = 'gruen'; weg.gemalt = Math.min(1, weg.gemalt + dt / 1.1);
-    if (weg.gemalt < .3) { lux.art = 'warte'; return; } // Vertrauen: Er läuft los, während die Linie noch entsteht
-    const s = weg.plan[lux.i];
-    lux.t += dt / Math.max(s.d, .001); const u = Math.min(1, lux.t);
-    lux.art = s.art; lux.u = u;
-    lux.x = s.a[0] + (s.b[0] - s.a[0]) * u; lux.y = s.a[1] + (s.b[1] - s.a[1]) * u;
-    if (s.art === 'salto' || s.art === 'sprung' || s.art === 'sturz') lux.y -= Math.sin(u * Math.PI) * (s.art === 'sprung' ? 30 : 75);
-    if (s.art === 'klettern') { lux.x = s.a[0] + (s.b[0] - s.a[0]) * Math.max(0, u - .5) * 2; lux.y = s.a[1] + (s.b[1] - s.a[1]) * Math.min(1, u * 1.4); }
-    if (u >= 1) {
-      lux.t = 0; lux.i++; if (s.art !== 'lauf') ton(s.art === 'klettern' ? 330 : 520, .06);
-      if (s.art === 'sturz') { phase = 'sturz'; zeit = 0; lux.vy = -80; lux.farbe = 'rot'; knoepfe(); ton(90, .6, 'sawtooth', .25); }
-      else if (lux.i >= weg.plan.length) {
-        teile.push({ ...teil, kontur: weg.kontur }); teil = null; ton(660, .2); ton(990, .4);
-        if (++nr < LUECKEN.length) naechste(); else { phase = 'bild'; zeit = 0; knoepfe(); }
+    if (weg.gemalt < .3) { lux.art = 'bereit'; } else { // Vertrauen: Er läuft los, während die Linie noch entsteht
+      const s = weg.plan[lux.i];
+      lux.t += dt / s.d; const u = Math.min(1, lux.t), vx = lux.x;
+      lux.art = s.art; lux.u = u; lux.trick = s.trick; if (s.trick) lux.name = s.trick.name; [lux.x, lux.y] = ort(s, u); lux.dist += Math.abs(lux.x - vx);
+      lux.naht = weg.plan[lux.i + 1]?.art !== 'lauf' && (1 - u) * s.d < .09 && s.art === 'lauf';
+      const flug = weich(Math.max(0, Math.min(1, (u - .12) / .74)));
+      lux.tw = s.trick ? Math.PI * s.trick.schraube * flug : 0;
+      lux.rot = s.trick ? Math.PI * 2 * s.trick.rot * flug : s.art === 'rolle' || s.art === 'rad' ? Math.PI * 2 * weich(u) : 0;
+      if (u >= 1) {
+        lux.t = 0; lux.i++; lux.rot = 0; lux.tw = 0;
+        if (s.art === 'trick') { lux.squash = 1; staub(...s.b); ton(180 + Math.random() * 200, .08, 'sine', .15); }
+        if (['sprung', 'salto', 'kong', 'jubel', 'rolle', 'rad'].includes(s.art)) { lux.squash = 1; staub(...s.b); ton(180, .08, 'sine', .15); }
+        if (s.art === 'klettern') ton(330, .08);
+        if (s.art === 'sturz') { phase = 'sturz'; zeit = 0; lux.vy = -60; lux.farbe = 'rot'; knoepfe(); ton(90, .6, 'sawtooth', .25); }
+        if (s.art === 'jubel') { weg.geschafft = true; teile.push({ ...teil, daten: null }); teile.at(-1).kontur = weg.kontur; teil = null; ton(660, .2); ton(990, .4); }
+        if (s.art !== 'sturz' && lux.i >= weg.plan.length) { film.push(...weg.bilder); if (++nr < LUECKEN.length) naechste(); else dreheFilm(); }
       }
     }
   } else if (phase === 'sturz') {
-    const langsam = zeit < .5 ? .35 : 1; lux.vy += 1100 * dt * langsam; lux.y += lux.vy * dt * langsam; lux.x += 40 * dt * langsam; lux.art = 'sturz'; lux.u += dt * 3 * langsam;
+    const langsam = zeit < .6 ? .35 : 1; lux.vy += 1100 * dt * langsam; lux.y += lux.vy * dt * langsam; lux.x += 50 * dt * langsam; lux.art = 'sturz'; lux.rot += dt * 5 * langsam;
     if (zeit > 2) { const alt = weg.kontur; naechste(); geist = alt; meldung = 'Die Geisterlinie zeigt, woran es lag. Neues Foto!'; knoepfe(); ton(880, .15); }
   }
+  bewege(dt);
+  // Jeder Lauf wird mitgeschrieben, die geschafften ergeben am Ende den Film
+  if (phase === 'turnen' && weg.gemalt >= .3) weg.bilder.push({ dt, n: nr, x: lux.x, y: lux.y, rot: lux.rot, tw: lux.tw, pose: lux.pose, art: lux.art, name: lux.name });
 }
 
 // ---------- Lux ----------
-// Winkel ab „nach unten“, positiv = nach vorn. [Rumpf, Arm1o, Arm1u, Arm2o, Arm2u, Bein1o, Bein1u, Bein2o, Bein2u]
-function pose(art, u, t) {
-  const s = Math.sin(t * 13);
-  if (art === 'lauf') return [.3, s, s + 1.2, -s, -s + 1.2, -s * .9, -s * .9 - .8 - .5 * Math.max(0, Math.cos(t * 13)), s * .9, s * .9 - .8 - .5 * Math.max(0, -Math.cos(t * 13))];
-  if (art === 'sprung') return [.25, 2, 2.4, -.9, -.2, 1.2, -.3, -.6, -1.6];
-  if (art === 'salto') return [.5, 1.6, 2.6, 1.3, 2.3, 2, -.2, 1.7, -.5];
-  if (art === 'klettern') return u < .55 ? [.1, 2.9, 3.1, 2.7, 3, .9, -.6, .2, -.9] : [.8, .5, 1.6, .3, 1.4, 1.9, .1, -.2, -.8];
-  if (art === 'sturz') return [-.4, 2.6 + s * .7, 3 + s, -2.4 - s * .6, -2.8, 1 + s * .5, .2, -1 - s * .5, -1.5];
-  const a = Math.sin(t * 2) * .05; return [a, .15, .25, -.15, -.05, .12, .05, -.12, -.2];
+// Eine Haltung: Hüfte h (ab Standpunkt), Rumpfneigung t, Füße f1/f2 (ab Standpunkt), Hände a1/a2 (ab Schulter)
+// Schlüsselbilder [Zeitpunkt, Haltung]
+const BILDER = {
+  sprung: [[0, HOCKE], [.18, P(2, -38, .35, 8, -4, -22, 0, 22, -6, -18, 10)], [.5, P(0, -36, .25, 27, -22, -26, -14, 24, -12, -22, -4)], [.82, P(0, -36, .15, 20, -8, 2, -18, 18, 4, 8, -6)], [1, HOCKE]],
+  salto: [[0, HOCKE], [.15, P(0, -40, .1, 3, 0, -6, -2, 6, -30, -2, -30)], [.4, P(0, -30, .75, 12, -26, 4, -22, 17, 14, 13, 16)], [.65, P(0, -30, .75, 12, -26, 4, -22, 17, 14, 13, 16)], [.85, P(0, -38, .15, 11, -5, 1, -8, 22, -8, -22, -6)], [1, HOCKE]],
+  kong: [[0, P(0, -34, .7, 6, 0, -22, -8, 28, 6, 26, 8)], [.4, P(0, -34, 1.15, 0, -26, -10, -22, 16, 24, 14, 25)], [.75, P(2, -34, .2, 24, -20, 14, -14, -12, 20, -18, 14)], [1, HOCKE]],
+  rolle: [[0, HOCKE], [.2, P(0, -18, 1.3, 8, -4, -4, -2, 18, 10, 16, 14)], [.5, P(0, -20, 1.2, 8, -16, 2, -14, 14, 16, 12, 18)], [.8, P(0, -18, 1, 10, -6, -6, -4, 16, 12, 12, 14)], [1, P(0, -30, .45, 16, 0, -16, -6, 16, 14, -14, 18)]],
+  rad: [[0, P(0, -34, .3, 12, 0, -10, 0, 10, -26, -6, -28)], [.5, P(0, -36, 0, 24, -6, -24, -6, 18, -24, -18, -24)], [1, HOCKE]],
+  jubel: [[0, HOCKE], [.4, P(0, -40, -.15, 6, -16, -12, -10, 18, -26, -18, -26)], [.75, P(0, -36, 0, 8, -6, -8, -4, 22, -20, -20, -18)], [1, P(0, -30, .2, 10, 0, -8, 0, 12, 20, -12, 20)]],
+  klettern: [[0, P(0, -34, .55, 10, -4, -14, 0, 20, -8, -10, 16)], [.22, P(-6, -34, .2, 9, -24, 3, -4, 8, -30, 10, -28)], [.45, P(-4, -32, .05, 6, -12, 2, 2, 8, -31, 12, -30)], [.6, P(-2, -34, .45, 14, -28, -2, 2, 14, -6, 16, -4)], [.74, P(-2, -28, .8, 12, -26, -6, -6, 12, 24, 14, 24)], [.88, P(0, -26, .6, 10, -2, -10, -18, 14, 20, -6, 22)], [1, HOCKE]],
+};
+function schluessel(art, u) {
+  const K = BILDER[art] || art; let i = 1; while (i < K.length - 1 && K[i][0] < u) i++;
+  const [u0, a] = K[i - 1], [u1, b] = K[i], v = weich(Math.max(0, Math.min(1, (u - u0) / (u1 - u0))));
+  return a.map((x, k) => misch(x, b[k], v));
 }
+// Sprintschritt: Der Standfuß bleibt am Boden stehen (44 Einheiten je 35 % eines Doppelschritts)
+function sprint(d) {
+  const phi = d / 125 % 1, fuss = o => { const u = (phi + o) % 1; if (u < .35) return [22 - u / .35 * 44, 0]; const v = (u - .35) / .65; return [-22 + 44 * weich(v), -Math.sin(v * Math.PI) * 17 - Math.sin(Math.min(1, v * 2) * Math.PI) * 9]; };
+  const w = Math.sin(phi * Math.PI * 2), arm = v => [v * 19 + 4, 17 - Math.abs(v) * 7 - Math.max(0, v) * 8];
+  return P(3, -35 + Math.cos(phi * Math.PI * 4) * 2.5, .38, ...fuss(0), ...fuss(.5), ...arm(-w), ...arm(w));
+}
+function ziel() {
+  const a = lux.art, t = zeit;
+  if (a === 'lauf') return lux.naht ? HOCKE : sprint(lux.dist);
+  if (a === 'bereit') return P(-2, -30, .5, 14, 0, -16, 0, 14, 14, -12, 16);
+  if (a === 'trick') return schluessel(lux.trick.K, lux.u);
+  if (BILDER[a]) return schluessel(a, lux.u);
+  if (a === 'sturz') { const s = Math.sin(t * 17), c = Math.cos(t * 13); return P(0, -34, -.5, 18 * s, -10 + 9 * c, -18 * c, -6 - 9 * s, 24 * c, -18 + 14 * s, -22 * s, -20 - 12 * c); }
+  // Warten: federn, ab und zu dehnen
+  const atem = Math.sin(t * 2.4), takt = t % 9;
+  if (takt > 5 && takt < 7) return P(-8, -26, .25, 22, 0, -20, -2, 16, 14, 18, 16);       // Ausfallschritt
+  if (takt > 7.6) return P(0, -37 - Math.abs(Math.sin(t * 9)) * 4, .05, 7, 0, -7, 0, 8 + atem * 6, 26, -8 - atem * 6, 26); // hüpfen
+  return STEHT.map((v, i) => i === 1 ? v + atem : i === 2 ? v + atem * .03 : v);
+}
+function bewege(dt) {
+  const z = ziel(), r = 1 - Math.exp(-dt * (lux.art === 'lauf' ? 40 : 22));
+  lux.pose = lux.pose ? lux.pose.map((v, i) => misch(v, z[i], r)) : z.slice();
+}
+// Gelenk zwischen Wurzel und Ziel (zwei gleich lange Knochen), knick gibt an, wohin Knie oder Ellbogen zeigen
+function gelenk(a, b, l, knick) {
+  let dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || .01; const m = Math.min(d, l * 2 - .1); dx *= m / d; dy *= m / d; d = m;
+  const h = Math.sqrt(l * l - d * d / 4) * knick, mx = a[0] + dx / 2, my = a[1] + dy / 2;
+  return [[mx + dy / d * h, my - dx / d * h], [a[0] + dx, a[1] + dy]];
+}
+function grund(x) { const p = weg?.boden; if (!p) return null; let i = 1; while (i < p.length - 1 && p[i][0] < x) i++; return p[i - 1][1] + (p[i][1] - p[i - 1][1]) * Math.max(0, Math.min(1, (x - p[i - 1][0]) / (p[i][0] - p[i - 1][0] || 1))); }
 function maleLux() {
-  const p = pose(lux.art, lux.u, zeit), farbe = { gelb: '#ffd21f', gruen: '#3ee06a', rot: '#ff3b30' }[lux.farbe];
-  g.save(); g.translate(lux.x, lux.y - 36);
-  if (lux.art === 'salto') g.rotate(lux.u * Math.PI * 2); if (lux.art === 'sturz' && phase === 'sturz') g.rotate(lux.u);
-  g.strokeStyle = '#fff'; g.lineWidth = 5; g.lineCap = g.lineJoin = 'round';
-  const glied = (x, y, a, l) => [x + Math.sin(a) * l, y + Math.cos(a) * l];
-  const linie = (...q) => { g.beginPath(); q.forEach((v, i) => i ? g.lineTo(...v) : g.moveTo(...v)); g.stroke(); };
-  const huefte = [0, 0], hals = [Math.sin(p[0]) * 30, -Math.cos(p[0]) * 30];
-  linie(huefte, hals);
-  for (const i of [1, 3]) { const e = glied(...hals, p[i], 17); linie(hals, e, glied(...e, p[i + 1], 17)); }
-  for (const i of [5, 7]) { const e = glied(...huefte, p[i], 19); linie(huefte, e, glied(...e, p[i + 1], 19)); }
-  const kopf = [hals[0] * 1.45, hals[1] * 1.45];
+  if (!lux.pose) return;
+  const q = [...lux.pose], farbe = { gelb: '#ffd21f', gruen: '#3ee06a', rot: '#ff3b30' }[lux.farbe];
+  q[1] += lux.squash * 11; q[2] += lux.squash * .25;
+  if (['lauf', 'warte', 'bereit'].includes(lux.art)) for (const i of [3, 5]) { const y = grund(lux.x + q[i]); if (y !== null) q[i + 1] += Math.max(-20, Math.min(12, y - lux.y)); }
+  const h = [q[0], q[1]], hals = [h[0] + Math.sin(q[2]) * 27, h[1] - Math.cos(q[2]) * 27], kopf = [h[0] + Math.sin(q[2] * .7) * 39, h[1] - Math.cos(q[2] * .7) * 39];
+  const dreh = [h[0] + Math.sin(q[2]) * 10, h[1] - Math.cos(q[2]) * 10], c = Math.cos(lux.rot), s = Math.sin(lux.rot);
+  const flach = Math.cos(lux.tw || 0); // Schraube: die Figur wird schmal und zeigt die andere Seite
+  const welt = p => { const x = (p[0] - dreh[0]) * flach, y = p[1] - dreh[1]; return [lux.x + dreh[0] + x * c - y * s, lux.y + dreh[1] + x * s + y * c]; };
+  // Leuchtspur des Kopfs
+  const k = welt(kopf); if (!offen) lux.spur.push(k); if (lux.spur.length > 22) lux.spur.shift();
+  g.lineCap = g.lineJoin = 'round';
+  for (let i = 1; i < lux.spur.length; i++) { g.strokeStyle = farbe; g.globalAlpha = i / lux.spur.length * .35; g.lineWidth = i / lux.spur.length * 13; g.beginPath(); g.moveTo(...lux.spur[i - 1]); g.lineTo(...lux.spur[i]); g.stroke(); }
+  g.globalAlpha = 1;
+  g.fillStyle = '#cfd6ea'; for (const p of lux.staub) { g.globalAlpha = p.t; g.beginPath(); g.arc(p.x, p.y, 2 + p.t * 4, 0, 7); g.fill(); } g.globalAlpha = 1;
+  const linie = (farbe, dick, ...p) => { g.strokeStyle = farbe; g.lineWidth = dick; g.beginPath(); p.map(welt).forEach((v, i) => i ? g.lineTo(...v) : g.moveTo(...v)); g.stroke(); };
+  const bein = (i, f) => linie(f, 6, h, ...gelenk(h, [q[i], q[i + 1]], 20, 1));
+  const arm = (i, f) => linie(f, 4.5, hals, ...gelenk(hals, [hals[0] + q[i], hals[1] + q[i + 1]], 16, -1));
+  bein(5, '#9aa3bd'); arm(9, '#9aa3bd'); linie('#fff', 7.5, h, hals); bein(3, '#fff'); arm(7, '#fff');
   g.shadowColor = farbe; g.shadowBlur = 28 + (lux.farbe === 'gelb' ? Math.sin(zeit * 4) * 14 : 0); g.fillStyle = farbe;
-  g.beginPath(); g.arc(...kopf, 11, 0, 7); g.fill(); g.fill();
-  g.restore();
+  g.beginPath(); g.arc(...k, 11, 0, 7); g.fill(); g.fill(); g.shadowBlur = 0;
 }
 
 // ---------- Zeichnen ----------
-function maleTeil(t) { g.save(); g.translate(t.x, t.y); g.rotate(t.w); g.scale(t.s, t.s); g.drawImage(t.bild, -t.bild.width / 2, -t.bild.height / 2); g.restore(); }
+function maleFoto(t, f) { g.save(); g.translate(t.x, t.y); g.rotate(t.w); g.scale(t.s, t.s); g.drawImage(f, -f.width / 2, -f.height / 2); g.restore(); }
+function maleTeil(t) { g.save(); g.translate(...mitte(t)); g.rotate(t.w); g.scale(t.s, t.s); g.drawImage(t.bild, -t.bild.width / 2, -t.bild.height / 2); g.restore(); }
 function zug(p, anteil = 1) { g.beginPath(); p.slice(0, Math.max(1, Math.ceil(p.length * anteil))).forEach((q, i) => i ? g.lineTo(...q) : g.moveTo(...q)); g.stroke(); }
 let sicht = { k: 1, x: 0, y: 0 };
 function male(dt) {
   const W = C.width = innerWidth, H = C.height = innerHeight;
   g.fillStyle = '#101218'; g.fillRect(0, 0, W, H);
-  if (phase === 'bild') { const s = Math.min(W, H - 130) / 1000; g.save(); g.translate(W / 2, (H - 60) / 2); const z = Math.max(1, 2.5 - zeit); g.scale(s * z, s * z); gemaelde(g, Math.min(1, zeit / 2.5)); g.restore(); return; }
-  const k = Math.min(H / 760, W / 620); kamera += ((phase === 'turnen' || phase === 'sturz' ? lux.x + 80 : (LUECKEN[nr].a[0] + LUECKEN[nr].b[0]) / 2) - kamera) * Math.min(1, dt * 4);
-  sicht = { k, x: W / 2 - kamera * k, y: H / 2 - 370 * k };
+  if (phase === 'film' || phase === 'bild') return maleEnde(W, H);
+  const L = LUECKEN[nr], k = Math.min(H / 620, W / 620);
+  const soll = phase === 'turnen' || phase === 'sturz' ? [lux.x + 60, Math.min(lux.y, L.a[1] + 80) - 40] : [(L.a[0] + L.b[0]) / 2, (L.a[1] + L.b[1]) / 2 - 20], nach = Math.min(1, dt * 4);
+  kam = [kam[0] + (soll[0] - kam[0]) * nach, kam[1] + (soll[1] - kam[1]) * nach];
+  sicht = { k, x: W / 2 - kam[0] * k, y: H / 2 - kam[1] * k };
   g.save(); g.translate(sicht.x, sicht.y); g.scale(k, k);
-  g.fillStyle = '#232734'; for (const [a, b, y] of KANTEN) g.fillRect(a, y, b - a, BODEN - y);
-  g.strokeStyle = '#59607a'; g.lineWidth = 3; for (const [a, b, y] of KANTEN) zug([[a, y], [b, y]]);
-  const L = LUECKEN[nr];
-  if (L.dorn) { const [a, b, y] = L.dorn; g.fillStyle = '#7a3040'; g.beginPath(); g.moveTo(a, BODEN); g.lineTo((a + b) / 2, y); g.lineTo(b, BODEN); g.fill(); }
-  g.setLineDash([10, 10]); g.strokeStyle = '#ffffff40'; zug(L.hilfe);
+  g.fillStyle = '#232734'; for (const [a, b, y] of KANTEN) g.fillRect(a - 6, y, b - a + 12, 24);
+  g.strokeStyle = '#59607a'; g.lineWidth = 3; for (const [a, b, y] of KANTEN) zug([[a - 6, y], [b + 6, y]]);
+  g.setLineDash([10, 10]); g.strokeStyle = phase === 'schieben' ? '#ffd21fcc' : '#ffffff50'; zug(L.hilfe);
   if (geist) { g.strokeStyle = '#8fb8ff70'; zug(geist); }
   g.setLineDash([]);
   teile.forEach(maleTeil);
-  if (teil) { g.globalAlpha = phase === 'schieben' ? .75 : 1; maleTeil(teil); g.globalAlpha = 1; }
+  if (teil) {
+    if (phase !== 'schieben') { g.globalAlpha = Math.max(0, 1 - weg.gemalt * 2) * .6; maleFoto(teil, teil.daten.foto); g.globalAlpha = 1; maleTeil(teil); }
+    else { // das ganze Foto durchscheinend, darauf leuchtet, was als Kante zählt
+      g.globalAlpha = .55; maleFoto(teil, teil.daten.foto); g.globalAlpha = 1; if (teil.bild) { maleTeil(teil); maleFoto(teil, teil.umriss); }
+      for (const [a, b, y] of KANTEN) zug([[a, y], [b, y]]);
+    }
+  }
   if (weg && phase !== 'schieben') { g.strokeStyle = '#7dfcff'; g.lineWidth = 4; g.shadowColor = '#7dfcff'; g.shadowBlur = 16; zug(weg.kontur, weg.gemalt); g.shadowBlur = 0; }
   maleLux();
   g.restore();
+  if (phase === 'turnen') trickName(W, H);
 }
-// Das große Bild besteht nur aus den ausgestanzten Fotos
+function trickName(W, H) { if (!lux.name) return; g.fillStyle = '#ffd21f'; g.textAlign = 'center'; g.font = `italic 700 ${Math.max(13, Math.min(24, W / 34))}px system-ui`; g.fillText(lux.name + '!', W / 2, H - 92, W - 20); }
+// Erst der Film des ganzen Laufs, dabei wächst das Bild, dann fährt die Kamera zurück
+function maleEnde(W, H) {
+  const ganz = { k: Math.min(W / 1900, (H - 130) / 960), x: -30, y: -30 };
+  let k = ganz.k, x = ganz.x, y = ganz.y, hell = 1, sichtbar = teile.length;
+  if (phase === 'film') {
+    const dauer = schnitt.at(-1)?.bei || 1, p = zeit / dauer, raus = weich(Math.max(0, Math.min(1, (zeit - dauer + 2.5) / 2.5))), nah = Math.min(H / 480, W / 480);
+    kam = [kam[0] + (lux.x - kam[0]) * .12, kam[1] + (lux.y - 40 - kam[1]) * .12];
+    k = misch(nah, ganz.k, raus); x = misch(kam[0], ganz.x, raus); y = misch(kam[1], ganz.y, raus); hell = p * p; sichtbar = (lux.n ?? 0) + 1;
+  }
+  g.save(); g.translate(W / 2, (H - 60) / 2); g.scale(k, k); g.translate(-x, -y);
+  g.globalAlpha = hell; g.fillStyle = '#f3ecdc'; g.fillRect(-920, -510, 1900, 960); g.globalAlpha = 1;
+  if (phase === 'film') { teile.slice(0, sichtbar).forEach(maleTeil); maleLux(); }
+  else {
+    gemaelde(g, Math.min(1, zeit / 2.5));
+    const strecke = teile.flatMap(t => t.kontur), i = Math.floor(zeit * 90); // Lux läuft die Blume noch einmal ab
+    for (let n = 0; n < 20; n++) { const p = strecke[i - n]; if (!p) continue; g.globalAlpha = 1 - n / 20; g.fillStyle = '#ffb300'; g.beginPath(); g.arc(p[0], p[1], 14 - n / 2, 0, 7); g.fill(); }
+    g.globalAlpha = 1;
+  }
+  g.restore();
+  if (phase === 'film') trickName(W, H);
+}
+// Das große Bild: die Teile liegen genau dort, wo Lux sie abgelaufen ist. „auf“ lässt die Blüte danach voll werden
 function gemaelde(c, auf) {
-  const [planke, treppe, bogen] = teile;
-  const stempel = (t, x, y, w, lang) => { const s = lang / Math.max(t.bild.width, t.bild.height); c.save(); c.translate(x, y); c.rotate(w); c.scale(s, s); c.drawImage(t.bild, -t.bild.width / 2, -t.bild.height / 2); c.restore(); };
-  c.fillStyle = '#f3ecdc'; c.fillRect(-450, -470, 900, 940);
-  const liste = [];
-  for (let i = 0; i < 6; i++) liste.push([treppe, 0, 420 - i * 75, Math.PI / 2, 130]);        // Stiel
-  liste.push([treppe, -110, 250, .45, 200], [treppe, 110, 190, -.45, 200]);                    // Blätter
-  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; liste.push([planke, Math.cos(a) * 225, -140 + Math.sin(a) * 225, a, 210]); } // Blütenblätter
-  for (const [n, r, lang] of [[11, 112, 85], [7, 62, 80], [1, 0, 110]]) for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; liste.push([bogen, Math.cos(a) * r, -140 + Math.sin(a) * r, a, lang]); } // Kern
-  liste.slice(0, Math.ceil(liste.length * auf)).forEach(q => stempel(...q));
+  c.fillStyle = '#f3ecdc'; c.fillRect(-920, -510, 1900, 960);
+  const male = (t, x, y, w, sx, sy) => { c.save(); c.translate(x, y); c.rotate(w); c.scale(sx, sy); c.drawImage(t.bild, -t.bild.width / 2, -t.bild.height / 2); c.restore(); };
+  const echos = [];
+  const lang = (t, l) => l / Math.max(t.bild.width, t.bild.height);
+  for (let i = 0; i < 4; i++) { const t = teile[1], f = lang(t, 130); echos.push(() => male(t, 0, 80 + i * 100, Math.PI / 2, f, f)); }                    // Stiel
+  for (const [i, x] of [[0, -110], [5, 110]]) { const t = teile[i], f = lang(t, 210); echos.push(() => male(t, x, 270, x < 0 ? .45 : -.45, f, f)); }             // Blätter am Stiel
+  for (const i of [2, 3, 4]) { const t = teile[i], [x, y] = mitte(t); echos.push(() => { c.save(); c.translate(0, -240); c.scale(1, -1); male(t, x, y, t.w, t.s, t.s); c.restore(); }); } // untere Blüte
+  echos.slice(0, Math.ceil(echos.length * auf)).forEach(f => f());
+  for (const t of teile) male(t, ...mitte(t), t.w, t.s, t.s);
 }
 function sichern() {
-  const l = leinwand(900, 940), c = l.getContext('2d'); c.translate(450, 470); gemaelde(c, 1);
+  const l = leinwand(1900, 960), c = l.getContext('2d'); c.translate(920, 510); gemaelde(c, 1);
   const a = document.createElement('a'); a.href = l.toDataURL('image/png'); a.download = 'foto-graphics.png'; a.click();
 }
 
 // ---------- Bedienung ----------
+const regler = document.getElementById('regler'), schieber = document.getElementById('kontrast');
 function knoepfe() {
   const b = (t, f, haupt) => { const e = document.createElement('button'); e.textContent = t; e.onclick = f; if (haupt) e.className = 'haupt'; return e; };
   const l = phase === 'titel' ? [b('Los geht’s', neu, 1)]
-    : phase === 'warte' ? [b('📷 Foto machen', () => $('datei').click(), 1)]
-    : phase === 'schieben' ? [b('Los, Lux!', freigeben, 1), b('⟲', () => dreh(-.12)), b('⟳', () => dreh(.12)), b('−', () => zoom(.92)), b('+', () => zoom(1.08)), b('Neues Foto', verwerfen)]
-    : phase === 'bild' ? [b('Bild sichern', sichern, 1), b('Nochmal', neu), b('Titel', titel)] : [];
+    : phase === 'warte' ? [b('📷 Foto machen', () => $('datei').click(), 1), ...(letztes ? [b('Letztes Foto', () => setzeTeil(letztes))] : [])]
+    : phase === 'schieben' ? [b('Los, Lux!', freigeben, 1), regler, b('⟲', () => dreh(-.1)), b('⟳', () => dreh(.1)), b('Neues Foto', verwerfen)]
+    : phase === 'film' ? [b('Überspringen', zeigeBild)]
+    : phase === 'bild' ? [b('Bild sichern', sichern, 1), ...(video ? [b('Film sichern', videoSichern)] : []), b('Nochmal', neu), b('Titel', titel)] : [];
   $('leiste').replaceChildren(...l);
 }
-const dreh = a => teil && phase === 'schieben' && (teil.w += a);
-const zoom = f => teil && phase === 'schieben' && (teil.s *= f);
-const schiebe = (x, y) => { if (teil && phase === 'schieben') { teil.x += x; teil.y += y; } };
-function titel() { phase = 'titel'; teile = []; nr = 0; teil = weg = geist = null; kamera = 300; lux = { x: 280, y: 500, farbe: 'gelb', art: 'warte', u: 0 }; zeit = 0; meldung = ''; knoepfe(); }
+const dreh = a => forme(0, 0, 1, a);
+const zoom = f => forme(0, 0, f);
+function titel() { phase = 'titel'; teile = []; nr = 0; teil = weg = geist = null; kam = [-850, 40]; lux = { x: -850, y: 130, farbe: 'gelb', art: 'warte', u: 0, rot: 0, spur: [], staub: [], squash: 0, dist: 0 }; zeit = 0; meldung = ''; knoepfe(); }
 let offen = false;
 function menue(an) {
   offen = an; const m = $('menue'); m.hidden = !an; if (!an) return;
@@ -242,17 +470,27 @@ function menue(an) {
 $('zumenue').onclick = () => menue(!offen);
 addEventListener('keydown', e => { if (e.key === 'Escape') menue(!offen); });
 function nimmDatei(url) { const i = new Image(); i.onload = () => { if (phase === 'warte' || phase === 'schieben') setzeTeil(i); }; i.src = url; }
+$('kontrast').oninput = e => kontrast(e.target.value);
 $('datei').onchange = e => { const f = e.target.files[0]; if (f) { const u = URL.createObjectURL(f); nimmDatei(u); } e.target.value = ''; };
-// Ziehen mit Finger oder Maus
-let finger = null;
-C.onpointerdown = e => { finger = [e.clientX, e.clientY]; C.setPointerCapture(e.pointerId); };
-C.onpointermove = e => { if (finger) { schiebe((e.clientX - finger[0]) / sicht.k, (e.clientY - finger[1]) / sicht.k); finger = [e.clientX, e.clientY]; } };
-C.onpointerup = C.onpointercancel = () => { finger = null; };
+// Das Foto anfassen: ein oder zwei Finger verschieben, Zusammenziehen ändert die Größe, Drehen dreht. Maus: ziehen und Rad
+const welt = (x, y) => [(x - sicht.x) / sicht.k, (y - sicht.y) / sicht.k];
+function geste(finger, id, x, y) {
+  const alt = [...finger.values()].slice(0, 2); finger.set(id, [x, y]); const jetzt = [...finger.values()].slice(0, 2);
+  const m = p => p.reduce((s, q) => [s[0] + q[0] / p.length, s[1] + q[1] / p.length], [0, 0]), v = p => [p[1][0] - p[0][0], p[1][1] - p[0][1]];
+  const a = m(alt), b = m(jetzt); let z = 1, w = 0;
+  if (jetzt.length === 2) { const p = v(alt), q = v(jetzt); z = Math.hypot(...q) / (Math.hypot(...p) || 1); w = Math.atan2(p[0] * q[1] - p[1] * q[0], p[0] * q[0] + p[1] * q[1]); }
+  return { dx: b[0] - a[0], dy: b[1] - a[1], z, w, m: a };
+}
+const finger = new Map();
+C.onpointerdown = e => { finger.set(e.pointerId, [e.clientX, e.clientY]); C.setPointerCapture(e.pointerId); };
+C.onpointermove = e => { if (!finger.has(e.pointerId)) return; const G = geste(finger, e.pointerId, e.clientX, e.clientY); forme(G.dx / sicht.k, G.dy / sicht.k, G.z, G.w, ...welt(...G.m)); };
+C.onpointerup = C.onpointercancel = e => { finger.delete(e.pointerId); };
+C.addEventListener('wheel', e => { e.preventDefault(); forme(0, 0, Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0015)), 0, ...welt(e.clientX, e.clientY)); }, { passive: false });
 // Gamepad: Stick schiebt, LB/RB drehen, LT/RT Größe, A bestätigt, B verwirft, START Menü
 let vorher = [];
 function pads(dt) {
   const an = [];
-  for (const p of navigator.getGamepads()) { if (!p) continue; p.buttons.forEach((b, i) => { if (b.pressed) an[i] = true; }); if (Math.hypot(p.axes[0], p.axes[1]) > .2 && !offen) schiebe(p.axes[0] * 260 * dt, p.axes[1] * 260 * dt); }
+  for (const p of navigator.getGamepads()) { if (!p) continue; p.buttons.forEach((b, i) => { if (b.pressed) an[i] = true; }); if (Math.hypot(p.axes[0], p.axes[1]) > .2 && !offen) forme(p.axes[0] * 260 * dt, p.axes[1] * 260 * dt); if (Math.abs(p.axes[3]) > .2 && !offen && teil) kontrast(teil.schwelle - p.axes[3] * 60 * dt); }
   const neuDruck = i => an[i] && !vorher[i];
   if (neuDruck(9)) menue(!offen);
   else if (offen) { const k = [...$('menue').children]; let i = k.indexOf(document.activeElement); if (neuDruck(12) || neuDruck(13)) k[(i + (neuDruck(13) ? 1 : k.length - 1) + k.length) % k.length].focus(); if (neuDruck(0)) k[Math.max(0, i)].click(); if (neuDruck(1)) menue(false); }
@@ -268,8 +506,8 @@ if (runde) {
     if (d.menue) return menue(!offen);
     if (offen) return;
     if (typeof d.foto === 'string' && d.foto.startsWith('data:image/')) nimmDatei(d.foto);
-    if (d.schieb) schiebe(+d.schieb[0] || 0, +d.schieb[1] || 0);
-    if (d.dreh) dreh(+d.dreh); if (d.zoom) zoom(+d.zoom);
+    if (d.form) forme(...d.form.slice(0, 4).map(v => +v || 0));
+    if (d.kontrast) kontrast(d.kontrast);
     if (d.los) phase === 'schieben' ? freigeben() : phase === 'titel' || phase === 'bild' ? neu() : 0;
     if (d.weg) verwerfen();
   };
@@ -277,10 +515,10 @@ if (runde) {
 }
 function sageHandys() {
   if (!runde || !handys.size) return;
-  const t = JSON.stringify({ phase, farbe: lux.farbe, text: hinweis() });
+  const t = JSON.stringify({ phase, farbe: lux.farbe, text: hinweis(), kontrast: phase === 'schieben' ? Math.round(teil.schwelle) : 0 });
   for (const [p, alt] of handys) if (alt !== t) { handys.set(p, t); runde.anHandy(p, JSON.parse(t)); }
 }
-const hinweis = () => phase === 'titel' ? 'Foto Graphics' : phase === 'bild' ? 'Dein Gemälde' : meldung || `${nr + 1}/3 ${LUECKEN[nr].name}: ${LUECKEN[nr].text}`;
+const hinweis = () => phase === 'titel' ? 'Foto Graphics' : phase === 'bild' ? 'Level 1: Die Sonnenblume' : phase === 'film' ? 'Dein Lauf' : meldung || `${nr + 1}/${LUECKEN.length} ${LUECKEN[nr].name}: ${LUECKEN[nr].text}`;
 
 let zuletzt = performance.now();
 function takt(t) {
