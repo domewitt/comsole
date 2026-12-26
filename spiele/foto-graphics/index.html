@@ -596,7 +596,7 @@ function freigeben() {
   if (phase !== 'schieben' || !teil.bild) return;
   const L = LUECKEN[nr], linie = profil(); if (!linie) return;
   insAlbum();
-  const S = baueStunt(nr, L.hilfe), wackler = [], haken = pruefe(S, linie, wackler);
+  const S = baueStunt(nr, L.hilfe), wackler = [], haken = pruefe(S, nachsicht(linie, L.hilfe, STUFEN[stufe].zug), wackler);
   stunt = { S, n: nr, t: 0, vor: 1.5, alter: 0, haken, linie, wackler, band: ausschnitt(teil, linie), ev: 0 };
   lux = { farbe: 'gruen', p: lage(S, 0).p }; davor = null; kam = ueberblick(S); balken = 0; phase = 'stunt'; knoepfe(); ton(440, .15); ton(880, .25);
 }
@@ -666,7 +666,7 @@ function treibe(st, dt, leise) {
   const tempo = (L.s.tempo ? L.s.tempo(L.u) : 1) * (wk ? .55 : 1);
   const langsam = tempo < .7; if (langsam && !st.langsam && !leise) ton(70, .7, 'sine', .16); st.langsam = langsam;
   if (stopp > 0) { stopp -= dt; dt = 0; }
-  const d = dt * tempo, vor = st.t; st.t += d; ereignisse(st.S, vor, st.t, leise);
+  const d = dt * tempo * (leise ? 1 : STUFEN[stufe].tempo), vor = st.t; st.t += d; ereignisse(st.S, vor, st.t, leise);
   const M = lage(st.S, Math.min(st.t, st.S.dauer));
   if (!leise && M.s.boden) for (const j of [12, 15]) if (lux.p[j] && davor && davor[j][1] < M.p[j][1] - 1.5 && M.p[j][1] >= lux.p[j][1] && M.p[j][1] - davor[j][1] < 3) wisch(.05, 500, .05);
   if (!leise && M.s.flug && st.schritt !== M.s) wisch(.45, 900, .09);
@@ -680,7 +680,21 @@ function treibe(st, dt, leise) {
 // ---------- Kommt er durch? ----------
 // Lux turnt immer die Ideallinie. Geprüft wird nur, ob die echte Kontur ihm im Weg steht oder an seinen Griffen und Tritten fehlt
 // Keine Prozentregel: Was ihn berührt, zählt. Nur die Füße gleichen beim Laufen eine kleine Stufe aus
-const LUECKE = 8, ABGRUND = 19; // fehlt ihm mehr als LUECKE unter Fuß oder Hand, strauchelt er, ab ABGRUND stürzt er
+// Drei Stufen. zug: so viele Pixel darf deine Kante danebenliegen, ohne dass es zählt. abgrund: bis hierhin fängt er sich noch
+const STUFEN = [{ name: 'Leicht', zug: 28, abgrund: 45, tempo: .88 }, { name: 'Mittel', zug: 13, abgrund: 26, tempo: 1 }, { name: 'Genau', zug: 0, abgrund: 19, tempo: 1.15 }];
+let stufe = 0; try { stufe = Math.min(2, +localStorage.getItem('comsole:foto-graphics:stufe') || 0); } catch (e) {}
+function naechsteStufe() { stufe = (stufe + 1) % 3; try { localStorage.setItem('comsole:foto-graphics:stufe', stufe); } catch (e) {} knoepfe(); ton(500 + stufe * 200, .08); }
+// Deine Kante, um bis zu zug Pixel an die Ideallinie herangezogen
+function nachsicht(linie, ideal, zug) {
+  if (!zug) return linie;
+  const fein = [linie[0]]; linie.slice(1).forEach((q, i) => { const a = linie[i], n = Math.max(1, Math.ceil(Math.hypot(q[0] - a[0], q[1] - a[1]) / 3)); for (let k = 1; k <= n; k++) fein.push([misch(a[0], q[0], k / n), misch(a[1], q[1], k / n)]); });
+  return fein.map(p => {
+    let nah = p, d = 1e9;
+    for (let i = 1; i < ideal.length; i++) { const a = ideal[i - 1], vx = ideal[i][0] - a[0], vy = ideal[i][1] - a[1], u = klemm(((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / (vx * vx + vy * vy || 1)), x = a[0] + vx * u, y = a[1] + vy * u, w = Math.hypot(p[0] - x, p[1] - y); if (w < d) { d = w; nah = [x, y]; } }
+    const k = d ? Math.min(1, zug / d) : 0; return [misch(p[0], nah[0], k), misch(p[1], nah[1], k)];
+  });
+}
+const LUECKE = 8; // fehlt ihm mehr als LUECKE unter Fuß oder Hand, strauchelt er, ab ABGRUND stürzt er
 const GRIFFWEITE = 11, IM_WEG = 3.5, ABSTAND_IDEAL = 4, FUSSFREI = 10; // px im Parcours (Lux ist rund 90 px groß)
 const KNOCHEN = [[2, 3], [0, 2], [0, 10], [10, 11], [11, 12], [0, 13], [13, 14], [14, 15], [2, 4], [4, 5], [5, 6], [2, 7], [7, 8], [8, 9]];
 // Eine Linie aus dem Fotorahmen so hinlegen wie die Formkopie f
@@ -734,7 +748,7 @@ function pruefe(S, linie, wackler = []) {
     if (davor.glied === undefined) return kopfnuss(S, formen, davor); // etwas ist im Weg
     // Stütze fehlt: wie groß wird die Lücke, solange er sich dort abstützen wollte?
     let tief = 0; for (let u = davor.t; u <= Math.min(S.dauer, davor.t + .25); u += 1 / 90) { const q = lage(S, u).p[davor.glied]; if (beruehrt(q)) tief = Math.max(tief, luecke(q)); }
-    if (tief > ABGRUND) return davor;
+    if (tief > STUFEN[stufe].abgrund) return davor;
     wackler.push({ ...davor, tief }); ruhe = davor.t + .7; folge = 0;
   }
   return null;
@@ -975,6 +989,7 @@ function knoepfe() {
     : phase === 'schieben' ? [b('Los, Lux!', freigeben, 1), regler, b('⟲', () => dreh(-.1)), b('⟳', () => dreh(.1)), ...(teil.wahl ? [b('Farbe aus', farbeAus)] : []), b('Neues Foto', verwerfen)]
     : phase === 'film' ? [b('Überspringen', zeigeBild)]
     : phase === 'bild' ? [...(kannTeilen() ? [b('Teilen', teilen, 1)] : []), b('Bild sichern', sichern, 1), ...(video ? [b('Film sichern', videoSichern)] : []), b('Film nochmal', dreheFilm), b('Titel', titel)] : [];
+  if (phase === 'titel' || phase === 'warte' || phase === 'schieben') l.push(b('Stufe: ' + STUFEN[stufe].name, naechsteStufe));
   $('leiste').replaceChildren(...l);
   zeigeAlbum();
 }
