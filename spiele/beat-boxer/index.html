@@ -118,6 +118,11 @@ button.haupt { background: linear-gradient(#ff8085, var(--kick) 60%, #d8323b); f
 #ampel .ruf { font: 900 min(4.5rem, 14vw)/1 var(--fett); text-transform: uppercase; }
 @keyframes los { from { transform: scale(1.15); } }
 @keyframes puls { 50% { box-shadow: 0 0 0 1.2rem rgba(255,255,255,.55); } }
+.tafel { background: var(--dunkel); color: var(--hell); border: 3px solid var(--tinte); border-radius: .7rem; padding: .5rem .7rem; display: grid; gap: .2rem; }
+.regler { display: grid; grid-template-columns: 8.5rem 1fr 2.8rem; gap: .5rem; align-items: center; font-size: .85rem; min-height: 2.2rem; }
+.regler input { width: 100%; accent-color: var(--bernstein); touch-action: pan-y; }
+.regler b { font-family: var(--digital); color: var(--bernstein); text-align: right; }
+textarea { width: 100%; font: .75rem/1.35 var(--digital); border: 3px solid var(--tinte); border-radius: .5rem; padding: .4rem; user-select: text; -webkit-user-select: text; }
 body.bild #app { max-width: none; justify-content: flex-start; padding: 4vh 4vw 0; }
 body.bild .geraet { padding: 4vw; gap: 4vh; border-radius: 6vw; border-width: .8vw; }
 body.bild .front { flex-wrap: wrap; row-gap: 4vh; }
@@ -132,7 +137,7 @@ body.bild .pegelbild { height: 11vh; gap: 1.2vw; padding: 1.5vw; } body.bild .pe
 <script>
 // Beat Boxer: Das Spiel gibt Wörter vor, du sprichst sie ein, und aus deiner Aussprache wird ein Beat-Loop.
 // Jedes Wort hat eine Rolle im Schlagzeug, ausgesucht nach seinem Klang: B und P wummern (Kick), „sch“ und „k“ knallen
-// (Snare), „s“ und „z“ zischen (Hi-Hat). Die Aufnahmen bleiben im Gerät und sind nach dem Beenden weg.
+// (Snare), „s“ und „z“ zischen (Hi-Hat). Die Aufnahmen bleiben gespeichert, nur auf diesem Gerät.
 // Bedienung: antippen, oder Steuerkreuz/Pfeiltasten und A. B geht zurück, START, Esc oder ☰ öffnen das Menü.
 
 const ROLLEN = { kick: 'Kick', bass: 'Bass', snare: 'Snare', klatsch: 'Klatsch', hat: 'Hi-Hat', perc: 'Percussion', stimme: 'Stimme' };
@@ -175,6 +180,65 @@ const app = document.getElementById('app');
 let tuning = true, stil = STILE[0], szene = 'titel', thema = null, spuren = [], nr = 0, klang = 1, tempo = 100, hinweis = '';
 let aufn = null, laeuft = false, menue = false, fokus = 0, knoepfe = [];
 
+// ---------- Mischwerte: im Mischlabor verstellbar ----------
+// STANDARD ist der Klang des Spiels. Je Rolle kommen die Werte zum Equalizer oben dazu (0 bzw. 1 heißt: wie eingebaut).
+const ROLLENWERTE = { laut: 1, laenge: 1, hoehe: 1, tiefen: 0, bauch: 0, praesenz: 0, glanz: 0, unterlage: 1 };
+const STANDARD = {
+  summe: { laut: .5, matsch: -5, praesenz: 2.5, glanz: 4, kompressor: -16, ducken: .65, saettigung: 1.7 },
+  ...Object.fromEntries(Object.keys(ROLLEN).map((r) => [r, { ...ROLLENWERTE }])),
+};
+const kopie = (x) => JSON.parse(JSON.stringify(x));
+// Nur bekannte Zahlen übernehmen, alles andere bleibt Standard
+function mischung(aus) {
+  const m = kopie(STANDARD);
+  for (const g in m) for (const k in m[g]) if (Number.isFinite(aus?.[g]?.[k])) m[g][k] = aus[g][k];
+  return m;
+}
+let MIX = mischung(), vergleich = false, solo = false, laborGruppe = 'summe';
+try { MIX = mischung(JSON.parse(localStorage.getItem('mix'))); } catch { /* erster Start */ }
+const merke = () => { try { localStorage.setItem('mix', JSON.stringify(MIX)); } catch { /* voll */ } };
+const werte = (g) => (vergleich ? STANDARD : MIX)[g];
+// Regler: [Schlüssel, Name, von, bis, Schritt]
+const REGLER_SUMME = [['laut', 'Lautstärke', .1, 1, .05], ['matsch', 'Matsch (300 Hz)', -15, 6, .5], ['praesenz', 'Präsenz (3 kHz)', -6, 12, .5], ['glanz', 'Glanz (9 kHz)', -6, 12, .5],
+  ['kompressor', 'Kompressor ab (dB)', -36, 0, 1], ['ducken', 'Ducken zur Kick', 0, 1, .05], ['saettigung', 'Sättigung', .5, 4, .1]];
+const REGLER_ROLLE = [['laut', 'Lautstärke', 0, 2.5, .05], ['laenge', 'Länge', .4, 2.5, .05], ['hoehe', 'Tonhöhe', .7, 1.4, .02], ['tiefen', 'Tiefen (120 Hz)', -15, 15, .5],
+  ['bauch', 'Bauch (400 Hz)', -15, 15, .5], ['praesenz', 'Präsenz (3 kHz)', -15, 15, .5], ['glanz', 'Glanz (8 kHz)', -15, 15, .5], ['unterlage', 'Synth darunter', 0, 3, .1]];
+
+// ---------- Aufnahmen auf dem Gerät behalten ----------
+let datenbank = null;
+function lager() {
+  return (datenbank ||= new Promise((ok, nein) => {
+    const q = indexedDB.open('comsole-beat-boxer', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('woerter');
+    q.onsuccess = () => ok(q.result); q.onerror = () => nein(q.error);
+  }));
+}
+async function bewahre(schluessel, sp) {
+  try { (await lager()).transaction('woerter', 'readwrite').objectStore('woerter').put({ rate: sp.ton.sampleRate, daten: sp.ton.getChannelData(0).slice(), anschlag: sp.anschlag }, schluessel); } catch { /* ohne Speicher geht es auch */ }
+}
+async function hole(schluessel) {
+  try {
+    const q = (await lager()).transaction('woerter').objectStore('woerter').get(schluessel);
+    return await new Promise((ok) => { q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); });
+  } catch { return null; }
+}
+async function vergiss() { try { (await lager()).transaction('woerter', 'readwrite').objectStore('woerter').clear(); } catch { /* egal */ } }
+async function ladeWoerter() {
+  const meine = spuren;
+  if (!audio()) return;
+  let neu = false;
+  for (const sp of meine) {
+    const a = await hole(`${thema.name}/${sp.wort}`);
+    if (!a || spuren !== meine || sp.ton) continue;
+    sp.ton = ac.createBuffer(1, a.daten.length, a.rate); sp.ton.getChannelData(0).set(a.daten);
+    sp.anschlag = a.anschlag; neu = true;
+  }
+  if (!neu || spuren !== meine || aufn) return;
+  const fehlt = spuren.findIndex((x) => !x.ton);
+  if (fehlt < 0) szene = 'mischen'; else nr = fehlt;
+  zeige();
+}
+
 // ---------- Ton ----------
 let ac = null, summe = null, rauschen = null;
 function audio() {
@@ -206,20 +270,27 @@ const TON_AUS = 'Der Ton ist aus. Bitte im Pause-Menü einschalten.';
 // weiche Sättigung, die den Mix laut und knackig macht. Alles außer der Kick läuft durch „duck“ und macht ihr Platz.
 let duck = null;
 function bauSumme() {
-  summe = ac.createGain(); summe.gain.value = 0.5;
+  const w = werte('summe');
+  summe = ac.createGain(); summe.gain.value = w.laut;
   duck = ac.createGain(); duck.connect(summe);
   let ende = summe;
   const haenge = (n) => { ende.connect(n); ende = n; return n; };
-  for (const [typ, f, q, db] of [['highpass', 32, .7], ['peaking', 320, .9, -5], ['peaking', 3200, .8, 2.5], ['highshelf', 9000, 1, 4]]) {
+  for (const [typ, f, q, db] of [['highpass', 32, .7], ['peaking', 320, .9, w.matsch], ['peaking', 3200, .8, w.praesenz], ['highshelf', 9000, 1, w.glanz]]) {
     const b = haenge(ac.createBiquadFilter()); b.type = typ; b.frequency.value = f; b.Q.value = q; b.gain.value = db || 0;
   }
   const k = haenge(ac.createDynamicsCompressor());
-  k.threshold.value = -16; k.knee.value = 8; k.ratio.value = 3.5; k.attack.value = 0.012; k.release.value = 0.11;
+  k.threshold.value = w.kompressor; k.knee.value = 8; k.ratio.value = 3.5; k.attack.value = 0.012; k.release.value = 0.11;
   const saettigung = haenge(ac.createWaveShaper()), kurve = new Float32Array(1024);
-  for (let i = 0; i < 1024; i++) kurve[i] = Math.tanh((i / 511.5 - 1) * 1.7) / Math.tanh(1.7) * 0.92;
+  for (let i = 0; i < 1024; i++) kurve[i] = Math.tanh((i / 511.5 - 1) * w.saettigung) / Math.tanh(w.saettigung) * 0.92;
   saettigung.curve = kurve;
   ende.connect(ac.destination);
   summe.ausgang = ende;
+}
+
+function neueSumme() {
+  if (!summe) return;
+  const alt = summe; bauSumme(); alt.ausgang.disconnect();
+  for (const sp of spuren) sp.laufend = null;
 }
 
 // ---------- Autotune ----------
@@ -340,12 +411,14 @@ const PLATZ = { kick: [0], bass: [0], snare: [0], klatsch: [-.35], hat: [.6, -.6
 // Ein Wort in seiner Rolle so spielen, dass sein Anschlag auf den Zeitpunkt t fällt
 function schlag(sp, t, schrittNr, takt) {
   const art = klang, schritt = 60 / tempo / 4, rolle = sp.rolle;
-  const [hoehe, laengste, laut] = SPIEL[rolle];
-  const rate = art ? (art === 2 && rolle === 'hat' ? 1.3 : art === 2 && rolle === 'kick' ? .82 : hoehe) : 1;
+  const w = werte(rolle);
+  const [hoehe0, laengste0, laut0] = SPIEL[rolle];
+  const hoehe = hoehe0 * w.hoehe, laengste = laengste0 * w.laenge, laut = laut0 * w.laut;
+  const rate = art ? (art === 2 && rolle === 'hat' ? 1.3 * w.hoehe : art === 2 && rolle === 'kick' ? .82 * w.hoehe : hoehe) : w.hoehe;
   // Bis zum nächsten Schlag derselben Spur: die Hi-Hat muss in die Lücke passen
   let luecke = 1;
   while (luecke < 16 && !sp.muster[(schrittNr + luecke) % 16]) luecke++;
-  const grenze = rolle === 'hat' ? Math.min(laengste, Math.max(.2, luecke * schritt * 1.15)) : laengste;
+  const grenze = rolle === 'hat' ? Math.min(laengste, Math.max(.2 * w.laenge, luecke * schritt * 1.15 * w.laenge)) : laengste;
   const natur = sp.ton.duration / rate;
   const faktor = Math.round(Math.min(rolle === 'hat' ? 1.8 : 1.4, Math.max(1, natur / grenze)) * 10) / 10;
   // Autotune für alles, was singen darf: Bass folgt der Basslinie, Percussion spielt eine kleine Melodie
@@ -374,7 +447,8 @@ function schlag(sp, t, schrittNr, takt) {
   if (sp.laufend) sp.laufend.gain.setTargetAtTime(0, von, 0.008);
   const aus = ac.createGain(); sp.laufend = aus;
   g.connect(aus); aus.connect(ziel);
-  const kette = art ? EQ[rolle][art - 1] : WORT_EQ;
+  const kette = [...(art ? EQ[rolle][art - 1] : WORT_EQ)];
+  for (const [typ, f, q, db] of [['lowshelf', 120, 1, w.tiefen], ['peaking', 400, 1, w.bauch], ['peaking', 3000, .9, w.praesenz], ['highshelf', 8000, 1, w.glanz]]) if (db) kette.push([typ, f, q, db]);
   let ein = g;
   for (let i = kette.length - 1; i >= 0; i--) {
     const [typ, f, q, db] = kette[i];
@@ -392,8 +466,9 @@ function schlag(sp, t, schrittNr, takt) {
   }
   if (!art) return;
   // Unterfütterung unter dem Wort, leise genug, dass man es noch versteht
-  const staerke = art === 1 ? 1 : 2;
+  const staerke = (art === 1 ? 1 : 2) * w.unterlage;
   const toene = (form, f0, f1, pegel, lang, deckel) => {
+    if (!pegel) return;
     const o = ac.createOscillator(), h = ac.createGain();
     o.type = form; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + Math.min(.12, lang));
     h.gain.setValueAtTime(0.0001, t); h.gain.linearRampToValueAtTime(pegel, t + .005); h.gain.exponentialRampToValueAtTime(.001, t + lang);
@@ -401,6 +476,7 @@ function schlag(sp, t, schrittNr, takt) {
     h.connect(raum); o.start(t); o.stop(t + lang + .02);
   };
   const zisch = (f, pegel, lang) => {
+    if (!pegel) return;
     const r = ac.createBufferSource(), h = ac.createGain(), hp = ac.createBiquadFilter();
     r.buffer = rauschen; hp.type = 'highpass'; hp.frequency.value = f;
     h.gain.setValueAtTime(pegel, t); h.gain.exponentialRampToValueAtTime(.001, t + lang);
@@ -408,7 +484,7 @@ function schlag(sp, t, schrittNr, takt) {
   };
   if (rolle === 'kick') {
     toene('sine', 160, 48, .55 * staerke, .16);
-    duck.gain.setValueAtTime(.35, t); duck.gain.linearRampToValueAtTime(1, t + .17);
+    duck.gain.setValueAtTime(1 - werte('summe').ducken, t); duck.gain.linearRampToValueAtTime(1, t + .17);
   }
   if (rolle === 'bass') { const f = stil.ton[takt % 4]; toene('triangle', f, f, .24 * staerke, Math.min(.3, luecke * schritt), f * 4); }
   if (rolle === 'snare') zisch(2200, .16 * staerke, .11);
@@ -427,7 +503,7 @@ function plane() {
     const wann = naechste + (i % 2 ? stil.swing * schritt : 0);
     for (const s of spuren) {
       // Die Stimme kommt nur jeden zweiten Takt
-      if (s.ton && s.an && s.muster[i] && (s.rolle !== 'stimme' || takt % 2 === 0)) schlag(s, wann, i, takt);
+      if (s.ton && s.an && s.muster[i] && (!solo || szene !== 'labor' || laborGruppe === 'summe' || s.rolle === laborGruppe) && (s.rolle !== 'stimme' || takt % 2 === 0)) schlag(s, wann, i, takt);
     }
     geplant.push([wann, i]);
     naechste += schritt; zaehler++;
@@ -549,6 +625,7 @@ function stoppe() {
   const clip = schneide(d, ac.sampleRate);
   if (!clip) { hinweis = 'Ich habe nichts gehört. Nochmal, etwas lauter und nah ans Mikrofon.'; zeige(); return; }
   Object.assign(a.spur, clip, { kurz: {}, an: true });
+  bewahre(`${thema.name}/${a.spur.wort}`, a.spur);
   const d2 = a.spur.ton.duration;
   hinweis = `${a.spur.wort}: ${sek(d2)} · ${urteil(d2, ZIEL[a.spur.rolle])}`;
   const fehlt = spuren.findIndex((s) => !s.ton);
@@ -632,6 +709,7 @@ function waehle(t) {
   spuren = t.woerter.map(([wort, rolle]) => ({ wort, rolle, nr: (zahl[rolle] = (zahl[rolle] ?? -1) + 1), muster: [], ton: null, kurz: {}, anschlag: 0, an: true }));
   setzeStil(stil);
   szene = 'sprechen'; zeige();
+  ladeWoerter();
 }
 function wuerfle() {
   // Kick und Snare bleiben das Gerüst, alles andere wird leicht verschoben oder ergänzt
@@ -692,6 +770,45 @@ function zeichneMass() {
   });
 }
 
+// ---------- Mischlabor ----------
+const zahl = (x) => String(Math.round(x * 100) / 100).replace('.', ',');
+function laborInhalt() {
+  const g = laborGruppe, namen = { summe: 'Alles', ...ROLLEN };
+  const tafel = el('div', 'tafel');
+  for (const [k, name, von, bis, schritt] of g === 'summe' ? REGLER_SUMME : REGLER_ROLLE) {
+    const zeile = el('label', 'regler'), r = el('input'), v = el('b', '', zahl(MIX[g][k]));
+    r.type = 'range'; r.min = von; r.max = bis; r.step = schritt; r.value = MIX[g][k]; r.setAttribute('aria-label', `${namen[g]}: ${name}`);
+    r.oninput = () => {
+      MIX[g][k] = +r.value; v.textContent = zahl(MIX[g][k]); merke();
+      if (g === 'summe') neueSumme();
+      const t = app.querySelector('textarea'); if (t) t.value = nurGeaendert();
+    };
+    zeile.append(el('span', '', name), r, v); tafel.append(zeile);
+  }
+  const text = el('textarea'); text.rows = 4; text.value = nurGeaendert(); text.spellcheck = false;
+  return [
+    reihe('stile', ...Object.entries(namen).map(([r, n]) => knopf(n, () => { laborGruppe = r; zeige(); }, r === g ? 'gewaehlt' : ''))),
+    tafel,
+    reihe('reihe', knopf(laeuft ? '■ Stopp' : '▶ Los', () => { if (laeuft) { halt(); zeige(); } else start(); }, 'haupt'),
+      knopf('Hören: ' + (vergleich ? 'Standard' : 'meins'), () => { vergleich = !vergleich; neueSumme(); zeige(); }),
+      g === 'summe' ? null : knopf('Solo: ' + (solo ? 'an' : 'aus'), () => { solo = !solo; zeige(); })),
+    reihe('stile', ...STILE.map((x) => knopf(x.name, () => { setzeStil(x); zeige(); }, x === stil ? 'gewaehlt' : ''))),
+    el('p', 'matt', 'Deine Änderungen. Kopieren und an Claude schicken, oder hier einfügen und „Übernehmen“:'), text,
+    reihe('reihe', knopf('Kopieren', async () => {
+      try { await navigator.clipboard.writeText(text.value); hinweis = 'Kopiert.'; } catch { text.select(); hinweis = 'Markiert: jetzt selbst kopieren.'; app.querySelector('.hinweis').textContent = hinweis; return; }
+      zeige();
+    }), knopf('Übernehmen', () => {
+      try { MIX = mischung(JSON.parse(text.value).mix); merke(); neueSumme(); hinweis = 'Übernommen.'; } catch { hinweis = 'Das ist kein gültiger Text aus dem Mischlabor.'; }
+      zeige();
+    }), knopf(g === 'summe' ? 'Alles zurück' : 'Rolle zurück', () => { if (g === 'summe') MIX = mischung(); else MIX[g] = kopie(STANDARD[g]); merke(); neueSumme(); zeige(); })),
+  ];
+}
+function nurGeaendert() {
+  const mix = {};
+  for (const g in MIX) for (const k in MIX[g]) if (MIX[g][k] !== STANDARD[g][k]) (mix[g] ||= {})[k] = MIX[g][k];
+  return JSON.stringify({ spiel: 'beat-boxer', thema: thema.name, stil: stil.name, klang: KLAENGE[klang], autotune: tuning, mix });
+}
+
 // ---------- Bilder ----------
 function el(tag, klasse, inhalt) {
   const e = document.createElement(tag);
@@ -749,6 +866,8 @@ function zeige() {
         s.ton && !aufn ? knopf('♪ Anhören', () => hoere(s)) : null,
         n >= 3 && !aufn ? knopf('Zum Mischpult', () => { szene = 'mischen'; hinweis = ''; fokus = 0; zeige(); start(); }) : null),
       el('p', 'hinweis', hinweis), wortLeiste());
+  } else if (szene === 'labor') {
+    g.append(kopf('Mischlabor'), ...laborInhalt(), el('p', 'hinweis', hinweis), reihe('reihe', knopf('Zurück', zurueck)));
   } else {
     g.append(kopf(`${thema.name} · ${stil.name}`), stilWahl());
     const pult = el('div', 'pult');
@@ -765,7 +884,8 @@ function zeige() {
     g.append(
       reihe('reihe', knopf(laeuft ? '■ Stopp' : '▶ Los', () => { if (laeuft) { halt(); zeige(); } else start(); }, 'haupt'), knopf('Würfeln', wuerfle), knopf('Klang: ' + KLAENGE[klang], () => { klang = (klang + 1) % 3; zeige(); }), knopf('Autotune: ' + (tuning ? 'an' : 'aus'), () => { tuning = !tuning; zeige(); })),
       reihe('reihe', knopf('− Langsamer', () => { tempo = Math.max(60, tempo - 4); zeige(); }), knopf('+ Schneller', () => { tempo = Math.min(160, tempo + 4); zeige(); }),
-        knopf('Wörter', () => { halt(); szene = 'sprechen'; fokus = 0; zeige(); })),
+        knopf('Wörter', () => { halt(); szene = 'sprechen'; fokus = 0; zeige(); }),
+        knopf('Mischlabor', () => { szene = 'labor'; hinweis = ''; fokus = 0; zeige(); start(); })),
       el('p', 'matt', `${tempo} BPM · Wort antippen: stumm · Kästchen antippen: Schlag an oder aus`), el('p', 'hinweis', hinweis));
   }
   if (aufn) zeigeAmpel();
@@ -795,14 +915,15 @@ function zeigeMenue() {
   const m = el('div'); m.id = 'menue';
   const k = el('div');
   k.append(el('h1', '', 'Menü'), knopf('Weiterspielen', schliesseMenue, 'haupt'));
-  if (thema) k.append(knopf('Neu beginnen', () => frag(() => { menue = false; waehle(thema); })), knopf('Zum Hauptmenü', () => frag(zumTitel)),
-    el('p', 'matt', 'Beim Verlassen sind deine Aufnahmen weg.'));
+  if (thema) k.append(knopf('Neu beginnen', () => { menue = false; waehle(thema); }), knopf('Zum Hauptmenü', zumTitel),
+    el('p', 'matt', 'Deine Wörter bleiben auf diesem Gerät gespeichert.'));
+  k.append(knopf('Alle Wörter löschen', () => frag(async () => { await vergiss(); zumTitel(); })));
   m.append(k); app.append(m);
 }
 function frag(tun) {
   const k = app.querySelector('#menue > div');
   k.textContent = '';
-  k.append(el('h1', '', 'Wirklich?'), el('p', 'matt', 'Deine Aufnahmen sind dann weg.'), knopf('Ja', tun, 'haupt'), knopf('Nein', () => zeige()));
+  k.append(el('h1', '', 'Wirklich?'), el('p', 'matt', 'Alle gespeicherten Aufnahmen werden gelöscht.'), knopf('Ja', tun, 'haupt'), knopf('Nein', () => zeige()));
   knoepfe = [...k.querySelectorAll('button')]; fokus = 1; knoepfe[fokus].classList.add('fokus');
 }
 let liefVorMenue = false;
@@ -830,10 +951,12 @@ function ok() { document.body.classList.add('pad'); audio(); knoepfe[fokus]?.cli
 function zurueck() {
   if (menue) schliesseMenue();
   else if (aufn) { brichAb(); zeige(); }
+  else if (szene === 'labor') { szene = 'mischen'; hinweis = ''; fokus = 0; zeige(); }
   else if (szene === 'mischen') { halt(); szene = 'sprechen'; fokus = 0; zeige(); }
   else oeffne();
 }
 addEventListener('keydown', (e) => {
+  if (e.target.matches?.('input, textarea') && e.key !== 'Escape') return;   // Regler und Textfeld gehören sich selbst
   const r = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
   if (r) gehe(...r);
   else if (e.key === 'Enter' || e.key === ' ') ok();
