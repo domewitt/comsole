@@ -751,6 +751,7 @@ function maleKopie(f, band, anteil) {
 function maleParcours(st, neu) {
   const s = spanne(st.S.teile.flatMap(f => f.pts)), x0 = st.S.grenzen.x0 - 400, x1 = st.S.grenzen.x1 + 400;
   g.fillStyle = '#1a1e2a'; g.fillRect(x0, 0, x1 - x0, 2000); g.strokeStyle = '#59607a'; g.lineWidth = 3; zug([[x0, 0], [x1, 0]]);
+  for (const mal of st.S.deko || []) { g.save(); mal(st.t); g.restore(); } // Requisiten
   st.S.teile.forEach((f, i) => {
     const a = neu ? klemm((st.alter - .1 - i * .2) / .6) : 1; if (a <= 0) return;
     const echt = lege(f, st.linie), sp = spanne(echt);
