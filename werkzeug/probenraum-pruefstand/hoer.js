@@ -1,4 +1,4 @@
-// Rendert die Band mit den echten Klängen (Chrome) und lässt Takt- und Akkordmodell zuhören. node hoer.js <stile> <songs> [sek] [einst-json]
+// Rendert die Band mit den echten Klängen (Chrome) und lässt Takt- und Akkordmodell zuhören. node hoer.js <stile> <songs> [sek] [einst-json], Stil auch als stil:taktart:variation (pop::3)
 const fs=require('fs'),http=require('http'),path=require('path'),{chromium}=require(process.env.PLAYWRIGHT||'playwright-core'),O=process.env.ORT||require('path').dirname(require.resolve('onnxruntime-web'))+'/';
 const K=__dirname+'/../../spiele/probenraum',Takt=require(K+'/takt.js'),Akkord=require(K+'/akkord.js'),G=require(K+'/geruest.js');
 const [st,so,sek=50,ein='{}']=process.argv.slice(2),ORD=process.env.ORDNER||'m_a0+a5+bo+bo5',W=process.env.WAV;
@@ -8,7 +8,7 @@ const [st,so,sek=50,ein='{}']=process.argv.slice(2),ORD=process.env.ORDNER||'m_a
  const [sT,sA]=await Promise.all(['takt','akkord'].map(m=>ort.InferenceSession.create(fs.readFileSync(`${K}/${m}.onnx`))));
  const ids=/^\d+$/.test(so)?fs.readdirSync(path.resolve(__dirname,ORD)).map(f=>f.slice(0,-5)).filter((x,i)=>i%Math.max(1,Math.floor(30/so))===0).slice(0,+so):so.split(','),Z={};
  for(const stil of st.split(','))for(const id of ids){const s=JSON.parse(fs.readFileSync(path.resolve(__dirname,ORD,id+".json")));const w=stil.split(':');
-  const r=await pg.evaluate(([s,w,v,k,e])=>rendere(s,w,v,k,null,e),[s,{stil:w[0],...(w[1]?{art:+w[1]}:{})},8,+sek,JSON.parse(ein)]);const b=Buffer.from(r.b64,'base64'),x=new Float32Array(b.buffer.slice(b.byteOffset,b.byteOffset+b.length));
+  const r=await pg.evaluate(([s,w,v,k,e])=>rendere(s,w,v,k,null,e),[s,{stil:w[0],...(w[1]?{art:+w[1]}:{}),...(w[2]?{variante:+w[2]}:{})},8,+sek,JSON.parse(ein)]);const b=Buffer.from(r.b64,'base64'),x=new Float32Array(b.buffer.slice(b.byteOffset,b.byteOffset+b.length));
   let sp=0,q=0;for(const v of x){sp=Math.max(sp,Math.abs(v));q+=v*v}const rms=20*Math.log10(Math.sqrt(q/x.length));
   if(W){const h=Buffer.alloc(44);h.write('RIFF',0);h.writeUInt32LE(36+x.length*2,4);h.write('WAVEfmt ',8);h.writeUInt32LE(16,16);h.writeUInt16LE(1,20);h.writeUInt16LE(1,22);h.writeUInt32LE(44100,24);h.writeUInt32LE(88200,28);h.writeUInt16LE(2,32);h.writeUInt16LE(16,34);h.write('data',36);h.writeUInt32LE(x.length*2,40);const d=Buffer.alloc(x.length*2);x.forEach((v,i)=>d.writeInt16LE(Math.max(-1,Math.min(1,v))*32767|0,i*2));fs.mkdirSync(W,{recursive:true});fs.writeFileSync(`${W}/${id}-${w[0]}.wav`,Buffer.concat([h,d]))}
   const T=await Takt.analysiere(x,sT,()=>{}),A=await Akkord.analysiere(x,sA,()=>{});

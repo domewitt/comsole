@@ -38,23 +38,42 @@ function textSprache(text) {
   const best = Object.keys(z).sort((a, b) => z[b] - z[a])[0];
   return w.length > 20 && z[best] > w.length * 0.08 ? best : null;
 }
+const KLEIN = matchMedia('(pointer: coarse)').matches;   // Handy und Tablet: wenig Speicher, eins nach dem anderen
 const Ablage = {
   db: null,
   oeffne() { return this.db || (this.db = new Promise((ok, nein) => { const r = indexedDB.open('probenraum', 1); r.onupgradeneeded = () => r.result.createObjectStore('mix'); r.onsuccess = () => ok(r.result); r.onerror = () => nein(r.error); })); },
   async tu(modus, f) { const db = await this.oeffne(); return new Promise((ok, nein) => { const tx = db.transaction('mix', modus), r = f(tx.objectStore('mix')); tx.oncomplete = () => ok(r.result); tx.onerror = tx.onabort = () => nein(tx.error || new Error('Speicher')); }); },
   lege(id, v) { return this.tu('readwrite', (x) => x.put(v, id)); },
   hole(id) { return this.tu('readonly', (x) => x.get(id)); },
-  weg(id) { return Promise.all([this.tu('readwrite', (x) => x.delete(id)), this.tu('readwrite', (x) => x.delete(id + ':spuren'))]).catch(() => {}); },
+  weg(id) { return Promise.all([this.tu('readwrite', (x) => x.delete(id)), this.tu('readwrite', (x) => x.delete(id + ':spuren')), this.tu('readwrite', (x) => x.delete(id + ':karte'))]).catch(() => {}); },
   // Zerlegte Spuren sind groß (rund 40 MB je Minute): Behalten werden sie für die letzten Songs, ältere entstehen neu aus dem Mitschnitt
-  async legeSpuren(id, stems, behalte = 6) {
+  async legeSpuren(id, spuren, behalte = KLEIN ? 2 : 6) {
     try {
       const k = (await this.tu('readonly', (x) => x.getAllKeys())).filter((x) => String(x).endsWith(':spuren') && x !== id + ':spuren'); let zeiten = {}; try { zeiten = JSON.parse(localStorage.getItem('spurenZeit') || '{}'); } catch { /* egal */ }
       k.sort((x, y) => (zeiten[x] || 0) - (zeiten[y] || 0)); while (k.length >= behalte) await this.tu('readwrite', (x) => x.delete(k.shift()));
-      await this.lege(id + ':spuren', stems.map((p) => p.map(zuInt16))); this.benutzt(id);
+      await this.lege(id + ':spuren', spuren.map((t) => ({ blob: t.blob, mass: t.mass }))); this.benutzt(id);
+      // Aus der Datenbank zurückgeholt liegt ein Blob auf der Platte statt im Speicher
+      const x = await this.hole(id + ':spuren'); spuren.forEach((t, q) => { t.blob = x[q].blob; });
     } catch (e) { console.warn('Spuren nicht abgelegt', e); }
+    return spuren;
   },
+  // Umgerechnete Fassungen einer Spur, gelten nur bis zum Schließen
+  async aufPlatte(t) { const k = 'kurz:' + Math.random().toString(36).slice(2); try { await this.lege(k, t.blob); t.blob = await this.hole(k); t.kurz = k; } catch (e) { console.warn('Fassung bleibt im Speicher', e); } if (t.weg) this.vergiss(t); },
+  vergiss(t) { t.weg = true; if (t.kurz) { const k = t.kurz; t.kurz = null; this.tu('readwrite', (x) => x.delete(k)).catch(() => {}); } },
+  raeumeAuf() { return this.tu('readwrite', (x) => x.delete(IDBKeyRange.bound('kurz:', 'kurz:\uffff'))).catch(() => {}); },
   benutzt(id) { try { const z = JSON.parse(localStorage.getItem('spurenZeit') || '{}'); z[id + ':spuren'] = Date.now(); localStorage.setItem('spurenZeit', JSON.stringify(z)); } catch { /* egal */ } },
-  async holeSpuren(id) { const x = await this.hole(id + ':spuren').catch(() => null); if (!x) return null; this.benutzt(id); return x.map((p) => p.map(zuFloat)); },
+  // Gibt vier Tonspuren zurück. Bis 0.27 lagen sie als Zahlenreihen ab, die werden einmal umgelegt
+  async holeSpuren(id) {
+    const x = await this.hole(id + ':spuren').catch(() => null); if (x?.[0]?.blob) { this.benutzt(id); return x.map((t) => new Tonspur(t.blob, t.mass)); }
+    if (x) { const aus = []; while (x.length) aus.push(Tonspur.von(x.shift().map(zuFloat))); return this.legeSpuren(id, aus); }
+    const k = await this.hole(id + ':karte').catch(() => null); if (!k) return null;
+    try { return await this.legeSpuren(id, await Songkarte.entpackeSpuren(k)); } catch (e) { console.warn('Songkarte', e); return null; }
+  },
+  // Der ganze Song: der Mitschnitt, bei einer eingelegten Songkarte die Summe ihrer Spuren
+  async holeMix(id) {
+    const m = await this.hole(id); if (m) return m; const st = await this.holeSpuren(id); if (!st) return null;
+    const l = new Float32Array(st[0].length), r = new Float32Array(l.length); for (const p of st) { const [x, y] = await p.alles(); for (let i = 0; i < l.length; i++) { l[i] += x[i]; r[i] += y[i]; } } return { l: zuInt16(l), r: zuInt16(r) };
+  },
 };
 const zuInt16 = (x) => { const y = new Int16Array(x.length); for (let i = 0; i < y.length; i++) y[i] = Math.max(-1, Math.min(1, x[i])) * 32767; return y; };
 const zuFloat = (x) => { const y = new Float32Array(x.length); for (let i = 0; i < y.length; i++) y[i] = x[i] / 32768; return y; };

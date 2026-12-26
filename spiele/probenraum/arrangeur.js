@@ -6,6 +6,7 @@
 'use strict';
 const Arrangeur = (() => {
 const G = typeof Geruest !== 'undefined' ? Geruest : require('./geruest.js');
+const Var = typeof Variationen !== 'undefined' ? Variationen : require('./variationen.js');
 const { mod12, intervalle, taktSchritte, lagen, median } = G;
 
 /* ---------- Stile ----------
@@ -325,7 +326,7 @@ function stufen(P, song) {
 function machtgriff(h, g, blank) { let r = 40 + mod12(h.a.r - 4); if (r > 47) r -= 0; const iv = intervalle(h.a), q = iv.find((i) => i >= 6 && i <= 8) ?? 7, t = g.map((m) => mod12(m - h.a.r)).find((i) => !blank && (i === 3 || i === 4)); return [r, r + q, r + 12, ...(t ? [r + 12 + t] : [])]; }
 
 function baue(song, wunsch = {}) {
-  const id = STILE[wunsch.stil] ? wunsch.stil : 'original', stil = STILE[id], P = plan(song, stil, wunsch), art = P.art, H = harmonie(song, P), ev = [];
+  const id = STILE[wunsch.stil] ? wunsch.stil : 'original', variante = Var.zahl(wunsch.variante), stil = Var.mit(id, STILE[id], variante), P = plan(song, stil, wunsch), art = P.art, H = harmonie(song, P), ev = [];
   const voll = art * 4, M = stil[art === 3 ? 'drei' : 'vier'] || stil.drei, St = stufen(P, song), instr = { ...stil.instr, ...(wunsch.instr || {}) }, r2 = (x) => Math.round(x * 1000) / 1000;
   const akk = (q) => { let a = 0, e = H.length; while (e - a > 1) { const m = (a + e) >> 1; if (H[m].q <= q + 1e-6) a = m; else e = m; } return H[a]; };
   const add = (s, q, d, x) => ev.push({ s, q: r2(q), d: r2(d), ...x });
@@ -448,7 +449,7 @@ function baue(song, wunsch = {}) {
   // Schwankt die Aufnahme so stark, dass ein festes Tempo die Stimme verzerren würde, folgt die Band der Aufnahme
   let folgt = !!stil.folgt && !P.wechsel;
   if (!folgt && !P.wechsel && song.zeiten && song.echt) { const z = song.zeiten; let n = 0, weit = 0; for (let i = 1; i < z.length; i++) { const d = z[i] - z[i - 1]; if (d < 0.05) continue; n++; const v = d * P.bpm / 60 / P.mal; if (v < 0.72 || v > 1.4) weit++; } if (weit > 0.05 * n) { folgt = true; P.bpm = song.bpm * P.mal; } }
-  return { dazu: [stil.flaeche, stil.glanz?.k].filter(Boolean), stil: id, name: stil.name, art, bpm: Math.round(P.bpm * 10) / 10, mal: P.mal, wechsel: P.wechsel, folgt, original: !P.wechsel, plan: P, harmonie: H, takte: P.takte, teile: P.teile.map((x, i) => ({ ...x, stufe: St[i], q: P.qVon(x.von * 16) })), ende: P.ende, ev, instr, pumpt: stil.pumpt || 0 };
+  return { dazu: [stil.flaeche, stil.glanz?.k].filter(Boolean), stil: id, name: stil.name, variante: Var.hat(id) ? variante : 1, variation: stil.variation, pegel: stil.pegel || 1, art, bpm: Math.round(P.bpm * 10) / 10, mal: P.mal, wechsel: P.wechsel, folgt, original: !P.wechsel, plan: P, harmonie: H, takte: P.takte, teile: P.teile.map((x, i) => ({ ...x, stufe: St[i], q: P.qVon(x.von * 16) })), ende: P.ende, ev, instr, pumpt: stil.pumpt || 0 };
 }
 // Uhr einer Fassung: Viertel → Sekunde ab Beginn. „folgt“ übernimmt das Schwanken der Aufnahme, sonst festes Tempo.
 function uhr(song, f, tempo = 1) { return f.folgt && song.zeiten ? (q) => G.zeitBei(song.zeiten, f.plan.pVonQ(q)) / tempo : (q) => q * 60 / f.bpm / tempo; }

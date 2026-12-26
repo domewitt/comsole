@@ -1,5 +1,5 @@
 // Läuft als Worker: Tempo und Tonhöhe einer Spur (Stereo, 44,1 kHz) ändern, ohne das andere mitzuziehen.
-// Nachricht: { l, r, tempo, halbtoene, art: 'pv' | 'wsola', karte? } → Antwort { l, r }
+// Nachricht: { blob, tempo, halbtoene, art: 'pv' | 'wsola', karte? } → Antwort { blob, mass } (siehe tonspur.js)
 // karte: [[Sekunde im Original, Sekunde im Ergebnis], …] zieht jeden Schlag einzeln auf seinen Platz (statt eines festen tempo).
 // pv: Phase-Vocoder mit Phasenkopplung an den Spitzen (für Töne), danach auf die Tonhöhe umgetastet.
 // wsola: Stücke im Original suchen, die nahtlos passen (für Schlagzeug: Anschläge bleiben scharf, Tonhöhe bleibt).
@@ -57,8 +57,9 @@ function silbenkarte(l, r, karte, toene) {
 }
 // Phase-Vocoder: beide Kanäle in einer komplexen FFT (links real, rechts imaginär)
 function vocoder(l, r, weg) {
-  const n = l.length, soll = weg.laenge, frames = Math.ceil(soll / HS) + 1, laenge = frames * HS + N; let posAlt = 0;
-  const ol = new Float64Array(laenge), or = new Float64Array(laenge), wsum = new Float64Array(laenge);
+  const n = l.length, soll = weg.laenge, frames = Math.ceil(soll / HS) + 1; let posAlt = 0;
+  const L = new Float32Array(soll), R = new Float32Array(soll), ol = new Float64Array(N), or = new Float64Array(N), wsum = new Float64Array(N);   // Fenster, das mitwandert: Vorne Fertiges geht gleich in L und R
+  const raus = (o, zahl) => { for (let j = 0; j < zahl; j++) { const i = o + j - N / 2; if (i < 0 || i >= soll) continue; const w = wsum[j] > 1e-6 ? wsum[j] : 1; L[i] = ol[j] / w; R[i] = or[j] / w; } for (const x of [ol, or, wsum]) { x.copyWithin(0, zahl); x.fill(0, N - zahl); } };
   const re = new Float64Array(N), im = new Float64Array(N), B = N / 2 + 1;
   const mag = [new Float64Array(B), new Float64Array(B)], ph = [new Float64Array(B), new Float64Array(B)];
   const alt = [new Float64Array(B), new Float64Array(B)], syn = [new Float64Array(B), new Float64Array(B)], aus = [new Float64Array(B), new Float64Array(B)];
@@ -93,17 +94,18 @@ function vocoder(l, r, weg) {
     }
     fft(re, im, true);
     const o = m * HS;
-    for (let i = 0; i < N; i++) { const w = FENSTER[i]; ol[o + i] += re[i] / N * w; or[o + i] += im[i] / N * w; wsum[o + i] += w * w; }
+    for (let i = 0; i < N; i++) { const w = FENSTER[i]; ol[i] += re[i] / N * w; or[i] += im[i] / N * w; wsum[i] += w * w; }
+    raus(o, HS);
   }
-  const L = new Float32Array(soll), R = new Float32Array(soll);
-  for (let i = 0; i < soll; i++) { const j = i + N / 2, w = wsum[j] > 1e-6 ? wsum[j] : 1; L[i] = ol[j] / w; R[i] = or[j] / w; }
+  raus(frames * HS, N);
   return [L, R];
 }
 
 // WSOLA: Ausgabe in Stücken von 1024, jedes Stück dort im Original genommen, wo es am besten an das vorige anschließt
 function wsola(l, r, weg) {
   const n = l.length, F = 1024, H = F / 2, TOL = 256, soll = weg.laenge, frames = Math.ceil(soll / H) + 2;
-  const ol = new Float64Array(frames * H + F), or = new Float64Array(frames * H + F), wsum = new Float64Array(frames * H + F);
+  const L = new Float32Array(soll), R = new Float32Array(soll), ol = new Float64Array(F), or = new Float64Array(F), wsum = new Float64Array(F);
+  const raus = (o, zahl) => { for (let j = 0; j < zahl && o + j < soll; j++) { const s = wsum[j] > 1e-6 ? wsum[j] : 1; L[o + j] = ol[j] / s; R[o + j] = or[j] / s; } for (const x of [ol, or, wsum]) { x.copyWithin(0, zahl); x.fill(0, F - zahl); } };
   const w = new Float64Array(F); for (let i = 0; i < F; i++) w[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / F);
   const mono = new Float32Array(n); for (let i = 0; i < n; i++) mono[i] = l[i] + r[i];
   let vorher = 0;
@@ -118,11 +120,10 @@ function wsola(l, r, weg) {
       }
     }
     const o = m * H;
-    for (let i = 0; i < F; i++) { const j = best + i; if (j < 0 || j >= n) continue; ol[o + i] += l[j] * w[i]; or[o + i] += r[j] * w[i]; wsum[o + i] += w[i]; }
-    vorher = best;
+    for (let i = 0; i < F; i++) { const j = best + i; if (j < 0 || j >= n) continue; ol[i] += l[j] * w[i]; or[i] += r[j] * w[i]; wsum[i] += w[i]; }
+    raus(o, H); vorher = best;
   }
-  const L = new Float32Array(soll), R = new Float32Array(soll);
-  for (let i = 0; i < soll; i++) { const s = wsum[i] > 1e-6 ? wsum[i] : 1; L[i] = ol[i] / s; R[i] = or[i] / s; }
+  raus(frames * H, F);
   return [L, R];
 }
 
@@ -146,4 +147,4 @@ function ziehe({ l, r, tempo = 1, halbtoene = 0, art, karte, toene }) {
   return [L, R];
 }
 if (typeof module !== 'undefined') module.exports = { ziehe, silben, silbenkarte };
-else self.onmessage = (e) => { const [L, R] = ziehe(e.data); self.postMessage({ id: e.data.id, l: L, r: R }, [L.buffer, R.buffer]); };
+else { importScripts('tonspur.js'); self.onmessage = async ({ data }) => { try { /* 16-Bit-Zahlen statt Kommazahlen sparen die Hälfte; die Verfahren rechnen damit genau dasselbe, nur 32768-mal so laut */ const voll = data.toene ? 1 : 32768, [l, r] = await (data.toene ? Tonspur.lies(data.blob) : Tonspur.roh(data.blob)), t = Tonspur.von(ziehe({ ...data, l, r }), { voll }); self.postMessage({ blob: t.blob, mass: t.mass }); } catch (e) { self.postMessage({ fehler: String(e && e.message) }); } }; }

@@ -15,11 +15,15 @@ Misst die Karte `spiele/probenraum` in echtem Chrome (über Playwright). Die Tes
 | `fluss.js` | Läuft die Akkordbahn gleichmäßig, bleiben Bühne und Zeile an ihrem Platz? | `node fluss.js <name>` |
 | `lage.js` | Liegen die Akkordwechsel da, wo Menschen sie notieren? (`ref.json`, `geruest/`) | `node lage.js` |
 | `laut.js` | Wie laut ist die echte Stimme gegen die Band, übersteuert etwas? (braucht die vier Spuren als `ton/<name>/drums.wav` usw.) | `node laut.js <name>` |
-| `hoer.js` | Rendert jeden Stil und lässt Takt- und Akkordnetz zuhören: Hört man Schlag, Eins und Grundton heraus? | `ORDNER=… node hoer.js techno,walzer <namen> 28` |
+| `hoer.js` | Rendert jeden Stil und lässt Takt- und Akkordnetz zuhören: Hört man Schlag, Eins und Grundton heraus? | `ORDNER=… node hoer.js techno,walzer <namen> 28`, eine Variation mit `pop::3` |
 | `rein.js` | Reiben die gespielten Töne gegen Akkorde, die Menschen notiert haben? (`ref.json`, nicht im Repo) | `ORDNER=… node rein.js pop,techno` |
 | `stufen.js` | Wählt der Abspieler je nach Anschlag die richtige Aufnahme? | `node stufen.js` |
 | `vergleich.js` | Zwei Fassungen der Karte: Lautheit je Instrument, oder fertige Mischungen als WAV zum Anhören | `node vergleich.js <alte Fassung> [Ausgabeordner stil,stil]` |
 | `griffe.js` | Griffe (Gitarre, Ukulele, Klavier), Tonbuchstaben, Lagen und Variationen in der Seite, auch auf Handygröße | `node griffe.js [Bilderordner]` |
+| `songkarte.js` | Songkarte packen, in einem leeren Browser einlegen: Spuren aufs Sample gleich, nichts wird nachgeladen, beschädigte Karten fliegen raus | `SEK=60 node songkarte.js [Bilderordner]` |
+| `variationen.js` | Sind die fünf Variationen je Stil wirklich verschieden, ist „Normal“ die alte Fassung, sitzt der Wechsel auf der Eins? Dazu die Lautstärke-Regler mit Maus, Finger, Tastatur und Controller, Übersteuerung, kaputte Werte | `ALT=<Ordner alter Fassung> node variationen.js [Bilderordner]` |
+| `ausgleich.js` | Ist jede Variation so laut wie die normale Fassung? Nennt den nötigen `pegel` | `node ausgleich.js [stil,stil]` |
+| `naht.js` | Hört man die Nähte zwischen den Stücken der Originalspuren? | `node naht.js` |
 | `blatt.js` | Griffbilder und alle Lagen (nur Akkordtöne, greifbar), Tonbuchstaben, Akkordblatt, MIDI und ChordPro ohne Browser (`geruest/` mit Song-JSONs) | `node blatt.js` |
 
 Voraussetzung: `playwright-core` und Chrome, für `hoer.js` dazu `onnxruntime-web`. Andere Orte über `PLAYWRIGHT=` und `ORT=`. Statt `onnxruntime-web` geht auch das Netz aus der Karte: `ort.webgpu.min.js` als `ort.min.js`, die `.mjs` und die entpackte `.wasm` in einen Ordner legen und `ORT=<Ordner>/` setzen.
@@ -50,6 +54,20 @@ Voraussetzung: `playwright-core` und Chrome, für `hoer.js` dazu `onnxruntime-we
 | Ton gegen Anzeige nach Taktwechsel | | | 100 % unter 30 ms |
 
 Freies Mitschreiben mit Whisper tiny taugt hier nicht als Maß: Es versteht viele Songs schon im Original nicht. Ob das Silben-Dehnen schöner klingt als das sture, zeigen die Zahlen nur bei der Geschwindigkeit, bei den Wörtern sind beide gleichauf.
+
+## Neu in 0.29: fünf Variationen je Stil
+
+Zwei Songs, je 22 s in 4/4, von den Netzen gehört. Stand vor dem Nachbessern von 19 schwachen Variationen, deren neue Werte stehen darunter:
+
+| Messung | Normal | die vier neuen |
+|---|---|---|
+| Schlag (halb/doppelt gezählt) | 88 (93) % | 88 (93) % |
+| Eins | 81 % | 75 % |
+| Grundton | 93 % | 90 % |
+
+Nachgebessert, Grundton vorher und nachher: Techno „Minimal“ 36/85, „Acid“ 50/92, Trance „Hypnotisch“ 49/90, Trap „Treibend“ 45/88, UK Garage „Gerade“ 49/90, „Sparsam“ 20/69, „Basslastig“ 47/71, Weihnachten „Swingend“ 64/97. Am schwächsten bleibt 8-Bit mit 63 bis 72 % (Normal 73 %).
+
+Die Band ist in jeder Variation höchstens 1,5 dB lauter oder leiser als „Normal“. Die echte Stimme liegt in den gemessenen Variationen meist 0 bis 2 dB tiefer über der Band als bei „Normal“. 3/4 haben die Netze nicht gehört, dort sind nur die Noten geprüft.
 
 ## Neu in 0.26: elf Stile
 

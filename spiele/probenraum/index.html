@@ -118,6 +118,11 @@ input::placeholder { color: var(--dunkelgrau); }
 .stile::-webkit-scrollbar { display: none; }
 .stile button { min-height: 2.3rem; padding: .3rem .95rem; flex: none; border-color: var(--linie); }
 .stile button.an { border-color: var(--weiss); }
+/* Variationen: klappen hinter dem gewählten Stil auf, ohne Rahmen je Knopf, damit sie als eine Gruppe lesbar sind */
+.nuancen { display: flex; flex: none; border: 1px solid var(--linie2); border-radius: 999px; padding: 0 2px; }
+.stile .nuancen button { border: 0; padding: .3rem .7rem; color: var(--grau); font-size: .88rem; min-height: calc(2.3rem - 2px); }
+.stile .nuancen button.an { background: transparent; color: var(--weiss); box-shadow: inset 0 0 0 2px var(--weiss); }
+.nuancenwahl { min-height: 2.6rem; align-items: center; }
 /* Die Bühne: hier schaut man beim Spielen hin. Nichts darin verschiebt sich, nur die Bahn läuft unter der Nadel durch */
 #jetzt { position: relative; flex: none; border: 1px solid var(--linie); border-radius: calc(var(--rund) + 4px); background: radial-gradient(ellipse at 50% 0, rgba(255,255,255,.09), transparent 62%) #0b0b0b; overflow: hidden; }
 .jetzt-oben { display: grid; grid-template-columns: minmax(0, 1fr) 15rem minmax(0, 1fr); gap: 1.2rem; align-items: center; height: 8.8rem; padding: .6rem 1.4rem 0; }
@@ -192,6 +197,17 @@ input::placeholder { color: var(--dunkelgrau); }
 .dreier button { border: 0; border-radius: 8px; min-height: 2.1rem; padding: 0 .2rem; font-size: .8rem; color: var(--grau); }
 .dreier button.an { color: var(--schwarz); }
 .dreier button.an[data-q=aus] { background: var(--dunkelgrau); color: var(--weiss); }
+/* Lautstärke je Spur: ziehen, die Mitte ist normal. Die Zahl daneben setzt zurück */
+.pegel { display: flex; align-items: center; gap: .3rem; height: calc(2.1rem + 6px); }
+.schieber { position: relative; flex: 1; min-width: 0; height: 1.5rem; border: 1px solid var(--linie2); border-radius: 8px; background: rgba(255,255,255,.04); cursor: ew-resize; touch-action: pan-y; }
+.schieber::before { content: ""; position: absolute; inset: -.5rem -.2rem; z-index: 1; }   /* größere Fläche für den Finger */
+.schieber::after { content: ""; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--grau); }
+.schieber i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px; background: #8f8f8b; border-right: 4px solid var(--weiss); min-width: 4px; }
+.pegel .zurueck { width: 3.3rem; min-height: 2.1rem; padding: 0; border: 0; font-size: .78rem; color: var(--grau); flex: none; } .pegel .zurueck.anders { color: var(--weiss); font-weight: 800; }
+.pegel.gesperrt, .zug.stumm .pegel { opacity: .4; } .pegel.gesperrt .schieber { pointer-events: none; }
+.prozent, #mischen { display: none; } .prozent { margin-left: .4em; font-weight: 600; font-size: .68rem; color: var(--grau); }
+/* Wenig Platz: Regler und Original/Band/Aus teilen sich dieselbe Stelle, „Lautstärke“ schaltet um. Nichts wird höher */
+@media (max-width: 720px), (max-height: 699px) { .pegel { display: none; } .prozent { display: inline; } #mischen { display: inline-block; } #pult.mischt .dreier, #pult.mischt .prozent { display: none; } #pult.mischt .pegel { display: flex; } }
 button.rechnet { animation: puls 1.1s ease-in-out infinite; }
 @keyframes puls { 50% { opacity: .45; } }
 .transport { display: flex; align-items: center; gap: .9rem; flex-wrap: wrap; }
@@ -215,6 +231,9 @@ button.rechnet { animation: puls 1.1s ease-in-out infinite; }
 .lagen button { padding: .5rem .7rem; border-radius: var(--rund); background: #0b0b0b; } .lagen button.an { background: #0b0b0b; border-color: var(--weiss); box-shadow: 0 0 0 1px var(--weiss); }
 .lagen svg { display: block; height: 6.2rem; width: auto; max-width: 100%; fill: none; } .lagen svg.toene { height: 2.6rem; }
 .gruppe { display: flex; flex-direction: column; gap: .5rem; }
+/* Songkarte: links das Cover, rechts was man damit tut */
+.songkarte { display: flex; gap: 1.6rem; align-items: center; } .songkarte canvas { height: min(58vh, 34rem); width: auto; aspect-ratio: 5 / 7; flex: none; border-radius: 1rem; } .songkarte .gruppe { gap: 1.1rem; min-width: 0; }
+@media (max-width: 620px) { .songkarte { flex-direction: column; } .songkarte canvas { height: min(48vh, 30rem); } .songkarte .auswahl { justify-content: center; } }
 #s-text .liste { max-height: 30vh; }
 #x-treffer .song > button:first-child { padding: .8rem 0; }
 textarea { flex: 1; min-height: 6rem; resize: none; padding: .8rem 1.1rem; border: 1px solid var(--linie2); border-radius: var(--rund); background: rgba(255,255,255,.04); color: inherit; font: 500 .95rem/1.4 var(--schrift); user-select: text; -webkit-user-select: text; }
@@ -226,7 +245,7 @@ textarea::placeholder { color: var(--dunkelgrau); }
   .zuege { grid-template-columns: repeat(2, 1fr); }
   .transport { gap: .5rem; justify-content: space-between; }
   .transport .rechts { margin-left: 0; width: 100%; }
-  .transport .rechts button:not(.rund) { flex: 1; padding: .4rem .4rem; }
+  .transport .rechts button:not(.rund) { flex: 1 1 auto; padding: .4rem .4rem; }
   .regler .wert { min-width: 3.6em; }
   .jetzt-oben { grid-template-columns: minmax(0, 1fr) 8.4rem minmax(0, 1fr); gap: .6rem; height: 7.6rem; padding: .5rem .7rem 0; }
   #j-akkord { font-size: 4.3rem; }
@@ -248,8 +267,8 @@ textarea::placeholder { color: var(--dunkelgrau); }
   #s-song { display: grid; grid-template: "kopf stile" auto "arbeit pult" auto "jetzt pult" auto "blatt pult" minmax(0, 1fr) / minmax(0, 1fr) 17.5rem; }
   #s-song .kopf { grid-area: kopf; } #arbeit { grid-area: arbeit; } #jetzt { grid-area: jetzt; } #blatt { grid-area: blatt; } #pult { grid-area: pult; overflow: auto; box-shadow: none; } #s-song .kopf button, #s-song .kopf { min-height: 2.2rem; }
   .stilreihe { grid-area: stile; } .stile button { min-height: 2rem; } .kopf .werte { display: none; }
-  .zuege { grid-template-columns: 1fr; gap: .35rem; } .zug { display: grid; grid-template-columns: 5.4rem 1fr; align-items: center; } .zug .oben { display: flex; } .zug .instr { display: none; } .dreier button { min-height: 1.8rem; }
-  .transport { gap: .4rem; } #spielen { width: 2.8rem; height: 2.8rem; } .regler .wert { min-width: 3.2em; font-size: .85rem; } .regler button { width: 1.7rem; min-height: 1.9rem; } .regler .etikett { display: none; } .transport .rechts { width: 100%; margin: 0; } .transport .rechts button { flex: 1; padding: .2rem; min-height: 2rem; }
+  .zuege { grid-template-columns: 1fr; gap: .35rem; } .zug { display: grid; grid-template-columns: 5.4rem 1fr; align-items: center; } .zug .oben { display: flex; } .zug .instr { display: none; } .dreier button { min-height: 1.8rem; } .pegel { height: calc(1.8rem + 6px); } .prozent { display: block !important; margin: .15rem 0 0; } #pult.mischt .prozent { display: none !important; } .pegel .zurueck { width: 2.8rem; min-height: 1.8rem; }
+  .transport { gap: .4rem; } #spielen { width: 2.8rem; height: 2.8rem; } .regler .wert { min-width: 3.2em; font-size: .85rem; } .regler button { width: 1.7rem; min-height: 1.9rem; } .regler .etikett { display: none; } .transport .rechts { width: 100%; margin: 0; } .transport .rechts { gap: .3rem; } .transport .rechts button:not(.rund) { flex: 1 1 auto; padding: .2rem; min-height: 2rem; font-size: .85rem; }
   .jetzt-oben { grid-template-columns: minmax(0, 1fr) 9rem minmax(0, 1fr); padding: .3rem .8rem 0; } #j-griff2 { display: none; } #j-danach { justify-self: center; } #j-griff { justify-self: center; } #j-naechster { font-size: 2.1rem; }
 }
 
@@ -266,7 +285,7 @@ body.bild #app { display: none; }
 <div id="app">
   <section id="s-start">
     <div class="marke"><span class="etikett">Dein Song, deine Band</span><h1>Probenraum</h1><p>Aus einem Song wird ein Akkordblatt, das mitläuft. Schalte Spuren aus und spiel sie selbst. Oder mach Techno draus.</p></div>
-    <div class="zeile"><button class="haupt" id="neu">Neuer Song</button><span id="demos" class="zeile"></span></div>
+    <div class="zeile"><button class="haupt" id="neu">Neuer Song</button><button id="karte-knopf">Songkarte einlegen</button><input type="file" id="karte" hidden><span id="demos" class="zeile"></span></div>
     <div class="feld" id="meine" style="min-height:0"><span class="etikett">Deine Songs</span><div class="liste" id="songs"></div></div>
     <button class="rund" id="namen" aria-label="Notennamen H oder B">H</button>
   </section>
@@ -303,7 +322,7 @@ body.bild #app { display: none; }
         <button class="haupt" id="spielen" aria-label="Spielen"></button>
         <div class="regler"><div><button id="t-runter" aria-label="Langsamer">−</button><button class="wert" id="t-wert" aria-label="Tempo zurücksetzen"></button><button id="t-hoch" aria-label="Schneller">+</button></div><span class="etikett">Tempo</span></div>
         <div class="regler"><div><button id="k-runter" aria-label="Tiefer">−</button><button class="wert" id="k-wert" aria-label="Tonart zurücksetzen"></button><button id="k-hoch" aria-label="Höher">+</button></div><span class="etikett">Tonart</span></div>
-        <div class="rechts"><button id="taktart">4/4</button><button id="schleife">Schleife</button><button id="mehr-knopf">Mehr</button></div>
+        <div class="rechts"><button id="taktart">4/4</button><button id="schleife">Schleife</button><button id="mischen" aria-pressed="false">Lautstärke</button><button id="mehr-knopf">Mehr</button></div>
       </div>
     </div>
   </section>
@@ -324,9 +343,9 @@ body.bild #app { display: none; }
 <div id="bild"><canvas id="bild-leinwand"></canvas></div>
 <div id="meldung"></div>
 
-<script src="geruest.js"></script><script src="arrangeur.js"></script><script src="rechenklang.js"></script><script src="klaenge.js"></script><script src="blatt.js"></script><script src="liedtext.js"></script><script src="demo.js"></script>
+<script src="geruest.js"></script><script src="variationen.js"></script><script src="regler.js"></script><script src="arrangeur.js"></script><script src="rechenklang.js"></script><script src="klaenge.js"></script><script src="blatt.js"></script><script src="liedtext.js"></script><script src="demo.js"></script>
 <script>const ADRESSE = new URLSearchParams(location.search), STUMM = ADRESSE.has('stumm');</script>
-<script src="trenner.js"></script>
+<script src="tonspur.js"></script><script src="songkarte.js"></script><script src="trenner.js"></script>
 <script src="probenraum.js"></script>
 </body>
 </html>
