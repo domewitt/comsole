@@ -123,6 +123,7 @@ button.haupt { background: linear-gradient(#ff8085, var(--kick) 60%, #d8323b); f
 .regler input { width: 100%; accent-color: var(--bernstein); touch-action: pan-y; }
 .regler b { font-family: var(--digital); color: var(--bernstein); text-align: right; }
 textarea { width: 100%; font: .75rem/1.35 var(--digital); border: 3px solid var(--tinte); border-radius: .5rem; padding: .4rem; user-select: text; -webkit-user-select: text; }
+.befund { background: #ff8a2a; color: var(--tinte); border: 3px solid var(--tinte); border-radius: .6rem; padding: .3rem; text-align: center; font: 900 2.6rem/1.1 var(--fett); text-transform: uppercase; }
 body.bild #app { max-width: none; justify-content: flex-start; padding: 4vh 4vw 0; }
 body.bild .geraet { padding: 4vw; gap: 4vh; border-radius: 6vw; border-width: .8vw; }
 body.bild .front { flex-wrap: wrap; row-gap: 4vh; }
@@ -231,7 +232,7 @@ async function ladeWoerter() {
     const a = await hole(`${thema.name}/${sp.wort}`);
     if (!a || spuren !== meine || sp.ton) continue;
     sp.ton = ac.createBuffer(1, a.daten.length, a.rate); sp.ton.getChannelData(0).set(a.daten);
-    sp.anschlag = a.anschlag; neu = true;
+    sp.anschlag = findeAnschlag(a.daten, a.rate, sp.rolle); neu = true;
   }
   if (!neu || spuren !== meine || aufn) return;
   const fehlt = spuren.findIndex((x) => !x.ton);
@@ -405,7 +406,7 @@ const EQ = {
     [['highpass', 250, .7], ['peaking', 1800, 1, 6], ['lowpass', 4500, .7]]],
 };
 // Tonhöhe und Tempo (nur ganz leicht, sonst versteht man nichts), längste Dauer in Sekunden, Lautstärke
-const SPIEL = { kick: [.94, .42, 1.15], bass: [.9, .55, .75], snare: [1, .45, 1], klatsch: [1.04, .35, .65], hat: [1.06, .4, .45], perc: [1, .4, .5], stimme: [1, 1.2, .85] };
+const SPIEL = { kick: [.94, .4, 1.15], bass: [.9, .6, .75], snare: [1, .45, 1], klatsch: [1.04, .4, .65], hat: [1.06, .24, .45], perc: [1, .4, .5], stimme: [1, 1.2, .85] };
 const PLATZ = { kick: [0], bass: [0], snare: [0], klatsch: [-.35], hat: [.6, -.6], perc: [-.8, .8, .4], stimme: [0] };
 
 // Ein Wort in seiner Rolle so spielen, dass sein Anschlag auf den Zeitpunkt t fällt
@@ -418,9 +419,9 @@ function schlag(sp, t, schrittNr, takt) {
   // Bis zum nächsten Schlag derselben Spur: die Hi-Hat muss in die Lücke passen
   let luecke = 1;
   while (luecke < 16 && !sp.muster[(schrittNr + luecke) % 16]) luecke++;
-  const grenze = rolle === 'hat' ? Math.min(laengste, Math.max(.2 * w.laenge, luecke * schritt * 1.15 * w.laenge)) : laengste;
+  const grenze = rolle === 'hat' ? Math.min(laengste, Math.max(.18 * w.laenge, luecke * schritt * 1.15 * w.laenge)) : laengste;
   const natur = sp.ton.duration / rate;
-  const faktor = Math.round(Math.min(rolle === 'hat' ? 1.8 : 1.4, Math.max(1, natur / grenze)) * 10) / 10;
+  const faktor = Math.round(Math.min(rolle === 'hat' ? 2 : 1.5, Math.max(1, natur / grenze)) * 10) / 10;
   // Autotune für alles, was singen darf: Bass folgt der Basslinie, Percussion spielt eine kleine Melodie
   let grundTon = sp.ton, note = '';
   if (tuning && art && (rolle === 'bass' || rolle === 'perc' || rolle === 'stimme')) {
@@ -429,12 +430,12 @@ function schlag(sp, t, schrittNr, takt) {
     grundTon = sp.kurz[note] ||= autotune(sp.ton, grund, stufe);
   }
   const ton = faktor > 1 ? (sp.kurz[`${note}x${faktor}`] ||= straffe(grundTon, faktor)) : grundTon;
-  const dauer = Math.min(grenze, ton.duration / rate);
+  const dauer = ton.duration / rate;   // ganz ausspielen; erst der nächste Schlag derselben Spur löst ab
   const von = Math.max(ac.currentTime, t - sp.anschlag / faktor / rate);
   const g = ac.createGain();
   g.gain.setValueAtTime(laut * 1.35, von);
-  g.gain.setValueAtTime(laut * 1.35, von + Math.min(dauer * .5, sp.anschlag + .05));   // der Anschlag knallt
-  g.gain.linearRampToValueAtTime(laut, von + Math.min(dauer * .6, sp.anschlag + .1));
+  g.gain.setValueAtTime(laut * 1.35, von + Math.min(dauer * .5, sp.anschlag / faktor / rate + .05));   // der Anschlag knallt
+  g.gain.linearRampToValueAtTime(laut, von + Math.min(dauer * .6, sp.anschlag / faktor / rate + .1));
   g.gain.setValueAtTime(laut, von + Math.max(dauer * .65, dauer - .05));
   g.gain.linearRampToValueAtTime(0.0001, von + dauer);
   const raum = rolle === 'kick' ? summe : duck;
@@ -497,8 +498,8 @@ let uhr = 0, naechste = 0, zaehler = 0, geplant = [];
 function plane() {
   if (!laeuft) return;
   const schritt = 60 / tempo / 4;
-  if (naechste < ac.currentTime) naechste = ac.currentTime + 0.15;   // nach Hintergrund oder Pause nicht nachholen
-  while (naechste < ac.currentTime + 0.25) {
+  if (naechste < ac.currentTime) naechste = ac.currentTime + 0.3;   // nach Hintergrund oder Pause nicht nachholen
+  while (naechste < ac.currentTime + 0.4) {
     const i = zaehler % 16, takt = Math.floor(zaehler / 16);
     const wann = naechste + (i % 2 ? stil.swing * schritt : 0);
     for (const s of spuren) {
@@ -514,7 +515,7 @@ async function start() {
   if (!await tonLaeuft()) { hinweis = TON_AUS; zeige(); return; }
   if (laeuft || aufn || menue) return;
   bauSumme();
-  laeuft = true; zaehler = 0; geplant = []; naechste = ac.currentTime + 0.2;
+  laeuft = true; zaehler = 0; geplant = []; naechste = ac.currentTime + 0.4;
   plane(); uhr = setInterval(plane, 25); zeige();
 }
 function halt() {
@@ -545,7 +546,7 @@ let mitschnittDa = false;
 
 async function nimmAuf() {
   if (aufn) { stoppe(); return; }
-  halt(); hinweis = '';
+  halt(); hinweis = ''; befund = null;
   if (!navigator.mediaDevices?.getUserMedia || !audio()) { hinweis = 'Dieser Browser gibt kein Mikrofon frei.'; zeige(); return; }
   const a = aufn = { spur: spuren[nr], teile: [], n: 0, vorlauf: 0, hoch: 0, grund: 1, stillSeit: 0, gehoert: false, bereit: false, block: [0, 0], wellen: [], vorher: 0, takt: .05 };
   zeige();
@@ -591,7 +592,7 @@ async function nimmAuf() {
       a.vorher = w;
       zeichneMass();
       a.stillSeit = a.gehoert && w < Math.max(a.grund * 2, a.hoch * 0.07) ? a.stillSeit + dauer : 0;
-      if (a.stillSeit >= 0.65) stoppe();
+      if (a.stillSeit >= 0.65 || a.wellen.length * a.takt > GRENZE[a.spur.rolle] + 0.6) stoppe();
     }
     if (a.n >= 3.5 * rate) stoppe();
   };
@@ -623,21 +624,45 @@ function stoppe() {
   let o = 0;
   for (const k of a.teile) { d.set(k, o); o += k.length; }
   const clip = schneide(d, ac.sampleRate);
-  if (!clip) { hinweis = 'Ich habe nichts gehört. Nochmal, etwas lauter und nah ans Mikrofon.'; zeige(); return; }
-  Object.assign(a.spur, clip, { kurz: {}, an: true });
+  befund = null;
+  if (!clip) { hinweis = 'Nichts gehört. Lauter und nah ans Mikrofon.'; zeige(); return; }
+  const rolle = a.spur.rolle, wie = urteil(clip.ton.duration, rolle), ton = passeAn(clip.ton, rolle);
+  Object.assign(a.spur, { ton, anschlag: findeAnschlag(ton.getChannelData(0), ton.sampleRate, rolle), kurz: {}, an: true });
   bewahre(`${thema.name}/${a.spur.wort}`, a.spur);
-  const d2 = a.spur.ton.duration;
-  hinweis = `${a.spur.wort}: ${sek(d2)} · ${urteil(d2, ZIEL[a.spur.rolle])}`;
+  // Nicht gut: beim Wort bleiben und sagen, was anders sein soll
+  if (wie) { befund = { spur: a.spur, wort: wie, ton: clip.ton }; hinweis = ''; fokus = 0; zeige(); return; }
+  befund = null; hinweis = `✓ ${a.spur.wort} passt`;
+  weiter();
+}
+function weiter() {
+  befund = null;
   const fehlt = spuren.findIndex((s) => !s.ton);
   if (fehlt < 0) szene = 'mischen';
   else nr = fehlt;
   zeige();
   start();   // der Beat läuft weiter, jetzt mit dem neuen Wort
 }
+// Wo im Wort liegt der Schlag? Beim Hi-Hat gleich am Anfang, das Zischen ist der Klang. Sonst dort, wo der Vokal
+// einsetzt: Den hört man als „auf dem Schlag“, auch wenn davor ein „S“, „Sch“ oder „T“ kommt. Vokale sind tief, darum
+// wird dafür nur unterhalb von etwa 900 Hz gemessen.
+function findeAnschlag(d, rate, rolle) {
+  const f = Math.round(rate * 0.005), a = 1 - Math.exp(-2 * Math.PI * 900 / rate);
+  const voll = [], tief = [];
+  let y1 = 0, y2 = 0;
+  for (let i = 0; i + f <= d.length; i += f) {
+    let p = 0, q = 0;
+    for (let j = i; j < i + f; j++) { y1 += a * (d[j] - y1); y2 += a * (y1 - y2); p += d[j] * d[j]; q += y2 * y2; }
+    voll.push(Math.sqrt(p / f)); tief.push(Math.sqrt(q / f));
+  }
+  const mv = Math.max(...voll), mt = Math.max(...tief);
+  const [reihe0, schwelle] = rolle === 'hat' || mt < mv * 0.15 ? [voll, mv * (rolle === 'hat' ? 0.15 : 0.35)] : [tief, mt * 0.3];
+  const i = Math.max(0, reihe0.findIndex((w) => w > schwelle));
+  return Math.min(0.25, Math.max(0, (i * f) / rate - 0.005));
+}
+
 // Das Wort aus der Aufnahme schneiden. Gemessen wird in Stücken von 10 ms. Der Kern ist, was deutlich über dem
 // Grundrauschen liegt. Von dort geht es nach vorn und hinten weiter, solange noch etwas zu hören ist: So bleiben
 // leise Laute wie S, F, H, Sch oder ein nachklingendes „t“ am Wort.
-// „anschlag“ ist die Stelle, an der das Wort richtig laut wird. Sie kommt später genau auf den Schlag.
 function schneide(d, rate) {
   const f = Math.round(rate * 0.01), n = Math.floor(d.length / f);
   if (n < 12) return null;
@@ -680,15 +705,13 @@ function schneide(d, rate) {
   const ton = ac.createBuffer(1, m, rate), z = ton.getChannelData(0);
   const ein = rate * 0.006, ende = rate * 0.03;
   for (let i = 0; i < m; i++) z[i] = Math.tanh(d[start + i] * laut) * Math.min(1, i / ein, (m - 1 - i) / ende);
-  let i = von;
-  while (i < bis && e[i] < hoch * 0.35) i++;
-  return { ton, anschlag: Math.min(0.16, Math.max(0, (i - von) * f / rate - 0.005)) };
+  return { ton };
 }
 // Ein einzelnes Wort zum Prüfen abspielen
-async function hoere(s) {
-  if (!s.ton || !await tonLaeuft()) return;
+async function hoere(sp) {
+  if (!sp.ton || !await tonLaeuft()) return;
   halt(); bauSumme();
-  const q = ac.createBufferSource(); q.buffer = s.ton; q.connect(summe); q.start();
+  const q = ac.createBufferSource(); q.buffer = sp.ton; q.connect(summe); q.start();
   zeige();
 }
 
@@ -733,10 +756,27 @@ function stilWahl() {
 function zumTitel() { halt(); brichAb(); szene = 'titel'; thema = null; spuren = []; hinweis = ''; menue = false; fokus = 0; zeige(); }
 
 // ---------- Zeitleiste: wie lang soll das Wort sein? ----------
-const ZIEL = { kick: .55, bass: .7, snare: .55, klatsch: .55, hat: .45, perc: .55, stimme: .9 };   // Sekunden
-const SPANNE = 1.5;
+// Wie lang ein gesprochenes Wort sein soll (ZIEL) und ab wann es „Kürzer“ heißt (GRENZE), in Sekunden.
+// Eine Sechzehntel ist bei 90 BPM 0,17 s lang: Die Hi-Hat kommt alle 0,17 bis 0,33 s und muss darum ganz kurz sein,
+// Kick und Snare haben etwa zwei bis drei Sechzehntel Platz, der Bass eine halbe Zählzeit mehr, die Stimme fast alles.
+// Genommen wird jede Aufnahme: Was zu lang ist, strafft und kürzt das Spiel selbst.
+const ZIEL = { kick: .4, bass: .6, snare: .45, klatsch: .4, hat: .3, perc: .4, stimme: .9 };
+const GRENZE = { kick: .7, bass: .95, snare: .75, klatsch: .65, hat: .5, perc: .65, stimme: 1.5 };
+const MINDEST = { kick: .22, bass: .3, snare: .22, klatsch: .2, hat: .2, perc: .2, stimme: .38 };
+const TIPP = { kick: 'kurz und satt', bass: 'voll, den Vokal etwas halten', snare: 'kurz und hart', klatsch: 'kurz und hell', hat: 'ganz kurz, wie ein Schnips', perc: 'kurz und trocken', stimme: 'ruhig gesungen' };
+const spanne = (rolle) => Math.max(1, Math.ceil(GRENZE[rolle] * 3) / 2);   // Breite der Zeitleiste
 const sek = (x) => x.toFixed(2).replace('.', ',') + ' s';
-const urteil = (d, ziel) => (d > ziel * 1.35 ? 'zu lang, sprich kürzer' : d > ziel * 1.1 ? 'etwas lang' : d < ziel * .4 ? 'sehr kurz, sprich es ganz aus' : 'passt');
+const urteil = (d, rolle) => (d > GRENZE[rolle] ? 'Kürzer' : d < MINDEST[rolle] ? 'Länger' : '');
+// Auf die Ziellänge bringen: erst ohne Tonhöhenänderung straffen, was dann noch übersteht, weich ausblenden
+function passeAn(ton, rolle) {
+  if (ton.duration > ZIEL[rolle]) ton = straffe(ton, Math.min(1.6, ton.duration / ZIEL[rolle]));
+  const max = Math.round(GRENZE[rolle] * ton.sampleRate);
+  if (ton.length <= max) return ton;
+  const kurz = ac.createBuffer(1, max, ton.sampleRate), z = kurz.getChannelData(0), d = ton.getChannelData(0), ende = ton.sampleRate * .06;
+  for (let i = 0; i < max; i++) z[i] = d[i] * Math.min(1, (max - 1 - i) / ende);
+  return kurz;
+}
+let befund = null;   // die letzte Aufnahme, wenn sie nicht gut war: { spur, wort: 'Kürzer' | 'Länger', ton }
 // Grün schraffiert: so lang darf das Wort sein. Darin läuft beim Sprechen deine Stimme mit, danach steht dort deine Aufnahme.
 function zeichneMass() {
   const c = app.querySelector('#ampel .mass') || app.querySelector('.mass');
@@ -744,7 +784,7 @@ function zeichneMass() {
   const dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
   c.width = w * dpr; c.height = h * dpr;
   const g = c.getContext('2d'); g.scale(dpr, dpr);
-  const s = spuren[nr], ziel = ZIEL[s.rolle], x = (t) => (t / SPANNE) * w, mitte = (h - 14) / 2;
+  const s = spuren[nr], ziel = ZIEL[s.rolle], SPANNE = spanne(s.rolle), x = (t) => (t / SPANNE) * w, mitte = (h - 14) / 2;
   const farbe = getComputedStyle(c).getPropertyValue('--c') || '#3de0c5';
   g.fillStyle = 'rgba(61, 224, 197, .18)'; g.fillRect(0, 0, x(ziel), h - 14);
   g.strokeStyle = '#3de0c5'; g.lineWidth = 2; g.beginPath(); g.moveTo(x(ziel), 0); g.lineTo(x(ziel), h - 14); g.stroke();
@@ -753,7 +793,8 @@ function zeichneMass() {
   let balken = [], dauer = 0;
   if (aufn) { balken = aufn.wellen; dauer = balken.length * aufn.takt; }
   else if (s.ton) {
-    const d = s.ton.getChannelData(0); dauer = s.ton.duration;
+    const t = befund?.spur === s ? befund.ton : s.ton;   // bei „Kürzer“/„Länger“ zeigt die Leiste, was du gesprochen hast
+    const d = t.getChannelData(0); dauer = t.duration;
     const teile = Math.max(1, Math.round(dauer / .02));
     for (let i = 0; i < teile; i++) {
       let hoch = 0;
@@ -858,10 +899,12 @@ function zeige() {
     const wort = el('div', 'gross ' + s.rolle, s.wort);
     const mass = el('canvas', 'mass ' + s.rolle);
     const ziel = ZIEL[s.rolle];
-    const laenge = el('p', 'matt', s.ton && !aufn ? `Deine Aufnahme: ${sek(s.ton.duration)} · ${urteil(s.ton.duration, ziel)}` : `Ziel: bis ${sek(ziel)}, so lang wie das grüne Feld`);
-    const sag = aufn ? (aufn.bereit ? 'Jetzt sprechen!' : 'Mikrofon startet …') : `${ROLLEN[s.rolle]} · sag es klar und deutlich, nah am Mikrofon`;
+    const schlecht = befund?.spur === s && !aufn ? befund : null;
+    const laenge = schlecht ? el('div', 'befund', schlecht.wort + '!') : el('p', 'matt', s.ton && !aufn ? '✓ aufgenommen' : 'So lang wie das grüne Feld');
+    const sag = aufn ? (aufn.bereit ? 'Jetzt sprechen!' : 'Mikrofon startet …') : `${ROLLEN[s.rolle]} · ${TIPP[s.rolle]}`;
     g.append(kopf(`${thema.name} ${n}/10`), wort, el('p', 'matt', sag), mass, laenge,
-      reihe('reihe', knopf(aufn ? 'Stopp' : s.ton ? '● Neu einsprechen' : '● Einsprechen', nimmAuf, 'haupt'),
+      reihe('reihe', knopf(aufn ? 'Stopp' : schlecht ? '● Nochmal' : s.ton ? '● Neu einsprechen' : '● Einsprechen', nimmAuf, 'haupt'),
+        schlecht ? knopf('So nehmen', () => { hinweis = ''; weiter(); }) : null,
         n && !aufn ? knopf(laeuft ? '■ Ruhe' : '▶ Beat', () => { if (laeuft) { halt(); zeige(); } else start(); }) : null,
         s.ton && !aufn ? knopf('♪ Anhören', () => hoere(s)) : null,
         n >= 3 && !aufn ? knopf('Zum Mischpult', () => { szene = 'mischen'; hinweis = ''; fokus = 0; zeige(); start(); }) : null),
