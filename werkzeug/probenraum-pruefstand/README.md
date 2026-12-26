@@ -20,6 +20,8 @@ Misst die Karte `spiele/probenraum` in echtem Chrome (über Playwright). Die Tes
 | `stufen.js` | Wählt der Abspieler je nach Anschlag die richtige Aufnahme? | `node stufen.js` |
 | `vergleich.js` | Zwei Fassungen der Karte: Lautheit je Instrument, oder fertige Mischungen als WAV zum Anhören | `node vergleich.js <alte Fassung> [Ausgabeordner stil,stil]` |
 | `griffe.js` | Griffe (Gitarre, Ukulele, Klavier), Tonbuchstaben, Lagen und Variationen in der Seite, auch auf Handygröße | `node griffe.js [Bilderordner]` |
+| `songkarte.js` | Songkarte packen, in einem leeren Browser einlegen: Spuren aufs Sample gleich, nichts wird nachgeladen, beschädigte Karten fliegen raus | `SEK=60 node songkarte.js [Bilderordner]` |
+| `naht.js` | Hört man die Nähte zwischen den Stücken der Originalspuren? | `node naht.js` |
 | `blatt.js` | Griffbilder und alle Lagen (nur Akkordtöne, greifbar), Tonbuchstaben, Akkordblatt, MIDI und ChordPro ohne Browser (`geruest/` mit Song-JSONs) | `node blatt.js` |
 
 Voraussetzung: `playwright-core` und Chrome, für `hoer.js` dazu `onnxruntime-web`. Andere Orte über `PLAYWRIGHT=` und `ORT=`. Statt `onnxruntime-web` geht auch das Netz aus der Karte: `ort.webgpu.min.js` als `ort.min.js`, die `.mjs` und die entpackte `.wasm` in einen Ordner legen und `ORT=<Ordner>/` setzen.

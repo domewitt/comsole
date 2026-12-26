@@ -1,6 +1,6 @@
 # Probenraum: Aufbau
 
-Stand 0.26, 23.12.2026.
+Stand 0.28, 23.12.2026.
 
 ## Die Idee
 
@@ -32,6 +32,7 @@ AUFNAHME            GERÜST                        FASSUNG
 | `liedtext.js` | Text suchen und auf den Gesang legen |
 | `trenner.js`, `hintergrund.js`, `netz.js` | Modelle laden, Netze im Hintergrund rechnen, Speicher |
 | `spuren.js`, `takt.js`, `akkord.js`, `liedohr.js` | Gehör: Noten, Takt, Akkorde, Text |
+| `songkarte.js`, `mp3.js` | Songkarte schreiben, lesen und das Cover zeichnen; Spuren als MP3 packen |
 | `probenraum.js` | Die Seite: Mitschnitt, Ablauf, Spieler, Pult |
 
 ## Vom Ton zum Blatt
@@ -68,6 +69,25 @@ Beim Mitspielen schaut man nur an einen Ort. Dort steht groß der Akkord von jet
 - **Akkorde auf dem Schlag:** Das Akkordnetz hört Wechsel oft ein Achtel daneben. `Geruest.aufSchlag` legt sie so, wie Menschen sie notieren.
 - **Wörter:** Auch mitgehörter Text hat Wortzeiten, damit der Akkord über dem richtigen Wort steht.
 - **Hörzeit:** Die Anzeige folgt dem, was aus dem Lautsprecher kommt, geglättet.
+
+## Songkarte: ein Song als Bild
+
+Unter „Mehr“ wird aus einem zerlegten Song eine Karte: vorne das Cover (PNG, 1000 × 1400), dahinter ein ZIP mit `song.json` und vier MP3-Spuren (je 128 kbit/s, zusammen rund 4 MB je Minute). Wer sie einlegt, hat Spuren, Akkorde, Takt und Text sofort und braucht weder Internet noch Trenner. So kommt ein Song vom Computer aufs Handy.
+
+- **Nur Daten, kein Programm.** Darum braucht sie kein Siegel. `pruefeSong` übernimmt nur bekannte Felder, Prüfsummen erkennen Schäden. Fremder Text landet immer als Text auf der Seite, nie als HTML.
+- **Prüfton:** Browser schneiden am Anfang einer MP3 verschieden viel ab. Vor jeder Spur liegt ein kurzer Ton, an dem sie aufs Sample genau ausgerichtet wird. Er fällt beim Einlegen weg.
+- **Nicht unter 128 kbit/s:** Darunter rechnet LAME auf 32 kHz um, der Prüfton geht verloren.
+- **Reisen:** „Verschicken“ gibt sie als `.song` ins Teilen-Menü, damit kein Messenger das Bild neu rechnet. Wo der Browser das nicht zulässt, wird `.song.png` heruntergeladen und als Datei angehängt.
+- **Ablage:** Eingelegte Songs bleiben gepackt (`<id>:karte`). Beim ersten Öffnen werden sie in Stücken von 40 Sekunden entpackt und als Tonspuren abgelegt, am Handy für die letzten zwei Songs.
+- **Cover:** Vier Ringe, innen Schlagzeug, außen Gesang, einmal herum ist der ganze Song. Die Farbe kommt von der Tonart. Ein eigenes Bild geht auch.
+
+## Speicher: lange Songs am Handy
+
+Ein Song von 7 Minuten sind entpackt über 600 MB. Mit Umrechnen brauchte 0.27 anfangs 3,6 GB, daran stürzte das iPhone ab.
+
+- **`tonspur.js`:** Eine Spur liegt mit 16 Bit als Blob auf dem Gerät. `Spieler.nachschub` holt immer nur die nächsten Sekunden, zwei Stücke überlappen 10 ms.
+- **`dehnen.js`** liest und schreibt solche Blobs, sein Rechenfenster wandert mit. Am Handy (`KLEIN`) wird eine Spur nach der anderen umgerechnet.
+- Nie alle Spuren gleichzeitig mit `alles()` holen, wenn es am Handy laufen soll.
 
 ## Grenzen
 

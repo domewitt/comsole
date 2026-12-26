@@ -621,6 +621,7 @@ async function nimmKarte(datei) {
   if (!eintraege) throw new Error(datei.type === 'image/png' ? 'Nur ein Bild. Als Datei schicken!' : 'Das ist keine Spielkarte.');
   const steck = eintraege.get('spiel.json');
   const info = steck ? JSON.parse(await (await leseDatei(datei, steck)).text()) : {};
+  if (eintraege.has('song.json')) throw new Error('Songkarte! Bitte im Probenraum einlegen.');
   if (!eintraege.has('index.html')) throw new Error('Der Karte fehlt index.html.');
   const presse = await pruefeSiegel(datei, eintraege); // nur Karten aus einer offiziellen Presse
   const id = String(info.id || datei.name.replace(/\..*$/, '')).replace(/[^a-z0-9_-]/gi, '-').toLowerCase();
