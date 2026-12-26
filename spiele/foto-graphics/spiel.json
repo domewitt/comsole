@@ -2,7 +2,7 @@
   "format": 1,
   "id": "foto-graphics",
   "titel": "Foto Graphics",
-  "version": "0.7",
+  "version": "0.8",
   "von": "Dominik",
   "spieler": [1, 2],
   "runde": true,
@@ -12,5 +12,5 @@
   "handy": "handy.html",
   "farbe": "#e0a800",
   "abgeleitet_von": null,
-  "datum": "2026-12-25"
+  "datum": "2026-12-26"
 }
