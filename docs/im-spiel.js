@@ -67,49 +67,28 @@
   // (InvalidStateError), und nach einer Aufnahme bleibt der Ton in der Hörmuschel. Will ein Spiel das Mikrofon, lässt die
   // CoMsole darum beides bis zum Spielende weg: Die Seite steht auf „auto“ wie vor den Ton-Tricks, das stumme <audio> ruht.
   // Dafür gilt in solchen Spielen wieder der Stummschalter.
-  // Während einer Aufnahme meldet sich die Seite ausdrücklich als „Abspielen und Aufnehmen“ an: „auto“ allein reicht iOS
-  // nicht immer, dann kommt trotzdem InvalidStateError. Sind alle Mikrofone wieder zu, geht es zurück auf „auto“.
-  let mikroGenutzt = false, mikroArt = 'auto';
-  const offen = new Set();   // laufende Mikrofon-Spuren und noch unbeantwortete Anfragen
+  let mikroGenutzt = false;
   const tonArt = () => {
-    try { if (navigator.audioSession) navigator.audioSession.type = mikroGenutzt ? mikroArt : 'playback'; } catch { /* ältere Browser */ }
-    try { konsole && konsole.mikrofon && konsole.mikrofon(mikroGenutzt, mikroArt); } catch { /* ältere CoMsole */ }
+    try { if (navigator.audioSession) navigator.audioSession.type = mikroGenutzt ? 'auto' : 'playback'; } catch { /* ältere Browser */ }
+    try { konsole && konsole.mikrofon && konsole.mikrofon(mikroGenutzt); } catch { /* ältere CoMsole */ }
   };
   tonArt();
   const md = navigator.mediaDevices;
   if (md && md.getUserMedia) {
     const echtesGum = md.getUserMedia.bind(md);
-    const gibFrei = (was) => {
-      offen.delete(was);
-      if (!offen.size) { mikroArt = 'auto'; tonArt(); }
-    };
     md.getUserMedia = async (wunsch) => {
       if (!wunsch || !wunsch.audio) return echtesGum(wunsch);
-      const anfrage = {};
-      offen.add(anfrage);
       mikroGenutzt = true;
-      mikroArt = 'play-and-record';
       tonArt();
-      try {
-        for (let versuch = 0, gewartet = 0; ; versuch++) {
-          try {
-            const strom = await echtesGum(wunsch);
-            for (const spur of strom.getAudioTracks()) {
-              const stopp = spur.stop.bind(spur);
-              offen.add(spur);
-              spur.stop = () => { stopp(); gibFrei(spur); };
-              spur.addEventListener('ended', () => gibFrei(spur));
-            }
-            return strom;
-          } catch (e) {
-            // iOS übernimmt den Wechsel verzögert: bis zu drei Sekunden lang nachfragen
-            if (!e || e.name !== 'InvalidStateError' || gewartet >= 3000) throw e;
-            tonArt();
-            const pause = Math.min(500, 150 + versuch * 100);
-            await new Promise((r) => setTimeout(r, pause)); gewartet += pause;
-          }
+      for (let versuch = 0, gewartet = 0; ; versuch++) {
+        try { return await echtesGum(wunsch); } catch (e) {
+          // iOS übernimmt den Wechsel verzögert: bis zu drei Sekunden lang nachfragen
+          if (!e || e.name !== 'InvalidStateError' || gewartet >= 3000) throw e;
+          tonArt();
+          const pause = Math.min(500, 150 + versuch * 100);
+          await new Promise((r) => setTimeout(r, pause)); gewartet += pause;
         }
-      } finally { gibFrei(anfrage); }
+      }
     };
   }
   // Ton blockiert? Der Browser lässt Ton erst nach einem Tipp zu, und nach dem Zurückkehren aus dem Hintergrund

@@ -1326,7 +1326,7 @@ function beende() {
   }
   try { spielFenster()?.CoMsoleSpiel?.schliessen?.(); } catch { /* egal */ }
   drehsperre(null);
-  $('#buehne').replaceChildren(); spielId = null; pausiert = false; mikroAn = false; mikroArt = 'auto'; $('#tonKnopf').hidden = true; tonSitzung();
+  $('#buehne').replaceChildren(); spielId = null; pausiert = false; mikroAn = false; $('#tonKnopf').hidden = true; tonSitzung();
   rundenSpielId = null; Runde.setzeSeite(null); Runde.zeigt(null); Runde.da(null); // als Gastgeber endet damit das Spiel für alle
   $('#spiel').hidden = true; $('#geraet').hidden = false; $('#hinweis').style.opacity = 0;
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -1946,8 +1946,8 @@ const virtuellesPad = () => $('#kreuz').hidden ? null : {
 // bliebe der Ton in der Hörmuschel. Will ein Spiel das Mikrofon, meldet es das (CoMsole.mikrofon). Bis zum Spielende steht die
 // Seite dann auf „auto“ wie vor den Ton-Tricks, das stumme <audio> ruht. In solchen Spielen gilt wieder der Stummschalter.
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-let mikroAn = false, mikroArt = 'auto';
-function tonArt() { try { if (navigator.audioSession) navigator.audioSession.type = mikroAn ? mikroArt : 'playback'; } catch { /* ältere Browser */ } }
+let mikroAn = false;
+function tonArt() { try { if (navigator.audioSession) navigator.audioSession.type = mikroAn ? 'auto' : 'playback'; } catch { /* ältere Browser */ } }
 tonArt();
 let stilleSchleife = null;
 function tonSitzung() {
@@ -1970,7 +1970,7 @@ const tonWecken = () => {
 };
 for (const art of ['pointerdown', 'touchend', 'keydown', 'click']) addEventListener(art, tonWecken, true);
 $('#tonKnopf').onclick = () => { tonWecken(); $('#tonKnopf').hidden = true; rahmen()?.focus(); };
-window.CoMsole = { pause: () => pause(), virtuellesPad, fernPads: () => Runde.pads(), drehsperre, mikrofon: (an, art) => { mikroAn = !!an; mikroArt = art || 'auto'; tonArt(); tonSitzung(); }, tonSitzung: () => { tonSitzung(); if (tonwerk && tonwerk.state !== 'running') tonwerk.resume().catch(() => {}); }, tonAus: () => STUMM || !einst.ton, tonBlockiert: (an) => { $('#tonKnopf').hidden = !an || !spielId || pausiert; }, rundeStand: () => rundenStand(), handySende: (text, platz) => Runde.sendeHandy(text, platz), rundeSende: (text, an, schnell) => { if (imRundenspiel()) Runde.sende(String(text), an, schnell); } };
+window.CoMsole = { pause: () => pause(), virtuellesPad, fernPads: () => Runde.pads(), drehsperre, mikrofon: (an) => { mikroAn = !!an; tonArt(); tonSitzung(); }, tonSitzung: () => { tonSitzung(); if (tonwerk && tonwerk.state !== 'running') tonwerk.resume().catch(() => {}); }, tonAus: () => STUMM || !einst.ton, tonBlockiert: (an) => { $('#tonKnopf').hidden = !an || !spielId || pausiert; }, rundeStand: () => rundenStand(), handySende: (text, platz) => Runde.sendeHandy(text, platz), rundeSende: (text, an, schnell) => { if (imRundenspiel()) Runde.sende(String(text), an, schnell); } };
 
 // ---------- Controller und Tastatur ----------
 // eigenePads: an diesem Gerät. echtePads: dazu die Geräte im Multiplayer, die nur Controller sind.
