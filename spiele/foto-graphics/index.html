@@ -325,11 +325,9 @@ const STUNTS = [
 // ---------- Spiel ----------
 const $ = i => document.getElementById(i), C = $('c'), g = C.getContext('2d');
 const runde = window.CoMsoleRunde;
-const MAXWEIT = 70, MAXHOCH = 160;
-const TOLERANZ = .10, MINDEST = 24; // so weit darf die Kontur von der Vorgabe abweichen: Anteil der Länge
 const N = LUECKEN.length, FARBE = { gelb: '#ffd21f', gruen: '#3ee06a', rot: '#ff3b30' };
 const TITEL = ['Mauersturm', 'Trapezakt', 'Dachjagd', 'Stangenwald', 'Halfpipe', 'Steilwand', 'Wellenritt'];
-let phase = 'titel', nr = 0, teil = null, teile = [], baender = [], fotos = [], geist = null, meldung = '', letztes = null, stunt = null, lux, zeit = 0, offen = false;
+let phase = 'titel', nr = 0, teil = null, teile = [], baender = [], fotos = [], geist = null, kreuz = null, meldung = '', letztes = null, stunt = null, lux, zeit = 0, offen = false;
 let kam = [0, -60, 1], balken = 0, wackel = 0, stopp = 0, staub = [], striche = [], knalle = [], davor = null;
 
 // ---------- Ton ----------
@@ -411,16 +409,16 @@ function praege(t, linie, dick) {
   return { bild: l, x: x0, y: y0 };
 }
 // Ein geschafftes Foto füllt alle Stellen seiner Form im großen Bild
-function stueckFertig(n, t) {
+function stueckFertig(n, t, linie = LUECKEN[n].hilfe) {
   for (const o of LUECKEN[n].orte) teile[o] = { ...praege(t, ORTE[o].hilfe, Math.max(9, Math.min(30, 11 * ORTE[o].s))), n, o };
-  baender[n] = praege(t, LUECKEN[n].hilfe, 18);
+  baender[n] = { ...praege(t, linie, 18), linie };
 }
 
 // ---------- Merken: Wer neu lädt, macht beim nächsten Foto weiter ----------
 let db = null;
 const bank = new Promise(ok => { try { const a = indexedDB.open('comsole-foto-graphics', 1); a.onupgradeneeded = () => a.result.createObjectStore('fotos'); a.onsuccess = () => ok(db = a.result); a.onerror = () => ok(null); } catch (e) { ok(null); } });
 const lager = m => db?.transaction('fotos', m).objectStore('fotos');
-function merke(n, t) { fotos[n] = t ? { url: t.daten.foto.toDataURL('image/jpeg', .85), x: t.x, y: t.y, s: t.s, w: t.w } : { frei: true }; try { lager('readwrite')?.put(fotos[n], n); } catch (e) {} }
+function merke(n, t) { fotos[n] = t ? { linie: baender[n].linie, url: t.daten.foto.toDataURL('image/jpeg', .85), x: t.x, y: t.y, s: t.s, w: t.w } : { frei: true }; try { lager('readwrite')?.put(fotos[n], n); } catch (e) {} }
 function vergiss() { fotos = []; try { lager('readwrite')?.clear(); } catch (e) {} }
 const lade = url => new Promise((ok, nein) => { const i = new Image(); i.onload = () => ok(i); i.onerror = nein; i.src = url; });
 async function erinnere() {
@@ -435,7 +433,7 @@ async function weiter() {
     const f = fotos[n];
     if (f.frei) { stueckFertig(n, null); continue; }
     const i = await lade(f.url), foto = leinwand(i.width, i.height); foto.getContext('2d').drawImage(i, 0, 0);
-    stueckFertig(n, { daten: { foto }, x: f.x, y: f.y, s: f.s, w: f.w });
+    stueckFertig(n, { daten: { foto }, x: f.x, y: f.y, s: f.s, w: f.w }, f.linie);
   }
   nr = fotos.length; if (nr < N) naechste(); else zeigeBild();
 }
@@ -467,37 +465,70 @@ function oberkante() {
   const l = leinwand(r * 2, r * 2), c = l.getContext('2d', { willReadFrequently: true });
   c.translate(r, r); c.rotate(w); c.scale(s, s); c.drawImage(b, -b.width / 2, -b.height / 2);
   const p = c.getImageData(0, 0, r * 2, r * 2).data, o = [];
-  for (let X = 0; X < r * 2; X += 6) for (let Y = 0; Y < r * 2; Y++) if (p[(Y * r * 2 + X) * 4 + 3] > 120) { o.push([x - r + X, y - r + Y]); break; }
+  for (let X = 0; X < r * 2; X += 3) for (let Y = 0; Y < r * 2; Y++) if (p[(Y * r * 2 + X) * 4 + 3] > 120) { o.push([x - r + X, y - r + Y]); break; }
   return o;
 }
-// Punkte einer Linie in gleichmäßig kleinen Schritten
-const dicht = l => l.flatMap((b, i) => { if (!i) return [b]; const a = l[i - 1], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 8)); return Array.from({ length: n }, (_, k) => [a[0] + (b[0] - a[0]) * (k + 1) / n, a[1] + (b[1] - a[1]) * (k + 1) / n]); });
-// Erste Stelle (x), an der Kontur und Vorgabe weiter auseinanderliegen als erlaubt, sonst null. Geprüft in beide Richtungen
-function bruch(punkte, L) {
-  const tol = Math.min(40, Math.max(MINDEST, TOLERANZ * L.b[0]));
-  const ist = punkte.flatMap((b, i) => !i || Math.abs(b[0] - punkte[i - 1][0]) > tol ? [b] : dicht([punkte[i - 1], b]).slice(1)), soll = dicht(L.hilfe), fern = (p, l) => l.every(q => Math.hypot(p[0] - q[0], p[1] - q[1]) > tol);
-  const x = [...ist.filter(p => fern(p, soll)), ...soll.filter(p => fern(p, ist))].map(p => p[0]);
-  punkte.forEach((b, i) => { if (i && b[0] - punkte[i - 1][0] > MAXWEIT) x.push(punkte[i - 1][0]); });
-  return x.length ? Math.min(...x) : null;
+// Die echte Form als Linie: oben entlang, an beiden Enden hinunter auf den Boden
+function profil() {
+  const o = oberkante(); if (o.length < 2) return null;
+  return [[o[0][0], Math.max(0, o[0][1])], ...o, [o.at(-1)[0], Math.max(0, o.at(-1)[1])]];
 }
 
 // ---------- Stunt ----------
 const baueStunt = (n, hilfe) => baue(S => STUNTS[n](S, hilfe));
 function freigeben() {
   if (phase !== 'schieben' || !teil.bild) return;
-  const L = LUECKEN[nr], o = oberkante(), innen = o.filter(q => q[0] > L.a[0] && q[0] < L.b[0]);
-  const gut = bruch([L.a, ...innen, L.b], L) === null;
-  const S = baueStunt(nr, L.hilfe);
-  stunt = { S, n: nr, t: 0, vor: 1.5, alter: 0, gut, band: gut ? praege(teil, L.hilfe, 18) : praege(teil, o.length > 1 ? o : L.hilfe, 18), kante: o, ev: 0 };
-  // Passt es nicht, stürzt er beim ersten Kontakt mit der Form
-  stunt.bruchZeit = null;
-  if (!gut) { const erst = spanne(S.teile[0].pts).x0 - 8; let t = 0; while (t < S.dauer && lage(S, t).p[0][0] < erst) t += .03; stunt.bruchZeit = t + .06; }
+  const L = LUECKEN[nr], linie = profil(); if (!linie) return;
+  const S = baueStunt(nr, L.hilfe), haken = pruefe(S, linie);
+  stunt = { S, n: nr, t: 0, vor: 1.5, alter: 0, haken, linie, band: praege(teil, linie, 18), ev: 0 };
   lux = { farbe: 'gruen', p: lage(S, 0).p }; davor = null; kam = ueberblick(S); balken = 0; phase = 'stunt'; knoepfe(); ton(440, .15); ton(880, .25);
 }
+// Ab dem Fehler gehört er der Schwerkraft: eine Gliederpuppe, die von dort weiterfliegt, wie er gerade war
+const STEIFEN = [[0, 3], [1, 10], [1, 13], [2, 0]]; // zusätzlich zu den Knochen, damit der Rumpf nicht einknickt
+const STREBEN = [[3, 11, 24], [3, 14, 24], [0, 12, 27], [0, 15, 27], [2, 6, 17], [2, 9, 17], [1, 11, 18], [1, 14, 18], [3, 12, 32], [3, 15, 32], [12, 15, 7], [6, 0, 9], [9, 0, 9]]; // so nah dürfen sich Glieder höchstens kommen
 function sturz() {
-  phase = 'sturz'; zeit = 0; const p = lux.p;
-  lux = { farbe: 'rot', p, x: p[0][0], y: p[0][1], vy: -170, rot: 0, rel: p.map(q => [q[0] - p[0][0], q[1] - p[0][1]]) };
-  wackel = 8; ton(90, .6, 'sawtooth', .25); knoepfe();
+  phase = 'sturz'; zeit = 0; const h = stunt.haken, H = 1 / 120, p = lux.p, vor = lage(stunt.S, Math.max(0, stunt.t - 1 / 60)).p;
+  const weit = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const tempo = p.map((q, i) => [Math.max(-420, Math.min(520, (q[0] - vor[i][0]) * 60)), Math.max(-500, Math.min(500, (q[1] - vor[i][1]) * 60))]);
+  const fahrt = tempo[0][0] || 200, stoss = (i, vx, vy) => i.forEach(j => tempo[j] = [vx, vy]);
+  // Jeder Fehler wirft ihn anders
+  if (h.art === 'kopf') { tempo.forEach((t, i) => tempo[i] = [-fahrt * .3, -90]); stoss([1, 2, 3], -fahrt - 240, -20); stoss([11, 12, 14, 15], fahrt * 1.1 + 180, -420); }           // Kopf bleibt stehen, die Beine segeln vorbei
+  else if (h.art === 'rumpf') { tempo.forEach((t, i) => tempo[i] = [-fahrt * .7 - 170, -260]); stoss([3, 6, 9, 12, 15], fahrt * .5 - 40, -330); }                                     // abgeprallt, rückwärts durch die Luft
+  else if (h.art === 'bein') { tempo.forEach((t, i) => tempo[i] = [fahrt * .7, -200]); stoss([1, 2, 3, 4, 5, 6, 7, 8, 9], fahrt * 1.5 + 160, -200); stoss([12, 15], -90, -40); }   // Füße hängen, der Rest überschlägt sich
+  else if (h.art === 'tritt') { tempo.forEach((t, i) => tempo[i] = [fahrt * .8, t[1] * .5]); stoss([12, 11], fahrt * .2, 460); stoss([1, 2, 3], fahrt * 1.2 + 60, -90); stoss([15, 6, 9], fahrt * .5, -300); } // ein Bein geht ins Leere
+  else if (h.art === 'griff') { tempo.forEach((t, i) => tempo[i] = [-140, -120]); stoss([6, 9], 60, -520); stoss([12, 15], 260, -60); }                                                 // er greift daneben, rudert und kippt nach hinten
+  const halt = h.art === 'arm' ? [6, 9].reduce((a, b) => weit(p[a], h.wo) < weit(p[b], h.wo) ? a : b) : -1;                      // eine Hand bleibt kurz hängen
+  stunt.puppe = { p: p.map(q => [...q]), alt: p.map((q, i) => [q[0] - tempo[i][0] * H, q[1] - tempo[i][1] * H]),
+    seile: [...KNOCHEN, ...STEIFEN].map(([a, b]) => [a, b, weit(p[a], p[b])]), linien: stunt.S.teile.map(f => lege(f, stunt.linie)), halt, haltBei: [...(halt < 0 ? h.wo : p[halt])], rest: 0, unten: false };
+  stunt.name = STURZWORT[h.art]; lux = { farbe: 'rot', p: stunt.puppe.p }; wackel = 9; funke(...h.wo); knall(...h.wo, 4);
+  if (h.art === 'kopf') { ton(1250, .09, 'square', .18); ton(180, .35, 'sine', .25); } else ton(90, .5, 'sawtooth', .22);
+  wisch(.35, 300, .2); knoepfe();
+}
+function kreuzt(a, b, c, d) {
+  const n = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  return n(a, b, c) * n(a, b, d) < 0 && n(c, d, a) * n(c, d, b) < 0;
+}
+function puppe(P, dt) {
+  const H = 1 / 120; P.rest += dt;
+  while (P.rest >= H) {
+    P.rest -= H;
+    const haengt = P.halt >= 0 && zeit < .75;
+    P.p.forEach((q, i) => { const a = P.alt[i], vx = (q[0] - a[0]) * .997, vy = (q[1] - a[1]) * .997; P.alt[i] = [q[0], q[1]]; q[0] += vx; q[1] += vy + 900 * H * H; });
+    for (let r = 0; r < 6; r++) {
+      if (haengt) { P.p[P.halt][0] = P.haltBei[0]; P.p[P.halt][1] = P.haltBei[1]; }
+      for (const [a, b, l] of P.seile) { const u = P.p[a], v = P.p[b], dx = v[0] - u[0], dy = v[1] - u[1], d = Math.hypot(dx, dy) || 1, k = (d - l) / d / 2; u[0] += dx * k; u[1] += dy * k; v[0] -= dx * k; v[1] -= dy * k; }
+      for (const [a, b, min] of STREBEN) { const u = P.p[a], v = P.p[b], dx = v[0] - u[0], dy = v[1] - u[1], d = Math.hypot(dx, dy) || 1; if (d >= min) continue; const k = (d - min) / d / 2; u[0] += dx * k; u[1] += dy * k; v[0] -= dx * k; v[1] -= dy * k; }
+      P.p.forEach((q, i) => {
+        const boden = i === 3 || i === 2 ? -7 : -3;
+        if (q[1] > boden) { // Aufschlag: liegen bleiben, ein wenig rutschen
+          const v = (q[1] - P.alt[i][1]) / H; if (v > 260 && (!P.unten || zeit - P.unten > .25)) { P.unten = zeit; knall(q[0], 0, 5); ton(70, .25, 'sine', .3); wackel = 6; }
+          q[1] = boden; P.alt[i][0] = q[0] - (q[0] - P.alt[i][0]) * .9;
+        }
+      });
+    }
+    // Er prallt auch auf die Formen
+    P.p.forEach((q, i) => { if (i !== P.halt && P.linien.some(l => l.some((b, n) => n && kreuzt(P.alt[i], q, l[n - 1], b)))) { const vx = q[0] - P.alt[i][0], vy = q[1] - P.alt[i][1]; q[0] = P.alt[i][0]; q[1] = P.alt[i][1]; P.alt[i] = [q[0] + vx * .4, q[1] + vy * .4]; } });
+  }
 }
 // Ereignisse eines Abschnitts: Staub, Funken, Einschlag
 function ereignisse(S, vor, nach, leise) {
@@ -524,6 +555,71 @@ function treibe(st, dt, leise) {
   effekte(d);
 }
 
+// ---------- Kommt er durch? ----------
+// Lux turnt immer die Ideallinie. Geprüft wird nur, ob die echte Kontur ihm im Weg steht oder an seinen Griffen und Tritten fehlt
+// Keine Prozentregel: Was ihn berührt, zählt. Nur die Füße gleichen beim Laufen eine kleine Stufe aus
+const GRIFFWEITE = 11, IM_WEG = 3.5, ABSTAND_IDEAL = 4, FUSSFREI = 10; // px im Parcours (Lux ist rund 90 px groß)
+const KNOCHEN = [[2, 3], [0, 2], [0, 10], [10, 11], [11, 12], [0, 13], [13, 14], [14, 15], [2, 4], [4, 5], [5, 6], [2, 7], [7, 8], [8, 9]];
+// Eine Linie aus dem Fotorahmen so hinlegen wie die Formkopie f
+function lege(f, linie) {
+  const c = Math.cos(f.r), s = Math.sin(f.r);
+  return linie.map(p => { const a = (f.fx < 0 ? f.len - p[0] : p[0]) * f.k, b = p[1] * f.k * f.fy; return [f.x + a * c - b * s, f.y + a * s + b * c]; });
+}
+// und ein Punkt aus dem Parcours zurück in den Fotorahmen
+function zurueck(f, [X, Y]) {
+  const c = Math.cos(f.r), s = Math.sin(f.r), a = ((X - f.x) * c + (Y - f.y) * s) / f.k, b = (-(X - f.x) * s + (Y - f.y) * c) / f.k;
+  return [f.fx < 0 ? f.len - a : a, b / f.fy];
+}
+function abstand(q, linie) {
+  let best = 1e9;
+  for (let i = 1; i < linie.length; i++) {
+    const [ax, ay] = linie[i - 1], dx = linie[i][0] - ax, dy = linie[i][1] - ay, t = klemm(((q[0] - ax) * dx + (q[1] - ay) * dy) / (dx * dx + dy * dy || 1));
+    best = Math.min(best, Math.hypot(q[0] - ax - dx * t, q[1] - ay - dy * t));
+  }
+  return best;
+}
+// Erste Stelle im Stunt, an der es schiefgeht: { t, art, wo, form } oder null
+function pruefe(S, linie) {
+  const formen = S.teile.map(f => { const echt = lege(f, linie), alle = spanne([...echt, ...f.pts]); return { f, echt, ideal: f.pts, x0: alle.x0 - 30, x1: alle.x1 + 30, y0: alle.y0 - 30, y1: alle.y1 + 30 }; });
+  let folge = 0, davor = null;
+  for (let t = 0; t <= S.dauer; t += 1 / 90) {
+    const p = lage(S, t).p;
+    let fund = null;
+    for (const F of formen) {
+      // im Weg: die echte Linie ist in ihm, die ideale wäre weit genug weg
+      for (const [a, b] of KNOCHEN) {
+        for (const u of [0, .5, 1]) {
+          const q = [misch(p[a][0], p[b][0], u), misch(p[a][1], p[b][1], u)];
+          if (q[1] > -5 || q[0] < F.x0 || q[0] > F.x1 || q[1] < F.y0 || q[1] > F.y1) continue;
+          const fuss = (b === 12 || b === 15) && u > 0, hand = b === 6 || b === 9;
+          const e = abstand(q, F.echt); if (e < IM_WEG && abstand(q, F.ideal) > e + (fuss ? FUSSFREI : hand ? GRIFFWEITE - IM_WEG : ABSTAND_IDEAL)) { fund = { art: b === 3 ? 'kopf' : b === 2 && a === 0 ? 'rumpf' : b >= 4 && b <= 9 ? 'arm' : 'bein', wo: q, form: F.f }; break; }
+        }
+        if (fund) break;
+      }
+      // Tritt oder Griff: berührt er ideal die Form, muss die echte auch da sein
+      if (!fund) for (const j of [12, 15, 6, 9, 0]) {
+        const q = p[j]; if (q[1] > -8 || q[0] < F.x0 || q[0] > F.x1 || q[1] < F.y0 || q[1] > F.y1) continue;
+        if (abstand(q, F.ideal) < 4 && formen.every(G => abstand(q, G.echt) > GRIFFWEITE)) { fund = { art: j === 6 || j === 9 ? 'griff' : 'tritt', wo: q, form: F.f }; break; }
+      }
+      if (fund) break;
+    }
+    folge = fund ? folge + 1 : 0;
+    if (folge === 1) davor = { t, ...fund };
+    if (folge >= 2) return kopfnuss(S, formen, davor);
+  }
+  return null;
+}
+// Folgt der Kopf gleich ins selbe Hindernis, knallt er mit dem Kopf dagegen
+function kopfnuss(S, formen, h) {
+  if (h.art === 'griff' || h.art === 'tritt' || h.art === 'kopf') return h;
+  for (let t = h.t; t <= Math.min(S.dauer, h.t + .16); t += 1 / 90) {
+    const q = lage(S, t).p[3];
+    if (q[1] < -8 && formen.some(F => { const e = abstand(q, F.echt); return e < 9 && abstand(q, F.ideal) > e + 6; })) return { ...h, t, art: 'kopf', wo: q };
+  }
+  return h;
+}
+const STURZWORT = { kopf: 'Kopfnuss', rumpf: 'Angestoßen', arm: 'Hängen geblieben', bein: 'Gestolpert', griff: 'Danebengegriffen', tritt: 'Ins Leere getreten' };
+
 // ---------- Ablauf ----------
 function neu() { vergiss(); teile = []; baender = []; nr = 0; naechste(); }
 let film = null, video = null, schreiber = null;
@@ -537,11 +633,11 @@ function dreheFilm() {
   } catch (e) { schreiber = null; }
   knoepfe();
 }
-function filmStunt(n) { const S = baueStunt(n, LUECKEN[n].hilfe); film = { n, S, t: 0, vor: .8, alter: .5, band: baender[n], gut: true }; lux.p = lage(S, 0).p; davor = null; staub = []; striche = []; knalle = []; kam = ueberblick(S); balken = 0; }
+function filmStunt(n) { const S = baueStunt(n, LUECKEN[n].hilfe); film = { n, S, t: 0, vor: .8, alter: .5, band: baender[n], linie: baender[n].linie }; lux.p = lage(S, 0).p; davor = null; staub = []; striche = []; knalle = []; kam = ueberblick(S); balken = 0; }
 function zeigeBild() { phase = 'bild'; zeit = 0; knoepfe(); }
 function videoSichern() { const a = document.createElement('a'); a.href = URL.createObjectURL(video); a.download = 'foto-graphics-film.' + (video.type.includes('mp4') ? 'mp4' : 'webm'); a.click(); }
-function naechste() { geist = null; teil = null; stunt = null; meldung = ''; zeit = 0; staub = []; striche = []; knalle = []; lux = { farbe: 'gelb' }; phase = 'warte'; knoepfe(); }
-function geschafft() { stueckFertig(nr, teil); merke(nr, teil); teil = null; stunt = null; ton(660, .2); ton(990, .4); if (++nr < N) naechste(); else dreheFilm(); }
+function naechste() { geist = kreuz = null; teil = null; stunt = null; meldung = ''; zeit = 0; staub = []; striche = []; knalle = []; lux = { farbe: 'gelb' }; phase = 'warte'; knoepfe(); }
+function geschafft() { stueckFertig(nr, teil, stunt.linie); merke(nr, teil); teil = null; stunt = null; ton(660, .2); ton(990, .4); if (++nr < N) naechste(); else dreheFilm(); }
 function schenken() { if (phase !== 'warte' && phase !== 'schieben') return; stueckFertig(nr, null); merke(nr, null); teil = null; if (++nr < N) naechste(); else dreheFilm(); }
 function verwerfen() { if (phase === 'schieben') { teil = null; meldung = ''; phase = 'warte'; knoepfe(); } }
 function schritt(dt) {
@@ -549,13 +645,11 @@ function schritt(dt) {
   if (phase === 'bild' && zeit > 6 && schreiber?.state === 'recording') schreiber.stop();
   if (phase === 'stunt') {
     stunt.t < stunt.S.dauer + .2 ? treibe(stunt, dt) : geschafft();
-    if (phase === 'stunt' && stunt.bruchZeit !== null && stunt.t >= stunt.bruchZeit) sturz();
+    if (phase === 'stunt' && stunt.haken && stunt.t >= stunt.haken.t) sturz();
   } else if (phase === 'sturz') {
-    const langsam = zeit < .7 ? .35 : 1, d = dt * langsam;
-    lux.vy += 900 * d; lux.y += lux.vy * d; lux.x += 60 * d;
-    const boden = -10; if (lux.y >= boden) { if (lux.vy > 200) { knall(lux.x, 0, 6); wackel = 6; ton(70, .3, 'sine', .3); } lux.y = boden; lux.vy = 0; lux.rot += (Math.round((lux.rot - 1.5) / Math.PI) * Math.PI + 1.5 - lux.rot) * Math.min(1, d * 12); } else lux.rot += d * 6;
-    lux.p = an(drehe(lux.rel, lux.rot), lux.x, lux.y); effekte(d);
-    if (zeit > 2.1) { const k = stunt.kante; naechste(); geist = k; meldung = 'Die Geisterlinie zeigt, woran es lag. Neues Foto!'; ton(880, .15); }
+    const d = dt * (zeit < .45 ? .3 : 1); // der Moment selbst in Zeitlupe
+    puppe(stunt.puppe, d); lux.p = stunt.puppe.p; effekte(d);
+    if (zeit > 2.6) { const { linie, haken } = stunt; naechste(); geist = linie; kreuz = zurueck(haken.form, haken.wo); meldung = `${STURZWORT[haken.art]}! Das Kreuz zeigt wo.`; ton(880, .15); }
   } else if (phase === 'film') {
     if (film.t < film.S.dauer + .15) treibe(film, dt * 1.12); else if (film.n + 1 < N) filmStunt(film.n + 1); else zeigeBild();
   }
@@ -607,19 +701,19 @@ function maleParcours(st, neu) {
   g.fillStyle = '#1a1e2a'; g.fillRect(x0, 0, x1 - x0, 2000); g.strokeStyle = '#59607a'; g.lineWidth = 3; zug([[x0, 0], [x1, 0]]);
   st.S.teile.forEach((f, i) => {
     const a = neu ? klemm((st.alter - .1 - i * .2) / .6) : 1; if (a <= 0) return;
-    const sp = spanne(f.pts);
-    if (Math.abs(sp.y1) < 4) { g.save(); g.globalAlpha = .5 * a; g.fillStyle = '#1a1e2a'; g.beginPath(); f.pts.forEach((q, n) => n ? g.lineTo(...q) : g.moveTo(...q)); g.fill(); g.restore(); }
+    const echt = lege(f, st.linie), sp = spanne(echt);
+    if (Math.abs(sp.y1) < 4) { g.save(); g.globalAlpha = .5 * a; g.fillStyle = '#1a1e2a'; g.beginPath(); echt.forEach((q, n) => n ? g.lineTo(...q) : g.moveTo(...q)); g.fill(); g.restore(); }
     // Hilfsgerät: Was in der Luft liegt, hängt an Seilen oder steht auf Stützen
     if (sp.y1 < -12 && sp.x1 - sp.x0 > 2) {
       g.strokeStyle = '#59607a'; g.lineWidth = 2; g.globalAlpha = a;
-      const oben = sp.y1 < -150, enden = [f.pts[0], f.pts.at(-1)];
+      const oben = sp.y1 < -150, enden = [echt[0], echt.at(-1)];
       for (const q of enden) zug([q, [q[0], oben ? -700 : 0]]);
       if (oben) for (const q of enden) { g.beginPath(); g.arc(q[0], q[1], 4, 0, 7); g.stroke(); }
       g.globalAlpha = 1;
     }
     maleKopie(f, st.band, a);
-    g.strokeStyle = st.gut ? '#7dfcff' : '#ff8a80'; g.lineWidth = 2; g.shadowColor = g.strokeStyle; g.shadowBlur = 12;
-    if (st.gut) zug(f.pts, a); g.shadowBlur = 0;
+    g.strokeStyle = phase === 'sturz' ? '#ff8a80' : '#7dfcff'; g.lineWidth = 2; g.shadowColor = g.strokeStyle; g.shadowBlur = 12;
+    zug(echt, a); g.shadowBlur = 0;
   });
 }
 // Kamera folgt Lux, fährt bei Höhepunkten näher heran
@@ -632,7 +726,7 @@ function ueberblick(S) {
 // Sie schaut ein Stück voraus, damit man das Ziel schon sieht
 function kamera(W, H, st, p, zoom, dt) {
   if (st.vor <= 0) {
-    const bald = lage(st.S, Math.min(st.S.dauer, st.t + .45)).p[0], k = Math.min(H / 410, W / (W < H ? 440 : 600)) * zoom;
+    const bald = phase === 'sturz' ? p[0] : lage(st.S, Math.min(st.S.dauer, st.t + .45)).p[0], k = Math.min(H / 410, W / (W < H ? 440 : 600)) * zoom;
     const soll = [misch(p[0][0], bald[0], .6) + 20, Math.min(misch(p[0][1], bald[1], .4) * .8 - 24, -80), k], r = i => 1 - Math.exp(-dt * [6, 4, 2.6][i]);
     kam = kam.map((v, i) => v + (soll[i] - v) * r(i));
   }
@@ -647,12 +741,12 @@ function male(dt) {
   if (phase === 'bild' || phase === 'titel') return maleBild(W, H);
   if (phase === 'stunt' || phase === 'sturz' || phase === 'film') {
     const st = phase === 'film' ? film : stunt;
-    haeuser(W, H); g.save(); kamera(W, H, phase === 'sturz' ? { ...st, vor: 1 } : st, lux.p, st.zoom || 1, dt);
+    haeuser(W, H); g.save(); kamera(W, H, st, lux.p, phase === 'sturz' ? 1.55 : st.zoom || 1, dt);
     maleParcours(st, true); maleEffekte(); maleLux(lux.p, FARBE[lux.farbe]); g.restore();
     // Kinobalken in der Zeitlupe
     balken += ((st.langsam && phase !== 'sturz' ? 1 : 0) - balken) * Math.min(1, dt * 8);
     if (balken > .01) { g.fillStyle = '#000'; g.fillRect(0, 0, W, H * .085 * balken); g.fillRect(0, H * (1 - .085 * balken), W, H); }
-    schild(W, H, phase === 'sturz' ? '' : st.name);
+    schild(W, H, st.name);
     // Titelkarte, solange man den Parcours überblickt
     if (phase !== 'sturz' && st.vor > 0) { g.globalAlpha = klemm(st.vor * 3) * klemm((st.alter - (phase === 'film' ? .5 : 0)) * 5); g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = `800 ${Math.max(22, Math.min(46, W / 18))}px system-ui`; g.fillText(TITEL[st.n], W / 2, H * .26); g.fillStyle = '#ffd21f'; g.font = `600 ${Math.max(12, Math.min(16, W / 50))}px system-ui`; g.fillText(`STUNT ${st.n + 1} VON ${N}`, W / 2, H * .26 - Math.max(30, Math.min(52, W / 16))); g.globalAlpha = 1; }
     if (phase === 'film') { const rand = Math.min(st.t, st.S.dauer - st.t); if (rand < .22) { g.fillStyle = `rgba(12,14,19,${1 - klemm(rand / .22)})`; g.fillRect(0, 0, W, H); } }
@@ -669,6 +763,7 @@ function maleSuche(W, H, dt) {
   g.strokeStyle = '#59607a'; g.lineWidth = 3; for (const [a, b] of simse) zug([[a, 0], [b, 0]]);
   g.setLineDash([10, 10]); g.strokeStyle = phase === 'schieben' ? '#ffd21fcc' : '#ffffff60'; zug(L.hilfe);
   if (geist) { g.strokeStyle = '#8fb8ff70'; zug(geist); }
+  if (kreuz) { g.setLineDash([]); g.strokeStyle = FARBE.rot; g.lineWidth = 4; const [x, y] = kreuz; zug([[x - 9, y - 9], [x + 9, y + 9]]); zug([[x + 9, y - 9], [x - 9, y + 9]]); g.lineWidth = 3; g.setLineDash([10, 10]); }
   g.setLineDash([]);
   if (teil) { // das ganze Foto durchscheinend, darauf leuchtet, was als Kante zählt
     g.globalAlpha = .55; maleFoto(teil, teil.daten.foto); g.globalAlpha = 1;
@@ -714,7 +809,7 @@ function knoepfe() {
   $('leiste').replaceChildren(...l);
 }
 const dreh = a => forme(0, 0, 1, a), zoom = f => forme(0, 0, f);
-function titel() { if (schreiber?.state === 'recording') schreiber.stop(); phase = 'titel'; teil = stunt = geist = null; zeit = 0; meldung = ''; lux = { farbe: 'gelb' }; knoepfe(); }
+function titel() { if (schreiber?.state === 'recording') schreiber.stop(); phase = 'titel'; teil = stunt = geist = kreuz = null; zeit = 0; meldung = ''; lux = { farbe: 'gelb' }; knoepfe(); }
 function menue(an) {
   offen = an; const m = $('menue'); m.hidden = !an; if (!an) return;
   m.replaceChildren(...[['Weiterspielen', () => {}], ['Stück überspringen (Test)', schenken], ['Neu beginnen', neu], ['Zum Titel', titel]].map(([t, f]) => { const e = document.createElement('button'); e.textContent = t; e.onclick = () => { menue(false); f(); }; return f === neu ? sicher(e, () => { menue(false); neu(); }) : e; }));
