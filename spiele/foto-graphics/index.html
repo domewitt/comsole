@@ -26,7 +26,7 @@ button.haupt{background:#e0a800;color:#111;font-weight:600}
 <div id="leiste"></div>
 <div hidden><label id="regler">Kontrast <input type="range" id="kontrast" min="10" max="220"></label></div>
 <div id="menue" hidden></div>
-<input type="file" accept="image/*" capture="environment" id="datei" hidden>
+<input type="file" accept="image/*" id="datei" hidden>
 <script>
 'use strict';
 const $ = i => document.getElementById(i), C = $('c'), g = C.getContext('2d');
@@ -487,7 +487,7 @@ const regler = document.getElementById('regler'), schieber = document.getElement
 function knoepfe() {
   const b = (t, f, haupt) => { const e = document.createElement('button'); e.textContent = t; e.onclick = f; if (haupt) e.className = 'haupt'; return e; };
   const l = phase === 'titel' ? [b('Los geht’s', neu, 1)]
-    : phase === 'warte' ? [b('📷 Foto machen', () => $('datei').click(), 1), ...(letztes ? [b('Letztes Foto', () => setzeTeil(letztes))] : [])]
+    : phase === 'warte' ? [b('📷 Foto wählen', () => $('datei').click(), 1), ...(letztes ? [b('Letztes Foto', () => setzeTeil(letztes))] : [])]
     : phase === 'schieben' ? [b('Los, Lux!', freigeben, 1), regler, b('⟲', () => dreh(-.1)), b('⟳', () => dreh(.1)), b('Neues Foto', verwerfen)]
     : phase === 'film' ? [b('Überspringen', zeigeBild)]
     : phase === 'bild' ? [...(kannTeilen() ? [b('Teilen', teilen, 1)] : []), b('Bild sichern', sichern, 1), ...(video ? [b('Film sichern', videoSichern)] : []), b('Nochmal', neu), b('Titel', titel)] : [];
