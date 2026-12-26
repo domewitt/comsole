@@ -35,8 +35,8 @@ function bahn(K, t) {
 }
 
 // ---------- Strecke ----------
-const lauf = K.lauf, N = lauf.length - 1, SCHRITT = lauf[N][0][0] - lauf[0][0][0], RASCH = 1.25, TEMPO = SCHRITT / (N / 30) * RASCH;
-const laufPose = t => rel(bild(lauf, (((t * 30 * RASCH) % N) + N) % N));
+const lauf = K.lauf, N = lauf.length - 1, SCHRITT = lauf[N][0][0] - lauf[0][0][0], RASCH = 1.45, TEMPO = SCHRITT / (N / 30) * RASCH;
+const laufPose = t => { const p = rel(bild(lauf, (((t * 30 * RASCH) % N) + N) % N)), o = drehe(p.slice(1, 10), .2); return [p[0], ...o, ...p.slice(10)]; };
 const laufHoch = t => bild(lauf, (((t * 30 * RASCH) % N) + N) % N)[0][1];
 
 // Hängen und Hochdrücken an der Kante: aus Hüfte, Rumpfwinkel, Händen und Füßen werden Ellbogen und Knie gerechnet
@@ -82,11 +82,11 @@ DINGE.push({ x: X + 66, y: -36, w: 66, h: 36 });
 gebaut('Po-Rutscher', .72, [
   [0, 0, -36, .4, 18, -34, -12, -38, 16, -2, -14, -10], [.2, 44, -47, -.1, 62, -46, 40, -40, 76, -30, 40, -12], [.42, 86, -44, -.65, 110, -62, 70, -37, 122, -48, 112, -38],
   [.66, 126, -46, -.6, 150, -66, 104, -37, 164, -40, 154, -30], [.84, 164, -38, .05, 184, -50, 142, -38, 196, -4, 170, -14], [1, 196, -36, .45, 214, -34, 184, -46, 210, -2, 176, -12]], 196,
-  { staub: [[.86, X + 192, 0]] });
+  { wackel: 3, staub: [[.86, X + 192, 0]] });
 rennen(110);
 // Hürde aus der Aufnahme
 { const c = K.sprung, oben = c.reduce((m, f, i) => f[0][1] < c[m][0][1] ? i : m, 0); DINGE.push({ x: X + c[oben][0][0] - c[4][0][0] - 9, y: -24, w: 18, h: 24 });
-  aufnahme('Hürdensprung', c, 4, c.length - 8, 1.2, { staub: [[.72, X + c[c.length - 8][0][0] - c[4][0][0] - 40, 0]] }); }
+  aufnahme('Hürdensprung', c, 4, c.length - 8, 1.2, { wackel: 4, staub: [[.72, X + c[c.length - 8][0][0] - c[4][0][0] - 40, 0]] }); }
 rennen(90);
 // Wandlauf und hochziehen
 const WAND = X + 62, OBEN = -150;
@@ -103,7 +103,7 @@ const WAND = X + 62, OBEN = -150;
     for (const i of [12, 15]) p[i] = [Math.min(p[i][0], WAND - 2), p[i][1]];
     for (const [a, b] of [[4, 6], [7, 9]]) { const [e, h] = knick(p[a], p[b], LANG.o, LANG.u, -1); p[a + 1] = e; }
     return p;
-  }, { staub: [[.14, WAND, -18], [.33, WAND, -62]] });
+  }, { wackel: 3, staub: [[.14, WAND, -18], [.33, WAND, -62]] });
   const hand = [WAND + 1, OBEN];
   const G = [ // Zeit, Hüfte, Rumpfwinkel, Fuß 1, Fuß 2
     [0, WAND - 22, OBEN + 34, .05, WAND - 3, OBEN + 66, WAND - 6, OBEN + 56],
@@ -158,7 +158,10 @@ function lage(t) {
 
 // ---------- Zeichnen ----------
 const C = document.getElementById('c'), g = C.getContext('2d');
-let t = 0, halt = false, faktor = 1, kam = null, spur = [], staub = [], wackel = 0, zuletzt = performance.now(), letzter = null;
+const GAS = 1.3; // Grundtempo des ganzen Laufs
+let t = 0, halt = false, faktor = 1, kam = null, spur = [], staub = [], striche = [], knalle = [], wackel = 0, stopp = 0, stoss = 0, zuletzt = performance.now();
+const zufall = (a, b) => a + Math.random() * (b - a);
+function boden(x) { let y = 4; for (let i = 1; i < BODEN.length; i++) { const [ax, ay] = BODEN[i - 1], [bx, by] = BODEN[i]; if (bx > ax && x >= ax && x < bx) y = ay; } return y - 4; }
 function linie(farbe, dick, p, kette) { g.strokeStyle = farbe; g.lineWidth = dick; g.beginPath(); kette.forEach((i, n) => n ? g.lineTo(...p[i]) : g.moveTo(...p[i])); g.stroke(); }
 function mensch(p, a = 1) {
   g.globalAlpha = a; g.lineCap = g.lineJoin = 'round';
@@ -170,46 +173,69 @@ function mensch(p, a = 1) {
   g.globalAlpha = 1;
 }
 function kopf(p) { const dx = p[3][0] - p[1][0], dy = p[3][1] - p[1][1], d = Math.hypot(dx, dy) || 1; return [p[2][0] + dx / d * 10.5, p[2][1] + dy / d * 10.5]; }
-function wolke(x, y, n) { for (let i = 0; i < n; i++) staub.push({ x, y, vx: (Math.random() - .55) * 150, vy: -Math.random() * 80, t: .35 + Math.random() * .35 }); }
+// Feiner Staub und, bei harten Treffern, ein paar Haarstriche
+function wolke(x, y, n, wucht = 1) {
+  for (let i = 0; i < n; i++) staub.push({ x: x + zufall(-6, 6), y: y - zufall(0, 2), vx: zufall(-120, 70) * wucht, vy: -zufall(8, 55) * wucht, r: zufall(.5, 1.7), t: zufall(.25, .55), T: .55 });
+}
+function knall(x, y, wucht) {
+  knalle.push({ x, y, t: .18, wucht, z: Array.from({ length: 6 }, (_, i) => [Math.PI + (i + zufall(.2, .8)) / 6 * Math.PI, zufall(.6, 1.2)]) });
+  wolke(x, y, 6 + wucht * 2, .8 + wucht * .06); wackel = Math.max(wackel, wucht * .25); stoss = Math.max(stoss, wucht / 30); if (wucht > 5) stopp = .035;
+}
+// Schnelle Glieder und hohes Tempo: kurze, harte Striche entgegen der Bewegung
+function sause(a, b, dt) {
+  for (const j of [6, 9, 12, 15]) { const dx = b[j][0] - a[j][0], dy = b[j][1] - a[j][1], v = Math.hypot(dx, dy) / dt; if (v > 480 && Math.random() < dt * 12) { const ux = dx / Math.hypot(dx, dy), uy = dy / Math.hypot(dx, dy), q = zufall(-5, 5); striche.push({ x: b[j][0] - ux * 7 - uy * q, y: b[j][1] - uy * 7 + ux * q, ux, uy, l: zufall(10, 22), d: .9, t: .11, T: .11 }); } }
+  const dx = b[0][0] - a[0][0], dy = b[0][1] - a[0][1], d = Math.hypot(dx, dy), v = d / dt;
+  if (v > 250 && Math.random() < dt * 12) { const ux = dx / d, uy = dy / d, q = zufall(-34, 26); striche.push({ x: b[0][0] - ux * zufall(22, 55) - uy * q, y: b[0][1] - uy * 30 + ux * q, ux, uy, l: zufall(18, 46), d: zufall(.6, 1.1), t: .16, T: .16 }); }
+}
 function takt(jetzt) {
   const echt = Math.min(.04, (jetzt - zuletzt) / 1000); zuletzt = jetzt;
   const jetztLage = lage(t), z = jetztLage.s.zeitlupe, u = jetztLage.tt / jetztLage.s.dauer;
-  const tempo = faktor * (z && u > z[0] && u < z[1] ? .38 : 1), dt = halt ? 0 : echt * tempo;
-  const vorher = t; t += dt; if (t > GESAMT + .9) { t = 0; spur = []; kam = null; }
+  if (stopp > 0 && !halt) { stopp -= echt; } // Trefferstopp: bei harten Landungen hält das Bild einen Wimpernschlag
+  const dt = halt || stopp > 0 ? 0 : echt * faktor * GAS, vorher = t; t += dt;
+  if (t > GESAMT + .7) { t = 0; spur = []; kam = null; }
   const L = lage(Math.min(t, GESAMT)), p = L.p;
-  for (const [u0, x, y] of L.s.staub || []) { const bei = L.s.ab + u0 * L.s.dauer; if (vorher <= bei && t > bei) { wolke(x, y, 14); wackel = Math.max(wackel, L.s.wackel || 2); } }
-  if (dt) spur.push(p); if (spur.length > 14) spur.shift();
-  staub = staub.filter(q => (q.t -= dt) > 0); for (const q of staub) { q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 220 * dt; }
+  for (const [u0, x, y] of L.s.staub || []) { const bei = L.s.ab + u0 * L.s.dauer; if (vorher <= bei && t > bei) L.s.wackel ? knall(x, y, L.s.wackel) : wolke(x, y, 4, .7); }
+  const q0 = spur.at(-1);
+  if (dt && q0 && D(q0[0], p[0]) < 60) {
+    sause(q0, p, dt);
+    for (const j of [12, 15]) { const g0 = boden(p[j][0]); if (q0[j][1] < g0 - 5 && p[j][1] >= g0 - 5) { wolke(p[j][0], g0 + 3, 3, .45); } }
+    if (/Slide|Rutscher/.test(L.s.name)) { const j = L.s.name === 'Po-Rutscher' ? 0 : 12; const u = L.tt / L.s.dauer; if (u > .2 && u < .75 && Math.random() < dt * 45) wolke(p[j][0] - 6, p[j][1] + 5, 1, .55); }
+  }
+  if (dt) { spur.push(p); if (spur.length > 2) spur.shift(); }
+  staub = staub.filter(q => (q.t -= dt) > 0); for (const q of staub) { q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 160 * dt; q.vx *= 1 - dt * 3; }
+  striche = striche.filter(q => (q.t -= dt) > 0); knalle = knalle.filter(q => (q.t -= dt) > 0);
   const W = C.width = innerWidth * devicePixelRatio, H = C.height = innerHeight * devicePixelRatio;
-  const k = Math.min(H / 310, W / 420) * (tempo < faktor ? 1.18 : 1);
-  const soll = [p[0][0] + 45, p[0][1] * .6 - 40, k];
-  kam = kam ? kam.map((v, i) => misch(v, soll[i], 1 - Math.exp(-echt * [9, 6, 4][i]))) : soll;
-  wackel *= Math.exp(-echt * 14);
+  const k = Math.min(H / 310, W / 420);
+  const soll = [p[0][0] + 55, p[0][1] * .6 - 40, k];
+  kam = kam ? kam.map((v, i) => misch(v, soll[i], 1 - Math.exp(-echt * [12, 8, 4][i]))) : soll;
+  wackel *= Math.exp(-echt * 14); stoss *= Math.exp(-echt * 9);
   g.fillStyle = '#0e1016'; g.fillRect(0, 0, W, H);
   // ferne Häuser ziehen langsam vorbei
   g.fillStyle = '#161a24'; for (let i = -2; i < 26; i++) { const x = (i * 170 - kam[0] * .35) * kam[2] + W / 2, h = (90 + (i * 67 % 130 + 130) % 130) * kam[2]; g.fillRect(x, H * .72 - h, 110 * kam[2], h + H); }
-  g.save(); g.translate(W / 2 + (Math.random() - .5) * wackel * 3, H / 2 + (Math.random() - .5) * wackel * 3); g.scale(kam[2], kam[2]); g.translate(-kam[0], -kam[1]);
+  g.save(); g.translate(W / 2 + (Math.random() - .5) * wackel * 3, H / 2 + (Math.random() - .5) * wackel * 3); g.scale(kam[2] * (1 + stoss * .09), kam[2] * (1 + stoss * .09)); g.translate(-kam[0], -kam[1]);
   g.fillStyle = '#232838'; g.beginPath(); BODEN.forEach((q, i) => i ? g.lineTo(...q) : g.moveTo(...q)); g.lineTo(X + 900, 900); g.lineTo(-900, 900); g.fill();
   g.strokeStyle = '#5a6382'; g.lineWidth = 3; g.beginPath(); BODEN.forEach((q, i) => i ? g.lineTo(...q) : g.moveTo(...q)); g.stroke();
   for (const d of DINGE) { g.fillStyle = '#2f3650'; g.fillRect(d.x, d.y + (d.y < -1 ? 0 : 0), d.w, d.h + (d.h && d.y + d.h === 0 ? 4 : 0)); g.strokeStyle = '#7d88ad'; g.strokeRect(d.x, d.y, d.w, d.h); }
-  // Leuchtspur vom Kopf, Schlieren bei schnellen Gliedern
-  g.lineCap = 'round';
-  for (let i = 1; i < spur.length; i++) {
-    const a = i / spur.length; g.strokeStyle = '#3ee06a';
-    g.globalAlpha = a * .25; g.lineWidth = a * 8; g.beginPath(); g.moveTo(...kopf(spur[i - 1])); g.lineTo(...kopf(spur[i])); g.stroke();
-    for (const j of [6, 9, 12, 15]) { const v = D(spur[i - 1][j], spur[i][j]); if (v < 6) continue; g.strokeStyle = '#fff'; g.globalAlpha = a * Math.min(.3, v / 50); g.lineWidth = a * 5; g.beginPath(); g.moveTo(...spur[i - 1][j]); g.lineTo(...spur[i][j]); g.stroke(); }
+  g.lineCap = 'round'; g.strokeStyle = '#fff';
+  for (const q of striche) { const a = q.t / q.T; g.globalAlpha = a * .5; g.lineWidth = q.d; g.beginPath(); g.moveTo(q.x - q.ux * q.l * (1.5 - a), q.y - q.uy * q.l * (1.5 - a)); g.lineTo(q.x - q.ux * q.l * (1 - a) * .8, q.y - q.uy * q.l * (1 - a) * .8); g.stroke(); }
+  g.globalAlpha = 1;
+  g.fillStyle = '#c9d0e6';
+  for (const q of staub) { g.globalAlpha = q.t / q.T * .7; g.beginPath(); g.arc(q.x, q.y, q.r, 0, 7); g.fill(); }
+  // Einschlag: wenige Haarstriche, die kurz nach außen zucken
+  g.strokeStyle = '#fff'; g.lineWidth = .9;
+  for (const q of knalle) {
+    const a = 1 - q.t / .18, gr = 9 + q.wucht * 1.6; g.globalAlpha = (1 - a) * .75;
+    for (const [w, l] of q.z) { const r0 = gr * (.8 + a * 1.3), r1 = r0 + gr * l * (1 - a * .6), c = Math.cos(w), sn = Math.sin(w) * .55; g.beginPath(); g.moveTo(q.x + c * r0, q.y + sn * r0); g.lineTo(q.x + c * r1, q.y + sn * r1); g.stroke(); }
   }
   g.globalAlpha = 1;
-  if (tempo < faktor) for (const i of [spur.length - 9, spur.length - 5]) if (spur[i]) mensch(spur[i], .16);
   mensch(p);
   g.shadowColor = '#3ee06a'; g.shadowBlur = 16; g.fillStyle = '#3ee06a'; g.beginPath(); g.arc(...kopf(p), 7.2, 0, 7); g.fill(); g.shadowBlur = 0;
-  g.fillStyle = '#cfd6ea'; for (const q of staub) { g.globalAlpha = Math.min(.8, q.t * 1.6); g.beginPath(); g.arc(q.x, q.y, 2 + q.t * 5, 0, 7); g.fill(); } g.globalAlpha = 1;
   g.restore();
   g.fillStyle = '#ffd21f'; g.textAlign = 'center'; g.font = `italic 700 ${20 * devicePixelRatio}px system-ui`; g.fillText(L.s.name, W / 2, H - 80 * devicePixelRatio);
-  if (letzter !== L.s) letzter = L.s;
+  
   requestAnimationFrame(takt);
 }
-document.getElementById('neu').onclick = () => { t = 0; spur = []; staub = []; kam = null; halt = false; };
+document.getElementById('neu').onclick = () => { t = 0; spur = []; staub = []; striche = []; knalle = []; kam = null; halt = false; };
 document.getElementById('lang').onclick = e => { faktor = faktor === 1 ? .3 : 1; e.target.textContent = faktor === 1 ? 'Zeitlupe' : 'Normal'; };
 document.getElementById('pause').onclick = e => { halt = !halt; e.target.textContent = halt ? 'Weiter' : 'Pause'; };
 requestAnimationFrame(takt);
