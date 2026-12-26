@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "id": "beat-boxer",
+  "titel": "Beat Boxer",
+  "version": "0.1",
+  "von": "Dominik",
+  "spieler": [1, 1],
+  "art": "Musik",
+  "controller": true,
+  "touch": true,
+  "farbe": "#16121f",
+  "abgeleitet_von": null,
+  "datum": "2026-12-26"
+}
