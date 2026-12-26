@@ -73,9 +73,13 @@
     try { konsole && konsole.mikrofon && konsole.mikrofon(mikroGenutzt); } catch { /* ältere CoMsole */ }
   };
   tonArt();
-  const md = navigator.mediaDevices;
+  // Am Prototyp einhängen, nicht an navigator.mediaDevices selbst: Safari darf dieses Objekt jederzeit wegwerfen und
+  // neu anlegen (es hält nur, solange jemand auf „devicechange“ hört). Ein dort angehängtes getUserMedia ginge dabei
+  // verloren, und das Mikrofon scheiterte dann „manchmal“, weil die Seite noch auf „Wiedergabe“ stand.
+  const md = window.MediaDevices && window.MediaDevices.prototype;
   if (md && md.getUserMedia) {
-    const echtesGum = md.getUserMedia.bind(md);
+    const gum = md.getUserMedia;
+    const echtesGum = (wunsch) => gum.call(navigator.mediaDevices, wunsch);
     // Lehnt iOS trotz „auto“ ab, steht irgendwo noch „Wiedergabe“: Dann melden Spiel UND CoMsole ausdrücklich
     // „Aufnehmen und Abspielen“ an, bis das Mikrofon wieder frei ist. Danach gilt wieder „auto“.
     const sitzungen = () => [window.parent, window].map((f) => { try { return f.navigator.audioSession; } catch { return null; } });
@@ -95,7 +99,7 @@
       }
       return strom;
     };
-    md.getUserMedia = async (wunsch) => {
+    md.getUserMedia = async function (wunsch) {
       if (!wunsch || !wunsch.audio) return echtesGum(wunsch);
       mikroGenutzt = true;
       tonArt();
