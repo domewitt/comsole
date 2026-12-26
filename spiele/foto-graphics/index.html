@@ -505,7 +505,7 @@ async function sucheAuf() {
     const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.srcObject = strom; await v.play();
     Object.assign(mein, { video: v, strom, spiegel: strom.getVideoTracks()[0].getSettings().facingMode !== 'environment', stand: -1 }); // Webcam zeigt sich wie ein Spiegel
     meldung = 'Kante auf die Form legen. Antippen wählt die Farbe.';
-  } catch (e) { if (sucher === mein) { sucheZu(); meldung = 'Keine Kamera: ' + (e?.name || e) + (window.top !== window ? ' · im Rahmen' : ' · eigene Seite') + ' · ' + geraet(); } }
+  } catch (e) { if (sucher === mein) { sucheZu(); meldung = /Claude-App/.test(geraet()) ? 'Die Claude-App sperrt die Kamera. Öffne den Link in Safari, oder nimm „Foto wählen“.' : 'Keine Kamera: ' + (e?.name || e) + ' · ' + geraet(); } }
 }
 function sucheAus() { sucher?.strom?.getTracks().forEach(t => t.stop()); sucher = null; }
 function sucheZu() { sucheAus(); if (phase === 'sucher') { phase = 'warte'; meldung = ''; knoepfe(); } }
