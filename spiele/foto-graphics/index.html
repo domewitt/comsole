@@ -263,7 +263,7 @@ const STUNTS = [
   // 4: Gerade, als Balken, Stangen und Mauer
   (S, h) => {
     const k = n => n / h.at(-1)[0];
-    const B1 = S.form(h, { x: 260, y: -62, k: k(190) }), R1 = S.form(h, { x: 560, y: -208, k: k(34) }), R2 = S.form(h, { x: 735, y: -236, k: k(34) });
+    const B1 = S.form(h, { x: 260, y: -62, k: k(190) }), R1 = S.form(h, { x: 547, y: -208, k: k(60) }), R2 = S.form(h, { x: 722, y: -236, k: k(60) });
     const B2 = S.form(h, { x: 900, y: -96, k: k(120) }), W = S.form(h, { x: 1190, y: 0, k: k(150), r: -Math.PI / 2 }), B3 = S.form(h, { x: 1190, y: -150, k: k(170) });
     S.lauf(196); S.sprung([272, -62], 30, 'hocke'); S.lauf(442, B1.pts, { name: 'Balancelauf' });
     const p1 = [577, -208], p2 = [752, -236];
@@ -319,6 +319,7 @@ const runde = window.CoMsoleRunde;
 const MAXWEIT = 70, MAXHOCH = 160;
 const TOLERANZ = .10, MINDEST = 24; // so weit darf die Kontur von der Vorgabe abweichen: Anteil der Länge
 const N = LUECKEN.length, FARBE = { gelb: '#ffd21f', gruen: '#3ee06a', rot: '#ff3b30' };
+const TITEL = ['Mauersturm', 'Trapezakt', 'Dachjagd', 'Stangenwald', 'Halfpipe', 'Steilwand', 'Wellenritt'];
 let phase = 'titel', nr = 0, teil = null, teile = [], baender = [], fotos = [], geist = null, meldung = '', letztes = null, stunt = null, lux, zeit = 0, offen = false;
 let kam = [0, -60, 1], balken = 0, wackel = 0, stopp = 0, staub = [], striche = [], knalle = [], davor = null;
 
@@ -594,11 +595,19 @@ function maleKopie(f, band, anteil, kante, hilfe) {
 }
 function maleParcours(st, neu) {
   const s = spanne(st.S.teile.flatMap(f => f.pts)), x0 = st.S.grenzen.x0 - 400, x1 = st.S.grenzen.x1 + 400;
-  g.fillStyle = '#1a1e2a'; g.fillRect(x0, 0, x1 - x0, 400); g.strokeStyle = '#59607a'; g.lineWidth = 3; zug([[x0, 0], [x1, 0]]);
+  g.fillStyle = '#1a1e2a'; g.fillRect(x0, 0, x1 - x0, 2000); g.strokeStyle = '#59607a'; g.lineWidth = 3; zug([[x0, 0], [x1, 0]]);
   st.S.teile.forEach((f, i) => {
     const a = neu ? klemm((st.alter - .1 - i * .2) / .6) : 1; if (a <= 0) return;
     const sp = spanne(f.pts);
     if (Math.abs(sp.y1) < 4) { g.save(); g.globalAlpha = .5 * a; g.fillStyle = '#1a1e2a'; g.beginPath(); f.pts.forEach((q, n) => n ? g.lineTo(...q) : g.moveTo(...q)); g.fill(); g.restore(); }
+    // Hilfsgerät: Was in der Luft liegt, hängt an Seilen oder steht auf Stützen
+    if (sp.y1 < -12 && sp.x1 - sp.x0 > 2) {
+      g.strokeStyle = '#59607a'; g.lineWidth = 2; g.globalAlpha = a;
+      const oben = sp.y1 < -150, enden = [f.pts[0], f.pts.at(-1)];
+      for (const q of enden) zug([q, [q[0], oben ? -700 : 0]]);
+      if (oben) for (const q of enden) { g.beginPath(); g.arc(q[0], q[1], 4, 0, 7); g.stroke(); }
+      g.globalAlpha = 1;
+    }
     maleKopie(f, st.band, a);
     g.strokeStyle = st.gut ? '#7dfcff' : '#ff8a80'; g.lineWidth = 2; g.shadowColor = g.strokeStyle; g.shadowBlur = 12;
     if (st.gut) zug(f.pts, a); g.shadowBlur = 0;
@@ -608,18 +617,19 @@ function maleParcours(st, neu) {
 // Der ganze Parcours auf einen Blick
 function ueberblick(S) {
   const s = spanne(S.teile.flatMap(f => f.pts)), x0 = -60, x1 = Math.max(s.x1, S.grenzen.x1 - 200) + 80, y0 = Math.min(s.y0, -180) - 40;
-  return [(x0 + x1) / 2, (y0 + 40) / 2, Math.min(innerWidth / (x1 - x0), (innerHeight - 170) / (40 - y0))];
+  const k = Math.max(.5, Math.min(innerWidth / (x1 - x0), (innerHeight - 170) / (40 - y0))); // schmaler Schirm: lieber den Anfang groß als alles winzig
+  return [Math.min((x0 + x1) / 2, x0 + innerWidth / 2 / k), (y0 + 40) / 2, k];
 }
 // Sie schaut ein Stück voraus, damit man das Ziel schon sieht
 function kamera(W, H, st, p, zoom, dt) {
   if (st.vor <= 0) {
-    const bald = lage(st.S, Math.min(st.S.dauer, st.t + .45)).p[0], k = Math.min(H / 480, W / 680) * zoom;
+    const bald = lage(st.S, Math.min(st.S.dauer, st.t + .45)).p[0], k = Math.min(H / 410, W / (W < H ? 440 : 600)) * zoom;
     const soll = [misch(p[0][0], bald[0], .6) + 20, Math.min(misch(p[0][1], bald[1], .4) * .8 - 24, -80), k], r = i => 1 - Math.exp(-dt * [6, 4, 2.6][i]);
     kam = kam.map((v, i) => v + (soll[i] - v) * r(i));
   }
   g.translate(W / 2 + (Math.random() - .5) * wackel * 2, H * .5 + (Math.random() - .5) * wackel * 2); g.scale(kam[2], kam[2]); g.translate(-kam[0], -kam[1]);
 }
-function haeuser(W, H) { g.fillStyle = '#141722'; for (let i = -2; i < 30; i++) { const x = (i * 180 - kam[0] * .3) * kam[2] + W / 2, h = (90 + (i * 67 % 130 + 130) % 130) * kam[2]; if (x > -200 && x < W) g.fillRect(x, H * .72 - h, 115 * kam[2], h + H); } }
+function haeuser(W, H) { g.fillStyle = '#141722'; for (let i = -2; i < 30; i++) { const x = (i * 180 - kam[0] * .3) * kam[2] + W / 2, h = (90 + (i * 67 % 130 + 130) % 130) * kam[2], boden = H / 2 - kam[1] * kam[2]; if (x > -200 && x < W) g.fillRect(x, boden - h, 115 * kam[2], h); } }
 let sicht = { k: 1, x: 0, y: 0 };
 function male(dt) {
   const dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight;
@@ -634,6 +644,8 @@ function male(dt) {
     balken += ((st.langsam && phase !== 'sturz' ? 1 : 0) - balken) * Math.min(1, dt * 8);
     if (balken > .01) { g.fillStyle = '#000'; g.fillRect(0, 0, W, H * .085 * balken); g.fillRect(0, H * (1 - .085 * balken), W, H); }
     schild(W, H, phase === 'sturz' ? '' : st.name);
+    // Titelkarte, solange man den Parcours überblickt
+    if (phase !== 'sturz' && st.vor > 0) { g.globalAlpha = klemm(st.vor * 3) * klemm((st.alter - (phase === 'film' ? .5 : 0)) * 5); g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = `800 ${Math.max(22, Math.min(46, W / 18))}px system-ui`; g.fillText(TITEL[st.n], W / 2, H * .26); g.fillStyle = '#ffd21f'; g.font = `600 ${Math.max(12, Math.min(16, W / 50))}px system-ui`; g.fillText(`STUNT ${st.n + 1} VON ${N}`, W / 2, H * .26 - Math.max(30, Math.min(52, W / 16))); g.globalAlpha = 1; }
     if (phase === 'film') { const rand = Math.min(st.t, st.S.dauer - st.t); if (rand < .22) { g.fillStyle = `rgba(12,14,19,${1 - klemm(rand / .22)})`; g.fillRect(0, 0, W, H); } }
   } else maleSuche(W, H, dt);
   punkte(W);
@@ -658,7 +670,7 @@ function maleSuche(W, H, dt) {
 }
 function maleFoto(t, f) { g.save(); g.translate(t.x, t.y); g.rotate(t.w); g.scale(t.s, t.s); g.drawImage(f, -f.width / 2, -f.height / 2); g.restore(); }
 function schild(W, H, name) { if (!name) return; g.fillStyle = '#ffd21f'; g.textAlign = 'center'; g.font = `italic 700 ${Math.max(14, Math.min(26, W / 34))}px system-ui`; g.fillText(name + '!', W / 2, H - 76, W - 20); }
-function punkte(W) { for (let i = 0; i < N; i++) { g.fillStyle = i < (phase === 'film' ? film.n + 1 : nr) ? '#3ee06a' : i === nr && phase !== 'film' ? '#ffd21f' : '#ffffff30'; g.beginPath(); g.arc(W / 2 + (i - (N - 1) / 2) * 16, 46, 4, 0, 7); g.fill(); } }
+function punkte(W) { for (let i = 0; i < N; i++) { g.fillStyle = i < (phase === 'film' ? film.n + 1 : nr) ? '#3ee06a' : i === nr && phase !== 'film' ? '#ffd21f' : '#ffffff30'; g.beginPath(); g.arc(W / 2 + (i - (N - 1) / 2) * 16, $('hinweis').getBoundingClientRect().bottom + 14, 4, 0, 7); g.fill(); } }
 // Das große Bild: deine Fotos liegen als Bänder in der Zeichnung, die Feinlinien wachsen dazwischen
 function maleStueck(c, t) { const L = ORTE[t.o]; c.save(); c.translate(...L.von); c.rotate(L.winkel); c.scale(1 / L.s, 1 / L.s); c.drawImage(t.bild, t.x, t.y); c.restore(); }
 function gemaelde(c, auf, stuecke = 1) {
@@ -672,6 +684,7 @@ function maleBild(W, H) {
   if (phase === 'bild') gemaelde(g, weich(klemm((zeit - 1) / 3.5)), klemm(zeit / 2));
   else { g.globalAlpha = .28; g.drawImage(feinbild, -600, -400, 1200, 800); g.globalAlpha = 1; }
   g.restore();
+  if (phase === 'titel') { g.fillStyle = '#ffffff55'; g.textAlign = 'center'; g.font = '11px system-ui'; g.fillText('Bewegungsdaten: mocap.cs.cmu.edu (CMU, NSF EIA-0196217)', W / 2, H - 80, W - 16); }
 }
 function fertigesBild() { const l = leinwand(1200, 800), c = l.getContext('2d'); c.translate(600, 400); gemaelde(c, 1); return l; }
 const kannTeilen = () => !!navigator.canShare?.({ files: [new File([''], 'a.png', { type: 'image/png' })] });
@@ -746,7 +759,7 @@ function sageHandys() {
   const t = JSON.stringify({ phase, farbe: lux.farbe, text: hinweis(), kontrast: phase === 'schieben' ? Math.round(teil.schwelle) : 0 });
   for (const [p, alt] of handys) if (alt !== t) { handys.set(p, t); runde.anHandy(p, JSON.parse(t)); }
 }
-const hinweis = () => phase === 'titel' ? 'Foto Graphics · Bewegungen: mocap.cs.cmu.edu (CMU, NSF EIA-0196217)' : phase === 'bild' ? 'Level 1: Die Spiegelreflex' : phase === 'film' ? 'Dein Lauf' : phase === 'stunt' || phase === 'sturz' ? `Stunt ${nr + 1} von ${N}` : meldung || `${nr + 1}/${N}: ${LUECKEN[nr].text}`;
+const hinweis = () => phase === 'titel' ? 'Foto Graphics' : phase === 'bild' ? 'Level 1: Die Spiegelreflex' : phase === 'film' ? 'Dein Lauf' : phase === 'stunt' || phase === 'sturz' ? `Stunt ${nr + 1} von ${N}` : meldung || `${nr + 1}/${N}: ${LUECKEN[nr].text}`;
 
 let zuletzt = performance.now();
 function takt(t) {
