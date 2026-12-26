@@ -76,15 +76,41 @@
   const md = navigator.mediaDevices;
   if (md && md.getUserMedia) {
     const echtesGum = md.getUserMedia.bind(md);
+    // Lehnt iOS trotz „auto“ ab, steht irgendwo noch „Wiedergabe“: Dann melden Spiel UND CoMsole ausdrücklich
+    // „Aufnehmen und Abspielen“ an, bis das Mikrofon wieder frei ist. Danach gilt wieder „auto“.
+    const sitzungen = () => [window.parent, window].map((f) => { try { return f.navigator.audioSession; } catch { return null; } });
+    const art = (typ) => { for (const s of sitzungen()) if (s) try { s.type = typ; } catch { /* abgelehnt */ } };
+    const spuren = new Set();
+    let erzwungen = false;
+    const loslassen = () => {
+      for (const t of spuren) if (t.readyState === 'ended') spuren.delete(t);
+      if (erzwungen && !spuren.size) { erzwungen = false; art('auto'); }
+    };
+    const merkeSpuren = (strom) => {
+      for (const t of strom.getAudioTracks()) {
+        spuren.add(t);
+        const stopp = t.stop.bind(t);
+        t.stop = () => { stopp(); loslassen(); };
+        t.addEventListener('ended', loslassen);
+      }
+      return strom;
+    };
     md.getUserMedia = async (wunsch) => {
       if (!wunsch || !wunsch.audio) return echtesGum(wunsch);
       mikroGenutzt = true;
       tonArt();
       for (let versuch = 0, gewartet = 0; ; versuch++) {
-        try { return await echtesGum(wunsch); } catch (e) {
+        try { return merkeSpuren(await echtesGum(wunsch)); } catch (e) {
           // iOS übernimmt den Wechsel verzögert: bis zu drei Sekunden lang nachfragen
-          if (!e || e.name !== 'InvalidStateError' || gewartet >= 3000) throw e;
+          if (!e || e.name !== 'InvalidStateError' || gewartet >= 3000) {
+            const [oben, hier] = sitzungen().map((s) => (s ? s.type : '–'));
+            erzwungen = erzwungen && spuren.size > 0;
+            if (!spuren.size) art('auto');
+            // Was wo angemeldet war, gehört in die Meldung: Daran sieht man, wer das Mikrofon sperrt
+            throw e && e.name === 'InvalidStateError' ? new DOMException(`${e.message} [Spiel ${hier}, CoMsole ${oben}]`, e.name) : e;
+          }
           tonArt();
+          if (versuch) { erzwungen = true; art('play-and-record'); }
           const pause = Math.min(500, 150 + versuch * 100);
           await new Promise((r) => setTimeout(r, pause)); gewartet += pause;
         }

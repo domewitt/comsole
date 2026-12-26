@@ -81,7 +81,7 @@ button.haupt { background: linear-gradient(#ff8085, var(--kick) 60%, #d8323b); f
 /* Einsprechen: das Wort auf einem Kassettenetikett */
 .gross { font: 900 min(4.8rem, 17vw)/1 var(--fett); text-transform: uppercase; text-align: center; color: var(--tinte); overflow-wrap: anywhere;
   background: var(--hell); border: 3px solid var(--tinte); border-top: 1rem solid var(--c); border-radius: .6rem; padding: .35rem; }
-.mass { display: block; width: 100%; height: 5.5rem; flex: none; border: 3px solid var(--tinte); border-radius: .5rem; background: var(--dunkel); }
+.mass { display: block; width: 100%; height: 7.5rem; flex: none; border: 3px solid var(--tinte); border-radius: .5rem; background: var(--dunkel); }
 .woerter { display: grid; grid-template-columns: repeat(5, 1fr); gap: .5rem .35rem; }
 .woerter button { font-size: .85rem; min-height: 2.6rem; padding: .2rem; border-bottom: .35rem solid var(--c); overflow: hidden; }
 .woerter button.fehlt { background: #b4b5bd; color: #55505f; }
@@ -125,6 +125,8 @@ button.haupt { background: linear-gradient(#ff8085, var(--kick) 60%, #d8323b); f
 #ampel > * { width: min(30rem, 100%); }
 #ampel .lampe { width: 9rem; height: 9rem; border-radius: 50%; border: .5rem solid var(--tinte); background: var(--hell); display: grid; place-items: center; font-size: 4rem; }
 #ampel.los .lampe { animation: puls .8s ease-in-out infinite; }
+#ampel .mass { height: 9rem; }
+#ampel .zeit { font: 900 2.4rem/1 var(--digital); }
 #ampel .ruf { font: 900 min(4.5rem, 14vw)/1 var(--fett); text-transform: uppercase; }
 @keyframes los { from { transform: scale(1.15); } }
 @keyframes puls { 50% { box-shadow: 0 0 0 1.2rem rgba(255,255,255,.55); } }
@@ -133,6 +135,7 @@ button.haupt { background: linear-gradient(#ff8085, var(--kick) 60%, #d8323b); f
 .regler input { width: 100%; accent-color: var(--bernstein); touch-action: pan-y; }
 .regler b { font-family: var(--digital); color: var(--bernstein); text-align: right; }
 textarea { width: 100%; font: .75rem/1.35 var(--digital); border: 3px solid var(--tinte); border-radius: .5rem; padding: .4rem; user-select: text; -webkit-user-select: text; }
+.befund.gut { background: #16c23f; }
 .befund { background: #ff8a2a; color: var(--tinte); border: 3px solid var(--tinte); border-radius: .6rem; padding: .3rem; text-align: center; font: 900 2.6rem/1.1 var(--fett); text-transform: uppercase; }
 body.bild #app { max-width: none; justify-content: flex-start; padding: 4vh 4vw 0; }
 body.bild .geraet { padding: 4vw; gap: 4vh; border-radius: 6vw; border-width: .8vw; }
@@ -763,7 +766,7 @@ async function nimmAuf() {
   if (aufn) { stoppe(); return; }
   halt(); hinweis = ''; befund = null;
   if (!navigator.mediaDevices?.getUserMedia || !audio()) { hinweis = 'Dieser Browser gibt kein Mikrofon frei.'; zeige(); return; }
-  const a = aufn = { spur: spuren[nr], teile: [], n: 0, vorlauf: 0, hoch: 0, grund: 1, stillSeit: 0, gehoert: false, bereit: false, block: [0, 0], wellen: [], vorher: 0, takt: .05 };
+  const a = aufn = { spur: spuren[nr], teile: [], n: 0, vorlauf: 0, hoch: 0, grund: .02, stillSeit: 0, gehoert: false, bereit: false, block: [0, 0], wellen: [], laut: 0, vorher: 0, takt: .05 };
   zeige();
   try {
     a.strom = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } });
@@ -800,13 +803,15 @@ async function nimmAuf() {
       a.hoch = Math.max(a.hoch, w);
       a.grund = Math.min(a.grund, w);
       a.takt = dauer;
-      const schwelle = Math.max(0.04, a.grund * 3);
+      const schwelle = Math.max(0.025, a.grund * 3);
       if (w > schwelle && a.vorher > schwelle && !a.gehoert) { a.gehoert = true; a.wellen.push(a.vorher); }
       // Die Leiste beginnt erst, wenn du sprichst, und hält in Pausen an
       if (a.gehoert && a.stillSeit < 0.15) a.wellen.push(w);
       a.vorher = w;
-      zeichneMass();
       a.stillSeit = a.gehoert && w < Math.max(a.grund * 2, a.hoch * 0.07) ? a.stillSeit + dauer : 0;
+      if (a.gehoert && !a.stillSeit) a.laut = a.wellen.length;   // Stille am Ende zählt nicht zur Länge
+      zeichneMass();
+      const uhrzeit = app.querySelector('#ampel .zeit'); if (uhrzeit) uhrzeit.textContent = sek(a.laut * a.takt);
       if (a.stillSeit >= 0.65 || a.wellen.length * a.takt > GRENZE[a.spur.rolle] + 0.6) stoppe();
     }
     if (a.n >= 3.5 * rate) stoppe();
@@ -842,12 +847,10 @@ function stoppe() {
   befund = null;
   if (!clip) { hinweis = 'Nichts gehört. Lauter und nah ans Mikrofon.'; zeige(); return; }
   const rolle = a.spur.rolle, wie = urteil(clip.ton.duration, rolle), ton = passeAn(clip.ton, rolle);
-  Object.assign(a.spur, { ton, anschlag: findeAnschlag(ton.getChannelData(0), ton.sampleRate, rolle), kurz: {}, an: true });
+  Object.assign(a.spur, { gesprochen: clip.ton.duration, ton, anschlag: findeAnschlag(ton.getChannelData(0), ton.sampleRate, rolle), kurz: {}, an: true });
   bewahre(`${thema.name}/${a.spur.wort}`, a.spur);
-  // Nicht gut: beim Wort bleiben und sagen, was anders sein soll
-  if (wie) { befund = { spur: a.spur, wort: wie, ton: clip.ton }; hinweis = ''; fokus = 0; zeige(); return; }
-  befund = null; hinweis = `✓ ${a.spur.wort} passt`;
-  weiter();
+  // Immer beim Wort bleiben: Erst soll man sehen, wie lang man gesprochen hat, weiter geht es mit „Weiter“
+  befund = { spur: a.spur, wort: wie, ton: clip.ton }; hinweis = ''; fokus = 0; zeige();
 }
 function weiter() {
   befund = null;
@@ -1035,16 +1038,12 @@ function zeichneMass() {
   const dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
   c.width = w * dpr; c.height = h * dpr;
   const g = c.getContext('2d'); g.scale(dpr, dpr);
-  const s = spuren[nr], ziel = ZIEL[s.rolle], SPANNE = spanne(s.rolle), x = (t) => (t / SPANNE) * w, mitte = (h - 14) / 2;
-  const farbe = getComputedStyle(c).getPropertyValue('--c') || '#3de0c5';
-  g.fillStyle = 'rgba(61, 224, 197, .18)'; g.fillRect(0, 0, x(ziel), h - 14);
-  g.strokeStyle = '#3de0c5'; g.lineWidth = 2; g.beginPath(); g.moveTo(x(ziel), 0); g.lineTo(x(ziel), h - 14); g.stroke();
-  g.fillStyle = '#a99cc4'; g.font = '11px system-ui, sans-serif'; g.textBaseline = 'bottom';
-  for (let t = 0; t <= SPANNE; t += .5) { g.textAlign = t === 0 ? 'left' : t === SPANNE ? 'right' : 'center'; g.fillText(sek(t).replace(',00', ''), x(t), h); }
+  const s = spuren[nr], ziel = ZIEL[s.rolle], SPANNE = spanne(s.rolle), x = (t) => (t / SPANNE) * w;
+  const oben = 20, unten = h - 16, mitte = (oben + unten) / 2;
   let balken = [], dauer = 0;
-  if (aufn) { balken = aufn.wellen; dauer = balken.length * aufn.takt; }
+  if (aufn) { balken = aufn.wellen.slice(0, aufn.laut); dauer = balken.length * aufn.takt; }
   else if (s.ton) {
-    const t = befund?.spur === s ? befund.ton : s.ton;   // bei „Kürzer“/„Länger“ zeigt die Leiste, was du gesprochen hast
+    const t = befund?.spur === s ? befund.ton : s.ton;   // direkt nach der Aufnahme: was du gesprochen hast
     const d = t.getChannelData(0); dauer = t.duration;
     const teile = Math.max(1, Math.round(dauer / .02));
     for (let i = 0; i < teile; i++) {
@@ -1053,13 +1052,25 @@ function zeichneMass() {
       balken.push(hoch);
     }
   }
+  // Das grüne Feld: von „lang genug“ bis „nicht zu lang“, der Strich ist das Ziel
+  g.fillStyle = 'rgba(34, 214, 90, .35)'; g.fillRect(x(MINDEST[s.rolle]), oben, x(GRENZE[s.rolle] - MINDEST[s.rolle]), unten - oben);
+  g.fillStyle = '#2bff6e'; g.fillRect(x(ziel) - 1.5, oben, 3, unten - oben);
+  g.font = 'bold 12px system-ui, sans-serif'; g.textBaseline = 'top'; g.textAlign = 'center';
+  g.fillText('Ziel ' + sek(ziel), Math.max(36, x(ziel)), 3);
+  g.fillStyle = '#c9bfe0'; g.textBaseline = 'bottom';
+  for (let t = 0; t <= SPANNE; t += .5) { g.textAlign = t === 0 ? 'left' : t === SPANNE ? 'right' : 'center'; g.fillText(sek(t).replace(',00', ''), x(t), h - 1); }
   if (!balken.length) return;
   const spitze = Math.max(.05, ...balken), breit = x(dauer) / balken.length;
   balken.forEach((v, i) => {
-    const hoehe = Math.max(2, (v / spitze) * (h - 20));
-    g.fillStyle = (i + .5) * breit > x(ziel) ? '#ff5a5f' : farbe;
+    const hoehe = Math.max(4, (v / spitze) * (unten - oben - 6));
+    g.fillStyle = (i + .5) * breit > x(GRENZE[s.rolle]) ? '#ff5a5f' : '#ffd23a';
     g.fillRect(i * breit, mitte - hoehe / 2, Math.max(1, breit - 1), hoehe);
   });
+  // Wo du aufgehört hast, mit deiner Zeit
+  const ende = Math.min(w - 1.5, x(dauer));
+  g.fillStyle = '#fff'; g.fillRect(ende - 1.5, oben - 4, 3, unten - oben + 8);
+  g.textBaseline = 'top'; g.textAlign = ende > w - 60 ? 'right' : ende < 60 ? 'left' : 'center';
+  if (Math.abs(ende - x(ziel)) > 90) g.fillText('du ' + sek(dauer), ende, 3);
 }
 
 // ---------- Mischlabor ----------
@@ -1150,15 +1161,19 @@ function zeige() {
     const wort = el('div', 'gross ' + s.rolle, s.wort);
     const mass = el('canvas', 'mass ' + s.rolle);
     const ziel = ZIEL[s.rolle];
-    const schlecht = befund?.spur === s && !aufn ? befund : null;
-    const laenge = schlecht ? el('div', 'befund', schlecht.wort + '!') : el('p', 'matt', s.ton && !aufn ? '✓ aufgenommen' : 'So lang wie das grüne Feld');
-    const sag = aufn ? (aufn.bereit ? 'Jetzt sprechen!' : 'Mikrofon startet …') : `${ROLLEN[s.rolle]} · ${TIPP[s.rolle]}`;
+    const fertig = befund?.spur === s && !aufn ? befund : null;
+    const laenge = fertig ? el('div', 'befund' + (fertig.wort ? '' : ' gut'), fertig.wort ? fertig.wort + '!' : 'Passt ✓')
+      : el('p', 'matt', s.ton && !aufn ? '✓ aufgenommen' : 'So lang wie das grüne Feld');
+    const sag = aufn ? (aufn.bereit ? 'Jetzt sprechen!' : 'Mikrofon startet …') : fertig ? `Du: ${sek(fertig.ton.duration)} · Ziel: ${sek(ziel)}` : `${ROLLEN[s.rolle]} · ${TIPP[s.rolle]}`;
     g.append(kopf(`${thema.name} ${n}/10`), wort, el('p', 'matt', sag), mass, laenge,
-      reihe('reihe', knopf(aufn ? 'Stopp' : schlecht ? '● Nochmal' : s.ton ? '● Neu einsprechen' : '● Einsprechen', nimmAuf, 'haupt'),
-        schlecht ? knopf('So nehmen', () => { hinweis = ''; weiter(); }) : null,
-        n && !aufn ? knopf(laeuft ? '■ Ruhe' : '▶ Beat', () => { if (laeuft) { halt(); zeige(); } else start(); }) : null,
-        s.ton && !aufn ? knopf('♪ Anhören', () => hoere(s)) : null,
-        n >= 3 && !aufn ? knopf('Zum Mischpult', () => { szene = 'mischen'; hinweis = ''; fokus = 0; zeige(); start(); }) : null),
+      fertig
+        ? reihe('reihe', knopf(fertig.wort ? '● Nochmal' : 'Weiter', fertig.wort ? nimmAuf : weiter, 'haupt'),
+          knopf(fertig.wort ? 'So nehmen' : '● Nochmal', fertig.wort ? weiter : nimmAuf),
+          knopf('♪ Anhören', () => hoere(s)))
+        : reihe('reihe', knopf(aufn ? 'Stopp' : s.ton ? '● Neu einsprechen' : '● Einsprechen', nimmAuf, 'haupt'),
+          n && !aufn ? knopf(laeuft ? '■ Ruhe' : '▶ Beat', () => { if (laeuft) { halt(); zeige(); } else start(); }) : null,
+          s.ton && !aufn ? knopf('♪ Anhören', () => hoere(s)) : null,
+          n >= 3 && !aufn ? knopf('Zum Mischpult', () => { szene = 'mischen'; hinweis = ''; fokus = 0; zeige(); start(); }) : null),
       el('p', 'hinweis', hinweis), wortLeiste());
   } else if (szene === 'labor') {
     g.append(kopf('Mischlabor'), ...laborInhalt(), el('p', 'hinweis', hinweis), reihe('reihe', knopf('Zurück', zurueck)));
@@ -1204,7 +1219,7 @@ function zeige() {
 function zeigeAmpel() {
   const s = spuren[nr], a = el('div', aufn.bereit ? 'los' : 'warte'); a.id = 'ampel';
   a.append(el('div', 'lampe', aufn.bereit ? '🎤' : '✋'), el('div', 'ruf', aufn.bereit ? 'Jetzt sprechen!' : 'Warte …'),
-    el('div', 'gross ' + s.rolle, s.wort), el('canvas', 'mass ' + s.rolle), knopf(aufn.bereit ? 'Fertig' : 'Abbrechen', () => { if (aufn?.bereit) stoppe(); else { brichAb(); zeige(); } }));
+    el('div', 'gross ' + s.rolle, s.wort), el('canvas', 'mass ' + s.rolle), el('div', 'zeit', sek(aufn.laut * aufn.takt)), knopf(aufn.bereit ? 'Fertig' : 'Abbrechen', () => { if (aufn?.bereit) stoppe(); else { brichAb(); zeige(); } }));
   app.append(a);
 }
 // Kurzer Doppelton und Brummen: das Zeichen zum Loslegen
