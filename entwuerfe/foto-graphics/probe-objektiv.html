@@ -878,10 +878,15 @@ function maleKopie(f, band, anteil) {
   if (band.s) { g.translate(band.cx, band.cy); g.rotate(band.w); g.scale(band.s, band.s); g.drawImage(b, -b.width / 2, -b.height / 2); } else g.drawImage(b, band.x, band.y);
   g.restore();
 }
+// Nur ein Band entlang eines Halbkreises: aus dem Foto wird ein Ring des Bildes
+function imRing(f, mal) {
+  const a = f.pts[0], b = f.pts.at(-1), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, R = Math.hypot(b[0] - a[0], b[1] - a[1]) / 2;
+  g.save(); g.beginPath(); g.arc(mx, my, R + 3, 0, 7); g.arc(mx, my, Math.max(4, R - f.ring), 0, 7); g.clip('evenodd'); mal(); g.restore();
+}
 function maleParcours(st, neu) {
   const s = spanne(st.S.teile.flatMap(f => f.pts)), x0 = st.S.grenzen.x0 - 400, x1 = st.S.grenzen.x1 + 400;
   g.fillStyle = '#1a1e2a'; g.fillRect(x0, 0, x1 - x0, 2000); g.strokeStyle = '#59607a'; g.lineWidth = 3; zug([[x0, 0], [x1, 0]]);
-  for (const mal of st.S.deko || []) { g.save(); mal(st.t); g.restore(); } // Requisiten
+  for (const mal of st.S.deko || []) { g.save(); mal(st.t, st); g.restore(); } // Requisiten
   st.S.teile.forEach((f, i) => {
     const a = neu ? klemm((st.alter - .1 - i * .2) / .6) : 1; if (a <= 0) return;
     const echt = lege(f, st.linie), sp = spanne(echt);
@@ -894,7 +899,7 @@ function maleParcours(st, neu) {
       g.globalAlpha = 1;
     }
     g.strokeStyle = '#59607a'; g.lineWidth = 2; g.globalAlpha = a; zug(echt.slice(0, 2)); zug(echt.slice(-2)); g.globalAlpha = 1; // Stützen, wo die Form den Boden erreicht
-    maleKopie(f, st.band, a);
+    if (f.ring) imRing(f, () => maleKopie(f, st.band, a)); else maleKopie(f, st.band, a);
   });
 }
 // Kamera folgt Lux, fährt bei Höhepunkten näher heran
@@ -1069,73 +1074,42 @@ const MESSING = '#d9b86a', STAHL = '#8d97b8', DUNKEL = '#232838';
 function scheibe(x, y, r, f, rand) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = f; g.fill(); if (rand) { g.strokeStyle = rand; g.lineWidth = 2; g.stroke(); } }
 const deko = (S, mal) => (S.deko ||= []).push(mal);
 const jetzt = S => { const s = S.T.at(-1); return s ? s.ab + s.dauer : 0; };
-const BAUSTEINE = {
-  // Die Blendenwerte als Trittsteine
-  pfosten(S) {
-    const x = S.pos[0] + 110, hoch = 46 + MASS * 30, weit = 112 + MASS * 24, tops = [[x, -hoch], [x + weit, -hoch - 34], [x + 2 * weit, -hoch - 62], [x + 3 * weit, -hoch - 26]];
-    deko(S, () => tops.forEach(([px, py], i) => {
-      g.fillStyle = DUNKEL; g.fillRect(px - 11, py, 22, -py); g.strokeStyle = STAHL; g.lineWidth = 1; g.strokeRect(px - 11, py, 22, -py);
-      for (let y = py + 12; y < -4; y += 8) zug([[px - 11, y], [px - (y % 16 ? 4 : 1), y]]);
-      g.fillStyle = MESSING; g.fillRect(px - 15, py, 30, 6); g.textAlign = 'center'; g.font = '600 11px system-ui'; g.fillText(['2.8', '4', '5.6', '8'][i], px, py + 22);
-    }));
-    S.lauf(x - 90); tops.forEach((t, i) => S.sprung(t, i ? 34 : 46, i % 2 ? 'stride' : 'hocke', { weich: i < 3, name: i ? 'Trittsteine' : 'Aufsprung' }));
-    S.sprung([tops[3][0] + 130, 0], 40, 'stride', { wucht: 4 });
-  },
-  // Das Drehrad als rollende Walze
-  walze(S) {
-    const R = 76 + MASS * 24, x = S.pos[0] + 120, cx = x + R, bogen = Array.from({ length: 25 }, (_, i) => [cx - Math.cos(i / 24 * Math.PI) * R, -Math.sin(i / 24 * Math.PI) * R]);
-    deko(S, t => {
-      g.beginPath(); g.rect(cx - R - 20, -R - 20, 2 * R + 40, R + 20); g.clip(); scheibe(cx, 0, R, DUNKEL, MESSING);
-      g.strokeStyle = MESSING; g.lineWidth = 2; for (let i = 0; i < 44; i++) { const w = i / 44 * 7 - t * 2.4; zug([[cx + Math.cos(w) * (R - 10), Math.sin(w) * (R - 10)], [cx + Math.cos(w) * R, Math.sin(w) * R]]); }
-      g.strokeStyle = STAHL; for (let i = 0; i < 6; i++) { const w = i / 6 * 2 * Math.PI - t * 2.4; zug([[cx, 0], [cx + Math.cos(w) * R * .7, Math.sin(w) * R * .7]]); }
-      scheibe(cx, 0, R * .2, DUNKEL, STAHL);
-    });
-    S.lauf(x - 6); S.lauf(cx + 14, bogen, { name: 'Walzenlauf', v: 340 }); S.sprung([x + 2 * R + 120, 0], 52, 'stride', { zeitlupe: true, wucht: 4 });
-  },
-  // Die Blende geht auf, er hechtet hindurch
-  blende(S) {
-    const x = S.pos[0] + 120, cx = x + 150, cy = -150, R = 86; let durch = 1e9;
-    S.lauf(x); S.sprung([x + 310, 0], 112, 'hecht', { zeitlupe: true, wucht: 6, name: 'Durch die Blende' }); durch = S.T.at(-1).ab + S.T.at(-1).dauer * .5;
-    S.rolle();
-    deko(S, t => {
-      const auf = weich(klemm(1 - (Math.abs(t - durch) - .3) / .45)), loch = 12 + auf * (R - 16);
-      g.strokeStyle = STAHL; g.lineWidth = 4; zug([[cx, cy + R], [cx, 0]]);
-      for (let i = 0; i < 8; i++) { // Lamellen: je ein Stück Ring, das zur Mitte schiebt
-        const w = i / 8 * 2 * Math.PI + auf * 1.1, a = w + .82;
-        g.beginPath(); g.arc(cx, cy, R, w, a); g.lineTo(cx + Math.cos(a + .9) * loch, cy + Math.sin(a + .9) * loch); g.lineTo(cx + Math.cos(w + .9) * loch, cy + Math.sin(w + .9) * loch); g.closePath();
-        g.fillStyle = i % 2 ? '#2b3145cc' : '#353c55cc'; g.fill(); g.strokeStyle = STAHL; g.lineWidth = 1; g.stroke();
-      }
-      g.strokeStyle = MESSING; g.lineWidth = 6; g.beginPath(); g.arc(cx, cy, R + 4, 0, 7); g.stroke();
-    });
-  },
-  // Gehäuseschrauben als Griffe
-  schrauben(S) {
-    const x = S.pos[0] + 90, P = [x + 170, -228 - MASS * 20], Q = [x + 350 + MASS * 30, -248 - MASS * 20]; let ab = [1e9, 1e9];
-    S.lauf(x); ab[0] = jetzt(S); S.sprung(anKante(P, -.85), 40, 'greif', { zeitlupe: true, weich: true }); S.schwung(P, -.85, 1.2);
-    ab[1] = jetzt(S); S.sprung(anKante(Q, -.85), 34, 'greif', { weich: true, name: 'Laché' }); S.schwung(Q, -.85, 1.25);
-    S.sprung([Q[0] + 180, 0], 56, 'los', { zeitlupe: true, wucht: 5 }); S.rolle();
-    deko(S, t => [P, Q].forEach(([px, py], i) => {
-      g.strokeStyle = STAHL; g.lineWidth = 3; zug([[px, py - 8], [px, -900]]);
-      scheibe(px, py - 4, 12, DUNKEL, MESSING); g.translate(px, py - 4); g.rotate(Math.max(0, t - ab[i]) * 2.2); g.strokeStyle = MESSING; g.lineWidth = 3; zug([[-7, 0], [7, 0]]); zug([[0, -7], [0, 7]]); g.setTransform(g.getTransform().rotate(-Math.max(0, t - ab[i]) * 2.2 * 180 / Math.PI).translate(-px, -py + 4));
-    }));
-  },
-  // Dein Foto: als Kuppel
-  kuppel(S, h) {
-    const x = S.pos[0] + 130, B = S.form(h, { x, y: 0, k: .8 }), b = spanne(B.pts);
-    S.lauf(b.x0); S.lauf(gipfel(B.pts)[0] + 10, B.pts, { name: 'Kuppellauf' }); S.sprung([b.x1 + 110, 0], 52, 'stride', { zeitlupe: true, wucht: 4 });
-  },
-  // Dein Foto: gedreht als Halfpipe
-  mulde(S, h) {
-    const x = S.pos[0] + 170, Hp = S.form(h, { x, y: -150, k: 1, fy: -1 }), p = spanne(Hp.pts);
-    S.lauf(p.x0 - 90); S.sprung([p.x0 + 34, hoehe(Hp.pts, p.x0 + 34)], 92, 'stride', { zeitlupe: true, wucht: 5 });
-    S.rutsch(p.x1 - 26, Hp.pts, { name: 'Halfpipe', dauer: .95 }); S.sprung([p.x1 + 130, 0], 80, 'hocke', { zeitlupe: true, name: 'Big Air', wucht: 6 }); S.rolle();
-  },
-};
+// Die Bühne IST das Bild: Das Objektiv der Kamera, groß. Nur dein Foto und die Linien der Zeichnung.
+const MITTE = 80, BODEN = 325; // im Gemälde: Mitte des Objektivs, Unterkante des Gehäuses
 STUNTS[4] = (S, h) => {
-  const r = zufallAus(SAAT), misch3 = l => l.map(v => [r(), v]).sort((a, b) => a[0] - b[0]).map(v => v[1]);
-  const [a, b, c] = misch3(['pfosten', 'walze', 'blende', 'schrauben']), [f1, f2] = misch3(['kuppel', 'mulde']);
-  for (const name of [a, f1, b, f2, c]) BAUSTEINE[name](S, h);
-  S.ende();
+  const r = zufallAus(SAAT), wx = 520, welt = (X, Y) => [wx + X, Y - BODEN], len = h.at(-1)[0];
+  // ein Halbkreis des Gemäldes (Mitte, Radius, oben oder unten) als Lage für dein Foto
+  const lageBei = (X, Y, R, unten) => { const [x, y] = welt(X - R, Y); return { x, y, k: 2 * R / len, fy: unten ? -1 : 1 }; };
+  const [klein1x, klein1y] = welt(-305, BODEN), R = 245, rand = welt(-R, MITTE), raus = welt(R, MITTE);
+  // 1. Der linke Drehknopf: dein Foto als kleine Kuppel
+  const A = S.form(h, { x: klein1x - 250, y: 0, k: 70 / len }), a = spanne(A.pts);
+  S.lauf(a.x0 - 44); S.kong(gipfel(A.pts), [a.x1 + 48, 0]);
+  // 2. Der Griff: zwei Absätze hoch bis zum Objektivrand
+  const stufe1 = welt(-338, 200), stufe2 = [rand[0] - 30, rand[1]];
+  S.lauf(stufe1[0] - 80); S.sprung(stufe1, 46, 'hocke', { name: 'Griff' }); S.sprung(stufe2, 52, 'stride', { name: 'Hoch zum Rand' });
+  // 3. Der äußere Ring: dein Foto als riesige Halfpipe
+  const Hp = S.form(h, lageBei(0, MITTE, R, true)), p = spanne(Hp.pts); Hp.ring = 46;
+  S.sprung([p.x0 + 34, hoehe(Hp.pts, p.x0 + 34)], 70, 'stride', { zeitlupe: true, wucht: 5 });
+  S.rutsch(p.x1 - 26, Hp.pts, { name: 'Objektivring', dauer: 1.7 });
+  // 4. Raus, an der Gehäuseschraube schwingen, abrollen
+  const schraube = [raus[0] + 150, raus[1] - 120 - MASS * 30]; let ab = 1e9;
+  ab = jetzt(S); S.sprung(anKante(schraube, -.85), 40, 'greif', { zeitlupe: true, weich: true, name: 'Schraube' }); S.schwung(schraube, -.85, 1.2);
+  S.sprung([schraube[0] + 190, 0], 60, 'los', { zeitlupe: true, wucht: 6 }); S.rolle();
+  // 5. Der rechte Knopf, dann aus dem Bild
+  const B = S.form(h, { x: S.pos[0] + 110, y: 0, k: (60 + r() * 30) / len }), b = spanne(B.pts);
+  S.lauf(b.x0 - 44); S.kong(gipfel(B.pts), [b.x1 + 48, 0]); S.lauf(b.x1 + 190); S.ende();
+
+  // Die übrigen Ringe des Objektivs sind schon aus deinem Foto, so wie später im fertigen Bild
+  const ringe = [[0, MITTE, R, false, 34], [0, MITTE, 170, false, 26], [0, MITTE, 170, true, 26], [0, MITTE, 50, false, 18], [0, MITTE, 50, true, 18]].map(([X, Y, rr, unten, dick]) => Object.assign(kopie(h, lageBei(X, Y, rr, unten)), { ring: dick }));
+  deko(S, (t, st) => {
+    const [ox, oy] = welt(0, 0);
+    // die Zeichnung selbst, und die Hauptlinien der Kamera ganz zart
+    g.globalAlpha = .75; g.drawImage(feinbild, ox - 600, oy - 400, 1200, 800);
+    g.globalAlpha = .2; g.strokeStyle = '#ece3c8'; g.lineWidth = 2; LEVEL.forEach(([, pts]) => zug(pts.map(q => welt(...q))));
+    g.globalAlpha = .8; ringe.forEach(f => imRing(f, () => maleKopie(f, st.band, 1)));
+    g.globalAlpha = 1; g.strokeStyle = MESSING; g.lineWidth = 3; zug([stufe1, [stufe1[0] + 34, stufe1[1]]]); zug([[stufe2[0] - 20, stufe2[1]], rand]);
+    scheibe(schraube[0], schraube[1], 12, DUNKEL, MESSING); g.translate(...schraube); g.rotate(Math.max(0, t - ab) * 2.2); zug([[-7, 0], [7, 0]]); zug([[0, -7], [0, 7]]);
+  });
 };
 // Aus dem Foto: Die Saat für die Reihenfolge, das Seitenverhältnis des Gegenstands für die Maße
 const echtesLos = freigeben;
@@ -1144,7 +1118,7 @@ freigeben = function () {
   echtesLos();
 };
 // Die Probe hat nur diesen einen Abschnitt
-TITEL[4] = 'Objektiv (Probe)';
+TITEL[4] = 'Ins Objektiv';
 neu = () => { vergiss(); teile = []; baender = []; nr = 4; naechste(); };
 geschafft = () => { const s = SAAT; teil = null; stunt = null; ton(660, .2); ton(990, .4); naechste(); meldung = 'Geschafft! Anderes Foto, anderer Lauf.'; };
 merke = () => {};

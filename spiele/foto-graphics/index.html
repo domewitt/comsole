@@ -878,10 +878,15 @@ function maleKopie(f, band, anteil) {
   if (band.s) { g.translate(band.cx, band.cy); g.rotate(band.w); g.scale(band.s, band.s); g.drawImage(b, -b.width / 2, -b.height / 2); } else g.drawImage(b, band.x, band.y);
   g.restore();
 }
+// Nur ein Band entlang eines Halbkreises: aus dem Foto wird ein Ring des Bildes
+function imRing(f, mal) {
+  const a = f.pts[0], b = f.pts.at(-1), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, R = Math.hypot(b[0] - a[0], b[1] - a[1]) / 2;
+  g.save(); g.beginPath(); g.arc(mx, my, R + 3, 0, 7); g.arc(mx, my, Math.max(4, R - f.ring), 0, 7); g.clip('evenodd'); mal(); g.restore();
+}
 function maleParcours(st, neu) {
   const s = spanne(st.S.teile.flatMap(f => f.pts)), x0 = st.S.grenzen.x0 - 400, x1 = st.S.grenzen.x1 + 400;
   g.fillStyle = '#1a1e2a'; g.fillRect(x0, 0, x1 - x0, 2000); g.strokeStyle = '#59607a'; g.lineWidth = 3; zug([[x0, 0], [x1, 0]]);
-  for (const mal of st.S.deko || []) { g.save(); mal(st.t); g.restore(); } // Requisiten
+  for (const mal of st.S.deko || []) { g.save(); mal(st.t, st); g.restore(); } // Requisiten
   st.S.teile.forEach((f, i) => {
     const a = neu ? klemm((st.alter - .1 - i * .2) / .6) : 1; if (a <= 0) return;
     const echt = lege(f, st.linie), sp = spanne(echt);
@@ -894,7 +899,7 @@ function maleParcours(st, neu) {
       g.globalAlpha = 1;
     }
     g.strokeStyle = '#59607a'; g.lineWidth = 2; g.globalAlpha = a; zug(echt.slice(0, 2)); zug(echt.slice(-2)); g.globalAlpha = 1; // Stützen, wo die Form den Boden erreicht
-    maleKopie(f, st.band, a);
+    if (f.ring) imRing(f, () => maleKopie(f, st.band, a)); else maleKopie(f, st.band, a);
   });
 }
 // Kamera folgt Lux, fährt bei Höhepunkten näher heran
