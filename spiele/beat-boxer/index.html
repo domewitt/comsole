@@ -1,0 +1,1310 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Beat Boxer</title>
+<style>
+/* Optik: ein Ghettoblaster aus den 80ern. Silbernes Gehäuse auf einer violetten Wand, Lautsprecher, die zum Kick
+   wummern, bernsteinfarbenes Display, Kassetten als Themen und Tasten, die sich eindrücken. */
+:root {
+  --tinte: #1b1722; --silber: #cfd0d6; --dunkel: #22202a; --bernstein: #ffb233; --hell: #fbf7ec;
+  --kick: #ff4f55; --bass: #ff8a2a; --snare: #ffd23a; --hat: #2fe0bd; --perc: #5aa2ff; --stimme: #e07bff;
+  --fett: "Avenir Next Condensed", "Roboto Condensed", "sans-serif-condensed", Impact, "Arial Narrow", sans-serif;
+  --digital: ui-monospace, "SF Mono", "Roboto Mono", Menlo, Consolas, monospace;
+  font-size: clamp(14px, 1.1vmin + 9px, 22px);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: repeating-linear-gradient(135deg, #3a1d5c 0 1.4rem, #341a53 1.4rem 2.8rem) fixed; color: var(--tinte);
+  font: 500 1rem/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; overflow: hidden auto;
+}
+#app { min-height: 100%; max-width: 50rem; margin: 0 auto; display: flex; flex-direction: column; justify-content: center;
+  padding: calc(.5rem + env(safe-area-inset-top)) calc(.5rem + env(safe-area-inset-right)) calc(.7rem + env(safe-area-inset-bottom)) calc(.5rem + env(safe-area-inset-left)); }
+.geraet {
+  display: flex; flex-direction: column; gap: .7rem; padding: .8rem; border-radius: 1.4rem; border: 3px solid var(--tinte);
+  background: repeating-linear-gradient(90deg, rgba(255,255,255,.14) 0 1px, transparent 1px 3px), linear-gradient(#eceef2, var(--silber) 30%, #a9abb4);
+  box-shadow: inset 0 2px 0 #fff, 0 .5rem 0 var(--tinte), 0 1rem 2rem rgba(0,0,0,.45);
+}
+h1 { margin: 0; font: 900 2rem/.95 var(--fett); text-transform: uppercase; text-align: center; }
+p { margin: 0; text-align: center; }
+.matt { color: #45404f; font-size: .9rem; font-weight: 600; }
+.hinweis:not(:empty) { background: var(--dunkel); color: var(--bernstein); border-radius: .4rem; padding: .4rem .7rem; font: 700 .85rem/1.35 var(--digital); }
+
+/* Tasten wie am Kassettendeck */
+button {
+  font: 800 1.05rem/1.1 var(--fett); text-transform: uppercase; letter-spacing: .03em; min-height: 2.8rem; padding: .35rem .6rem; cursor: pointer;
+  border: 2px solid var(--tinte); border-radius: .4rem; background: linear-gradient(#fff, #d4d5dc 60%, #b9bbc4); color: var(--tinte);
+  box-shadow: 0 .25rem 0 var(--tinte); touch-action: manipulation;
+}
+button:active, button.gewaehlt { transform: translateY(.2rem); box-shadow: 0 .05rem 0 var(--tinte); }
+button:focus { outline: none; }
+body.pad button.fokus { outline: 3px solid var(--bernstein); outline-offset: 2px; }
+button.haupt { background: linear-gradient(#ff8085, var(--kick) 60%, #d8323b); font-size: 1.35rem; min-height: 3.3rem; }
+.reihe { display: flex; gap: .5rem; flex-wrap: wrap; }
+.reihe > button { flex: 1 1 7rem; }
+.kick { --c: var(--kick); } .bass { --c: var(--bass); } .snare, .klatsch { --c: var(--snare); } .hat { --c: var(--hat); } .perc { --c: var(--perc); } .stimme { --c: var(--stimme); }
+
+/* Kopfzeile: Box, Display, Box */
+.kopf { display: flex; gap: .6rem; align-items: center; }
+.kopf .anzeige { flex: 1; min-width: 0; }
+.kopf h1 { font: 800 1.05rem/1.2 var(--digital); }
+.anzeige { background: #2a1a05; color: var(--bernstein); border: 3px solid var(--tinte); border-radius: .5rem; padding: .45rem .5rem; text-align: center;
+  text-shadow: 0 0 .5rem rgba(255, 178, 51, .7); box-shadow: inset 0 0 1rem #000; }
+.kopf .menue { width: 2.8rem; flex: none; padding: 0; }
+.lautsprecher {
+  flex: none; width: 3.4rem; aspect-ratio: 1; border-radius: 50%; border: 3px solid var(--tinte);
+  background: radial-gradient(circle, #6a6675 0 13%, #16141c 14% 22%, #34313e 23% 44%, #121017 45% 52%, #3d3a48 53% 60%, #17151d 61% 68%, #9b9da8 69%);
+}
+.wumm .lautsprecher { animation: wumm .18s ease-out; }
+@keyframes wumm { 30% { transform: scale(1.12); } }
+
+/* Titel */
+.front { display: flex; gap: .6rem; align-items: center; justify-content: center; }
+.front .lautsprecher { flex: 0 1 9rem; width: min(9rem, 19vw); min-width: 0; }
+.front .logo { flex: none; }
+.logo { font: 900 min(4.6rem, 13vw)/.85 var(--fett); text-transform: uppercase; transform: skew(-8deg) rotate(-3deg); }
+.logo span { display: block; color: var(--kick); -webkit-text-stroke: .045em var(--tinte); paint-order: stroke fill; text-shadow: .07em .07em 0 var(--tinte); }
+.logo span + span { color: var(--hat); }
+.pegelbild { display: flex; gap: 3px; justify-content: center; align-items: flex-end; height: 2.6rem; background: var(--dunkel); border-radius: .4rem; padding: .35rem; }
+.pegelbild i { flex: 1 1 0; max-width: 1.4rem; background: repeating-linear-gradient(var(--c) 0 .28rem, transparent .28rem .38rem); }
+.themen { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .7rem .5rem; }
+/* Ein Thema ist eine Kassette: Etikett oben, darunter die zwei Spulen */
+.themen button { padding: .35rem; background: #2b2835; color: var(--tinte); }
+.themen button b { display: block; background: var(--hell); border-top: .45rem solid var(--c); border-radius: .2rem; padding: .2rem; font-size: 1.1rem; }
+.themen button i { display: block; height: 1.4rem; margin: .3rem 18% 0; border-radius: 1rem;
+  background: radial-gradient(circle at .7rem 50%, #2b2835 .18rem, #fff .2rem .42rem, transparent .45rem), radial-gradient(circle at calc(100% - .7rem) 50%, #2b2835 .18rem, #fff .2rem .42rem, transparent .45rem), #55505f; }
+.themen .kick { --c: var(--kick); }
+
+/* Einsprechen: das Wort auf einem Kassettenetikett */
+.gross { font: 900 min(4.8rem, 17vw)/1 var(--fett); text-transform: uppercase; text-align: center; color: var(--tinte); overflow-wrap: anywhere;
+  background: var(--hell); border: 3px solid var(--tinte); border-top: 1rem solid var(--c); border-radius: .6rem; padding: .35rem; }
+.mass { display: block; width: 100%; height: 7.5rem; flex: none; border: 3px solid var(--tinte); border-radius: .5rem; background: var(--dunkel); }
+.woerter { display: grid; grid-template-columns: repeat(5, 1fr); gap: .5rem .35rem; }
+.woerter button { font-size: .85rem; min-height: 2.6rem; padding: .2rem; border-bottom: .35rem solid var(--c); overflow: hidden; }
+.woerter button.fehlt { background: #b4b5bd; color: #55505f; }
+.woerter button.jetzt { background: var(--c); }
+
+/* Mischpult: Stile als Kippschalter, darunter die Drum-Maschine mit Leuchtfeldern */
+.stile { display: grid; grid-template-columns: repeat(5, 1fr); gap: .45rem .3rem; }
+.stile button { font-size: .8rem; min-height: 2.2rem; padding: .15rem; }
+.stile button.gewaehlt { background: var(--dunkel); color: var(--bernstein); }
+.akkorde { display: grid; grid-template-columns: repeat(3, 1fr); gap: .45rem .3rem; }
+.akkorde button { font-size: .85rem; min-height: 2.3rem; padding: .1rem; text-transform: none; }
+.akkorde button small { display: block; font: 600 .6rem/1.2 system-ui, sans-serif; opacity: .65; }
+.akkorde button.gewaehlt, .werte button.gewaehlt, .takt.gewaehlt { background: var(--dunkel); color: var(--bernstein); }
+.takte, .werte { display: grid; grid-template-columns: repeat(5, 1fr); gap: .3rem; }
+.takt.spielt { outline: 3px solid var(--bernstein); }
+.werte button { text-transform: none; }
+.chor { --c: #ff9ecb; }
+.spur .feld.halt { background: color-mix(in srgb, var(--c) 45%, #3b3747); margin-left: -2px; border-radius: 0; }
+.spur .feld.leise { opacity: .55; }
+.pult { var(--dunkel); border: 3px solid var(--tinte); border-radius: .7rem; padding: .4rem; display: grid; gap: 3px; }
+.spur { display: grid; grid-template-columns: 6.6rem repeat(16, minmax(0, 1fr)); gap: 2px; align-items: stretch; }
+.spur button { min-height: 1.9rem; border-radius: .2rem; padding: 0; border: 0; box-shadow: none; transform: none; }
+.spur .name { font-size: .85rem; padding: 0 .2rem; background: var(--hell); border-left: .35rem solid var(--c); overflow: hidden; white-space: nowrap; }
+.spur .feld { background: #3b3747; box-shadow: inset 0 -.2rem 0 rgba(0,0,0,.35); }
+.spur .feld:nth-child(4n+2) { margin-left: 3px; }
+.spur .feld.an { background: var(--c); box-shadow: 0 0 .35rem var(--c), inset 0 -.2rem 0 rgba(0,0,0,.25); }
+.spur .feld.lauf { filter: brightness(1.8); outline: 1px solid var(--hell); }
+.spur.aus { opacity: .35; }
+@media (max-width: 34rem) {
+  .geraet { padding: .5rem; gap: .6rem; }
+  .spur { grid-template-columns: 4.4rem repeat(16, minmax(0, 1fr)); gap: 1px; } .spur .name { font-size: .7rem; } .spur .feld:nth-child(4n+2) { margin-left: 2px; }
+  .pult { padding: .25rem; }
+  .kopf .lautsprecher { width: 2.7rem; }
+}
+
+#menue { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; background: rgba(20, 10, 35, .8); padding: 1rem; }
+#menue > div { width: min(21rem, 100%); max-height: 100%; overflow: auto; display: grid; gap: .7rem; background: var(--silber); border: 3px solid var(--tinte); border-radius: 1rem; padding: 1rem 1rem 1.2rem; }
+#ampel { position: fixed; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; padding: 1rem; text-align: center; }
+#ampel.warte { background: #ffc21a; }
+#ampel.los { background: #16c23f; animation: los .25s ease-out; }
+#ampel > * { width: min(30rem, 100%); }
+#ampel .lampe { width: 9rem; height: 9rem; border-radius: 50%; border: .5rem solid var(--tinte); background: var(--hell); display: grid; place-items: center; font-size: 4rem; }
+#ampel.los .lampe { animation: puls .8s ease-in-out infinite; }
+#ampel .mass { height: 9rem; }
+#ampel .zeit { font: 900 2.4rem/1 var(--digital); }
+#ampel .ruf { font: 900 min(4.5rem, 14vw)/1 var(--fett); text-transform: uppercase; }
+@keyframes los { from { transform: scale(1.15); } }
+@keyframes puls { 50% { box-shadow: 0 0 0 1.2rem rgba(255,255,255,.55); } }
+.tafel { background: var(--dunkel); color: var(--hell); border: 3px solid var(--tinte); border-radius: .7rem; padding: .5rem .7rem; display: grid; gap: .2rem; }
+.regler { display: grid; grid-template-columns: 8.5rem 1fr 2.8rem; gap: .5rem; align-items: center; font-size: .85rem; min-height: 2.2rem; }
+.regler input { width: 100%; accent-color: var(--bernstein); touch-action: pan-y; }
+.regler b { font-family: var(--digital); color: var(--bernstein); text-align: right; }
+textarea { width: 100%; font: .75rem/1.35 var(--digital); border: 3px solid var(--tinte); border-radius: .5rem; padding: .4rem; user-select: text; -webkit-user-select: text; }
+.befund.gut { background: #16c23f; }
+.befund { background: #ff8a2a; color: var(--tinte); border: 3px solid var(--tinte); border-radius: .6rem; padding: .3rem; text-align: center; font: 900 2.6rem/1.1 var(--fett); text-transform: uppercase; }
+body.bild #app { max-width: none; justify-content: flex-start; padding: 4vh 4vw 0; }
+body.bild .geraet { padding: 4vw; gap: 4vh; border-radius: 6vw; border-width: .8vw; }
+body.bild .front { flex-wrap: wrap; row-gap: 4vh; }
+body.bild .logo { order: -1; width: 100%; text-align: center; font-size: 22vw; }
+body.bild .front .lautsprecher { flex: none; width: 32vw; border-width: .8vw; }
+body.bild .pegelbild { height: 11vh; gap: 1.2vw; padding: 1.5vw; } body.bild .pegelbild i { max-width: none; }
+@media (prefers-reduced-motion: reduce) { .wumm .lautsprecher, #ampel.los, #ampel.los .lampe { animation: none; } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+// Beat Boxer: Das Spiel gibt Wörter vor, du sprichst sie ein, und aus deiner Aussprache wird ein Beat-Loop.
+// Jedes Wort hat eine Rolle im Schlagzeug, ausgesucht nach seinem Klang: B und P wummern (Kick), „sch“ und „k“ knallen
+// (Snare), „s“ und „z“ zischen (Hi-Hat). Die Aufnahmen bleiben gespeichert, nur auf diesem Gerät.
+// Bedienung: antippen, oder Steuerkreuz/Pfeiltasten und A. B geht zurück, START, Esc oder ☰ öffnen das Menü.
+
+const ROLLEN = { kick: 'Kick', bass: 'Bass', snare: 'Snare', klatsch: 'Klatsch', hat: 'Hi-Hat', perc: 'Percussion', stimme: 'Stimme', chor: 'Chor' };
+// Je Thema 10 Wörter mit ihrer Rolle. Wann sie drankommen, bestimmt der Beat-Stil.
+const THEMEN = [
+  ['Esszimmer', 'Brot Bank Tisch Glas Sitz Salz Gabel Tasse Teller Soße'],
+  ['Küche', 'Topf Butter Pfeffer Quark Zimt Essig Kelle Deckel Paprika Nudel'],
+  ['Baustelle', 'Bagger Beton Klotz Blech Kies Zange Hacke Dübel Latte Kran'],
+  ['Büro', 'Buch Pult Tacker Klick Stift Notiz Taste Akte Ticket Boss'],
+  ['Zoo', 'Büffel Panda Katze Kakadu Spatz Zebra Otter Gecko Tiger Uhu'],
+].map(([name, w]) => ({ name, woerter: w.split(' ').map((wort, i) => [wort, ['kick', 'bass', 'snare', 'klatsch', 'hat', 'hat', 'perc', 'perc', 'perc', 'stimme'][i]]) }));
+
+// Zehn Beat-Stile über je vier Takte mit 16 Sechzehnteln. Zeichen: X betont, x normal, o leise, - Note halten, . Pause.
+// Beim Bass zusätzlich ^ eine Oktave höher und 5 die Quinte. „chor“ hat zwei Flächenstimmen und eine bewegte dritte.
+// So kommen Ganze, Halbe, Viertel, Achtel und Sechzehntel vor.
+const G = 'x---------------', H = 'x-------x-------', V = 'x---x---x---x---', A = 'x-x-x-x-x-x-x-x-', Z = 'xxxxxxxxxxxxxxxx', P = '................';
+const STILE = [
+  { name: 'Boom Bap', tempo: 90, swing: .2, grund: 0, akkorde: 1,
+    kick: ['X......x..X.....', 'X.x.......X..x..', 'X......x..X.....', 'X.x....x..X...x.'],
+    bass: ['X-----.x..X---..', 'X-------..x-5-..', 'X-----.x..X---..', 'X---..x-5---^-x-'],
+    snare: ['....X.......X...', '....X.......X...', '....X.......X...', '....X.......X.oo'],
+    klatsch: [P, '............x...', P, '....x.......x...'],
+    hat: [['X.x.X.x.X.x.X.x.', 'X.x.X.x.X.x.X.x.', 'X.x.X.x.X.x.X.x.', 'X.x.X.x.X.x.X.xx'], [P, '.......o........', P, '.......o......o.']],
+    perc: [['...x......x.....', '...x............', '...x......x.....', '...x............'], [P, '.........x.x....', P, '.........x.x....'], [P, P, P, '............x.xx']],
+    stimme: ['x-------........', P, 'x---............', P],
+    chor: [[G, G, G, H], [H, H, H, V], ['..x-..x-..x-..x-', '..x-..x-..x-x-x-', '..x-..x-..x-..x-', V]] },
+  { name: 'Trap', tempo: 72, swing: 0, grund: 5, akkorde: 1,
+    kick: ['X......x.x......', 'X.........x..x..', 'X......x.x......', 'X..x......X.x...'],
+    bass: ['X-----.X-X------', 'X---------x--x--', 'X-----.X-X------', 'X--x------X-^---'],
+    snare: ['........X.......', '........X.......', '........X.......', '........X.....xx'],
+    klatsch: ['........X.......', '........X.......', '........X.......', '........X.......'],
+    hat: [['x.x.x.x.x.x.xxxx', 'x.x.xxx.x.x.x.x.', 'x.x.x.x.x.x.xxxx', 'x.x.x.x.xxxxxxxx'], ['..............x-', P, '..............x-', P]],
+    perc: [['...x..x.........', P, '...x..x.........', P], [P, '...........x.x..', P, '...........x.x..'], [P, P, P, '....x...........']],
+    stimme: ['x-------........', P, P, P],
+    chor: [[G, G, G, G], [G, G, H, H], ['x-----x-----x---', 'x-----x-----x-x-', 'x-----x-----x---', 'x---x---x-x-xxxx']] },
+  { name: 'House', tempo: 122, swing: .06, grund: 7, akkorde: 0,
+    kick: ['X...X...X...X...', 'X...X...X...X...', 'X...X...X...X...', 'X...X...X...X.X.'],
+    bass: ['..x-..x-..x-..x-', '..x-..x-..x-.x^-', '..x-..x-..x-..x-', '..x-..x-..5-.x^x'],
+    snare: [P, P, P, '..........x.x.xx'],
+    klatsch: ['....X.......X...', '....X.......X...', '....X.......X...', '....X.......X...'],
+    hat: [['..X-..X-..X-..X-', '..X-..X-..X-..X-', '..X-..X-..X-..X-', '..X-..X-..X-..X-'], ['oo.ooo.ooo.ooo.o', 'oo.ooo.ooo.ooo.o', 'oo.ooo.ooo.ooo.o', 'oo.ooo.ooo.ooxox']],
+    perc: [['...x......x.....', '...x......x.....', '...x......x.....', '...x............'], [P, '.......x......x.', P, '.......x......x.'], [P, P, P, '........x.x.x.xx']],
+    stimme: ['x---............', P, 'x---............', P],
+    chor: [[H, H, H, H], ['..x-..x-..x-..x-', '..x-..x-..x-..x-', '..x-..x-..x-..x-', '..x-..x-..x-x-x-'], ['x..x..x.x..x..x.', 'x..x..x.x..x..x.', 'x..x..x.x..x..x.', 'x..x..x.x.x.xxxx']] },
+  { name: 'Techno', tempo: 130, swing: 0, grund: 2, akkorde: 7,
+    kick: ['X...X...X...X...', 'X...X...X...X...', 'X...X...X...X...', 'X...X...X...X...'],
+    bass: ['.xxx.xxx.xxx.xxx', '.xxx.xxx.xxx.xx^', '.xxx.xxx.xxx.xxx', '.xxx.xxx.xx^.x^x'],
+    snare: [P, P, P, '........x.x.xxxx'],
+    klatsch: ['....x.......x...', '....x.......x...', '....x.......x...', '....x.......x...'],
+    hat: [['..X...X...X...X.', '..X...X...X...X.', '..X...X...X...X.', '..X...X...X...X.'], ['xo.oxo.oxo.oxo.o', 'xo.oxo.oxo.oxo.o', 'xo.oxo.oxo.oxo.o', 'xo.oxo.oxo.oxoxx']],
+    perc: [['...x..x....x....', '...x..x....x....', '...x..x....x....', '...x..x....x.x..'], [P, '..........x..x..', P, '..........x..x..'], [P, P, P, '..............xx']],
+    stimme: [P, '........x-------', P, P],
+    chor: [[G, G, G, G], [G, G, A, A], ['x.x..x.x..x..x..', 'x.x..x.x..x..x..', 'x.x..x.x..x..x..', Z]] },
+  { name: 'Rock', tempo: 104, swing: 0, grund: 4, akkorde: 0,
+    kick: ['X.......X.x.....', 'X.x.....X.......', 'X.......X.x.....', 'X.x.....X.X...X.'],
+    bass: ['x-x-x-x-x-x-x-x-', 'x-x-x-x-x-x-5-5-', 'x-x-x-x-x-x-x-x-', 'x-x-x-x-5-5-^-^-'],
+    snare: ['....X.......X...', '....X.......X...', '....X.......X...', '....X...xxxxX.X.'],
+    klatsch: [P, P, P, '............X...'],
+    hat: [['X.x.X.x.X.x.X.x.', 'X.x.X.x.X.x.X.x.', 'X.x.X.x.X.x.X.x.', 'X.x.X.x.........'], [P, P, P, '..............x-']],
+    perc: [[P, '...........x....', P, '...........x....'], [P, '.......x........', P, P], [P, P, P, '..........xx....']],
+    stimme: ['x-------........', P, 'x-------........', P],
+    chor: [[G, G, G, H], [H, H, H, V], [V, V, V, A]] },
+  { name: 'Funk', tempo: 100, swing: .12, grund: 2, akkorde: 3,
+    kick: ['X.x.......x..x..', '..x.....X.x.....', 'X.x.......x..x..', 'X.x....x..x..x..'],
+    bass: ['X-.x..x.^.x-..5x', 'X-.x..x...^x.5x.', 'X-.x..x.^.x-..5x', 'X..x^.x.5.x.^x5x'],
+    snare: ['....X..o.o..X..o', '....X..o.o..X.o.', '....X..o.o..X..o', '....X..o.oo.Xxxx'],
+    klatsch: [P, '....x.......x...', P, '....x.......x...'],
+    hat: [['XoxoXoxoXoxoXoxo', 'XoxoXoxoXoxoXoxo', 'XoxoXoxoXoxoXoxo', 'XoxoXoxoXoxoXo..'], [P, '..............x-', P, '..............x-']],
+    perc: [['...x......x...x.', '...x......x.....', '...x......x...x.', '...x............'], [P, '......x..x......', P, '......x..x......'], [P, P, P, '..........x.xx..']],
+    stimme: ['x---............', P, P, P],
+    chor: [[H, H, H, H], ['...x..x-....x...', '...x..x-....x-x-', '...x..x-....x...', '...x..x-..x.x.xx'], ['x.xx..x...x.xx..', 'x.xx..x...x.xx..', 'x.xx..x...x.xx..', 'x.xx..x.xxxx....']] },
+  { name: 'Reggaeton', tempo: 94, swing: 0, grund: 9, akkorde: 1,
+    kick: ['X...X...X...X...', 'X...X...X...X...', 'X...X...X...X...', 'X...X...X...X...'],
+    bass: ['X--...x-X--...x-', 'X--...x-X--...5-', 'X--...x-X--...x-', 'X--...x-X-x-5-^-'],
+    snare: ['...x..X....x..X.', '...x..X....x..X.', '...x..X....x..X.', '...x..X....xx.Xx'],
+    klatsch: [P, '......x.......x.', P, '......x.......x.'],
+    hat: [['..x...x...x...x.', '..x...x...x...x.', '..x...x...x...x.', '..x...x...x.x.x.'], [P, '.o.......o......', P, '.o.......o......']],
+    perc: [['.....x..........', '.....x.......x..', '.....x..........', '.....x.......x..'], [P, '........x.......', P, '........x.......'], [P, P, P, '..............xx']],
+    stimme: ['x---............', P, 'x---............', P],
+    chor: [[H, H, H, H], [V, V, V, V], ['x..x..x.x..x..x.', 'x..x..x.x..x..x.', 'x..x..x.x..x..x.', A]] },
+  { name: 'Drum & Bass', tempo: 168, swing: 0, grund: 5, akkorde: 7,
+    kick: ['X.........X.....', 'X.x.......X.....', 'X.........X.....', '..X.......Xx....'],
+    bass: ['X-------X-----x-', 'X-----------5---', 'X-------X-----x-', 'X---^---5---x-x-'],
+    snare: ['....X.......X...', '....X.......X...', '....X.......X...', '....X.......X.xx'],
+    klatsch: ['.......o.o......', '.......o.o.....o', '.......o.o......', '.......o.o.....o'],
+    hat: [['X.x.X.x.X.x.X.x.', 'X.x.X.x.X.x.X.x.', 'X.x.X.x.X.x.X.x.', 'X.x.X.x.X.x.X.x.'], ['...............x', P, '...............x', '.............x.x']],
+    perc: [['..x.............', '..x.............', '..x.............', '..x.............'], [P, '...........x....', P, '...........x....'], [P, P, P, '.............x..']],
+    stimme: ['x---------------', P, P, P],
+    chor: [[G, G, G, G], [G, G, G, H], [V, V, V, A]] },
+  { name: 'Lo-Fi', tempo: 74, swing: .24, grund: 3, akkorde: 2,
+    kick: ['X......x..x.....', 'X.........x.....', 'X......x..x.....', 'X.....x...x..x..'],
+    bass: ['X-----------5---', 'X-------x---....', 'X-----------5---', 'X-------5---^---'],
+    snare: ['....x.......x...', '....x.......x...', '....x.......x...', '....x.......x..o'],
+    klatsch: [P, '...........o....', P, '...........o....'],
+    hat: [['x.o.x.o.x.o.x.o.', 'x.o.x.o.x.o.x.o.', 'x.o.x.o.x.o.x.o.', 'x.o.x.o.x.o.x.oo'], [P, '......o.......o.', P, '......o.......o.']],
+    perc: [['..x.............', P, '..x.............', P], [P, '.........x......', P, '.........x......'], [P, P, P, '..............x.']],
+    stimme: ['x-------........', P, P, P],
+    chor: [[G, G, G, G], [H, H, H, H], ['x---..x-x---..x-', 'x---..x-x---....', 'x---..x-x---..x-', 'x-x-x-..x---x---']] },
+  { name: 'Disco', tempo: 116, swing: 0, grund: 0, akkorde: 2,
+    kick: ['X...X...X...X...', 'X...X...X...X...', 'X...X...X...X...', 'X...X...X...X...'],
+    bass: ['x.^.x.^.x.^.x.^.', 'x.^.x.^.x.^.5.^.', 'x.^.x.^.x.^.x.^.', 'x.^.x.^.5.5.^x^x'],
+    snare: ['....X.......X...', '....X.......X...', '....X.......X...', '....X.......X.xx'],
+    klatsch: ['....x.......x...', '....x.......x..x', '....x.......x...', '....x.......x..x'],
+    hat: [['..X-..X-..X-..X-', '..X-..X-..X-..X-', '..X-..X-..X-..X-', '..X-..X-..X-..X-'], ['xo.oxo.oxo.oxo.o', 'xo.oxo.oxo.oxo.o', 'xo.oxo.oxo.oxo.o', 'xo.oxo.oxo.oxooo']],
+    perc: [['.......x........', '.......x.......x', '.......x........', '.......x.......x'], [P, '...x.......x....', P, '...x.......x....'], [P, P, P, '..........x.x.x.']],
+    stimme: ['x---............', P, 'x---............', P],
+    chor: [[G, G, G, G], ['x-----x-x-----x-', 'x-----x-x-----x-', 'x-----x-x-----x-', V], ['..x-x-..x-x-..x-', '..x-x-..x-x-..x-', '..x-x-..x-x-..x-', 'x-x-x-x-xxxxxxxx']] },
+];
+
+// Akkordfolgen, ein Akkord je Takt. Stufe: [Halbtöne über dem Grundton, Moll]
+const STUFE = { I: [0, false], IV: [5, false], V: [7, false], vi: [9, true] };
+const AKKORDE = ['I V vi IV', 'vi IV I V', 'I vi IV V', 'I IV V V', 'vi IV V V', 'I vi IV IV', 'I I IV IV', 'vi vi V V', 'vi IV vi IV'].map((t) => t.split(' '));
+const NOTEN = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'B', 'H'];
+const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
+const KLAENGE = ['Wort', 'Mix', 'Drums'];   // wie stark die Stimme zum Schlagzeug verbogen wird
+
+const app = document.getElementById('app');
+let folge = 0, folgeFest = false, seite = 0, folgen = true, wert = 1, chor = [], tuning = true, stil = STILE[0], szene = 'titel', thema = null, spuren = [], nr = 0, klang = 1, tempo = 100, hinweis = '';
+let aufn = null, laeuft = false, menue = false, fokus = 0, knoepfe = [];
+
+// ---------- Mischwerte: im Mischlabor verstellbar ----------
+// STANDARD ist der Klang des Spiels. Je Rolle kommen die Werte zum Equalizer oben dazu (0 bzw. 1 heißt: wie eingebaut).
+const ROLLENWERTE = { laut: 1, laenge: 1, hoehe: 1, tiefen: 0, bauch: 0, praesenz: 0, glanz: 0, unterlage: 1 };
+const STANDARD = {
+  summe: { laut: .5, matsch: -5, praesenz: 2.5, glanz: 4, kompressor: -16, ducken: .65, saettigung: 1.7 },
+  ...Object.fromEntries(Object.keys(ROLLEN).map((r) => [r, { ...ROLLENWERTE }])),
+};
+const kopie = (x) => JSON.parse(JSON.stringify(x));
+// Nur bekannte Zahlen übernehmen, alles andere bleibt Standard
+function mischung(aus) {
+  const m = kopie(STANDARD);
+  for (const g in m) for (const k in m[g]) if (Number.isFinite(aus?.[g]?.[k])) m[g][k] = aus[g][k];
+  return m;
+}
+let MIX = mischung(), vergleich = false, solo = false, laborGruppe = 'summe';
+try { MIX = mischung(JSON.parse(localStorage.getItem('mix'))); } catch { /* erster Start */ }
+const merke = () => { try { localStorage.setItem('mix', JSON.stringify(MIX)); } catch { /* voll */ } };
+const werte = (g) => (vergleich ? STANDARD : MIX)[g];
+// Regler: [Schlüssel, Name, von, bis, Schritt]
+const REGLER_SUMME = [['laut', 'Lautstärke', .1, 1, .05], ['matsch', 'Matsch (300 Hz)', -15, 6, .5], ['praesenz', 'Präsenz (3 kHz)', -6, 12, .5], ['glanz', 'Glanz (9 kHz)', -6, 12, .5],
+  ['kompressor', 'Kompressor ab (dB)', -36, 0, 1], ['ducken', 'Ducken zur Kick', 0, 1, .05], ['saettigung', 'Sättigung', .5, 4, .1]];
+const REGLER_ROLLE = [['laut', 'Lautstärke', 0, 2.5, .05], ['laenge', 'Länge', .4, 2.5, .05], ['hoehe', 'Tonhöhe', .7, 1.4, .02], ['tiefen', 'Tiefen (120 Hz)', -15, 15, .5],
+  ['bauch', 'Bauch (400 Hz)', -15, 15, .5], ['praesenz', 'Präsenz (3 kHz)', -15, 15, .5], ['glanz', 'Glanz (8 kHz)', -15, 15, .5], ['unterlage', 'Synth darunter', 0, 3, .1]];
+
+// ---------- Aufnahmen auf dem Gerät behalten ----------
+let datenbank = null;
+function lager() {
+  return (datenbank ||= new Promise((ok, nein) => {
+    const q = indexedDB.open('comsole-beat-boxer', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('woerter');
+    q.onsuccess = () => ok(q.result); q.onerror = () => nein(q.error);
+  }));
+}
+async function bewahre(schluessel, sp) {
+  try { (await lager()).transaction('woerter', 'readwrite').objectStore('woerter').put({ rate: sp.ton.sampleRate, daten: sp.ton.getChannelData(0).slice(), anschlag: sp.anschlag }, schluessel); } catch { /* ohne Speicher geht es auch */ }
+}
+async function hole(schluessel) {
+  try {
+    const q = (await lager()).transaction('woerter').objectStore('woerter').get(schluessel);
+    return await new Promise((ok) => { q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); });
+  } catch { return null; }
+}
+async function vergiss() { try { (await lager()).transaction('woerter', 'readwrite').objectStore('woerter').clear(); } catch { /* egal */ } }
+async function ladeWoerter() {
+  const meine = spuren;
+  if (!audio()) return;
+  let neu = false;
+  for (const sp of meine) {
+    const a = await hole(`${thema.name}/${sp.wort}`);
+    if (!a || spuren !== meine || sp.ton) continue;
+    sp.ton = ac.createBuffer(1, a.daten.length, a.rate); sp.ton.getChannelData(0).set(a.daten);
+    sp.anschlag = findeAnschlag(a.daten, a.rate, sp.rolle); neu = true;
+  }
+  if (!neu || spuren !== meine || aufn) return;
+  const fehlt = spuren.findIndex((x) => !x.ton);
+  if (fehlt < 0) szene = 'mischen'; else nr = fehlt;
+  zeige();
+}
+
+// ---------- Ton ----------
+let ac = null, summe = null, rauschen = null;
+function audio() {
+  try {
+    if (!ac) {
+      const K = window.AudioContext || window.webkitAudioContext;
+      if (!K) return null;
+      ac = new K();
+      rauschen = ac.createBuffer(1, Math.round(ac.sampleRate * 0.3), ac.sampleRate);
+      const r = rauschen.getChannelData(0);
+      for (let i = 0; i < r.length; i++) r[i] = Math.random() * 2 - 1;
+    }
+    if (ac.state === 'suspended' && !window.CoMsoleSpiel) ac.resume().catch(() => {});
+  } catch { /* kein Ton */ }
+  return ac;
+}
+addEventListener('pointerdown', audio);
+addEventListener('keydown', audio);
+async function tonLaeuft() {
+  if (!audio()) return false;
+  for (let i = 0; i < 10 && ac.state !== 'running'; i++) await new Promise((r) => setTimeout(r, 50));
+  return ac.state === 'running';
+}
+const TON_AUS = 'Der Ton ist aus. Bitte im Pause-Menü einschalten.';
+
+// Die Tonausgabe gibt es nur, solange der Beat läuft. Beim Aufnehmen hängt wie bei Wort-Trow nichts am Ausgang,
+// sonst verweigert iOS womöglich das Mikrofon.
+// Die Summe: Matsch um 300 Hz raus, Präsenz und Glanz rein, dann Kompressor (lässt die Anschläge durch) und eine
+// weiche Sättigung, die den Mix laut und knackig macht. Alles außer der Kick läuft durch „duck“ und macht ihr Platz.
+let duck = null;
+function bauSumme() {
+  const w = werte('summe');
+  summe = ac.createGain(); summe.gain.value = w.laut;
+  duck = ac.createGain(); duck.connect(summe);
+  let ende = summe;
+  const haenge = (n) => { ende.connect(n); ende = n; return n; };
+  for (const [typ, f, q, db] of [['highpass', 32, .7], ['peaking', 320, .9, w.matsch], ['peaking', 3200, .8, w.praesenz], ['highshelf', 9000, 1, w.glanz]]) {
+    const b = haenge(ac.createBiquadFilter()); b.type = typ; b.frequency.value = f; b.Q.value = q; b.gain.value = db || 0;
+  }
+  const k = haenge(ac.createDynamicsCompressor());
+  k.threshold.value = w.kompressor; k.knee.value = 8; k.ratio.value = 3.5; k.attack.value = 0.012; k.release.value = 0.11;
+  const saettigung = haenge(ac.createWaveShaper()), kurve = new Float32Array(1024);
+  for (let i = 0; i < 1024; i++) kurve[i] = Math.tanh((i / 511.5 - 1) * w.saettigung) / Math.tanh(w.saettigung) * 0.92;
+  saettigung.curve = kurve;
+  ende.connect(ac.destination);
+  // Ein kurzer Hallraum für Chor, Snare und Klatschen
+  const raum = ac.createConvolver(), laenge = Math.round(ac.sampleRate * 1.4), antwort = ac.createBuffer(2, laenge, ac.sampleRate);
+  for (let c = 0; c < 2; c++) { const x = antwort.getChannelData(c); for (let i = 0; i < laenge; i++) x[i] = (Math.random() * 2 - 1) * (1 - i / laenge) ** 3; }
+  raum.buffer = antwort;
+  const hoch = ac.createBiquadFilter(); hoch.type = 'highpass'; hoch.frequency.value = 500;
+  summe.hall = ac.createGain(); summe.hall.gain.value = .5; summe.hall.connect(hoch); hoch.connect(raum); raum.connect(duck);
+  summe.ausgang = ende;
+}
+
+function neueSumme() {
+  if (!summe) return;
+  const alt = summe; bauSumme(); alt.ausgang.disconnect();
+  for (const sp of spuren) sp.laufend = null;
+}
+
+// ---------- Autotune ----------
+// Die Tonhöhe der Stimme messen (alle 10 ms) und jede Schwingung im Takt des Zieltons neu setzen. Zischlaute und
+// Knalllaute bleiben, wie sie sind. Die Länge des Wortes ändert sich nicht.
+function tonhoehen(d, rate) {
+  const hop = Math.round(rate * 0.01), fenster = Math.round(rate * 0.03), von = Math.floor(rate / 420), bis = Math.ceil(rate / 75);
+  const perioden = [];
+  for (let a = 0; a < d.length; a += hop) {
+    const werte = [];
+    let best = 0;
+    for (let lag = von; lag <= bis; lag++) {
+      let x = 0, p = 0, q = 0;
+      for (let i = a; i < a + fenster && i + lag < d.length; i += 2) { x += d[i] * d[i + lag]; p += d[i] * d[i]; q += d[i + lag] * d[i + lag]; }
+      const w = p > 1e-3 && q > 1e-3 ? x / Math.sqrt(p * q) : 0;
+      werte.push(w); if (w > best) best = w;
+    }
+    // Die erste gute Spitze nehmen, sonst rutscht die Messung eine Oktave tiefer
+    let k = werte.findIndex((w) => w > best * 0.9);
+    while (k >= 0 && k + 1 < werte.length && werte[k + 1] > werte[k]) k++;
+    perioden.push(best > 0.55 && k >= 0 ? von + k : 0);
+  }
+  return { hop, perioden };
+}
+// Den Zielton in die Oktave legen, die der eigenen Stimme am nächsten ist
+function zielton(f, eigen) {
+  while (f < eigen / Math.SQRT2) f *= 2;
+  while (f > eigen * Math.SQRT2) f /= 2;
+  return f;
+}
+function autotune(ton, f) {
+  const d = ton.getChannelData(0), rate = ton.sampleRate;
+  const { hop, perioden } = tonhoehen(d, rate);
+  const stimmhaft = perioden.filter(Boolean).sort((a, b) => a - b);
+  if (stimmhaft.length < 3) return ton;
+  const ziel = zielton(f, rate / stimmhaft[stimmhaft.length >> 1]);
+  const periode = (i) => perioden[Math.min(perioden.length - 1, Math.floor(i / hop))];
+  const leer = Math.round(rate * 0.008);
+  const marken = [];
+  for (let m = 0; m < d.length;) {
+    const P = periode(m);
+    let wo = Math.round(m);
+    if (P) {
+      const um = Math.round(P * (marken.length && periode(marken[marken.length - 1]) ? 0.15 : 0.5));
+      for (let i = Math.max(0, Math.round(m) - um); i <= Math.round(m) + um && i < d.length; i++) if (d[i] > (d[wo] ?? -9)) wo = i;
+    }
+    marken.push(wo);
+    m = wo + (P || leer);
+  }
+  const neu = ac.createBuffer(1, d.length, rate), z = neu.getChannelData(0), g = new Float32Array(d.length);
+  for (let t = 0, k = 0; t < d.length;) {
+    while (k + 1 < marken.length && Math.abs(marken[k + 1] - t) <= Math.abs(marken[k] - t)) k++;
+    const a = marken[k], P = periode(a), halb = P || leer, mitte = Math.round(t);
+    for (let i = -halb; i < halb; i++) {
+      if (a + i < 0 || a + i >= d.length || mitte + i < 0 || mitte + i >= d.length) continue;
+      const f = 0.5 + 0.5 * Math.cos(Math.PI * i / halb);
+      z[mitte + i] += d[a + i] * f; g[mitte + i] += f;
+    }
+    t += P ? rate / ziel : leer;
+  }
+  for (let i = 0; i < d.length; i++) if (g[i] > 0.35) z[i] /= g[i];
+  return neu;
+}
+
+// Die Stelle im Wort, an der der Vokal klingt: aus ihren Schwingungen wird ein beliebig langer Ton
+function vokal(ton) {
+  const d = ton.getChannelData(0), rate = ton.sampleRate;
+  const { hop, perioden } = tonhoehen(d, rate);
+  let von = 0, bis = 0;
+  for (let i = 0; i < perioden.length; i++) {
+    if (!perioden[i]) continue;
+    let j = i;
+    while (j + 1 < perioden.length && perioden[j + 1] && Math.abs(perioden[j + 1] - perioden[i]) < perioden[i] * .25) j++;
+    if (j - i > bis - von) { von = i; bis = j; }
+    i = j;
+  }
+  let P = perioden[(von + bis) >> 1], va = von * hop, vb = (bis + 1) * hop;
+  if (!P || bis - von < 2) {   // kein klarer Vokal: das lauteste Stück nehmen
+    let beste = 0;
+    for (let a = 0; a + hop * 6 < d.length; a += hop) { let q = 0; for (let j = a; j < a + hop * 6; j += 4) q += d[j] * d[j]; if (q > beste) { beste = q; va = a; } }
+    vb = va + hop * 6; P = Math.round(rate / 140);
+  }
+  const marken = [];
+  for (let m = Math.max(va, P); m < Math.min(vb, d.length - P);) {
+    let wo = Math.round(m);
+    const um = Math.round(P * (marken.length ? .15 : .5));
+    for (let i = Math.round(m) - um; i <= Math.round(m) + um; i++) if (d[i] > d[wo]) wo = i;
+    marken.push(wo); m = wo + P;
+  }
+  if (!marken.length) marken.push(Math.min(P, d.length >> 1));
+  return { va: marken[0], marken, P };
+}
+// Das Wort auf einer Tonhöhe singen: erst sein Anlaut, dann der Vokal so lange wie nötig, mit leichtem Vibrato
+function singe(ton, v, f, dauer) {
+  const d = ton.getChannelData(0), rate = ton.sampleRate, { marken, P } = v;
+  const vor = Math.min(v.va, Math.round(rate * .12)), m = vor + Math.round(rate * (dauer + .08));
+  const neu = ac.createBuffer(1, m, rate), z = neu.getChannelData(0), g = new Float32Array(m);
+  const blende = Math.round(rate * .012);
+  for (let i = 0; i < vor + blende && i < m; i++) {
+    const w = Math.min(1, i / (rate * .004), (vor + blende - i) / blende);
+    z[i] = (d[v.va - vor + i] || 0) * w; g[i] = w;
+  }
+  for (let t = vor, k = 0, richtung = 1; t < m;) {
+    const a = marken[k], mitte = Math.round(t);
+    for (let i = -P; i < P; i++) {
+      if (a + i < 0 || a + i >= d.length || mitte + i < 0 || mitte + i >= m) continue;
+      const w = .5 + .5 * Math.cos(Math.PI * i / P);
+      z[mitte + i] += d[a + i] * w; g[mitte + i] += w;
+    }
+    const zeit = (t - vor) / rate;
+    t += rate / f / (1 + .007 * Math.min(1, zeit / .35) * Math.sin(2 * Math.PI * 5.3 * zeit));
+    if (marken.length > 1) { if (k + richtung < 0 || k + richtung >= marken.length) richtung = -richtung; k += richtung; }
+  }
+  let q = 0, n = 0;
+  for (let i = 0; i < m; i++) { if (g[i] > 1) z[i] /= g[i]; if (i > vor) { q += z[i] * z[i]; n++; } }
+  const laut = Math.min(4, .2 / Math.sqrt(q / Math.max(1, n) || 1));
+  for (let i = 0; i < m; i++) z[i] = Math.tanh(z[i] * laut) * Math.min(1, (m - 1 - i) / (rate * .08));
+  return { ton: neu, vorlauf: vor / rate };
+}
+
+// Ein Wort schneller machen, ohne dass die Stimme höher wird: kurze Stücke überlappend neu aneinandersetzen.
+// Jedes Stück wird dort abgeholt, wo es am besten an das vorige passt, sonst knattert es.
+function straffe(ton, faktor) {
+  const d = ton.getChannelData(0), rate = ton.sampleRate;
+  const stueck = Math.round(rate * 0.03), halb = stueck >> 1, such = Math.round(rate * 0.007);
+  const m = Math.max(stueck, Math.floor(d.length / faktor));
+  const neu = ac.createBuffer(1, m, rate), z = neu.getChannelData(0);
+  let vorher = 0;
+  for (let aus = 0, k = 0; aus + halb < m; aus += halb, k++) {
+    let ein = Math.round(aus * faktor);
+    if (k) {
+      let best = -Infinity, wo = ein;
+      for (let v = Math.max(0, ein - such); v <= ein + such && v + stueck < d.length; v += 4) {
+        let summeK = 0;
+        for (let i = 0; i < halb; i += 4) summeK += d[v + i] * d[vorher + halb + i];
+        if (summeK > best) { best = summeK; wo = v; }
+      }
+      ein = wo;
+    }
+    vorher = ein;
+    for (let i = 0; i < stueck && aus + i < m && ein + i < d.length; i++) {
+      const f = k === 0 && i < halb ? 1 : 0.5 - 0.5 * Math.cos(2 * Math.PI * i / stueck);
+      z[aus + i] += d[ein + i] * f;
+    }
+  }
+  return neu;
+}
+
+// Der Equalizer je Rolle: [Art, Frequenz, Güte, Anhebung in dB]. Wort = fast pur, Mix = Charakter, Drums = verfremdet.
+// Der Bereich um 1,5 bis 4 kHz trägt die Verständlichkeit und bleibt in Mix überall erhalten.
+const WORT_EQ = [['highpass', 80, .7], ['peaking', 3000, .8, 3]];
+const EQ = {
+  kick: [[['highpass', 38, .7], ['lowshelf', 110, 1, 7], ['peaking', 380, .9, -8], ['peaking', 3000, .9, 6], ['lowpass', 9000, .7]],
+    [['highpass', 40, .7], ['lowshelf', 110, 1, 10], ['lowpass', 900, .9]]],
+  bass: [[['highpass', 55, .7], ['lowshelf', 160, 1, 3], ['peaking', 400, 1, -6], ['peaking', 1600, 1, 4], ['lowpass', 4500, .7]],
+    [['highpass', 45, .7], ['lowshelf', 180, 1, 7], ['lowpass', 700, 1.4]]],
+  snare: [[['highpass', 220, .8], ['peaking', 500, 1, -4], ['peaking', 3400, .9, 7], ['highshelf', 8000, 1, 5]],
+    [['highpass', 500, .7], ['peaking', 2000, 1.2, 8], ['highshelf', 6000, 1, 6]]],
+  chor: [[['highpass', 190, .7], ['peaking', 450, 1, -3], ['peaking', 2600, .8, 2], ['lowpass', 7500, .7]],
+    [['highpass', 300, .7], ['lowpass', 3500, .7]]],
+  klatsch: [[['highpass', 600, .8], ['peaking', 2000, 1, 5], ['highshelf', 7000, 1, 6]],
+    [['highpass', 900, .8], ['peaking', 1400, 2, 9], ['highshelf', 6000, 1, 4]]],
+  hat: [[['highpass', 2200, .8], ['peaking', 4000, 1, 3], ['highshelf', 8000, 1, 9]],
+    [['highpass', 4500, .8], ['highshelf', 8000, 1, 8]]],
+  perc: [[['highpass', 450, .8], ['peaking', 1800, 1.2, 3], ['peaking', 4500, 1, 4]],
+    [['bandpass', 1400, 1.2]]],
+  stimme: [[['highpass', 180, .8], ['peaking', 400, 1, -5], ['peaking', 2800, .8, 5], ['highshelf', 9000, 1, 5]],
+    [['highpass', 250, .7], ['peaking', 1800, 1, 6], ['lowpass', 4500, .7]]],
+};
+// Tonhöhe und Tempo (nur ganz leicht, sonst versteht man nichts), längste Dauer in Sekunden, Lautstärke
+const SPIEL = { kick: [.94, .4, .8], bass: [1, 1, .6], snare: [1, .45, .8], klatsch: [1.04, .4, .5], hat: [1.06, .24, .32], perc: [1, .4, .5], stimme: [1, 1.2, .8], chor: [1, 1, .3] };
+const PLATZ = { kick: [0], bass: [0], snare: [0], klatsch: [-.35], hat: [.6, -.6], perc: [-.8, .8, .4], stimme: [0], chor: [-.6, .6, .15] };
+
+// ---------- Harmonie ----------
+const akkord = (takt) => { const [ab, moll] = STUFE[AKKORDE[folge][takt]]; return { grund: (stil.grund + ab) % 12, toene: [0, moll ? 3 : 4, 7], name: NOTEN[(stil.grund + ab) % 12] + (moll ? 'm' : '') }; };
+const folgenName = (nr2) => AKKORDE[nr2].map((st) => NOTEN[(stil.grund + STUFE[st][0]) % 12] + (STUFE[st][1] ? 'm' : '')).join(' ');
+const tief = (ton, ab) => ab + (((ton - ab) % 12) + 12) % 12;   // dieser Ton in der Oktave ab „ab“
+// Die drei Akkordtöne für den Chor, von unten nach oben
+const lage = (takt) => { const a = akkord(takt); return a.toene.map((x) => tief(a.grund + x, 52)).sort((p, q) => p - q); };
+
+const stumm = (sp) => !sp.an || (solo && szene === 'labor' && laborGruppe !== 'summe' && sp.rolle !== laborGruppe);
+const quelle = (c) => (spuren[c.quelle]?.ton ? spuren[c.quelle] : spuren.find((s) => s.ton));
+
+// Welchen gesungenen Ton braucht diese Note?
+function gesungen(sp, i, note) {
+  const q = sp.rolle === 'chor' ? quelle(sp) : sp;
+  if (!q?.ton) return null;
+  const takt = Math.floor(i / 16), schritt = 60 / tempo / 4;
+  let midi;
+  if (sp.rolle === 'chor') {
+    // Zwei Stimmen halten, die dritte wandert durch den Akkord
+    const toene = lage(takt);
+    midi = sp.nr < 2 ? toene[sp.nr] : toene[[2, 1, 0, 1][sp.muster.slice(takt * 16, i).filter(Boolean).length % 4]] + 12;
+  } else {
+    const a = akkord(takt);
+    midi = tief(a.grund + (note.ton === '5' ? 7 : 0), 40) + (note.ton === '^' ? 12 : 0);
+  }
+  const dauer = Math.max(.12, Math.min(note.l, 16) * schritt * werte(sp.rolle).laenge * (note.l > 1 ? .96 : 1.2));
+  const schluessel = `s${midi}d${dauer.toFixed(2)}`;
+  q.kurz.vokal ||= vokal(q.ton);
+  return { ...(q.kurz[schluessel] ||= singe(q.ton, q.kurz.vokal, hz(midi), dauer)), midi, dauer };
+}
+
+function ausgang(rolle, nr2) {
+  const raum = rolle === 'kick' ? summe : duck;
+  if (!ac.createStereoPanner) return raum;
+  const p = ac.createStereoPanner();
+  p.pan.value = PLATZ[rolle][nr2 % PLATZ[rolle].length]; p.connect(raum);
+  return p;
+}
+function filterkette(rolle, art, ziel) {
+  const w = werte(rolle);
+  const kette = [...(art ? EQ[rolle][art - 1] : WORT_EQ)];
+  for (const [typ, f, q, db] of [['lowshelf', 120, 1, w.tiefen], ['peaking', 400, 1, w.bauch], ['peaking', 3000, .9, w.praesenz], ['highshelf', 8000, 1, w.glanz]]) if (db) kette.push([typ, f, q, db]);
+  let ein = ziel;
+  for (let i = kette.length - 1; i >= 0; i--) {
+    const [typ, f, q, db] = kette[i];
+    const b = ac.createBiquadFilter();
+    b.type = typ; b.frequency.value = f; b.Q.value = q; b.gain.value = db || 0; b.connect(ein); ein = b;
+  }
+  return ein;
+}
+
+// Synthetisches Schlagzeug unter den Wörtern: Es trägt den Groove, die Wörter geben ihm den Charakter
+function schlagzeug(rolle, t, staerke, ziel, note) {
+  if (!staerke) return;
+  const ton = (form, f0, f1, pegel, lang, deckel) => {
+    const o = ac.createOscillator(), h = ac.createGain();
+    o.type = form; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + Math.min(.11, lang));
+    h.gain.setValueAtTime(0.0001, t); h.gain.linearRampToValueAtTime(pegel * staerke, t + .003); h.gain.exponentialRampToValueAtTime(.001, t + lang);
+    if (deckel) { const l = ac.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = deckel; o.connect(l).connect(h); } else o.connect(h);
+    h.connect(ziel); o.start(t); o.stop(t + lang + .02);
+  };
+  const zisch = (typ, f, pegel, lang, ab = 0) => {
+    const r = ac.createBufferSource(), h = ac.createGain(), b = ac.createBiquadFilter();
+    r.buffer = rauschen; b.type = typ; b.frequency.value = f; b.Q.value = .8;
+    h.gain.setValueAtTime(pegel * staerke, t + ab); h.gain.exponentialRampToValueAtTime(.001, t + ab + lang);
+    r.connect(b).connect(h); h.connect(ziel);
+    if (rolle === 'snare' || rolle === 'klatsch') h.connect(summe.hall);
+    r.start(t + ab, Math.random() * .1); r.stop(t + ab + lang + .02);
+  };
+  if (rolle === 'kick') { ton('sine', 155, 46, .9, .24); zisch('highpass', 3500, .12, .008); }
+  if (rolle === 'snare') { ton('triangle', 210, 170, .35, .09); zisch('bandpass', 2400, .55, .15); }
+  if (rolle === 'klatsch') [0, .011, .022].forEach((ab) => zisch('bandpass', 1500, .4, ab === .022 ? .12 : .012, ab));
+  if (rolle === 'hat') zisch('highpass', 8200, .26, note.l > 1 ? .2 : .035);
+}
+
+// Eine Note spielen, sodass das Wort mit seinem Anschlag auf den Zeitpunkt t fällt
+function spiele(sp, t, i, note) {
+  const art = klang, schritt = 60 / tempo / 4, rolle = sp.rolle, takt = Math.floor(i / 16);
+  const w = werte(rolle);
+  const [hoehe0, laengste0, laut0] = SPIEL[rolle];
+  const laut = laut0 * w.laut * note.v;
+  let ton, rate = 1, vorlauf, dauer;
+  if (rolle === 'bass' || rolle === 'chor') {
+    const g = gesungen(sp, i, note);
+    if (!g) return;
+    ton = g.ton; vorlauf = g.vorlauf; dauer = ton.duration;
+    // Bass: ein tiefer Ton darunter, damit es auch auf kleinen Lautsprechern trägt
+    if (rolle === 'bass' && art && w.unterlage) {
+      const o = ac.createOscillator(), h = ac.createGain(), l = ac.createBiquadFilter(), f = hz(tief(g.midi, 29));
+      o.type = 'sawtooth'; o.frequency.value = f; l.type = 'lowpass'; l.frequency.value = f * 4;
+      h.gain.setValueAtTime(.0001, t); h.gain.linearRampToValueAtTime(.26 * w.unterlage * note.v * w.laut, t + .008);
+      h.gain.setTargetAtTime(.0001, t + g.dauer * .7, g.dauer * .12);
+      o.connect(l).connect(h).connect(duck); o.start(t); o.stop(t + g.dauer + .1);
+    }
+  } else {
+    rate = art === 2 && rolle === 'hat' ? 1.3 * w.hoehe : art === 2 && rolle === 'kick' ? .82 * w.hoehe : hoehe0 * w.hoehe;
+    // Bis zur nächsten Note derselben Spur: die Hi-Hat muss in die Lücke passen
+    let luecke = 1;
+    while (luecke < 16 && !sp.muster[(i + luecke) % 64]) luecke++;
+    const laengste = laengste0 * w.laenge;
+    const grenze = rolle === 'hat' ? Math.min(laengste, Math.max(.18 * w.laenge, luecke * schritt * 1.15 * w.laenge)) : laengste;
+    const faktor = Math.round(Math.min(rolle === 'hat' ? 2 : 1.5, Math.max(1, sp.ton.duration / rate / grenze)) * 10) / 10;
+    let grund = sp.ton, marke = '';
+    if (tuning && art && (rolle === 'perc' || rolle === 'stimme')) {
+      const a = akkord(takt), midi = tief(a.grund + a.toene[rolle === 'perc' ? sp.nr % 3 : 0], 48);
+      marke = `a${midi}`;
+      grund = sp.kurz[marke] ||= autotune(sp.ton, hz(midi));
+    }
+    ton = faktor > 1 ? (sp.kurz[`${marke}x${faktor}`] ||= straffe(grund, faktor)) : grund;
+    vorlauf = sp.anschlag / faktor / rate; dauer = ton.duration / rate;
+  }
+  const von = Math.max(ac.currentTime, t - vorlauf);
+  const g = ac.createGain();
+  g.gain.setValueAtTime(.0001, von); g.gain.linearRampToValueAtTime(laut * 1.3, von + .004);
+  g.gain.setValueAtTime(laut * 1.3, von + Math.min(dauer * .5, vorlauf + .05));   // der Anschlag knallt
+  g.gain.linearRampToValueAtTime(laut, von + Math.min(dauer * .6, vorlauf + .1));
+  g.gain.setValueAtTime(laut, von + Math.max(dauer * .65, dauer - .05));
+  g.gain.linearRampToValueAtTime(0.0001, von + dauer);
+  const ziel = ausgang(rolle, sp.nr);
+  // Eine neue Note derselben Spur löst die alte ab, damit sich ein Wort nicht selbst zudeckt
+  if (sp.laufend) sp.laufend.gain.setTargetAtTime(0, von, 0.008);
+  const aus = ac.createGain(); sp.laufend = aus;
+  g.connect(aus); aus.connect(ziel);
+  if (art && (rolle === 'chor' || rolle === 'stimme')) { const send = ac.createGain(); send.gain.value = rolle === 'chor' ? .7 : .4; aus.connect(send).connect(summe.hall); }
+  const q = ac.createBufferSource();
+  q.buffer = ton; q.playbackRate.value = rate; q.connect(filterkette(rolle, art, g));
+  q.start(von); q.stop(von + dauer + .02);
+  if (!art) return;
+  if (rolle !== 'bass' && rolle !== 'chor') schlagzeug(rolle, t, (art === 1 ? .75 : 1.2) * w.unterlage * note.v, ziel, note);
+  if (rolle === 'kick') { duck.gain.setValueAtTime(1 - werte('summe').ducken * note.v, t); duck.gain.linearRampToValueAtTime(1, t + .17); }
+}
+
+// ---------- Loop: Schritte immer ein Stück im Voraus auf die Tonuhr legen ----------
+let uhr = 0, naechste = 0, zaehler = 0, geplant = [];
+const alle = () => [...spuren.filter((s) => s.ton), ...chor];
+function plane() {
+  if (!laeuft) return;
+  const schritt = 60 / tempo / 4;
+  if (naechste < ac.currentTime) naechste = ac.currentTime + 0.3;   // nach Hintergrund oder Pause nicht nachholen
+  while (naechste < ac.currentTime + 0.4) {
+    const i = zaehler % 64;
+    const wann = naechste + (i % 2 ? stil.swing * schritt : 0);
+    for (const s of alle()) if (s.muster[i] && !stumm(s)) spiele(s, wann, i, s.muster[i]);
+    geplant.push([wann, i]);
+    naechste += schritt; zaehler++;
+  }
+}
+// Alle gesungenen Töne vorab rechnen, damit beim Spielen nichts stockt
+function vorbereite() {
+  for (const s of [...spuren.filter((x) => x.ton && x.rolle === 'bass'), ...chor]) s.muster.forEach((n, i) => { if (n) gesungen(s, i, n); });
+}
+async function start() {
+  if (laeuft || !spuren.some((s) => s.ton)) return;
+  if (!await tonLaeuft()) { hinweis = TON_AUS; zeige(); return; }
+  if (laeuft || aufn || menue) return;
+  vorbereite(); bauSumme();
+  laeuft = true; zaehler = 0; geplant = []; naechste = ac.currentTime + 0.4;
+  plane(); uhr = setInterval(plane, 25); zeige();
+}
+function halt() {
+  laeuft = false; clearInterval(uhr); geplant = [];
+  summe?.ausgang.disconnect(); summe = null;   // auch schon eingeplante Schläge verstummen sofort
+  for (const s of [...spuren, ...chor]) s.laufend = null;
+}
+let jetzt = -1;
+function lauf() {
+  requestAnimationFrame(lauf);
+  if (!laeuft) return;
+  let i = -1;
+  while (geplant.length && geplant[0][0] <= ac.currentTime) i = geplant.shift()[1];
+  if (i < 0) return;
+  jetzt = i;
+  if (folgen) seite = Math.floor(i / 16);
+  male();
+  if (spuren.some((s) => s.ton && s.an && s.muster[i] && (s.rolle === 'kick' || s.rolle === 'bass'))) {
+    const g = app.querySelector('.geraet');
+    g.classList.remove('wumm'); void g.offsetWidth; g.classList.add('wumm');
+  }
+}
+// Das Raster zeigt einen Takt: Notenanfänge hell, gehaltene Töne blasser
+function male() {
+  for (const f of app.querySelectorAll('.feld')) {
+    const sp = f.spur, i = seite * 16 + +f.dataset.s;
+    let halten = false;
+    for (let j = i - 1; j >= seite * 16; j--) if (sp.muster[j]) { halten = j + sp.muster[j].l > i; break; }
+    f.classList.toggle('an', !!sp.muster[i]);
+    f.classList.toggle('leise', !!sp.muster[i] && sp.muster[i].v < .6);
+    f.classList.toggle('halt', !sp.muster[i] && halten);
+    f.classList.toggle('lauf', laeuft && i === jetzt);
+  }
+  for (const b of app.querySelectorAll('.takt')) b.classList.toggle('spielt', laeuft && +b.dataset.t === Math.floor(jetzt / 16));
+  for (const b of app.querySelectorAll('.takt')) b.classList.toggle('gewaehlt', +b.dataset.t === seite);
+}
+
+// ---------- Aufnahme ----------
+// Rohe Tonwerte mitschneiden. Die Aufnahme endet von selbst, sobald nach dem Wort Ruhe ist.
+const MITSCHNITT = `registerProcessor('mitschnitt', class extends AudioWorkletProcessor {
+  process(ein) { const k = ein[0][0]; if (k) this.port.postMessage(k.slice(0)); return true; }
+});`;
+let mitschnittDa = false;
+
+async function nimmAuf() {
+  if (aufn) { stoppe(); return; }
+  halt(); hinweis = ''; befund = null;
+  if (!navigator.mediaDevices?.getUserMedia || !audio()) { hinweis = 'Dieser Browser gibt kein Mikrofon frei.'; zeige(); return; }
+  const a = aufn = { spur: spuren[nr], teile: [], n: 0, vorlauf: 0, hoch: 0, grund: .02, stillSeit: 0, gehoert: false, bereit: false, block: [0, 0], wellen: [], laut: 0, vorher: 0, takt: .05 };
+  zeige();
+  try {
+    a.strom = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } });
+  } catch (e) {
+    if (aufn === a) {
+      aufn = null;
+      hinweis = e?.name === 'NotAllowedError' || e?.name === 'SecurityError'
+        ? 'Das Mikrofon ist gesperrt. Erlaube es in den Einstellungen und starte das Spiel neu.'
+        : `Das Mikrofon lässt sich nicht öffnen (${e?.name || 'unbekannt'}: ${e?.message || '–'} · Ton ${ac?.state}, ${navigator.audioSession?.type || '–'}).`;
+      zeige();
+    }
+    return;
+  }
+  if (aufn !== a) { aus(a); return; }
+  if (!await tonLaeuft()) { aus(a); aufn = null; hinweis = TON_AUS; zeige(); return; }
+  if (aufn !== a) { aus(a); return; }
+  const rate = ac.sampleRate;
+  const nimm = (k) => {
+    if (aufn !== a) return;
+    // Die ersten Millisekunden liefert das Mikrofon oft noch nichts Brauchbares
+    if (!a.bereit) {
+      a.vorlauf += k.length;
+      if (a.vorlauf < rate * 0.12) return;
+      if (!a.signal) { a.signal = a.vorlauf; signal(); return; }
+      if (a.vorlauf < a.signal + rate * 0.22) return;
+      a.bereit = true; zeige();
+    }
+    a.teile.push(k); a.n += k.length;
+    for (let i = 0; i < k.length; i++) { a.block[0] = Math.max(a.block[0], Math.abs(k[i])); }
+    a.block[1] += k.length;
+    if (a.block[1] >= rate / 20) {
+      const w = a.block[0], dauer = a.block[1] / rate;
+      a.block = [0, 0];
+      a.hoch = Math.max(a.hoch, w);
+      a.grund = Math.min(a.grund, w);
+      a.takt = dauer;
+      const schwelle = Math.max(0.025, a.grund * 3);
+      if (w > schwelle && a.vorher > schwelle && !a.gehoert) { a.gehoert = true; a.wellen.push(a.vorher); }
+      // Die Leiste beginnt erst, wenn du sprichst, und hält in Pausen an
+      if (a.gehoert && a.stillSeit < 0.15) a.wellen.push(w);
+      a.vorher = w;
+      a.stillSeit = a.gehoert && w < Math.max(a.grund * 2, a.hoch * 0.07) ? a.stillSeit + dauer : 0;
+      if (a.gehoert && !a.stillSeit) a.laut = a.wellen.length;   // Stille am Ende zählt nicht zur Länge
+      zeichneMass();
+      const uhrzeit = app.querySelector('#ampel .zeit'); if (uhrzeit) uhrzeit.textContent = sek(a.laut * a.takt);
+      if (a.stillSeit >= 0.65 || a.wellen.length * a.takt > GRENZE[a.spur.rolle] + 0.6) stoppe();
+    }
+    if (a.n >= 3.5 * rate) stoppe();
+  };
+  a.quelle = ac.createMediaStreamSource(a.strom);
+  a.still = ac.createGain(); a.still.gain.value = 0; a.still.connect(ac.destination);
+  try {
+    if (!ac.audioWorklet) throw new Error('alt');
+    if (!mitschnittDa) { await ac.audioWorklet.addModule(URL.createObjectURL(new Blob([MITSCHNITT], { type: 'text/javascript' }))); mitschnittDa = true; }
+    a.knoten = new AudioWorkletNode(ac, 'mitschnitt', { channelCount: 1, channelCountMode: 'explicit' });
+    a.knoten.port.onmessage = (e) => nimm(e.data);
+  } catch {
+    a.knoten = ac.createScriptProcessor(2048, 1, 1);
+    a.knoten.onaudioprocess = (e) => nimm(new Float32Array(e.inputBuffer.getChannelData(0)));
+  }
+  if (aufn !== a) { aus(a); return; }
+  a.quelle.connect(a.knoten); a.knoten.connect(a.still);
+}
+function aus(a) {
+  try { a.quelle?.disconnect(); a.knoten?.disconnect(); a.still?.disconnect(); } catch { /* egal */ }
+  if (a.knoten?.port) a.knoten.port.onmessage = null;
+  a.strom?.getTracks().forEach((s) => s.stop());
+}
+function brichAb() { if (aufn) { aus(aufn); aufn = null; } }
+function stoppe() {
+  const a = aufn;
+  if (!a || !a.bereit) return;
+  aufn = null; aus(a);
+  const d = new Float32Array(a.n);
+  let o = 0;
+  for (const k of a.teile) { d.set(k, o); o += k.length; }
+  const clip = schneide(d, ac.sampleRate);
+  befund = null;
+  if (!clip) { hinweis = 'Nichts gehört. Lauter und nah ans Mikrofon.'; zeige(); return; }
+  const rolle = a.spur.rolle, wie = urteil(clip.ton.duration, rolle), ton = passeAn(clip.ton, rolle);
+  Object.assign(a.spur, { gesprochen: clip.ton.duration, ton, anschlag: findeAnschlag(ton.getChannelData(0), ton.sampleRate, rolle), kurz: {}, an: true });
+  bewahre(`${thema.name}/${a.spur.wort}`, a.spur);
+  // Immer beim Wort bleiben: Erst soll man sehen, wie lang man gesprochen hat, weiter geht es mit „Weiter“
+  befund = { spur: a.spur, wort: wie, ton: clip.ton }; hinweis = ''; fokus = 0; zeige();
+}
+function weiter() {
+  befund = null;
+  const fehlt = spuren.findIndex((s) => !s.ton);
+  if (fehlt < 0) szene = 'mischen';
+  else nr = fehlt;
+  zeige();
+  start();   // der Beat läuft weiter, jetzt mit dem neuen Wort
+}
+// Wo im Wort liegt der Schlag? Beim Hi-Hat gleich am Anfang, das Zischen ist der Klang. Sonst dort, wo der Vokal
+// einsetzt: Den hört man als „auf dem Schlag“, auch wenn davor ein „S“, „Sch“ oder „T“ kommt. Vokale sind tief, darum
+// wird dafür nur unterhalb von etwa 900 Hz gemessen.
+function findeAnschlag(d, rate, rolle) {
+  const f = Math.round(rate * 0.005), a = 1 - Math.exp(-2 * Math.PI * 900 / rate);
+  const voll = [], tief = [];
+  let y1 = 0, y2 = 0;
+  for (let i = 0; i + f <= d.length; i += f) {
+    let p = 0, q = 0;
+    for (let j = i; j < i + f; j++) { y1 += a * (d[j] - y1); y2 += a * (y1 - y2); p += d[j] * d[j]; q += y2 * y2; }
+    voll.push(Math.sqrt(p / f)); tief.push(Math.sqrt(q / f));
+  }
+  const mv = Math.max(...voll), mt = Math.max(...tief);
+  const [reihe0, schwelle] = rolle === 'hat' || mt < mv * 0.15 ? [voll, mv * (rolle === 'hat' ? 0.15 : 0.35)] : [tief, mt * 0.3];
+  const i = Math.max(0, reihe0.findIndex((w) => w > schwelle));
+  return Math.min(0.25, Math.max(0, (i * f) / rate - 0.005));
+}
+
+// Das Wort aus der Aufnahme schneiden. Gemessen wird in Stücken von 10 ms. Der Kern ist, was deutlich über dem
+// Grundrauschen liegt. Von dort geht es nach vorn und hinten weiter, solange noch etwas zu hören ist: So bleiben
+// leise Laute wie S, F, H, Sch oder ein nachklingendes „t“ am Wort.
+function schneide(d, rate) {
+  const f = Math.round(rate * 0.01), n = Math.floor(d.length / f);
+  if (n < 12) return null;
+  const e = new Float32Array(n);
+  const a = Math.exp(-2 * Math.PI * 70 / rate);
+  let x0 = d[0], y = 0;
+  for (let i = 0; i < n; i++) {
+    let q = 0;
+    for (let j = i * f; j < (i + 1) * f; j++) { y = a * (y + d[j] - x0); x0 = d[j]; q += y * y; }   // Trittschall raus
+    e[i] = Math.sqrt(q / f);
+  }
+  let hoch = 0;
+  for (let i = 0; i < n; i++) hoch = Math.max(hoch, e[i]);
+  if (hoch < 0.008) return null;
+  const rauschen = Array.from(e).sort((p, q) => p - q)[Math.floor(n * 0.1)];
+  const kern = Math.min(hoch * 0.3, Math.max(0.004, rauschen * 3.5, hoch * 0.08));
+  const rand = Math.min(hoch * 0.1, Math.max(0.0015, rauschen * 1.7, hoch * 0.018));
+  // Zusammenhängende Abschnitte suchen (Pausen bis 0,25 s gehören dazu) und den mit der meisten Kraft nehmen.
+  // So bleiben Tippgeräusche und das Knacken beim Einschalten des Mikrofons draußen.
+  let von = 0, bis = 0, beste = 0;
+  for (let i = 0; i < n; i++) {
+    if (e[i] <= kern) continue;
+    let ende = i, kraft = 0, zahl = 0;
+    for (let j = i; j < n && j - ende <= 25; j++) if (e[j] > kern) { ende = j; kraft += e[j] * e[j]; zahl++; }
+    if (zahl >= 3 && kraft > beste) { beste = kraft; von = i; bis = ende; }
+    i = ende;
+  }
+  if (!beste) return null;
+  // Nach außen wandern, kleine Lücken (der Verschluss vor einem „t“ oder „k“) überspringen
+  for (let i = von - 1, luecke = 0; i >= 0 && von - i <= 25 && luecke < 6; i--) if (e[i] > rand) { von = i; luecke = 0; } else luecke++;
+  for (let i = bis + 1, luecke = 0; i < n && i - bis <= 14 && luecke < 14; i++) if (e[i] > rand) { bis = i; luecke = 0; } else luecke++;
+  von = Math.max(0, von - 3); bis = Math.min(n - 1, bis + 6);
+  const start = von * f, m = (bis - von + 1) * f;
+  if (m < rate * 0.1) return null;
+  let spitze = 0, q = 0, k = 0;
+  for (let i = start; i < start + m; i++) spitze = Math.max(spitze, Math.abs(d[i]));
+  for (let i = von; i <= bis; i++) if (e[i] > kern) { q += e[i] * e[i]; k++; }
+  // Nach gefühlter Lautstärke angleichen und die Spitzen weich abfangen: leise Laute werden so deutlicher
+  const laut = Math.min(0.24 / Math.sqrt(q / Math.max(1, k)), 1.8 / spitze);
+  const ton = ac.createBuffer(1, m, rate), z = ton.getChannelData(0);
+  const ein = rate * 0.006, ende = rate * 0.03;
+  for (let i = 0; i < m; i++) z[i] = Math.tanh(d[start + i] * laut) * Math.min(1, i / ein, (m - 1 - i) / ende);
+  return { ton };
+}
+// Ein einzelnes Wort zum Prüfen abspielen
+async function hoere(sp) {
+  if (!sp.ton || !await tonLaeuft()) return;
+  halt(); bauSumme();
+  const q = ac.createBufferSource(); q.buffer = sp.ton; q.connect(summe); q.start();
+  zeige();
+}
+
+// ---------- Ablauf ----------
+const STAERKE = { X: 1, x: .8, o: .42, '^': .8, 5: .8 };
+// Vier Takte als Text zu 64 Schritten: je Note { l: Länge in Sechzehnteln, v: Stärke, ton: Zeichen }
+function alsMuster(takte) {
+  const t = takte.join(''), m = Array(64).fill(null);
+  for (let i = 0; i < 64; i++) {
+    if (!STAERKE[t[i]]) continue;
+    let l = 1;
+    while (i + l < 64 && t[i + l] === '-') l++;
+    m[i] = { l, v: STAERKE[t[i]], ton: t[i] };
+  }
+  return m;
+}
+function setzeStil(neu) {
+  stil = neu; tempo = neu.tempo;
+  if (!folgeFest) folge = neu.akkorde;
+  for (const s of spuren) {
+    const m = neu[s.rolle];
+    s.muster = alsMuster(s.rolle === 'hat' || s.rolle === 'perc' ? m[s.nr] : m);
+  }
+  for (const c of chor) c.muster = alsMuster(neu.chor[c.nr]);
+}
+function waehle(t) {
+  halt(); brichAb();
+  thema = t; nr = 0; hinweis = ''; fokus = 0; seite = 0;
+  const zahl = {};
+  spuren = t.woerter.map(([wort, rolle]) => ({ wort, rolle, nr: (zahl[rolle] = (zahl[rolle] ?? -1) + 1), muster: [], ton: null, kurz: {}, anschlag: 0, an: true }));
+  // Drei Chorstimmen, jede singt eines deiner Wörter
+  chor = [9, 1, 6].map((q, i) => ({ rolle: 'chor', nr: i, quelle: q, muster: [], an: true }));
+  setzeStil(stil);
+  szene = 'sprechen'; zeige();
+  ladeWoerter();
+}
+function wuerfle() {
+  // Vom Stil ausgehend: Takte tauschen, Percussion verschieben, ein paar leise Schläge dazu
+  musterZurueck();
+  const tausch = Math.floor(Math.random() * 3);
+  for (const s of [...spuren, ...chor]) {
+    const takte = [0, 1, 2, 3].map((t) => s.muster.slice(t * 16, t * 16 + 16));
+    if (s.rolle === 'perc') { const dreh = 2 * Math.floor(Math.random() * 8); takte.forEach((t, k) => { takte[k] = t.map((_, i) => t[(i + dreh) % 16]); }); }
+    if (s.rolle === 'hat' || s.rolle === 'kick' || s.rolle === 'perc') [takte[tausch], takte[(tausch + 1) % 3]] = [takte[(tausch + 1) % 3], takte[tausch]];
+    s.muster = takte.flat();
+    if (s.rolle === 'kick' || s.rolle === 'snare' || s.rolle === 'hat') for (let t = 0; t < 4; t++) {
+      const i = t * 16 + 2 * Math.floor(Math.random() * 8) + 1;
+      if (Math.random() < .35 && !s.muster[i]) s.muster[i] = { l: 1, v: .42, ton: 'o' };
+    }
+  }
+  if (laeuft) vorbereite();
+  zeige();
+}
+// Muster des Stils wiederherstellen, das eingestellte Tempo bleibt
+function musterZurueck() { const t = tempo; setzeStil(stil); tempo = t; }
+function stilWahl() {
+  return reihe('stile', ...STILE.map((x) => knopf(x.name, () => { setzeStil(x); if (laeuft) vorbereite(); zeige(); }, x === stil ? 'gewaehlt' : '')));
+}
+function akkordWahl() {
+  return reihe('akkorde', ...AKKORDE.map((a, i) => {
+    const b = knopf(folgenName(i), () => { folge = i; folgeFest = true; if (laeuft) vorbereite(); zeige(); }, i === folge ? 'gewaehlt' : '');
+    b.prepend(el('small', '', `${new Set(a).size} Akkorde`));
+    return b;
+  }));
+}
+// Eine Note mit dem gewählten Notenwert setzen oder wegnehmen
+function setze(sp, s2) {
+  const i = seite * 16 + s2;
+  if (sp.muster[i]) sp.muster[i] = null;
+  else {
+    const ab = seite * 16 + Math.floor(s2 / wert) * wert;
+    for (let j = seite * 16; j < ab; j++) if (sp.muster[j] && j + sp.muster[j].l > ab) sp.muster[j] = { ...sp.muster[j], l: ab - j };
+    for (let j = ab; j < ab + wert; j++) sp.muster[j] = null;
+    sp.muster[ab] = { l: wert, v: .8, ton: 'x' };
+  }
+  male();
+}
+function zumTitel() { halt(); brichAb(); szene = 'titel'; thema = null; chor = []; folgeFest = false; spuren = []; hinweis = ''; menue = false; fokus = 0; zeige(); }
+
+// ---------- Zeitleiste: wie lang soll das Wort sein? ----------
+// Wie lang ein gesprochenes Wort sein soll (ZIEL) und ab wann es „Kürzer“ heißt (GRENZE), in Sekunden.
+// Eine Sechzehntel ist bei 90 BPM 0,17 s lang: Die Hi-Hat kommt alle 0,17 bis 0,33 s und muss darum ganz kurz sein,
+// Kick und Snare haben etwa zwei bis drei Sechzehntel Platz, der Bass eine halbe Zählzeit mehr, die Stimme fast alles.
+// Genommen wird jede Aufnahme: Was zu lang ist, strafft und kürzt das Spiel selbst.
+const ZIEL = { kick: .4, bass: .6, snare: .45, klatsch: .4, hat: .3, perc: .4, stimme: .9 };
+const GRENZE = { kick: .7, bass: .95, snare: .75, klatsch: .65, hat: .5, perc: .65, stimme: 1.5 };
+const MINDEST = { kick: .22, bass: .3, snare: .22, klatsch: .2, hat: .2, perc: .2, stimme: .38 };
+const TIPP = { kick: 'kurz und satt', bass: 'voll, den Vokal etwas halten', snare: 'kurz und hart', klatsch: 'kurz und hell', hat: 'ganz kurz, wie ein Schnips', perc: 'kurz und trocken', stimme: 'ruhig gesungen' };
+const spanne = (rolle) => Math.max(1, Math.ceil(GRENZE[rolle] * 3) / 2);   // Breite der Zeitleiste
+const sek = (x) => x.toFixed(2).replace('.', ',') + ' s';
+const urteil = (d, rolle) => (d > GRENZE[rolle] ? 'Kürzer' : d < MINDEST[rolle] ? 'Länger' : '');
+// Auf die Ziellänge bringen: erst ohne Tonhöhenänderung straffen, was dann noch übersteht, weich ausblenden
+function passeAn(ton, rolle) {
+  if (ton.duration > ZIEL[rolle]) ton = straffe(ton, Math.min(1.6, ton.duration / ZIEL[rolle]));
+  const max = Math.round(GRENZE[rolle] * ton.sampleRate);
+  if (ton.length <= max) return ton;
+  const kurz = ac.createBuffer(1, max, ton.sampleRate), z = kurz.getChannelData(0), d = ton.getChannelData(0), ende = ton.sampleRate * .06;
+  for (let i = 0; i < max; i++) z[i] = d[i] * Math.min(1, (max - 1 - i) / ende);
+  return kurz;
+}
+let befund = null;   // die letzte Aufnahme, wenn sie nicht gut war: { spur, wort: 'Kürzer' | 'Länger', ton }
+// Grün schraffiert: so lang darf das Wort sein. Darin läuft beim Sprechen deine Stimme mit, danach steht dort deine Aufnahme.
+function zeichneMass() {
+  const c = app.querySelector('#ampel .mass') || app.querySelector('.mass');
+  if (!c) return;
+  const dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  c.width = w * dpr; c.height = h * dpr;
+  const g = c.getContext('2d'); g.scale(dpr, dpr);
+  const s = spuren[nr], ziel = ZIEL[s.rolle], SPANNE = spanne(s.rolle), x = (t) => (t / SPANNE) * w;
+  const oben = 20, unten = h - 16, mitte = (oben + unten) / 2;
+  let balken = [], dauer = 0;
+  if (aufn) { balken = aufn.wellen.slice(0, aufn.laut); dauer = balken.length * aufn.takt; }
+  else if (s.ton) {
+    const t = befund?.spur === s ? befund.ton : s.ton;   // direkt nach der Aufnahme: was du gesprochen hast
+    const d = t.getChannelData(0); dauer = t.duration;
+    const teile = Math.max(1, Math.round(dauer / .02));
+    for (let i = 0; i < teile; i++) {
+      let hoch = 0;
+      for (let j = Math.floor(i * d.length / teile), z = Math.floor((i + 1) * d.length / teile); j < z; j++) hoch = Math.max(hoch, Math.abs(d[j]));
+      balken.push(hoch);
+    }
+  }
+  // Das grüne Feld: von „lang genug“ bis „nicht zu lang“, der Strich ist das Ziel
+  g.fillStyle = 'rgba(34, 214, 90, .35)'; g.fillRect(x(MINDEST[s.rolle]), oben, x(GRENZE[s.rolle] - MINDEST[s.rolle]), unten - oben);
+  g.fillStyle = '#2bff6e'; g.fillRect(x(ziel) - 1.5, oben, 3, unten - oben);
+  g.font = 'bold 12px system-ui, sans-serif'; g.textBaseline = 'top'; g.textAlign = 'center';
+  g.fillText('Ziel ' + sek(ziel), Math.max(36, x(ziel)), 3);
+  g.fillStyle = '#c9bfe0'; g.textBaseline = 'bottom';
+  for (let t = 0; t <= SPANNE; t += .5) { g.textAlign = t === 0 ? 'left' : t === SPANNE ? 'right' : 'center'; g.fillText(sek(t).replace(',00', ''), x(t), h - 1); }
+  if (!balken.length) return;
+  const spitze = Math.max(.05, ...balken), breit = x(dauer) / balken.length;
+  balken.forEach((v, i) => {
+    const hoehe = Math.max(4, (v / spitze) * (unten - oben - 6));
+    g.fillStyle = (i + .5) * breit > x(GRENZE[s.rolle]) ? '#ff5a5f' : '#ffd23a';
+    g.fillRect(i * breit, mitte - hoehe / 2, Math.max(1, breit - 1), hoehe);
+  });
+  // Wo du aufgehört hast, mit deiner Zeit
+  const ende = Math.min(w - 1.5, x(dauer));
+  g.fillStyle = '#fff'; g.fillRect(ende - 1.5, oben - 4, 3, unten - oben + 8);
+  g.textBaseline = 'top'; g.textAlign = ende > w - 60 ? 'right' : ende < 60 ? 'left' : 'center';
+  if (Math.abs(ende - x(ziel)) > 90) g.fillText('du ' + sek(dauer), ende, 3);
+}
+
+// ---------- Mischlabor ----------
+const zahl = (x) => String(Math.round(x * 100) / 100).replace('.', ',');
+function laborInhalt() {
+  const g = laborGruppe, namen = { summe: 'Alles', ...ROLLEN };
+  const tafel = el('div', 'tafel');
+  for (const [k, name, von, bis, schritt] of g === 'summe' ? REGLER_SUMME : REGLER_ROLLE) {
+    const zeile = el('label', 'regler'), r = el('input'), v = el('b', '', zahl(MIX[g][k]));
+    r.type = 'range'; r.min = von; r.max = bis; r.step = schritt; r.value = MIX[g][k]; r.setAttribute('aria-label', `${namen[g]}: ${name}`);
+    r.oninput = () => {
+      MIX[g][k] = +r.value; v.textContent = zahl(MIX[g][k]); merke();
+      if (g === 'summe') neueSumme();
+      const t = app.querySelector('textarea'); if (t) t.value = nurGeaendert();
+    };
+    zeile.append(el('span', '', name), r, v); tafel.append(zeile);
+  }
+  const text = el('textarea'); text.rows = 4; text.value = nurGeaendert(); text.spellcheck = false;
+  return [
+    reihe('stile', ...Object.entries(namen).map(([r, n]) => knopf(n, () => { laborGruppe = r; zeige(); }, r === g ? 'gewaehlt' : ''))),
+    tafel,
+    reihe('reihe', knopf(laeuft ? '■ Stopp' : '▶ Los', () => { if (laeuft) { halt(); zeige(); } else start(); }, 'haupt'),
+      knopf('Hören: ' + (vergleich ? 'Standard' : 'meins'), () => { vergleich = !vergleich; neueSumme(); zeige(); }),
+      g === 'summe' ? null : knopf('Solo: ' + (solo ? 'an' : 'aus'), () => { solo = !solo; zeige(); })),
+    stilWahl(),
+    el('p', 'matt', 'Deine Änderungen. Kopieren und an Claude schicken, oder hier einfügen und „Übernehmen“:'), text,
+    reihe('reihe', knopf('Kopieren', async () => {
+      try { await navigator.clipboard.writeText(text.value); hinweis = 'Kopiert.'; } catch { text.select(); hinweis = 'Markiert: jetzt selbst kopieren.'; app.querySelector('.hinweis').textContent = hinweis; return; }
+      zeige();
+    }), knopf('Übernehmen', () => {
+      try { MIX = mischung(JSON.parse(text.value).mix); merke(); neueSumme(); hinweis = 'Übernommen.'; } catch { hinweis = 'Das ist kein gültiger Text aus dem Mischlabor.'; }
+      zeige();
+    }), knopf(g === 'summe' ? 'Alles zurück' : 'Rolle zurück', () => { if (g === 'summe') MIX = mischung(); else MIX[g] = kopie(STANDARD[g]); merke(); neueSumme(); zeige(); })),
+  ];
+}
+function nurGeaendert() {
+  const mix = {};
+  for (const g in MIX) for (const k in MIX[g]) if (MIX[g][k] !== STANDARD[g][k]) (mix[g] ||= {})[k] = MIX[g][k];
+  return JSON.stringify({ spiel: 'beat-boxer', thema: thema.name, stil: stil.name, akkorde: folgenName(folge), klang: KLAENGE[klang], autotune: tuning, mix });
+}
+
+// ---------- Bilder ----------
+function el(tag, klasse, inhalt) {
+  const e = document.createElement(tag);
+  if (klasse) e.className = klasse;
+  if (inhalt != null) e.textContent = inhalt;
+  return e;
+}
+function knopf(text, tun, klasse) {
+  const b = el('button', klasse, text);
+  b.onclick = () => { fokus = knoepfe.indexOf(b); tun(); };
+  return b;
+}
+function reihe(klasse, ...kinder) { const r = el('div', klasse); r.append(...kinder.filter(Boolean)); return r; }
+const box = () => el('div', 'lautsprecher');
+function kopf(titel) {
+  const d = el('div', 'anzeige'); d.append(el('h1', '', titel));
+  return reihe('kopf', box(), d, knopf('☰', oeffne, 'menue'));
+}
+function logo() {
+  const l = el('div', 'logo'); l.append(el('span', '', 'Beat'), el('span', '', 'Boxer'));
+  const b = el('div', 'pegelbild');
+  [['kick', 100], ['hat', 45], ['snare', 80], ['perc', 35], ['stimme', 65], ['hat', 50], ['bass', 90], ['perc', 60], ['snare', 40], ['kick', 75], ['hat', 30], ['stimme', 55]]
+    .forEach(([r, h]) => { const i = el('i', r); i.style.height = h + '%'; b.append(i); });
+  return [reihe('front', box(), l, box()), b];
+}
+function kassette(t, i) {
+  const k = knopf('', () => waehle(t), ['kick', 'snare', 'hat', 'perc', 'stimme'][i]);
+  k.append(el('b', '', t.name), el('i'));
+  return k;
+}
+function wortLeiste() {
+  return reihe('woerter', ...spuren.map((s, i) => {
+    const b = knopf(s.wort, () => { brichAb(); nr = i; szene = 'sprechen'; hinweis = ''; zeige(); }, s.rolle + (s.ton ? '' : ' fehlt') + (i === nr && szene === 'sprechen' ? ' jetzt' : ''));
+    return b;
+  }));
+}
+function zeige() {
+  app.textContent = '';
+  knoepfe = [];
+  const g = el('div', 'geraet');   // alles sitzt im Gehäuse
+  app.append(g);
+  if (szene === 'titel') {
+    g.append(...logo(), el('p', 'matt', 'Sprich Wörter ein. Heraus kommt dein Beat. Such dir ein Thema aus:'),
+      reihe('themen', ...THEMEN.map(kassette)));
+  } else if (szene === 'sprechen') {
+    const s = spuren[nr], n = spuren.filter((x) => x.ton).length;
+    const wort = el('div', 'gross ' + s.rolle, s.wort);
+    const mass = el('canvas', 'mass ' + s.rolle);
+    const ziel = ZIEL[s.rolle];
+    const fertig = befund?.spur === s && !aufn ? befund : null;
+    const laenge = fertig ? el('div', 'befund' + (fertig.wort ? '' : ' gut'), fertig.wort ? fertig.wort + '!' : 'Passt ✓')
+      : el('p', 'matt', s.ton && !aufn ? '✓ aufgenommen' : 'So lang wie das grüne Feld');
+    const sag = aufn ? (aufn.bereit ? 'Jetzt sprechen!' : 'Mikrofon startet …') : fertig ? `Du: ${sek(fertig.ton.duration)} · Ziel: ${sek(ziel)}` : `${ROLLEN[s.rolle]} · ${TIPP[s.rolle]}`;
+    g.append(kopf(`${thema.name} ${n}/10`), wort, el('p', 'matt', sag), mass, laenge,
+      fertig
+        ? reihe('reihe', knopf(fertig.wort ? '● Nochmal' : 'Weiter', fertig.wort ? nimmAuf : weiter, 'haupt'),
+          knopf(fertig.wort ? 'So nehmen' : '● Nochmal', fertig.wort ? weiter : nimmAuf),
+          knopf('♪ Anhören', () => hoere(s)))
+        : reihe('reihe', knopf(aufn ? 'Stopp' : s.ton ? '● Neu einsprechen' : '● Einsprechen', nimmAuf, 'haupt'),
+          n && !aufn ? knopf(laeuft ? '■ Ruhe' : '▶ Beat', () => { if (laeuft) { halt(); zeige(); } else start(); }) : null,
+          s.ton && !aufn ? knopf('♪ Anhören', () => hoere(s)) : null,
+          n >= 3 && !aufn ? knopf('Zum Mischpult', () => { szene = 'mischen'; hinweis = ''; fokus = 0; zeige(); start(); }) : null),
+      el('p', 'hinweis', hinweis), wortLeiste());
+  } else if (szene === 'labor') {
+    g.append(kopf('Mischlabor'), ...laborInhalt(), el('p', 'hinweis', hinweis), reihe('reihe', knopf('Zurück', zurueck)));
+  } else {
+    g.append(kopf(`${thema.name} · ${stil.name}`), stilWahl(), akkordWahl());
+    g.append(reihe('takte', ...[0, 1, 2, 3].map((t) => { const b = knopf(`${t + 1} · ${akkord(t).name}`, () => { seite = t; folgen = false; zeige(); }, 'takt'); b.dataset.t = t; return b; }),
+      knopf(folgen ? '⟳ folgt' : '⟳ steht', () => { folgen = !folgen; zeige(); })));
+    const pult = el('div', 'pult');
+    for (const s of alle()) {
+      const q = s.rolle === 'chor' ? quelle(s) : s;
+      const spur = reihe('spur ' + s.rolle + (s.an ? '' : ' aus'), knopf(s.rolle === 'chor' ? '♪ ' + q.wort : s.wort, () => { s.an = !s.an; zeige(); }, 'name'),
+        ...Array.from({ length: 16 }, (_, i) => {
+          const f = knopf('', () => setze(s, i), 'feld');
+          f.dataset.s = i; f.spur = s; f.setAttribute('aria-label', `${q.wort}${s.rolle === 'chor' ? ' Chor' : ''}, Schritt ${i + 1}`);
+          return f;
+        }));
+      pult.append(spur);
+    }
+    g.append(pult);
+    g.append(reihe('werte', ...[[16, '1/1'], [8, '1/2'], [4, '1/4'], [2, '1/8'], [1, '1/16']].map(([l, name]) => knopf(name, () => { wert = l; zeige(); }, l === wert ? 'gewaehlt' : ''))));
+    // Welches Wort singt welche Stimme? Antippen wechselt zum nächsten
+    g.append(reihe('reihe', ...chor.map((c, i) => knopf(`Chor ${i + 1}: ${quelle(c).wort}`, () => {
+      const da = spuren.map((x, k) => (x.ton ? k : -1)).filter((k) => k >= 0);
+      c.quelle = da[(da.indexOf(spuren.indexOf(quelle(c))) + 1) % da.length];
+      if (laeuft) vorbereite(); zeige();
+    }))));
+    g.append(
+      reihe('reihe', knopf(laeuft ? '■ Stopp' : '▶ Los', () => { if (laeuft) { halt(); zeige(); } else start(); }, 'haupt'), knopf('Würfeln', wuerfle), knopf('Klang: ' + KLAENGE[klang], () => { klang = (klang + 1) % 3; zeige(); }), knopf('Autotune: ' + (tuning ? 'an' : 'aus'), () => { tuning = !tuning; zeige(); })),
+      reihe('reihe', knopf('− Langsamer', () => { tempo = Math.max(60, tempo - 4); if (laeuft) vorbereite(); zeige(); }), knopf('+ Schneller', () => { tempo = Math.min(180, tempo + 4); if (laeuft) vorbereite(); zeige(); }),
+        knopf('Wörter', () => { halt(); szene = 'sprechen'; fokus = 0; zeige(); }),
+        knopf('Mischlabor', () => { szene = 'labor'; hinweis = ''; fokus = 0; zeige(); start(); })),
+      el('p', 'matt', `${tempo} BPM · Wort antippen: stumm · Kästchen: Note im gewählten Wert setzen oder löschen`), el('p', 'hinweis', hinweis));
+  }
+  male();
+  if (aufn) zeigeAmpel();
+  if (menue) zeigeMenue();
+  knoepfe = [...(app.querySelector('#menue, #ampel') || app).querySelectorAll('button')];
+  fokus = Math.min(Math.max(0, fokus), knoepfe.length - 1);
+  knoepfe[fokus]?.classList.add('fokus');
+  zeichneMass();
+}
+// Solange das Mikrofon arbeitet, gibt es nur noch die Ampel: gelb = warten, grün = sprechen
+function zeigeAmpel() {
+  const s = spuren[nr], a = el('div', aufn.bereit ? 'los' : 'warte'); a.id = 'ampel';
+  a.append(el('div', 'lampe', aufn.bereit ? '🎤' : '✋'), el('div', 'ruf', aufn.bereit ? 'Jetzt sprechen!' : 'Warte …'),
+    el('div', 'gross ' + s.rolle, s.wort), el('canvas', 'mass ' + s.rolle), el('div', 'zeit', sek(aufn.laut * aufn.takt)), knopf(aufn.bereit ? 'Fertig' : 'Abbrechen', () => { if (aufn?.bereit) stoppe(); else { brichAb(); zeige(); } }));
+  app.append(a);
+}
+// Kurzer Doppelton und Brummen: das Zeichen zum Loslegen
+function signal() {
+  try { navigator.vibrate?.(60); } catch { /* egal */ }
+  [[880, 0], [1320, .07]].forEach(([f, nach]) => {
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + nach;
+    o.frequency.value = f; g.gain.setValueAtTime(.25, t); g.gain.exponentialRampToValueAtTime(.001, t + .07);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .08);
+  });
+}
+function zeigeMenue() {
+  const m = el('div'); m.id = 'menue';
+  const k = el('div');
+  k.append(el('h1', '', 'Menü'), knopf('Weiterspielen', schliesseMenue, 'haupt'));
+  if (thema) k.append(knopf('Neu beginnen', () => { menue = false; waehle(thema); }), knopf('Zum Hauptmenü', zumTitel),
+    el('p', 'matt', 'Deine Wörter bleiben auf diesem Gerät gespeichert.'));
+  k.append(knopf('Alle Wörter löschen', () => frag(async () => { await vergiss(); zumTitel(); })));
+  m.append(k); app.append(m);
+}
+function frag(tun) {
+  const k = app.querySelector('#menue > div');
+  k.textContent = '';
+  k.append(el('h1', '', 'Wirklich?'), el('p', 'matt', 'Alle gespeicherten Aufnahmen werden gelöscht.'), knopf('Ja', tun, 'haupt'), knopf('Nein', () => zeige()));
+  knoepfe = [...k.querySelectorAll('button')]; fokus = 1; knoepfe[fokus].classList.add('fokus');
+}
+let liefVorMenue = false;
+function oeffne() { if (menue) return; liefVorMenue = laeuft; halt(); brichAb(); menue = true; fokus = 0; zeige(); }
+function schliesseMenue() { menue = false; fokus = 0; zeige(); if (liefVorMenue) start(); }
+
+// ---------- Tasten und Controller ----------
+// Zum nächsten Knopf in der gedrückten Richtung springen
+function gehe(dx, dy) {
+  document.body.classList.add('pad');
+  const von = knoepfe[fokus]?.getBoundingClientRect();
+  if (!von) return;
+  let best = -1, wert = Infinity;
+  knoepfe.forEach((b, i) => {
+    const r = b.getBoundingClientRect();
+    const x = r.x + r.width / 2 - von.x - von.width / 2, y = r.y + r.height / 2 - von.y - von.height / 2;
+    const vor = x * dx + y * dy, quer = Math.abs(x * dy) + Math.abs(y * dx);
+    if (i !== fokus && vor > 4 && vor + quer * 3 < wert) { wert = vor + quer * 3; best = i; }
+  });
+  if (best < 0) return;
+  knoepfe[fokus].classList.remove('fokus'); fokus = best;
+  knoepfe[fokus].classList.add('fokus'); knoepfe[fokus].scrollIntoView({ block: 'nearest' });
+}
+function ok() { document.body.classList.add('pad'); audio(); knoepfe[fokus]?.click(); }
+function zurueck() {
+  if (menue) schliesseMenue();
+  else if (aufn) { brichAb(); zeige(); }
+  else if (szene === 'labor') { szene = 'mischen'; hinweis = ''; fokus = 0; zeige(); }
+  else if (szene === 'mischen') { halt(); szene = 'sprechen'; fokus = 0; zeige(); }
+  else oeffne();
+}
+addEventListener('keydown', (e) => {
+  if (e.target.matches?.('input, textarea') && e.key !== 'Escape') return;   // Regler und Textfeld gehören sich selbst
+  const r = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (r) gehe(...r);
+  else if (e.key === 'Enter' || e.key === ' ') ok();
+  else if (e.key === 'Backspace') zurueck();
+  else if (e.key === 'Escape') { if (!e.shiftKey) menue ? schliesseMenue() : oeffne(); }
+  else return;
+  e.preventDefault();
+});
+addEventListener('pointerdown', () => document.body.classList.remove('pad'));
+addEventListener('resize', zeichneMass);
+let vorher = [];
+function pads() {
+  requestAnimationFrame(pads);
+  const an = [];
+  for (const p of navigator.getGamepads?.() || []) {
+    if (!p) continue;
+    p.buttons.forEach((b, i) => { if (b.pressed) an[i] = true; });
+    if (p.axes[0] < -0.5) an[14] = true; if (p.axes[0] > 0.5) an[15] = true;
+    if (p.axes[1] < -0.5) an[12] = true; if (p.axes[1] > 0.5) an[13] = true;
+  }
+  const neu = (i) => an[i] && !vorher[i];
+  if (neu(12)) gehe(0, -1); if (neu(13)) gehe(0, 1); if (neu(14)) gehe(-1, 0); if (neu(15)) gehe(1, 0);
+  if (neu(0)) ok(); if (neu(1)) zurueck(); if (neu(9)) menue ? schliesseMenue() : oeffne();
+  vorher = an;
+}
+
+if (new URLSearchParams(location.search).has('bild')) { document.body.classList.add('bild'); const g = el('div', 'geraet'); g.append(...logo()); app.append(g); }
+else { zeige(); lauf(); pads(); }
+</script>
+</body>
+</html>
