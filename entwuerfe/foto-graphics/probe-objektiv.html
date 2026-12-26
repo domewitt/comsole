@@ -376,14 +376,22 @@ function ebene(rand, f) {
   return e;
 }
 // Größtes zusammenhängendes Stück über der Schwelle: freigestellt (bild), sein Umriss und wo es im Foto sitzt
-function stanze({ foto, ab, w, h }, schwelle) {
-  const n = w * h, marke = new Int32Array(n), stapel = []; let groesste = 0, menge = 0, m = 0;
+// Mit Pipette (wahl) zählt nur, was der gewählten Farbe ähnelt. Helligkeit wiegt dabei wenig, damit Schatten die Form nicht zerreißen
+const farbraum = (r, g, b) => { const y = .299 * r + .587 * g + .114 * b; return [y * .55, (b - y) * .9, (r - y) * 1.1]; };
+const spielraum = schwelle => (230 - schwelle) * .6;
+function stanze({ foto, ab, w, h }, schwelle, wahl) {
+  const n = w * h, marke = new Int32Array(n), stapel = [], passt = new Uint8Array(n); let groesste = 0, menge = 0, m = 0;
+  if (wahl) { const q = foto.getContext('2d').getImageData(0, 0, w, h).data, z = farbraum(...wahl.farbe), tol = spielraum(schwelle);
+    for (let i = 0; i < n; i++) { const f = farbraum(q[i * 4], q[i * 4 + 1], q[i * 4 + 2]); passt[i] = Math.hypot(f[0] - z[0], f[1] - z[1], f[2] - z[2]) < tol; }
+  } else for (let i = 0; i < n; i++) passt[i] = ab[i] > schwelle;
   for (let q = 0; q < n; q++) {
-    if (marke[q] || ab[q] <= schwelle) continue;
+    if (marke[q] || !passt[q]) continue;
     let z = 0; m++; marke[q] = m; stapel.push(q);
-    while (stapel.length) { const i = stapel.pop(), X = i % w; z++; for (const j of [X ? i - 1 : -1, X < w - 1 ? i + 1 : -1, i - w, i + w]) if (j >= 0 && j < n && !marke[j] && ab[j] > schwelle) { marke[j] = m; stapel.push(j); } }
+    while (stapel.length) { const i = stapel.pop(), X = i % w; z++; for (const j of [X ? i - 1 : -1, X < w - 1 ? i + 1 : -1, i - w, i + w]) if (j >= 0 && j < n && !marke[j] && passt[j]) { marke[j] = m; stapel.push(j); } }
     if (z > menge) { menge = z; groesste = m; }
   }
+  // die angetippte Fläche, auch wenn anderswo eine größere gleicher Farbe liegt
+  if (wahl) { const i = Math.min(h - 1, Math.max(0, Math.round(wahl.v * h))) * w + Math.min(w - 1, Math.max(0, Math.round(wahl.u * w))); if (marke[i]) { groesste = marke[i]; menge = marke.reduce((z, v) => z + (v === groesste), 0); } }
   if (menge < n * .004) return null;
   const d = foto.getContext('2d').getImageData(0, 0, w, h), p = d.data, umriss = leinwand(w, h), u = umriss.getContext('2d'), e = u.createImageData(w, h);
   let x0 = w, y0 = h, x1 = 0, y1 = 0;
@@ -408,6 +416,12 @@ function praege(t, linie, dick) {
   c.beginPath(); linie.forEach((q, i) => i ? c.lineTo(q[0] - x0, q[1] - y0) : c.moveTo(q[0] - x0, q[1] - y0)); c.stroke();
   return { bild: l, x: x0, y: y0 };
 }
+// Mittlere Farbe um die Stelle u/v (0..1) eines Bildes
+function pipette(bild, u, v) {
+  const x = Math.round(u * bild.width), y = Math.round(v * bild.height), d = bild.getContext('2d').getImageData(Math.max(0, x - 2), Math.max(0, y - 2), 5, 5).data, f = [0, 0, 0];
+  for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) f[k] += d[i + k] / (d.length / 4);
+  return { farbe: f.map(Math.round), u, v };
+}
 // Ein geschafftes Foto füllt alle Stellen seiner Form im großen Bild
 function stueckFertig(n, t, linie = LUECKEN[n].hilfe, wackler = []) {
   for (const o of LUECKEN[n].orte) teile[o] = { ...praege(t, ORTE[o].hilfe, Math.max(9, Math.min(30, 11 * ORTE[o].s))), n, o };
@@ -418,14 +432,15 @@ function stueckFertig(n, t, linie = LUECKEN[n].hilfe, wackler = []) {
 let db = null;
 const bank = new Promise(ok => { try { const a = indexedDB.open('comsole-foto-graphics', 1); a.onupgradeneeded = () => a.result.createObjectStore('fotos'); a.onsuccess = () => ok(db = a.result); a.onerror = () => ok(null); } catch (e) { ok(null); } });
 const lager = m => db?.transaction('fotos', m).objectStore('fotos');
-function merke(n, t) { fotos[n] = t ? { linie: baender[n].linie, wackler: baender[n].wackler.map(({ t, tief, art, wo }) => ({ t, tief, art, wo })), url: t.daten.foto.toDataURL('image/jpeg', .85), x: t.x, y: t.y, s: t.s, w: t.w, schwelle: t.schwelle } : { frei: true }; try { lager('readwrite')?.put(fotos[n], n); } catch (e) {} }
-function vergiss() { fotos = []; try { lager('readwrite')?.clear(); } catch (e) {} }
+function merke(n, t) { fotos[n] = t ? { linie: baender[n].linie, wackler: baender[n].wackler.map(({ t, tief, art, wo }) => ({ t, tief, art, wo })), url: t.daten.foto.toDataURL('image/jpeg', .85), x: t.x, y: t.y, s: t.s, w: t.w, schwelle: t.schwelle, wahl: t.wahl } : { frei: true }; try { lager('readwrite')?.put(fotos[n], n); } catch (e) {} }
+function vergiss() { album = []; fotos = []; try { lager('readwrite')?.clear(); } catch (e) {} }
 const lade = url => new Promise((ok, nein) => { const i = new Image(); i.onload = () => ok(i); i.onerror = nein; i.src = url; });
 async function erinnere() {
   if (!await bank) return;
   const da = await Promise.all(LUECKEN.map((_, n) => new Promise(ok => { const a = lager('readonly').get(n); a.onsuccess = () => ok(a.result); a.onerror = () => ok(null); })));
   for (let n = 0; n < N && da[n]; n++) fotos[n] = da[n];
   if (phase === 'titel') knoepfe();
+  await ladeAlbum();
 }
 async function weiter() {
   teile = []; baender = [];
@@ -434,7 +449,7 @@ async function weiter() {
     if (f.frei) { stueckFertig(n, null); continue; }
     const i = await lade(f.url), foto = leinwand(i.width, i.height); foto.getContext('2d').drawImage(i, 0, 0);
     const daten = lies(foto), schwelle = f.schwelle ?? daten.schwelle;
-    stueckFertig(n, { daten: { foto }, x: f.x, y: f.y, s: f.s, w: f.w, ...stanze({ ...daten, foto }, schwelle) }, f.linie, f.wackler);
+    stueckFertig(n, { daten: { foto }, x: f.x, y: f.y, s: f.s, w: f.w, ...stanze({ ...daten, foto }, schwelle, f.wahl) }, f.linie, f.wackler);
   }
   nr = fotos.length; if (nr < N) naechste(); else zeigeBild();
 }
@@ -453,7 +468,7 @@ function setzeTeil(quelle) {
 let neuStanzen = 0;
 function kontrast(v) {
   if (!teil || phase !== 'schieben') return; teil.schwelle = Math.max(10, Math.min(220, +v || 0)); schieber.value = teil.schwelle;
-  neuStanzen ||= setTimeout(() => { neuStanzen = 0; if (!teil || phase !== 'schieben') return; const st = stanze(teil.daten, teil.schwelle); Object.assign(teil, st || { bild: null, umriss: null }); meldung = st ? '' : 'Keine Kante bei diesem Kontrast.'; }, 30);
+  neuStanzen ||= setTimeout(() => { neuStanzen = 0; if (teil && phase === 'schieben') neuStanze(); }, 30);
 }
 function forme(dx, dy, z = 1, w = 0, px, py) {
   const t = teil; if (!t || phase !== 'schieben') return;
@@ -488,7 +503,7 @@ async function sucheAuf() {
     if (sucher !== mein) return strom.getTracks().forEach(t => t.stop());
     const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.srcObject = strom; await v.play();
     Object.assign(mein, { video: v, strom, spiegel: strom.getVideoTracks()[0].getSettings().facingMode !== 'environment', stand: -1 }); // Webcam zeigt sich wie ein Spiegel
-    meldung = 'Leg die Kante deines Gegenstands auf die Form';
+    meldung = 'Kante auf die Form legen. Antippen wählt die Farbe.';
   } catch (e) { if (sucher === mein) { sucheZu(); meldung = 'Keine Kamera erreichbar. Nimm „Foto wählen“.'; } }
 }
 function sucheAus() { sucher?.strom?.getTracks().forEach(t => t.stop()); sucher = null; }
@@ -506,8 +521,8 @@ function kamerabild(breit) {
 }
 function ausloesen() {
   if (phase !== 'sucher' || !sucher.video) return;
-  const R = sucherRahmen(), bild = kamerabild(960); sucheAus(); setzeTeil(bild);
-  Object.assign(teil, { w: 0, s: R.breit / teil.daten.w, x: R.x, y: R.y }); ton(1200, .05, 'square', .1);
+  const R = sucherRahmen(), bild = kamerabild(960), wahl = sucher.wahl; sucheAus(); setzeTeil(bild);
+  Object.assign(teil, { w: 0, s: R.breit / teil.daten.w, x: R.x, y: R.y }); if (wahl) { teil.wahl = wahl; teil.schwelle = 130; schieber.value = 130; neuStanze(); knoepfe(); } ton(1200, .05, 'square', .1);
 }
 function maleSucher() {
   const L = LUECKEN[nr], R = sucherRahmen(), x0 = R.x - R.breit / 2, y0 = R.y - R.hoch / 2;
@@ -516,8 +531,62 @@ function maleSucher() {
   g.beginPath(); g.rect(x0, y0, R.breit, R.hoch); L.hilfe.forEach((q, i) => i ? g.lineTo(...q) : g.moveTo(...q)); g.closePath(); g.fillStyle = '#0c0e1399'; g.fill('evenodd');
   g.lineJoin = g.lineCap = 'round'; g.strokeStyle = '#ffd21f'; g.lineWidth = 4; g.setLineDash([12, 9]); zug(L.hilfe); g.setLineDash([]);
   // Was schon als Kante erkannt wird, leuchtet mit
-  if (performance.now() - sucher.stand > 180) { sucher.stand = performance.now(); const d = lies(kamerabild(320)); sucher.kante = stanze(d, d.schwelle)?.umriss; }
+  if (performance.now() - sucher.stand > 180) { sucher.stand = performance.now(); const d = lies(kamerabild(320)); if (sucher.wahl) d.schwelle = 130; sucher.kante = stanze(d, d.schwelle, sucher.wahl)?.umriss; }
   if (sucher.kante) g.drawImage(sucher.kante, x0, y0, R.breit, R.hoch);
+}
+
+// Antippen wählt die Farbe: im Sucher und beim Einpassen
+function tippe(X, Y) {
+  if (phase === 'sucher' && sucher?.video) {
+    const R = sucherRahmen(), u = (X - R.x) / R.breit + .5, v = (Y - R.y) / R.hoch + .5;
+    if (u < 0 || v < 0 || u > 1 || v > 1) return;
+    sucher.wahl = pipette(kamerabild(320), u, v); sucher.stand = -1;
+  } else if (phase === 'schieben' && teil) {
+    const c = Math.cos(teil.w), sn = Math.sin(teil.w), dx = X - teil.x, dy = Y - teil.y, d = teil.daten;
+    const u = (dx * c + dy * sn) / teil.s / d.w + .5, v = (-dx * sn + dy * c) / teil.s / d.h + .5;
+    if (u < 0 || v < 0 || u > 1 || v > 1) return;
+    teil.wahl = pipette(d.foto, u, v); teil.schwelle = 130; schieber.value = 130; neuStanze(); knoepfe();
+  } else return;
+  ton(900, .08);
+}
+function farbeAus() { const t = phase === 'sucher' ? sucher : teil; if (!t) return; delete t.wahl; if (phase === 'schieben') { teil.schwelle = teil.daten.schwelle; schieber.value = teil.schwelle; neuStanze(); } else sucher.stand = -1; knoepfe(); }
+function neuStanze() { const st = stanze(teil.daten, teil.schwelle, teil.wahl); Object.assign(teil, st || { bild: null, umriss: null }); meldung = st ? '' : 'Keine Kante bei diesem Kontrast.'; }
+
+// ---------- Album: alle Fotos der Runde, mit denen Lux losgelaufen ist ----------
+let album = [];
+const albumEl = document.body.appendChild(document.createElement('div'));
+albumEl.id = 'album';
+albumEl.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);display:flex;gap:8px;max-width:94vw;overflow-x:auto;padding:4px;z-index:2';
+const zuschnitt = bild => { const l = leinwand(64, 52); l.style.cssText = 'position:static;width:64px;height:52px;touch-action:auto;pointer-events:none'; const k = Math.min(60 / bild.width, 48 / bild.height); l.getContext('2d').drawImage(bild, 32 - bild.width * k / 2, 26 - bild.height * k / 2, bild.width * k, bild.height * k); return l; };
+function insAlbum() {
+  const a = teil.album ?? (album.push({}), album.at(-1));
+  Object.assign(a, { foto: teil.daten.foto, bild: teil.bild, w: teil.w, schwelle: teil.schwelle, wahl: teil.wahl }); teil.album = a;
+  if (album.length > 16) album.shift();
+  try { lager('readwrite')?.put(album.map(x => ({ url: x.foto.toDataURL('image/jpeg', .85), w: x.w, schwelle: x.schwelle, wahl: x.wahl })), 'album'); } catch (e) {}
+}
+async function ladeAlbum() {
+  const da = await new Promise(ok => { const q = lager('readonly').get('album'); q.onsuccess = () => ok(q.result || []); q.onerror = () => ok([]); });
+  for (const x of da) {
+    const i = await lade(x.url), foto = leinwand(i.width, i.height); foto.getContext('2d', { willReadFrequently: true }).drawImage(i, 0, 0);
+    const d = lies(foto), st = stanze(d, x.schwelle ?? d.schwelle, x.wahl); if (st) album.push({ ...x, foto, bild: st.bild });
+  }
+  zeigeAlbum();
+}
+// Ein Foto aus dem Album legt sich gleich passend auf die gesuchte Form: gleiche Breite, gleiche Oberkante
+function nimmAlbum(a) {
+  if (phase !== 'warte' && phase !== 'schieben') return;
+  setzeTeil(a.foto); Object.assign(teil, { album: a, wahl: a.wahl, schwelle: a.schwelle ?? teil.schwelle, w: a.w }); schieber.value = teil.schwelle; neuStanze();
+  if (teil.bild) {
+    const L = LUECKEN[nr], c = Math.abs(Math.cos(a.w)), sn = Math.abs(Math.sin(a.w)), breit = teil.bild.width * c + teil.bild.height * sn, hoch = teil.bild.width * sn + teil.bild.height * c;
+    teil.s = Math.max(.15, Math.min(4, L.b[0] / breit)); const [mx, my] = mitte(teil); teil.x += L.b[0] / 2 - mx; teil.y += Math.min(...L.hilfe.map(q => q[1])) + hoch * teil.s / 2 - my;
+  }
+  knoepfe();
+}
+function zeigeAlbum() {
+  albumEl.replaceChildren(...(phase === 'warte' || phase === 'schieben' ? album : []).map(a => {
+    const k = document.createElement('button'); k.title = 'Dieses Foto wieder nehmen'; k.style.cssText = 'padding:2px;min-width:0;flex:none;line-height:0' + (teil?.album === a ? ';outline:2px solid #ffd21f' : ''); k.append(zuschnitt(a.bild)); k.onclick = () => nimmAlbum(a); return k;
+  }));
+  albumEl.style.bottom = innerHeight - $('leiste').getBoundingClientRect().top + 8 + 'px';
 }
 
 // ---------- Stunt ----------
@@ -525,6 +594,7 @@ const baueStunt = (n, hilfe) => baue(S => STUNTS[n](S, hilfe));
 function freigeben() {
   if (phase !== 'schieben' || !teil.bild) return;
   const L = LUECKEN[nr], linie = profil(); if (!linie) return;
+  insAlbum();
   const S = baueStunt(nr, L.hilfe), wackler = [], haken = pruefe(S, linie, wackler);
   stunt = { S, n: nr, t: 0, vor: 1.5, alter: 0, haken, linie, wackler, band: ausschnitt(teil, linie), ev: 0 };
   lux = { farbe: 'gruen', p: lage(S, 0).p }; davor = null; kam = ueberblick(S); balken = 0; phase = 'stunt'; knoepfe(); ton(440, .15); ton(880, .25);
@@ -899,12 +969,13 @@ function sicher(e, tu) { let gefragt = !fotos.length; e.onclick = () => { if (ge
 function knoepfe() {
   const b = (t, f, haupt) => { const e = document.createElement('button'); e.textContent = t; e.onclick = f; if (haupt) e.className = 'haupt'; return e; };
   const l = phase === 'titel' ? (fotos.length ? [b(`Weiterspielen (${fotos.length}/${N})`, weiter, 1), sicher(b('Neu beginnen'), neu)] : [b('Los geht’s', neu, 1)])
-    : phase === 'sucher' ? [b('⚪ Auslösen', ausloesen, 1), b('Zurück', sucheZu)]
-    : phase === 'warte' ? [...(kannSuchen() ? [b('🎯 Kamera mit Maske', sucheAuf, 1)] : []), b('📷 Foto wählen', () => $('datei').click(), !kannSuchen()), ...(letztes ? [b('Letztes Foto', () => setzeTeil(letztes))] : [])]
-    : phase === 'schieben' ? [b('Los, Lux!', freigeben, 1), regler, b('⟲', () => dreh(-.1)), b('⟳', () => dreh(.1)), b('Neues Foto', verwerfen)]
+    : phase === 'sucher' ? [b('⚪ Auslösen', ausloesen, 1), ...(sucher?.wahl ? [b('Farbe aus', farbeAus)] : []), b('Zurück', sucheZu)]
+    : phase === 'warte' ? [...(kannSuchen() ? [b('🎯 Kamera mit Maske', sucheAuf, 1)] : []), b('📷 Foto wählen', () => $('datei').click(), !kannSuchen())]
+    : phase === 'schieben' ? [b('Los, Lux!', freigeben, 1), regler, b('⟲', () => dreh(-.1)), b('⟳', () => dreh(.1)), ...(teil.wahl ? [b('Farbe aus', farbeAus)] : []), b('Neues Foto', verwerfen)]
     : phase === 'film' ? [b('Überspringen', zeigeBild)]
     : phase === 'bild' ? [...(kannTeilen() ? [b('Teilen', teilen, 1)] : []), b('Bild sichern', sichern, 1), ...(video ? [b('Film sichern', videoSichern)] : []), b('Film nochmal', dreheFilm), b('Titel', titel)] : [];
   $('leiste').replaceChildren(...l);
+  zeigeAlbum();
 }
 const dreh = a => forme(0, 0, 1, a), zoom = f => forme(0, 0, f);
 function titel() { sucheAus(); if (schreiber?.state === 'recording') schreiber.stop(); phase = 'titel'; teil = stunt = geist = kreuz = null; zeit = 0; meldung = ''; lux = { farbe: 'gelb' }; knoepfe(); }
@@ -927,9 +998,11 @@ function geste(finger, id, x, y) {
   return { dx: b[0] - a[0], dy: b[1] - a[1], z, w, m: a };
 }
 const finger = new Map();
-C.onpointerdown = e => { finger.set(e.pointerId, [e.clientX, e.clientY]); C.setPointerCapture(e.pointerId); };
-C.onpointermove = e => { if (!finger.has(e.pointerId)) return; const G = geste(finger, e.pointerId, e.clientX, e.clientY); forme(G.dx / sicht.k, G.dy / sicht.k, G.z, G.w, ...welt(...G.m)); };
-C.onpointerup = C.onpointercancel = e => { finger.delete(e.pointerId); };
+let tipp = null;
+C.onpointerdown = e => { finger.set(e.pointerId, [e.clientX, e.clientY]); tipp = finger.size === 1 ? [e.clientX, e.clientY] : null; C.setPointerCapture(e.pointerId); };
+C.onpointermove = e => { if (!finger.has(e.pointerId)) return; if (tipp && Math.hypot(e.clientX - tipp[0], e.clientY - tipp[1]) > 7) tipp = null; if (tipp) return; const G = geste(finger, e.pointerId, e.clientX, e.clientY); forme(G.dx / sicht.k, G.dy / sicht.k, G.z, G.w, ...welt(...G.m)); };
+C.onpointerup = e => { if (tipp && !offen) tippe(...welt(...tipp)); tipp = null; finger.delete(e.pointerId); };
+C.onpointercancel = e => { tipp = null; finger.delete(e.pointerId); };
 C.addEventListener('wheel', e => { e.preventDefault(); forme(0, 0, Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0015)), 0, ...welt(e.clientX, e.clientY)); }, { passive: false });
 // Gamepad: Stick schiebt, LB/RB drehen, LT/RT Größe, A bestätigt, B verwirft, START Menü
 let vorher = [];
@@ -939,7 +1012,7 @@ function pads(dt) {
   const neuDruck = i => an[i] && !vorher[i];
   if (neuDruck(9)) menue(!offen);
   else if (offen) { const k = [...$('menue').children]; let i = k.indexOf(document.activeElement); if (neuDruck(12) || neuDruck(13)) k[(i + (neuDruck(13) ? 1 : k.length - 1) + k.length) % k.length].focus(); if (neuDruck(0)) k[Math.max(0, i)].click(); if (neuDruck(1)) menue(false); }
-  else { if (neuDruck(0)) $('leiste').firstChild?.click(); if (neuDruck(1)) phase === 'schieben' ? verwerfen() : phase === 'sucher' ? sucheZu() : menue(true); if (neuDruck(4)) dreh(-.12); if (neuDruck(5)) dreh(.12); if (neuDruck(6)) zoom(.92); if (neuDruck(7)) zoom(1.08); }
+  else { if (neuDruck(0)) $('leiste').firstChild?.click(); if (neuDruck(1)) phase === 'schieben' ? verwerfen() : phase === 'sucher' ? sucheZu() : menue(true); if (phase === 'warte' && album.length && (neuDruck(4) || neuDruck(5))) nimmAlbum(album.at(neuDruck(4) ? -1 : 0)); else { if (neuDruck(4)) dreh(-.12); if (neuDruck(5)) dreh(.12); } if (neuDruck(6)) zoom(.92); if (neuDruck(7)) zoom(1.08); }
   vorher = an;
 }
 
