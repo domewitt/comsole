@@ -43,7 +43,7 @@ const LUECKEN = [
   form('Ein Rechteck: hoch, rüber, runter', [[0, 0], [0, -150], [230, -150], [230, 0]]),
   form('Ein Trapez: schräg hoch, flach, schräg runter', [[0, 0], [70, -130], [230, -130], [300, 0]]),
   form('Ein Halbkreis: Tasse, Teller, Deckel', halb),
-  form('Eine Ecke mit Viertelbogen: hohl hoch, dann senkrecht runter', [...rundung(20, u => [170 * Math.sin(u * Math.PI / 2), -170 + 170 * Math.cos(u * Math.PI / 2)]), [170, 0]]),
+  form('Eine Ecke: hohl hoch, kurz flach, dann senkrecht runter', [...rundung(20, u => [170 * Math.sin(u * Math.PI / 2), -170 + 170 * Math.cos(u * Math.PI / 2)]), [215, -170], [215, 0]]),
   form('Ein Bogen: Bügel, Henkel oder ein halber Ring', halb),
 ];
 // Die Kamera (1200 × 800, Mitte 0/0, deckt sich mit der Feinzeichnung). Jeder Platz: welche Form, sein Umriss, sein Rahmen
@@ -270,7 +270,7 @@ const MODUL = {
   satz(S, h, o) { const f = mitAnlauf(S, h, { ...o, k: .36 }), s = spanne(f.pts); S.lauf(s.x0 - 44); S.kong(gipfel(f.pts), [s.x1 + 48, 0]); },
   kuppel(S, h, o) { const f = mitAnlauf(S, h, { ...o, k: o.k || .8 }), s = spanne(f.pts); S.lauf(s.x0); S.lauf(gipfel(f.pts)[0] + 10, f.pts, { name: 'Kuppellauf' }); S.sprung([s.x1 + 110, 0], 52, 'stride', { zeitlupe: true, wucht: 4 }); },
   // Ecke: die Wand hochfahren (Quarterpipe), oder hoch und hinunterrutschen
-  wallride(S, h, o) { const f = mitAnlauf(S, h, { ...o, k: .9 }), s = spanne(f.pts); S.lauf(s.x0); S.lauf(s.x1 - 48, f.pts, { name: 'Wallride' }); S.wand([s.x1, s.y0], { dauer: .65 }); S.sprung([s.x1 + 130, 0], 36, 'stride', { wucht: 6 }); S.rolle(); },
+  wallride(S, h, o) { const f = mitAnlauf(S, h, { ...o, k: .9 }), s = spanne(f.pts); S.lauf(s.x0); S.lauf(s.x1 - 90, f.pts, { name: 'Wallride' }); S.wand([s.x1, s.y0], { dauer: .65 }); S.sprung([s.x1 + 130, 0], 36, 'stride', { wucht: 6 }); S.rolle(); },
   abfahrt(S, h, o) { const f = mitAnlauf(S, h, { ...o, k: .8, fx: -1 }), s = spanne(f.pts); S.lauf(s.x0 - 62); S.wand([s.x0, s.y0], { dauer: .7 }); S.rutsch(s.x1 - 4, f.pts, { name: 'Abfahrt' }); S.lauf(s.x1 + 40); },
   // Bogen: als Schüssel (Halfpipe) mit Big Air
   halfpipe(S, h, o) {
