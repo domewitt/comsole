@@ -109,13 +109,22 @@ button.haupt { background: linear-gradient(#ff8085, var(--kick) 60%, #d8323b); f
 
 #menue { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; background: rgba(20, 10, 35, .8); padding: 1rem; }
 #menue > div { width: min(21rem, 100%); max-height: 100%; overflow: auto; display: grid; gap: .7rem; background: var(--silber); border: 3px solid var(--tinte); border-radius: 1rem; padding: 1rem 1rem 1.2rem; }
+#ampel { position: fixed; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; padding: 1rem; text-align: center; }
+#ampel.warte { background: #ffc21a; }
+#ampel.los { background: #16c23f; animation: los .25s ease-out; }
+#ampel > * { width: min(30rem, 100%); }
+#ampel .lampe { width: 9rem; height: 9rem; border-radius: 50%; border: .5rem solid var(--tinte); background: var(--hell); display: grid; place-items: center; font-size: 4rem; }
+#ampel.los .lampe { animation: puls .8s ease-in-out infinite; }
+#ampel .ruf { font: 900 min(4.5rem, 14vw)/1 var(--fett); text-transform: uppercase; }
+@keyframes los { from { transform: scale(1.15); } }
+@keyframes puls { 50% { box-shadow: 0 0 0 1.2rem rgba(255,255,255,.55); } }
 body.bild #app { max-width: none; justify-content: flex-start; padding: 4vh 4vw 0; }
 body.bild .geraet { padding: 4vw; gap: 4vh; border-radius: 6vw; border-width: .8vw; }
 body.bild .front { flex-wrap: wrap; row-gap: 4vh; }
 body.bild .logo { order: -1; width: 100%; text-align: center; font-size: 22vw; }
 body.bild .front .lautsprecher { flex: none; width: 32vw; border-width: .8vw; }
 body.bild .pegelbild { height: 11vh; gap: 1.2vw; padding: 1.5vw; } body.bild .pegelbild i { max-width: none; }
-@media (prefers-reduced-motion: reduce) { .wumm .lautsprecher { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .wumm .lautsprecher, #ampel.los, #ampel.los .lampe { animation: none; } }
 </style>
 </head>
 <body>
@@ -163,7 +172,7 @@ const STILE = [
 const KLAENGE = ['Wort', 'Mix', 'Drums'];   // wie stark die Stimme zum Schlagzeug verbogen wird
 
 const app = document.getElementById('app');
-let stil = STILE[0], szene = 'titel', thema = null, spuren = [], nr = 0, klang = 1, tempo = 100, hinweis = '';
+let tuning = true, stil = STILE[0], szene = 'titel', thema = null, spuren = [], nr = 0, klang = 1, tempo = 100, hinweis = '';
 let aufn = null, laeuft = false, menue = false, fokus = 0, knoepfe = [];
 
 // ---------- Ton ----------
@@ -193,12 +202,90 @@ const TON_AUS = 'Der Ton ist aus. Bitte im Pause-Menü einschalten.';
 
 // Die Tonausgabe gibt es nur, solange der Beat läuft. Beim Aufnehmen hängt wie bei Wort-Trow nichts am Ausgang,
 // sonst verweigert iOS womöglich das Mikrofon.
+// Die Summe: Matsch um 300 Hz raus, Präsenz und Glanz rein, dann Kompressor (lässt die Anschläge durch) und eine
+// weiche Sättigung, die den Mix laut und knackig macht. Alles außer der Kick läuft durch „duck“ und macht ihr Platz.
+let duck = null;
 function bauSumme() {
-  const begrenzer = ac.createDynamicsCompressor();
-  begrenzer.threshold.value = -10; begrenzer.ratio.value = 8; begrenzer.attack.value = 0.002; begrenzer.release.value = 0.12;
-  begrenzer.connect(ac.destination);
-  summe = ac.createGain(); summe.gain.value = 0.4; summe.begrenzer = begrenzer; summe.connect(begrenzer);
+  summe = ac.createGain(); summe.gain.value = 0.5;
+  duck = ac.createGain(); duck.connect(summe);
+  let ende = summe;
+  const haenge = (n) => { ende.connect(n); ende = n; return n; };
+  for (const [typ, f, q, db] of [['highpass', 32, .7], ['peaking', 320, .9, -5], ['peaking', 3200, .8, 2.5], ['highshelf', 9000, 1, 4]]) {
+    const b = haenge(ac.createBiquadFilter()); b.type = typ; b.frequency.value = f; b.Q.value = q; b.gain.value = db || 0;
+  }
+  const k = haenge(ac.createDynamicsCompressor());
+  k.threshold.value = -16; k.knee.value = 8; k.ratio.value = 3.5; k.attack.value = 0.012; k.release.value = 0.11;
+  const saettigung = haenge(ac.createWaveShaper()), kurve = new Float32Array(1024);
+  for (let i = 0; i < 1024; i++) kurve[i] = Math.tanh((i / 511.5 - 1) * 1.7) / Math.tanh(1.7) * 0.92;
+  saettigung.curve = kurve;
+  ende.connect(ac.destination);
+  summe.ausgang = ende;
 }
+
+// ---------- Autotune ----------
+// Die Tonhöhe der Stimme messen (alle 10 ms) und jede Schwingung im Takt des Zieltons neu setzen. Zischlaute und
+// Knalllaute bleiben, wie sie sind. Die Länge des Wortes ändert sich nicht.
+function tonhoehen(d, rate) {
+  const hop = Math.round(rate * 0.01), fenster = Math.round(rate * 0.03), von = Math.floor(rate / 420), bis = Math.ceil(rate / 75);
+  const perioden = [];
+  for (let a = 0; a < d.length; a += hop) {
+    const werte = [];
+    let best = 0;
+    for (let lag = von; lag <= bis; lag++) {
+      let x = 0, p = 0, q = 0;
+      for (let i = a; i < a + fenster && i + lag < d.length; i += 2) { x += d[i] * d[i + lag]; p += d[i] * d[i]; q += d[i + lag] * d[i + lag]; }
+      const w = p > 1e-3 && q > 1e-3 ? x / Math.sqrt(p * q) : 0;
+      werte.push(w); if (w > best) best = w;
+    }
+    // Die erste gute Spitze nehmen, sonst rutscht die Messung eine Oktave tiefer
+    let k = werte.findIndex((w) => w > best * 0.9);
+    while (k >= 0 && k + 1 < werte.length && werte[k + 1] > werte[k]) k++;
+    perioden.push(best > 0.55 && k >= 0 ? von + k : 0);
+  }
+  return { hop, perioden };
+}
+const STUFEN = [0, 3, 5, 7, 10];   // Moll-Pentatonik: klingt zusammen immer richtig
+// Ton der Leiter über dem Grundton, in der Oktave, die der eigenen Stimme am nächsten liegt
+function zielton(grund, stufe, eigen) {
+  let f = grund * 2 ** (STUFEN[stufe % 5] / 12);
+  while (f < eigen / Math.SQRT2) f *= 2;
+  while (f > eigen * Math.SQRT2) f /= 2;
+  return f;
+}
+function autotune(ton, grund, stufe) {
+  const d = ton.getChannelData(0), rate = ton.sampleRate;
+  const { hop, perioden } = tonhoehen(d, rate);
+  const stimmhaft = perioden.filter(Boolean).sort((a, b) => a - b);
+  if (stimmhaft.length < 3) return ton;
+  const ziel = zielton(grund, stufe, rate / stimmhaft[stimmhaft.length >> 1]);
+  const periode = (i) => perioden[Math.min(perioden.length - 1, Math.floor(i / hop))];
+  const leer = Math.round(rate * 0.008);
+  const marken = [];
+  for (let m = 0; m < d.length;) {
+    const P = periode(m);
+    let wo = Math.round(m);
+    if (P) {
+      const um = Math.round(P * (marken.length && periode(marken[marken.length - 1]) ? 0.15 : 0.5));
+      for (let i = Math.max(0, Math.round(m) - um); i <= Math.round(m) + um && i < d.length; i++) if (d[i] > (d[wo] ?? -9)) wo = i;
+    }
+    marken.push(wo);
+    m = wo + (P || leer);
+  }
+  const neu = ac.createBuffer(1, d.length, rate), z = neu.getChannelData(0), g = new Float32Array(d.length);
+  for (let t = 0, k = 0; t < d.length;) {
+    while (k + 1 < marken.length && Math.abs(marken[k + 1] - t) <= Math.abs(marken[k] - t)) k++;
+    const a = marken[k], P = periode(a), halb = P || leer, mitte = Math.round(t);
+    for (let i = -halb; i < halb; i++) {
+      if (a + i < 0 || a + i >= d.length || mitte + i < 0 || mitte + i >= d.length) continue;
+      const f = 0.5 + 0.5 * Math.cos(Math.PI * i / halb);
+      z[mitte + i] += d[a + i] * f; g[mitte + i] += f;
+    }
+    t += P ? rate / ziel : leer;
+  }
+  for (let i = 0; i < d.length; i++) if (g[i] > 0.35) z[i] /= g[i];
+  return neu;
+}
+
 // Ein Wort schneller machen, ohne dass die Stimme höher wird: kurze Stücke überlappend neu aneinandersetzen.
 // Jedes Stück wird dort abgeholt, wo es am besten an das vorige passt, sonst knattert es.
 function straffe(ton, faktor) {
@@ -231,24 +318,24 @@ function straffe(ton, faktor) {
 // Der Bereich um 1,5 bis 4 kHz trägt die Verständlichkeit und bleibt in Mix überall erhalten.
 const WORT_EQ = [['highpass', 80, .7], ['peaking', 3000, .8, 3]];
 const EQ = {
-  kick: [[['highpass', 45, .7], ['lowshelf', 130, 1, 8], ['peaking', 450, 1, -4], ['peaking', 2500, .9, 4], ['lowpass', 8000, .7]],
+  kick: [[['highpass', 38, .7], ['lowshelf', 110, 1, 7], ['peaking', 380, .9, -8], ['peaking', 3000, .9, 6], ['lowpass', 9000, .7]],
     [['highpass', 40, .7], ['lowshelf', 110, 1, 10], ['lowpass', 900, .9]]],
-  bass: [[['highpass', 40, .7], ['lowshelf', 200, 1, 7], ['peaking', 700, 1, -3], ['peaking', 1800, 1, 3], ['lowpass', 5500, .7]],
-    [['highpass', 35, .7], ['lowshelf', 180, 1, 9], ['lowpass', 700, 1.4]]],
-  snare: [[['highpass', 150, .7], ['peaking', 230, 1.2, 4], ['peaking', 3200, .9, 5], ['highshelf', 7000, 1, 3]],
+  bass: [[['highpass', 55, .7], ['lowshelf', 160, 1, 3], ['peaking', 400, 1, -6], ['peaking', 1600, 1, 4], ['lowpass', 4500, .7]],
+    [['highpass', 45, .7], ['lowshelf', 180, 1, 7], ['lowpass', 700, 1.4]]],
+  snare: [[['highpass', 220, .8], ['peaking', 500, 1, -4], ['peaking', 3400, .9, 7], ['highshelf', 8000, 1, 5]],
     [['highpass', 500, .7], ['peaking', 2000, 1.2, 8], ['highshelf', 6000, 1, 6]]],
-  klatsch: [[['highpass', 280, .7], ['peaking', 1500, 1, 4], ['highshelf', 6000, 1, 5]],
+  klatsch: [[['highpass', 600, .8], ['peaking', 2000, 1, 5], ['highshelf', 7000, 1, 6]],
     [['highpass', 900, .8], ['peaking', 1400, 2, 9], ['highshelf', 6000, 1, 4]]],
-  hat: [[['highpass', 900, .7], ['peaking', 3000, 1, 2], ['highshelf', 6000, 1, 8]],
+  hat: [[['highpass', 2200, .8], ['peaking', 4000, 1, 3], ['highshelf', 8000, 1, 9]],
     [['highpass', 4500, .8], ['highshelf', 8000, 1, 8]]],
-  perc: [[['highpass', 220, .7], ['peaking', 1100, 1, 3], ['peaking', 3200, 1, 3]],
+  perc: [[['highpass', 450, .8], ['peaking', 1800, 1.2, 3], ['peaking', 4500, 1, 4]],
     [['bandpass', 1400, 1.2]]],
-  stimme: [[['highpass', 100, .7], ['peaking', 350, 1, -3], ['peaking', 2800, .8, 4], ['highshelf', 8000, 1, 2]],
+  stimme: [[['highpass', 180, .8], ['peaking', 400, 1, -5], ['peaking', 2800, .8, 5], ['highshelf', 9000, 1, 5]],
     [['highpass', 250, .7], ['peaking', 1800, 1, 6], ['lowpass', 4500, .7]]],
 };
 // Tonhöhe und Tempo (nur ganz leicht, sonst versteht man nichts), längste Dauer in Sekunden, Lautstärke
-const SPIEL = { kick: [.94, .55, 1], bass: [.9, .7, .85], snare: [1, .6, .95], klatsch: [1.04, .5, .75], hat: [1.06, .5, .55], perc: [1, .55, .65], stimme: [1, 1.4, .9] };
-const PLATZ = { kick: [0], bass: [0], snare: [0], klatsch: [-.2], hat: [.4, -.4], perc: [-.55, .55, .25], stimme: [0] };
+const SPIEL = { kick: [.94, .42, 1.15], bass: [.9, .55, .75], snare: [1, .45, 1], klatsch: [1.04, .35, .65], hat: [1.06, .4, .45], perc: [1, .4, .5], stimme: [1, 1.2, .85] };
+const PLATZ = { kick: [0], bass: [0], snare: [0], klatsch: [-.35], hat: [.6, -.6], perc: [-.8, .8, .4], stimme: [0] };
 
 // Ein Wort in seiner Rolle so spielen, dass sein Anschlag auf den Zeitpunkt t fällt
 function schlag(sp, t, schrittNr, takt) {
@@ -261,17 +348,27 @@ function schlag(sp, t, schrittNr, takt) {
   const grenze = rolle === 'hat' ? Math.min(laengste, Math.max(.2, luecke * schritt * 1.15)) : laengste;
   const natur = sp.ton.duration / rate;
   const faktor = Math.round(Math.min(rolle === 'hat' ? 1.8 : 1.4, Math.max(1, natur / grenze)) * 10) / 10;
-  const ton = faktor > 1 ? (sp.kurz[faktor] ||= straffe(sp.ton, faktor)) : sp.ton;
+  // Autotune für alles, was singen darf: Bass folgt der Basslinie, Percussion spielt eine kleine Melodie
+  let grundTon = sp.ton, note = '';
+  if (tuning && art && (rolle === 'bass' || rolle === 'perc' || rolle === 'stimme')) {
+    const grund = stil.ton[takt % 4], stufe = rolle === 'perc' ? [2, 3, 4][sp.nr % 3] : 0;
+    note = `${grund}-${stufe}`;
+    grundTon = sp.kurz[note] ||= autotune(sp.ton, grund, stufe);
+  }
+  const ton = faktor > 1 ? (sp.kurz[`${note}x${faktor}`] ||= straffe(grundTon, faktor)) : grundTon;
   const dauer = Math.min(grenze, ton.duration / rate);
   const von = Math.max(ac.currentTime, t - sp.anschlag / faktor / rate);
   const g = ac.createGain();
-  g.gain.setValueAtTime(laut, von);
-  g.gain.setValueAtTime(laut, von + Math.max(0, dauer - .05));
+  g.gain.setValueAtTime(laut * 1.35, von);
+  g.gain.setValueAtTime(laut * 1.35, von + Math.min(dauer * .5, sp.anschlag + .05));   // der Anschlag knallt
+  g.gain.linearRampToValueAtTime(laut, von + Math.min(dauer * .6, sp.anschlag + .1));
+  g.gain.setValueAtTime(laut, von + Math.max(dauer * .65, dauer - .05));
   g.gain.linearRampToValueAtTime(0.0001, von + dauer);
-  let ziel = summe;
+  const raum = rolle === 'kick' ? summe : duck;
+  let ziel = raum;
   if (ac.createStereoPanner) {
     const p = ac.createStereoPanner();
-    p.pan.value = PLATZ[rolle][sp.nr % PLATZ[rolle].length]; p.connect(summe); ziel = p;
+    p.pan.value = PLATZ[rolle][sp.nr % PLATZ[rolle].length]; p.connect(raum); ziel = p;
   }
   // Ein neuer Schlag derselben Spur löst den alten ab, damit sich ein Wort nicht selbst zudeckt
   if (sp.laufend) sp.laufend.gain.setTargetAtTime(0, von, 0.008);
@@ -290,7 +387,8 @@ function schlag(sp, t, schrittNr, takt) {
   // Die Stimme bekommt ein Echo
   if (art && rolle === 'stimme') {
     const d = ac.createDelay(2), e = ac.createGain();
-    d.delayTime.value = schritt * 3; e.gain.value = .28; g.connect(d).connect(e).connect(ziel);
+    const h = ac.createBiquadFilter(); h.type = 'highpass'; h.frequency.value = 900;
+    d.delayTime.value = schritt * 3; e.gain.value = .25; g.connect(h).connect(d).connect(e).connect(ziel);
   }
   if (!art) return;
   // Unterfütterung unter dem Wort, leise genug, dass man es noch versteht
@@ -300,7 +398,7 @@ function schlag(sp, t, schrittNr, takt) {
     o.type = form; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + Math.min(.12, lang));
     h.gain.setValueAtTime(0.0001, t); h.gain.linearRampToValueAtTime(pegel, t + .005); h.gain.exponentialRampToValueAtTime(.001, t + lang);
     if (deckel) { const l = ac.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = deckel; o.connect(l).connect(h); } else o.connect(h);
-    h.connect(summe); o.start(t); o.stop(t + lang + .02);
+    h.connect(raum); o.start(t); o.stop(t + lang + .02);
   };
   const zisch = (f, pegel, lang) => {
     const r = ac.createBufferSource(), h = ac.createGain(), hp = ac.createBiquadFilter();
@@ -308,9 +406,12 @@ function schlag(sp, t, schrittNr, takt) {
     h.gain.setValueAtTime(pegel, t); h.gain.exponentialRampToValueAtTime(.001, t + lang);
     r.connect(hp).connect(h).connect(ziel); r.start(t); r.stop(t + lang + .02);
   };
-  if (rolle === 'kick') toene('sine', 130, 45, .4 * staerke, .2);
-  if (rolle === 'bass') { const f = stil.ton[takt % 4]; toene('sawtooth', f, f, .16 * staerke, Math.min(.45, luecke * schritt), f * 5); }
-  if (rolle === 'snare') zisch(1800, .09 * staerke, .12);
+  if (rolle === 'kick') {
+    toene('sine', 160, 48, .55 * staerke, .16);
+    duck.gain.setValueAtTime(.35, t); duck.gain.linearRampToValueAtTime(1, t + .17);
+  }
+  if (rolle === 'bass') { const f = stil.ton[takt % 4]; toene('triangle', f, f, .24 * staerke, Math.min(.3, luecke * schritt), f * 4); }
+  if (rolle === 'snare') zisch(2200, .16 * staerke, .11);
   if (rolle === 'klatsch') zisch(1200, .06 * staerke, .06);
   if (rolle === 'hat') zisch(8000, .05 * staerke, .04);
 }
@@ -342,7 +443,7 @@ async function start() {
 }
 function halt() {
   laeuft = false; clearInterval(uhr); geplant = [];
-  summe?.disconnect(); summe?.begrenzer.disconnect(); summe = null;   // auch schon eingeplante Schläge verstummen sofort
+  summe?.ausgang.disconnect(); summe = null;   // auch schon eingeplante Schläge verstummen sofort
   for (const s of spuren) s.laufend = null;
 }
 function lauf() {
@@ -391,7 +492,13 @@ async function nimmAuf() {
   const nimm = (k) => {
     if (aufn !== a) return;
     // Die ersten Millisekunden liefert das Mikrofon oft noch nichts Brauchbares
-    if (!a.bereit) { a.vorlauf += k.length; if (a.vorlauf < rate * 0.12) return; a.bereit = true; zeige(); }
+    if (!a.bereit) {
+      a.vorlauf += k.length;
+      if (a.vorlauf < rate * 0.12) return;
+      if (!a.signal) { a.signal = a.vorlauf; signal(); return; }
+      if (a.vorlauf < a.signal + rate * 0.22) return;
+      a.bereit = true; zeige();
+    }
     a.teile.push(k); a.n += k.length;
     for (let i = 0; i < k.length; i++) { a.block[0] = Math.max(a.block[0], Math.abs(k[i])); }
     a.block[1] += k.length;
@@ -554,7 +661,7 @@ const sek = (x) => x.toFixed(2).replace('.', ',') + ' s';
 const urteil = (d, ziel) => (d > ziel * 1.35 ? 'zu lang, sprich kürzer' : d > ziel * 1.1 ? 'etwas lang' : d < ziel * .4 ? 'sehr kurz, sprich es ganz aus' : 'passt');
 // Grün schraffiert: so lang darf das Wort sein. Darin läuft beim Sprechen deine Stimme mit, danach steht dort deine Aufnahme.
 function zeichneMass() {
-  const c = app.querySelector('.mass');
+  const c = app.querySelector('#ampel .mass') || app.querySelector('.mass');
   if (!c) return;
   const dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
   c.width = w * dpr; c.height = h * dpr;
@@ -656,16 +763,33 @@ function zeige() {
     }
     g.append(pult);
     g.append(
-      reihe('reihe', knopf(laeuft ? '■ Stopp' : '▶ Los', () => { if (laeuft) { halt(); zeige(); } else start(); }, 'haupt'), knopf('Würfeln', wuerfle), knopf('Klang: ' + KLAENGE[klang], () => { klang = (klang + 1) % 3; zeige(); })),
+      reihe('reihe', knopf(laeuft ? '■ Stopp' : '▶ Los', () => { if (laeuft) { halt(); zeige(); } else start(); }, 'haupt'), knopf('Würfeln', wuerfle), knopf('Klang: ' + KLAENGE[klang], () => { klang = (klang + 1) % 3; zeige(); }), knopf('Autotune: ' + (tuning ? 'an' : 'aus'), () => { tuning = !tuning; zeige(); })),
       reihe('reihe', knopf('− Langsamer', () => { tempo = Math.max(60, tempo - 4); zeige(); }), knopf('+ Schneller', () => { tempo = Math.min(160, tempo + 4); zeige(); }),
         knopf('Wörter', () => { halt(); szene = 'sprechen'; fokus = 0; zeige(); })),
       el('p', 'matt', `${tempo} BPM · Wort antippen: stumm · Kästchen antippen: Schlag an oder aus`), el('p', 'hinweis', hinweis));
   }
+  if (aufn) zeigeAmpel();
   if (menue) zeigeMenue();
-  knoepfe = [...(menue ? app.querySelector('#menue') : app).querySelectorAll('button')];
+  knoepfe = [...(app.querySelector('#menue, #ampel') || app).querySelectorAll('button')];
   fokus = Math.min(Math.max(0, fokus), knoepfe.length - 1);
   knoepfe[fokus]?.classList.add('fokus');
   zeichneMass();
+}
+// Solange das Mikrofon arbeitet, gibt es nur noch die Ampel: gelb = warten, grün = sprechen
+function zeigeAmpel() {
+  const s = spuren[nr], a = el('div', aufn.bereit ? 'los' : 'warte'); a.id = 'ampel';
+  a.append(el('div', 'lampe', aufn.bereit ? '🎤' : '✋'), el('div', 'ruf', aufn.bereit ? 'Jetzt sprechen!' : 'Warte …'),
+    el('div', 'gross ' + s.rolle, s.wort), el('canvas', 'mass ' + s.rolle), knopf(aufn.bereit ? 'Fertig' : 'Abbrechen', () => { if (aufn?.bereit) stoppe(); else { brichAb(); zeige(); } }));
+  app.append(a);
+}
+// Kurzer Doppelton und Brummen: das Zeichen zum Loslegen
+function signal() {
+  try { navigator.vibrate?.(60); } catch { /* egal */ }
+  [[880, 0], [1320, .07]].forEach(([f, nach]) => {
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + nach;
+    o.frequency.value = f; g.gain.setValueAtTime(.25, t); g.gain.exponentialRampToValueAtTime(.001, t + .07);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .08);
+  });
 }
 function zeigeMenue() {
   const m = el('div'); m.id = 'menue';
