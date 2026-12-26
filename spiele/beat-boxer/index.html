@@ -126,9 +126,6 @@ function audio() {
       const K = window.AudioContext || window.webkitAudioContext;
       if (!K) return null;
       ac = new K();
-      summe = ac.createDynamicsCompressor();
-      summe.threshold.value = -14; summe.ratio.value = 5; summe.attack.value = 0.003; summe.release.value = 0.12;
-      summe.connect(ac.destination);
       rauschen = ac.createBuffer(1, Math.round(ac.sampleRate * 0.3), ac.sampleRate);
       const r = rauschen.getChannelData(0);
       for (let i = 0; i < r.length; i++) r[i] = Math.random() * 2 - 1;
@@ -158,6 +155,13 @@ function filter(typ, f, q, ziel) {
   const b = ac.createBiquadFilter();
   b.type = typ; b.frequency.value = f; b.Q.value = q; b.connect(ziel);
   return b;
+}
+// Die Tonausgabe gibt es nur, solange der Beat läuft. Beim Aufnehmen hängt wie bei Wort-Trow nichts am Ausgang,
+// sonst verweigert iOS womöglich das Mikrofon.
+function bauSumme() {
+  summe = ac.createDynamicsCompressor();
+  summe.threshold.value = -14; summe.ratio.value = 5; summe.attack.value = 0.003; summe.release.value = 0.12;
+  summe.connect(ac.destination);
 }
 // Ein Wort in seiner Rolle zum Zeitpunkt t spielen
 function schlag(s, t) {
@@ -211,10 +215,14 @@ async function start() {
   if (laeuft || !spuren.some((s) => s.ton)) return;
   if (!await tonLaeuft()) { hinweis = TON_AUS; zeige(); return; }
   if (laeuft || aufn || menue) return;
+  bauSumme();
   laeuft = true; zaehler = 0; geplant = []; naechste = ac.currentTime + 0.08;
   plane(); uhr = setInterval(plane, 25); zeige();
 }
-function halt() { laeuft = false; clearInterval(uhr); geplant = []; }
+function halt() {
+  laeuft = false; clearInterval(uhr); geplant = [];
+  summe?.disconnect(); summe = null;   // auch schon eingeplante Schläge verstummen sofort
+}
 function lauf() {
   requestAnimationFrame(lauf);
   if (!laeuft) return;
@@ -245,7 +253,7 @@ async function nimmAuf() {
       aufn = null;
       hinweis = e?.name === 'NotAllowedError' || e?.name === 'SecurityError'
         ? 'Das Mikrofon ist gesperrt. Erlaube es in den Einstellungen und starte das Spiel neu.'
-        : 'Das Mikrofon lässt sich nicht öffnen (' + (e?.name || 'unbekannt') + ').';
+        : `Das Mikrofon lässt sich nicht öffnen (${e?.name || 'unbekannt'}: ${e?.message || '–'} · Ton ${ac?.state}, ${navigator.audioSession?.type || '–'}).`;
       zeige();
     }
     return;
