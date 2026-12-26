@@ -123,7 +123,7 @@ function baue(plan) {
         let p = drehe(an(c.map(q => [q[0] - c[0][0], q[1] - hy]), hx, gy + hy), .16 + neig * .35, hx, gy + hy);
         for (const [knie, fuss] of [[11, 12], [14, 15]]) { const soll = h(p[fuss][0]) + Math.min(0, c[fuss][1]); const k = knick(p[0], [p[fuss][0], soll], LANG.os, LANG.us, 1); p[knie] = k[0]; p[fuss] = k[1]; }
         return p;
-      }, o);
+      }, { boden: true, ...o });
       d += weit; pos = [x, h(x)];
     },
     // Flug von hier nach ziel (Punkt unter den Füßen), Scheitel h darüber
@@ -132,7 +132,7 @@ function baue(plan) {
       neu(o.name || { stride: 'Stride', hocke: 'Präzisionssprung', hecht: 'Hechtsprung', greif: 'Armsprung', los: 'Laché' }[stil], dauer, u => {
         const hx = misch(a[0], ziel[0], u), hy = misch(a[1], ziel[1], u) - STAND - 4 * h * u * (1 - u);
         return rund([hx, hy], bahn(LUFT[stil], u));
-      }, { tempo: o.zeitlupe ? u => 1 - .68 * Math.sin(klemm((u - .12) / .76) * Math.PI) : null, zoom: o.zeitlupe ? 1.45 : 1, ende: o.weich ? null : [ziel[0], ziel[1], o.wucht || 3], ...o });
+      }, { flug: stil !== 'los', landet: o.weich ? 0 : 5 + (o.wucht || 3) * 1.6, tempo: o.zeitlupe ? u => 1 - .68 * Math.sin(klemm((u - .12) / .76) * Math.PI) : null, zoom: o.zeitlupe ? 1.45 : 1, ende: o.weich ? null : [ziel[0], ziel[1], o.wucht || 3], ...o });
       pos = ziel;
     },
     // Hände auf die Kante, Beine zwischen den Armen durch
@@ -208,8 +208,18 @@ function baue(plan) {
 function lage(S, t) {
   let i = S.T.length - 1; while (i && S.T[i].ab > t) i--;
   const s = S.T[i], u = klemm((t - s.ab) / s.dauer), p = s.pose(u), r = 1 - weich(klemm((t - s.ab) / Math.min(.16, s.dauer * .5)));
+  // Gewicht: nach einer Landung federt er durch, vor dem Absprung holt er Schwung. Die Füße bleiben stehen
+  const lokal = t - s.ab, rest = s.dauer - lokal; let druck = 0;
+  if (S.T[i - 1]?.landet && lokal < .2) druck = Math.sin(lokal / .2 * Math.PI) * S.T[i - 1].landet;
+  if (S.T[i + 1]?.flug && s.boden && rest < .13) druck = Math.sin((1 - rest / .13) * Math.PI / 2) * 7 * klemm(rest / .03);
+  const gefedert = q => {
+    if (druck < .5) return q;
+    const r = q.map((v, k) => k === 12 || k === 15 ? v : [v[0] + (k && k < 10 ? druck * .35 : 0), v[1] + druck * (k === 11 || k === 14 ? .5 : 1)]);
+    for (const [knie, fuss] of [[11, 12], [14, 15]]) { const k = knick(r[0], q[fuss], LANG.os, LANG.us, 1); r[knie] = k[0]; r[fuss] = k[1]; }
+    return r;
+  };
   // Nichts taucht in den Boden ein
-  return { s, i, u, p: p.map((q, k) => { const x = s.rest && r ? q[0] + s.rest[k][0] * r : q[0], y = s.rest && r ? q[1] + s.rest[k][1] * r : q[1]; return [x, Math.min(y, 1)]; }) };
+  return { s, i, u, p: gefedert(p).map((q, k) => { const x = s.rest && r ? q[0] + s.rest[k][0] * r : q[0], y = s.rest && r ? q[1] + s.rest[k][1] * r : q[1]; return [x, Math.min(y, 1)]; }) };
 }
 
 // ---------- Die sieben Stunts: je Form ein Parcours ----------
@@ -318,21 +328,44 @@ function ton(f, d = .1, art = 'triangle', v = .12) {
   try { ac ||= new AudioContext(); const o = ac.createOscillator(), l = ac.createGain(); o.type = art; o.frequency.value = f; l.gain.setValueAtTime(v, ac.currentTime); l.gain.exponentialRampToValueAtTime(.001, ac.currentTime + d); o.connect(l).connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch (e) {}
 }
 
+// Kurzes Rauschen für Schritte und Luftzug
+let rauschen = null;
+function wisch(dauer, hoehe, v) {
+  try {
+    ac ||= new AudioContext();
+    if (!rauschen) { rauschen = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = rauschen.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    const q = ac.createBufferSource(), f = ac.createBiquadFilter(), l = ac.createGain(); q.buffer = rauschen; f.type = 'bandpass'; f.frequency.value = hoehe; l.gain.setValueAtTime(v, ac.currentTime); l.gain.exponentialRampToValueAtTime(.001, ac.currentTime + dauer); q.connect(f).connect(l).connect(ac.destination); q.start(0, Math.random() * .5, dauer);
+  } catch (e) {}
+}
+
 // ---------- Foto -> Kontur ----------
 const leinwand = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 // Foto verkleinern und je Pixel den Abstand zur Randfarbe messen. Die Schwelle (Otsu) ist der Startwert des Reglers
 function lies(quelle) {
   const k = 480 / Math.max(quelle.width, quelle.height), w = Math.round(quelle.width * k), h = Math.round(quelle.height * k), n = w * h;
   const foto = leinwand(w, h), x = foto.getContext('2d', { willReadFrequently: true }); x.drawImage(quelle, 0, 0, w, h);
-  const p = x.getImageData(0, 0, w, h).data, rand = [[], [], []];
-  for (let i = 0; i < n; i++) { const X = i % w, Y = i / w | 0; if (X < 5 || Y < 5 || X >= w - 5 || Y >= h - 5) for (let f = 0; f < 3; f++) rand[f].push(p[i * 4 + f]); }
-  const hg = rand.map(a => a.sort((q, r) => q - r)[a.length >> 1]);
+  const p = x.getImageData(0, 0, w, h).data, rand = [];
+  for (let i = 0; i < n; i++) { const X = i % w, Y = i / w | 0; if (X < 5 || Y < 5 || X >= w - 5 || Y >= h - 5) rand.push([X, Y, p[i * 4], p[i * 4 + 1], p[i * 4 + 2]]); }
+  // Der Untergrund ist selten gleichmäßig beleuchtet: je Farbkanal eine schiefe Ebene durch die Randpixel legen
+  const hg = [0, 1, 2].map(f => ebene(rand, f));
   const ab = new Uint8Array(n), hist = new Array(256).fill(0);
-  for (let i = 0; i < n; i++) { ab[i] = Math.min(255, Math.hypot(p[i * 4] - hg[0], p[i * 4 + 1] - hg[1], p[i * 4 + 2] - hg[2])); hist[ab[i]]++; }
+  for (let i = 0; i < n; i++) { const X = i % w, Y = i / w | 0; ab[i] = Math.min(255, Math.hypot(...hg.map((e, f) => p[i * 4 + f] - e[0] - e[1] * X - e[2] * Y))); hist[ab[i]]++; }
   let summe = 0; for (let t = 0; t < 256; t++) summe += t * hist[t];
   let wb = 0, sb = 0, best = 0, schwelle = 40;
   for (let t = 0; t < 256; t++) { wb += hist[t]; if (!wb || wb === n) continue; sb += t * hist[t]; const z = wb * (n - wb) * (sb / wb - (summe - sb) / (n - wb)) ** 2; if (z > best) { best = z; schwelle = t; } }
   return { foto, ab, w, h, schwelle: Math.min(180, Math.max(30, schwelle)) };
+}
+// Ebene a + b·x + c·y durch die Randpixel (kleinste Quadrate). Was weit danebenliegt (der Gegenstand ragt an den Rand), zählt nicht mit
+function ebene(rand, f) {
+  let nutz = rand, e = [0, 0, 0];
+  const mittel = rand.map(q => q[2 + f]).sort((a, b) => a - b)[rand.length >> 1]; nutz = rand.filter(q => Math.abs(q[2 + f] - mittel) < 70);
+  for (let runde = 0; runde < 2; runde++) {
+    const n = nutz.length || 1, m = i => nutz.reduce((s, q) => s + q[i], 0) / n, mx = m(0), my = m(1), mv = m(2 + f);
+    let xx = 0, yy = 0, xy = 0, xv = 0, yv = 0; for (const q of nutz) { const x = q[0] - mx, y = q[1] - my, v = q[2 + f] - mv; xx += x * x; yy += y * y; xy += x * y; xv += x * v; yv += y * v; }
+    const det = xx * yy - xy * xy || 1, b = (xv * yy - yv * xy) / det, c = (yv * xx - xv * xy) / det; e = [mv - b * mx - c * my, b, c];
+    nutz = rand.filter(q => Math.abs(q[2 + f] - e[0] - e[1] * q[0] - e[2] * q[1]) < 30); if (nutz.length < rand.length * .3) break;
+  }
+  return e;
 }
 // Größtes zusammenhängendes Stück über der Schwelle: freigestellt (bild), sein Umriss und wo es im Foto sitzt
 function stanze({ foto, ab, w, h }, schwelle) {
@@ -473,7 +506,10 @@ function treibe(st, dt, leise) {
   const langsam = tempo < .7; if (langsam && !st.langsam && !leise) ton(70, .7, 'sine', .16); st.langsam = langsam;
   if (stopp > 0) { stopp -= dt; dt = 0; }
   const d = dt * tempo, vor = st.t; st.t += d; ereignisse(st.S, vor, st.t, leise);
-  const M = lage(st.S, Math.min(st.t, st.S.dauer)); lux.p = M.p; st.name = M.s.name === 'Sprint' ? '' : M.s.name; st.zoom = M.s.zoom || 1;
+  const M = lage(st.S, Math.min(st.t, st.S.dauer));
+  if (!leise && M.s.boden) for (const j of [12, 15]) if (lux.p[j] && davor && davor[j][1] < M.p[j][1] - 1.5 && M.p[j][1] >= lux.p[j][1] && M.p[j][1] - davor[j][1] < 3) wisch(.05, 500, .05);
+  if (!leise && M.s.flug && st.schritt !== M.s) wisch(.45, 900, .09);
+  st.schritt = M.s; lux.p = M.p; st.name = M.s.name === 'Sprint' ? '' : M.s.name; st.zoom = M.s.zoom || 1;
   if (d) { sause(lux.p, d); if (M.s.staubLauf && M.u > .15 && M.u < .85 && Math.random() < d * 50) wolke(M.p[0][0] - 8, hoehe(st.S.teile.flatMap(f => f.pts), M.p[0][0]) ?? M.p[0][1] + 12, 1, .6); }
   effekte(d);
 }

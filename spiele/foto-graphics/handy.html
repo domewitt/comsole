@@ -35,7 +35,8 @@ $('datei').onchange = e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   const r = new FileReader(); r.onload = () => { const i = new Image(); i.onload = () => {
     const k = 480 / Math.max(i.width, i.height), l = document.createElement('canvas'); l.width = i.width * k; l.height = i.height * k;
-    l.getContext('2d').drawImage(i, 0, 0, l.width, l.height); H.sende({ foto: l.toDataURL('image/jpeg', .8) });
+    l.getContext('2d').drawImage(i, 0, 0, l.width, l.height); let q = .8, url = l.toDataURL('image/jpeg', q); while (url.length > 90000 && q > .2) url = l.toDataURL('image/jpeg', q -= .1); // die Konsole lässt je Nachricht 100 000 Zeichen durch
+    H.sende({ foto: url });
   }; i.src = r.result; }; r.readAsDataURL(f);
 };
 const finger = new Map(); let summe = [0, 0, 1, 0], wann = 0;
