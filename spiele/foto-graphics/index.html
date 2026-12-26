@@ -680,6 +680,7 @@ function treibe(st, dt, leise) {
 // ---------- Kommt er durch? ----------
 // Lux turnt immer die Ideallinie. Geprüft wird nur, ob die echte Kontur ihm im Weg steht oder an seinen Griffen und Tritten fehlt
 // Keine Prozentregel: Was ihn berührt, zählt. Nur die Füße gleichen beim Laufen eine kleine Stufe aus
+let ENDE = 0; // Sekunden am Schluss eines Stunts, in denen die Teile zum Bild fliegen
 // Drei Stufen. zug: so viele Pixel darf deine Kante danebenliegen, ohne dass es zählt. abgrund: bis hierhin fängt er sich noch
 const STUFEN = [{ name: 'Leicht', zug: 28, abgrund: 45, tempo: .88 }, { name: 'Mittel', zug: 13, abgrund: 26, tempo: 1 }, { name: 'Genau', zug: 0, abgrund: 19, tempo: 1.15 }];
 let stufe = 0; try { stufe = Math.min(2, +localStorage.getItem('comsole:foto-graphics:stufe') || 0); } catch (e) {}
@@ -889,6 +890,7 @@ function maleParcours(st, neu) {
   for (const mal of st.S.deko || []) { g.save(); mal(st.t, st); g.restore(); } // Requisiten
   st.S.teile.forEach((f, i) => {
     const a = neu ? klemm((st.alter - .1 - i * .2) / .6) : 1; if (a <= 0) return;
+    if (f.fliegt && st.t > st.S.dauer - ENDE) return;
     const echt = lege(f, st.linie), sp = spanne(echt);
     // Hilfsgerät: Was in der Luft liegt, hängt an Seilen oder steht auf Stützen
     if (sp.y1 < -12 && sp.x1 - sp.x0 > 2) {
@@ -928,7 +930,7 @@ function male(dt) {
   if (phase === 'stunt' || phase === 'strauchel' || phase === 'sturz' || phase === 'film') {
     const st = phase === 'film' ? film : stunt;
     haeuser(W, H); g.save(); kamera(W, H, st, lux.p, phase === 'sturz' ? 1.55 : st.zoom || 1, dt);
-    maleParcours(st, true); maleEffekte(); maleLux(lux.p, FARBE[lux.farbe]); g.restore();
+    maleParcours(st, true); if (!ENDE || st.t <= st.S.dauer - ENDE) { maleEffekte(); maleLux(lux.p, FARBE[lux.farbe]); } g.restore();
     // Kinobalken in der Zeitlupe
     balken += ((st.langsam && phase !== 'sturz' ? 1 : 0) - balken) * Math.min(1, dt * 8);
     if (balken > .01) { g.fillStyle = '#000'; g.fillRect(0, 0, W, H * .085 * balken); g.fillRect(0, H * (1 - .085 * balken), W, H); }
