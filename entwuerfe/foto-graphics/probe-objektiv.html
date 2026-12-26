@@ -443,6 +443,7 @@ async function weiter() {
 // teil.x/y ist die Mitte des ganzen Fotos, das Freigestellte sitzt um ox/oy daneben
 function mitte(t) { const c = Math.cos(t.w), s = Math.sin(t.w); return [t.x + (t.ox * c - t.oy * s) * t.s, t.y + (t.ox * s + t.oy * c) * t.s]; }
 function setzeTeil(quelle) {
+  sucheAus();
   letztes = quelle; const L = LUECKEN[nr], daten = lies(quelle), stueck = stanze(daten, daten.schwelle);
   teil = { daten, schwelle: daten.schwelle, bild: null, umriss: null, ox: 0, oy: 0, s: 1, w: 0, x: L.b[0] / 2, y: 0, ...stueck };
   teil.s = Math.min(1.6, (L.b[0] + 180) / daten.w, 420 / daten.h);
@@ -473,6 +474,50 @@ function oberkante() {
 function profil() {
   const o = oberkante(); if (o.length < 2) return null;
   return [[o[0][0], Math.max(0, o[0][1])], ...o, [o.at(-1)[0], Math.max(0, o.at(-1)[1])]];
+}
+
+// ---------- Sucher: Kamera mit Maske ----------
+// Was im Sucher auf der Form liegt, liegt nach dem Auslösen genau dort
+let sucher = null;
+const kannSuchen = () => !!navigator.mediaDevices?.getUserMedia;
+async function sucheAuf() {
+  if (phase !== 'warte') return;
+  phase = 'sucher'; meldung = 'Kamera startet …'; const mein = sucher = { video: null }; knoepfe();
+  try {
+    const strom = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
+    if (sucher !== mein) return strom.getTracks().forEach(t => t.stop());
+    const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.srcObject = strom; await v.play();
+    Object.assign(mein, { video: v, strom, spiegel: strom.getVideoTracks()[0].getSettings().facingMode !== 'environment', stand: -1 }); // Webcam zeigt sich wie ein Spiegel
+    meldung = 'Leg die Kante deines Gegenstands auf die Form';
+  } catch (e) { if (sucher === mein) { sucheZu(); meldung = 'Keine Kamera erreichbar. Nimm „Foto wählen“.'; } }
+}
+function sucheAus() { sucher?.strom?.getTracks().forEach(t => t.stop()); sucher = null; }
+function sucheZu() { sucheAus(); if (phase === 'sucher') { phase = 'warte'; meldung = ''; knoepfe(); } }
+// Lage des Kamerabilds im Rahmen der Form
+function sucherRahmen() {
+  const L = LUECKEN[nr], v = sucher.video, ys = L.hilfe.map(q => q[1]), h = Math.max(...ys) - Math.min(...ys);
+  const breit = Math.max(L.b[0] * 1.6, 430, (h + 140) * v.videoWidth / v.videoHeight);
+  return { x: L.b[0] / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, breit, hoch: breit * v.videoHeight / v.videoWidth };
+}
+function kamerabild(breit) {
+  const v = sucher.video, l = leinwand(breit, Math.round(breit * v.videoHeight / v.videoWidth)), c = l.getContext('2d');
+  if (sucher.spiegel) { c.translate(l.width, 0); c.scale(-1, 1); }
+  c.drawImage(v, 0, 0, l.width, l.height); return l;
+}
+function ausloesen() {
+  if (phase !== 'sucher' || !sucher.video) return;
+  const R = sucherRahmen(), bild = kamerabild(960); sucheAus(); setzeTeil(bild);
+  Object.assign(teil, { w: 0, s: R.breit / teil.daten.w, x: R.x, y: R.y }); ton(1200, .05, 'square', .1);
+}
+function maleSucher() {
+  const L = LUECKEN[nr], R = sucherRahmen(), x0 = R.x - R.breit / 2, y0 = R.y - R.hoch / 2;
+  g.save(); if (sucher.spiegel) { g.translate(2 * R.x, 0); g.scale(-1, 1); } g.drawImage(sucher.video, x0, y0, R.breit, R.hoch); g.restore();
+  // Maske: außerhalb der Form abgedunkelt
+  g.beginPath(); g.rect(x0, y0, R.breit, R.hoch); L.hilfe.forEach((q, i) => i ? g.lineTo(...q) : g.moveTo(...q)); g.closePath(); g.fillStyle = '#0c0e1399'; g.fill('evenodd');
+  g.lineJoin = g.lineCap = 'round'; g.strokeStyle = '#ffd21f'; g.lineWidth = 4; g.setLineDash([12, 9]); zug(L.hilfe); g.setLineDash([]);
+  // Was schon als Kante erkannt wird, leuchtet mit
+  if (performance.now() - sucher.stand > 180) { sucher.stand = performance.now(); const d = lies(kamerabild(320)); sucher.kante = stanze(d, d.schwelle)?.umriss; }
+  if (sucher.kante) g.drawImage(sucher.kante, x0, y0, R.breit, R.hoch);
 }
 
 // ---------- Stunt ----------
@@ -680,9 +725,9 @@ function dreheFilm() {
 function filmStunt(n) { const S = baueStunt(n, LUECKEN[n].hilfe); film = { n, S, t: 0, vor: .8, alter: .5, band: baender[n], linie: baender[n].linie, wackler: baender[n].wackler }; lux.p = lage(S, 0).p; davor = null; staub = []; striche = []; knalle = []; kam = ueberblick(S); balken = 0; }
 function zeigeBild() { phase = 'bild'; zeit = 0; knoepfe(); }
 function videoSichern() { const a = document.createElement('a'); a.href = URL.createObjectURL(video); a.download = 'foto-graphics-film.' + (video.type.includes('mp4') ? 'mp4' : 'webm'); a.click(); }
-function naechste() { geist = kreuz = null; teil = null; stunt = null; meldung = ''; zeit = 0; staub = []; striche = []; knalle = []; lux = { farbe: 'gelb' }; phase = 'warte'; knoepfe(); }
+function naechste() { sucheAus(); geist = kreuz = null; teil = null; stunt = null; meldung = ''; zeit = 0; staub = []; striche = []; knalle = []; lux = { farbe: 'gelb' }; phase = 'warte'; knoepfe(); }
 function geschafft() { stueckFertig(nr, teil, stunt.linie, stunt.wackler); merke(nr, teil); teil = null; stunt = null; ton(660, .2); ton(990, .4); if (++nr < N) naechste(); else dreheFilm(); }
-function schenken() { if (phase !== 'warte' && phase !== 'schieben') return; stueckFertig(nr, null); merke(nr, null); teil = null; if (++nr < N) naechste(); else dreheFilm(); }
+function schenken() { if (!['warte', 'sucher', 'schieben'].includes(phase)) return; sucheAus(); stueckFertig(nr, null); merke(nr, null); teil = null; if (++nr < N) naechste(); else dreheFilm(); }
 function verwerfen() { if (phase === 'schieben') { teil = null; meldung = ''; phase = 'warte'; knoepfe(); } }
 function schritt(dt) {
   zeit += dt; wackel *= Math.exp(-dt * 12);
@@ -816,6 +861,7 @@ function maleSuche(W, H, dt) {
   if (geist) { g.strokeStyle = '#8fb8ff70'; zug(geist); }
   if (kreuz) { g.setLineDash([]); g.strokeStyle = FARBE.rot; g.lineWidth = 4; const [x, y] = kreuz; zug([[x - 9, y - 9], [x + 9, y + 9]]); zug([[x + 9, y - 9], [x - 9, y + 9]]); g.lineWidth = 3; g.setLineDash([10, 10]); }
   g.setLineDash([]);
+  if (phase === 'sucher' && sucher?.video) maleSucher();
   if (teil) { // das ganze Foto durchscheinend, darauf leuchtet, was als Kante zählt
     g.globalAlpha = .55; maleFoto(teil, teil.daten.foto); g.globalAlpha = 1;
     if (teil.bild) { g.save(); g.translate(...mitte(teil)); g.rotate(teil.w); g.scale(teil.s, teil.s); g.drawImage(teil.bild, -teil.bild.width / 2, -teil.bild.height / 2); g.restore(); maleFoto(teil, teil.umriss); }
@@ -853,21 +899,22 @@ function sicher(e, tu) { let gefragt = !fotos.length; e.onclick = () => { if (ge
 function knoepfe() {
   const b = (t, f, haupt) => { const e = document.createElement('button'); e.textContent = t; e.onclick = f; if (haupt) e.className = 'haupt'; return e; };
   const l = phase === 'titel' ? (fotos.length ? [b(`Weiterspielen (${fotos.length}/${N})`, weiter, 1), sicher(b('Neu beginnen'), neu)] : [b('Los geht’s', neu, 1)])
-    : phase === 'warte' ? [b('📷 Foto wählen', () => $('datei').click(), 1), ...(letztes ? [b('Letztes Foto', () => setzeTeil(letztes))] : [])]
+    : phase === 'sucher' ? [b('⚪ Auslösen', ausloesen, 1), b('Zurück', sucheZu)]
+    : phase === 'warte' ? [...(kannSuchen() ? [b('🎯 Kamera mit Maske', sucheAuf, 1)] : []), b('📷 Foto wählen', () => $('datei').click(), !kannSuchen()), ...(letztes ? [b('Letztes Foto', () => setzeTeil(letztes))] : [])]
     : phase === 'schieben' ? [b('Los, Lux!', freigeben, 1), regler, b('⟲', () => dreh(-.1)), b('⟳', () => dreh(.1)), b('Neues Foto', verwerfen)]
     : phase === 'film' ? [b('Überspringen', zeigeBild)]
     : phase === 'bild' ? [...(kannTeilen() ? [b('Teilen', teilen, 1)] : []), b('Bild sichern', sichern, 1), ...(video ? [b('Film sichern', videoSichern)] : []), b('Film nochmal', dreheFilm), b('Titel', titel)] : [];
   $('leiste').replaceChildren(...l);
 }
 const dreh = a => forme(0, 0, 1, a), zoom = f => forme(0, 0, f);
-function titel() { if (schreiber?.state === 'recording') schreiber.stop(); phase = 'titel'; teil = stunt = geist = kreuz = null; zeit = 0; meldung = ''; lux = { farbe: 'gelb' }; knoepfe(); }
+function titel() { sucheAus(); if (schreiber?.state === 'recording') schreiber.stop(); phase = 'titel'; teil = stunt = geist = kreuz = null; zeit = 0; meldung = ''; lux = { farbe: 'gelb' }; knoepfe(); }
 function menue(an) {
   offen = an; const m = $('menue'); m.hidden = !an; if (!an) return;
   m.replaceChildren(...[['Weiterspielen', () => {}], ['Stück überspringen (Test)', schenken], ['Neu beginnen', neu], ['Zum Titel', titel]].map(([t, f]) => { const e = document.createElement('button'); e.textContent = t; e.onclick = () => { menue(false); f(); }; return f === neu ? sicher(e, () => { menue(false); neu(); }) : e; }));
 }
 $('zumenue').onclick = () => menue(!offen);
 addEventListener('keydown', e => { if (e.key === 'Escape') menue(!offen); });
-function nimmDatei(url) { lade(url).then(i => { if (phase === 'warte' || phase === 'schieben') setzeTeil(i); }).catch(() => { meldung = 'Dieses Bild lässt sich nicht lesen.'; }); }
+function nimmDatei(url) { lade(url).then(i => { if (['warte', 'sucher', 'schieben'].includes(phase)) setzeTeil(i); }).catch(() => { meldung = 'Dieses Bild lässt sich nicht lesen.'; }); }
 schieber.oninput = e => kontrast(e.target.value);
 $('datei').onchange = e => { const f = e.target.files[0]; if (f) nimmDatei(URL.createObjectURL(f)); e.target.value = ''; };
 // Das Foto anfassen: ein oder zwei Finger verschieben, Zusammenziehen ändert die Größe, Drehen dreht. Maus: ziehen und Rad
@@ -892,7 +939,7 @@ function pads(dt) {
   const neuDruck = i => an[i] && !vorher[i];
   if (neuDruck(9)) menue(!offen);
   else if (offen) { const k = [...$('menue').children]; let i = k.indexOf(document.activeElement); if (neuDruck(12) || neuDruck(13)) k[(i + (neuDruck(13) ? 1 : k.length - 1) + k.length) % k.length].focus(); if (neuDruck(0)) k[Math.max(0, i)].click(); if (neuDruck(1)) menue(false); }
-  else { if (neuDruck(0)) $('leiste').firstChild?.click(); if (neuDruck(1)) phase === 'schieben' ? verwerfen() : menue(true); if (neuDruck(4)) dreh(-.12); if (neuDruck(5)) dreh(.12); if (neuDruck(6)) zoom(.92); if (neuDruck(7)) zoom(1.08); }
+  else { if (neuDruck(0)) $('leiste').firstChild?.click(); if (neuDruck(1)) phase === 'schieben' ? verwerfen() : phase === 'sucher' ? sucheZu() : menue(true); if (neuDruck(4)) dreh(-.12); if (neuDruck(5)) dreh(.12); if (neuDruck(6)) zoom(.92); if (neuDruck(7)) zoom(1.08); }
   vorher = an;
 }
 
